@@ -1,0 +1,129 @@
+@per
+Feature: Persistence
+  Chamber state survives crashes and restarts, and a data directory is a full backup.
+
+  @PER-1 @http
+  Scenario: Each chamber has its own directory
+    When Alice joins a new chamber
+    Then the data directory contains "chambers/" followed by the chamber id
+
+  @PER-1 @http
+  Scenario: Removing a chamber's directory removes the chamber
+    Given a chamber joined by Alice
+    When the server is stopped
+    And the chamber's directory is removed
+    And the server is started again
+    And a visitor requests the chamber page
+    Then the request is rejected with status 404 and code "unknown_chamber"
+
+  @PER-2 @http
+  Scenario: Applied ops are retained in a log
+    Given a chamber with Alice connected
+    When Alice adds 3 notes
+    And Alice resubmits the first op after the server restarts
+    Then the response carries seq 1
+
+  @PER-2b @http
+  Scenario: An acknowledged op survives a crash
+    Given a chamber with Alice connected
+    When Alice adds a note "Scrap" at (1, 2)
+    And the server is killed with SIGKILL
+    And the server is started again
+    And Alice reconnects
+    Then Alice's snapshot has "Scrap" at (1, 2)
+
+  @PER-2c @http @slow
+  Scenario: A crash under load leaves consistent state
+    Given a chamber with Alice connected
+    When Alice adds notes while the server is killed with SIGKILL
+    And the server is started again
+    And Alice reconnects
+    Then Alice's snapshot has one note for each seq up to its snapshot seq
+
+  @PER-3 @http
+  Scenario: A restart preserves objects
+    Given a chamber with Alice connected
+    And a note "Scrap" at (1, 2)
+    When the server restarts
+    And Alice reconnects
+    Then Alice's snapshot has "Scrap" at (1, 2)
+
+  @PER-3 @http
+  Scenario: A restart preserves chamber meta
+    Given a chamber with Alice connected
+    And Alice renamed the chamber to "The Drowned Hall"
+    When the server restarts
+    And Alice reconnects
+    Then Alice's snapshot has the chamber name "The Drowned Hall"
+
+  @PER-3 @http
+  Scenario: A restart continues the seq sequence
+    Given a chamber with Alice connected
+    And Alice added 3 notes
+    When the server restarts
+    And Alice adds a note "Next" at (1, 2)
+    Then the response carries seq 4
+
+  @PER-3 @http
+  Scenario: A session survives a restart
+    Given a chamber joined by Alice
+    When the server restarts
+    And Alice connects
+    Then Alice's first event is a snapshot with fields "client_id, meta, seq, objects, peers"
+
+  @PER-4 @http
+  Scenario: Truncation leaves the board intact
+    Given a server configured with:
+      | op_log_retain | 5 |
+    And a chamber with Alice connected
+    When Alice adds 20 notes
+    And Alice reconnects
+    Then Alice's snapshot has 20 objects
+
+  @PER-4 @http
+  Scenario: Truncation keeps seq numbering
+    Given a server configured with:
+      | op_log_retain | 5 |
+    And a chamber with Alice connected
+    And Alice added 20 notes
+    When the server restarts
+    And Alice adds a note "Next" at (1, 2)
+    Then the response carries seq 21
+
+  @PER-5 @http
+  Scenario: An image is named by its content hash
+    Given a chamber joined by Alice
+    When Alice uploads a PNG
+    Then the file name is the SHA-256 of the bytes with extension "png"
+
+  @PER-5 @http
+  Scenario: Identical uploads return the same file
+    Given a chamber joined by Alice
+    When Alice uploads a PNG
+    And Alice uploads the same PNG again
+    Then both uploads return the same file
+
+  @PER-5b @http
+  Scenario: Deleting an image object keeps its file
+    Given a chamber with Alice connected
+    And Alice uploaded a 300 by 200 PNG
+    And an image "Map" referencing that upload sized 300 by 200
+    When Alice deletes "Map"
+    And Alice requests that upload
+    Then the response status is 200
+
+  @PER-6 @http
+  Scenario: A stopped server's data directory restores completely
+    Given a chamber with Alice connected
+    And a note "Scrap" at (1, 2)
+    When the server is stopped
+    And the data directory is copied to a new location
+    And a new server is started on the copy
+    And Alice reconnects
+    Then Alice's snapshot has "Scrap" at (1, 2)
+
+  @PER-7 @http
+  Scenario: SIGTERM exits cleanly
+    Given a chamber with Alice connected
+    When the server receives SIGTERM
+    Then the server process exits with status 0 within 5 seconds

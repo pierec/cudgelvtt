@@ -1,0 +1,237 @@
+@ops
+Feature: Operations
+  Ops change the board. The server orders, validates, and deduplicates them.
+
+  Background:
+    Given a chamber with Alice and Bob connected
+
+  @OPS-1 @OPS-2 @API-2 @http
+  Scenario: An add op applies
+    When Alice adds a note "Scrap" at (1, 2)
+    Then the op is applied
+    And Bob receives "Scrap" at (1, 2)
+
+  @OPS-2 @http
+  Scenario: A duplicate live id is rejected
+    Given a note "Scrap" at (1, 2)
+    When Alice adds another object with the id of "Scrap"
+    Then the op is rejected with status 409 and code "duplicate_id"
+
+  @OPS-2b @http
+  Scenario: A deleted id can be added again
+    Given a note "Scrap" at (1, 2)
+    And Alice deleted "Scrap"
+    When Alice adds another object with the id of "Scrap"
+    Then the op is applied
+
+  @OPS-1 @OPS-3 @API-2 @http
+  Scenario: An update changes only the patched fields
+    Given a note "Scrap" at (1, 2) sized 30 by 40
+    When Alice patches "Scrap" with x 9
+    And Carol joins the chamber
+    And Carol connects
+    Then Carol's snapshot has "Scrap" at (9, 2) sized 30 by 40
+
+  @OPS-3b @http
+  Scenario: A props patch replaces all props
+    Given a note "Scrap" with text "old", color "red", and size 12
+    When Alice patches the props of "Scrap" with text "new", color "blue", and size 14
+    Then Bob receives an update of "Scrap" with exactly props text "new", color "blue", size 14
+
+  @OPS-3b @OPS-10o @http
+  Scenario: A partial props patch is invalid
+    Given a note "Scrap" with text "old", color "red", and size 12
+    When Alice patches the props of "Scrap" with only text "new"
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+  @OPS-4 @OPS-10h @http
+  Scenario Outline: A patch cannot change an immutable field
+    Given a note "Scrap" at (1, 2)
+    When Alice patches "Scrap" with field "<field>"
+    Then the op is rejected with status 422 and code "immutable_field"
+
+    Examples:
+      | field |
+      | id    |
+      | kind  |
+
+  @OPS-5 @http
+  Scenario Outline: An op on an unknown id is a silent no-op
+    When Alice sends <op> naming an unknown id
+    Then the response is status 200 with a null seq
+    And Bob receives no op within 1 second
+
+    Examples:
+      | op        |
+      | an update |
+      | a delete  |
+
+  @OPS-1 @OPS-6 @API-2 @http
+  Scenario: Clear removes every object
+    Given a note "Scrap" at (1, 2)
+    And a rect room "Hall" at (0, 0) sized 40 by 20
+    When Alice clears the chamber
+    And Carol joins the chamber
+    And Carol connects
+    Then Carol's snapshot has 0 objects
+
+  @OPS-6b @ui
+  Scenario: Clearing asks for confirmation first
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    When Alice chooses to clear the board
+    And Alice declines the confirmation
+    Then Alice's board still shows "Scrap"
+    And no clear op was sent
+
+  @OPS-1 @OPS-7 @API-2 @http
+  Scenario: A meta op updates the stored chamber meta
+    When Alice renames the chamber to "The Drowned Hall"
+    And Carol joins the chamber
+    And Carol connects
+    Then Carol's snapshot has the chamber name "The Drowned Hall"
+
+  @OPS-8 @http
+  Scenario: A retried op returns its original seq
+    When Alice adds a note "Scrap" at (1, 2) with op id "op-1"
+    And Alice resubmits op id "op-1"
+    Then both responses carry the same seq
+    And Bob receives exactly 1 op
+
+  @OPS-8 @http
+  Scenario: Op ids are scoped to the sending client
+    When Alice adds a note "A" at (1, 2) with op id "op-1"
+    And Bob adds a note "B" at (3, 4) with op id "op-1"
+    Then both ops are applied with different seqs
+
+  @OPS-8b @http
+  Scenario: A rejected op is evaluated afresh on retry
+    Given Alice's op "op-1" was rejected for naming the missing parent "Later"
+    And a rect room "Later" at (0, 0) sized 40 by 20
+    When Alice resubmits op id "op-1"
+    Then the op is applied
+
+  @OPS-9 @http
+  Scenario: Seq numbers are contiguous from 1
+    When Alice adds 5 notes
+    Then the responses carry seqs "1, 2, 3, 4, 5"
+
+  @OPS-9 @http
+  Scenario: Rejected ops consume no seq
+    Given a note "Scrap" at (1, 2)
+    When Alice sends an op that is rejected
+    And Alice adds a note "Next" at (3, 4)
+    Then the response carries seq 2
+
+  @OPS-9b @http
+  Scenario: The later of two updates to a field wins
+    Given a note "Scrap" at (1, 2)
+    When Alice patches "Scrap" with x 10
+    And Bob patches "Scrap" with x 20
+    And Carol joins the chamber
+    And Carol connects
+    Then Carol's snapshot has "Scrap" at (20, 2)
+
+  @OPS-9b @http
+  Scenario: Updates to different fields both survive
+    Given a note "Scrap" at (1, 2)
+    When Alice patches "Scrap" with x 10
+    And Bob patches "Scrap" with y 20
+    And Carol joins the chamber
+    And Carol connects
+    Then Carol's snapshot has "Scrap" at (10, 20)
+
+  @OPS-10 @http
+  Scenario: A rejected op leaves no trace
+    When Alice adds an object of kind "statue"
+    Then the op is rejected with status 422 and code "unknown_kind"
+    And Bob receives no op within 1 second
+
+  @OPS-10a @http
+  Scenario: A parent naming no object is rejected
+    When Alice adds a note "Scrap" with parent "Nowhere"
+    Then the op is rejected with status 422 and code "parent_not_room"
+
+  @OPS-10c @http
+  Scenario: Attaching to an unknown room is rejected
+    When Alice adds a corridor attached to room "Nowhere"
+    Then the op is rejected with status 422 and code "unknown_attachment_room"
+
+  @OPS-10d @http
+  Scenario Outline: A wall position outside the unit range is rejected
+    When Alice adds <subject> with t <t>
+    Then the op is rejected with status 422 and code "t_out_of_range"
+
+    Examples:
+      | subject             | t    |
+      | a door              | -0.1 |
+      | a door              | 1.1  |
+      | a corridor attachment | -0.1 |
+      | a corridor attachment | 1.1  |
+
+  @OPS-10g @http
+  Scenario: An unknown kind is rejected
+    When Alice adds an object of kind "statue"
+    Then the op is rejected with status 422 and code "unknown_kind"
+
+  @OPS-10i @http
+  Scenario Outline: A non-positive grid period is rejected
+    When Alice sets the grid period to <period>
+    Then the op is rejected with status 422 and code "invalid_grid_period"
+
+    Examples:
+      | period |
+      | 0      |
+      | -5     |
+
+  @OPS-10n @http
+  Scenario Outline: A non-positive size is rejected
+    When Alice adds a note sized <w> by <h>
+    Then the op is rejected with status 422 and code "invalid_size"
+
+    Examples:
+      | w  | h  |
+      | 0  | 10 |
+      | 10 | 0  |
+      | -1 | 10 |
+
+  @OPS-10o @http
+  Scenario Outline: A malformed op is rejected
+    When Alice posts the op body <body>
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+    Examples:
+      | body                             |
+      | that is not JSON                 |
+      | with no op_id                    |
+      | with an unknown op type          |
+      | with an unknown field            |
+      | with a string for x              |
+      | with an unknown shape            |
+      | with an unknown side             |
+      | with the non-finite number 1e999 |
+      | with a door carrying a kind      |
+
+  @OPS-10p @http
+  Scenario: A corridor needs two points
+    When Alice adds a corridor with 1 point
+    Then the op is rejected with status 422 and code "invalid_corridor"
+
+  @OPS-10p @http
+  Scenario Outline: A corridor needs positive width
+    When Alice adds a corridor of width <width>
+    Then the op is rejected with status 422 and code "invalid_corridor"
+
+    Examples:
+      | width |
+      | 0     |
+      | -2    |
+
+  @OPS-10q @http
+  Scenario: An image must reference a stored upload
+    When Alice adds an image referencing a file that was never uploaded
+    Then the op is rejected with status 422 and code "unknown_image"
+
+  @OPS-10r @http
+  Scenario: A meta rename obeys the name limits
+    When Alice renames the chamber to an empty name
+    Then the op is rejected with status 422 and code "invalid_name"

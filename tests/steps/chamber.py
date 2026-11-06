@@ -1,0 +1,961 @@
+"""The browser side of a `@ui` scenario: one Playwright page per member.
+
+Conventions the step layer can rely on:
+
+- The canvas is observed only through `window.__vtt` ([UI-13]); the DOM is touched only through
+  the locator table below.
+- `worldToScreen(x, y)` returns CSS pixels relative to the top-left of the `<canvas>` element.
+  `Chamber.screen_point` is the only place that adds the canvas offset to get viewport coordinates.
+- `window.__probe` (installed before any page script, see `fetch_probe.js`) wraps `fetch`: it records
+  op and upload POSTs, gates the event stream, delays op responses and injects rejections. The
+  client must use the page's `fetch` for ops and for the event stream. Every op POST is also counted
+  from the network (`context.on("request")`) and `sent_ops` fails if the two counts disagree.
+- Gestures that end in a release settle by default (`settle=False` to opt out, e.g. while the
+  event stream is paused). Other gestures are raw: call `settle()` when a later step needs their
+  ops answered and echoed, and `barrier()` before asserting that something did not happen.
+- `*_visible()`, `*_open()` and `*_disabled()` read the DOM once and do not wait; poll them with
+  `expect_eventually`.
+"""
+
+import atexit
+import base64
+import os
+import re
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, Literal
+from urllib.parse import urlsplit
+
+from playwright.sync_api import Browser, BrowserContext, Dialog, Error as PlaywrightError, Locator, Page, Playwright, Request, Response, sync_playwright
+
+from steps import images
+from steps.harness import expect_eventually
+
+JSON = dict[str, Any]
+Point = tuple[float, float]
+
+CHROMIUM_DEFAULT = "/usr/bin/chromium"
+VIEWPORT = {"width": 1280, "height": 800}
+ACTION_TIMEOUT_MS = 5000
+ECHO_SECONDS = 5.0
+QUIET_SECONDS = 0.15
+AGREEMENT_SECONDS = 1.0
+DIALOG_SECONDS = 0.5
+DEFAULT_REJECTION = "invalid_size"
+PICK_INSET = 3.0
+READ_RETRIES = 5
+TRANSIENT_READ_ERRORS = ("Execution context was destroyed", "Cannot find context", "navigat")
+PROBE_SCRIPT = Path(__file__).with_name("fetch_probe.js").read_text()
+OPS_PATH = re.compile(r"/c/[^/]+/ops$")
+IMAGE_PATH = re.compile(r"/c/[^/]+/img/[^/]+$")
+
+HANDLE_CORNER: dict[str, int] = {"top-left": 0, "top-right": 1, "bottom-right": 2, "bottom-left": 3}
+WALL_CORNERS: dict[str, tuple[int, int]] = {"N": (0, 1), "E": (1, 2), "S": (2, 3), "W": (3, 0)}
+NOTE_LATTICE: list[Point] = [(60.0 + 160.0 * column, 60.0 + 100.0 * row) for row in range(7) for column in range(8)]
+NOTE_FOOTPRINT = (-60.0, -40.0, 110.0, 70.0)
+
+
+def _name(role: Any, name: str) -> Callable[[Page], Locator]:
+    return lambda page: page.get_by_role(role, name=name, exact=True)
+
+
+LOCATORS: dict[str, Callable[[Page], Locator]] = {
+    "canvas": lambda page: page.locator("canvas").first,
+    **{f"tool.{tool}": _name("button", tool) for tool in ("select", "pan", "room", "shape", "corridor", "note", "door", "image")},
+    "undo": _name("button", "undo"),
+    "redo": _name("button", "redo"),
+    "zoom_reset": _name("button", "reset zoom"),
+    "share": _name("button", "share"),
+    "share_panel": _name("dialog", "share"),
+    "clear": _name("button", "clear"),
+    "clear_confirmation": lambda page: page.get_by_role("alertdialog"),
+    "clear_confirm": lambda page: page.get_by_role("alertdialog").get_by_role("button", name="confirm", exact=True),
+    "clear_cancel": lambda page: page.get_by_role("alertdialog").get_by_role("button", name="cancel", exact=True),
+    "chamber_name": lambda page: page.get_by_label("chamber name", exact=True),
+    "grid": lambda page: page.get_by_label("grid", exact=True),
+    "snap": _name("checkbox", "snap"),
+    "roster_item": lambda page: page.get_by_role("list", name="roster", exact=True).get_by_role("listitem"),
+    "popover.w": lambda page: page.get_by_label("w", exact=True),
+    "popover.h": lambda page: page.get_by_label("h", exact=True),
+    "popover.label": lambda page: page.get_by_label("label", exact=True),
+    "popover.shape": _name("combobox", "shape"),
+    "popover.color": lambda page: page.get_by_label("color", exact=True),
+    "popover.front": _name("button", "front"),
+    "popover.back": _name("button", "back"),
+    "popover.delete": _name("button", "delete"),
+    "note_editor": _name("textbox", "note text"),
+    "rejoin_overlay": _name("dialog", "rejoin"),
+    "disconnected_banner": lambda page: page.get_by_role("alert").filter(has_text=re.compile("disconnected", re.IGNORECASE)).first,
+    "resyncing_indicator": lambda page: page.get_by_role("status").filter(has_text=re.compile("resyncing", re.IGNORECASE)).first,
+    "join.name": _name("textbox", "name"),
+    "join.obol": _name("textbox", "obol"),
+    "join.enter": _name("button", "enter"),
+    "join.failure": lambda page: page.get_by_role("alert").filter(has_not_text=re.compile("disconnected", re.IGNORECASE)).filter(has_text=re.compile(r"\S")).first,
+    "landing.create": _name("button", "create chamber"),
+    "landing.obol": _name("region", "obol"),
+    "landing.obol_warning": lambda page: page.get_by_text(re.compile("cannot be shown again", re.IGNORECASE)).first,
+}
+
+_OBJECTS_OF = "(m) => (Array.isArray(m) ? m : m instanceof Map ? [...m.values()] : Object.values(m || {}))"
+_MODEL_OBJECTS = f"() => JSON.parse(JSON.stringify(({_OBJECTS_OF})(window.__vtt.model.objects)))"
+_STABLE_MODEL = f"""async () => {{
+  const objectsOf = {_OBJECTS_OF};
+  const fingerprint = () => JSON.stringify([objectsOf(window.__vtt.model.objects), window.__vtt.model.meta, window.__vtt.renderList, window.__vtt.notices]);
+  const frame = () => new Promise((done) => {{ requestAnimationFrame(() => done()); setTimeout(done, 100); }});
+  const before = fingerprint();
+  await frame();
+  await frame();
+  await new Promise((done) => setTimeout(done, 50));
+  return before === fingerprint();
+}}"""
+
+
+class BrowserHost:
+    """One Chromium per test session, started on first use, relaunched if it died, always stopped at the end."""
+
+    def __init__(self) -> None:
+        self._playwright: Playwright | None = None
+        self._browser: Browser | None = None
+
+    def new_context(self) -> BrowserContext:
+        if self._browser is not None and not self._browser.is_connected():
+            self.shutdown()
+        if self._browser is None:
+            self._playwright = sync_playwright().start()
+            self._browser = self._playwright.chromium.launch(
+                executable_path=os.environ.get("VTT_CHROMIUM", CHROMIUM_DEFAULT),
+                headless=os.environ.get("VTT_HEADED", "") in ("", "0"),
+                slow_mo=float(os.environ.get("VTT_SLOWMO", "0")),
+            )
+        context = self._browser.new_context(viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block")
+        context.set_default_timeout(ACTION_TIMEOUT_MS)
+        context.add_init_script(PROBE_SCRIPT)
+        return context
+
+    def shutdown(self) -> None:
+        browser, playwright = self._browser, self._playwright
+        self._browser = self._playwright = None
+        try:
+            if browser is not None:
+                browser.close()
+        except PlaywrightError:
+            pass
+        finally:
+            if playwright is not None:
+                playwright.stop()
+
+
+host = BrowserHost()
+atexit.register(host.shutdown)
+
+
+def shutdown_browser() -> None:
+    host.shutdown()
+
+
+def _point(value: Any) -> Point:
+    if isinstance(value, dict):
+        return float(value["x"]), float(value["y"])
+    return float(value[0]), float(value[1])
+
+
+def _lerp(a: Point, b: Point, t: float) -> Point:
+    return a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+
+
+def _inside(point: Point, polygon: list[Point]) -> bool:
+    x, y = point
+    inside = False
+    for index, (x1, y1) in enumerate(polygon):
+        x2, y2 = polygon[(index + 1) % len(polygon)]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            inside = not inside
+    return inside
+
+
+def _bounds(polygon: list[Point]) -> tuple[float, float, float, float]:
+    xs, ys = [p[0] for p in polygon], [p[1] for p in polygon]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+class Chamber:
+    """One member's tab on a chamber page, or on the join form or landing page before joining."""
+
+    def __init__(self, vtt: Any, name: str, context: BrowserContext, page: Page, owns_context: bool = True) -> None:
+        self.vtt = vtt
+        self.name = name
+        self.context = context
+        self.page = page
+        self.owns_context = owns_context
+        self.joined = False
+        self.image_responses: list[JSON] = []
+        self._page_errors: list[str] = []
+        self._archive: list[JSON] = []
+        self._network_ops: list[str] = []
+        self._mark = 0
+        self._network_mark = 0
+        self._note_slot = 0
+        self._canvas_checked = False
+        self._dialog: Dialog | None = None
+        self._last_corridor_point: Point | None = None
+        page.on("pageerror", lambda error: self._page_errors.append(str(error)))
+        page.on("dialog", self._on_dialog)
+        page.on("response", self._on_response)
+        context.on("request", self._on_request)
+
+    @classmethod
+    def open(cls, vtt: Any, who: str, display_name: str | None = None) -> "Chamber":
+        """Join over the context's own request API, so the real cookie lands in the context, then load the page."""
+        access = vtt.current_chamber
+        context = host.new_context()
+        try:
+            reply = context.request.post(f"{vtt.server.base}{access.path}/join", data={"name": display_name or who, "obol": access.obol})
+            assert reply.status == 200, f"{who} could not join: {reply.status} {reply.text()}"
+            tab = cls(vtt, who, context, context.new_page())
+            tab.joined = True
+            tab.load_chamber_page()
+            return tab
+        except BaseException:
+            context.close()
+            raise
+
+    @classmethod
+    def open_join_form(cls, vtt: Any, who: str) -> "Chamber":
+        """A tab with no session, showing the join form of the current chamber."""
+        return cls._open_unjoined(vtt, who, vtt.current_chamber.path)
+
+    @classmethod
+    def open_landing(cls, vtt: Any, who: str) -> "Chamber":
+        vtt.server.ensure_started()
+        return cls._open_unjoined(vtt, who, "/")
+
+    @classmethod
+    def _open_unjoined(cls, vtt: Any, who: str, path: str) -> "Chamber":
+        context = host.new_context()
+        try:
+            tab = cls(vtt, who, context, context.new_page())
+            tab.page.goto(f"{vtt.server.base}{path}")
+            return tab
+        except BaseException:
+            context.close()
+            raise
+
+    def new_tab(self) -> "Chamber":
+        """Another tab in the same context, so the same session; it has its own history and probe."""
+        tab = Chamber(self.vtt, self.name, self.context, self.context.new_page(), owns_context=False)
+        tab.joined = True
+        tab.load_chamber_page()
+        return tab
+
+    def close(self) -> None:
+        try:
+            self.context.remove_listener("request", self._on_request)
+            if self.owns_context:
+                self.context.close()
+            else:
+                self.page.close()
+        except PlaywrightError:
+            pass
+
+    def _on_dialog(self, dialog: Dialog) -> None:
+        if dialog.type == "confirm":
+            self._dialog = dialog
+        else:
+            dialog.dismiss()
+
+    def _on_response(self, response: Response) -> None:
+        if IMAGE_PATH.search(urlsplit(response.url).path):
+            self.image_responses.append({"url": response.url, "status": response.status, "content_type": response.headers.get("content-type", "")})
+
+    def _on_request(self, request: Request) -> None:
+        try:
+            if request.method == "POST" and OPS_PATH.search(urlsplit(request.url).path) and request.frame.page is self.page:
+                self._network_ops.append(request.url)
+        except PlaywrightError:
+            pass
+
+    def collected_page_errors(self) -> list[str]:
+        try:
+            self.page.evaluate("0")
+        except PlaywrightError:
+            pass
+        return list(self._page_errors)
+
+    @property
+    def url(self) -> str:
+        return f"{self.vtt.server.base}{self.vtt.current_chamber.path}"
+
+    def loc(self, key: str) -> Locator:
+        return LOCATORS[key](self.page)
+
+    def _eval(self, expression: str, arg: Any = None) -> Any:
+        """`page.evaluate` that rides out a navigation destroying the execution context."""
+        for attempt in range(READ_RETRIES):
+            try:
+                return self.page.evaluate(expression, arg)
+            except PlaywrightError as error:
+                if attempt == READ_RETRIES - 1 or not any(text in str(error) for text in TRANSIENT_READ_ERRORS):
+                    raise
+                self.page.wait_for_timeout(100)
+
+    def load_chamber_page(self) -> JSON:
+        """Navigate to the chamber page; returns the document's status and raw HTML."""
+        self._drain_probe()
+        response = self.page.goto(self.url)
+        assert response is not None, "the chamber page did not answer"
+        html = response.text()
+        if self.joined:
+            self.await_snapshot()
+        return {"status": response.status, "html": html}
+
+    def reload(self) -> None:
+        self._drain_probe()
+        self.page.reload()
+        if self.joined:
+            self.await_snapshot()
+
+    def await_snapshot(self) -> None:
+        expect_eventually(
+            lambda: self._eval("() => Boolean(window.__vtt && window.__vtt.model && window.__probe && window.__probe.snapshots > 0)"),
+            ECHO_SECONDS,
+            f"{self.name}'s snapshot reaching window.__vtt",
+        )
+        self._check_geometry()
+
+    def _check_geometry(self) -> None:
+        if not self._canvas_checked:
+            box = self.loc("canvas").bounding_box()
+            assert box is not None, "UI contract: the board page must show a <canvas>"
+            assert all(box[key] == round(box[key]) for key in ("x", "y")), (
+                f"UI contract: the canvas must sit at integer CSS-pixel offsets (found {box['x']}, {box['y']}), or mouse input is truncated"
+            )
+            self._canvas_checked = True
+        view = self.view()
+        assert float(view["x"]).is_integer() and float(view["y"]).is_integer(), f"UI contract: a new view starts at integer screen offsets (found {view})"
+
+    def expire_session(self) -> None:
+        self.context.clear_cookies()
+
+    def _drain_probe(self) -> None:
+        if self.page.url == "about:blank":
+            return
+        drained = self._eval("() => (window.__probe ? window.__probe.drain() : [])")
+        for entry in drained:
+            if entry["end"] is None:
+                entry.update(end=entry["start"], status=0, aborted=True)
+        self._archive += drained
+
+    def _seam(self, path: str) -> Any:
+        return self._eval(f"() => {{ const v = window.__vtt.{path}; return v === undefined ? null : JSON.parse(JSON.stringify(v)); }}")
+
+    def model_objects(self) -> dict[str, JSON]:
+        """The only place that knows whether `model.objects` is an array or a map."""
+        return {obj["id"]: obj for obj in self._eval(_MODEL_OBJECTS)}
+
+    def model_object(self, object_id: str) -> JSON | None:
+        return self.model_objects().get(object_id)
+
+    def model_object_count(self) -> int:
+        return len(self.model_objects())
+
+    def model_meta(self) -> JSON:
+        return self._seam("model.meta") or {}
+
+    def render_list(self) -> list[JSON]:
+        return self._seam("renderList") or []
+
+    def render_entry(self, object_id: str) -> JSON:
+        entry = next((e for e in self.render_list() if e["id"] == object_id), None)
+        assert entry is not None, f"{object_id} is not in {self.name}'s render list"
+        return entry
+
+    def draw_order(self) -> list[str]:
+        return [entry["id"] for entry in self.render_list()]
+
+    def render_center(self, object_id: str) -> Point:
+        return _point(self.render_entry(object_id)["center"])
+
+    def render_corners(self, object_id: str) -> list[Point]:
+        return [_point(corner) for corner in self.render_entry(object_id)["corners"]]
+
+    def render_endpoint(self, object_id: str, index: int = -1) -> Point:
+        return _point(self.render_entry(object_id)["points"][index])
+
+    def render_doors(self, object_id: str) -> list[JSON]:
+        return self.render_entry(object_id).get("doors", [])
+
+    def notices(self) -> list[Any]:
+        return self._seam("notices") or []
+
+    def undo_depth(self) -> int:
+        return int(self._seam("undoDepth"))
+
+    def redo_depth(self) -> int:
+        return int(self._seam("redoDepth"))
+
+    def selection(self) -> list[str]:
+        result = self._eval(
+            "() => { const s = window.__vtt.selection; return Array.isArray(s) ? { list: JSON.parse(JSON.stringify(s)) } : { kind: Object.prototype.toString.call(s) }; }"
+        )
+        assert "list" in result, f"UI contract: window.__vtt.selection must be an array, found {result.get('kind')}"
+        return [item["id"] if isinstance(item, dict) else item for item in result["list"]]
+
+    def tool(self) -> str:
+        return self._seam("tool")
+
+    def view(self) -> JSON:
+        return self._seam("view")
+
+    def snapping(self) -> bool:
+        return bool(self._seam("snapping"))
+
+    def seam_member_exposed(self, member: str) -> bool:
+        return bool(self._eval("(m) => Boolean(window.__vtt) && m in window.__vtt && window.__vtt[m] !== undefined && window.__vtt[m] !== null", member))
+
+    def world_to_screen(self, point: Point) -> Point:
+        return _point(self._eval("([x, y]) => window.__vtt.worldToScreen(x, y)", list(point)))
+
+    def _canvas_box(self) -> JSON:
+        box = self.loc("canvas").bounding_box()
+        assert box is not None, "the canvas is not visible"
+        return box
+
+    def _on_screen(self, point: Point) -> bool:
+        box = self._canvas_box()
+        sx, sy = self.world_to_screen(point)
+        return 0 <= sx <= box["width"] and 0 <= sy <= box["height"]
+
+    def screen_point(self, point: Point) -> Point:
+        """Viewport coordinates of a world point: `worldToScreen` is canvas-relative, the mouse is not."""
+        box = self._canvas_box()
+        sx, sy = self.world_to_screen(point)
+        assert 0 <= sx <= box["width"] and 0 <= sy <= box["height"], f"world {point} is off-screen at ({sx}, {sy}); pan first"
+        return box["x"] + sx, box["y"] + sy
+
+    def canvas_center(self) -> Point:
+        box = self._canvas_box()
+        return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+    def _requests(self) -> list[JSON]:
+        return self._archive + self._eval("() => window.__probe.requests")
+
+    def _verified_requests(self, since_mark: bool) -> list[JSON]:
+        """The probe's log, once it agrees with the network's count of op POSTs (a Worker would make them differ)."""
+        start, network_start = (self._mark, self._network_mark) if since_mark else (0, 0)
+        deadline = time.monotonic() + AGREEMENT_SECONDS
+        while True:
+            scoped = self._requests()[start:]
+            probe_count = sum(1 for r in scoped if r["kind"] == "op" and not r["synthetic"])
+            network_count = len(self._network_ops) - network_start
+            if probe_count == network_count:
+                return scoped
+            if time.monotonic() >= deadline:
+                raise AssertionError(
+                    f"{self.name}: the probe saw {probe_count} op POST(s) but the network saw {network_count}; "
+                    "the client must send ops with the page's fetch"
+                )
+            self.page.wait_for_timeout(20)
+
+    def mark(self) -> None:
+        self.settle()
+        requests = self._verified_requests(since_mark=False)
+        self._mark = len(requests)
+        self._network_mark = len(self._network_ops)
+
+    def sent_requests(self, since_mark: bool = True) -> list[JSON]:
+        return self._verified_requests(since_mark)
+
+    def sent_ops(self, since_mark: bool = True) -> list[JSON]:
+        return [r["body"] for r in self.sent_requests(since_mark) if r["kind"] == "op"]
+
+    def max_ops_in_flight(self, since_mark: bool = True) -> int:
+        ops = [r for r in self.sent_requests(since_mark) if r["kind"] == "op"]
+        never = float("inf")
+        return max(
+            (sum(1 for o in ops if o["start"] <= r["start"] < (o["end"] if o["end"] is not None else never)) for r in ops),
+            default=0,
+        )
+
+    def _added_ids(self) -> list[str]:
+        return [op["object"]["id"] for op in self.sent_ops(since_mark=False) if op["type"] == "add"]
+
+    def new_object_id(self) -> str:
+        """The id of the object in the newest `add` op this tab sent."""
+        return expect_eventually(lambda: (self._added_ids() or [None])[-1], ECHO_SECONDS, f"{self.name} sending an add")
+
+    def adopt_new_object(self, nick: str) -> str:
+        object_id = self.new_object_id()
+        self.vtt.objects.adopt(nick, object_id)
+        return object_id
+
+    def image_loaded(self, file: str) -> bool:
+        return any(r["url"].endswith(f"/img/{file}") and r["status"] == 200 and r["content_type"].startswith("image/") for r in self.image_responses)
+
+    def image_failures(self, file: str) -> list[JSON]:
+        return [r for r in self.image_responses if r["url"].endswith(f"/img/{file}") and r["status"] != 200]
+
+    def fetch_image(self, file: str) -> JSON:
+        """Fetch the image from inside the page, bypassing the HTTP cache."""
+        url = f"{self.vtt.current_chamber.path}/img/{file}"
+        return self._eval(
+            "async (url) => { const r = await fetch(url, { cache: 'no-store' }); return { status: r.status, content_type: r.headers.get('content-type') || '' }; }",
+            url,
+        )
+
+    def await_seq(self, seq: int, timeout: float = ECHO_SECONDS) -> None:
+        """Wait until the event stream delivered `seq` to the page, then let its handlers run."""
+        expect_eventually(
+            lambda: self._eval("(seq) => window.__probe.deliveredSeq >= seq", seq),
+            timeout,
+            f"seq {seq} reaching {self.name}'s page",
+        )
+        self._eval("() => new Promise((done) => { requestAnimationFrame(() => setTimeout(done, 20)); setTimeout(done, 200); })")
+
+    def _stream_held(self) -> bool:
+        return bool(self._eval("() => window.__probe.gated || window.__probe.lost"))
+
+    def settle(self, timeout: float = ECHO_SECONDS) -> None:
+        """Wait until every op and upload sent so far is answered and, unless the stream is held, echoed."""
+
+        def sends() -> list[JSON]:
+            return [r for r in self._requests() if r["kind"] in ("op", "upload")]
+
+        def quiet() -> bool:
+            before = sends()
+            if any(r["end"] is None for r in before):
+                return False
+            time.sleep(QUIET_SECONDS)
+            after = sends()
+            return len(after) == len(before) and all(r["end"] is not None for r in after)
+
+        expect_eventually(quiet, timeout, f"{self.name}'s ops being answered")
+        seqs = [r["seq"] for r in sends() if r["kind"] == "op" and r["seq"] is not None]
+        if seqs and not self._stream_held():
+            self.await_seq(max(seqs), timeout)
+
+    def barrier(self, timeout: float = ECHO_SECONDS) -> None:
+        """Settle, then wait until the model and render list stop changing; use before asserting an absence or a count of zero."""
+        self.settle(timeout)
+        expect_eventually(lambda: self._eval(_STABLE_MODEL), timeout, f"{self.name}'s model going stable")
+
+    def pause_events(self) -> None:
+        self._eval("() => window.__probe.pauseEvents()")
+
+    def resume_events(self) -> None:
+        self._eval("() => window.__probe.resumeEvents()")
+
+    def lose_connection(self) -> None:
+        self._eval("() => window.__probe.loseConnection()")
+
+    def restore_connection(self, hold_snapshot: bool = False) -> None:
+        """Let reconnects through; with `hold_snapshot` the new stream is held until `resume_events()`."""
+        self._eval("(hold) => window.__probe.restoreConnection(hold)", hold_snapshot)
+
+    def delay_op_responses(self, milliseconds: int) -> None:
+        self._eval("(ms) => window.__probe.delayOps(ms)", milliseconds)
+
+    def reject_next_op(self, code: str = DEFAULT_REJECTION) -> None:
+        self._eval("(code) => window.__probe.rejectNextOp(code)", code)
+
+    def rejection_armed(self) -> bool:
+        return bool(self._eval("() => window.__probe.rejections.length > 0"))
+
+    def move(self, point: Point) -> None:
+        x, y = self.screen_point(point)
+        self.page.mouse.move(x, y)
+
+    def click(self, point: Point, shift: bool = False) -> None:
+        x, y = self.screen_point(point)
+        self.page.mouse.move(x, y)
+        if shift:
+            self.page.keyboard.down("Shift")
+        try:
+            self.page.mouse.click(x, y)
+        finally:
+            if shift:
+                self.page.keyboard.up("Shift")
+
+    def double_click(self, point: Point) -> None:
+        x, y = self.screen_point(point)
+        self.page.mouse.dblclick(x, y)
+
+    def shift_click(self, point: Point) -> None:
+        self.click(point, shift=True)
+
+    def drag(
+        self,
+        start: Point,
+        end: Point,
+        via: list[Point] | None = None,
+        intermediate: int = 0,
+        hold: bool = False,
+        button: Literal["left", "middle"] = "left",
+        settle: bool = True,
+    ) -> None:
+        """Press at `start`, move through `via` and `intermediate` extra positions per leg, release at `end` unless `hold`."""
+        self.move(start)
+        self.page.mouse.down(button=button)
+        previous = start
+        for waypoint in [*(via or []), end]:
+            for step in range(1, intermediate + 1):
+                self.move(_lerp(previous, waypoint, step / (intermediate + 1)))
+            self.move(waypoint)
+            previous = waypoint
+        if not hold:
+            self.page.mouse.up(button=button)
+            if settle:
+                self.settle()
+
+    def release_mouse(self, settle: bool = True) -> None:
+        self.page.mouse.up()
+        if settle:
+            self.settle()
+
+    def wheel(self, point: Point, delta_y: float = -120) -> None:
+        self.move(point)
+        self.page.mouse.wheel(0, delta_y)
+
+    def wheel_over_canvas(self, delta_y: float = -120) -> None:
+        x, y = self.canvas_center()
+        self.page.mouse.move(x, y)
+        self.page.mouse.wheel(0, delta_y)
+
+    def pan(self, method: Literal["space-drag", "middle-drag"], dx: float = 120, dy: float = 80) -> None:
+        """Pan by a screen offset, from the canvas center."""
+        x, y = self.canvas_center()
+        button: Literal["left", "middle"] = "middle" if method == "middle-drag" else "left"
+        if method == "space-drag":
+            self._eval("() => document.activeElement && document.activeElement.blur()")
+            self.page.keyboard.down("Space")
+        try:
+            self.page.mouse.move(x, y)
+            self.page.mouse.down(button=button)
+            self.page.mouse.move(x + dx / 2, y + dy / 2, steps=3)
+            self.page.mouse.move(x + dx, y + dy, steps=3)
+            self.page.mouse.up(button=button)
+        finally:
+            if method == "space-drag":
+                self.page.keyboard.up("Space")
+
+    def press_key(self, key: str) -> None:
+        self.page.keyboard.press(key)
+
+    def type_text(self, text: str) -> None:
+        self.page.keyboard.type(text)
+
+    def select_tool(self, tool: str) -> None:
+        self.loc(f"tool.{tool}").click()
+
+    def use_tool(self, tool: str) -> None:
+        if self.tool() != tool:
+            self.select_tool(tool)
+
+    def _pick_candidates(self, entry: JSON) -> list[tuple[Point, bool]]:
+        corners = [_point(c) for c in entry["corners"]]
+        center = _point(entry["center"])
+        zoom = float((self.view() or {}).get("zoom") or 1)
+
+        def inset(point: Point) -> Point:
+            dx, dy = center[0] - point[0], center[1] - point[1]
+            distance = (dx * dx + dy * dy) ** 0.5
+            return _lerp(point, center, min(1.0, PICK_INSET / zoom / distance)) if distance else point
+
+        edges = [_lerp(corners[i], corners[(i + 1) % len(corners)], 0.5) for i in range(len(corners))]
+        path = [_point(p) for p in entry.get("points", [])]
+        segments = [_lerp(path[i], path[i + 1], 0.5) for i in range(len(path) - 1)]
+        return [*((p, True) for p in segments), (center, False), *((inset(p), False) for p in edges), *((inset(p), False) for p in corners)]
+
+    def pick_point(self, object_id: str) -> Point:
+        """A world point where a click lands on this object: on a corridor segment or inside the outline, on screen, under no later object."""
+        entries = self.render_list()
+        index = next((i for i, e in enumerate(entries) if e["id"] == object_id), None)
+        assert index is not None, f"{object_id} is not in {self.name}'s render list"
+        entry = entries[index]
+        outline = [_point(c) for c in entry["corners"]]
+        above = [[_point(c) for c in e["corners"]] for e in entries[index + 1 :]]
+
+        for candidate, on_path in self._pick_candidates(entry):
+            if not (on_path or _inside(candidate, outline)):
+                continue
+            if any(_inside(candidate, polygon) for polygon in above) or not self._on_screen(candidate):
+                continue
+            return candidate
+        raise AssertionError(f"no point of {object_id} is clickable in {self.name}'s view (covered or off-screen)")
+
+    def click_object(self, object_id: str, shift: bool = False) -> None:
+        self.use_tool("select")
+        self.click(self.pick_point(object_id), shift=shift)
+
+    def double_click_object(self, object_id: str) -> None:
+        self.use_tool("select")
+        self.double_click(self.pick_point(object_id))
+
+    def select(self, object_ids: list[str]) -> None:
+        self.use_tool("select")
+        for index, object_id in enumerate(object_ids):
+            self.click(self.pick_point(object_id), shift=index > 0)
+        expect_eventually(lambda: sorted(self.selection()) == sorted(object_ids), ECHO_SECONDS, f"{self.name} selecting {object_ids}")
+
+    def drag_object(
+        self,
+        object_id: str,
+        *,
+        center_to: Point | None = None,
+        anchor_to: Point | None = None,
+        via: list[Point] | None = None,
+        intermediate: int = 0,
+        hold: bool = False,
+        settle: bool = True,
+    ) -> None:
+        """Grab the object at a pickable point and move it so its center, or its top-left anchor, lands on the target.
+
+        `via` are positions the object's center passes through.
+        """
+        assert (center_to is None) != (anchor_to is None), "give exactly one of center_to and anchor_to"
+        self.use_tool("select")
+        grab = self.pick_point(object_id)
+        center = self.render_center(object_id)
+        reference, target = (center, center_to) if center_to is not None else (self.render_corners(object_id)[0], anchor_to)
+        offset = (grab[0] - center[0], grab[1] - center[1])
+        end = (grab[0] + target[0] - reference[0], grab[1] + target[1] - reference[1])  # type: ignore[index]
+        waypoints = [(x + offset[0], y + offset[1]) for x, y in via or []]
+        self.drag(grab, end, via=waypoints, intermediate=intermediate, hold=hold, settle=settle)
+
+    def drag_handle(self, object_id: str, handle: str, to: Point, settle: bool = True) -> None:
+        """Resize handles are hit-tested at the object's corners from the render list."""
+        self.drag(self.render_corners(object_id)[HANDLE_CORNER[handle]], to, settle=settle)
+
+    def drag_box(self, tool: str, start: Point, end: Point, intermediate: int = 0, settle: bool = True) -> None:
+        self.use_tool(tool)
+        self.drag(start, end, intermediate=intermediate, settle=settle)
+
+    def click_with_tool(self, tool: str, point: Point, settle: bool = True) -> None:
+        self.use_tool(tool)
+        self.click(point)
+        if settle:
+            self.settle()
+
+    def _assert_rect(self, object_id: str) -> None:
+        shape = ((self.model_object(object_id) or {}).get("props") or {}).get("shape")
+        assert shape == "rect", f"wall helpers only support rect rooms, {object_id} is {shape!r}"
+
+    def wall_point(self, object_id: str, side: str, t: float = 0.5) -> Point:
+        """A point on a rect room wall; `t` runs clockwise, as in the wall table."""
+        self._assert_rect(object_id)
+        corners = self.render_corners(object_id)
+        start, end = WALL_CORNERS[side]
+        return _lerp(corners[start], corners[end], t)
+
+    def click_wall(self, object_id: str, side: str, t: float = 0.5, settle: bool = True) -> None:
+        self.click_with_tool("door", self.wall_point(object_id, side, t), settle=settle)
+
+    def door_point(self, object_id: str, number: int) -> Point:
+        door = next((d for d in self.render_doors(object_id) if d["n"] == number), None)
+        assert door is not None, f"{object_id} has no door {number} in {self.name}'s render list"
+        return _point(door)
+
+    def click_door(self, object_id: str, number: int, settle: bool = True) -> None:
+        self.click_with_tool("door", self.door_point(object_id, number), settle=settle)
+
+    def drag_door(self, object_id: str, number: int, side: str, t: float, settle: bool = True) -> None:
+        self.use_tool("door")
+        self.drag(self.door_point(object_id, number), self.wall_point(object_id, side, t), settle=settle)
+
+    def click_corridor_points(self, points: list[Point]) -> None:
+        self.use_tool("corridor")
+        for point in points:
+            self.click(point)
+        self._last_corridor_point = points[-1]
+
+    def double_click_last_corridor_point(self) -> None:
+        assert self._last_corridor_point is not None, "no corridor point has been placed"
+        self.double_click(self._last_corridor_point)
+
+    def _free_note_point(self) -> Point:
+        footprints = [_bounds([_point(c) for c in e["corners"]]) for e in self.render_list()]
+        left, top, right, bottom = NOTE_FOOTPRINT
+        for _ in NOTE_LATTICE:
+            x, y = NOTE_LATTICE[self._note_slot % len(NOTE_LATTICE)]
+            self._note_slot += 1
+            taken = any(x + left < r and x + right > l and y + top < b and y + bottom > t for l, t, r, b in footprints)
+            if not taken and self._on_screen((x + right, y + bottom)):
+                return x, y
+        return NOTE_LATTICE[self._note_slot % len(NOTE_LATTICE)]
+
+    def place_note(self, nick: str, at: Point | None = None, settle: bool = True) -> None:
+        """Note tool, a click, and Esc with no text; the nickname is attached to the object the add creates.
+
+        Without `at`, the click goes to the next free point of a lattice, so successive notes do not land on each other.
+        """
+        before = len(self._added_ids())
+        self.click_with_tool("note", at or self._free_note_point(), settle=False)
+        self.press_key("Escape")
+        expect_eventually(lambda: len(self._added_ids()) > before, ECHO_SECONDS, f"{self.name} sending the note's add")
+        self.adopt_new_object(nick)
+        if settle:
+            self.settle()
+
+    def edit_note_text(self, text: str) -> None:
+        self.loc("note_editor").press_sequentially(text)
+
+    def note_editor_visible(self) -> bool:
+        return self.loc("note_editor").is_visible()
+
+    def delete_selection(self) -> None:
+        self.press_key("Delete")
+
+    def delete_object(self, object_id: str) -> None:
+        self.select([object_id])
+        self.delete_selection()
+        self.settle()
+
+    def drop_image(self, width: int, height: int, at: Point | None = None) -> None:
+        self.drop_image_file(images.png(width, height), "dropped.png", "image/png", at)
+
+    def drop_image_file(self, content: bytes, filename: str, mime: str, at: Point | None = None) -> None:
+        """A synthetic `DataTransfer` drop on the canvas; `at` is a world point, default the canvas center."""
+        x, y = self.screen_point(at) if at is not None else self.canvas_center()
+        transfer = self.page.evaluate_handle(
+            """([data, name, type]) => {
+              const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+              const transfer = new DataTransfer();
+              transfer.items.add(new File([bytes], name, { type }));
+              return transfer;
+            }""",
+            [base64.b64encode(content).decode(), filename, mime],
+        )
+        for kind in ("dragenter", "dragover", "drop"):
+            self.loc("canvas").dispatch_event(kind, {"dataTransfer": transfer, "clientX": x, "clientY": y, "bubbles": True, "cancelable": True})
+
+    def reset_zoom(self) -> None:
+        self.loc("zoom_reset").click()
+
+    def undo(self) -> None:
+        self.loc("undo").click()
+
+    def redo(self) -> None:
+        self.loc("redo").click()
+
+    def undo_disabled(self) -> bool:
+        return self.loc("undo").is_disabled()
+
+    def redo_disabled(self) -> bool:
+        return self.loc("redo").is_disabled()
+
+    def open_share_panel(self) -> None:
+        self.loc("share").click()
+
+    def share_panel_text(self) -> str:
+        return self.loc("share_panel").inner_text()
+
+    def request_clear(self) -> None:
+        """Click clear without blocking on a native `confirm`; then see either that dialog or an in-page alertdialog."""
+        self._dialog = None
+        self.loc("clear").evaluate("(button) => setTimeout(() => button.click(), 0)")
+        deadline = time.monotonic() + DIALOG_SECONDS
+        while self._dialog is None and time.monotonic() < deadline:
+            self.page.wait_for_timeout(25)
+        if self._dialog is None:
+            assert self.loc("clear_confirmation").is_visible(), "clearing opened neither a confirm dialog nor an alertdialog"
+
+    def confirmation_open(self) -> bool:
+        return self._dialog is not None or self.loc("clear_confirmation").is_visible()
+
+    def confirm_clear(self) -> None:
+        if self._dialog is not None:
+            dialog, self._dialog = self._dialog, None
+            dialog.accept()
+        else:
+            self.loc("clear_confirm").click()
+
+    def decline_clear(self) -> None:
+        if self._dialog is not None:
+            dialog, self._dialog = self._dialog, None
+            dialog.dismiss()
+        else:
+            self.loc("clear_cancel").click()
+
+    def chamber_name(self) -> str:
+        return self.loc("chamber_name").input_value()
+
+    def rename_chamber(self, name: str) -> None:
+        field = self.loc("chamber_name")
+        field.fill(name)
+        field.press("Enter")
+
+    def grid_period(self) -> float:
+        return float(self.loc("grid").input_value())
+
+    def set_grid_period(self, period: float) -> None:
+        field = self.loc("grid")
+        field.fill(f"{period:g}")
+        field.press("Enter")
+
+    def set_snapping(self, on: bool) -> None:
+        self.loc("snap").set_checked(on)
+
+    def roster(self) -> list[str]:
+        return [text.strip() for text in self.loc("roster_item").all_inner_texts()]
+
+    def set_popover_size(self, field: Literal["w", "h"], value: float) -> None:
+        box = self.loc(f"popover.{field}")
+        box.fill(f"{value:g}")
+        box.press("Enter")
+
+    def pick_popover_shape(self, shape: str) -> None:
+        """Works with a native `<select>`, or with a custom combobox whose options are clicked."""
+        control = self.loc("popover.shape")
+        if control.evaluate("(element) => element.tagName") == "SELECT":
+            control.select_option(shape)
+        else:
+            control.click()
+            self.page.get_by_role("option", name=shape, exact=True).click()
+
+    def pick_popover_color(self, color: str = "#aa3366") -> str:
+        self.loc("popover.color").fill(color)
+        return color
+
+    def set_popover_label(self, label: str) -> None:
+        box = self.loc("popover.label")
+        box.fill(label)
+        box.press("Enter")
+
+    def popover_front(self) -> None:
+        self.loc("popover.front").click()
+
+    def popover_back(self) -> None:
+        self.loc("popover.back").click()
+
+    def popover_delete(self) -> None:
+        self.loc("popover.delete").click()
+
+    def disconnected_banner_visible(self) -> bool:
+        return self.loc("disconnected_banner").is_visible()
+
+    def resyncing_visible(self) -> bool:
+        return self.loc("resyncing_indicator").is_visible()
+
+    def rejoin_overlay_visible(self) -> bool:
+        return self.loc("rejoin_overlay").is_visible()
+
+    def submit_join(self, name: str, obol: str) -> None:
+        self.loc("join.name").fill(name)
+        self.loc("join.obol").fill(obol)
+        self.loc("join.enter").click()
+
+    def join_failure_visible(self) -> bool:
+        return self.loc("join.failure").is_visible()
+
+    def create_chamber_from_landing(self) -> None:
+        self.loc("landing.create").click()
+
+    def obol_text(self) -> str:
+        return self.loc("landing.obol").inner_text()
+
+    def obol_warning_visible(self) -> bool:
+        return self.loc("landing.obol_warning").is_visible()
+
+    def injected_markup_ran(self) -> bool:
+        self.barrier()
+        return bool(self._eval("() => window.pwned !== undefined || document.querySelector('img[src=\"x\"]') !== null"))

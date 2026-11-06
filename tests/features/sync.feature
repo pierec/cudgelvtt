@@ -1,0 +1,161 @@
+@sync
+Feature: Synchronization
+  Every member converges on the same board through one ordered event stream.
+
+  @SYNC-1 @http
+  Scenario: The event stream is served as SSE
+    Given a chamber joined by Alice
+    When Alice connects
+    Then the stream has content type "text/event-stream"
+
+  @SYNC-1 @http
+  Scenario: One POST submits one op
+    Given a chamber with Alice connected
+    When Alice adds a note "Scrap" at (1, 2)
+    Then the response is status 200 with a numeric seq
+
+  @SYNC-2 @http
+  Scenario: The first event is a snapshot
+    Given a chamber joined by Alice
+    When Alice connects
+    Then Alice's first event is a snapshot with fields "client_id, meta, seq, objects, peers"
+
+  @SYNC-2 @http
+  Scenario: An empty chamber snapshots at seq 0
+    Given a chamber joined by Alice
+    When Alice connects
+    Then Alice's snapshot has seq 0
+    And Alice's snapshot has 0 objects
+
+  @SYNC-2 @http
+  Scenario: The snapshot lists the connecting client
+    Given a chamber joined by Alice
+    When Alice connects
+    Then Alice's snapshot lists "Alice" as a peer
+
+  @SYNC-2b @http @slow
+  Scenario: Ops racing a connect appear exactly once
+    Given a chamber joined by Alice
+    When Alice submits 200 notes while Bob connects
+    Then every note appears exactly once across Bob's snapshot and later events
+
+  @SYNC-3 @http
+  Scenario: Op events carry their seq as the SSE id
+    Given a chamber with Alice and Bob connected
+    When Alice adds a note "Scrap" at (1, 2)
+    Then Bob's op event has an SSE id equal to its seq
+
+  @SYNC-3 @http
+  Scenario: Op events arrive in order without gaps
+    Given a chamber with Alice and Bob connected
+    When Alice adds 20 notes
+    Then Bob receives seqs 1 through 20 in order
+
+  @SYNC-3 @http
+  Scenario: An ordinary op event has empty effects
+    Given a chamber with Alice and Bob connected
+    When Alice adds a note "Scrap" at (1, 2)
+    Then Bob's op event has fields "seq, client_id, op, effects"
+    And Bob's op event has empty effects
+
+  @SYNC-5 @http @slow
+  Scenario: Keepalive comments arrive at the configured interval
+    Given a server configured with:
+      | keepalive_seconds | 0.2 |
+    And a chamber with Alice connected
+    When 1 second passes
+    Then Alice's stream has received at least 3 comment lines
+
+  @SYNC-6 @http
+  Scenario: A reconnect receives a fresh snapshot
+    Given a chamber with Alice connected
+    And a note "Scrap" at (1, 2)
+    When Alice reconnects
+    Then Alice's snapshot has "Scrap" at (1, 2)
+
+  @SYNC-6 @http
+  Scenario: Last-Event-ID is ignored
+    Given a chamber with Alice connected
+    And a note "Scrap" at (1, 2)
+    When Alice reconnects with Last-Event-ID 1
+    Then Alice's first event is a snapshot with fields "client_id, meta, seq, objects, peers"
+    And Alice's snapshot has "Scrap" at (1, 2)
+
+  @SYNC-6b @http
+  Scenario: A reconnect keeps the client id
+    Given a chamber with Alice connected
+    When Alice reconnects
+    Then Alice's snapshot has the client id from the first connection
+
+  @SYNC-7 @ui
+  Scenario: A pending op leaves the model unchanged until its echo
+    Given a board open for Alice with the event stream paused
+    When Alice places a note "Scrap"
+    Then Alice's model does not contain "Scrap"
+
+  @SYNC-7 @ui
+  Scenario: The echo applies the op
+    Given a board open for Alice with the event stream paused
+    When Alice places a note "Scrap"
+    And the event stream resumes
+    Then Alice's model contains "Scrap"
+
+  @SYNC-7b @ui
+  Scenario: A gesture shows a local preview
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    When Alice holds "Scrap" at (200, 200) without releasing
+    Then Alice's render list shows "Scrap" at (200, 200)
+    And "Scrap" is at (40, 40) in Alice's model
+
+  @SYNC-7b @ui
+  Scenario: A rejected gesture discards its preview
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    And the server will reject Alice's next op
+    When Alice drags "Scrap" to (200, 200)
+    Then Alice's render list shows "Scrap" at (40, 40)
+
+  @SYNC-8 @ui
+  Scenario: A drag emits one op on release
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    When Alice drags "Scrap" to (200, 200) through 10 intermediate positions
+    Then Alice sent exactly 1 op during the gesture
+
+  @SYNC-8b @ui
+  Scenario: A release in place emits no op
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    When Alice presses "Scrap" and releases it without moving
+    Then Alice sent no op during the gesture
+
+  @SYNC-9 @http @slow
+  Scenario: A stalled subscriber is disconnected
+    Given a server configured with:
+      | sse_write_timeout_seconds | 0.5 |
+    And a chamber with Alice and Bob connected
+    When Bob stops reading the stream
+    And Alice adds 400 large notes
+    Then Alice receives a presence "leave" naming "Bob" within 2 seconds
+
+  @SYNC-9 @http @slow
+  Scenario: A stalled subscriber does not delay the others
+    Given a server configured with:
+      | sse_write_timeout_seconds | 0.5 |
+    And a chamber with Alice, Bob, and Carol connected
+    When Bob stops reading the stream
+    And Alice adds 400 large notes
+    Then Carol receives all 400 notes
+
+  @SYNC-9b @http @slow
+  Scenario: A dropped subscriber catches up on reconnect
+    Given a server configured with:
+      | sse_write_timeout_seconds | 0.5 |
+    And a chamber with Alice and Bob connected
+    And Bob was dropped for stalling
+    When Bob reconnects
+    Then Bob's snapshot contains every note Alice added
+
+  @SYNC-10 @ui
+  Scenario: A client sends ops one at a time
+    Given a board open for Alice containing 3 selected notes
+    And the server delays op responses by 200 milliseconds
+    When Alice deletes the selection
+    Then Alice never has more than 1 op request in flight

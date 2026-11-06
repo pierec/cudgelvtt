@@ -1,0 +1,160 @@
+"""Step definitions: per."""
+
+import hashlib
+import shutil
+import threading
+from pathlib import Path
+from typing import Any
+
+import httpx2
+import pytest
+from pytest_bdd import given, then, when
+
+from steps import images
+from steps import objects as objs
+from steps.harness import ServerProcess, expect_eventually
+from steps.members import Member
+from steps.rx import QUOTED, WHO, rx
+from steps.steps_common import upload_recorded
+from steps.vtt import Vtt
+
+KILL_AFTER_ACKNOWLEDGED = 5
+LOAD_SECONDS = 10.0
+BACKUP_DIRECTORY = "backup"
+
+
+class NotesUnderLoad:
+    """Notes posted by one background writer until the server dies; only acknowledged ones are recorded."""
+
+    def __init__(self, member: Member) -> None:
+        self.member = member
+        self.acknowledged: dict[int, str] = {}
+        self._stopped = threading.Event()
+        self._thread = threading.Thread(target=self._write, daemon=True)
+
+    def _write(self) -> None:
+        index = 0
+        while not self._stopped.is_set():
+            note = objs.note(x=index, y=0)
+            index += 1
+            try:
+                reply = self.member.post_op(objs.add_op(note))
+            except (httpx2.HTTPError, OSError):
+                return
+            if reply.status == 200 and reply.seq is not None:
+                self.acknowledged[reply.seq] = note["id"]
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stopped.set()
+        self._thread.join(timeout=LOAD_SECONDS)
+
+
+@pytest.fixture
+def load() -> dict[str, NotesUnderLoad]:
+    return {}
+
+
+@pytest.fixture
+def backup_path(server: ServerProcess) -> Path:
+    return server.workdir.parent / BACKUP_DIRECTORY
+
+
+@then(rx("the data directory contains {prefix} followed by the chamber id", prefix=QUOTED("prefix")))
+def _(vtt: Vtt, prefix: str):
+    expected = vtt.server.data_dir / f"{prefix}{vtt.current_chamber.id}"
+    expect_eventually(lambda: expected.is_dir(), 2.0, f"{expected} existing")
+
+
+@when("the chamber's directory is removed")
+def _(vtt: Vtt):
+    directory = vtt.server.data_dir / "chambers" / vtt.current_chamber.id
+    assert directory.is_dir(), f"{directory} does not exist before removal"
+    shutil.rmtree(directory)
+    assert not directory.exists()
+
+
+@when("Alice resubmits the first op after the server restarts")
+def _(vtt: Vtt):
+    alice = vtt.member("Alice")
+    first = next(
+        (event.data["op"] for connection in alice.connections for event in connection.events_named("op") if event.data["seq"] == 1),
+        None,
+    )
+    assert first is not None, "Alice never received the op with seq 1"
+    assert "op_id" in first, f"the op event does not carry its op_id: {first}"
+    vtt.server.restart()
+    vtt.post_op("Alice", {key: first[key] for key in ("op_id", "type", "object")})
+
+
+@when("Alice adds notes while the server is killed with SIGKILL")
+def _(vtt: Vtt, load: dict[str, NotesUnderLoad]):
+    writer = NotesUnderLoad(vtt.member("Alice"))
+    load["alice"] = writer
+    writer.start()
+    expect_eventually(lambda: len(writer.acknowledged) >= KILL_AFTER_ACKNOWLEDGED, LOAD_SECONDS, "acknowledged ops before the kill")
+    vtt.server.kill()
+    writer.stop()
+
+
+@then("Alice's snapshot has one note for each seq up to its snapshot seq")
+def _(vtt: Vtt, load: dict[str, NotesUnderLoad]):
+    snapshot = vtt.member("Alice").snapshot
+    acknowledged = load["alice"].acknowledged
+    notes = [o for o in snapshot["objects"] if o["kind"] == "note"]
+    ids = {o["id"] for o in notes}
+
+    assert acknowledged, "no op was acknowledged before the kill"
+    assert snapshot["seq"] >= max(acknowledged), f"snapshot seq {snapshot['seq']} lost acknowledged seq {max(acknowledged)}"
+    lost = {seq for seq, note_id in acknowledged.items() if note_id not in ids}
+    assert not lost, f"acknowledged ops lost in the crash: seqs {sorted(lost)}"
+    assert len(notes) == len(ids) == snapshot["seq"], f"{len(notes)} notes for snapshot seq {snapshot['seq']}"
+
+
+@given(rx("{who} renamed the chamber to {name}", who=WHO(), name=QUOTED("name")))
+def _(vtt: Vtt, who: str, name: str):
+    reply = vtt.post_op(who, objs.meta_op(name=name))
+    assert reply.status == 200 and reply.seq is not None, f"rename failed: {reply.status} {reply.text}"
+    vtt.await_echo(reply.seq)
+
+
+@when(rx("{who} uploads a PNG", who=WHO()))
+def _(vtt: Vtt, who: str):
+    reply = upload_recorded(vtt, who, images.png(4, 4))
+    assert reply.status == 201, f"upload failed: {reply.status} {reply.text}"
+
+
+@then(rx("the file name is the SHA-256 of the bytes with extension {extension}", extension=QUOTED("extension")))
+def _(vtt: Vtt, extension: str):
+    assert vtt.last_upload is not None, "no upload has been made"
+    digest = hashlib.sha256(vtt.last_upload["bytes"]).hexdigest()
+    file = str(vtt.last_upload["reply"].json.get("file"))
+    stem, _, actual_extension = file.rpartition(".")
+    assert stem.lower() == digest and actual_extension == extension, f"file name is {file!r}, expected {digest}.{extension}"
+
+
+@then("both uploads return the same file")
+def _(vtt: Vtt):
+    upload: dict[str, Any] | None = vtt.last_upload
+    assert upload is not None and "again" in upload, "the PNG was not uploaded twice"
+    first, again = upload["reply"], upload["again"]
+    assert again.status in (200, 201), f"second upload failed: {again.status} {again.text}"
+    assert first.json.get("file"), f"first upload returned no file: {first.text}"
+    assert first.json["file"] == again.json.get("file"), f"files differ: {first.json['file']} vs {again.json.get('file')}"
+
+
+@when("the data directory is copied to a new location")
+def _(vtt: Vtt, backup_path: Path):
+    assert not vtt.server.running, "the data directory must be copied while the server is stopped"
+    assert vtt.server.data_dir.is_dir(), f"{vtt.server.data_dir} does not exist"
+    shutil.copytree(vtt.server.data_dir, backup_path)
+    shutil.rmtree(vtt.server.data_dir)
+
+
+@when("a new server is started on the copy")
+def _(vtt: Vtt, backup_path: Path):
+    assert backup_path.is_dir(), "no copy of the data directory exists"
+    vtt.server.configure("data_dir", backup_path)
+    vtt.server.start()

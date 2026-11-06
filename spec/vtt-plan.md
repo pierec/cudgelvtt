@@ -1,0 +1,313 @@
+# VTT v1 Execution Plan
+
+Goal: a usable v1 I can run a real playtest session with. Everything not on
+the critical path to that is cut.
+
+## Architecture snapshot
+
+```
+Browser (per player)                      Odin binary (single static executable)
++------------------+                      +------------------------------------+
+| chamber/join HTML|  GET pages (SSR)     |  laytan/odin-http (pinned commit)  |
+| canvas.js (ES    |<---------------------|  static assets via #load           |
+|  modules, no     |                      |                                    |
+|  bundler)        |  POST /c/{id}/ops    |  chamber state (in-mem store)      |
+|  - model.js      |--------------------->|  op log, seq assignment, LWW apply |
+|  - renderer.js   |                      |                                    |
+|  - sync.js       |  GET /c/{id}/events  |  ./data/chambers/{id}/             |
+|                  |<=====================|    chamber.db + images/            |
++------------------+   SSE op broadcast   +------------------------------------+
+```
+
+Package layout follows the hex split (spec §ARCH): a `core` package
+(chamber domain; imports no HTTP/JSON/SQL — clock, config and randomness
+injected), a `web` package (odin-http routes, SSE streams, JSON wire
+mapping, cookies, SSR templates), and a `store` package (SQLite +
+image dir). Dependencies point inward: web → core ← store. The core owns
+a small persistence port (a struct of procedures, [ARCH-6]) that `store`
+implements and `main` wires up, so `core` imports neither adapter.
+
+## Stack
+
+| Layer     | Choice                                                        |
+|-----------|---------------------------------------------------------------|
+| Backend   | Odin, `laytan/odin-http` (pinned), `core:encoding/json`       |
+| Frontend  | Vanilla JS ES modules, Canvas2D, zero build step              |
+| Realtime  | SSE (server->client) + POST (client->server)                  |
+| Persist   | SQLite db-per-chamber (`ops` + `objects` tables); image dir |
+| Deploy    | Single binary + `./data` dir; Caddy reverse proxy if public   |
+
+## Data model
+
+Code-first (DDD-style): the Odin types below are the model; storage tables
+and wire JSON are derived mappings, edited in the same breath as the types.
+`Chamber` is the aggregate root, ops are its domain events, and `chamber.db` is
+the aggregate's durable log + projection.
+
+### Domain types (source of truth)
+```odin
+Object_Kind :: enum { room, corridor, image, note, shape }
+Shape       :: enum { rect, ellipse, triangle, hex }
+
+Object :: struct {
+    id:          string,  // uuid
+    kind:        Object_Kind,
+    parent:      string,  // "" = world; else id of containing room
+    x, y, w, h:  f64,     // parented: offset from parent anchor; else world
+    rot:         f64,     // degrees, around center (rooms & corridors: always 0 in v1)
+    z:           int,     // stacking; bring-to-front = max(z)+1
+    props:       Props,
+    updated_seq: int,     // last op touching it (LWW/debug)
+}
+
+Props :: union { Room_Props, Corridor_Props, Image_Props, Note_Props, Shape_Props }
+Room_Props     :: struct { shape: Shape, label: string, color: string, doors: []Door }
+Corridor_Props :: struct { points: []Corridor_Point, width: f64 }
+Image_Props    :: struct { file: string, natural_w, natural_h: int }
+Note_Props     :: struct { text, color: string, size: int }  // w,h on Object: wrap + clip
+Shape_Props    :: struct { shape: Shape, color: string }
+
+// Corridor points are anchor-relative Free points or Attached references
+// resolved against room geometry at read time (spec §CORR). The projection
+// stores references, never resolved coordinates.
+Corridor_Point :: union { Free_Point, Attached_Point }
+Free_Point     :: struct { dx, dy: f64 }
+Attached_Point :: struct { room: string, side: Compass, t: f64 }
+
+// Doors are room features (not objects): they live in room space and follow
+// room geometry. The renderer resolves `side` to an edge/angle per shape.
+// Doors are numbered per room (n = max(live n)+1) so players can say
+// "door #3"; there are no door kinds in v1 (spec [ROOM-11b]).
+Compass   :: enum { N, NE, E, SE, S, SW, W, NW }
+Door :: struct {
+    side: Compass,  // which wall
+    t:    f64,      // 0..1 position along that wall (ignored for ellipse)
+    n:    int,      // per-room number, unique among live doors
+}
+
+Op_Type :: enum { add, update, delete, clear, meta }
+
+Op :: struct {                // client -> server
+    op_id:     string,        // client uuid; idempotency key
+    client_id: string,
+    type:      Op_Type,
+    object:    Maybe(Object), // add
+    id:        string,        // update/delete target
+    patch:     Object_Patch,  // update: partial fields; meta: chamber meta
+}
+
+// Server -> client domain events
+// Snapshot is sent once per SSE connect, atomically with subscription
+// (spec [SYNC-2]); clients never resume mid-stream.
+Snapshot        :: struct { client_id: string, meta: Chamber_Meta, seq: i64, objects: []Object, peers: []Peer }
+Op_Applied      :: struct { seq: i64, client_id: string, op: Op, effects: []Effect }   // the only persisted event
+Effect          :: struct { id: string, patch: Object_Patch }
+Presence_Status :: enum { join, leave }
+Presence_Update :: struct { status: Presence_Status, client_id: string, name: string, count: int } // ephemeral
+
+Chamber_Meta :: struct { name: string, grid_period: f64 }  // mutable via meta ops
+Peer         :: struct { client_id, name: string }
+
+Chamber :: struct {           // aggregate root, authoritative at runtime
+    id:      string,
+    meta:    Chamber_Meta,           // name + grid_period; meta-op target
+    storage: Storage_Port,           // core-owned procs; no SQL types here
+    objects: map[string]Object,      // projection of the op log
+    mu:      sync.Mutex,             // single writer
+    subs:    [dynamic]Subscriber,    // core-owned callback handles
+    clients: map[string]Client_Info, // ephemeral presence
+}
+```
+Coordinates: float world units. The grid is square; its period is chamber
+meta (`grid_period`, default 10 units), changeable on the fly via a meta
+op - rendering/snapping concern only, never moves objects. "1 square = 5
+ft" is a display annotation. Canvas unbounded; origin wherever. Chambers unload after
+an idle timeout and reload on demand; deletion is out-of-band in v1 (delete
+`./data/chambers/{id}/`).
+
+### Rooms: doors & containment
+Normative behavior lives in the spec; this section is the gist + pointers.
+- **Doors are room features, not objects** (`props.doors`) - normative:
+  [OBJ-12], [ROOM-10..14]. Stateless, no kinds, per-room numbers
+  ("door #3"), auto-spread `t`, whole-array LWW edits - accepted
+  granularity at ~5 good-faith users.
+- **Containment** - normative: [ROOM-1..8], [OPS-10a..b]. Flat hierarchy;
+  drop-parent = smallest containing room (tie: topmost z); atomic
+  {parent,x,y} reparent patches; server-side unparent in the delete tx,
+  sent to clients as `effects`; shrink-stranding accepted; children render
+  immediately above their room. Containment rules live only in the client.
+- v1 constraints: rooms don't rotate ([OBJ-5b]) - keeps containment math
+  pure translation; a flip/variant field is the cheap escape hatch if a GM
+  feels it. Only rooms are containers; room delete unparents, never
+  cascades.
+- Corridor anchoring: RESOLVED, in v1 - normative: spec §CORR. Gist:
+  Free/Attached points, projection stores references, resolution is a pure
+  read-time function (room moves cost zero corridor ops); room delete
+  converts Attached->Free at last resolved position in the delete tx.
+
+### Storage mapping (derived from the types)
+The server secret lives in `<data_dir>/server.secret`. There is no global
+chamber index: a chamber exists if its directory exists ([PER-1]), and the
+[MEM-1f] count comes from scanning at boot, plus creations since.
+
+Per-chamber `chamber.db`:
+- `meta(key, value)` = chamber meta (name, grid_period, obol_hash, salt); name
+  and grid_period are updated by meta ops.
+- `ops` = serialized `Op_Applied` rows: `seq INTEGER PRIMARY KEY
+  AUTOINCREMENT` (rowid doubles as broadcast seq), `op_id`, `client_id`,
+  `type`, `payload` (JSON of the op), `ts`, `UNIQUE(client_id, op_id)` -
+  retried POSTs return the original seq.
+- `objects` = flattened `Object` projection: one column per field (`parent`
+  included, empty = world), `props` stored as JSON of the union payload.
+- `PRAGMA user_version` tracks the model version; bump it when an Odin type
+  changes. v1 migration policy: none - dev databases are disposable, recreate.
+
+### Wire mapping (derived from the types)
+Ops and events serialize to JSON with the field names above; the normative
+envelopes/frames are spec [API-2] and [SYNC-2..5]; only `op` sets
+`id: <seq>`.
+
+### Ops (client -> server, `POST /c/{id}/ops`)
+Envelope shapes are normative: spec [API-2]. Server-side flow: lock chamber
+-> validate -> tx(INSERT op, rowid = seq; mutate objects) -> commit ->
+broadcast -> unlock. `clear` deletes all object rows as one op; `meta`
+updates the chamber meta table in the same tx.
+
+**Apply-on-echo** ([SYNC-7], [SYNC-7b]): committed state changes only from
+events; a gesture in progress is a local preview. Drags send one op on
+release ([SYNC-8]), so latency shows only as a brief wait after a drop.
+The client sends ops one at a time ([SYNC-10]).
+
+### Events (server -> client, SSE)
+Frames and handshake are normative: spec [SYNC-2..6] (`snapshot` first,
+seq-ordered `op` events with `id: <seq>`, ephemeral `presence`, `:ka`
+keepalive, reconnect = fresh snapshot, no Last-Event-ID, no `/state`
+endpoint). Boards are small, so a full snapshot per connect is cheap, and
+op-log truncation ([PER-4]) is invisible to clients.
+
+### Sessions
+Join flow: normative [CHAM-4..4e]. Cookie implementation:
+`Set-Cookie: vtt_{chamber_id}=<client_id>.<name_b64>.<exp>.<hmac>`, scoped
+`Path=/c/{id}`, HMAC over all fields plus the chamber id, using the server
+secret. The same cookie authorizes the SSE stream, ops
+POST, and image fetches/uploads. Renewed on each page load ([CHAM-4d]).
+
+Use `fetch()` with a stream reader for SSE rather than `EventSource`: it
+exposes the 401 status the rejoin overlay needs ([CHAM-6b]).
+
+### Images
+Upload/serve contract: normative [API-1], [API-5..7]; storage rule [PER-5].
+Implementation: raw body upload saved to `images/<sha256>.<ext>`; the client
+then sends a normal `add` op referencing `{ file, natural_w, natural_h }`.
+
+## Memory & quotas
+
+Scale check: an `Object` averages ~0.5 KB incl. heap backing and map
+overhead - 1k objects ~0.5 MB, 10k ~5 MB. Object bytes are nearly free;
+the axes that actually grow are loaded-chamber count, SQLite caches,
+transient JSON, and arena churn. Strategy: give each axis a hard bound,
+reclaim by teardown rather than per-object bookkeeping.
+
+### Per-chamber arena
+Each loaded `Chamber` allocates from its own `core:mem` virtual arena
+(reserves address space, commits pages on touch). Unload = one `destroy`:
+O(1), leak-proof by construction. On load, `reserve(&objects, count)` from
+`SELECT COUNT(*)` to skip map rehashing. Update churn orphans arena memory,
+but a session's waste is ~ops x alloc (5k ops x 200 B ~ 1 MB), and
+idle-unload rebuilds from the db into a fresh arena - the normal unload
+path IS the compactor.
+
+### Quotas (enforced at op validate / upload)
+Quota values, defaults and rejection behavior are normative: spec
+[MEM-1a..g], [MEM-2]; op-log retention window: [PER-4]. Rate limiting is a
+proxy concern.
+
+All quota numbers are conservative starting points - measure in the
+playtest and adjust to reality.
+
+### Eviction
+- Idle: no subs for 15 min -> unload (WAL checkpoint, close db, destroy
+  arena).
+- Pressure: over `max_loaded_chambers` or `max_loaded_bytes` -> evict LRU
+  idle chambers; never evict a chamber with live subs.
+- Accounting: estimated bytes per chamber = sum of applied op payload
+  sizes. Crude, free, no `size_of` walking.
+
+### Transient memory
+- `snapshot` event JSON built in a request-scoped temp allocator, freed
+  after send (same pattern the old /state endpoint used).
+- Images streamed from disk, never cached in memory.
+- SSE: delivery must never let one stalled client hold up the others
+  ([SYNC-9]). Choose the mechanism in the M0 spike (a small bounded buffer
+  per subscriber is the likely fit for an event-loop server); on timeout
+  drop the connection and let the client resync with a fresh snapshot.
+
+### SQLite footprint
+- `PRAGMA cache_size = -256` (256 KB) per `chamber.db` - the ~2 MB default
+  x 64 chambers would exceed all object memory.
+- Boot loads the `objects` projection; nothing replays the op log.
+- `PRAGMA journal_mode = WAL`, `synchronous = NORMAL`: an applied op
+  survives a process crash ([PER-2b]); power-loss durability is not a v1 goal.
+- Full-state resync (not ops-tail) means the op log serves idempotency and
+  audit only, so v1 truncates it at checkpoints: `DELETE FROM ops WHERE seq <= (SELECT
+  MAX(seq) FROM ops) - 100_000`. AUTOINCREMENT keeps `seq` monotonic and
+  clients never see it - resync is full-state. Trade: the log can no
+  longer rebuild the projection from scratch - fine, the projection is
+  written in the same tx as each op and v1 dbs are disposable anyway.
+  Also shrinks the `(client_id, op_id)` idempotency window - irrelevant
+  at 100k retained (retries land in seconds).
+
+Outer rail: `MemoryMax=1G` in the systemd unit. Worst case with every quota
+hit: 64 x (5 MB objects + 0.25 MB SQLite + slack) ~ 400 MB; realistic
+self-host is tens of MB.
+
+## Milestones
+
+Each milestone is done when its scenarios are green. Selectors are pytest
+marker expressions: `make test-bdd ARGS='-m "<selector>"'`.
+
+### M0 - De-risking spike (not BDD-driven)
+- [ ] Pin the Odin compiler and an odin-http commit; serve a `#load`ed page.
+- [ ] SSE spike: unbuffered flush, 5 concurrent streams, a stalled client
+      does not delay the others, behavior behind Caddy.
+- [ ] SQLite binding spike with static linking into one binary.
+- **Gate:** events reach clients <100ms after send. Fail -> hand-rolled
+  HTTP/1.1 over `core:net`.
+
+### M1 - Server foundation
+Config, chamber creation, joining, sessions, pages, routes, images, plus the
+minimum of SSE needed by those scenarios: the snapshot handshake, presence,
+and `meta` ops.
+- **Selector:** `http and (conf or cham or api)`
+
+### M2 - The board over HTTP
+Ops, validation, sync, presence, persistence, limits. No browser needed.
+- **Selector:** `http and not (conf or cham or api)`
+- **Gate:** kill -9 mid-session, restart, state intact.
+
+### M3 - Canvas client
+Rendering, tools, containment, corridors, doors, notices.
+- **Selector:** `ui and not undo`
+- **Gate:** two browsers see each other's edits <200ms.
+
+### M4 - Undo and playtest polish
+- **Selector:** `undo`, then the full suite.
+- [ ] README: build, run, Caddy snippet, backup procedure.
+- **Gate: run a real game session with players.** That's v1.
+
+## Rough total: ~2-3 weeks part-time.
+
+## Risks (retired early where possible)
+
+| Risk                                    | Mitigation                                  |
+|-----------------------------------------|---------------------------------------------|
+| odin-http buffers/breaks SSE            | M0 spike; hand-rolled `core:net` fallback   |
+| Vanilla JS sprawls                      | Hard 3-module discipline from day one       |
+| Scope creep                             | Exactly 5 object kinds; cut line below      |
+| SSE buffered by a proxy in deploy path  | Test real deploy path in M0, not at launch  |
+| SQLite binding immaturity / build pain  | M0 spike; static amalgamation keeps one binary |
+
+## v1 cut line (explicitly NOT building)
+
+See the non-goals list in the spec. Fast-follow candidates: live drag,
+live cursors, a way to recover a lost obol.

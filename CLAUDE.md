@@ -1,0 +1,64 @@
+# cudgelvtt
+
+A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join with a chamber id and obol; no accounts or roles. Clients POST ops, the server orders and persists them, and SSE broadcasts them.
+
+## Layout
+
+- `src/` — Odin. `main.odin` wires everything. `core/` is the transport-agnostic domain and owns the persistence port; `web/` (HTTP, SSE, JSON, pages) and `store/` (SQLite, images) depend on it, never the reverse.
+- `tests/features/` — **the executable spec.** One Gherkin file per spec section.
+- `tests/steps/` — pytest-bdd step definitions and fixtures.
+- `spec/vtt-spec.md` — intent, rationale, and the ID registry.
+- `spec/vtt-plan.md` — architecture and milestones. `spec/vtt-testing.md` — test decisions and step conventions.
+- `acceptance.md` — generated status matrix. Never edit it by hand.
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `make build` | Build `out/cudgelvtt` |
+| `make test` | Odin unit tests |
+| `make test-bdd` | Acceptance suite; narrow with `ARGS='-m "ops and http"'` |
+| `make spec-coverage` | Check traceability and regenerate `acceptance.md` |
+| `.venv/bin/python tools/spec_coverage.py --todo` | List spec IDs that are not green |
+| `make check` / `make check-arch` | Type-check / verify package dependencies |
+
+## Sources of truth
+
+Scenarios decide what the product does. The spec explains why and owns the IDs. If they disagree, one of them has a defect: stop and raise it, don't silently pick one.
+
+**Protected without explicit user approval:** `tests/features/**` and `spec/vtt-spec.md`. Do not edit, weaken, skip, or delete a scenario to make progress, and do not add `@wip` to hide one. If a scenario looks wrong or unimplementable, stop and report it with your reasoning. Spec IDs are immutable; withdraw with a tombstone.
+
+Step definitions in `tests/steps/` are ordinary code that may change, but a `Then` must really assert. Follow the step conventions in `spec/vtt-testing.md`.
+
+## Development loop
+
+Work milestone by milestone, in the order and using the selectors in `spec/vtt-plan.md`. M0 is a spike and is not BDD-driven.
+
+1. Pick the next failing scenario in the current milestone, or a small related group.
+2. Write its missing step definitions and confirm it fails for the right reason: missing behavior, not harness noise.
+3. Implement the smallest change that makes it pass. Use Odin unit tests as an inner loop for pure logic.
+4. Run the scenario, then its feature file, then everything in the milestone. A scenario that passed earlier must still pass.
+5. Have an independent reviewer check the diff: behavior really implemented, steps really asserting, no protected files touched, no architecture violations.
+6. Run `make spec-coverage`, then commit.
+
+Use subagents for implementation and independent review; the parent session orchestrates and integrates. A milestone is done when its selector is fully green.
+
+## Commits
+
+Conventional commits, with types narrowed to `feat`, `fix`, `test`, `doc`, `chore`, `ci`. Commit each logical piece once its tests pass, before moving on. One logical change per commit; never bundle unrelated edits such as feature files and docs.
+
+## Code style
+
+- Separate logical blocks with blank lines.
+- Avoid spurious or trivial comments; code should be self-explanatory.
+- If a block needs a comment, consider factoring it into a named function.
+- Python: use type hints.
+- Name code after the domain language in the spec's §TERM (chamber, member, obol, op, snapshot), in tests and product alike; don't invent synonyms such as `Board` or `Actor`.
+
+## Gherkin style
+
+- Scenario titles are short one-line summaries of the behavior; avoid conjunctions and assertion words (`verify`, `assert`, `should`).
+- IDs live in tags (`@OPS-8`), never titles. Each scenario has at least one ID tag and exactly one layer tag (`@http` or `@ui`).
+- One distinct behavior per scenario.
+- `Given` sets up state, `When` names the exact triggering action, `Then` states the expected outcome.
+- Keep scenarios readable for someone who doesn't know the feature, and describe behavior, never implementation.

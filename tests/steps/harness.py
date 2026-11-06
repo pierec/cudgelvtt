@@ -1,0 +1,319 @@
+"""Process control and polling helpers shared by every step module."""
+
+import os
+import re
+import signal
+import socket
+import subprocess
+import threading
+import time
+from collections.abc import Callable
+from http.client import HTTPConnection, HTTPException
+from pathlib import Path
+from typing import TypeVar
+
+T = TypeVar("T")
+
+TOLERANCE = 0.01
+ECHO_TOLERANCE = 1e-9
+HOST = "127.0.0.1"
+START_TIMEOUT_SECONDS = 5.0
+
+
+class ServerStartError(AssertionError):
+    """The server exited, or never became ready, when it was expected to serve."""
+
+
+def approx(actual: float, expected: float, tolerance: float = TOLERANCE) -> bool:
+    return abs(actual - expected) <= tolerance
+
+
+def expect_close(actual: float, expected: float, what: str = "value", tolerance: float = TOLERANCE) -> None:
+    """Server-computed values and client geometry use the default tolerance; echoed values pass ECHO_TOLERANCE."""
+    assert approx(actual, expected, tolerance), f"{what}: expected {expected} (+/-{tolerance}), got {actual}"
+
+
+def eventually(check: Callable[[], T], timeout: float = 5.0, interval: float = 0.02, what: str = "condition") -> T:
+    """Poll `check` until it returns a truthy value without raising AssertionError.
+
+    Returns the truthy value. On timeout, re-raises the last AssertionError or fails with `what`.
+    """
+    deadline = time.monotonic() + timeout
+    last_error: AssertionError | None = None
+
+    while True:
+        try:
+            value = check()
+            if value:
+                return value
+            last_error = None
+        except AssertionError as error:
+            last_error = error
+
+        if time.monotonic() >= deadline:
+            if last_error is not None:
+                raise last_error
+            raise AssertionError(f"{what} not met within {timeout} seconds")
+
+        time.sleep(interval)
+
+
+def expect_eventually(check: Callable[[], T], timeout: float = 5.0, what: str = "condition") -> T:
+    """Fail unless `check` becomes truthy (or stops raising AssertionError) within `timeout`."""
+    outcome = eventually(check, timeout, what=what)
+    assert outcome, what
+    return outcome
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind((HOST, 0))
+        return probe.getsockname()[1]
+
+
+def binary_path() -> str:
+    return os.environ.get("VTT_BINARY", os.path.join(os.getcwd(), "out", "cudgelvtt"))
+
+
+def env_name(config_key: str) -> str:
+    """Environment variable overriding a config key, per [CONF-2b]."""
+    return "VTT_" + config_key.upper().replace(".", "_")
+
+
+def line_with(*needles: str) -> re.Pattern[str]:
+    """Pattern matching a log line that contains every needle, in any order."""
+    return re.compile("".join(f"(?=.*{re.escape(needle)})" for needle in needles))
+
+
+class LogBuffer:
+    """Thread-safe, searchable record of the server's combined output."""
+
+    def __init__(self) -> None:
+        self._lines: list[str] = []
+        self._changed = threading.Condition()
+
+    def append(self, line: str) -> None:
+        with self._changed:
+            self._lines.append(line)
+            self._changed.notify_all()
+
+    def mark(self) -> int:
+        with self._changed:
+            return len(self._lines)
+
+    def lines(self, since: int = 0) -> list[str]:
+        with self._changed:
+            return self._lines[since:]
+
+    def text(self) -> str:
+        return "\n".join(self.lines())
+
+    def find(self, pattern: str | re.Pattern[str], since: int = 0) -> str | None:
+        regex = re.compile(pattern) if isinstance(pattern, str) else pattern
+        return next((line for line in self.lines(since) if regex.search(line)), None)
+
+    def wait_for(self, pattern: str | re.Pattern[str], seconds: float, since: int = 0) -> str | None:
+        deadline = time.monotonic() + seconds
+
+        with self._changed:
+            while True:
+                found = self.find(pattern, since)
+                remaining = deadline - time.monotonic()
+                if found is not None or remaining <= 0:
+                    return found
+                self._changed.wait(min(remaining, 0.1))
+
+
+class ServerProcess:
+    """Lazy controller of one cudgelvtt process in its own working directory.
+
+    Nothing runs until `start()`. Configuration (`configure`, `set_env`, `write_file`,
+    `args`) is applied at the next start, so restarts reuse it.
+    """
+
+    def __init__(self, binary: str, workdir: Path) -> None:
+        self.binary = binary
+        self.workdir = workdir
+        self.workdir.mkdir(parents=True, exist_ok=True)
+        self.env: dict[str, str] = {}
+        self.args: list[str] = []
+        self.log = LogBuffer()
+        self.port: int | None = None
+        self.proc: subprocess.Popen[bytes] | None = None
+        self._reader: threading.Thread | None = None
+
+    @property
+    def base(self) -> str:
+        assert self.port is not None, "server has no port yet; it has not been started"
+        return f"http://{HOST}:{self.port}"
+
+    @property
+    def running(self) -> bool:
+        return self.proc is not None and self.proc.poll() is None
+
+    @property
+    def ever_started(self) -> bool:
+        return self.proc is not None
+
+    @property
+    def exit_code(self) -> int | None:
+        return None if self.proc is None else self.proc.poll()
+
+    @property
+    def output(self) -> str:
+        return self.log.text()
+
+    @property
+    def data_dir(self) -> Path:
+        configured = self.env.get(env_name("data_dir"))
+        return (self.workdir / configured) if configured else self.workdir / "data"
+
+    def configure(self, key: str, value: object) -> None:
+        """Set a config key through its environment variable ([CONF-2b])."""
+        assert not self.running, f"configure({key!r}) must precede server start"
+        self.env[env_name(key)] = str(value)
+
+    def set_env(self, name: str, value: str) -> None:
+        assert not self.running, f"set_env({name!r}) must precede server start"
+        self.env[name] = value
+
+    def write_file(self, relative: str, content: str) -> Path:
+        path = self.workdir / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+        return path
+
+    def start(self, *, free_port_env: bool = True, wait_ready: bool = True) -> None:
+        """Start the process.
+
+        With `free_port_env` the listen host and port are passed through the environment
+        (reusing the previous port on restart). With `wait_ready=False` the call returns as
+        soon as the process is spawned, for startups expected to fail.
+        """
+        assert not self.running, "server is already running"
+
+        env = {k: v for k, v in os.environ.items() if not k.startswith("VTT_")}
+        env.update(self.env)
+
+        if free_port_env:
+            self.port = self.port or int(self.env.get(env_name("listen.port"), 0)) or free_port()
+            env[env_name("listen.host")] = HOST
+            env[env_name("listen.port")] = str(self.port)
+
+        if not os.path.exists(self.binary):
+            raise ServerStartError(f"VTT binary not found at {self.binary}; run `make build`")
+
+        self.log.append(f"--- starting {self.binary} {' '.join(self.args)} in {self.workdir}")
+        self.proc = subprocess.Popen(
+            [self.binary, *self.args],
+            cwd=self.workdir,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        self._reader = threading.Thread(target=self._drain, args=(self.proc,), daemon=True)
+        self._reader.start()
+
+        if wait_ready:
+            self._wait_ready()
+
+    def ensure_started(self) -> None:
+        if not self.running:
+            self.start()
+
+    def _drain(self, proc: subprocess.Popen[bytes]) -> None:
+        assert proc.stdout is not None
+        for raw in iter(proc.stdout.readline, b""):
+            self.log.append(raw.decode("utf-8", errors="replace").rstrip("\n"))
+        self.log.append(f"--- process {proc.pid} output closed")
+
+    def _wait_ready(self) -> None:
+        assert self.proc is not None
+        deadline = time.monotonic() + float(os.environ.get("VTT_START_TIMEOUT", START_TIMEOUT_SECONDS))
+
+        while time.monotonic() < deadline:
+            if self.proc.poll() is not None:
+                self._join_reader()
+                raise ServerStartError(
+                    f"server exited early with status {self.proc.returncode}:\n{self.output}"
+                )
+            if self._answers():
+                return
+            time.sleep(0.02)
+
+        self.kill()
+        raise ServerStartError(f"server not ready within the start timeout:\n{self.output}")
+
+    def _answers(self) -> bool:
+        try:
+            connection = HTTPConnection(HOST, self.port, timeout=1)
+            try:
+                connection.request("GET", "/")
+                return connection.getresponse().status < 500
+            finally:
+                connection.close()
+        except (OSError, HTTPException):
+            return False
+
+    def _join_reader(self) -> None:
+        if self._reader is not None:
+            self._reader.join(timeout=2)
+
+    def wait_for_exit(self, seconds: float = 5.0) -> int | None:
+        """Wait for the process to exit; returns its status, or None if it is still running."""
+        if self.proc is None:
+            return None
+        try:
+            self.proc.wait(timeout=seconds)
+        except subprocess.TimeoutExpired:
+            return None
+        self._join_reader()
+        return self.proc.returncode
+
+    def send_signal(self, sig: signal.Signals) -> None:
+        assert self.running, "server is not running"
+        assert self.proc is not None
+        os.killpg(self.proc.pid, sig)
+
+    def terminate(self) -> None:
+        """Send SIGTERM without waiting."""
+        self.send_signal(signal.SIGTERM)
+
+    def stop(self, seconds: float = 5.0) -> int | None:
+        """SIGTERM, then wait; escalates to SIGKILL if the process hangs. Returns the exit status."""
+        if not self.running:
+            return self.exit_code
+
+        self.terminate()
+        code = self.wait_for_exit(seconds)
+
+        if code is None:
+            self.kill()
+            return None
+
+        return code
+
+    def kill(self) -> None:
+        """SIGKILL the process group and reap it."""
+        if self.proc is None:
+            return
+        try:
+            os.killpg(self.proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        self.proc.wait()
+        self._join_reader()
+
+    def restart(self, *, hard: bool = False) -> None:
+        """Stop (SIGTERM, or SIGKILL when `hard`) and start again on the same data directory and port."""
+        if hard:
+            self.kill()
+        else:
+            assert self.stop() is not None, f"graceful shutdown hung and needed SIGKILL:\n{self.output}"
+        self.start()
+
+    def close(self) -> None:
+        """Always leaves no process behind."""
+        self.kill()

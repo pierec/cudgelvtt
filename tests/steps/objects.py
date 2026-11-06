@@ -1,0 +1,151 @@
+"""Builders for objects and op envelopes ([OBJ-1], [OBJ-7..12], [API-2]).
+
+Every builder returns a complete, valid object. Keyword arguments override the
+defaults: top-level fields (`x`, `y`, `w`, `h`, `z`, `parent`, `rot`, `id`) and the
+props of the kind. `omit=(...)` drops top-level fields to exercise the defaults of
+[OBJ-1c] and [OBJ-4].
+"""
+
+import copy
+import uuid
+from typing import Any
+
+JSON = dict[str, Any]
+
+TOP_LEVEL = ("id", "kind", "parent", "x", "y", "w", "h", "rot", "z")
+
+PROP_NAMES = {
+    "note": ("text", "color", "size"),
+    "room": ("shape", "label", "color", "doors"),
+    "shape": ("shape", "color"),
+    "image": ("file", "natural_w", "natural_h"),
+    "corridor": ("width", "points"),
+}
+
+
+def new_id() -> str:
+    return str(uuid.uuid4())
+
+
+def door(side: str = "N", t: float = 0.5, n: int = 1) -> JSON:
+    return {"side": side, "t": t, "n": n}
+
+
+def free_point(dx: float, dy: float) -> JSON:
+    return {"dx": dx, "dy": dy}
+
+
+def attached_point(room: str, side: str, t: float) -> JSON:
+    return {"room": room, "side": side, "t": t}
+
+
+def default_props(kind: str) -> JSON:
+    if kind == "note":
+        return {"text": "", "color": "#ffd966", "size": 14}
+    if kind == "room":
+        return {"shape": "rect", "label": "", "color": "#d9d2c3", "doors": []}
+    if kind == "shape":
+        return {"shape": "rect", "color": "#9fc5e8"}
+    if kind == "corridor":
+        return {"width": 10, "points": [free_point(0, 0), free_point(50, 0)]}
+    raise ValueError(f"no default props for kind {kind!r}")
+
+
+DEFAULT_SIZE = {"note": (100, 60), "room": (100, 80), "shape": (40, 40), "image": (100, 100), "corridor": (0, 0)}
+
+
+def build_object(kind: str, *, omit: tuple[str, ...] = (), props: JSON | None = None, **fields: Any) -> JSON:
+    """A full object of `kind`; see the module docstring for the override rules."""
+    prop_names = PROP_NAMES[kind]
+    unknown = [name for name in fields if name not in TOP_LEVEL and name not in prop_names]
+    if unknown:
+        raise ValueError(f"unknown field(s) for kind {kind!r}: {unknown}")
+
+    if props is None:
+        base = default_props(kind) if kind != "image" else {}
+        base.update({name: fields.pop(name) for name in list(fields) if name in prop_names})
+        props = base
+    elif any(name in prop_names for name in fields):
+        raise ValueError("pass either props= or individual props, not both")
+
+    if kind == "image" and props == {}:
+        raise ValueError("an image needs file=, natural_w= and natural_h=")
+
+    width, height = DEFAULT_SIZE[kind]
+    obj: JSON = {
+        "id": new_id(),
+        "kind": kind,
+        "parent": "",
+        "x": 0,
+        "y": 0,
+        "w": width,
+        "h": height,
+        "rot": 0,
+        "props": props,
+    }
+    obj.update(fields)
+
+    for name in omit:
+        obj.pop(name, None)
+
+    return obj
+
+
+def note(**fields: Any) -> JSON:
+    return build_object("note", **fields)
+
+
+def room(**fields: Any) -> JSON:
+    return build_object("room", **fields)
+
+
+def shape(**fields: Any) -> JSON:
+    return build_object("shape", **fields)
+
+
+def corridor(**fields: Any) -> JSON:
+    return build_object("corridor", **fields)
+
+
+def image(*, file: str, natural_w: int = 100, natural_h: int = 100, **fields: Any) -> JSON:
+    return build_object("image", file=file, natural_w=natural_w, natural_h=natural_h, **fields)
+
+
+def valid_object(kind: str, **fields: Any) -> JSON:
+    """A valid object of any kind; images reference a placeholder file, so a server must be
+    given a real upload via `image(file=...)` when the reference is validated."""
+    if kind == "image":
+        fields.setdefault("file", "0" * 64 + ".png")
+        return image(**fields)
+    return build_object(kind, **fields)
+
+
+def add_op(obj: JSON, op_id: str | None = None) -> JSON:
+    return {"op_id": op_id or new_id(), "type": "add", "object": copy.deepcopy(obj)}
+
+
+def update_op(object_id: str, patch: JSON, op_id: str | None = None) -> JSON:
+    return {"op_id": op_id or new_id(), "type": "update", "id": object_id, "patch": copy.deepcopy(patch)}
+
+
+def delete_op(object_id: str, op_id: str | None = None) -> JSON:
+    return {"op_id": op_id or new_id(), "type": "delete", "id": object_id}
+
+
+def clear_op(op_id: str | None = None) -> JSON:
+    return {"op_id": op_id or new_id(), "type": "clear"}
+
+
+def meta_op(op_id: str | None = None, **patch: Any) -> JSON:
+    return {"op_id": op_id or new_id(), "type": "meta", "patch": patch}
+
+
+def apply_to_known(known: JSON, op: JSON) -> JSON | None:
+    """The client-side expectation of an object after an add or update op, for bookkeeping."""
+    if op["type"] == "add":
+        return copy.deepcopy(op["object"])
+    if op["type"] == "update":
+        updated = copy.deepcopy(known)
+        updated.update(copy.deepcopy(op["patch"]))
+        return updated
+    return None

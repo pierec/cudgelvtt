@@ -1,0 +1,296 @@
+"""Step definitions: undo."""
+
+from collections.abc import Callable
+
+from pytest_bdd import given, then, when
+
+from steps import images
+from steps import objects as objs
+from steps.chamber import Chamber
+from steps.harness import expect_eventually
+from steps.rx import ENUM, INT, POINT, QUOTED, WHO, rx
+from steps.steps_common import RECEIVE_SECONDS, expect_applied, expect_model_object, expect_still_shown, upload_recorded
+from steps.vtt import Vtt
+
+SECOND_TAB = "Alice's second tab"
+IMAGE_SIZE = (300, 200)
+IMAGE_ANCHOR = (100, 100)
+OUTSIDE_THE_HALL = (400, 300)
+EDIT_STRIDE = 60
+HISTORY = ENUM("history", "undo", "redo")
+
+
+def await_sent_ops_echoed(vtt: Vtt, page: Chamber) -> None:
+    """Wait until every open view has the ops `page` sent, so a later gesture by another member starts from them."""
+    seqs = [r["seq"] for r in page.sent_requests(since_mark=False) if r["kind"] == "op" and r["seq"] is not None]
+    if seqs:
+        vtt.await_echo(max(seqs))
+
+
+def drag_to_anchor(vtt: Vtt, who: str, nick: str, x: float, y: float) -> None:
+    page = vtt.chamber_page(who)
+    page.drag_object(vtt.objects.id_of(nick), anchor_to=(x, y))
+    await_sent_ops_echoed(vtt, page)
+
+
+def drag_selection_out(vtt: Vtt, who: str) -> None:
+    page = vtt.chamber_page(who)
+    selected = page.selection()
+    assert selected, f"{who} has nothing selected to drag"
+    page.drag_object(selected[0], center_to=OUTSIDE_THE_HALL)
+    await_sent_ops_echoed(vtt, page)
+
+
+def post_by_another_member(vtt: Vtt, op: dict) -> None:
+    reply = vtt.post_op(vtt.helper.name, op)
+    expect_applied(reply)
+    vtt.await_echo(reply.seq)
+
+
+def press_history_button(page: Chamber, history: str) -> None:
+    if history == "undo":
+        page.undo()
+    else:
+        page.redo()
+
+
+def history_depth(page: Chamber, history: str) -> int:
+    return page.undo_depth() if history == "undo" else page.redo_depth()
+
+
+def other_history(history: str) -> str:
+    return "redo" if history == "undo" else "undo"
+
+
+def expect_depth_at_least(page: Chamber, history: str, minimum: int) -> None:
+    expect_eventually(lambda: history_depth(page, history) >= minimum, RECEIVE_SECONDS, f"{page.name}'s {history} depth reaching {minimum}")
+
+
+def consume_history_step(vtt: Vtt, page: Chamber, history: str, press: Callable[[], None]) -> None:
+    """Every outcome consumes the step: applied, target vanished, or rejected and discarded."""
+    page.settle()
+    expect_depth_at_least(page, history, 1)
+    before = history_depth(page, history)
+    press()
+    page.settle()
+    expect_eventually(lambda: history_depth(page, history) == before - 1, RECEIVE_SECONDS, f"{page.name}'s {history} depth dropping from {before} to {before - 1}")
+    await_sent_ops_echoed(vtt, page)
+
+
+def free_last_point_patch(vtt: Vtt, nick: str, who: str, x: float, y: float) -> dict:
+    corridor = expect_model_object(vtt, who, nick)
+    points = [dict(point) for point in corridor["props"]["points"]]
+    points[-1] = objs.free_point(x - corridor["x"], y - corridor["y"])
+    return {"props": {**corridor["props"], "points": points}}
+
+
+@given(rx("{who} placed a note {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = vtt.chamber_page(who)
+    page.place_note(nick)
+    await_sent_ops_echoed(vtt, page)
+    expect_depth_at_least(page, "undo", 1)
+
+
+@given(rx("a second tab open for {who} in the same session", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.chamber_pages[SECOND_TAB] = vtt.chamber_page(who).new_tab()
+
+
+@given(rx("{who} dragged {nick} to {to}", who=WHO(), nick=QUOTED("nick"), to=POINT()))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
+    drag_to_anchor(vtt, who, nick, x, y)
+
+
+@given(rx("{who} dragged {nick} out of {room}", who=WHO(), nick=QUOTED("nick"), room=QUOTED("room")))
+def _(vtt: Vtt, who: str, nick: str, room: str):
+    page = vtt.chamber_page(who)
+    page.drag_object(vtt.objects.id_of(nick), center_to=OUTSIDE_THE_HALL)
+    await_sent_ops_echoed(vtt, page)
+
+
+@given(rx("{who} dragged the selection out of {room}", who=WHO(), room=QUOTED("room")))
+def _(vtt: Vtt, who: str, room: str):
+    drag_selection_out(vtt, who)
+
+
+@given(rx("a note {nick} at {at} with z {z} and text {text}", nick=QUOTED("nick"), at=POINT(), z=INT("z"), text=QUOTED("text")))
+def _(vtt: Vtt, nick: str, x: float, y: float, z: int, text: str):
+    vtt.seed(nick, objs.note(x=x, y=y, z=z, text=text))
+
+
+@given(rx("an image {nick} on the board", nick=QUOTED("nick")))
+def _(vtt: Vtt, nick: str):
+    reply = upload_recorded(vtt, vtt.helper.name, images.png(*IMAGE_SIZE))
+    assert reply.status == 201, f"upload failed: {reply.status} {reply.text}"
+    uploaded = reply.json
+    w, h = IMAGE_SIZE
+    x, y = IMAGE_ANCHOR
+    vtt.seed(nick, objs.image(file=uploaded["file"], natural_w=uploaded["natural_w"], natural_h=uploaded["natural_h"], x=x, y=y, w=w, h=h))
+
+
+@given(rx("another member deleted {nick}", nick=QUOTED("nick")))
+def _(vtt: Vtt, nick: str):
+    post_by_another_member(vtt, objs.delete_op(vtt.objects.id_of(nick)))
+
+
+@given(rx("another member moved {nick} into {room}", nick=QUOTED("nick"), room=QUOTED("room")))
+def _(vtt: Vtt, nick: str, room: str):
+    patch = {"parent": vtt.objects.id_of(room), "x": 5, "y": 6}
+    post_by_another_member(vtt, objs.update_op(vtt.objects.id_of(nick), patch))
+
+
+@given(rx("another member moved the last point of {nick} to {to}", nick=QUOTED("nick"), to=POINT()))
+def _(vtt: Vtt, nick: str, x: float, y: float):
+    patch = free_last_point_patch(vtt, nick, "Alice", x, y)
+    post_by_another_member(vtt, objs.update_op(vtt.objects.id_of(nick), patch))
+
+
+@when("another member clears the chamber")
+def _(vtt: Vtt):
+    post_by_another_member(vtt, objs.clear_op())
+
+
+@given(rx("{who} pressed {history}", who=WHO(), history=HISTORY))
+def _(vtt: Vtt, who: str, history: str):
+    page = vtt.chamber_page(who)
+    consume_history_step(vtt, page, history, lambda: press_history_button(page, history))
+    expect_depth_at_least(page, other_history(history), 1)
+
+
+@when(rx("{who} presses {history}", who=WHO(), history=HISTORY))
+@when(rx("{who} clicks the {history} button", who=WHO(), history=HISTORY))
+def _(vtt: Vtt, who: str, history: str):
+    page = vtt.chamber_page(who)
+    consume_history_step(vtt, page, history, lambda: press_history_button(page, history))
+
+
+@when(rx("{who} presses undo in the second tab", who=WHO()))
+def _(vtt: Vtt, who: str):
+    first, second = vtt.chamber_page(who), vtt.chamber_page(SECOND_TAB)
+    first.settle()
+    expect_depth_at_least(first, "undo", 1)
+    second.loc("undo").click(force=True)
+    second.barrier()
+    first.barrier()
+    assert second.undo_depth() == 0, f"the second tab has undo depth {second.undo_depth()}"
+    assert first.undo_depth() >= 1, f"the second tab's undo consumed {who}'s own history: depth {first.undo_depth()}"
+
+
+@when(rx("{who} presses Ctrl+Z", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    if page.note_editor_visible():
+        page.settle()
+        page.press_key("Control+Z")
+        page.settle()
+    else:
+        consume_history_step(vtt, page, "undo", lambda: page.press_key("Control+Z"))
+
+
+@when(rx("{who} presses Ctrl+Shift+Z", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    consume_history_step(vtt, page, "redo", lambda: page.press_key("Control+Shift+Z"))
+
+
+@when(rx("{who} reloads the page", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.chamber_page(who).reload()
+
+
+@when(rx("{who} clears the board after confirming", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    page.request_clear()
+    page.confirm_clear()
+    expect_eventually(lambda: any(op["type"] == "clear" for op in page.sent_ops(since_mark=False)), RECEIVE_SECONDS, f"{who} sending a clear op")
+    page.barrier()
+    assert page.model_object_count() == 0, f"{who}'s model still holds {page.model_object_count()} object(s) after the clear"
+
+
+@when(rx("{who} opens {nick} for editing", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = vtt.chamber_page(who)
+    page.double_click_object(vtt.objects.id_of(nick))
+    expect_eventually(page.note_editor_visible, RECEIVE_SECONDS, f"{who}'s note editor opening for {nick!r}")
+
+
+@when(rx("{who} types {text}", who=WHO(), text=QUOTED("text")))
+def _(vtt: Vtt, who: str, text: str):
+    vtt.chamber_page(who).edit_note_text(text)
+
+
+@when(rx("{who} makes {n} separate edits", who=WHO(), n=INT("n")))
+def _(vtt: Vtt, who: str, n: int):
+    page = vtt.chamber_page(who)
+    page.place_note("Edited")
+    object_id = vtt.objects.id_of("Edited")
+    left, top = page.render_corners(object_id)[0]
+    for index in range(n - 1):
+        shift = EDIT_STRIDE if index % 2 == 0 else 0
+        page.drag_object(object_id, anchor_to=(left + shift, top))
+    page.settle()
+    expect_eventually(lambda: len(page.sent_ops(since_mark=False)) >= n, RECEIVE_SECONDS, f"{who} sending {n} ops")
+
+
+@then(rx("{who}'s {history} depth is {n}", who=WHO(), history=HISTORY, n=INT("n")))
+def _(vtt: Vtt, who: str, history: str, n: int):
+    page = vtt.chamber_page(who)
+    page.barrier()
+    expect_eventually(lambda: history_depth(page, history) == n, RECEIVE_SECONDS, f"{who}'s {history} depth being {n}")
+
+
+@then(rx("{who} has no notices", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    page.barrier()
+    assert page.notices() == [], f"{who} has notices: {page.notices()}"
+
+
+@then(rx("{nick} remains on {who}'s board", nick=QUOTED("nick"), who=WHO()))
+def _(vtt: Vtt, nick: str, who: str):
+    expect_still_shown(vtt, who, nick)
+
+
+@then(rx("{who}'s last op sent is a delete of {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = vtt.chamber_page(who)
+    object_id = vtt.objects.id_of(nick)
+
+    def last_is_delete() -> bool:
+        ops = page.sent_ops()
+        return bool(ops) and ops[-1]["type"] == "delete" and ops[-1]["id"] == object_id
+
+    expect_eventually(last_is_delete, RECEIVE_SECONDS, f"{who}'s last op sent being a delete of {nick!r}")
+
+
+@then("that op has a new op id")
+def _(vtt: Vtt):
+    sent = vtt.chamber_page("Alice").sent_ops(since_mark=False)
+    assert sent, "Alice sent no op"
+    *earlier, last = sent
+    known = {op["op_id"] for op in earlier}
+    assert last["op_id"], f"the op carries no op id: {last}"
+    assert last["op_id"] not in known, f"the op reuses the op id {last['op_id']} of an earlier op"
+
+
+@then(rx("the image {nick} loads successfully", nick=QUOTED("nick")))
+def _(vtt: Vtt, nick: str):
+    page = vtt.chamber_page("Alice")
+    object_id = vtt.objects.id_of(nick)
+    file = vtt.objects.object(nick)["props"]["file"]
+    restored = lambda: ((page.model_object(object_id) or {}).get("props") or {}).get("file")
+    expect_eventually(lambda: restored() == file, RECEIVE_SECONDS, f"{nick!r} back in Alice's model with its original file")
+    expect_eventually(lambda: page.image_loaded(file), RECEIVE_SECONDS, f"the image file of {nick!r} loading in Alice's page")
+    fetched = page.fetch_image(file)
+    assert fetched["status"] == 200 and fetched["content_type"].startswith("image/"), f"fetching {file} answered {fetched}"
+    failed = page.image_failures(file)
+    assert not failed, f"the image file of {nick!r} failed to load: {failed}"
+
+
+@then(rx("the {history} button is disabled", history=HISTORY))
+def _(vtt: Vtt, history: str):
+    page = vtt.chamber_page("Alice")
+    disabled = page.undo_disabled if history == "undo" else page.redo_disabled
+    expect_eventually(disabled, RECEIVE_SECONDS, f"the {history} button being disabled")

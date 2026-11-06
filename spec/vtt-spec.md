@@ -1,0 +1,489 @@
+# VTT v1 Specification
+
+Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
+
+Status: v0.7, frozen for the v1 acceptance suite.
+Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
+MUST / SHOULD / MAY follow RFC-2119.
+Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
+
+**Authority.** This document states intent and owns the ID registry; the Gherkin suite in `tests/features/` is the executable definition of behavior.
+Where a scenario and this document disagree, the scenario decides what the product does, and the disagreement is a defect to be fixed in whichever artifact is wrong.
+
+## Format conventions
+
+- One statement per physical line. Long lines are expected; a one-word change produces a one-line diff.
+- One testable statement per ID. A split keeps the parent's number for its first claim (`[ROOM-3]`) and adds letters (`[ROOM-3b]`); new statements take the next free number.
+- From v0.7 on, IDs are immutable: never renumber, never reuse. A withdrawn statement stays as a tombstone line (`[X-n] (tombstone) withdrawn: <reason>`).
+- An umbrella ID may carry tabulated contract that fails as a unit (field sets, route table, config keys).
+- Statements of absence ("v1 has no X") live in the non-goals list and carry no ID. Informative content is marked `*(informative)*` and never carries RFC-2119 keywords.
+- The decision log records version-level history; tombstones record statement-level lifecycle.
+
+Lingo: a **chamber** is one shared board. An **obol** is the server-generated join token for a chamber: the coin you pay the ferryman.
+
+---
+
+## GOAL — Goals & non-goals
+
+*(informative — this section describes intent and has no testable statements)*
+
+Goals:
+
+- A collaborative whiteboard for improvisational / sandbox / theatre-of-the-mind RPG play. The GM lays down dungeon rooms, corridors, notes and images live, in front of the players. Closer to Miro than to Foundry/Forge.
+- Fuss-free joining: a chamber id + obol, no accounts, no registration.
+- Trivial self-hosting: one deployable unit, embedded storage, small footprint on a modest VPS.
+- About 5 good-faith collaborators. No permissions, no roles: anyone in a chamber can do anything to it.
+- Zero-config runnable; configuration only to override defaults.
+
+Non-goals for v1 (the explicit cut line):
+
+- Fog of war, tokens/initiative, dice, embedded spreadsheet, asset manager, multi-chamber lobby browser.
+- Mobile/touch support.
+- Live cursors, drag-ghosts, and live updates while another member is dragging. Others see a move when it is dropped.
+- Accounts, permissions, per-member activity indication, authorship attribution.
+- Obol display after creation, obol recovery, obol rotation. A lost obol means no new member can join that chamber.
+- Chamber deletion in the app (the operator removes the chamber's data directory). Admin API (administration is config file + filesystem).
+- In-app TLS (a reverse proxy handles it). Op rate limiting (a reverse proxy handles it).
+- Door kinds or door open/closed state. Room nesting. Room or corridor rotation. Shape flip/variant fields. Marquee selection.
+- Undo of `clear` or `meta` ops. Undo history that survives a page reload.
+- Unit conversion: "1 square = 5 ft" is a display annotation at most.
+
+---
+
+## TERM — Terminology
+
+*(informative — definitions, no testable statements)*
+
+| Term       | Meaning                                                           |
+|------------|-------------------------------------------------------------------|
+| chamber    | One shared board; the aggregate root of all state                 |
+| obol       | Server-generated secret token granting entry to one chamber       |
+| object     | Anything placed on the board (room, corridor, image, note, shape) |
+| room       | Container object with doors                                       |
+| op         | Client → server change request                                    |
+| event      | Server → client message (snapshot, op, presence)                  |
+| effects    | Server-computed patches to other objects, carried on an op event  |
+| projection | Current chamber state, updated with every applied op              |
+| presence   | Ephemeral set of connected members; never persisted               |
+| seq        | Server-assigned monotonic sequence number of an applied op        |
+| client     | One join: a `client_id` issued at join and kept by its cookie     |
+
+---
+
+## ARCH — Application architecture
+
+ARCH statements are structural. They are verified by `make check-arch` and review, not by scenarios.
+
+```
+Web adapter ──calls──▶ Chamber core ◀──implements── Storage adapter
+(HTTP, SSR, SSE,       (transport-                  (one concrete
+ JSON, cookies)         agnostic)                    implementation)
+```
+
+*(informative — the diagram)*
+
+- [ARCH-1] Adapters depend on the core; the core imports neither adapter. Nothing in the core references HTTP, SSE, JSON, cookies, files, pages, or SQL.
+- [ARCH-2] The core exposes the behavioral surface of this document as plain operations and event streams over domain types.
+- [ARCH-3] The core operation set is: `create_chamber(name?) → {id, obol}`; `authenticate(id, obol) → ok?`; `submit_op(client, op) → {seq?} | rejection`; `subscribe(client) → snapshot + ordered event stream`; `unsubscribe(client)`; `store_image(bytes) → {file, dims}`; `load_image(file) → bytes`; plus chamber load/unload and eviction.
+- [ARCH-4] Events originate in the core; adapters render them onto a wire.
+- [ARCH-5] The web adapter contains no domain rules: routing, session cookies, JSON mapping, SSE framing and keepalives, server-rendered pages, and dropping slow consumers only.
+- [ARCH-6] Persistence is a port: a small struct of procedures owned by the core, implemented by the storage adapter, and wired in `main`. One production implementation exists; a test double MAY exist.
+- [ARCH-6b] Storage concepts (files, pages, SQL) MUST NOT appear in the core or the web adapter, including in the fields of domain types.
+- [ARCH-7] The domain model is canonical; wire JSON is a derived mapping defined at the adapter boundary.
+- [ARCH-8] Wall geometry (§ROOM-10) has exactly two implementations, server and client, and they MUST agree. Containment rules ([ROOM-2], [ROOM-3b], [ROOM-3c]) exist only in the client.
+- [ARCH-9] Config values, the clock, and id/random generation are supplied to the core from outside.
+
+---
+
+## CHAM — Chamber lifecycle & sessions
+
+- [CHAM-1] Anyone who can reach the server MAY create a chamber via `POST /chambers`; creation is unauthenticated.
+- [CHAM-1b] The chamber name is optional at creation and defaults to "Untitled chamber".
+- [CHAM-1c] A chamber name MUST be 1 to 120 characters after trimming; otherwise the request is rejected with `invalid_name`.
+- [CHAM-2] Chamber ids are server-generated 8-character codes from the alphabet `23456789ABCDEFGHJKMNPQRSTUVWXYZ`. The share URL is `/c/{id}`.
+- [CHAM-2b] `GET /c/{id}` with a non-canonical case MUST respond 308 redirecting to the canonical uppercase id, so a code read aloud and typed in lowercase works.
+- [CHAM-2c] `POST /c/{id}/join` accepts any case of the id and issues a cookie scoped to the canonical path.
+- [CHAM-3] The obol is generated at chamber creation from a cryptographic random source as 9 characters of the same alphabet.
+- [CHAM-3b] The obol is persisted only as a salted hash; its readable form MUST NOT appear anywhere in the data directory.
+- [CHAM-3c] The readable obol is returned exactly once, in the `POST /chambers` response; no other response ever contains it.
+- [CHAM-3e] Obol comparison is case-insensitive.
+- [CHAM-4] Joining requires a display name and the obol via `POST /c/{id}/join`. A wrong obol is rejected with `invalid_obol`.
+- [CHAM-4b] On join success the server issues a signed session cookie that is `HttpOnly`, `SameSite=Lax`, path-scoped to `/c/{canonical id}`, with `Max-Age` equal to `session_ttl_seconds`, and `Secure` when `public_base_url` starts with `https://`.
+- [CHAM-4c] Each successful join mints a new `client_id`; the cookie carries that `client_id` and the display name.
+- [CHAM-4d] `GET /c/{id}` with a valid session MUST re-issue the cookie with a fresh expiry.
+- [CHAM-4e] A display name MUST be 1 to 40 characters after trimming; otherwise the join is rejected with `invalid_display_name`.
+- [CHAM-5] Duplicate display names are allowed; `client_id`s disambiguate.
+- [CHAM-6] A missing, expired, tampered, or other-chamber cookie yields 401 `invalid_session` on the `events`, `ops`, and `img` routes.
+- [CHAM-6b] On 401 the client MUST present a rejoin overlay and keep the last known board visible behind it.
+- [CHAM-6c] Every `/c/{id}` route naming a chamber that does not exist responds 404 `unknown_chamber`.
+- [CHAM-7] The chamber name is editable by any member at any time, via a `meta` op ([OPS-7]).
+
+## PRES — Presence
+
+- [PRES-1] Presence is ephemeral: held in memory only, and empty after a server restart.
+- [PRES-2] The UI shows a roster: the display names of connected members and a count.
+- [PRES-3] A client's first connection broadcasts a `join` presence event and its last connection's end broadcasts a `leave` presence event, to all other connections.
+- [PRES-5] A client with several simultaneous connections appears once in `peers` and counts once in `count`.
+- [PRES-6] A connection reset by the peer produces its `leave` within two keepalive intervals.
+
+---
+
+## OBJ — Object model
+
+- [OBJ-1] Every object has: `id` (client-generated uuid), `kind`, `parent` (empty = world), anchor `x,y`, size `w,h`, `rot` (degrees), `z`, and kind-specific `props`. (Umbrella ID over the field set.)
+- [OBJ-1c] On `add`, `parent` defaults to empty, `rot` to 0, and `z` per [OBJ-4]; every other object field and every prop of the object's kind is required.
+- [OBJ-1b] The world y axis grows downward; north is up. An object's anchor is the top-left corner of its unrotated bounding box and its center is `(x + w/2, y + h/2)`.
+- [OBJ-2] Coordinates are floats in abstract world units; fractional values round-trip without loss.
+- [OBJ-2b] A parented object's `x,y` is relative to its room's anchor.
+- [OBJ-3] The grid is square; its period is chamber meta (default 10 units), changeable via a `meta` op ([OPS-7]).
+- [OBJ-3b] Changing the grid period never changes object coordinates.
+- [OBJ-4] On `add`, a missing `z` is assigned `max(z)+1` over live objects, or 1 in an empty chamber.
+- [OBJ-4b] On `add`, a supplied `z` is kept as given.
+- [OBJ-4c] Objects with equal `z` order by ascending `id`, identically on all clients.
+- [OBJ-4d] Reordering is a `z` patch; the UI offers exactly bring-to-front (`max(z)+1`) and send-to-back (`min(z)-1`).
+- [OBJ-5] Notes, images and shapes MAY have a non-zero `rot`, clockwise on screen, around the object's center.
+- [OBJ-5b] Rooms and corridors MUST have `rot == 0`.
+- [OBJ-6] Kinds are `room`, `corridor`, `image`, `note`, `shape`.
+- [OBJ-7] `room` props: `shape` (rect | ellipse | triangle | hex), `label`, fill `color`, `doors[]`. (Umbrella ID over the prop set.)
+- [OBJ-8] `shape` props: `shape` (same enum), fill `color`. (Umbrella ID over the prop set.)
+- [OBJ-9] `note` props: `text`, `color`, font `size`. (Umbrella ID over the prop set.)
+- [OBJ-9b] A note's `w,h` are explicit and user-resizable.
+- [OBJ-9c] Note text MUST wrap within the box.
+- [OBJ-9d] Note text overflow MUST be clipped, with a visual indicator.
+- [OBJ-10] `image` props: `file` reference, `natural_w`, `natural_h`. (Umbrella ID over the prop set.)
+- [OBJ-10b] A dropped image's initial size preserves its aspect ratio and fits within 400 world units on its longer side; the user MAY resize it freely afterwards.
+- [OBJ-11] `corridor` props: `width` and an ordered list of at least 2 points. Each point is either `{"dx", "dy"}` (Free, relative to the corridor anchor) or `{"room", "side", "t"}` (Attached). (Umbrella ID over the prop set.)
+- [OBJ-11b] A corridor's `w` and `h` MUST be 0; its extent is defined by its points.
+- [OBJ-12] A door is `{side, t, n}`: a compass wall address, a 0..1 position along the wall, and a per-room number.
+
+## ROOM — Room semantics
+
+Containment:
+
+- [ROOM-1] Rooms are the only containers, and the hierarchy is flat.
+- [ROOM-1b] Rooms never take a parent ([OPS-10b]).
+- [ROOM-2] "Inside" means the object's center point lies within the room's outline; points on the boundary are inside.
+- [ROOM-3] The client computes parenting at creation and at drop-end, never mid-drag.
+- [ROOM-3b] The drop-parent is the smallest containing room by area.
+- [ROOM-3c] Drop-parent ties resolve to the topmost by `z`.
+- [ROOM-3d] Dragging an object out of all rooms unparents it.
+- [ROOM-3e] Dropping a room inside a larger room leaves the dropped room world-parented.
+- [ROOM-4] A patch changing `parent` MUST carry `{parent, x, y}` together, with coordinates against the new parent's anchor or the world.
+- [ROOM-5] Moving a room is one op on the room; its children's stored coordinates do not change and their world positions follow.
+- [ROOM-6] Deleting a room unparents its children, converting their relative coordinates to world coordinates, as part of the delete.
+- [ROOM-6b] The room's `delete` event carries each conversion in `effects` as `{id, patch: {parent: "", x, y}}`; clients apply effects as given.
+- [ROOM-7] Shrinking a room leaves children outside its walls parented, with unchanged relative coordinates.
+- [ROOM-8] A room's children render immediately above their room: `z` orders rooms and world-parented objects, and orders children only within their room.
+
+Doors & wall addressing:
+
+- [ROOM-10] Wall addressing maps a compass `side` to a wall by shape, per the table below, for doors and corridor attachments alike. (Umbrella ID over the table.)
+
+  | side | rect | triangle | hex | ellipse |
+  |------|------|----------|-----|---------|
+  | N    | N    | NE       | N   | N       |
+  | NE   | E    | NE       | NE  | NE      |
+  | E    | E    | NE       | SE  | E       |
+  | SE   | S    | S        | SE  | SE      |
+  | S    | S    | S        | S   | S       |
+  | SW   | W    | S        | SW  | SW      |
+  | W    | W    | NW       | NW  | W       |
+  | NW   | N    | NW       | NW  | NW      |
+
+- [ROOM-10b] Outlines are defined within the room's `w × h` box, clockwise from the first listed vertex. Rect: its four corners from top-left. Triangle: apex `(w/2, 0)`, `(w, h)`, `(0, h)`. Flat-top hex: `(w/4, 0)`, `(3w/4, 0)`, `(w, h/2)`, `(3w/4, h)`, `(w/4, h)`, `(0, h/2)`.
+- [ROOM-10c] A wall point is `A + t·(B − A)` where `A → B` is the wall in clockwise order: rect N runs left to right, E top to bottom, S right to left, W bottom to top.
+- [ROOM-10d] On an ellipse a side is a fixed point at compass angle `θ` (N = 0°, clockwise in 45° steps): `(w/2 + (w/2)·sin θ, h/2 − (h/2)·cos θ)`. `t` is ignored.
+- [ROOM-11b] Each door carries a per-room number `n`, unique among the room's doors, assigned by the client as `max(n)+1`, or 1 for the first.
+- [ROOM-11c] The door number is rendered next to the door.
+- [ROOM-12] The client spreads a wall's doors at `t = (i+1)/(count+1)` when a door is added.
+- [ROOM-12b] The user MAY drag a door along its wall to adjust `t`.
+- [ROOM-13] Ellipse rooms allow at most one door per side ([OPS-10e]); other shapes allow unlimited doors per wall.
+- [ROOM-14] Door edits replace the whole `doors` array via a props patch ([OPS-3b]).
+
+## CORR — Corridor anchoring
+
+- [CORR-1] Corridors are always world-parented ([OPS-10k]).
+- [CORR-2] An Attached point's position resolves against the addressed room's current wall geometry ([ROOM-10]).
+- [CORR-3] The projection stores attachment references, never resolved coordinates.
+- [CORR-3b] Moving or resizing a room requires no corridor op: attached geometry follows on every client.
+- [CORR-4] When a room is deleted, the server converts its Attached points to Free at their last resolved positions, relative to the corridor anchor, as part of the delete.
+- [CORR-4b] The room's `delete` event carries each conversion in `effects` as `{id, patch: {props}}`; clients apply effects as given.
+- [CORR-5] Releasing a dragged or freshly drawn endpoint within snap distance of a room wall attaches it, with `side` and `t` derived from the drop position.
+- [CORR-5b] Snap distance is one grid period, measured from the unsnapped pointer position.
+- [CORR-5d] Grid snapping does not apply to an endpoint that attaches; `t` derives from the unsnapped pointer position.
+- [CORR-5c] Dragging an attached endpoint away detaches it to Free at its dropped position.
+- [CORR-6] Only endpoints attach; middle points MUST be Free ([OPS-10p]).
+
+## OPS — Operations
+
+- [OPS-1] Op types are `add`, `update`, `delete`, `clear`, `meta`.
+- [OPS-2] `add` carries a full object with a client-generated id. An id equal to a live object's id is rejected with `duplicate_id`.
+- [OPS-2b] An id whose object has been deleted MAY be added again.
+- [OPS-3] `update` carries a patch of top-level fields; listed fields are replaced and unlisted fields are untouched.
+- [OPS-3b] A patch's `props` is replaced wholesale, never deep-merged.
+- [OPS-4] `id` and `kind` are immutable ([OPS-10h]).
+- [OPS-5] `update` or `delete` naming an unknown id responds `{seq: null}`: the op is neither persisted nor broadcast.
+- [OPS-6] `clear` removes all objects unconditionally.
+- [OPS-6b] The client MUST confirm with the user before sending `clear`.
+- [OPS-7] `meta` carries a chamber-meta patch with fields `name` and `grid_period`; it is persisted and broadcast like object ops.
+- [OPS-8] Every op carries a client-generated `op_id`. Resubmitting an applied op with the same `(client_id, op_id)` returns its original `seq` without re-applying or re-broadcasting it.
+- [OPS-8b] Rejected and no-op submissions are not remembered: a retry is evaluated afresh.
+- [OPS-9] The server assigns each applied op the next `seq`, contiguous from 1 per chamber; application order is seq order.
+- [OPS-9b] Conflicting updates resolve last-write-wins by seq per top-level field, with `props` as one field.
+- [OPS-10] Validation rejects with the codes in §API, persisting and broadcasting nothing, and is evaluated against the object as it would be after the op. Umbrella over:
+- [OPS-10a] Reject `parent_not_room`: a `parent` that does not name a live room.
+- [OPS-10b] Reject `room_cannot_have_parent`: a room with a non-empty `parent`.
+- [OPS-10c] Reject `unknown_attachment_room`: an Attached point naming a room that is not live.
+- [OPS-10d] Reject `t_out_of_range`: a door or attachment `t` outside [0,1].
+- [OPS-10e] Reject `duplicate_ellipse_side`: two doors on the same side of an ellipse room.
+- [OPS-10f] Reject `payload_too_large`: an op body over the [MEM-1b] limit.
+- [OPS-10g] Reject `unknown_kind`: a `kind` outside [OBJ-6].
+- [OPS-10h] Reject `immutable_field`: a patch naming `id` or `kind`.
+- [OPS-10i] Reject `invalid_grid_period`: a non-positive `grid_period`.
+- [OPS-10j] Reject `rotation_not_allowed`: non-zero `rot` on a room or corridor.
+- [OPS-10k] Reject `corridor_cannot_have_parent`: a corridor with a non-empty `parent`.
+- [OPS-10l] Reject `parent_without_coordinates`: a patch with `parent` lacking `x` or `y`.
+- [OPS-10m] Reject `duplicate_door_number`: two doors in a room with the same `n`.
+- [OPS-10n] Reject `invalid_size`: `w` or `h` not positive on a non-corridor, or not zero on a corridor.
+- [OPS-10o] Reject `invalid_payload`: malformed JSON, a missing required field, a wrong type, an unknown field, an unknown enum value, a non-finite number, or an unknown op type.
+- [OPS-10p] Reject `invalid_corridor`: fewer than 2 points, an Attached middle point, or non-positive `width`.
+- [OPS-10q] Reject `unknown_image`: an image `file` that is not an upload stored in this chamber.
+- [OPS-10r] Reject `invalid_name`: a `meta` name failing [CHAM-1c].
+
+## SYNC — Synchronization
+
+- [SYNC-1] Transport is one SSE stream server→client and one POST per op client→server.
+- [SYNC-2] On connect the first event is `snapshot`: `{client_id, meta: {name, grid_period}, seq, objects[], peers[]}`. `seq` is 0 before any op has applied, and `peers` includes the connecting client.
+- [SYNC-2b] Each applied op appears in the snapshot or as a later event for a connecting subscriber, exactly one of the two.
+- [SYNC-3b] An `op` event's `op` is the op as applied, including any server-assigned `z`.
+- [SYNC-3] Subsequent `op` events arrive in seq order without gaps, each with SSE `id: <seq>` and data `{seq, client_id, op, effects}`; `effects` is an empty array unless the op is a room delete.
+- [SYNC-4] `presence` events carry `{status, client_id, name, count}`.
+- [SYNC-5] The server emits an SSE comment line roughly every `keepalive_seconds`.
+- [SYNC-6] A reconnect performs a fresh full handshake with a new snapshot; `Last-Event-ID` is not consulted.
+- [SYNC-6b] A reconnecting client keeps its `client_id`.
+- [SYNC-7] A client changes committed board state only from events, including for its own ops, which it matches by `op_id`.
+- [SYNC-7b] A client renders its gesture in progress as a local preview that is not board state and is discarded when the gesture's echo or rejection arrives.
+- [SYNC-8] A drag emits no ops while moving and exactly one `update` on release.
+- [SYNC-8b] A release with no net movement emits no op.
+- [SYNC-9] A subscriber that stops reading is disconnected within `sse_write_timeout_seconds` of its stream filling up, and delivery to the other subscribers continues.
+- [SYNC-9b] A dropped client resyncs via [SYNC-6].
+- [SYNC-10] A client submits its ops one at a time, in the order issued, awaiting each response.
+
+## UNDO — Undo & redo
+
+Undo is a client feature: undo and redo are ordinary ops and the server has no notion of them.
+
+- [UNDO-1] Each browser tab keeps its own in-memory undo history, neither synced nor persisted.
+- [UNDO-2] Only ops from this tab's user actions that were applied (echoed) enter the history; ops sent by undo or redo never do.
+- [UNDO-3] One user action is one undo step, including a bulk action of many ops.
+- [UNDO-3b] Undo sends a step's inverse ops in reverse of their original order; redo sends them in their original order.
+- [UNDO-4] Undo and redo send ordinary ops with new `op_id`s.
+- [UNDO-5] Undoing an `add` deletes the object.
+- [UNDO-6] Undoing an `update` restores the patched fields to their values just before that update applied, overwriting any later edits to those fields.
+- [UNDO-7] Undoing a `delete` re-adds the object with its original `id`, `z`, `props`, and position.
+- [UNDO-7b] Undoing a room `delete` re-parents each child from that delete's `effects` that still exists and is still world-parented, keeping its world position.
+- [UNDO-7c] Undoing a room `delete` re-attaches each corridor point from that delete's `effects` that is still Free at its converted position.
+- [UNDO-8] Redo re-applies the most recently undone step.
+- [UNDO-8b] A new user action empties the redo list.
+- [UNDO-9] The history holds the latest 100 steps; older steps are dropped.
+- [UNDO-10] An op of a step that responds `{seq: null}` because its target no longer exists has no effect and the step continues; the step is consumed.
+- [UNDO-11] When an op of a step is rejected, the step's remaining ops are not sent, the step is discarded, and the client shows a transient notice.
+- [UNDO-12] `clear` and `meta` ops never enter the history.
+- [UNDO-12b] Receipt of a `clear` event empties the undo and redo lists on every client.
+- [UNDO-13] Undo and redo are available as toolbar buttons and as Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z; the buttons are disabled when their list is empty.
+- [UNDO-13b] While a note's text is being edited, the keyboard shortcuts act on the text and not on the history.
+
+## PER — Persistence & projections
+
+- [PER-1] Each chamber's state lives under its own directory, `<data_dir>/chambers/{id}/`, so removing that directory removes the chamber.
+- [PER-2] Every applied op is recorded in an op log with its seq, op_id, client_id, type, payload, and timestamp.
+- [PER-2b] Every applied op MUST survive a server process crash once it has been broadcast or acknowledged.
+- [PER-2c] The op log and the projection MUST NOT diverge across a crash.
+- [PER-3] A restarted server serves the same chamber state and continues the same `seq` sequence.
+- [PER-4] The op log MAY be truncated to the latest `op_log_retain` ops; truncation has no client-visible effect other than ending [OPS-8] dedupe for truncated ops.
+- [PER-5] Uploaded images are named by the SHA-256 of their content and live in the chamber's directory; uploading identical bytes twice returns the same `file`.
+- [PER-5b] Image files are never auto-deleted in v1, which is what lets [UNDO-7] restore a deleted image.
+- [PER-6] A copy of the data directory taken while the server is stopped is a complete backup.
+- [PER-7] On SIGTERM the server closes its streams and storage and exits with status 0.
+
+## MEM — Resource limits & eviction
+
+- [MEM-1] Quota values are configurable per [CONF-3]. One ID per row:
+
+  | ID       | Quota                 | Config key                       | Default | Rejection code          |
+  |----------|-----------------------|----------------------------------|---------|-------------------------|
+  | [MEM-1a] | objects per chamber   | `quotas.objects_per_chamber`     | 10000   | `object_quota_exceeded` |
+  | [MEM-1b] | op body bytes         | `quotas.op_payload_bytes`        | 65536   | `payload_too_large`     |
+  | [MEM-1c] | image file bytes      | `quotas.image_bytes`             | 10485760 | `image_too_large`      |
+  | [MEM-1d] | image bytes per chamber | `quotas.chamber_images_bytes`  | 524288000 | `image_quota_exceeded` |
+  | [MEM-1e] | SSE connections per chamber | `quotas.subscribers_per_chamber` | 32 | `subscriber_limit`      |
+  | [MEM-1f] | chambers per server   | `quotas.chambers`                | 1000    | `chamber_limit`         |
+
+- [MEM-1g] [MEM-1d] counts each distinct image once.
+- [MEM-2] A quota violation is rejected with its machine-readable code, and the client surfaces a transient notice.
+- [MEM-3] A chamber with no subscribers for `idle_unload_seconds` is unloaded.
+- [MEM-3b] Unloading and reloading MUST be transparent: the next request reloads the chamber and returns identical state.
+- [MEM-3c] Loads, idle unloads, and pressure evictions are each logged as one line containing `event=chamber_loaded`, `event=chamber_unloaded`, or `event=chamber_evicted`, and `id=<chamber id>`.
+- [MEM-4] When loaded chambers exceed `max_loaded_chambers` or estimated loaded bytes exceed `max_loaded_bytes`, the server evicts least-recently-used idle chambers.
+- [MEM-4b] A chamber with live subscribers MUST NOT be evicted.
+
+## CONF — Server configuration
+
+- [CONF-1] The server MUST run with no configuration: every setting has the default in [CONF-3].
+- [CONF-2] Configuration is read from `./cudgelvtt.conf`, or the path given by `--config`, when that file exists. Lines are `key = value`; blank lines and lines starting with `#` are ignored.
+- [CONF-2b] Each key MAY be overridden by the environment variable `VTT_` + the uppercased key with `.` replaced by `_`; the environment wins over the file.
+- [CONF-2c] An unknown key or an invalid value makes the server exit non-zero at startup with a message naming the key.
+- [CONF-3] Keys and defaults (umbrella ID over the table):
+
+  | Key                         | Default     | Meaning                                         |
+  |-----------------------------|-------------|-------------------------------------------------|
+  | `listen.host`               | `0.0.0.0`   | bind address                                    |
+  | `listen.port`               | `8080`      | bind port                                       |
+  | `data_dir`                  | `./data`    | chamber stores + images                         |
+  | `public_base_url`           | `""`        | prefix for the `url` in `POST /chambers`; empty means a relative `/c/{id}` |
+  | `quotas.*`                  | per [MEM-1] | the six quota values                            |
+  | `idle_unload_seconds`       | `900`       | [MEM-3]; fractions allowed                      |
+  | `max_loaded_chambers`       | `64`        | [MEM-4]                                         |
+  | `max_loaded_bytes`          | `536870912` | [MEM-4]                                         |
+  | `keepalive_seconds`         | `20`        | [SYNC-5]; fractions allowed                     |
+  | `sse_write_timeout_seconds` | `10`        | [SYNC-9]; fractions allowed                     |
+  | `session_ttl_seconds`       | `2592000`   | [CHAM-4b]; 30 days                              |
+  | `op_log_retain`             | `100000`    | [PER-4]                                         |
+  | `log_level`                 | `info`      | debug, info, warn, error                        |
+
+## API — API surface
+
+- [API-1] The route table below is normative (umbrella ID over the routes):
+
+| Route                    | Session | Success                                                      |
+|--------------------------|---------|--------------------------------------------------------------|
+| `GET /`                  | no      | 200 landing page: create-chamber + join forms                |
+| `GET /static/{path}`     | no      | 200 embedded asset                                           |
+| `POST /chambers`         | no      | 201 `{id, obol, url}`                                        |
+| `GET /c/{id}`            | no      | 200 board shell with a valid session, else 200 join form     |
+| `POST /c/{id}/join`      | no      | 200 `{client_id, name}` + session cookie                     |
+| `GET /c/{id}/events`     | yes     | 200 SSE stream                                               |
+| `POST /c/{id}/ops`       | yes     | 200 `{seq}`; `{seq: null}` for a no-op                       |
+| `POST /c/{id}/img`       | yes     | 201 `{file, natural_w, natural_h}`; raw image bytes as body  |
+| `GET /c/{id}/img/{file}` | yes     | 200 image bytes                                              |
+
+- [API-2] The op envelopes below are normative (umbrella ID over the five shapes):
+
+```json
+{ "op_id": "uuid", "type": "add",    "object": { "...full object..." } }
+{ "op_id": "uuid", "type": "update", "id": "...", "patch": { "x": 10, "props": { "...complete props..." } } }
+{ "op_id": "uuid", "type": "delete", "id": "..." }
+{ "op_id": "uuid", "type": "clear" }
+{ "op_id": "uuid", "type": "meta",   "patch": { "name": "The Sunken Vault" } }
+```
+
+- [API-3] Routes marked "yes" in [API-1] require the session cookie ([CHAM-6]).
+- [API-4] Error responses are JSON `{error: "<code>"}`, using the code and status below (umbrella ID over the table):
+
+  | Status | Codes |
+  |--------|-------|
+  | 400 | `invalid_payload` |
+  | 401 | `invalid_session` |
+  | 403 | `invalid_obol` |
+  | 404 | `unknown_chamber`, `not_found` |
+  | 409 | `duplicate_id` |
+  | 413 | `payload_too_large`, `image_too_large` |
+  | 415 | `unsupported_image` |
+  | 422 | `invalid_name`, `invalid_display_name`, `parent_not_room`, `room_cannot_have_parent`, `corridor_cannot_have_parent`, `unknown_attachment_room`, `t_out_of_range`, `duplicate_ellipse_side`, `duplicate_door_number`, `unknown_kind`, `immutable_field`, `invalid_grid_period`, `rotation_not_allowed`, `parent_without_coordinates`, `invalid_size`, `invalid_corridor`, `unknown_image`, `object_quota_exceeded`, `image_quota_exceeded` |
+  | 429 | `subscriber_limit`, `chamber_limit` |
+
+- [API-5] Image uploads accept PNG, JPEG, WebP, and GIF identified by magic bytes, whatever the declared type; anything else is rejected with `unsupported_image`.
+- [API-6] Image responses carry the sniffed `Content-Type` and `X-Content-Type-Options: nosniff`.
+- [API-8] `POST /chambers` takes a JSON body `{name?}` and `POST /c/{id}/join` takes a JSON body `{name, obol}`.
+- [API-7] An image path that is not a stored file of this chamber, including any traversal attempt, responds 404 `not_found`.
+
+## UI — User interface
+
+The spec defines screens, tools and interaction behaviors, not pixels.
+
+### Screens
+
+*(informative — wireframes)*
+
+```
+Join screen (also the "session expired" rejoin overlay):
+
++------------------------------------------+
+|   Chamber: 7K3Q9Z2W                      |
+|   Name:  [________________]              |
+|   Obol:  [________________]              |
+|              [ Enter ]                   |
++------------------------------------------+
+
+Chamber shell:
+
++----------------------------------------------------------------------+
+| The Sunken Vault ✎   Ann, Brego +2  [share] [grid: 10] [snap ✓]      |
++----------------------------------------------------------------------+
+| [select][pan][room][shape][corr][note][door][img] [↶][↷]  zoom: 100% |
++----------------------------------------------------------------------+
+|                         (infinite canvas)                            |
++----------------------------------------------------------------------+
+
+Selected-room popover:
+
++--------------------------------+
+| shape: [rect ▾]   color: [■]   |
+| w: [ 40 ]  h: [ 30 ]           |
+| label: [________________]      |
+| [front] [back] [delete]        |
++--------------------------------+
+```
+
+### Behaviors
+
+- [UI-1] Tools are select/move, pan, room, shape, corridor, note, door, image.
+- [UI-1b] The wheel zooms and a control resets the zoom to 100%, where one world unit is one CSS pixel; a new view starts at 100% with integer screen offsets.
+- [UI-1c] Space-drag and middle-drag pan the view.
+- [UI-2] Dragging a rectangle with the room or shape tool emits one `add` on release.
+- [UI-2b] The selected room or shape exposes typed `w/h` inputs, a shape picker and a fill color in its popover.
+- [UI-3] With the corridor tool, clicks place points and Esc finishes, emitting one `add`.
+- [UI-3b] A double-click on the last placed point also finishes the corridor, adding no further point.
+- [UI-4] With the note tool, a click places a note and opens editing.
+- [UI-4b] Double-clicking a note re-opens editing, and its text is sent as one `update` when editing ends.
+- [UI-4d] Ending an edit with unchanged text emits no op.
+- [UI-4c] Drag handles resize a note ([OBJ-9b]).
+- [UI-5] Dropping an image file on the canvas uploads it, then emits one `add` referencing it.
+- [UI-6] With the door tool on a selected room, clicking a wall adds an auto-numbered door ([ROOM-11b]).
+- [UI-6b] Clicking an existing door with the door tool removes it.
+- [UI-7] A click selects an object, and shift-click extends the selection.
+- [UI-7b] The Del key and the popover delete the selection, emitting one op per object.
+- [UI-8] Grid snapping is a per-client preference: on by default, toggleable, not synced.
+- [UI-8b] With snapping on, room/shape create, move and resize, and corridor endpoints, snap to grid intersections.
+- [UI-9] The chamber name and grid period are editable in the top bar, emitting a `meta` op.
+- [UI-10] The share panel shows the chamber URL and does not show the obol.
+- [UI-10b] After creating a chamber, the obol is shown once, with a warning that it cannot be shown again.
+- [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
+- [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as markup, in both server-rendered pages and the client.
+- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms include `doors` as `{n, x, y}`; corridors include resolved `points`; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices`, `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), and `snapping`.
+
+## TRACE — Traceability
+
+The acceptance suite is the executable form of this document. `acceptance.md` is generated from the suite and its latest run, and is never edited by hand. Tooling lives in `./vtt-testing.md`.
+
+Scenario layers:
+
+- `@http` — black-box scenarios driving the real binary over HTTP and SSE.
+- `@ui` — browser-driven scenarios (Playwright) asserting through [UI-13].
+
+Trace invariants, enforced by `make spec-coverage`:
+
+- [TRACE-1] Every ID outside §ARCH and §TRACE is covered by at least one scenario.
+- [TRACE-2] Every scenario carries at least one valid ID tag and exactly one layer tag; a tag naming an unknown ID is an error.
+- [TRACE-3] No scenario tagged `@wip` exists on `main`.
+- [TRACE-4] No uppercase RFC-2119 keyword appears in a statement without an ID, excluding the preamble before §GOAL.
+
+---
+
+## Decision log
+
+- v0.7: spec freeze for the BDD suite. Scenarios are authoritative for behavior. Obol stays hashed and is shown once at creation, so the share panel loses it. Drags emit one op on release. Added client-side undo/redo (§UNDO). Room deletes carry server-computed `effects`, so clients no longer duplicate the conversion, and op-log replay was removed. Sessions carry `client_id` and name, last 30 days, and renew on visit. Wall addressing became a literal table, and outlines, anchor, and `t` direction are defined. Validation list and error codes completed. Added `quotas.chambers`, content-hashed images, and seconds-based config knobs. Persistence became a core-owned port. Non-behavioral statements moved to non-goals; test layers reduced to `@http` and `@ui`.
+- v0.6: format hardening for the agentic loop: compound IDs split with letter sub-IDs; `Acceptance:` hints; [TRACE-4]; §API IDs; per-quota IDs.
+- v0.5: §TRACE became the acceptance-suite contract; `keepalive_seconds` config key.
+- v0.4: added §ARCH (hexagonal architecture); sections carry stable codes.
+- v0.3: note text wraps/clips; corridors do not rotate; grid period is per-chamber meta; chamber codes match case-insensitively; default bind `0.0.0.0:8080`.

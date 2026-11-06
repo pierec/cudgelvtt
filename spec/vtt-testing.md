@@ -1,0 +1,90 @@
+# VTT — Behavioral Test Stack
+
+Companion to `./vtt-spec.md` (§TRACE) and `./vtt-plan.md`. The scenarios in `tests/features/` are the executable definition of v1.
+
+## Decisions
+
+- **One Gherkin engine: pytest-bdd.** Feature files are the contract. There is no Gherkin runner for Odin, and writing one would be a distraction.
+- **Two layers, one per scenario.**
+  - `@http`: drives the real binary over HTTP and SSE, as a black box.
+  - `@ui`: drives a real browser with Playwright (Python), observing the canvas only through `window.__vtt` ([UI-13]).
+- **Selection tags.** Each feature file carries a tag named after itself (`@ops`, `@undo`; `ui.feature` uses `@interface` because `@ui` is a layer), so milestones can be selected with marker expressions. `@slow` marks scenarios that wait on real time.
+- **Black-box only.** Scenarios never read storage files or mint cookies. Time-based behavior uses config knobs in seconds. Invisible state (unloaded, evicted) is observed through the `event=` log lines of [MEM-3c]. "No readable obol on disk" is a byte search of the data directory.
+- **One server per scenario.** An Odin binary starts in milliseconds; a per-scenario server on a free port with a temporary `data_dir` isolates each scenario, and `xdist` provides parallelism when wanted. Server stdout is captured and shown on failure.
+- **Undefined steps fail.** There are no catch-all steps; pytest-bdd reports the first undefined step. A missing binary fails rather than skips.
+- **Odin `core:testing` is a private inner loop.** Colocated `*_test.odin` files are encouraged for pure logic, but they are not part of the contract and never count as coverage.
+- **SSE client:** hand-rolled parser (`sse.py`) fed by a raw socket read on a thread, exposing comment lines for [SYNC-5]. Raw sockets are what make `SO_LINGER 0` resets and `SO_RCVBUF` stalls possible. Plain requests (ops, join, uploads) use `httpx2`.
+- **Async:** sync steps with threads for SSE readers. Introduce an anyio portal only if threads prove inadequate.
+- **Traceability:** `tools/spec_coverage.py` parses the spec and features, joins `out/bdd-results.json` written by the last run, generates `acceptance.md`, and fails on any §TRACE violation. `--todo` lists IDs that are not green.
+- **Client/server agreement ([ARCH-8]):** the same wall-geometry table is exercised through both layers in `room.feature`.
+
+## Layout
+
+```
+tests/
+  conftest.py    # registers every steps/steps_*.py as a pytest plugin
+  features/      # one file per spec section, tagged with its own name
+  steps/
+    conftest.py  # fixtures (server, vtt), hooks, result recording
+    harness.py   # ServerProcess, eventually, approx, log search
+    members.py   # Member, StreamConnection (SSE), Reply
+    objects.py   # object and op builders
+    vtt.py       # Vtt scenario context, nickname registry
+    rx.py        # regex fragments and rx() pattern builder
+    chamber.py   # Chamber page object (Playwright), the locator table, browser lifecycle
+    fetch_probe.js  # init script wrapping fetch: op log, stream gate, delays, injected rejections
+    steps_*.py   # step definitions, one module per feature file, plus steps_common
+tools/
+  spec_coverage.py
+  step_lint.py   # make step-lint
+```
+
+pytest-bdd resolves step definitions only from the test module, conftests, and plugins, and one binder (`steps/test_features.py`) serves every feature file. So each `steps_*.py` is a plugin listed in `tests/conftest.py` (discovered by glob). Do not star-import between step modules.
+
+## Adding steps
+
+- A phrase used by two or more feature files belongs in `steps_common.py`; any other phrase belongs in the module named after its feature file (`steps_ops.py`, `steps_room_ui.py` for the `@ui` rules of `room.feature`).
+- Build patterns with `rx("... {slot} ...", slot=QUOTED("nick"), ...)` from `steps/rx.py`. They are anchored full matches and cast their arguments. pytest-bdd binds the first match, so a loose pattern would silently shadow another.
+- `make step-lint` (with `ARGS='--feature ops'` to narrow) reports undefined and ambiguous steps and any `@then` without an `assert` or `expect_*` call. `--shared` lists the phrases that span feature files.
+- A `Then` asserts, directly or through a helper named `expect_*` that itself asserts.
+- Phrases shared with `@ui` scenarios dispatch per member: `who in vtt.chamber_pages` sends that member's action through its `Chamber` page object (`steps/chamber.py`, typed in `Vtt` under `TYPE_CHECKING` so `@http` runs never import Playwright). Objects are always seeded over HTTP with `vtt.seed(...)`, and `vtt.await_echo(seq)` waits for the echo in every open browser model too.
+- Cookies are stored by `steps/cookies.py` and sent explicitly, never dropped for expiry or `Secure`, so the server's own validation is what a CHAM-6 scenario tests (`member.cookies.forget() / tamper() / rebind(from_id, to_id)`).
+- A `Then` that reads state which may still be arriving waits with `expect_eventually`; one that asserts absence or an exact count waits for the expected count, then settles, then re-reads.
+
+## Step conventions
+
+- Reuse an existing step phrasing before inventing one, and let parameters carry the variation.
+- Actors are named people (Alice, Bob, Carol). Objects have quoted nicknames that the step layer maps to generated ids.
+- Coordinates are world units written `(x, y)`. Floating-point comparisons use a tolerance of 0.01 for values the server computes (effects) and for client geometry and render lists. A value the server merely echoes (snapshot, op event, model coordinates) is compared at 1e-9, so a lossy round trip such as 10.125 becoming 10.12 fails [OBJ-2].
+- `Given a server configured with:` must precede any step that needs the server, so features using it have no Background that starts one.
+- A `Then` step must assert. A step that only records or passes is a defect.
+- "Alice adds ..." is an HTTP op from the test client. "Alice places ..." is a browser action: the note tool, a click, and Esc with no text, which yields one `add`; the step layer attaches the nickname to the resulting object.
+- Pausing or delaying the event stream in `@ui` scenarios uses an init-script wrapper around `fetch`, since the client reads SSE through `fetch` and Playwright routing can't hold an unending stream.
+- `@http` scenarios that reset a connection use `SO_LINGER 0`. Stalled-subscriber scenarios open the stream with a small `SO_RCVBUF`; a "large note" is about 60 KB.
+
+## Browser harness
+
+- One Chromium (the system binary, `VTT_CHROMIUM` to override; `VTT_HEADED=1` and `VTT_SLOWMO=<ms>` for debugging) per test session, one browser context per member, closed with the scenario even after a failure. Members join by posting to the join endpoint through the context's own request API, so the real HttpOnly cookie lands in the context.
+- `window.__probe` is installed before any page script. It records every op and upload POST (body, order, start and end time, response `seq`), gates or drops the `/events` stream reader, delays op responses, and answers the next op with a synthetic `422 {error}` without reaching the server. The product never sees or depends on it.
+- "During the gesture" means since `Vtt.begin_when`, which marks every open page. `await_seq(n)` returns when the event stream has delivered `seq` n to the page, because [UI-13] does not expose the applied `seq`.
+- Gestures that end in a release settle by default; the others are raw. `settle()` waits until the tab's ops and uploads are answered and echoed; `barrier()` additionally waits for the model to stop changing and backs every negative or zero-count assertion.
+- The client must use the page's `fetch` for ops and for the event stream. Op POSTs are also counted from the network, and `sent_ops` fails if the probe and the network disagree (for instance a client posting from a Worker).
+- Clicks target `pick_point(id)`: the first of segment midpoints (corridors), the center, edge midpoints and corners inset about 3 px, that lies in the object's `corners` and under no later `renderList` entry. `place_note` clicks the next free point of a lattice.
+
+## UI contract for tests
+
+The spec fixes screens and behaviors but no DOM ids, so the product must expose the following. The single locator table is `LOCATORS` in `tests/steps/chamber.py`; change a locator there, not in steps.
+
+- **Canvas.** The first `<canvas>` hosts the board, at integer CSS-pixel offsets (checked once per page after the snapshot), and a new view starts at integer `view.x` and `view.y`. `window.__vtt.worldToScreen(x, y)` returns `{x, y}` in CSS pixels relative to the canvas's top-left corner, not the viewport. `renderList` entries carry `id`; `center` and `corners` are `{x, y}`; corridors carry `points` as `{x, y}`. Resize handles are hit-testable at the object's corners, and a door at its `{n, x, y}`.
+- **Seam values.** `tool` is one of `select`, `pan`, `room`, `shape`, `corridor`, `note`, `door`, `image`. `selection` is an array of object ids (a Set or Map fails clearly). `notices` is a list, one entry per visible transient notice. `model.objects` may be an array, a map, or an id-keyed object.
+- **Buttons**, by exact accessible name: `select`, `pan`, `room`, `shape`, `corridor`, `note`, `door`, `image`, `undo`, `redo`, `reset zoom`, `share`, `clear`; undo and redo are `disabled` while their list is empty.
+- **Top bar.** Textboxes labelled `chamber name` and `grid`, always present and committing on Enter; a checkbox `snap`; a list named `roster` with one `listitem` per connected member, whose text is exactly the member's display name and nothing else (no badges, counts or markers); tests compare the trimmed texts for equality.
+- **Share panel.** Opened by `share`; a `dialog` named `share`.
+- **Clear confirmation.** Either a native `window.confirm` (the harness answers it on request) or an in-page `alertdialog` with buttons `confirm` and `cancel`.
+- **Popover** of the selected room or shape: inputs labelled `w`, `h` and `label`; a `select` or custom `combobox` named `shape` whose options (values, or `option` roles) are the shape names; `front` and `back` are available for any selected object ([OBJ-4d]); an `<input type=color>` labelled `color`; buttons `front`, `back` and `delete`. Inputs commit on Enter or blur.
+- **Corridor endpoints.** Once selected, an endpoint is draggable at its `points` entry in the render list.
+- **Images.** An image's file is fetched from `/c/{id}/img/{file}`; the harness records those responses.
+- **Note editing.** A `textbox` named `note text` is visible while a note is edited; Esc ends the edit and keeps the text.
+- **Join form** (also inside the rejoin overlay, a `dialog` named `rejoin`): textboxes `name` and `obol`, button `enter`, and a `role=alert` element (other than the disconnected banner) that appears on failure.
+- **Connection states.** A `role=alert` containing "disconnected"; a `role=status` containing "resyncing".
+- **Landing page.** Button `create chamber`; afterwards a `region` named `obol` holding the obol and text containing "cannot be shown again".
