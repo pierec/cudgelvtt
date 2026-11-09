@@ -5,10 +5,13 @@ package store
 
 import "core:os"
 import "core:path/filepath"
+import "core:strings"
 
 import "../core"
 
 CHAMBERS_DIRECTORY :: "chambers"
+CHAMBER_DB_FILE :: "chamber.db"
+STAGING_PREFIX :: ".creating-"
 
 Store :: struct {
 	chambers_path: string,
@@ -35,7 +38,7 @@ count_chambers :: proc(user_data: rawptr) -> (count: int, ok: bool) {
 	}
 
 	for entry in entries {
-		if entry.type == .Directory {
+		if entry.type == .Directory && !strings.has_prefix(entry.name, STAGING_PREFIX) {
 			count += 1
 		}
 	}
@@ -44,7 +47,7 @@ count_chambers :: proc(user_data: rawptr) -> (count: int, ok: bool) {
 }
 
 @(private = "file")
-create_chamber :: proc(user_data: rawptr, id: string) -> core.Chamber_Creation {
+create_chamber :: proc(user_data: rawptr, chamber: core.Stored_Chamber) -> core.Chamber_Creation {
 	store := (^Store)(user_data)
 
 	parent_err := os.make_directory_all(store.chambers_path)
@@ -52,12 +55,22 @@ create_chamber :: proc(user_data: rawptr, id: string) -> core.Chamber_Creation {
 		return .failed
 	}
 
-	path, join_err := filepath.join({store.chambers_path, id}, context.temp_allocator)
-	if join_err != nil {
+	path, path_err := filepath.join({store.chambers_path, chamber.id}, context.temp_allocator)
+	if path_err != nil {
 		return .failed
 	}
 
-	err := os.make_directory(path)
+	if os.exists(path) {
+		return .id_taken
+	}
+
+	staging_name := strings.concatenate({STAGING_PREFIX, chamber.id}, context.temp_allocator)
+	staging, staging_err := filepath.join({store.chambers_path, staging_name}, context.temp_allocator)
+	if staging_err != nil {
+		return .failed
+	}
+
+	err := os.make_directory(staging)
 	if err == os.General_Error.Exist {
 		return .id_taken
 	}
@@ -65,5 +78,24 @@ create_chamber :: proc(user_data: rawptr, id: string) -> core.Chamber_Creation {
 		return .failed
 	}
 
+	if !publish_chamber(staging, path, chamber) {
+		os.remove_all(staging)
+		return .failed
+	}
+
 	return .created
+}
+
+@(private = "file")
+publish_chamber :: proc(staging: string, path: string, chamber: core.Stored_Chamber) -> bool {
+	db_path, join_err := filepath.join({staging, CHAMBER_DB_FILE}, context.temp_allocator)
+	if join_err != nil {
+		return false
+	}
+
+	if !write_chamber_db(db_path, chamber) {
+		return false
+	}
+
+	return os.rename(staging, path) == nil
 }

@@ -4,23 +4,24 @@ PACKAGES := $(SRC) $(SRC)/core $(SRC)/web $(SRC)/store
 COLLECTIONS := -collection:deps=deps
 LINK     := -extra-linker-flags:-static
 DEPS     := deps/odin-http/http.odin
+SQLITE_LIB := out/libsqlite3.a
 
 .PHONY: all build release run test test-bdd step-lint spec-coverage check check-arch gate hooks vet clean deps spike
 
 all: build
 
-build: $(DEPS)
+build: $(DEPS) $(SQLITE_LIB)
 	mkdir -p out
 	odin build $(SRC) $(COLLECTIONS) -out:$(BIN) $(LINK)
 
-release: $(DEPS)
+release: $(DEPS) $(SQLITE_LIB)
 	mkdir -p out
 	odin build $(SRC) $(COLLECTIONS) -out:$(BIN) -o:speed -no-bounds-check $(LINK)
 
 run: build
 	./$(BIN)
 
-test: $(DEPS)
+test: $(DEPS) $(SQLITE_LIB)
 	mkdir -p out
 	@for package in $(PACKAGES); do odin test $$package $(COLLECTIONS) -out:out/test-$$(basename $$package) || exit 1; done
 
@@ -59,10 +60,10 @@ deps:
 deps/sqlite/sqlite3.c deps/odin-http/http.odin:
 	.venv/bin/python tools/fetch_deps.py
 
-out/libsqlite3.a: deps/sqlite/sqlite3.c
+$(SQLITE_LIB): deps/sqlite/sqlite3.c
 	mkdir -p out
 	cc -c -O2 -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DQS=0 deps/sqlite/sqlite3.c -o out/sqlite3.o
 	ar rcs $@ out/sqlite3.o
 
-spike: deps out/libsqlite3.a
+spike: deps $(SQLITE_LIB)
 	odin build spike/m0 -collection:deps=deps -out:out/spike-m0 -o:speed -extra-linker-flags:-static

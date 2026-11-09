@@ -1,12 +1,12 @@
 # Acceptance matrix (generated)
 
-IDs green: 8/216. Scenarios passing: 17/303.
+IDs green: 9/216. Scenarios passing: 18/303.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
 | CHAM-1 | GREEN | 1 | http |
 | CHAM-1b | RED | 1 | http |
-| CHAM-1c | RED | 2 | http |
+| CHAM-1c | GREEN | 2 | http |
 | CHAM-2 | GREEN | 2 | http |
 | CHAM-2b | RED | 1 | http |
 | CHAM-2c | RED | 1 | http |
@@ -237,7 +237,7 @@ IDs green: 8/216. Scenarios passing: 17/303.
 | api.feature | Another chamber's image is not found | FAIL |
 | cham.feature | Creating a chamber needs no credentials | PASS |
 | cham.feature | An unnamed chamber gets the default name | FAIL |
-| cham.feature | An out-of-range chamber name is rejected at creation | FAIL |
+| cham.feature | An out-of-range chamber name is rejected at creation | PASS |
 | cham.feature | A 120-character chamber name is accepted | PASS |
 | cham.feature | Chamber ids use the unambiguous alphabet | PASS |
 | cham.feature | The share URL contains the chamber id | PASS |

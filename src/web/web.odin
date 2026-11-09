@@ -3,6 +3,7 @@
 // Depends on core; core must never depend on web.
 package web
 
+import "core:encoding/json"
 import "core:fmt"
 import "core:net"
 import "core:time"
@@ -14,6 +15,7 @@ import "../core"
 LANDING_PAGE :: `<!doctype html><title>cudgelvtt</title>`
 BIND_ATTEMPTS :: 20
 BIND_RETRY_DELAY :: 100 * time.Millisecond
+CREATION_BODY_LIMIT :: 64 * 1024
 
 Web_State :: struct {
 	chambers:        ^core.Chambers,
@@ -28,6 +30,11 @@ Chamber_Created_Body :: struct {
 
 Error_Body :: struct {
 	error: string,
+}
+
+Creation_Request :: struct {
+	state:    ^Web_State,
+	response: ^http.Response,
 }
 
 serve :: proc(chambers: ^core.Chambers, public_base_url: string, endpoint: net.Endpoint) -> net.Network_Error {
@@ -72,20 +79,79 @@ handle_landing_page :: proc(_: ^http.Request, response: ^http.Response) {
 }
 
 @(private = "file")
-handle_create_chamber :: proc(handler: ^http.Handler, _: ^http.Request, response: ^http.Response) {
-	state := (^Web_State)(handler.user_data)
+handle_create_chamber :: proc(handler: ^http.Handler, request: ^http.Request, response: ^http.Response) {
+	creation := new_clone(Creation_Request{(^Web_State)(handler.user_data), response}, context.temp_allocator)
 
-	created, rejection := core.create_chamber(state.chambers, context.temp_allocator)
+	http.body(request, CREATION_BODY_LIMIT, creation, on_creation_body)
+}
+
+@(private = "file")
+on_creation_body :: proc(user_data: rawptr, body: http.Body, err: http.Body_Error) {
+	creation := (^Creation_Request)(user_data)
+	state, response := creation.state, creation.response
+
+	if err != nil {
+		if http.body_error_status(err) == .Payload_Too_Large {
+			respond_error(response, "payload_too_large", .Payload_Too_Large)
+		} else {
+			respond_error(response, "invalid_payload", .Bad_Request)
+		}
+
+		return
+	}
+
+	name, payload_ok := parse_creation_body(body)
+	if !payload_ok {
+		respond_error(response, "invalid_payload", .Bad_Request)
+		return
+	}
+
+	created, rejection := core.create_chamber(state.chambers, name, context.temp_allocator)
 
 	switch rejection {
 	case .none:
 		url := fmt.tprintf("%s/c/%s", state.public_base_url, created.id)
 		http.respond_json(response, Chamber_Created_Body{created.id, created.obol, url}, .Created)
 
+	case .invalid_name:
+		respond_error(response, "invalid_name", .Unprocessable_Content)
+
 	case .chamber_limit:
-		http.respond_json(response, Error_Body{"chamber_limit"}, .Too_Many_Requests)
+		respond_error(response, "chamber_limit", .Too_Many_Requests)
 
 	case .storage_failed:
 		http.respond(response, http.Status.Internal_Server_Error)
 	}
+}
+
+@(private = "file")
+parse_creation_body :: proc(body: string) -> (name: Maybe(string), ok: bool) {
+	if !json_within_depth(body) {
+		return nil, false
+	}
+
+	context.allocator = context.temp_allocator
+
+	parser := json.make_parser_from_string(body, JSON_BODY_SPECIFICATION, allocator = context.temp_allocator)
+
+	value, err := json.parse_value(&parser)
+	if err != nil || parser.curr_token.kind != .EOF {
+		return nil, false
+	}
+
+	fields := value.(json.Object) or_return
+
+	supplied, present := fields["name"]
+	if !present {
+		return nil, true
+	}
+
+	text := supplied.(json.String) or_return
+
+	return text, true
+}
+
+@(private = "file")
+respond_error :: proc(response: ^http.Response, code: string, status: http.Status) {
+	http.respond_json(response, Error_Body{code}, status)
 }
