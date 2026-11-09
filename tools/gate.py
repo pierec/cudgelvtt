@@ -73,7 +73,7 @@ def changed_protected_paths() -> list[str]:
 
 def escape_hatches() -> list[str]:
     tests = ROOT / "tests"
-    found = [f"{path.relative_to(ROOT)}: @{m[0]}" for path in tests.rglob("*.feature") for m in FEATURE_ESCAPE_RE.findall(path.read_text())]
+    found = [f"{path.relative_to(ROOT)}: @{tag}" for path in tests.rglob("*.feature") for tag in FEATURE_ESCAPE_RE.findall(path.read_text())]
 
     for path in [*tests.rglob("*.py"), ROOT / "pyproject.toml"]:
         found += [f"{path.relative_to(ROOT)}: {match.group()}" for match in PYTHON_ESCAPE_RE.finditer(path.read_text())]
