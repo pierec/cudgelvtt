@@ -112,8 +112,7 @@ Chamber :: struct {           // aggregate root, authoritative at runtime
     id:      string,
     meta:    Chamber_Meta,           // name + grid_period; meta-op target
     storage: Storage_Port,           // core-owned procs; no SQL types here
-    objects: map[string]Object,      // projection of the op log
-    mu:      sync.Mutex,             // single writer
+    objects: map[string]Object,      // projection of the op log; event loop only
     subs:    [dynamic]Subscriber,    // core-owned callback handles
     clients: map[string]Client_Info, // ephemeral presence
 }
@@ -155,8 +154,9 @@ Per-chamber `chamber.db`:
   and grid_period are updated by meta ops.
 - `ops` = serialized `Op_Applied` rows: `seq INTEGER PRIMARY KEY
   AUTOINCREMENT` (rowid doubles as broadcast seq), `op_id`, `client_id`,
-  `type`, `payload` (JSON of the op), `ts`, `UNIQUE(client_id, op_id)` -
-  retried POSTs return the original seq.
+  `type`, `payload` (JSON of the op), `ts`, `UNIQUE(client_id, op_id)`. The
+  runtime dedupe check is an in-memory map rebuilt from this table at load
+  and capped at `op_log_retain`, so retried POSTs return the original seq.
 - `objects` = flattened `Object` projection: one column per field (`parent`
   included, empty = world), `props` stored as JSON of the union payload.
 - `PRAGMA user_version` tracks the model version; bump it when an Odin type
@@ -168,10 +168,12 @@ envelopes/frames are spec [API-2] and [SYNC-2..5]; only `op` sets
 `id: <seq>`.
 
 ### Ops (client -> server, `POST /c/{id}/ops`)
-Envelope shapes are normative: spec [API-2]. Server-side flow: lock chamber
--> validate -> tx(INSERT op, rowid = seq; mutate objects) -> commit ->
-broadcast -> unlock. `clear` deletes all object rows as one op; `meta`
-updates the chamber meta table in the same tx.
+Envelope shapes are normative: spec [API-2]. Server-side flow, all on the
+single event loop (ADR 0002, 0004): validate -> assign seq -> mutate the
+in-memory chamber -> queue the record for the writer thread -> broadcast ->
+respond. The writer thread batches each chamber's records into one tx (INSERT
+ops; upsert objects) every `flush_interval_seconds`. `clear` deletes all object
+rows as one op; `meta` updates the chamber meta table in the same tx.
 
 **Apply-on-echo** ([SYNC-7], [SYNC-7b]): committed state changes only from
 events; a gesture in progress is a local preview. Drags send one op on
@@ -226,10 +228,12 @@ All quota numbers are conservative starting points - measure in the
 playtest and adjust to reality.
 
 ### Eviction
-- Idle: no subs for 15 min -> unload (WAL checkpoint, close db, destroy
-  arena).
-- Pressure: over `max_loaded_chambers` or `max_loaded_bytes` -> evict LRU
-  idle chambers; never evict a chamber with live subs.
+- Last sub leaves -> request an immediate flush ([PER-2e]).
+- Idle: no subs for 15 min -> mark `Draining`, let the writer finish, then
+  unload (WAL checkpoint, close db, destroy arena). A request during the
+  drain cancels the unload.
+- Pressure: over `max_loaded_chambers` or `max_loaded_bytes` -> drain and evict
+  LRU idle chambers; never evict a chamber with live subs or unwritten ops.
 - Accounting: estimated bytes per chamber = sum of applied op payload
   sizes. Crude, free, no `size_of` walking.
 
@@ -246,8 +250,9 @@ playtest and adjust to reality.
 - `PRAGMA cache_size = -256` (256 KB) per `chamber.db` - the ~2 MB default
   x 64 chambers would exceed all object memory.
 - Boot loads the `objects` projection; nothing replays the op log.
-- `PRAGMA journal_mode = WAL`, `synchronous = NORMAL`: an applied op
-  survives a process crash ([PER-2b]); power-loss durability is not a v1 goal.
+- `PRAGMA journal_mode = WAL`, `synchronous = NORMAL`: a written op survives
+  a process crash, and ops not yet written may be lost ([PER-2b], ADR 0004);
+  power-loss durability is not a v1 goal.
 - Full-state resync (not ops-tail) means the op log serves idempotency and
   audit only, so v1 truncates it at checkpoints: `DELETE FROM ops WHERE seq <= (SELECT
   MAX(seq) FROM ops) - 100_000`. AUTOINCREMENT keeps `seq` monotonic and
@@ -284,7 +289,8 @@ and `meta` ops.
 ### M2 - The board over HTTP
 Ops, validation, sync, presence, persistence, limits. No browser needed.
 - **Selector:** `http and not (conf or cham or api)`
-- **Gate:** kill -9 mid-session, restart, state intact.
+- **Gate:** kill -9 mid-session, restart: a consistent seq prefix, with at most
+  about `flush_interval_seconds` of ops lost.
 
 ### M3 - Canvas client
 Rendering, tools, containment, corridors, doors, notices.

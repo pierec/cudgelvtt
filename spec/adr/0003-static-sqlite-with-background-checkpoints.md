@@ -1,6 +1,6 @@
 # 0003. Link the SQLite amalgamation statically and checkpoint off the event loop
 
-- **Status:** Proposed
+- **Status:** Proposed; the background checkpoint worker is replaced by 0004, the static linking stands
 - **Date:** 2026-11-09
 
 ## Context

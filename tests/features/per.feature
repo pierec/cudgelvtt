@@ -23,10 +23,48 @@ Feature: Persistence
     And Alice resubmits the first op after the server restarts
     Then the response carries seq 1
 
-  @PER-2b @http
-  Scenario: An acknowledged op survives a crash
+  @PER-2b @PER-2d @http
+  Scenario: A flushed op survives a crash
     Given a chamber with Alice connected
     When Alice adds a note "Scrap" at (1, 2)
+    And the chamber has been flushed
+    And the server is killed with SIGKILL
+    And the server is started again
+    And Alice reconnects
+    Then Alice's snapshot has "Scrap" at (1, 2)
+
+  @PER-2b @http
+  Scenario: A graceful stop writes pending ops
+    Given a server configured with:
+      | flush_interval_seconds | 60 |
+    And a chamber with Alice connected
+    And a note "Scrap" at (1, 2)
+    When the server restarts
+    And Alice reconnects
+    Then Alice's snapshot has "Scrap" at (1, 2)
+
+  @PER-2b @http @slow
+  Scenario: An unloaded chamber keeps its ops through a crash
+    Given a server configured with:
+      | flush_interval_seconds | 60  |
+      | idle_unload_seconds    | 0.5 |
+    And a chamber with Alice connected
+    And a note "Scrap" at (1, 2)
+    And Alice disconnected
+    And the server log recorded "event=chamber_unloaded" for the chamber
+    When the server is killed with SIGKILL
+    And the server is started again
+    And Alice reconnects
+    Then Alice's snapshot has "Scrap" at (1, 2)
+
+  @PER-2e @http
+  Scenario: The last member leaving writes pending ops
+    Given a server configured with:
+      | flush_interval_seconds | 60 |
+    And a chamber with Alice connected
+    When Alice adds a note "Scrap" at (1, 2)
+    And Alice disconnects
+    And the chamber has been flushed
     And the server is killed with SIGKILL
     And the server is started again
     And Alice reconnects

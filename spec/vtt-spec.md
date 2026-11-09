@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.7, frozen for the v1 acceptance suite.
+Status: v0.8, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -297,8 +297,10 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 
 - [PER-1] Each chamber's state lives under its own directory, `<data_dir>/chambers/{id}/`, so removing that directory removes the chamber.
 - [PER-2] Every applied op is recorded in an op log with its seq, op_id, client_id, type, payload, and timestamp.
-- [PER-2b] Every applied op MUST survive a server process crash once it has been broadcast or acknowledged.
-- [PER-2c] The op log and the projection MUST NOT diverge across a crash.
+- [PER-2b] An applied op MUST be written to storage within `flush_interval_seconds`, and before its chamber unloads or the server stops gracefully. A server process crash MAY lose ops not yet written.
+- [PER-2c] After a crash, storage MUST hold a contiguous prefix of the seq sequence, with the op log and the projection agreeing on it.
+- [PER-2d] Each write of a chamber's ops to storage is logged as one line containing `event=chamber_flushed`, `id=<chamber id>`, and `seq=<highest seq written>`.
+- [PER-2e] When a chamber's last subscriber disconnects, its unwritten ops MUST be written without waiting for `flush_interval_seconds`.
 - [PER-3] A restarted server serves the same chamber state and continues the same `seq` sequence.
 - [PER-4] The op log MAY be truncated to the latest `op_log_retain` ops; truncation has no client-visible effect other than ending [OPS-8] dedupe for truncated ops.
 - [PER-5] Uploaded images are named by the SHA-256 of their content and live in the chamber's directory; uploading identical bytes twice returns the same `file`.
@@ -349,6 +351,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | `sse_write_timeout_seconds` | `10`        | [SYNC-9]; fractions allowed                     |
   | `session_ttl_seconds`       | `2592000`   | [CHAM-4b]; 30 days                              |
   | `op_log_retain`             | `100000`    | [PER-4]                                         |
+  | `flush_interval_seconds`    | `0.1`       | [PER-2b]; fractions allowed                     |
   | `log_level`                 | `info`      | debug, info, warn, error                        |
 
 ## API — API surface
@@ -482,6 +485,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.8: chamber state is in-memory first with write-behind storage, so an op is acknowledged before it is written. A process crash may lose ops not yet written, leaving a consistent seq prefix; abandoned chambers and graceful stops always flush (ADR 0004). Reworded [PER-2b] and [PER-2c]; added [PER-2d], [PER-2e], and `flush_interval_seconds`.
 - v0.7: spec freeze for the BDD suite. Scenarios are authoritative for behavior. Obol stays hashed and is shown once at creation, so the share panel loses it. Drags emit one op on release. Added client-side undo/redo (§UNDO). Room deletes carry server-computed `effects`, so clients no longer duplicate the conversion, and op-log replay was removed. Sessions carry `client_id` and name, last 30 days, and renew on visit. Wall addressing became a literal table, and outlines, anchor, and `t` direction are defined. Validation list and error codes completed. Added `quotas.chambers`, content-hashed images, and seconds-based config knobs. Persistence became a core-owned port. Non-behavioral statements moved to non-goals; test layers reduced to `@http` and `@ui`.
 - v0.6: format hardening for the agentic loop: compound IDs split with letter sub-IDs; `Acceptance:` hints; [TRACE-4]; §API IDs; per-quota IDs.
 - v0.5: §TRACE became the acceptance-suite contract; `keepalive_seconds` config key.
