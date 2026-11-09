@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<title>M0 spike</title>
+<pre id="log"></pre>
+<script>
+  const log = document.getElementById("log");
+  const source = new EventSource("/events");
+  source.addEventListener("op", (event) => (log.textContent += event.data + "\n"));
+</script>

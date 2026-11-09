@@ -2,7 +2,7 @@ BIN      := out/cudgelvtt
 SRC      := src
 PACKAGES := $(SRC)/core $(SRC)/web $(SRC)/store
 
-.PHONY: all build release run test test-bdd step-lint spec-coverage check check-arch gate hooks vet clean
+.PHONY: all build release run test test-bdd step-lint spec-coverage check check-arch gate hooks vet clean deps spike
 
 all: build
 
@@ -49,3 +49,17 @@ vet:
 
 clean:
 	rm -rf out
+
+deps:
+	.venv/bin/python tools/fetch_deps.py
+
+deps/sqlite/sqlite3.c:
+	.venv/bin/python tools/fetch_deps.py
+
+out/libsqlite3.a: deps/sqlite/sqlite3.c
+	mkdir -p out
+	cc -c -O2 -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DQS=0 deps/sqlite/sqlite3.c -o out/sqlite3.o
+	ar rcs $@ out/sqlite3.o
+
+spike: deps out/libsqlite3.a
+	odin build spike/m0 -collection:deps=deps -out:out/spike-m0 -o:speed -extra-linker-flags:-static
