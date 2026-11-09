@@ -9,7 +9,9 @@
       "Bash(git commit --no-verify*)",
       "Bash(git commit * --no-verify*)",
       "Bash(git commit -n *)",
-      "Bash(git commit * -n *)"
+      "Bash(git commit * -n *)",
+      "Bash(git commit -nm*)",
+      "Bash(git -c core.hooksPath*)"
     ]
   }
 }
