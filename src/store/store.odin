@@ -20,6 +20,7 @@ OWNER_ONLY :: os.Permissions{.Read_User, .Write_User}
 
 Store :: struct {
 	chambers_path: string,
+	writer:        Writer,
 }
 
 store_init :: proc(store: ^Store, data_dir: string, allocator := context.allocator) {
@@ -27,7 +28,14 @@ store_init :: proc(store: ^Store, data_dir: string, allocator := context.allocat
 }
 
 storage_port :: proc(store: ^Store) -> core.Storage_Port {
-	return core.Storage_Port{user_data = store, count_chambers = count_chambers, create_chamber = create_chamber, load_chamber = load_chamber}
+	return core.Storage_Port {
+		user_data = store,
+		count_chambers = count_chambers,
+		create_chamber = create_chamber,
+		load_chamber = load_chamber,
+		append_op = append_op,
+		request_flush = request_flush,
+	}
 }
 
 load_server_secret :: proc(data_dir: string, random_bytes: core.Random_Bytes, allocator := context.allocator) -> (secret: []byte, ok: bool) {

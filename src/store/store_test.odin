@@ -3,6 +3,7 @@ package store
 import "core:fmt"
 import "core:os"
 import "core:path/filepath"
+import "core:strings"
 import "core:testing"
 import "core:time"
 
@@ -168,4 +169,141 @@ a_truncated_server_secret_is_refused :: proc(t: ^testing.T) {
 	_, ok := load_server_secret(root, first_random_byte, context.temp_allocator)
 
 	testing.expect(t, !ok)
+}
+
+Commit_Double :: struct {
+	failing:  string,
+	attempts: int,
+	written:  [dynamic]i64,
+}
+
+double_commit :: proc(user_data: rawptr, chamber_id: string, batch: []core.Op_Applied, _: []i64) -> bool {
+	double := (^Commit_Double)(user_data)
+
+	if chamber_id == double.failing {
+		double.attempts += 1
+		return false
+	}
+
+	for applied in batch {
+		append(&double.written, applied.seq)
+	}
+
+	return true
+}
+
+queue_op :: proc(pending: ^[dynamic]Pending_Op, chamber_id: string, seq: i64) {
+	applied := core.Op_Applied{seq, "client", core.Op{"op", .meta, core.Meta_Patch{"Name"}}}
+	append(pending, pending_op_clone(chamber_id, applied, 0))
+}
+
+release_queued :: proc(pending: ^[dynamic]Pending_Op) {
+	for len(pending) > 0 {
+		chamber_id := strings.clone(pending[0].chamber_id, context.temp_allocator)
+		discard_chamber_ops(pending, chamber_id)
+	}
+
+	delete(pending^)
+}
+
+@(test)
+a_failing_chamber_does_not_block_the_others :: proc(t: ^testing.T) {
+	pending := make([dynamic]Pending_Op, context.temp_allocator)
+	defer release_queued(&pending)
+
+	queue_op(&pending, "AAAAAAAA", 1)
+	queue_op(&pending, "BBBBBBBB", 1)
+	queue_op(&pending, "AAAAAAAA", 2)
+	queue_op(&pending, "BBBBBBBB", 2)
+
+	double := Commit_Double{failing = "AAAAAAAA"}
+	double.written = make([dynamic]i64, context.temp_allocator)
+
+	writer_pass(&pending, double_commit, &double)
+
+	testing.expect_value(t, len(double.written), 2)
+	testing.expect_value(t, double.written[0], i64(1))
+	testing.expect_value(t, double.written[1], i64(2))
+	testing.expect_value(t, double.attempts, 1)
+	testing.expect_value(t, len(pending), 2)
+	testing.expect_value(t, pending[0].applied.seq, i64(1))
+	testing.expect_value(t, pending[1].applied.seq, i64(2))
+}
+
+@(test)
+a_recovered_chamber_writes_its_ops_in_contiguous_order :: proc(t: ^testing.T) {
+	pending := make([dynamic]Pending_Op, context.temp_allocator)
+	defer release_queued(&pending)
+
+	queue_op(&pending, "AAAAAAAA", 1)
+	queue_op(&pending, "AAAAAAAA", 2)
+
+	double := Commit_Double{failing = "AAAAAAAA"}
+	double.written = make([dynamic]i64, context.temp_allocator)
+
+	writer_pass(&pending, double_commit, &double)
+	queue_op(&pending, "AAAAAAAA", 3)
+
+	double.failing = ""
+	writer_pass(&pending, double_commit, &double)
+
+	testing.expect_value(t, len(pending), 0)
+	testing.expect_value(t, len(double.written), 3)
+
+	for seq, index in double.written {
+		testing.expect_value(t, seq, i64(index + 1))
+	}
+}
+
+@(test)
+stopping_retries_a_bounded_number_of_times :: proc(t: ^testing.T) {
+	pending := make([dynamic]Pending_Op)
+	defer release_queued(&pending)
+
+	queue_op(&pending, "AAAAAAAA", 1)
+
+	double := Commit_Double{failing = "AAAAAAAA"}
+	double.written = make([dynamic]i64)
+	defer delete(double.written)
+
+	writer_retry_failed(&pending, double_commit, &double, 2, 0)
+
+	testing.expect_value(t, double.attempts, 2)
+	testing.expect_value(t, len(pending), 1)
+}
+
+@(test)
+only_a_readable_listing_without_the_chamber_counts_as_removed :: proc(t: ^testing.T) {
+	present := []os.File_Info{{name = "BBBBBBBB"}, {name = "AAAAAAAA"}}
+	absent := []os.File_Info{{name = "BBBBBBBB"}}
+
+	testing.expect(t, chamber_entry_removed(absent, nil, "AAAAAAAA"))
+	testing.expect(t, !chamber_entry_removed(present, nil, "AAAAAAAA"))
+	testing.expect(t, !chamber_entry_removed(nil, os.Platform_Error(13), "AAAAAAAA"))
+	testing.expect(t, !chamber_entry_removed(nil, os.General_Error.Not_Exist, "AAAAAAAA"))
+}
+
+queued_applied :: proc() -> []core.Op_Applied {
+	batch := make([]core.Op_Applied, 1, context.temp_allocator)
+	batch[0] = core.Op_Applied{1, "client", core.Op{"op", .meta, core.Meta_Patch{"Name"}}}
+
+	return batch
+}
+
+@(test)
+a_chamber_removed_under_a_readable_store_is_settled :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "removed")
+	defer os.remove_all(root)
+
+	testing.expect(t, os.make_directory_all(store.chambers_path) == nil)
+
+	testing.expect(t, commit_chamber_ops(&store, "AAAAAAAA", queued_applied(), []i64{0}))
+}
+
+@(test)
+ops_are_retained_when_the_chambers_directory_is_missing :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "unmounted")
+	defer os.remove_all(root)
+
+	testing.expect(t, !commit_chamber_ops(&store, "AAAAAAAA", queued_applied(), []i64{0}))
 }

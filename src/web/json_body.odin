@@ -15,14 +15,14 @@ Json_Body_Read :: struct {
 	on_object: Json_Object_Handler,
 }
 
-read_json_object :: proc(request: ^http.Request, response: ^http.Response, user_data: rawptr, on_object: Json_Object_Handler) {
+read_json_object :: proc(request: ^http.Request, response: ^http.Response, max_length: int, user_data: rawptr, on_object: Json_Object_Handler) {
 	body_read := new_clone(Json_Body_Read{user_data, response, on_object}, context.temp_allocator)
 
-	http.body(request, JSON_BODY_LIMIT, body_read, on_json_body)
+	http.body(request, max_length, body_read, on_json_body)
 }
 
 parse_json_object :: proc(body: string) -> (fields: json.Object, ok: bool) {
-	if !json_within_depth(body) {
+	if !json_within_depth(body) || !json_is_strict(body) {
 		return nil, false
 	}
 

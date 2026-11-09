@@ -21,6 +21,7 @@ main :: proc() {
 
 	chamber_store: store.Store
 	store.store_init(&chamber_store, config.data_dir)
+	store.writer_start(&chamber_store, config.flush_interval_seconds)
 
 	chambers: core.Chambers
 	if !core.chambers_init(&chambers, store.storage_port(&chamber_store), config.quotas, crypto.rand_bytes) {
@@ -32,11 +33,16 @@ main :: proc() {
 		exit_with("cudgelvtt: cannot read or create the server secret in %q", config.data_dir)
 	}
 
-	web_config := web.Web_Config{config.public_base_url, session_secret, config.session_ttl_seconds}
+	web_config := web.Web_Config{config.public_base_url, session_secret, config.session_ttl_seconds, config.keepalive_seconds, config.sse_write_timeout_seconds}
 	endpoint := net.Endpoint{address, config.listen_port}
-	if err := web.serve(&chambers, web_config, endpoint); err != nil {
+	if err := web.serve(&chambers, web_config, endpoint, web.Stop_Handler{&chamber_store, stop_server}); err != nil {
 		exit_with("cudgelvtt: cannot listen on %s:%d: %v", config.listen_host, config.listen_port, err)
 	}
+}
+
+stop_server :: proc(user_data: rawptr) -> ! {
+	store.writer_stop((^store.Store)(user_data))
+	os.exit(0)
 }
 
 load_config :: proc() -> Config {

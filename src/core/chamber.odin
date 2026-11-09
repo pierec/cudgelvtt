@@ -51,6 +51,7 @@ Chamber_Meta :: struct {
 Stored_Chamber :: struct {
 	id:        string,
 	meta:      Chamber_Meta,
+	seq:       i64,
 	obol_hash: Obol_Hash,
 	salt:      Obol_Salt,
 }
@@ -60,6 +61,8 @@ Storage_Port :: struct {
 	count_chambers: proc(user_data: rawptr) -> (count: int, ok: bool),
 	create_chamber: proc(user_data: rawptr, chamber: Stored_Chamber) -> Chamber_Creation,
 	load_chamber:   proc(user_data: rawptr, id: string, allocator: runtime.Allocator) -> (chamber: Stored_Chamber, outcome: Chamber_Load),
+	append_op:      proc(user_data: rawptr, chamber_id: string, applied: Op_Applied),
+	request_flush:  proc(user_data: rawptr),
 }
 
 Chambers :: struct {
@@ -67,6 +70,8 @@ Chambers :: struct {
 	quotas:       Quotas,
 	random_bytes: Random_Bytes,
 	count:        int,
+	loaded:       map[string]^Chamber,
+	allocator:    runtime.Allocator,
 }
 
 Created_Chamber :: struct {
@@ -93,11 +98,13 @@ Join_Rejection :: enum {
 	invalid_display_name,
 }
 
-chambers_init :: proc(chambers: ^Chambers, storage: Storage_Port, quotas: Quotas, random_bytes: Random_Bytes) -> (ok: bool) {
+chambers_init :: proc(chambers: ^Chambers, storage: Storage_Port, quotas: Quotas, random_bytes: Random_Bytes, allocator := context.allocator) -> (ok: bool) {
 	chambers^ = Chambers {
 		storage      = storage,
 		quotas       = quotas,
 		random_bytes = random_bytes,
+		loaded       = make(map[string]^Chamber, allocator),
+		allocator    = allocator,
 	}
 
 	chambers.count, ok = storage.count_chambers(storage.user_data)
@@ -151,6 +158,10 @@ find_chamber :: proc(chambers: ^Chambers, id: string, allocator := context.alloc
 		return {}, .unknown
 	}
 
+	if loaded, hit := chambers.loaded[canonical]; hit {
+		return copy_stored(loaded.stored, allocator), .loaded
+	}
+
 	return chambers.storage.load_chamber(chambers.storage.user_data, canonical, allocator)
 }
 
@@ -197,7 +208,7 @@ resolve_chamber_name :: proc(name: Maybe(string)) -> (resolved: string, ok: bool
 	return trimmed_within(supplied, MAX_CHAMBER_NAME_LENGTH)
 }
 
-@(private = "file")
+@(private)
 trimmed_within :: proc(text: string, limit: int) -> (trimmed: string, ok: bool) {
 	trimmed = strings.trim_space(text)
 	length := utf8.rune_count_in_string(trimmed)

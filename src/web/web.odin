@@ -3,9 +3,14 @@
 // Depends on core; core must never depend on web.
 package web
 
+import "base:intrinsics"
+import "base:runtime"
+import "core:c/libc"
 import "core:encoding/json"
 import "core:fmt"
+import "core:nbio"
 import "core:net"
+import "core:strings"
 import "core:time"
 
 import http "deps:odin-http"
@@ -15,16 +20,26 @@ import "../core"
 LANDING_PAGE :: `<!doctype html><title>cudgelvtt</title>`
 BIND_ATTEMPTS :: 20
 BIND_RETRY_DELAY :: 100 * time.Millisecond
+STOP_SIGNAL_POLL_INTERVAL :: 100 * time.Millisecond
 
 Web_Config :: struct {
-	public_base_url:     string,
-	session_secret:      []byte,
-	session_ttl_seconds: int,
+	public_base_url:           string,
+	session_secret:            []byte,
+	session_ttl_seconds:       int,
+	keepalive_seconds:         f64,
+	sse_write_timeout_seconds: f64,
 }
 
 Web_State :: struct {
-	chambers: ^core.Chambers,
-	config:   Web_Config,
+	chambers:      ^core.Chambers,
+	config:        Web_Config,
+	on_stop:       Stop_Handler,
+	frame_scratch: strings.Builder,
+}
+
+Stop_Handler :: struct {
+	user_data: rawptr,
+	stop:      proc(user_data: rawptr) -> !,
 }
 
 Chamber_Created_Body :: struct {
@@ -47,8 +62,9 @@ Join_Request :: struct {
 	chamber: core.Stored_Chamber,
 }
 
-serve :: proc(chambers: ^core.Chambers, config: Web_Config, endpoint: net.Endpoint) -> net.Network_Error {
-	state := Web_State{chambers, config}
+// on_stop runs on the event loop after SIGTERM or SIGINT; it is expected to end the process.
+serve :: proc(chambers: ^core.Chambers, config: Web_Config, endpoint: net.Endpoint, on_stop: Stop_Handler) -> net.Network_Error {
+	state := Web_State{chambers, config, on_stop, strings.builder_make(runtime.heap_allocator())}
 
 	router: http.Router
 	http.router_init(&router)
@@ -57,8 +73,8 @@ serve :: proc(chambers: ^core.Chambers, config: Web_Config, endpoint: net.Endpoi
 	http.route_get(&router, "/static/([^/]+)", http.handler(handle_static_asset))
 	http.route_get(&router, "/c/([^/]+)", http.Handler{user_data = &state, handle = handle_chamber_page})
 	http.route_post(&router, "/c/([^/]+)/join", http.Handler{user_data = &state, handle = handle_join})
-	http.route_get(&router, "/c/([^/]+)/events", session_only(&state, respond_not_implemented))
-	http.route_post(&router, "/c/([^/]+)/ops", session_only(&state, respond_not_implemented))
+	http.route_get(&router, "/c/([^/]+)/events", session_only(&state, handle_events))
+	http.route_post(&router, "/c/([^/]+)/ops", session_only(&state, handle_ops))
 	http.route_post(&router, "/c/([^/]+)/img", session_only(&state, respond_not_implemented))
 
 	routes := http.router_handler(&router)
@@ -69,7 +85,7 @@ serve :: proc(chambers: ^core.Chambers, config: Web_Config, endpoint: net.Endpoi
 
 	server: http.Server
 	listen_with_retry(&server, endpoint, options) or_return
-	http.server_shutdown_on_interrupt(&server)
+	watch_stop_signals(&state)
 
 	fmt.printfln("cudgelvtt: listening on %s", net.endpoint_to_string(endpoint, context.temp_allocator))
 
@@ -101,6 +117,32 @@ header_value :: proc(headers: http.Headers, name: string) -> Maybe(string) {
 }
 
 @(private = "file")
+stop_requested: bool
+
+// odin-http's graceful shutdown never finishes while an idle keep-alive connection is open,
+// so the process stops itself: the signal only sets a flag, and the event loop polls it.
+@(private = "file")
+watch_stop_signals :: proc(state: ^Web_State) {
+	on_stop_signal :: proc "c" (_: i32) {
+		intrinsics.atomic_store(&stop_requested, true)
+	}
+
+	libc.signal(libc.SIGTERM, on_stop_signal)
+	libc.signal(libc.SIGINT, on_stop_signal)
+
+	nbio.timeout_poly(STOP_SIGNAL_POLL_INTERVAL, state, on_stop_signal_poll)
+}
+
+@(private = "file")
+on_stop_signal_poll :: proc(_: ^nbio.Operation, state: ^Web_State) {
+	if intrinsics.atomic_load(&stop_requested) {
+		state.on_stop.stop(state.on_stop.user_data)
+	}
+
+	nbio.timeout_poly(STOP_SIGNAL_POLL_INTERVAL, state, on_stop_signal_poll)
+}
+
+@(private = "file")
 listen_with_retry :: proc(server: ^http.Server, endpoint: net.Endpoint, options: http.Server_Opts) -> (err: net.Network_Error) {
 	for _ in 0 ..< BIND_ATTEMPTS {
 		server^ = {}
@@ -123,7 +165,7 @@ handle_landing_page :: proc(_: ^http.Request, response: ^http.Response) {
 
 @(private = "file")
 handle_create_chamber :: proc(handler: ^http.Handler, request: ^http.Request, response: ^http.Response) {
-	read_json_object(request, response, handler.user_data, on_creation_object)
+	read_json_object(request, response, JSON_BODY_LIMIT, handler.user_data, on_creation_object)
 }
 
 @(private = "file")
@@ -169,7 +211,7 @@ handle_join :: proc(handler: ^http.Handler, request: ^http.Request, response: ^h
 	}
 
 	join := new_clone(Join_Request{state, chamber}, context.temp_allocator)
-	read_json_object(request, response, join, on_join_object)
+	read_json_object(request, response, JSON_BODY_LIMIT, join, on_join_object)
 }
 
 @(private = "file")

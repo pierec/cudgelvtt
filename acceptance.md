@@ -1,29 +1,29 @@
 # Acceptance matrix (generated)
 
-IDs green: 22/216. Scenarios passing: 38/303.
+IDs green: 27/216. Scenarios passing: 43/303.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
 | CHAM-1 | GREEN | 1 | http |
-| CHAM-1b | RED | 1 | http |
+| CHAM-1b | GREEN | 1 | http |
 | CHAM-1c | GREEN | 2 | http |
 | CHAM-2 | GREEN | 2 | http |
 | CHAM-2b | GREEN | 1 | http |
 | CHAM-2c | GREEN | 1 | http |
 | CHAM-3 | GREEN | 2 | http |
 | CHAM-3b | GREEN | 1 | http |
-| CHAM-3c | RED | 1 | http |
+| CHAM-3c | GREEN | 1 | http |
 | CHAM-3e | GREEN | 1 | http |
 | CHAM-4 | GREEN | 2 | http |
 | CHAM-4b | GREEN | 4 | http |
-| CHAM-4c | RED | 2 | http |
+| CHAM-4c | GREEN | 2 | http |
 | CHAM-4d | GREEN | 1 | http |
 | CHAM-4e | GREEN | 1 | http |
-| CHAM-5 | RED | 1 | http |
+| CHAM-5 | GREEN | 1 | http |
 | CHAM-6 | GREEN | 2 | http |
 | CHAM-6b | NOT RUN | 1 | ui |
 | CHAM-6c | GREEN | 1 | http |
-| CHAM-7 | RED | 1 | http |
+| CHAM-7 | GREEN | 1 | http |
 | PRES-1 | NOT RUN | 1 | http |
 | PRES-2 | NOT RUN | 1 | ui |
 | PRES-3 | NOT RUN | 3 | http |
@@ -236,7 +236,7 @@ IDs green: 22/216. Scenarios passing: 38/303.
 | api.feature | A bad image path is not found | FAIL |
 | api.feature | Another chamber's image is not found | FAIL |
 | cham.feature | Creating a chamber needs no credentials | PASS |
-| cham.feature | An unnamed chamber gets the default name | FAIL |
+| cham.feature | An unnamed chamber gets the default name | PASS |
 | cham.feature | An out-of-range chamber name is rejected at creation | PASS |
 | cham.feature | A 120-character chamber name is accepted | PASS |
 | cham.feature | Chamber ids use the unambiguous alphabet | PASS |
@@ -246,7 +246,7 @@ IDs green: 22/216. Scenarios passing: 38/303.
 | cham.feature | Obols use the unambiguous alphabet | PASS |
 | cham.feature | Obols differ between chambers | PASS |
 | cham.feature | The readable obol never reaches disk | PASS |
-| cham.feature | The obol appears only in the creation response | FAIL |
+| cham.feature | The obol appears only in the creation response | PASS |
 | cham.feature | The obol matches regardless of case | PASS |
 | cham.feature | Joining with the correct obol succeeds | PASS |
 | cham.feature | Joining with a wrong obol is refused | PASS |
@@ -255,17 +255,17 @@ IDs green: 22/216. Scenarios passing: 38/303.
 | cham.feature | An HTTPS deployment marks the cookie Secure | PASS |
 | cham.feature | A plain HTTP deployment leaves the cookie non-Secure | PASS |
 | cham.feature | Each join mints a distinct client id | PASS |
-| cham.feature | The session identifies its display name | FAIL |
+| cham.feature | The session identifies its display name | PASS |
 | cham.feature | Visiting the chamber renews the session | PASS |
 | cham.feature | An out-of-range display name is refused | PASS |
-| cham.feature | Two members may share a display name | FAIL |
+| cham.feature | Two members may share a display name | PASS |
 | cham.feature | A session-only route refuses a bad cookie | PASS |
 | cham.feature | An expired session is refused | PASS |
 | cham.feature | An unauthenticated visitor gets the join form | PASS |
 | cham.feature | A joined member gets the board shell | PASS |
 | cham.feature | An expired session opens the rejoin overlay over the board | NOT RUN |
 | cham.feature | A chamber that does not exist responds not found | PASS |
-| cham.feature | Any member can rename the chamber | FAIL |
+| cham.feature | Any member can rename the chamber | PASS |
 | conf.feature | The server starts with no configuration | PASS |
 | conf.feature | The data directory defaults to ./data | PASS |
 | conf.feature | The default config file is read from the working directory | PASS |

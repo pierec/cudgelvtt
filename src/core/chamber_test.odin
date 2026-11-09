@@ -9,6 +9,8 @@ Storage_Double :: struct {
 	created:  [dynamic]Stored_Chamber,
 	taken:    int,
 	loads:    int,
+	appended: [dynamic]Op_Applied,
+	flushes:  int,
 }
 
 double_count :: proc(user_data: rawptr) -> (int, bool) {
@@ -41,6 +43,15 @@ double_load :: proc(user_data: rawptr, id: string, _: runtime.Allocator) -> (Sto
 	return {}, .unknown
 }
 
+double_append :: proc(user_data: rawptr, chamber_id: string, applied: Op_Applied) {
+	double := (^Storage_Double)(user_data)
+	append(&double.appended, applied)
+}
+
+double_flush :: proc(user_data: rawptr) {
+	(^Storage_Double)(user_data).flushes += 1
+}
+
 fixed_random :: proc(buffer: []byte) {
 	for &value, index in buffer {
 		value = byte(index % 200)
@@ -49,9 +60,10 @@ fixed_random :: proc(buffer: []byte) {
 
 test_chambers :: proc(double: ^Storage_Double, limit: int) -> Chambers {
 	double.created = make([dynamic]Stored_Chamber, context.temp_allocator)
+	double.appended = make([dynamic]Op_Applied, context.temp_allocator)
 
 	chambers: Chambers
-	chambers_init(&chambers, {double, double_count, double_create, double_load}, Quotas{chambers = limit}, fixed_random)
+	chambers_init(&chambers, {double, double_count, double_create, double_load, double_append, double_flush}, Quotas{chambers = limit, subscribers_per_chamber = 2}, fixed_random, context.temp_allocator)
 
 	return chambers
 }
@@ -261,4 +273,156 @@ a_wrong_obol_outranks_an_invalid_display_name :: proc(t: ^testing.T) {
 	_, rejection := join_chamber(&chambers, stored, "", "WRONGWRNG", context.temp_allocator)
 
 	testing.expect_value(t, rejection, Join_Rejection.invalid_obol)
+}
+
+Sink_Log :: struct {
+	presence: [dynamic]Presence_Update,
+	ops:      [dynamic]Op_Applied,
+}
+
+record_event :: proc(user_data: rawptr, event: Chamber_Event) {
+	log := (^Sink_Log)(user_data)
+
+	switch typed in event {
+	case Op_Applied:
+		append(&log.ops, typed)
+
+	case Presence_Update:
+		append(&log.presence, typed)
+	}
+}
+
+joined_chamber :: proc(t: ^testing.T, double: ^Storage_Double, chambers: ^Chambers) -> ^Chamber {
+	created, rejection := create_chamber(chambers, nil, context.temp_allocator)
+	testing.expect_value(t, rejection, Rejection.none)
+
+	stored, outcome := find_chamber(chambers, created.id, context.temp_allocator)
+	testing.expect_value(t, outcome, Chamber_Load.loaded)
+
+	return ensure_chamber_loaded(chambers, stored)
+}
+
+@(test)
+a_loaded_chamber_is_found_without_storage :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+
+	chamber := joined_chamber(t, &double, &chambers)
+	loads_before := double.loads
+
+	found, outcome := find_chamber(&chambers, chamber.id, context.temp_allocator)
+
+	testing.expect_value(t, outcome, Chamber_Load.loaded)
+	testing.expect_value(t, found.id, chamber.id)
+	testing.expect_value(t, double.loads, loads_before)
+}
+
+@(test)
+subscribe_snapshots_peers_and_announces_join_once :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber := joined_chamber(t, &double, &chambers)
+
+	alice_log: Sink_Log
+	alice_log.presence = make([dynamic]Presence_Update, context.temp_allocator)
+	alice := Client{chamber.id, "client-a", "Alice"}
+	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{&alice_log, record_event}, context.temp_allocator)
+
+	bob := Client{chamber.id, "client-b", "Bob"}
+	snapshot, bob_sub, rejection := subscribe(&chambers, chamber, bob, Event_Sink{&alice_log, record_event}, context.temp_allocator)
+
+	testing.expect_value(t, rejection, Subscribe_Rejection.none)
+	testing.expect_value(t, len(snapshot.peers), 2)
+	testing.expect_value(t, snapshot.client_id, "client-b")
+	testing.expect_value(t, len(alice_log.presence), 1)
+	testing.expect_value(t, alice_log.presence[0].status, Presence_Status.join)
+	testing.expect_value(t, alice_log.presence[0].count, 2)
+
+	unsubscribe(&chambers, bob_sub)
+	unsubscribe(&chambers, alice_sub)
+}
+
+@(test)
+second_connection_of_a_client_is_not_announced :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber := joined_chamber(t, &double, &chambers)
+
+	log: Sink_Log
+	log.presence = make([dynamic]Presence_Update, context.temp_allocator)
+	alice := Client{chamber.id, "client-a", "Alice"}
+
+	_, first, _ := subscribe(&chambers, chamber, alice, Event_Sink{&log, record_event}, context.temp_allocator)
+	_, second, _ := subscribe(&chambers, chamber, alice, Event_Sink{&log, record_event}, context.temp_allocator)
+
+	testing.expect_value(t, len(log.presence), 0)
+	testing.expect_value(t, len(chamber.connected), 1)
+
+	unsubscribe(&chambers, second)
+	testing.expect_value(t, len(log.presence), 0)
+
+	unsubscribe(&chambers, first)
+	testing.expect_value(t, double.flushes, 1)
+}
+
+@(test)
+the_subscriber_quota_refuses_a_further_connection :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber := joined_chamber(t, &double, &chambers)
+
+	log: Sink_Log
+	log.presence = make([dynamic]Presence_Update, context.temp_allocator)
+	sink := Event_Sink{&log, record_event}
+
+	_, first, _ := subscribe(&chambers, chamber, Client{chamber.id, "a", "A"}, sink, context.temp_allocator)
+	_, second, _ := subscribe(&chambers, chamber, Client{chamber.id, "b", "B"}, sink, context.temp_allocator)
+	_, third, rejection := subscribe(&chambers, chamber, Client{chamber.id, "c", "C"}, sink, context.temp_allocator)
+
+	testing.expect_value(t, rejection, Subscribe_Rejection.subscriber_limit)
+	testing.expect(t, third == nil)
+
+	unsubscribe(&chambers, first)
+	unsubscribe(&chambers, second)
+}
+
+@(test)
+submit_op_applies_broadcasts_and_appends :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber := joined_chamber(t, &double, &chambers)
+
+	log: Sink_Log
+	log.ops = make([dynamic]Op_Applied, context.temp_allocator)
+	log.presence = make([dynamic]Presence_Update, context.temp_allocator)
+	subscriber_client := Client{chamber.id, "a", "A"}
+	_, subscriber, _ := subscribe(&chambers, chamber, subscriber_client, Event_Sink{&log, record_event}, context.temp_allocator)
+
+	seq, rejection := submit_op(&chambers, chamber, subscriber_client, Op{"op-1", .meta, Meta_Patch{"  Hall  "}})
+
+	testing.expect_value(t, rejection, Op_Rejection.none)
+	testing.expect_value(t, seq, i64(1))
+	testing.expect_value(t, chamber.meta.name, "Hall")
+	testing.expect_value(t, len(log.ops), 1)
+	testing.expect_value(t, log.ops[0].op.patch.name, "Hall")
+	testing.expect_value(t, len(double.appended), 1)
+
+	unsubscribe(&chambers, subscriber)
+}
+
+@(test)
+submit_op_rejects_a_name_out_of_range :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber := joined_chamber(t, &double, &chambers)
+
+	for name in ([]string{"", "   ", strings.repeat("x", MAX_CHAMBER_NAME_LENGTH + 1, context.temp_allocator)}) {
+		seq, rejection := submit_op(&chambers, chamber, Client{chamber.id, "a", "A"}, Op{"op", .meta, Meta_Patch{name}})
+
+		testing.expect_value(t, rejection, Op_Rejection.invalid_name)
+		testing.expect_value(t, seq, i64(0))
+	}
+
+	testing.expect_value(t, chamber.seq, i64(0))
+	testing.expect_value(t, len(double.appended), 0)
 }

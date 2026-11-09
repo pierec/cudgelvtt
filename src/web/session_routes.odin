@@ -6,7 +6,7 @@ import http "deps:odin-http"
 
 import "../core"
 
-Session_Handler :: #type proc(state: ^Web_State, client: core.Client, request: ^http.Request, response: ^http.Response)
+Session_Handler :: #type proc(state: ^Web_State, chamber: core.Stored_Chamber, client: core.Client, request: ^http.Request, response: ^http.Response)
 
 @(private = "file")
 Session_Route :: struct {
@@ -37,7 +37,7 @@ resolve_chamber :: proc(state: ^Web_State, request: ^http.Request, response: ^ht
 	return {}, false
 }
 
-respond_not_implemented :: proc(_: ^Web_State, _: core.Client, _: ^http.Request, response: ^http.Response) {
+respond_not_implemented :: proc(_: ^Web_State, _: core.Stored_Chamber, _: core.Client, _: ^http.Request, response: ^http.Response) {
 	http.headers_set_close(&response.headers)
 	http.respond(response, http.Status.Not_Implemented)
 }
@@ -58,5 +58,5 @@ handle_session_route :: proc(handler: ^http.Handler, request: ^http.Request, res
 		return
 	}
 
-	route.on_session(route.state, client, request, response)
+	route.on_session(route.state, chamber, client, request, response)
 }
