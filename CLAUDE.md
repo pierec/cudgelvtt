@@ -19,7 +19,7 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 | `make build` | Build `out/cudgelvtt` |
 | `make test` | Odin unit tests |
 | `make test-bdd` | Acceptance suite; narrow with `ARGS='-m "ops and http"'` |
-| `make spec-coverage` | Check traceability and regenerate `acceptance.md` |
+| `make spec-coverage` | Check traceability and regenerate `acceptance.md` from the last run; after a narrow run, use `make gate` before committing it |
 | `.venv/bin/python tools/spec_coverage.py --todo` | List spec IDs that are not green |
 | `make check` / `make check-arch` | Type-check / verify package dependencies |
 | `make gate MILESTONE=M2` | Decide whether the tree may be committed; `FINAL=1` also requires the milestone fully green |
@@ -39,7 +39,7 @@ Step definitions in `tests/steps/` are ordinary code that may change, but a `The
 Work milestone by milestone, in the order and using the selectors in `spec/vtt-plan.md`. M0 is a spike and is not BDD-driven.
 
 1. Pick the next failing scenario in the current milestone, or a small related group.
-2. Write its missing step definitions and confirm it fails for the right reason: missing behavior, not harness noise.
+2. Confirm it fails for the right reason: missing behavior, not harness noise. Step definitions already exist, so change one only for a genuine harness bug.
 3. Implement the smallest change that makes it pass. Use Odin unit tests as an inner loop for pure logic.
 4. Run the scenario, then its feature file, then everything in the milestone. A scenario that passed earlier must still pass.
 5. Have an independent reviewer check the diff: behavior really implemented, steps really asserting, no protected files touched, no architecture violations.

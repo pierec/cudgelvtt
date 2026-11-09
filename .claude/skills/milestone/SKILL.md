@@ -15,9 +15,9 @@ Work on a branch, never on `main`; if you are on `main`, create `milestone/<Mn>`
 
 ## Loop
 
-1. **Find the remaining work.** Read the `## Scenarios` table in `acceptance.md`. The remaining work is this milestone's selector minus scenarios marked PASS minus those with an open entry in `spec/vtt-defects.md`. Follow the plan's order: for M1, `conf`, then `cham`, then `api`.
+1. **Find the remaining work.** `.venv/bin/python tools/spec_coverage.py --todo` lists the IDs that are not green, and the `## Scenarios` table in `acceptance.md` shows each scenario's status. Keep the IDs whose scenarios fall in this milestone's selector and have no open entry in `spec/vtt-defects.md`. Follow the plan's order: for M1, `conf`, then `cham`, then `api`.
 
-2. **Pick a slice.** Take one `Rule` from one feature file, or a small related group. Split `room` by `Rule`. A slice should be reviewable in one sitting.
+2. **Pick a slice.** Take the IDs of one `Rule` from one feature file, or a small related group; split `room` by `Rule`. A slice should be reviewable in one sitting. Rules have no tags of their own, so select by ID tags combined with the layer, such as `(CONF-2 or CONF-2b) and http`.
 
 3. **Implement.** Dispatch the `implementer` agent with the selector and the spec IDs.
 
@@ -27,13 +27,13 @@ Work on a branch, never on `main`; if you are on `main`, create `milestone/<Mn>`
 
 6. **Fix.** On `VERDICT: CHANGES`, send the findings to the implementer and repeat steps 4 and 5, at most twice. If a finding is wrong, record why in the commit message and move on.
 
-7. **Gate and commit.** Run `make gate MILESTONE=<Mn>`. On pass, commit the slice and the regenerated `acceptance.md` using a `feat` or `fix` message, one logical change per commit. On a regression, treat it as a failed attempt at this slice.
+7. **Gate and commit.** Run `make gate MILESTONE=<Mn>`. On pass, commit the slice, the regenerated `acceptance.md`, and any flake the gate logged in `spec/vtt-defects.md`, using a `feat` or `fix` message, one logical change per commit. On a regression, treat it as a failed attempt at this slice.
 
 8. **Continue** with the next slice.
 
 ## When a slice cannot pass
 
-Park it rather than stopping the milestone. Do this when the implementer reports a suspected defect, or when a slice fails after two fix rounds. Add an entry to `spec/vtt-defects.md`, undo the slice's uncommitted changes after checking they contain nothing else worth keeping, and continue. Never add `@wip`, skip the scenario, or edit it; a parked scenario stays red on purpose so that the milestone cannot be declared done without a human decision.
+Park it rather than stopping the milestone. Do this when the implementer reports a suspected defect, or when a slice fails after two fix rounds. First undo the slice's uncommitted changes, after checking they contain nothing else worth keeping. Then add an entry to `spec/vtt-defects.md`, commit it with a `doc` message, and continue. Never add `@wip`, skip the scenario, or edit it; a parked scenario stays red on purpose so that the milestone cannot be declared done without a human decision.
 
 If the working tree becomes unusable, or the gate fails for a reason unrelated to the slice, stop and report it.
 
