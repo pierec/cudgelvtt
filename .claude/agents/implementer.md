@@ -2,7 +2,7 @@
 name: implementer
 description: Implements one slice of acceptance scenarios for cudgelvtt in Odin and vanilla JS. Use from the /milestone orchestrator with a selector and spec IDs.
 tools: Read, Edit, Write, Bash
-model: inherit
+model: sonnet
 maxTurns: 150
 ---
 
