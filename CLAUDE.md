@@ -9,6 +9,7 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 - `tests/steps/` — pytest-bdd step definitions and fixtures.
 - `spec/vtt-spec.md` — intent, rationale, and the ID registry.
 - `spec/vtt-plan.md` — architecture and milestones. `spec/vtt-testing.md` — test decisions and step conventions.
+- `spec/adr/` — why a hard-to-reverse choice was made. `spec/vtt-defects.md` — work parked for a human decision.
 - `acceptance.md` — generated status matrix. Never edit it by hand.
 
 ## Commands
@@ -21,12 +22,15 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 | `make spec-coverage` | Check traceability and regenerate `acceptance.md` |
 | `.venv/bin/python tools/spec_coverage.py --todo` | List spec IDs that are not green |
 | `make check` / `make check-arch` | Type-check / verify package dependencies |
+| `make gate MILESTONE=M2` | Decide whether the tree may be committed; `FINAL=1` also requires the milestone fully green |
+| `make hooks` | Install the pre-commit guard (once per clone) |
+| `/milestone M2` | Run a milestone through the agents, the gate, and the parked queue |
 
 ## Sources of truth
 
 Scenarios decide what the product does. The spec explains why and owns the IDs. If they disagree, one of them has a defect: stop and raise it, don't silently pick one.
 
-**Protected without explicit user approval:** `tests/features/**` and `spec/vtt-spec.md`. Do not edit, weaken, skip, or delete a scenario to make progress, and do not add `@wip` to hide one. If a scenario looks wrong or unimplementable, stop and report it with your reasoning. Spec IDs are immutable; withdraw with a tombstone.
+**Protected without explicit user approval:** `tests/features/**` and `spec/vtt-spec.md`. Do not edit, weaken, skip, or delete a scenario to make progress, and do not add `@wip` to hide one. If a scenario looks wrong or unimplementable, park it in `spec/vtt-defects.md` with your reasoning and continue with other work; stop when nothing else can progress. Spec IDs are immutable; withdraw with a tombstone.
 
 Step definitions in `tests/steps/` are ordinary code that may change, but a `Then` must really assert. Follow the step conventions in `spec/vtt-testing.md`.
 
@@ -39,9 +43,13 @@ Work milestone by milestone, in the order and using the selectors in `spec/vtt-p
 3. Implement the smallest change that makes it pass. Use Odin unit tests as an inner loop for pure logic.
 4. Run the scenario, then its feature file, then everything in the milestone. A scenario that passed earlier must still pass.
 5. Have an independent reviewer check the diff: behavior really implemented, steps really asserting, no protected files touched, no architecture violations.
-6. Run `make spec-coverage`, then commit.
+6. Run `make gate MILESTONE=<current>`, then commit.
 
-Use subagents for implementation and independent review; the parent session orchestrates and integrates. A milestone is done when its selector is fully green.
+Use subagents for implementation and independent review; the parent session orchestrates and integrates. `/milestone` is the operational form of this loop. A milestone is done when `make gate MILESTONE=<current> FINAL=1` passes.
+
+## Architectural decisions
+
+Write a one-page record in `spec/adr/`, from `0000-template.md`, when an M0 gate resolves, a dependency is chosen, the package dependency rule or a storage or wire format changes, or the implementation deviates from the plan. Agents write `Proposed` and continue if the choice is reversible; the user accepts at the milestone gate. Accepted records are immutable, so a change of mind is a new record that supersedes the old one.
 
 ## Commits
 
