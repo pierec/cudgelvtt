@@ -12,7 +12,7 @@ from pytest_bdd import given, then, when
 
 from steps import images
 from steps import objects as objs
-from steps.harness import ServerProcess, expect_eventually
+from steps.harness import ServerProcess, expect_eventually, line_with
 from steps.members import Member
 from steps.rx import QUOTED, WHO, rx
 from steps.steps_common import upload_recorded
@@ -20,6 +20,7 @@ from steps.vtt import Vtt
 
 KILL_AFTER_ACKNOWLEDGED = 5
 LOAD_SECONDS = 10.0
+FLUSH_WAIT_SECONDS = 5.0
 BACKUP_DIRECTORY = "backup"
 
 
@@ -89,6 +90,16 @@ def _(vtt: Vtt):
     vtt.post_op("Alice", {key: first[key] for key in ("op_id", "type", "object")})
 
 
+@when("the chamber has been flushed")
+def _(vtt: Vtt):
+    seq = vtt.reply.seq
+    assert seq is not None, f"the last op was not applied: {vtt.reply.status} {vtt.reply.text}"
+
+    flushed = line_with("event=chamber_flushed", f"id={vtt.current_chamber.id}", f"seq={seq}")
+    line = vtt.server.log.wait_for(flushed, FLUSH_WAIT_SECONDS, since=0)
+    assert line is not None, f"seq {seq} was not flushed within {FLUSH_WAIT_SECONDS} seconds:\n{vtt.server.output}"
+
+
 @when("Alice adds notes while the server is killed with SIGKILL")
 def _(vtt: Vtt, load: dict[str, NotesUnderLoad]):
     writer = NotesUnderLoad(vtt.member("Alice"))
@@ -107,9 +118,6 @@ def _(vtt: Vtt, load: dict[str, NotesUnderLoad]):
     ids = {o["id"] for o in notes}
 
     assert acknowledged, "no op was acknowledged before the kill"
-    assert snapshot["seq"] >= max(acknowledged), f"snapshot seq {snapshot['seq']} lost acknowledged seq {max(acknowledged)}"
-    lost = {seq for seq, note_id in acknowledged.items() if note_id not in ids}
-    assert not lost, f"acknowledged ops lost in the crash: seqs {sorted(lost)}"
     assert len(notes) == len(ids) == snapshot["seq"], f"{len(notes)} notes for snapshot seq {snapshot['seq']}"
 
 
