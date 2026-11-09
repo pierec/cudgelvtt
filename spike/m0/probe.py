@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 
 STREAMS = 5
 GATE_MS = 100.0
+BLOCKED_SETTLE_SECONDS = 0.3
 SMALL_EVENTS = 300
 FLOOD_EVENTS = 200
 FLOOD_PAYLOAD = 64 * 1024
@@ -74,8 +75,13 @@ async def open_stream(target: Target) -> Stream:
     while (await reader.readline()).strip():
         pass
 
-    assert (await reader.readline()).startswith(b"event: snapshot")
-    await reader.readline()
+    while True:
+        line = await reader.readline()
+        if not line:
+            raise ConnectionError("the stream ended before its snapshot")
+        if line.startswith(b"event: snapshot"):
+            break
+
     await reader.readline()
 
     stream = Stream(reader, writer)
@@ -138,6 +144,14 @@ async def wait_for(target: Target, name: str, predicate: Callable[[dict[str, int
     raise TimeoutError(f"{name}: not met within {timeout} s: {await stats(target)}")
 
 
+async def send_is_blocked(target: Target) -> bool:
+    if (await stats(target))["queued"] == 0:
+        return False
+
+    await asyncio.sleep(BLOCKED_SETTLE_SECONDS)
+    return (await stats(target))["queued"] > 0
+
+
 async def probe(target: Target, local: bool, small_events: int) -> bool:
     streams = [await open_stream(target) for _ in range(STREAMS)]
     passed = report("5 streams, small events", await publish_series(target, streams, small_events, 80, 0.003))
@@ -158,7 +172,7 @@ async def probe(target: Target, local: bool, small_events: int) -> bool:
     timed_out = open_stalled_client(target)
     await wait_for(target, "second stalled client attached", lambda s: s["subscribers"] == 6, 2.0)
 
-    while (await stats(target))["queued"] == 0:
+    while not await send_is_blocked(target):
         await publish_series(target, streams, 1, FLOOD_PAYLOAD, 0.0)
     print(f"send is blocked, publishing stops: {await stats(target)}")
 
@@ -259,6 +273,7 @@ async def last_stream_flushes(target: Target) -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", help="an already running server; only the latency series runs")
+    parser.add_argument("--full", action="store_true", help="with --url, also run the stall and drop checks; needs a fresh server")
     parser.add_argument("--binary", default="out/spike-m0", type=Path)
     parser.add_argument("--small-events", default=SMALL_EVENTS, type=int)
     parser.add_argument("--checkpoint", default="background", choices=("inline", "background", "writebehind"))
@@ -267,7 +282,7 @@ def main() -> int:
 
     if arguments.url:
         parts = urlsplit(arguments.url)
-        return 0 if asyncio.run(probe(Target(str(parts.hostname), int(parts.port or 80)), False, arguments.small_events)) else 1
+        return 0 if asyncio.run(probe(Target(str(parts.hostname), int(parts.port or 80)), arguments.full, arguments.small_events)) else 1
 
     with tempfile.TemporaryDirectory() as directory:
         if arguments.durability:
