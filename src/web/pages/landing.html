@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>cudgelvtt</title>
+<h1>cudgelvtt</h1>
+<form id="create" action="/chambers" method="post">
+  <label>chamber name <input name="name" autocomplete="off" placeholder="Untitled chamber"></label>
+  <button>create chamber</button>
+  <p role="alert" hidden></p>
+</form>
+<section role="region" aria-label="obol" hidden>
+  <p>Your chamber is <a data-chamber-link></a></p>
+  <p>obol: <code data-obol></code></p>
+  <p>This obol cannot be shown again. Keep it to let others in.</p>
+</section>
+<form id="join" method="post">
+  <label>chamber id <input name="id" required autocomplete="off" spellcheck="false"></label>
+  <label>name <input name="name" required autocomplete="off"></label>
+  <label>obol <input name="obol" required autocomplete="off" spellcheck="false"></label>
+  <button>join</button>
+  <p role="alert" hidden></p>
+</form>
+<script type="module" src="/static/landing.js"></script>

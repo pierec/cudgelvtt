@@ -63,6 +63,10 @@ Storage_Port :: struct {
 	load_chamber:   proc(user_data: rawptr, id: string, allocator: runtime.Allocator) -> (chamber: Stored_Chamber, outcome: Chamber_Load),
 	append_op:      proc(user_data: rawptr, chamber_id: string, applied: Op_Applied),
 	request_flush:  proc(user_data: rawptr),
+	write_image:    proc(user_data: rawptr, chamber_id: string, file: string, content: []byte, chamber_limit: int) -> Image_Write,
+	open_image:       proc(user_data: rawptr, chamber_id: string, file: string) -> (reader: Image_Reader, size: int, outcome: Image_Read),
+	read_image_chunk: proc(reader: Image_Reader, buffer: []byte) -> (count: int, ok: bool),
+	close_image:      proc(reader: Image_Reader),
 }
 
 Chambers :: struct {

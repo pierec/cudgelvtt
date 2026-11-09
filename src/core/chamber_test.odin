@@ -63,7 +63,7 @@ test_chambers :: proc(double: ^Storage_Double, limit: int) -> Chambers {
 	double.appended = make([dynamic]Op_Applied, context.temp_allocator)
 
 	chambers: Chambers
-	chambers_init(&chambers, {double, double_count, double_create, double_load, double_append, double_flush}, Quotas{chambers = limit, subscribers_per_chamber = 2}, fixed_random, context.temp_allocator)
+	chambers_init(&chambers, Storage_Port{double, double_count, double_create, double_load, double_append, double_flush, nil, nil, nil, nil}, Quotas{chambers = limit, subscribers_per_chamber = 2}, fixed_random, context.temp_allocator)
 
 	return chambers
 }

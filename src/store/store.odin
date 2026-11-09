@@ -35,6 +35,10 @@ storage_port :: proc(store: ^Store) -> core.Storage_Port {
 		load_chamber = load_chamber,
 		append_op = append_op,
 		request_flush = request_flush,
+		write_image = write_image,
+		open_image = open_image,
+		read_image_chunk = read_image_chunk,
+		close_image = close_image,
 	}
 }
 

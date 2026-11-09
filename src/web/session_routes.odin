@@ -37,11 +37,6 @@ resolve_chamber :: proc(state: ^Web_State, request: ^http.Request, response: ^ht
 	return {}, false
 }
 
-respond_not_implemented :: proc(_: ^Web_State, _: core.Stored_Chamber, _: core.Client, _: ^http.Request, response: ^http.Response) {
-	http.headers_set_close(&response.headers)
-	http.respond(response, http.Status.Not_Implemented)
-}
-
 @(private = "file")
 handle_session_route :: proc(handler: ^http.Handler, request: ^http.Request, response: ^http.Response) {
 	route := (^Session_Route)(handler.user_data)

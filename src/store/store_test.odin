@@ -307,3 +307,65 @@ ops_are_retained_when_the_chambers_directory_is_missing :: proc(t: ^testing.T) {
 
 	testing.expect(t, !commit_chamber_ops(&store, "AAAAAAAA", queued_applied(), []i64{0}))
 }
+
+@(test)
+an_image_is_stored_once_and_read_back :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "image")
+	defer os.remove_all(root)
+
+	port := storage_port(&store)
+	content := []byte{1, 2, 3, 4}
+
+	testing.expect_value(t, port.write_image(port.user_data, "ABCDEFGH", "a.png", content, 8), core.Image_Write.stored)
+	testing.expect_value(t, port.write_image(port.user_data, "ABCDEFGH", "a.png", content, 8), core.Image_Write.stored)
+
+	reader, size, outcome := port.open_image(port.user_data, "ABCDEFGH", "a.png")
+	defer port.close_image(reader)
+
+	read: [8]byte
+	count, ok := port.read_image_chunk(reader, read[:])
+
+	testing.expect_value(t, outcome, core.Image_Read.found)
+	testing.expect_value(t, size, 4)
+	testing.expect(t, ok)
+	testing.expect_value(t, count, 4)
+}
+
+@(test)
+a_further_distinct_image_over_the_chamber_limit_is_refused :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "image-quota")
+	defer os.remove_all(root)
+
+	port := storage_port(&store)
+	content := []byte{1, 2, 3, 4}
+
+	testing.expect_value(t, port.write_image(port.user_data, "ABCDEFGH", "a.png", content, 6), core.Image_Write.stored)
+	testing.expect_value(t, port.write_image(port.user_data, "ABCDEFGH", "b.png", content, 6), core.Image_Write.quota_exceeded)
+}
+
+@(test)
+a_stored_image_leaves_no_staging_file :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "image-staging")
+	defer os.remove_all(root)
+
+	port := storage_port(&store)
+	port.write_image(port.user_data, "ABCDEFGH", "a.png", []byte{1}, 8)
+
+	directory, _ := filepath.join({store.chambers_path, "ABCDEFGH", IMAGES_DIRECTORY}, context.temp_allocator)
+	entries, _ := os.read_all_directory_by_path(directory, context.temp_allocator)
+
+	testing.expect_value(t, len(entries), 1)
+}
+
+@(test)
+an_image_another_chamber_stored_is_missing :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "image-other")
+	defer os.remove_all(root)
+
+	port := storage_port(&store)
+	port.write_image(port.user_data, "ABCDEFGH", "a.png", []byte{1}, 8)
+
+	_, _, outcome := port.open_image(port.user_data, "JKMNPQRS", "a.png")
+
+	testing.expect_value(t, outcome, core.Image_Read.missing)
+}

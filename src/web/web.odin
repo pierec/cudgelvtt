@@ -17,7 +17,6 @@ import http "deps:odin-http"
 
 import "../core"
 
-LANDING_PAGE :: `<!doctype html><title>cudgelvtt</title>`
 BIND_ATTEMPTS :: 20
 BIND_RETRY_DELAY :: 100 * time.Millisecond
 STOP_SIGNAL_POLL_INTERVAL :: 100 * time.Millisecond
@@ -75,7 +74,8 @@ serve :: proc(chambers: ^core.Chambers, config: Web_Config, endpoint: net.Endpoi
 	http.route_post(&router, "/c/([^/]+)/join", http.Handler{user_data = &state, handle = handle_join})
 	http.route_get(&router, "/c/([^/]+)/events", session_only(&state, handle_events))
 	http.route_post(&router, "/c/([^/]+)/ops", session_only(&state, handle_ops))
-	http.route_post(&router, "/c/([^/]+)/img", session_only(&state, respond_not_implemented))
+	http.route_post(&router, "/c/([^/]+)/img", session_only(&state, handle_image_upload))
+	http.route_get(&router, "/c/([^/]+)/img/(.+)", session_only(&state, handle_image_fetch))
 
 	routes := http.router_handler(&router)
 
@@ -156,11 +156,6 @@ listen_with_retry :: proc(server: ^http.Server, endpoint: net.Endpoint, options:
 	}
 
 	return err
-}
-
-@(private = "file")
-handle_landing_page :: proc(_: ^http.Request, response: ^http.Response) {
-	http.respond_html(response, LANDING_PAGE)
 }
 
 @(private = "file")

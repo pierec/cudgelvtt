@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 27/216. Scenarios passing: 43/303.
+IDs green: 31/216. Scenarios passing: 51/303.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -188,14 +188,14 @@ IDs green: 27/216. Scenarios passing: 43/303.
 | CONF-2b | GREEN | 3 | http |
 | CONF-2c | GREEN | 2 | http |
 | CONF-3 | GREEN | 3 | http |
-| API-1 | RED | 7 | http |
+| API-1 | GREEN | 7 | http |
 | API-2 | NOT RUN | 4 | http |
 | API-3 | GREEN | 1 | http |
 | API-4 | GREEN | 1 | http |
-| API-5 | RED | 3 | http |
-| API-6 | RED | 2 | http |
+| API-5 | GREEN | 3 | http |
+| API-6 | GREEN | 2 | http |
 | API-8 | GREEN | 2 | http |
-| API-7 | RED | 2 | http |
+| API-7 | GREEN | 2 | http |
 | UI-1 | NOT RUN | 1 | ui |
 | UI-1b | NOT RUN | 2 | ui |
 | UI-1c | NOT RUN | 1 | ui |
@@ -225,16 +225,16 @@ IDs green: 27/216. Scenarios passing: 43/303.
 
 | File | Scenario | Status |
 |------|----------|--------|
-| api.feature | The landing page offers both forms | FAIL |
+| api.feature | The landing page offers both forms | PASS |
 | api.feature | Static assets are served | PASS |
 | api.feature | Errors are JSON with a code | PASS |
-| api.feature | A supported image format uploads | FAIL |
-| api.feature | A format is detected from content | FAIL |
-| api.feature | An unsupported upload is refused | FAIL |
-| api.feature | A stored image is served with its type | FAIL |
-| api.feature | Image responses forbid content sniffing | FAIL |
-| api.feature | A bad image path is not found | FAIL |
-| api.feature | Another chamber's image is not found | FAIL |
+| api.feature | A supported image format uploads | PASS |
+| api.feature | A format is detected from content | PASS |
+| api.feature | An unsupported upload is refused | PASS |
+| api.feature | A stored image is served with its type | PASS |
+| api.feature | Image responses forbid content sniffing | PASS |
+| api.feature | A bad image path is not found | PASS |
+| api.feature | Another chamber's image is not found | PASS |
 | cham.feature | Creating a chamber needs no credentials | PASS |
 | cham.feature | An unnamed chamber gets the default name | PASS |
 | cham.feature | An out-of-range chamber name is rejected at creation | PASS |

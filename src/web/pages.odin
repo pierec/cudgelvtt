@@ -8,14 +8,20 @@ import http "deps:odin-http"
 
 import "../core"
 
+LANDING_PAGE :: #load("pages/landing.html", string)
 JOIN_PAGE :: #load("pages/join.html", string)
 BOARD_SHELL_PAGE :: #load("pages/board_shell.html", string)
+LANDING_SCRIPT :: #load("static/landing.js", string)
 JOIN_SCRIPT :: #load("static/join.js", string)
 CANVAS_SCRIPT :: #load("static/canvas.js", string)
 
 PLACEHOLDER_OPEN :: "{{"
 NAME_PLACEHOLDER :: "{{name}}"
 ID_PLACEHOLDER :: "{{id}}"
+
+handle_landing_page :: proc(_: ^http.Request, response: ^http.Response) {
+	http.respond_html(response, LANDING_PAGE)
+}
 
 handle_chamber_page :: proc(handler: ^http.Handler, request: ^http.Request, response: ^http.Response) {
 	state := (^Web_State)(handler.user_data)
@@ -58,6 +64,9 @@ static_asset :: proc(name: string) -> (content: string, known: bool) {
 	switch name {
 	case "join.js":
 		return JOIN_SCRIPT, true
+
+	case "landing.js":
+		return LANDING_SCRIPT, true
 
 	case "canvas.js":
 		return CANVAS_SCRIPT, true
