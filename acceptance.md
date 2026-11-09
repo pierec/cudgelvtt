@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 9/216. Scenarios passing: 18/303.
+IDs green: 17/216. Scenarios passing: 30/303.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -9,16 +9,16 @@ IDs green: 9/216. Scenarios passing: 18/303.
 | CHAM-1c | GREEN | 2 | http |
 | CHAM-2 | GREEN | 2 | http |
 | CHAM-2b | RED | 1 | http |
-| CHAM-2c | RED | 1 | http |
+| CHAM-2c | GREEN | 1 | http |
 | CHAM-3 | GREEN | 2 | http |
-| CHAM-3b | RED | 1 | http |
+| CHAM-3b | GREEN | 1 | http |
 | CHAM-3c | RED | 1 | http |
-| CHAM-3e | RED | 1 | http |
-| CHAM-4 | RED | 2 | http |
-| CHAM-4b | RED | 4 | http |
+| CHAM-3e | GREEN | 1 | http |
+| CHAM-4 | GREEN | 2 | http |
+| CHAM-4b | GREEN | 4 | http |
 | CHAM-4c | RED | 2 | http |
 | CHAM-4d | RED | 1 | http |
-| CHAM-4e | RED | 1 | http |
+| CHAM-4e | GREEN | 1 | http |
 | CHAM-5 | RED | 1 | http |
 | CHAM-6 | RED | 2 | http |
 | CHAM-6b | NOT RUN | 1 | ui |
@@ -191,10 +191,10 @@ IDs green: 9/216. Scenarios passing: 18/303.
 | API-1 | RED | 7 | http |
 | API-2 | NOT RUN | 4 | http |
 | API-3 | RED | 1 | http |
-| API-4 | RED | 1 | http |
+| API-4 | GREEN | 1 | http |
 | API-5 | RED | 3 | http |
 | API-6 | RED | 2 | http |
-| API-8 | RED | 2 | http |
+| API-8 | GREEN | 2 | http |
 | API-7 | RED | 2 | http |
 | UI-1 | NOT RUN | 1 | ui |
 | UI-1b | NOT RUN | 2 | ui |
@@ -227,7 +227,7 @@ IDs green: 9/216. Scenarios passing: 18/303.
 |------|----------|--------|
 | api.feature | The landing page offers both forms | FAIL |
 | api.feature | Static assets are served | FAIL |
-| api.feature | Errors are JSON with a code | FAIL |
+| api.feature | Errors are JSON with a code | PASS |
 | api.feature | A supported image format uploads | FAIL |
 | api.feature | A format is detected from content | FAIL |
 | api.feature | An unsupported upload is refused | FAIL |
@@ -242,22 +242,22 @@ IDs green: 9/216. Scenarios passing: 18/303.
 | cham.feature | Chamber ids use the unambiguous alphabet | PASS |
 | cham.feature | The share URL contains the chamber id | PASS |
 | cham.feature | A lowercase chamber link redirects to the canonical id | FAIL |
-| cham.feature | Joining through a lowercase id scopes the cookie to the canonical path | FAIL |
+| cham.feature | Joining through a lowercase id scopes the cookie to the canonical path | PASS |
 | cham.feature | Obols use the unambiguous alphabet | PASS |
 | cham.feature | Obols differ between chambers | PASS |
-| cham.feature | The readable obol never reaches disk | FAIL |
+| cham.feature | The readable obol never reaches disk | PASS |
 | cham.feature | The obol appears only in the creation response | FAIL |
-| cham.feature | The obol matches regardless of case | FAIL |
-| cham.feature | Joining with the correct obol succeeds | FAIL |
-| cham.feature | Joining with a wrong obol is refused | FAIL |
-| cham.feature | The session cookie carries its protective attributes | FAIL |
-| cham.feature | The session cookie is scoped to its chamber | FAIL |
-| cham.feature | An HTTPS deployment marks the cookie Secure | FAIL |
-| cham.feature | A plain HTTP deployment leaves the cookie non-Secure | FAIL |
-| cham.feature | Each join mints a distinct client id | FAIL |
+| cham.feature | The obol matches regardless of case | PASS |
+| cham.feature | Joining with the correct obol succeeds | PASS |
+| cham.feature | Joining with a wrong obol is refused | PASS |
+| cham.feature | The session cookie carries its protective attributes | PASS |
+| cham.feature | The session cookie is scoped to its chamber | PASS |
+| cham.feature | An HTTPS deployment marks the cookie Secure | PASS |
+| cham.feature | A plain HTTP deployment leaves the cookie non-Secure | PASS |
+| cham.feature | Each join mints a distinct client id | PASS |
 | cham.feature | The session identifies its display name | FAIL |
 | cham.feature | Visiting the chamber renews the session | FAIL |
-| cham.feature | An out-of-range display name is refused | FAIL |
+| cham.feature | An out-of-range display name is refused | PASS |
 | cham.feature | Two members may share a display name | FAIL |
 | cham.feature | A session-only route refuses a bad cookie | FAIL |
 | cham.feature | An expired session is refused | FAIL |

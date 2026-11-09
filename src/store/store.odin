@@ -3,6 +3,7 @@
 // Core reaches it only through the narrow operation set of [ARCH-6].
 package store
 
+import "base:runtime"
 import "core:os"
 import "core:path/filepath"
 import "core:strings"
@@ -12,6 +13,10 @@ import "../core"
 CHAMBERS_DIRECTORY :: "chambers"
 CHAMBER_DB_FILE :: "chamber.db"
 STAGING_PREFIX :: ".creating-"
+SERVER_SECRET_FILE :: "server.secret"
+SERVER_SECRET_STAGING_FILE :: ".server.secret.staging"
+SERVER_SECRET_LENGTH :: 32
+OWNER_ONLY :: os.Permissions{.Read_User, .Write_User}
 
 Store :: struct {
 	chambers_path: string,
@@ -22,7 +27,85 @@ store_init :: proc(store: ^Store, data_dir: string, allocator := context.allocat
 }
 
 storage_port :: proc(store: ^Store) -> core.Storage_Port {
-	return core.Storage_Port{user_data = store, count_chambers = count_chambers, create_chamber = create_chamber}
+	return core.Storage_Port{user_data = store, count_chambers = count_chambers, create_chamber = create_chamber, load_chamber = load_chamber}
+}
+
+load_server_secret :: proc(data_dir: string, random_bytes: core.Random_Bytes, allocator := context.allocator) -> (secret: []byte, ok: bool) {
+	path, path_err := filepath.join({data_dir, SERVER_SECRET_FILE}, context.temp_allocator)
+	if path_err != nil {
+		return nil, false
+	}
+
+	contents, read_err := os.read_entire_file(path, allocator)
+	if read_err == nil {
+		return contents, len(contents) == SERVER_SECRET_LENGTH
+	}
+	if read_err != os.General_Error.Not_Exist {
+		return nil, false
+	}
+
+	secret = make([]byte, SERVER_SECRET_LENGTH, allocator)
+	random_bytes(secret)
+
+	return secret, persist_server_secret(data_dir, path, secret)
+}
+
+@(private = "file")
+persist_server_secret :: proc(data_dir: string, path: string, secret: []byte) -> bool {
+	directory_err := os.make_directory_all(data_dir)
+	if directory_err != nil && directory_err != os.General_Error.Exist {
+		return false
+	}
+
+	staging, staging_err := filepath.join({data_dir, SERVER_SECRET_STAGING_FILE}, context.temp_allocator)
+	if staging_err != nil {
+		return false
+	}
+
+	os.remove(staging)
+
+	file, open_err := os.open(staging, {.Write, .Create, .Excl}, OWNER_ONLY)
+	if open_err != nil {
+		return false
+	}
+
+	written, write_err := os.write(file, secret)
+	sync_err := os.sync(file)
+	close_err := os.close(file)
+
+	if write_err != nil || written != len(secret) || sync_err != nil || close_err != nil {
+		os.remove(staging)
+		return false
+	}
+
+	return os.rename(staging, path) == nil
+}
+
+@(private = "file")
+load_chamber :: proc(user_data: rawptr, id: string, allocator: runtime.Allocator) -> (chamber: core.Stored_Chamber, outcome: core.Chamber_Load) {
+	store := (^Store)(user_data)
+
+	directory, directory_err := filepath.join({store.chambers_path, id}, context.temp_allocator)
+	if directory_err != nil {
+		return {}, .failed
+	}
+
+	if !os.exists(directory) {
+		return {}, .unknown
+	}
+
+	db_path, db_path_err := filepath.join({directory, CHAMBER_DB_FILE}, context.temp_allocator)
+	if db_path_err != nil {
+		return {}, .failed
+	}
+
+	if !read_chamber_db(db_path, &chamber, allocator) {
+		return {}, .failed
+	}
+
+	chamber.id = strings.clone(id, allocator)
+
+	return chamber, .loaded
 }
 
 @(private = "file")

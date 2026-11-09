@@ -27,8 +27,14 @@ main :: proc() {
 		exit_with("cudgelvtt: cannot read the data directory %q", config.data_dir)
 	}
 
+	session_secret, secret_ok := store.load_server_secret(config.data_dir, crypto.rand_bytes)
+	if !secret_ok {
+		exit_with("cudgelvtt: cannot read or create the server secret in %q", config.data_dir)
+	}
+
+	web_config := web.Web_Config{config.public_base_url, session_secret, config.session_ttl_seconds}
 	endpoint := net.Endpoint{address, config.listen_port}
-	if err := web.serve(&chambers, config.public_base_url, endpoint); err != nil {
+	if err := web.serve(&chambers, web_config, endpoint); err != nil {
 		exit_with("cudgelvtt: cannot listen on %s:%d: %v", config.listen_host, config.listen_port, err)
 	}
 }

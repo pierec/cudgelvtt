@@ -1,5 +1,7 @@
 package core
 
+import "base:runtime"
+import "core:crypto"
 import "core:crypto/sha2"
 import "core:strings"
 import "core:unicode/utf8"
@@ -11,6 +13,8 @@ OBOL_SALT_LENGTH :: 16
 MAX_ID_ATTEMPTS :: 8
 DEFAULT_CHAMBER_NAME :: "Untitled chamber"
 MAX_CHAMBER_NAME_LENGTH :: 120
+MAX_DISPLAY_NAME_LENGTH :: 40
+CLIENT_ID_LENGTH :: 24
 DEFAULT_GRID_PERIOD :: 10.0
 
 Quotas :: struct {
@@ -27,6 +31,12 @@ Random_Bytes :: #type proc(buffer: []byte)
 Chamber_Creation :: enum {
 	created,
 	id_taken,
+	failed,
+}
+
+Chamber_Load :: enum {
+	loaded,
+	unknown,
 	failed,
 }
 
@@ -49,6 +59,7 @@ Storage_Port :: struct {
 	user_data:      rawptr,
 	count_chambers: proc(user_data: rawptr) -> (count: int, ok: bool),
 	create_chamber: proc(user_data: rawptr, chamber: Stored_Chamber) -> Chamber_Creation,
+	load_chamber:   proc(user_data: rawptr, id: string, allocator: runtime.Allocator) -> (chamber: Stored_Chamber, outcome: Chamber_Load),
 }
 
 Chambers :: struct {
@@ -63,11 +74,23 @@ Created_Chamber :: struct {
 	obol: string,
 }
 
+Client :: struct {
+	chamber_id: string,
+	client_id:  string,
+	name:       string,
+}
+
 Rejection :: enum {
 	none,
 	invalid_name,
 	chamber_limit,
 	storage_failed,
+}
+
+Join_Rejection :: enum {
+	none,
+	invalid_obol,
+	invalid_display_name,
 }
 
 chambers_init :: proc(chambers: ^Chambers, storage: Storage_Port, quotas: Quotas, random_bytes: Random_Bytes) -> (ok: bool) {
@@ -122,6 +145,36 @@ create_chamber :: proc(chambers: ^Chambers, name: Maybe(string) = nil, allocator
 	return {}, .storage_failed
 }
 
+find_chamber :: proc(chambers: ^Chambers, id: string, allocator := context.allocator) -> (chamber: Stored_Chamber, outcome: Chamber_Load) {
+	canonical, valid := canonical_code(id, CHAMBER_ID_LENGTH, context.temp_allocator)
+	if !valid {
+		return {}, .unknown
+	}
+
+	return chambers.storage.load_chamber(chambers.storage.user_data, canonical, allocator)
+}
+
+authenticate :: proc(chamber: Stored_Chamber, obol: string) -> (ok: bool) {
+	canonical := canonical_code(obol, OBOL_LENGTH, context.temp_allocator) or_return
+
+	presented, stored := hash_obol(canonical, chamber.salt), chamber.obol_hash
+
+	return crypto.compare_constant_time(presented[:], stored[:]) == 1
+}
+
+join_chamber :: proc(chambers: ^Chambers, chamber: Stored_Chamber, name: string, obol: string, allocator := context.allocator) -> (client: Client, rejection: Join_Rejection) {
+	if !authenticate(chamber, obol) {
+		return {}, .invalid_obol
+	}
+
+	display_name, name_ok := trimmed_within(name, MAX_DISPLAY_NAME_LENGTH)
+	if !name_ok {
+		return {}, .invalid_display_name
+	}
+
+	return Client{chamber.id, random_code(chambers.random_bytes, CLIENT_ID_LENGTH, allocator), display_name}, .none
+}
+
 hash_obol :: proc(obol: string, salt: Obol_Salt) -> (hash: Obol_Hash) {
 	salt := salt
 
@@ -141,10 +194,34 @@ resolve_chamber_name :: proc(name: Maybe(string)) -> (resolved: string, ok: bool
 		return DEFAULT_CHAMBER_NAME, true
 	}
 
-	resolved = strings.trim_space(supplied)
-	length := utf8.rune_count_in_string(resolved)
+	return trimmed_within(supplied, MAX_CHAMBER_NAME_LENGTH)
+}
 
-	return resolved, 1 <= length && length <= MAX_CHAMBER_NAME_LENGTH
+@(private = "file")
+trimmed_within :: proc(text: string, limit: int) -> (trimmed: string, ok: bool) {
+	trimmed = strings.trim_space(text)
+	length := utf8.rune_count_in_string(trimmed)
+
+	return trimmed, 1 <= length && length <= limit
+}
+
+@(private = "file")
+canonical_code :: proc(code: string, length: int, allocator := context.allocator) -> (canonical: string, ok: bool) {
+	if len(code) != length {
+		return "", false
+	}
+
+	buffer := make([]byte, length, allocator)
+
+	for character, index in transmute([]byte)code {
+		buffer[index] = character - ('a' - 'A') if 'a' <= character && character <= 'z' else character
+
+		if strings.index_byte(CODE_ALPHABET, buffer[index]) < 0 {
+			return "", false
+		}
+	}
+
+	return string(buffer), true
 }
 
 @(private = "file")

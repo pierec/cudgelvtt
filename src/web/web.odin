@@ -15,11 +15,16 @@ import "../core"
 LANDING_PAGE :: `<!doctype html><title>cudgelvtt</title>`
 BIND_ATTEMPTS :: 20
 BIND_RETRY_DELAY :: 100 * time.Millisecond
-CREATION_BODY_LIMIT :: 64 * 1024
+
+Web_Config :: struct {
+	public_base_url:     string,
+	session_secret:      []byte,
+	session_ttl_seconds: int,
+}
 
 Web_State :: struct {
-	chambers:        ^core.Chambers,
-	public_base_url: string,
+	chambers: ^core.Chambers,
+	config:   Web_Config,
 }
 
 Chamber_Created_Body :: struct {
@@ -28,22 +33,28 @@ Chamber_Created_Body :: struct {
 	url:  string,
 }
 
+Joined_Body :: struct {
+	client_id: string,
+	name:      string,
+}
+
 Error_Body :: struct {
 	error: string,
 }
 
-Creation_Request :: struct {
-	state:    ^Web_State,
-	response: ^http.Response,
+Join_Request :: struct {
+	state:   ^Web_State,
+	chamber: core.Stored_Chamber,
 }
 
-serve :: proc(chambers: ^core.Chambers, public_base_url: string, endpoint: net.Endpoint) -> net.Network_Error {
-	state := Web_State{chambers, public_base_url}
+serve :: proc(chambers: ^core.Chambers, config: Web_Config, endpoint: net.Endpoint) -> net.Network_Error {
+	state := Web_State{chambers, config}
 
 	router: http.Router
 	http.router_init(&router)
 	http.route_get(&router, "/", http.handler(handle_landing_page))
 	http.route_post(&router, "/chambers", http.Handler{user_data = &state, handle = handle_create_chamber})
+	http.route_post(&router, "/c/([^/]+)/join", http.Handler{user_data = &state, handle = handle_join})
 
 	options := http.Default_Server_Opts
 	options.thread_count = 1
@@ -80,37 +91,29 @@ handle_landing_page :: proc(_: ^http.Request, response: ^http.Response) {
 
 @(private = "file")
 handle_create_chamber :: proc(handler: ^http.Handler, request: ^http.Request, response: ^http.Response) {
-	creation := new_clone(Creation_Request{(^Web_State)(handler.user_data), response}, context.temp_allocator)
-
-	http.body(request, CREATION_BODY_LIMIT, creation, on_creation_body)
+	read_json_object(request, response, handler.user_data, on_creation_object)
 }
 
 @(private = "file")
-on_creation_body :: proc(user_data: rawptr, body: http.Body, err: http.Body_Error) {
-	creation := (^Creation_Request)(user_data)
-	state, response := creation.state, creation.response
+on_creation_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.Object) {
+	state := (^Web_State)(user_data)
 
-	if err != nil {
-		if http.body_error_status(err) == .Payload_Too_Large {
-			respond_error(response, "payload_too_large", .Payload_Too_Large)
-		} else {
+	name: Maybe(string)
+	if supplied, present := fields["name"]; present {
+		text, is_text := supplied.(json.String)
+		if !is_text {
 			respond_error(response, "invalid_payload", .Bad_Request)
+			return
 		}
 
-		return
-	}
-
-	name, payload_ok := parse_creation_body(body)
-	if !payload_ok {
-		respond_error(response, "invalid_payload", .Bad_Request)
-		return
+		name = text
 	}
 
 	created, rejection := core.create_chamber(state.chambers, name, context.temp_allocator)
 
 	switch rejection {
 	case .none:
-		url := fmt.tprintf("%s/c/%s", state.public_base_url, created.id)
+		url := fmt.tprintf("%s/c/%s", state.config.public_base_url, created.id)
 		http.respond_json(response, Chamber_Created_Body{created.id, created.obol, url}, .Created)
 
 	case .invalid_name:
@@ -125,33 +128,50 @@ on_creation_body :: proc(user_data: rawptr, body: http.Body, err: http.Body_Erro
 }
 
 @(private = "file")
-parse_creation_body :: proc(body: string) -> (name: Maybe(string), ok: bool) {
-	if !json_within_depth(body) {
-		return nil, false
+handle_join :: proc(handler: ^http.Handler, request: ^http.Request, response: ^http.Response) {
+	state := (^Web_State)(handler.user_data)
+
+	chamber, outcome := core.find_chamber(state.chambers, request.url_params[0], context.temp_allocator)
+
+	switch outcome {
+	case .loaded:
+		join := new_clone(Join_Request{state, chamber}, context.temp_allocator)
+		read_json_object(request, response, join, on_join_object)
+
+	case .unknown:
+		respond_error(response, "unknown_chamber", .Not_Found)
+
+	case .failed:
+		http.respond(response, http.Status.Internal_Server_Error)
 	}
-
-	context.allocator = context.temp_allocator
-
-	parser := json.make_parser_from_string(body, JSON_BODY_SPECIFICATION, allocator = context.temp_allocator)
-
-	value, err := json.parse_value(&parser)
-	if err != nil || parser.curr_token.kind != .EOF {
-		return nil, false
-	}
-
-	fields := value.(json.Object) or_return
-
-	supplied, present := fields["name"]
-	if !present {
-		return nil, true
-	}
-
-	text := supplied.(json.String) or_return
-
-	return text, true
 }
 
 @(private = "file")
+on_join_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.Object) {
+	join := (^Join_Request)(user_data)
+
+	name, name_ok := fields["name"].(json.String)
+	obol, obol_ok := fields["obol"].(json.String)
+	if !name_ok || !obol_ok {
+		respond_error(response, "invalid_payload", .Bad_Request)
+		return
+	}
+
+	client, rejection := core.join_chamber(join.state.chambers, join.chamber, name, obol, context.temp_allocator)
+
+	switch rejection {
+	case .none:
+		append(&response.cookies, session_cookie(join.state.config, client, time.now(), context.temp_allocator))
+		http.respond_json(response, Joined_Body{client.client_id, client.name})
+
+	case .invalid_obol:
+		respond_error(response, "invalid_obol", .Forbidden)
+
+	case .invalid_display_name:
+		respond_error(response, "invalid_display_name", .Unprocessable_Content)
+	}
+}
+
 respond_error :: proc(response: ^http.Response, code: string, status: http.Status) {
 	http.respond_json(response, Error_Body{code}, status)
 }

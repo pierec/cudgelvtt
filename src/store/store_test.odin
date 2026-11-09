@@ -69,3 +69,103 @@ unfinished_creations_are_not_counted :: proc(t: ^testing.T) {
 	testing.expect(t, ok)
 	testing.expect_value(t, count, 0)
 }
+
+@(test)
+a_created_chamber_loads_back :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "loaded")
+	defer os.remove_all(root)
+
+	port := storage_port(&store)
+	stored := stored_chamber("ABCDEFGH")
+
+	port.create_chamber(port.user_data, stored)
+
+	loaded, outcome := port.load_chamber(port.user_data, "ABCDEFGH", context.temp_allocator)
+
+	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
+	testing.expect_value(t, loaded.id, stored.id)
+	testing.expect_value(t, loaded.meta.name, stored.meta.name)
+	testing.expect_value(t, loaded.meta.grid_period, stored.meta.grid_period)
+	testing.expect_value(t, loaded.obol_hash, stored.obol_hash)
+	testing.expect_value(t, loaded.salt, stored.salt)
+}
+
+@(test)
+a_missing_chamber_is_unknown :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "missing")
+	defer os.remove_all(root)
+
+	port := storage_port(&store)
+
+	_, outcome := port.load_chamber(port.user_data, "ABCDEFGH", context.temp_allocator)
+
+	testing.expect_value(t, outcome, core.Chamber_Load.unknown)
+}
+
+@(test)
+a_chamber_directory_without_a_database_fails_to_load :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "no-database")
+	defer os.remove_all(root)
+
+	testing.expect(t, os.make_directory_all(fmt.tprintf("%s/ABCDEFGH", store.chambers_path)) == nil)
+
+	port := storage_port(&store)
+
+	_, outcome := port.load_chamber(port.user_data, "ABCDEFGH", context.temp_allocator)
+
+	testing.expect_value(t, outcome, core.Chamber_Load.failed)
+}
+
+first_random_byte :: proc(buffer: []byte) {
+	for &value in buffer {
+		value = 7
+	}
+}
+
+second_random_byte :: proc(buffer: []byte) {
+	for &value in buffer {
+		value = 9
+	}
+}
+
+@(test)
+the_server_secret_survives_a_restart :: proc(t: ^testing.T) {
+	_, root := scratch_store(t, "secret")
+	defer os.remove_all(root)
+
+	data_dir := fmt.tprintf("%s/data", root)
+
+	first, first_ok := load_server_secret(data_dir, first_random_byte, context.temp_allocator)
+	second, second_ok := load_server_secret(data_dir, second_random_byte, context.temp_allocator)
+
+	testing.expect(t, first_ok && second_ok)
+	testing.expect_value(t, len(first), SERVER_SECRET_LENGTH)
+	testing.expect_value(t, string(second), string(first))
+}
+
+@(test)
+the_server_secret_is_readable_only_by_its_owner :: proc(t: ^testing.T) {
+	_, root := scratch_store(t, "secret-mode")
+	defer os.remove_all(root)
+
+	_, ok := load_server_secret(root, first_random_byte, context.temp_allocator)
+	testing.expect(t, ok)
+
+	info, err := os.stat(fmt.tprintf("%s/%s", root, SERVER_SECRET_FILE), context.temp_allocator)
+
+	testing.expect(t, err == nil)
+	testing.expect_value(t, info.mode, OWNER_ONLY)
+}
+
+@(test)
+a_truncated_server_secret_is_refused :: proc(t: ^testing.T) {
+	_, root := scratch_store(t, "secret-truncated")
+	defer os.remove_all(root)
+
+	path := fmt.tprintf("%s/%s", root, SERVER_SECRET_FILE)
+	testing.expect(t, os.write_entire_file(path, []byte{1, 2, 3}) == nil)
+
+	_, ok := load_server_secret(root, first_random_byte, context.temp_allocator)
+
+	testing.expect(t, !ok)
+}
