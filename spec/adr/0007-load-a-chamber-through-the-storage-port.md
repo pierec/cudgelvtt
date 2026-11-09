@@ -17,7 +17,11 @@ A chamber exists if its directory exists ([PER-1]). A directory whose database i
 
 Routes resolve the chamber before reading the body, so an unknown chamber is 404 whatever the body holds. [ARCH-3]'s `authenticate` therefore takes the resolved chamber instead of an id, which avoids a second read.
 
-Joining reads the database on each request, because no in-memory chamber exists yet.
+Every `/c/{id}` route reads the database on each request through `resolve_chamber`, before any session check, because no in-memory chamber exists yet. That covers `GET /c/{id}`, join, `events`, `ops`, and `img`. [CHAM-6c] puts the existence check ahead of the session check, so this read is reachable without a session.
+
+This per-request read on every route lasts only until M1's SSE and `meta` ops slice, the first slice that gives `POST /c/{id}/ops` real behavior. Until then the routes that do real work behind it are the chamber page and join, which run at human frequency, while `events`, `ops`, and `img` answer 501 after a valid session. The read does not fsync, so it does not carry the commit stalls that led to ADR 0004.
+
+It must not reach the op path, and no exception to ADR 0004 is taken. ADR 0004 and `spec/vtt-plan.md` keep an op free of disk I/O on the event loop, and M1 needs `meta` ops through `POST /c/{id}/ops`. The loaded-chamber lookup therefore moves forward from M2 to that M1 slice, which needs in-memory chambers anyway for subscribers, the snapshot, and presence. `ops` gets real behavior only together with that lookup: `resolve_chamber` looks in the loaded chambers first and answers from memory, and touches storage only on a miss. A hit makes no storage call before the op is acknowledged. An `ops` miss loads the chamber once, as [MEM-3b] requires, so later ops are hits.
 
 ## Alternatives
 
@@ -27,6 +31,16 @@ Joining reads the database on each request, because no in-memory chamber exists 
 
 ## Consequences
 
-The loaded-chamber work of M2 (ADR 0004) can keep this port operation for loading on demand, and join should then read the in-memory chamber instead of the database. Revisit `authenticate`'s signature at that point.
+The loaded-chamber lookup (ADR 0004), arriving with M1's SSE and `meta` ops slice, keeps this port operation for storage access on a miss only. Join and the chamber page should then use the in-memory chamber when it is loaded instead of the database. Revisit `authenticate`'s signature at that point.
 
-Each join costs one SQLite open and one short read on the event loop, which is acceptable at join frequency.
+Each request to a `/c/{id}` route costs one SQLite open and one short read on the event loop. That is acceptable at join and page-load frequency, but an unauthenticated client can drive it faster.
+
+Measured in review on tmpfs, so real disks will be slower:
+
+- Each `GET /c/{id}` creates and unlinks `-wal` and `-shm` and makes 8 one-byte `pwrite`s, despite being a read. There is no `fsync` per request, no file descriptor leak, and memory stays flat over 20,000 requests.
+- Under flood the chamber page served about 2,900 requests per second at both 8 and 32 connections (2,921 and 2,892), against about 21,100 and 17,500 for a static file.
+- Another client's p99 latency during the flood was 7.2 ms against 1.9 ms at 8 connections, and 24.8 ms against 5.9 ms at 32.
+
+Until that M1 slice lands, a flood of chamber page requests slows every other client on the event loop, and nothing limits it.
+
+After that slice, a request for a loaded chamber makes no storage call. Storage is still read on a miss: a page visit or join to an unloaded chamber still reads through storage, so the flood cost above remains for unloaded chambers and is still reachable without a session. Revisit this if the lookup does not remove the read for hits, or if the chamber page has to withstand untrusted floods against unloaded chambers.
