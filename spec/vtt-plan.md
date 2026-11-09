@@ -267,10 +267,11 @@ Each milestone is done when its scenarios are green. Selectors are pytest
 marker expressions: `make test-bdd ARGS='-m "<selector>"'`.
 
 ### M0 - De-risking spike (not BDD-driven)
-- [ ] Pin the Odin compiler and an odin-http commit; serve a `#load`ed page.
-- [ ] SSE spike: unbuffered flush, 5 concurrent streams, a stalled client
-      does not delay the others, behavior behind Caddy.
-- [ ] SQLite binding spike with static linking into one binary.
+- [x] Pin the Odin compiler and an odin-http commit; serve a `#load`ed page.
+- [x] SSE spike: unbuffered flush, 5 concurrent streams, a stalled client
+      does not delay the others.
+- [ ] SSE behavior behind Caddy (`spike/m0/probe.py --url`).
+- [x] SQLite binding spike with static linking into one binary.
 - **Gate:** events reach clients <100ms after send. Fail -> hand-rolled
   HTTP/1.1 over `core:net`.
 
