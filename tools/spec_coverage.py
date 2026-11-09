@@ -129,6 +129,10 @@ def render(ids: list[str], scenarios: list[Scenario], results: dict[tuple[str, s
         matching = [s for s in scenarios if i in s.ids]
         layers = ", ".join(sorted({l for s in matching for l in s.layers}))
         lines.append(f"| {i} | {statuses[i]} | {len(matching)} | {layers} |")
+
+    lines += ["", "## Scenarios", "", "| File | Scenario | Status |", "|------|----------|--------|"]
+    for s in scenarios:
+        lines.append(f"| {s.file} | {s.name} | {results.get((s.file, s.name), 'NOT RUN')} |")
     return "\n".join(lines) + "\n"
 
 

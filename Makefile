@@ -2,7 +2,7 @@ BIN      := out/cudgelvtt
 SRC      := src
 PACKAGES := $(SRC)/core $(SRC)/web $(SRC)/store
 
-.PHONY: all build release run test test-bdd step-lint spec-coverage check check-arch vet clean
+.PHONY: all build release run test test-bdd step-lint spec-coverage check check-arch gate hooks vet clean
 
 all: build
 
@@ -37,6 +37,12 @@ check-arch:
 	! grep -nE 'import .*"(core:net|core:encoding/json|.*http.*|.*sqlite.*|\.\./web|\.\./store)"' $(SRC)/core/*.odin
 	! grep -nE 'import .*"\.\./web"' $(SRC)/store/*.odin
 	! grep -nE 'import .*"\.\./store"' $(SRC)/web/*.odin
+
+gate:
+	.venv/bin/python tools/gate.py --milestone $(MILESTONE) $(ARGS)
+
+hooks:
+	git config core.hooksPath .githooks
 
 vet:
 	odin vet $(SRC)
