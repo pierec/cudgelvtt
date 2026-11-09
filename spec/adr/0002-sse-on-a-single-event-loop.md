@@ -28,4 +28,6 @@ Measured on 5 streams over loopback with no disk cost: p50 about 1.5 ms, worst a
 
 Anything slow on the loop delays every chamber, so SQLite commits are the tail (see 0003) and any future heavy work must leave the loop. Using the underscore-prefixed fields couples us to odin-http internals, which is why the commit is pinned.
 
-Not measured: behavior behind Caddy, because it is not installed on the machine that ran the spike. `probe.py --url` runs the latency series against a proxied server. Revisit if that shows buffering.
+Behind Caddy 2.11.7 with a plain `reverse_proxy` and no flush settings, SSE is not buffered. With write-behind storage, 5 runs of 4000 events showed p50 about 4.4 ms, p99 about 7 ms, and a worst main-series event of 19 ms; the worst event in any series was 36 ms. Overflow drop, send-timeout drop, disconnect detection, and reconnect all work through the proxy. A stalled client takes longer to reach the limits there, because Caddy absorbs some data first.
+
+Open: restarting on the same port sometimes fails with `Address_In_Use` right after the previous process exits, in 5 of 38 restarts. The bind succeeded about a second later, and `SO_REUSEADDR` is set. The cause is not established. The product should retry its bind briefly at startup, since the acceptance harness restarts on the same port.

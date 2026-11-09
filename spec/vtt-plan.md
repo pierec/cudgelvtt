@@ -275,7 +275,7 @@ marker expressions: `make test-bdd ARGS='-m "<selector>"'`.
 - [x] Pin the Odin compiler and an odin-http commit; serve a `#load`ed page.
 - [x] SSE spike: unbuffered flush, 5 concurrent streams, a stalled client
       does not delay the others.
-- [ ] SSE behavior behind Caddy (`spike/m0/probe.py --url`).
+- [x] SSE behavior behind Caddy (`spike/m0/probe.py --url`).
 - [x] SQLite binding spike with static linking into one binary.
 - **Gate:** events reach clients <100ms after send. Fail -> hand-rolled
   HTTP/1.1 over `core:net`.
