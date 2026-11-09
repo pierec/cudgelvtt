@@ -11,6 +11,7 @@ import "core:net"
 import "core:os"
 import "core:strconv"
 import "core:strings"
+import "core:sync"
 import "core:thread"
 import "core:time"
 
@@ -24,6 +25,7 @@ foreign sqlite {
 	sqlite3_open :: proc(path: cstring, db: ^rawptr) -> c.int ---
 	sqlite3_exec :: proc(db: rawptr, sql: cstring, cb: rawptr, arg: rawptr, err: ^cstring) -> c.int ---
 	sqlite3_prepare_v2 :: proc(db: rawptr, sql: cstring, n: c.int, stmt: ^rawptr, tail: ^cstring) -> c.int ---
+	sqlite3_bind_int64 :: proc(stmt: rawptr, i: c.int, value: i64) -> c.int ---
 	sqlite3_bind_text :: proc(stmt: rawptr, i: c.int, text: [^]byte, n: c.int, destructor: rawptr) -> c.int ---
 	sqlite3_step :: proc(stmt: rawptr) -> c.int ---
 	sqlite3_reset :: proc(stmt: rawptr) -> c.int ---
@@ -61,7 +63,24 @@ Hub :: struct {
 	insert:           rawptr,
 }
 
+Pending_Op :: struct {
+	seq:     i64,
+	payload: string,
+}
+
+Writer :: struct {
+	enabled:         bool,
+	mutex:           sync.Mutex,
+	wake:            sync.Cond,
+	queue:           [dynamic]Pending_Op,
+	flush_requested: bool,
+	interval:        time.Duration,
+	next_seq:        i64,
+	flushed_seq:     i64,
+}
+
 hub: Hub
+writer: Writer
 
 subscriber_create :: proc(response: ^http.Response) -> ^Subscriber {
 	allocator := runtime.heap_allocator()
@@ -87,6 +106,10 @@ subscriber_drop :: proc(subscriber: ^Subscriber) {
 			unordered_remove(&hub.subscribers, index)
 			break
 		}
+	}
+
+	if writer.enabled && len(hub.subscribers) == 0 {
+		writer_request_flush()
 	}
 
 	nbio.remove(subscriber.send_op)
@@ -182,7 +205,86 @@ handle_events :: proc(_: ^http.Request, response: ^http.Response) {
 	subscriber_listen(subscriber)
 }
 
+writer_append :: proc(payload: string) -> i64 {
+	writer.next_seq += 1
+
+	sync.lock(&writer.mutex)
+	defer sync.unlock(&writer.mutex)
+
+	append(&writer.queue, Pending_Op{writer.next_seq, strings.clone(payload, runtime.heap_allocator())})
+	return writer.next_seq
+}
+
+writer_request_flush :: proc() {
+	sync.lock(&writer.mutex)
+	defer sync.unlock(&writer.mutex)
+
+	writer.flush_requested = true
+	sync.cond_signal(&writer.wake)
+}
+
+writer_take_batch :: proc(spare: ^[dynamic]Pending_Op) {
+	sync.lock(&writer.mutex)
+	defer sync.unlock(&writer.mutex)
+
+	if !writer.flush_requested {
+		sync.cond_wait_with_timeout(&writer.wake, &writer.mutex, writer.interval)
+	}
+
+	writer.flush_requested = false
+	writer.queue, spare^ = spare^, writer.queue
+}
+
+writer_commit :: proc(db: rawptr, insert: rawptr, batch: []Pending_Op) {
+	sqlite3_exec(db, "BEGIN IMMEDIATE", nil, nil, nil)
+
+	for op in batch {
+		sqlite3_bind_int64(insert, 1, op.seq)
+		sqlite3_bind_text(insert, 2, raw_data(op.payload), c.int(len(op.payload)), nil)
+		if sqlite3_step(insert) != SQLITE_DONE {
+			fmt.panicf("write-behind insert: %s", sqlite3_errmsg(db))
+		}
+		sqlite3_reset(insert)
+	}
+
+	sqlite3_exec(db, "COMMIT", nil, nil, nil)
+}
+
+writer_worker :: proc(path: string) {
+	db: rawptr
+	if sqlite3_open(strings.clone_to_cstring(path), &db) != SQLITE_OK {
+		fmt.panicf("writer open %s: %s", path, sqlite3_errmsg(db))
+	}
+	sqlite3_exec(db, "PRAGMA synchronous = NORMAL", nil, nil, nil)
+
+	insert: rawptr
+	sql: cstring = "INSERT INTO ops (seq, payload) VALUES (?, ?)"
+	if sqlite3_prepare_v2(db, sql, -1, &insert, nil) != SQLITE_OK {
+		fmt.panicf("writer prepare: %s", sqlite3_errmsg(db))
+	}
+
+	batch := make([dynamic]Pending_Op, runtime.heap_allocator())
+	for {
+		clear(&batch)
+		writer_take_batch(&batch)
+		if len(batch) == 0 { continue }
+
+		writer_commit(db, insert, batch[:])
+		sync.atomic_store(&writer.flushed_seq, batch[len(batch) - 1].seq)
+
+		for op in batch {
+			delete(op.payload, runtime.heap_allocator())
+		}
+	}
+}
+
 persist :: proc(payload: string) -> (seq: i64, ok: bool) {
+	if writer.enabled {
+		started := time.tick_now()
+		defer hub.persist_max_us = max(hub.persist_max_us, int(time.duration_microseconds(time.tick_since(started))))
+		return writer_append(payload), true
+	}
+
 	defer sqlite3_reset(hub.insert)
 
 	started := time.tick_now()
@@ -229,13 +331,14 @@ handle_stats :: proc(_: ^http.Request, response: ^http.Response) {
 	http.respond_plain(
 		response,
 		fmt.tprintf(
-			"subscribers=%d queued=%d dropped_overflow=%d dropped_timeout=%d persist_max_us=%d persist_slow=%d",
+			"subscribers=%d queued=%d dropped_overflow=%d dropped_timeout=%d persist_max_us=%d persist_slow=%d flushed_seq=%d",
 			len(hub.subscribers),
 			queued,
 			hub.dropped_overflow,
 			hub.dropped_timeout,
 			hub.persist_max_us,
 			hub.persist_slow,
+			sync.atomic_load(&writer.flushed_seq),
 		),
 	)
 }
@@ -275,8 +378,15 @@ checkpoint_worker :: proc(path: string) {
 }
 
 main :: proc() {
-	if len(os.args) != 4 || (os.args[3] != "inline" && os.args[3] != "background") {
-		fmt.eprintln("usage: spike <port> <database> inline|background")
+	mode_ok := len(os.args) == 5 && (os.args[3] == "inline" || os.args[3] == "background" || os.args[3] == "writebehind")
+	if !mode_ok {
+		fmt.eprintln("usage: spike <port> <database> inline|background|writebehind <flush_ms>")
+		os.exit(2)
+	}
+
+	flush_ms, flush_ok := strconv.parse_int(os.args[4])
+	if !flush_ok {
+		fmt.eprintln("invalid flush interval:", os.args[4])
 		os.exit(2)
 	}
 
@@ -292,6 +402,13 @@ main :: proc() {
 	if os.args[3] == "background" {
 		database_exec("PRAGMA wal_autocheckpoint = 0")
 		thread.create_and_start_with_poly_data(os.args[2], checkpoint_worker)
+	}
+
+	if os.args[3] == "writebehind" {
+		writer.enabled = true
+		writer.interval = time.Duration(flush_ms) * time.Millisecond
+		writer.queue = make([dynamic]Pending_Op, runtime.heap_allocator())
+		thread.create_and_start_with_poly_data(os.args[2], writer_worker)
 	}
 
 	router: http.Router

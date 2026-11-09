@@ -6,12 +6,14 @@ Starts its own server unless --url points at one, for example behind Caddy.
 
 import argparse
 import asyncio
+import contextlib
 import socket
+import sqlite3
 import statistics
 import subprocess
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -195,27 +197,88 @@ def wait_for_port(port: int) -> None:
     raise TimeoutError(f"server did not listen on {port}")
 
 
+@contextlib.contextmanager
+def running_server(binary: Path, database: str, mode: str, flush_ms: int) -> Iterator[tuple[Target, subprocess.Popen[bytes]]]:
+    port = free_port()
+    server = subprocess.Popen([str(binary), str(port), database, mode, str(flush_ms)])
+
+    try:
+        wait_for_port(port)
+        yield Target("127.0.0.1", port), server
+    finally:
+        server.kill()
+        server.wait(timeout=5)
+
+
+async def publish_until_killed(target: Target, server: subprocess.Popen[bytes], kill_after: int) -> int:
+    acknowledged = 0
+
+    for _ in range(kill_after):
+        acknowledged = int(await request(target, "POST", "/publish", b"x" * 80))
+
+    server.kill()
+    server.wait(timeout=5)
+
+    return acknowledged
+
+
+def check_crash_prefix(binary: Path, directory: str, attempts: int) -> bool:
+    passed = True
+
+    for attempt in range(attempts):
+        database = f"{directory}/crash-{attempt}.db"
+        with running_server(binary, database, "writebehind", 100) as (target, server):
+            acknowledged = asyncio.run(publish_until_killed(target, server, 500 + attempt * 137))
+
+        connection = sqlite3.connect(database)
+        count, lowest, highest = connection.execute("SELECT COUNT(*), MIN(seq), MAX(seq) FROM ops").fetchone()
+        connection.close()
+
+        contiguous = count == 0 or (lowest == 1 and highest == count)
+        passed = passed and contiguous and count <= acknowledged
+        print(f"crash {attempt}: acknowledged={acknowledged} stored={count} lost={acknowledged - count} contiguous={contiguous}")
+
+    return passed
+
+
+async def last_stream_flushes(target: Target) -> bool:
+    stream = await open_stream(target)
+    await publish_series(target, [stream], 10, 80, 0.0)
+
+    before = await stats(target)
+    if before["flushed_seq"] != 0:
+        print(f"flushed before the stream closed: {before}")
+        return False
+
+    stream.writer.close()
+    await wait_for(target, "last stream closing flushed everything", lambda s: s["flushed_seq"] == 10, 2.0)
+
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", help="an already running server; only the latency series runs")
     parser.add_argument("--binary", default="out/spike-m0", type=Path)
     parser.add_argument("--small-events", default=SMALL_EVENTS, type=int)
-    parser.add_argument("--checkpoint", default="background", choices=("inline", "background"))
+    parser.add_argument("--checkpoint", default="background", choices=("inline", "background", "writebehind"))
+    parser.add_argument("--durability", action="store_true", help="check write-behind crash and last-stream behavior instead")
     arguments = parser.parse_args()
 
     if arguments.url:
         parts = urlsplit(arguments.url)
         return 0 if asyncio.run(probe(Target(str(parts.hostname), int(parts.port or 80)), False, arguments.small_events)) else 1
 
-    port = free_port()
     with tempfile.TemporaryDirectory() as directory:
-        server = subprocess.Popen([str(arguments.binary), str(port), f"{directory}/spike.db", arguments.checkpoint])
-        try:
-            wait_for_port(port)
-            return 0 if asyncio.run(probe(Target("127.0.0.1", port), True, arguments.small_events)) else 1
-        finally:
-            server.terminate()
-            print(f"server exit code: {server.wait(timeout=5)}")
+        if arguments.durability:
+            passed = check_crash_prefix(arguments.binary, directory, 5)
+            with running_server(arguments.binary, f"{directory}/last.db", "writebehind", 60_000) as (target, _):
+                passed = asyncio.run(last_stream_flushes(target)) and passed
+            print(f"durability: {'PASS' if passed else 'FAIL'}")
+            return 0 if passed else 1
+
+        with running_server(arguments.binary, f"{directory}/spike.db", arguments.checkpoint, 100) as (target, _):
+            return 0 if asyncio.run(probe(target, True, arguments.small_events)) else 1
 
 
 if __name__ == "__main__":
