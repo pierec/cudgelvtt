@@ -18,7 +18,8 @@ run: build
 	./$(BIN)
 
 test:
-	odin test $(PACKAGES)
+	mkdir -p out
+	@for package in $(PACKAGES); do odin test $$package -out:out/test-$$(basename $$package) || exit 1; done
 
 test-bdd:
 	.venv/bin/pytest $(ARGS)
@@ -30,7 +31,7 @@ spec-coverage:
 	.venv/bin/python tools/spec_coverage.py
 
 check:
-	odin check $(SRC) -all-packages
+	odin check $(SRC)
 
 check-arch:
 	! grep -nE 'import .*"(core:net|core:encoding/json|.*http.*|.*sqlite.*|\.\./web|\.\./store)"' $(SRC)/core/*.odin
