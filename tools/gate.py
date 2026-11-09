@@ -11,8 +11,11 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from _pytest.mark.expression import Expression
 
-ROOT = Path(__file__).resolve().parents[1]
+from spec_coverage import load_scenarios
+
+ROOT =Path(__file__).resolve().parents[1]
 ACCEPTANCE = ROOT / "acceptance.md"
 RESULTS = ROOT / "out" / "bdd-results.json"
 DEFECTS = ROOT / "spec" / "vtt-defects.md"
@@ -63,11 +66,15 @@ def require_make(target: str) -> None:
 
 
 def staged_protected_paths() -> list[str]:
-    return [path for path in git("diff", "--cached", "--name-only").splitlines() if path.startswith(PROTECTED)]
+    return [path for path in staged_paths() if path.startswith(PROTECTED)]
+
+
+def staged_paths() -> list[str]:
+    return git("diff", "--cached", "--name-only", "--no-renames").splitlines()
 
 
 def changed_protected_paths() -> list[str]:
-    status = git("status", "--porcelain", "--untracked-files=all", "--", *PROTECTED)
+    status = git("status", "--porcelain", "--untracked-files=all", "--no-renames", "--", *PROTECTED)
     return [line[3:] for line in status.splitlines()]
 
 
@@ -101,6 +108,29 @@ def regressions(baseline: Statuses, current: Statuses) -> list[ScenarioKey]:
     return [key for key, status in baseline.items() if status == "PASS" and current.get(key, "PASS") != "PASS"]
 
 
+def baseline_statuses() -> Statuses:
+    baseline = parse_statuses(git("show", "HEAD:acceptance.md"))
+    if not baseline:
+        raise GateFailure("HEAD has no scenario table in acceptance.md, so there is no baseline")
+    return baseline
+
+
+def describe(keys: list[ScenarioKey]) -> str:
+    return "; ".join(f"{file}: {name}" for file, name in keys)
+
+
+def require_staged_acceptance_keeps_passes() -> None:
+    if "acceptance.md" not in staged_paths():
+        return
+
+    staged = parse_statuses(git("show", ":acceptance.md"))
+    if not staged:
+        raise GateFailure("the staged acceptance.md has no scenario table")
+
+    if lost := regressions(baseline_statuses(), staged):
+        raise GateFailure("the staged acceptance.md loses passing scenarios; run make gate first: " + describe(lost))
+
+
 def run_scenarios(args: list[str], env: dict[str, str] | None = None) -> int:
     return subprocess.run([sys.executable, "-m", "pytest", *args], cwd=ROOT, env=env).returncode
 
@@ -130,18 +160,23 @@ def retry_scenarios(keys: list[ScenarioKey]) -> set[ScenarioKey]:
     return passed
 
 
+def open_defects() -> list[str]:
+    if not DEFECTS.exists():
+        return []
+    return [line for line in DEFECTS.read_text().splitlines() if line.startswith("- ") and line.rstrip().endswith("| open")]
+
+
 def record_flake(key: ScenarioKey) -> None:
     file, name = key
     label = f"`{file}`: {name}"
-    existing = DEFECTS.read_text() if DEFECTS.exists() else ""
 
-    if label not in existing:
+    if not any(label in entry for entry in open_defects()):
         with DEFECTS.open("a") as queue:
             queue.write(f"\n- {date.today()} | flake | {label} | failed, then passed on retry | open\n")
 
 
 def require_no_regressions() -> None:
-    baseline = parse_statuses(git("show", "HEAD:acceptance.md"))
+    baseline = baseline_statuses()
     current = parse_statuses(ACCEPTANCE.read_text())
     lost = regressions(baseline, current)
 
@@ -154,18 +189,28 @@ def require_no_regressions() -> None:
         lost = regressions(baseline, parse_statuses(ACCEPTANCE.read_text()))
 
     if lost:
-        raise GateFailure("regressions: " + "; ".join(f"{file}: {name}" for file, name in lost))
+        raise GateFailure("regressions: " + describe(lost))
 
 
-def require_all_green() -> None:
-    not_green = [row["scenario"] for row in json.loads(RESULTS.read_text()) if row["status"] != "PASS"]
+def selected_scenarios(selector: str | None) -> list[ScenarioKey]:
+    expression = None if selector is None else Expression.compile(selector)
+    return [(s.file, s.name) for s in load_scenarios() if expression is None or expression.evaluate(s.tags.__contains__)]
+
+
+def require_all_green(selector: str | None) -> None:
+    statuses = parse_statuses(ACCEPTANCE.read_text())
+    not_green = [key for key in selected_scenarios(selector) if statuses.get(key) != "PASS"]
 
     if not_green:
-        raise GateFailure(f"{len(not_green)} scenarios are not green: " + "; ".join(not_green[:10]))
+        raise GateFailure(f"{len(not_green)} scenarios are not green: " + describe(not_green[:10]))
+
+    if entries := open_defects():
+        raise GateFailure(f"{len(entries)} entries in spec/vtt-defects.md are still open")
 
 
 def fast_gate() -> None:
     require_contract_intact(staged_protected_paths())
+    require_staged_acceptance_keeps_passes()
     require_make("step-lint")
 
 
@@ -176,12 +221,13 @@ def full_gate(milestone: str, final: bool) -> None:
     for target in ("check", "check-arch", "test", "step-lint", "build"):
         require_make(target)
 
-    run_selector(CUMULATIVE_SELECTORS[milestone])
+    selector = CUMULATIVE_SELECTORS[milestone]
+    run_selector(selector)
     require_make("spec-coverage")
     require_no_regressions()
 
     if final:
-        require_all_green()
+        require_all_green(selector)
 
 
 def main() -> int:
