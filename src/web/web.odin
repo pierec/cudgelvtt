@@ -54,7 +54,12 @@ serve :: proc(chambers: ^core.Chambers, config: Web_Config, endpoint: net.Endpoi
 	http.router_init(&router)
 	http.route_get(&router, "/", http.handler(handle_landing_page))
 	http.route_post(&router, "/chambers", http.Handler{user_data = &state, handle = handle_create_chamber})
+	http.route_get(&router, "/static/([^/]+)", http.handler(handle_static_asset))
+	http.route_get(&router, "/c/([^/]+)", http.Handler{user_data = &state, handle = handle_chamber_page})
 	http.route_post(&router, "/c/([^/]+)/join", http.Handler{user_data = &state, handle = handle_join})
+	http.route_get(&router, "/c/([^/]+)/events", session_only(&state, respond_not_implemented))
+	http.route_post(&router, "/c/([^/]+)/ops", session_only(&state, respond_not_implemented))
+	http.route_post(&router, "/c/([^/]+)/img", session_only(&state, respond_not_implemented))
 
 	routes := http.router_handler(&router)
 
@@ -158,19 +163,13 @@ on_creation_object :: proc(user_data: rawptr, response: ^http.Response, fields: 
 handle_join :: proc(handler: ^http.Handler, request: ^http.Request, response: ^http.Response) {
 	state := (^Web_State)(handler.user_data)
 
-	chamber, outcome := core.find_chamber(state.chambers, request.url_params[0], context.temp_allocator)
-
-	switch outcome {
-	case .loaded:
-		join := new_clone(Join_Request{state, chamber}, context.temp_allocator)
-		read_json_object(request, response, join, on_join_object)
-
-	case .unknown:
-		respond_error(response, "unknown_chamber", .Not_Found)
-
-	case .failed:
-		http.respond(response, http.Status.Internal_Server_Error)
+	chamber, found := resolve_chamber(state, request, response)
+	if !found {
+		return
 	}
+
+	join := new_clone(Join_Request{state, chamber}, context.temp_allocator)
+	read_json_object(request, response, join, on_join_object)
 }
 
 @(private = "file")

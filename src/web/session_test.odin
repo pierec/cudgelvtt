@@ -66,3 +66,77 @@ the_signature_covers_every_field_and_the_chamber :: proc(t: ^testing.T) {
 signature_of :: proc(value: string) -> string {
 	return value[strings.last_index_byte(value, '.') + 1:]
 }
+
+@(private = "file")
+NOW := time.unix(1000, 0)
+
+@(private = "file")
+issued_value :: proc(client := Issued_Client, expires_at: i64 = 1060) -> string {
+	return session_value(SECRET, client, expires_at, context.temp_allocator)
+}
+
+@(private = "file")
+Issued_Client := core.Client {
+	chamber_id = "ABCDEFGH",
+	client_id  = "CLIENT",
+	name       = "Zoë?>",
+}
+
+@(test)
+a_valid_session_yields_its_client :: proc(t: ^testing.T) {
+	client, ok := verify_session(SECRET, "ABCDEFGH", issued_value(), NOW, context.temp_allocator)
+
+	testing.expect(t, ok)
+	testing.expect_value(t, client.chamber_id, "ABCDEFGH")
+	testing.expect_value(t, client.client_id, "CLIENT")
+	testing.expect_value(t, client.name, "Zoë?>")
+}
+
+@(test)
+a_session_from_another_chamber_is_refused :: proc(t: ^testing.T) {
+	_, ok := verify_session(SECRET, "ABCDEFGJ", issued_value(), NOW, context.temp_allocator)
+
+	testing.expect(t, !ok)
+}
+
+@(test)
+a_session_signed_with_another_secret_is_refused :: proc(t: ^testing.T) {
+	_, ok := verify_session([]byte{9}, "ABCDEFGH", issued_value(), NOW, context.temp_allocator)
+
+	testing.expect(t, !ok)
+}
+
+@(test)
+an_expired_session_is_refused :: proc(t: ^testing.T) {
+	_, ok := verify_session(SECRET, "ABCDEFGH", issued_value(expires_at = 1000), NOW, context.temp_allocator)
+
+	testing.expect(t, !ok)
+}
+
+@(test)
+a_session_expiring_after_now_is_accepted :: proc(t: ^testing.T) {
+	_, ok := verify_session(SECRET, "ABCDEFGH", issued_value(expires_at = 1001), NOW, context.temp_allocator)
+
+	testing.expect(t, ok)
+}
+
+@(test)
+any_altered_part_of_a_session_is_refused :: proc(t: ^testing.T) {
+	value := issued_value()
+
+	for index in 0 ..< len(value) {
+		altered := transmute([]byte)strings.clone(value, context.temp_allocator)
+		altered[index] = altered[index] == 'A' ? 'B' : 'A'
+
+		_, ok := verify_session(SECRET, "ABCDEFGH", string(altered), NOW, context.temp_allocator)
+		testing.expectf(t, !ok, "altering byte %d was accepted", index)
+	}
+}
+
+@(test)
+a_malformed_session_is_refused :: proc(t: ^testing.T) {
+	for value in ([]string{"", ".", "...", "a.b.c.d", "no-dots-here", "x.y.1"}) {
+		_, ok := verify_session(SECRET, "ABCDEFGH", value, NOW, context.temp_allocator)
+		testing.expectf(t, !ok, "accepted %q", value)
+	}
+}

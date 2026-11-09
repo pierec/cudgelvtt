@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 17/216. Scenarios passing: 30/303.
+IDs green: 22/216. Scenarios passing: 38/303.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -8,7 +8,7 @@ IDs green: 17/216. Scenarios passing: 30/303.
 | CHAM-1b | RED | 1 | http |
 | CHAM-1c | GREEN | 2 | http |
 | CHAM-2 | GREEN | 2 | http |
-| CHAM-2b | RED | 1 | http |
+| CHAM-2b | GREEN | 1 | http |
 | CHAM-2c | GREEN | 1 | http |
 | CHAM-3 | GREEN | 2 | http |
 | CHAM-3b | GREEN | 1 | http |
@@ -17,12 +17,12 @@ IDs green: 17/216. Scenarios passing: 30/303.
 | CHAM-4 | GREEN | 2 | http |
 | CHAM-4b | GREEN | 4 | http |
 | CHAM-4c | RED | 2 | http |
-| CHAM-4d | RED | 1 | http |
+| CHAM-4d | GREEN | 1 | http |
 | CHAM-4e | GREEN | 1 | http |
 | CHAM-5 | RED | 1 | http |
-| CHAM-6 | RED | 2 | http |
+| CHAM-6 | GREEN | 2 | http |
 | CHAM-6b | NOT RUN | 1 | ui |
-| CHAM-6c | RED | 1 | http |
+| CHAM-6c | GREEN | 1 | http |
 | CHAM-7 | RED | 1 | http |
 | PRES-1 | NOT RUN | 1 | http |
 | PRES-2 | NOT RUN | 1 | ui |
@@ -190,7 +190,7 @@ IDs green: 17/216. Scenarios passing: 30/303.
 | CONF-3 | GREEN | 3 | http |
 | API-1 | RED | 7 | http |
 | API-2 | NOT RUN | 4 | http |
-| API-3 | RED | 1 | http |
+| API-3 | GREEN | 1 | http |
 | API-4 | GREEN | 1 | http |
 | API-5 | RED | 3 | http |
 | API-6 | RED | 2 | http |
@@ -226,7 +226,7 @@ IDs green: 17/216. Scenarios passing: 30/303.
 | File | Scenario | Status |
 |------|----------|--------|
 | api.feature | The landing page offers both forms | FAIL |
-| api.feature | Static assets are served | FAIL |
+| api.feature | Static assets are served | PASS |
 | api.feature | Errors are JSON with a code | PASS |
 | api.feature | A supported image format uploads | FAIL |
 | api.feature | A format is detected from content | FAIL |
@@ -241,7 +241,7 @@ IDs green: 17/216. Scenarios passing: 30/303.
 | cham.feature | A 120-character chamber name is accepted | PASS |
 | cham.feature | Chamber ids use the unambiguous alphabet | PASS |
 | cham.feature | The share URL contains the chamber id | PASS |
-| cham.feature | A lowercase chamber link redirects to the canonical id | FAIL |
+| cham.feature | A lowercase chamber link redirects to the canonical id | PASS |
 | cham.feature | Joining through a lowercase id scopes the cookie to the canonical path | PASS |
 | cham.feature | Obols use the unambiguous alphabet | PASS |
 | cham.feature | Obols differ between chambers | PASS |
@@ -256,15 +256,15 @@ IDs green: 17/216. Scenarios passing: 30/303.
 | cham.feature | A plain HTTP deployment leaves the cookie non-Secure | PASS |
 | cham.feature | Each join mints a distinct client id | PASS |
 | cham.feature | The session identifies its display name | FAIL |
-| cham.feature | Visiting the chamber renews the session | FAIL |
+| cham.feature | Visiting the chamber renews the session | PASS |
 | cham.feature | An out-of-range display name is refused | PASS |
 | cham.feature | Two members may share a display name | FAIL |
-| cham.feature | A session-only route refuses a bad cookie | FAIL |
-| cham.feature | An expired session is refused | FAIL |
-| cham.feature | An unauthenticated visitor gets the join form | FAIL |
-| cham.feature | A joined member gets the board shell | FAIL |
+| cham.feature | A session-only route refuses a bad cookie | PASS |
+| cham.feature | An expired session is refused | PASS |
+| cham.feature | An unauthenticated visitor gets the join form | PASS |
+| cham.feature | A joined member gets the board shell | PASS |
 | cham.feature | An expired session opens the rejoin overlay over the board | NOT RUN |
-| cham.feature | A chamber that does not exist responds not found | FAIL |
+| cham.feature | A chamber that does not exist responds not found | PASS |
 | cham.feature | Any member can rename the chamber | FAIL |
 | conf.feature | The server starts with no configuration | PASS |
 | conf.feature | The data directory defaults to ./data | PASS |

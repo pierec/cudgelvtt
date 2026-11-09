@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>{{name}}</title>
+<h1>{{name}}</h1>
+<form action="/c/{{id}}/join" method="post">
+  <label>name <input name="name" required autocomplete="off"></label>
+  <label>obol <input name="obol" required autocomplete="off" spellcheck="false"></label>
+  <button>enter</button>
+  <p role="alert" hidden></p>
+</form>
+<script type="module" src="/static/join.js"></script>
