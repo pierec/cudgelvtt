@@ -16,7 +16,6 @@ ROOT = Path(__file__).resolve().parents[1]
 ACCEPTANCE = ROOT / "acceptance.md"
 RESULTS = ROOT / "out" / "bdd-results.json"
 DEFECTS = ROOT / "spec" / "vtt-defects.md"
-FEATURES = ROOT / "tests" / "features"
 
 ScenarioKey = tuple[str, str]
 Statuses = dict[ScenarioKey, str]
@@ -33,7 +32,6 @@ PROTECTED = ("tests/features", "spec/vtt-spec.md")
 FEATURE_ESCAPE_RE = re.compile(r"(?<!\S)@(wip|skip|xfail)\b")
 PYTHON_ESCAPE_RE = re.compile(r"pytest\.(skip|xfail|importorskip)|mark\.(skip|skipif|xfail)|collect_ignore|--deselect|--ignore\b")
 SCENARIO_ROW_RE = re.compile(r"^\| (\S+\.feature) \| (.+) \| (PASS|FAIL|NOT RUN) \|$", re.M)
-FEATURE_TITLE_RE = re.compile(r"^\s*Feature:\s*(.+?)\s*$", re.M)
 RETRY_ENV = "GATE_RETRY_SCENARIOS"
 
 
@@ -46,15 +44,13 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     if raw is None:
         return
 
-    wanted = {f"{feature_title(file)}: {name}" for file, name in json.loads(raw)}
-    items[:] = [item for item in items if item.obj.__doc__ in wanted]
+    wanted = {tuple(key) for key in json.loads(raw)}
+    items[:] = [item for item in items if scenario_key(item) in wanted]
 
 
-def feature_title(file: str) -> str:
-    match = FEATURE_TITLE_RE.search((FEATURES / file).read_text())
-    if match is None:
-        raise GateFailure(f"{file} has no Feature title")
-    return match.group(1)
+def scenario_key(item: pytest.Item) -> ScenarioKey:
+    feature_path, _, name = item.obj.__doc__.partition(": ")
+    return (Path(feature_path).name, name)
 
 
 def git(*args: str) -> str:
