@@ -1,6 +1,6 @@
 # 0001. Keep odin-http as the transport, pinned, with dependencies fetched by commit and hash
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-09
 
 ## Context

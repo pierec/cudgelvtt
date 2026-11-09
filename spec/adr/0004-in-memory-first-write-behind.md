@@ -1,6 +1,6 @@
 # 0004. Make chamber state in-memory first, with write-behind to SQLite
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-09
 
 ## Context
