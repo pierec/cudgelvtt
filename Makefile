@@ -39,7 +39,7 @@ check-arch:
 	! grep -nE 'import .*"\.\./store"' $(SRC)/web/*.odin
 
 gate:
-	.venv/bin/python tools/gate.py --milestone $(MILESTONE) $(ARGS)
+	.venv/bin/python tools/gate.py --milestone $(MILESTONE) $(if $(FINAL),--final)
 
 hooks:
 	git config core.hooksPath .githooks
