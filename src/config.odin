@@ -1,0 +1,224 @@
+package main
+
+import "core:math"
+import "core:strconv"
+import "core:strings"
+
+import "core"
+
+Log_Level :: enum {
+	debug,
+	info,
+	warn,
+	error,
+}
+
+Config :: struct {
+	listen_host:               string,
+	listen_port:               int,
+	data_dir:                  string,
+	public_base_url:           string,
+	quotas:                    core.Quotas,
+	idle_unload_seconds:       f64,
+	max_loaded_chambers:       int,
+	max_loaded_bytes:          int,
+	keepalive_seconds:         f64,
+	sse_write_timeout_seconds: f64,
+	session_ttl_seconds:       int,
+	op_log_retain:             int,
+	flush_interval_seconds:    f64,
+	log_level:                 Log_Level,
+}
+
+Config_Value_Kind :: enum {
+	text,
+	required_text,
+	port,
+	count,
+	seconds,
+	log_level,
+}
+
+Config_Key :: struct {
+	name:   string,
+	offset: uintptr,
+	kind:   Config_Value_Kind,
+}
+
+CONFIG_KEYS := [?]Config_Key {
+	{"listen.host", offset_of(Config, listen_host), .required_text},
+	{"listen.port", offset_of(Config, listen_port), .port},
+	{"data_dir", offset_of(Config, data_dir), .required_text},
+	{"public_base_url", offset_of(Config, public_base_url), .text},
+	{"quotas.objects_per_chamber", offset_of(Config, quotas) + offset_of(core.Quotas, objects_per_chamber), .count},
+	{"quotas.op_payload_bytes", offset_of(Config, quotas) + offset_of(core.Quotas, op_payload_bytes), .count},
+	{"quotas.image_bytes", offset_of(Config, quotas) + offset_of(core.Quotas, image_bytes), .count},
+	{"quotas.chamber_images_bytes", offset_of(Config, quotas) + offset_of(core.Quotas, chamber_images_bytes), .count},
+	{"quotas.subscribers_per_chamber", offset_of(Config, quotas) + offset_of(core.Quotas, subscribers_per_chamber), .count},
+	{"quotas.chambers", offset_of(Config, quotas) + offset_of(core.Quotas, chambers), .count},
+	{"idle_unload_seconds", offset_of(Config, idle_unload_seconds), .seconds},
+	{"max_loaded_chambers", offset_of(Config, max_loaded_chambers), .count},
+	{"max_loaded_bytes", offset_of(Config, max_loaded_bytes), .count},
+	{"keepalive_seconds", offset_of(Config, keepalive_seconds), .seconds},
+	{"sse_write_timeout_seconds", offset_of(Config, sse_write_timeout_seconds), .seconds},
+	{"session_ttl_seconds", offset_of(Config, session_ttl_seconds), .count},
+	{"op_log_retain", offset_of(Config, op_log_retain), .count},
+	{"flush_interval_seconds", offset_of(Config, flush_interval_seconds), .seconds},
+	{"log_level", offset_of(Config, log_level), .log_level},
+}
+
+Config_Problem :: enum {
+	none,
+	unknown_key,
+	invalid_value,
+}
+
+Config_Error :: struct {
+	key:     string,
+	problem: Config_Problem,
+}
+
+MAX_COUNT_DIGITS :: 18
+MAX_PORT :: 65535
+
+config_default :: proc() -> Config {
+	return Config {
+		listen_host = "0.0.0.0",
+		listen_port = 8080,
+		data_dir = "./data",
+		public_base_url = "",
+		quotas = core.Quotas {
+			objects_per_chamber = 10000,
+			op_payload_bytes = 65536,
+			image_bytes = 10485760,
+			chamber_images_bytes = 524288000,
+			subscribers_per_chamber = 32,
+			chambers = 1000,
+		},
+		idle_unload_seconds = 900,
+		max_loaded_chambers = 64,
+		max_loaded_bytes = 536870912,
+		keepalive_seconds = 20,
+		sse_write_timeout_seconds = 10,
+		session_ttl_seconds = 2592000,
+		op_log_retain = 100000,
+		flush_interval_seconds = 0.1,
+		log_level = .info,
+	}
+}
+
+config_env_name :: proc(key: string, allocator := context.allocator) -> string {
+	underscored, _ := strings.replace_all(key, ".", "_", context.temp_allocator)
+	return strings.concatenate({"VTT_", strings.to_upper(underscored, context.temp_allocator)}, allocator)
+}
+
+config_set :: proc(config: ^Config, key, value: string) -> Config_Error {
+	for entry in CONFIG_KEYS {
+		if entry.name == key {
+			target := rawptr(uintptr(config) + entry.offset)
+
+			if !config_store_value(target, entry.kind, value) {
+				return {key, .invalid_value}
+			}
+
+			return {}
+		}
+	}
+
+	return {key, .unknown_key}
+}
+
+config_apply_text :: proc(config: ^Config, text: string) -> Config_Error {
+	remaining := text
+
+	for line in strings.split_lines_iterator(&remaining) {
+		trimmed := strings.trim_space(line)
+
+		if trimmed == "" || strings.has_prefix(trimmed, "#") {
+			continue
+		}
+
+		separator := strings.index_byte(trimmed, '=')
+
+		if separator < 0 {
+			return {trimmed, .unknown_key}
+		}
+
+		key := strings.trim_space(trimmed[:separator])
+		value := strings.trim_space(trimmed[separator + 1:])
+
+		if failure := config_set(config, key, value); failure.problem != .none {
+			return failure
+		}
+	}
+
+	return {}
+}
+
+@(private = "file")
+config_store_value :: proc(target: rawptr, kind: Config_Value_Kind, value: string) -> bool {
+	switch kind {
+	case .text:
+		(^string)(target)^ = value
+		return true
+
+	case .required_text:
+		(^string)(target)^ = value
+		return value != ""
+
+	case .port:
+		port, ok := config_parse_count(value)
+		(^int)(target)^ = port
+		return ok && port >= 1 && port <= MAX_PORT
+
+	case .count:
+		count, ok := config_parse_count(value)
+		(^int)(target)^ = count
+		return ok
+
+	case .seconds:
+		seconds, ok := strconv.parse_f64(value)
+		(^f64)(target)^ = seconds
+		return ok && !math.is_nan(seconds) && !math.is_inf(seconds) && seconds > 0
+
+	case .log_level:
+		level, ok := config_parse_log_level(value)
+		(^Log_Level)(target)^ = level
+		return ok
+	}
+
+	return false
+}
+
+@(private = "file")
+config_parse_count :: proc(text: string) -> (count: int, ok: bool) {
+	if text == "" || len(text) > MAX_COUNT_DIGITS {
+		return 0, false
+	}
+
+	for digit in text {
+		if digit < '0' || digit > '9' {
+			return 0, false
+		}
+
+		count = count * 10 + int(digit - '0')
+	}
+
+	return count, true
+}
+
+@(private = "file")
+config_parse_log_level :: proc(text: string) -> (level: Log_Level, ok: bool) {
+	switch text {
+	case "debug":
+		return .debug, true
+	case "info":
+		return .info, true
+	case "warn":
+		return .warn, true
+	case "error":
+		return .error, true
+	}
+
+	return .info, false
+}

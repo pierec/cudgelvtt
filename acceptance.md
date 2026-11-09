@@ -1,16 +1,16 @@
 # Acceptance matrix (generated)
 
-IDs green: 0/214. Scenarios passing: 0/300.
+IDs green: 8/216. Scenarios passing: 17/303.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
-| CHAM-1 | RED | 1 | http |
+| CHAM-1 | GREEN | 1 | http |
 | CHAM-1b | RED | 1 | http |
 | CHAM-1c | RED | 2 | http |
-| CHAM-2 | RED | 2 | http |
+| CHAM-2 | GREEN | 2 | http |
 | CHAM-2b | RED | 1 | http |
 | CHAM-2c | RED | 1 | http |
-| CHAM-3 | RED | 2 | http |
+| CHAM-3 | GREEN | 2 | http |
 | CHAM-3b | RED | 1 | http |
 | CHAM-3c | RED | 1 | http |
 | CHAM-3e | RED | 1 | http |
@@ -159,8 +159,10 @@ IDs green: 0/214. Scenarios passing: 0/300.
 | UNDO-13b | NOT RUN | 1 | ui |
 | PER-1 | NOT RUN | 2 | http |
 | PER-2 | NOT RUN | 1 | http |
-| PER-2b | NOT RUN | 1 | http |
+| PER-2b | NOT RUN | 3 | http |
 | PER-2c | NOT RUN | 1 | http |
+| PER-2d | NOT RUN | 1 | http |
+| PER-2e | NOT RUN | 1 | http |
 | PER-3 | NOT RUN | 4 | http |
 | PER-4 | NOT RUN | 2 | http |
 | PER-5 | NOT RUN | 2 | http |
@@ -181,11 +183,11 @@ IDs green: 0/214. Scenarios passing: 0/300.
 | MEM-3c | NOT RUN | 3 | http |
 | MEM-4 | NOT RUN | 2 | http |
 | MEM-4b | NOT RUN | 1 | http |
-| CONF-1 | RED | 2 | http |
-| CONF-2 | RED | 2 | http |
-| CONF-2b | RED | 3 | http |
-| CONF-2c | RED | 2 | http |
-| CONF-3 | RED | 3 | http |
+| CONF-1 | GREEN | 2 | http |
+| CONF-2 | GREEN | 2 | http |
+| CONF-2b | GREEN | 3 | http |
+| CONF-2c | GREEN | 2 | http |
+| CONF-3 | GREEN | 3 | http |
 | API-1 | RED | 7 | http |
 | API-2 | NOT RUN | 4 | http |
 | API-3 | RED | 1 | http |
@@ -233,16 +235,16 @@ IDs green: 0/214. Scenarios passing: 0/300.
 | api.feature | Image responses forbid content sniffing | FAIL |
 | api.feature | A bad image path is not found | FAIL |
 | api.feature | Another chamber's image is not found | FAIL |
-| cham.feature | Creating a chamber needs no credentials | FAIL |
+| cham.feature | Creating a chamber needs no credentials | PASS |
 | cham.feature | An unnamed chamber gets the default name | FAIL |
 | cham.feature | An out-of-range chamber name is rejected at creation | FAIL |
-| cham.feature | A 120-character chamber name is accepted | FAIL |
-| cham.feature | Chamber ids use the unambiguous alphabet | FAIL |
-| cham.feature | The share URL contains the chamber id | FAIL |
+| cham.feature | A 120-character chamber name is accepted | PASS |
+| cham.feature | Chamber ids use the unambiguous alphabet | PASS |
+| cham.feature | The share URL contains the chamber id | PASS |
 | cham.feature | A lowercase chamber link redirects to the canonical id | FAIL |
 | cham.feature | Joining through a lowercase id scopes the cookie to the canonical path | FAIL |
-| cham.feature | Obols use the unambiguous alphabet | FAIL |
-| cham.feature | Obols differ between chambers | FAIL |
+| cham.feature | Obols use the unambiguous alphabet | PASS |
+| cham.feature | Obols differ between chambers | PASS |
 | cham.feature | The readable obol never reaches disk | FAIL |
 | cham.feature | The obol appears only in the creation response | FAIL |
 | cham.feature | The obol matches regardless of case | FAIL |
@@ -264,17 +266,17 @@ IDs green: 0/214. Scenarios passing: 0/300.
 | cham.feature | An expired session opens the rejoin overlay over the board | NOT RUN |
 | cham.feature | A chamber that does not exist responds not found | FAIL |
 | cham.feature | Any member can rename the chamber | FAIL |
-| conf.feature | The server starts with no configuration | FAIL |
-| conf.feature | The data directory defaults to ./data | FAIL |
-| conf.feature | The default config file is read from the working directory | FAIL |
-| conf.feature | The --config flag selects a config file | FAIL |
-| conf.feature | An environment variable overrides a key | FAIL |
-| conf.feature | Dotted keys map to underscored variables | FAIL |
-| conf.feature | The environment wins over the file | FAIL |
-| conf.feature | An unknown key stops startup | FAIL |
-| conf.feature | An invalid value stops startup | FAIL |
-| conf.feature | The listen port comes from configuration | FAIL |
-| conf.feature | An unsupported log level stops startup | FAIL |
+| conf.feature | The server starts with no configuration | PASS |
+| conf.feature | The data directory defaults to ./data | PASS |
+| conf.feature | The default config file is read from the working directory | PASS |
+| conf.feature | The --config flag selects a config file | PASS |
+| conf.feature | An environment variable overrides a key | PASS |
+| conf.feature | Dotted keys map to underscored variables | PASS |
+| conf.feature | The environment wins over the file | PASS |
+| conf.feature | An unknown key stops startup | PASS |
+| conf.feature | An invalid value stops startup | PASS |
+| conf.feature | The listen port comes from configuration | PASS |
+| conf.feature | An unsupported log level stops startup | PASS |
 | corr.feature | A corridor cannot have a parent | NOT RUN |
 | corr.feature | The snapshot keeps the attachment reference | NOT RUN |
 | corr.feature | A room move leaves the attachment reference untouched | NOT RUN |
@@ -372,7 +374,10 @@ IDs green: 0/214. Scenarios passing: 0/300.
 | per.feature | Each chamber has its own directory | NOT RUN |
 | per.feature | Removing a chamber's directory removes the chamber | NOT RUN |
 | per.feature | Applied ops are retained in a log | NOT RUN |
-| per.feature | An acknowledged op survives a crash | NOT RUN |
+| per.feature | A flushed op survives a crash | NOT RUN |
+| per.feature | A graceful stop writes pending ops | NOT RUN |
+| per.feature | An unloaded chamber keeps its ops through a crash | NOT RUN |
+| per.feature | The last member leaving writes pending ops | NOT RUN |
 | per.feature | A crash under load leaves consistent state | NOT RUN |
 | per.feature | A restart preserves objects | NOT RUN |
 | per.feature | A restart preserves chamber meta | NOT RUN |

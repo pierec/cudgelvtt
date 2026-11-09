@@ -1,25 +1,28 @@
 BIN      := out/cudgelvtt
 SRC      := src
-PACKAGES := $(SRC)/core $(SRC)/web $(SRC)/store
+PACKAGES := $(SRC) $(SRC)/core $(SRC)/web $(SRC)/store
+COLLECTIONS := -collection:deps=deps
+LINK     := -extra-linker-flags:-static
+DEPS     := deps/odin-http/http.odin
 
 .PHONY: all build release run test test-bdd step-lint spec-coverage check check-arch gate hooks vet clean deps spike
 
 all: build
 
-build:
+build: $(DEPS)
 	mkdir -p out
-	odin build $(SRC) -out:$(BIN)
+	odin build $(SRC) $(COLLECTIONS) -out:$(BIN) $(LINK)
 
-release:
+release: $(DEPS)
 	mkdir -p out
-	odin build $(SRC) -out:$(BIN) -o:speed -no-bounds-check
+	odin build $(SRC) $(COLLECTIONS) -out:$(BIN) -o:speed -no-bounds-check $(LINK)
 
 run: build
 	./$(BIN)
 
-test:
+test: $(DEPS)
 	mkdir -p out
-	@for package in $(PACKAGES); do odin test $$package -out:out/test-$$(basename $$package) || exit 1; done
+	@for package in $(PACKAGES); do odin test $$package $(COLLECTIONS) -out:out/test-$$(basename $$package) || exit 1; done
 
 test-bdd:
 	.venv/bin/pytest $(ARGS)
@@ -30,8 +33,8 @@ step-lint:
 spec-coverage:
 	.venv/bin/python tools/spec_coverage.py
 
-check:
-	odin check $(SRC)
+check: $(DEPS)
+	odin check $(SRC) $(COLLECTIONS)
 
 check-arch:
 	! grep -nE 'import .*"(core:net|core:encoding/json|.*http.*|.*sqlite.*|\.\./web|\.\./store)"' $(SRC)/core/*.odin
@@ -53,7 +56,7 @@ clean:
 deps:
 	.venv/bin/python tools/fetch_deps.py
 
-deps/sqlite/sqlite3.c:
+deps/sqlite/sqlite3.c deps/odin-http/http.odin:
 	.venv/bin/python tools/fetch_deps.py
 
 out/libsqlite3.a: deps/sqlite/sqlite3.c
