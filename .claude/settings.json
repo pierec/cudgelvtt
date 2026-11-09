@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "ask": [
+      "Edit(/tests/features/**)",
+      "Edit(/spec/vtt-spec.md)",
+      "Edit(/acceptance.md)"
+    ],
+    "deny": [
+      "Bash(git commit --no-verify*)",
+      "Bash(git commit * --no-verify*)",
+      "Bash(git commit -n *)",
+      "Bash(git commit * -n *)"
+    ]
+  }
+}
