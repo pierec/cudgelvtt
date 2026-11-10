@@ -13,6 +13,8 @@ Joining must check an obol against the persisted salted hash, so the storage por
 
 `core.find_chamber` uppercases the id using ASCII rules and checks its length and alphabet before calling the port. A malformed id is `unknown` and never reaches the store.
 
+The store does not rely on that check for path safety, because the directory layout is its own detail. Before joining any name into a path, it refuses a name that is not a single plain segment: empty, `.`, `..`, or containing `/`, `\`, or NUL. That applies to chamber creation, loading, and the writer. A refused name answers `failed`, not `unknown`, because it can only arrive through a defect in the core's check, and a 404 would hide that.
+
 A chamber exists if its directory exists ([PER-1]). A directory whose database is missing or incomplete is `failed`, not `unknown`, and a load never creates a file.
 
 Routes resolve the chamber before reading the body, so an unknown chamber is 404 whatever the body holds. [ARCH-3]'s `authenticate` therefore takes the resolved chamber instead of an id, which avoids a second read.
@@ -27,7 +29,8 @@ It must not reach the op path, and no exception to ADR 0004 is taken. ADR 0004 a
 
 - **`load_obol_hash(id)` returning only the credentials.** Narrower today, but [PER-1] reload and [SYNC-2] snapshots need name and grid period from the same read.
 - **Validate the id in the web adapter.** Spreads a domain rule outside the core, and leaves any other adapter unprotected.
-- **Validate the id in the store.** Keeps the file concern local, but the core would pass unchecked input across its own port.
+- **Validate the id only in the store.** Keeps the file concern local, but the core would pass unchecked input across its own port, and the id format, a domain rule, would live in an adapter.
+- **Validate the id only in the core.** One check instead of two, but path safety would then depend on every present and future caller of the port applying the domain check first.
 
 ## Consequences
 
