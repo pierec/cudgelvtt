@@ -22,12 +22,23 @@ Remembered_Op :: struct {
 Applied_Ops :: struct {
 	seqs:  map[string]i64,
 	order: queue.Queue(Remembered_Op),
+	bytes: int,
 }
 
 @(private)
 applied_ops_init :: proc(applied: ^Applied_Ops, allocator: runtime.Allocator) {
 	applied.seqs = make(map[string]i64, allocator)
 	queue.init(&applied.order, allocator = allocator)
+}
+
+@(private)
+applied_ops_destroy :: proc(applied: ^Applied_Ops, allocator: runtime.Allocator) {
+	for queue.len(applied.order) > 0 {
+		delete(queue.pop_front(&applied.order).key, allocator)
+	}
+
+	queue.destroy(&applied.order)
+	delete(applied.seqs)
 }
 
 @(private)
@@ -44,12 +55,19 @@ remember_applied :: proc(applied: ^Applied_Ops, id: Applied_Op_Id, retain: int, 
 	key := op_key(id.client_id, id.op_id, allocator)
 	applied.seqs[key] = id.seq
 	queue.push_back(&applied.order, Remembered_Op{key, id.seq})
+	applied.bytes += remembered_bytes(key)
 
 	for queue.len(applied.order) > retain {
 		oldest := queue.pop_front(&applied.order)
 		delete_key(&applied.seqs, oldest.key)
+		applied.bytes -= remembered_bytes(oldest.key)
 		delete(oldest.key, allocator)
 	}
+}
+
+@(private = "file")
+remembered_bytes :: proc(key: string) -> int {
+	return REMEMBERED_OP_BASE_BYTES + len(key)
 }
 
 // A client id never contains NUL, so the first NUL ends it and the key is unambiguous.

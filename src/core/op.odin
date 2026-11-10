@@ -69,6 +69,7 @@ Op_Rejection :: enum {
 	duplicate_door_number,
 	duplicate_ellipse_side,
 	unknown_image,
+	object_quota_exceeded,
 	storage_failed,
 }
 
@@ -268,6 +269,10 @@ add_object :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: O
 		return nil, .duplicate_id
 	}
 
+	if len(chamber.objects) >= chambers.quotas.objects_per_chamber {
+		return nil, .object_quota_exceeded
+	}
+
 	if op.assign_z {
 		object.z = next_z(chamber)
 	}
@@ -277,7 +282,7 @@ add_object :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: O
 	}
 
 	stored := clone_object(object, chambers.allocator)
-	chamber.objects[stored.id] = stored
+	place_object(chamber, stored)
 
 	applied := op
 	applied.object = stored
@@ -312,9 +317,8 @@ update_object :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op
 	}
 
 	stored := clone_object(candidate, chambers.allocator)
-	delete_key(&chamber.objects, op.id)
-	free_object(current, chambers.allocator)
-	chamber.objects[stored.id] = stored
+	drop_object(chambers, chamber, current)
+	place_object(chamber, stored)
 
 	return record_op(chambers, chamber, client, op, Projection_Change{upserted = {stored}}), .none
 }
@@ -336,8 +340,7 @@ delete_object :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op
 		upserted[index] = chamber.objects[effect.id]
 	}
 
-	delete_key(&chamber.objects, op.id)
-	free_object(current, chambers.allocator)
+	drop_object(chambers, chamber, current)
 
 	return record_op(chambers, chamber, client, op, Projection_Change{upserted = upserted, removed = {op.id}}, effects), .none
 }
@@ -369,9 +372,8 @@ release_room :: proc(chambers: ^Chambers, chamber: ^Chamber, room: Object) -> []
 	for &effect in effects {
 		current := chamber.objects[effect.id]
 		stored := clone_object(patched_object(current, effect.patch), chambers.allocator)
-		delete_key(&chamber.objects, effect.id)
-		free_object(current, chambers.allocator)
-		chamber.objects[stored.id] = stored
+		drop_object(chambers, chamber, current)
+		place_object(chamber, stored)
 
 		effect.id = stored.id
 		if effect.patch.props != nil {
@@ -409,6 +411,7 @@ clear_objects :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op
 	}
 
 	clear(&chamber.objects)
+	chamber.object_bytes = 0
 
 	return record_op(chambers, chamber, client, op, Projection_Change{cleared = true})
 }

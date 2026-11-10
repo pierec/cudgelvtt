@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 121/217. Scenarios passing: 177/304.
+IDs green: 128/217. Scenarios passing: 183/304.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -159,7 +159,7 @@ IDs green: 121/217. Scenarios passing: 177/304.
 | UNDO-13b | NOT RUN | 1 | ui |
 | PER-1 | GREEN | 2 | http |
 | PER-2 | GREEN | 1 | http |
-| PER-2b | RED | 3 | http |
+| PER-2b | GREEN | 3 | http |
 | PER-2c | GREEN | 1 | http |
 | PER-2d | GREEN | 1 | http |
 | PER-2e | GREEN | 1 | http |
@@ -170,8 +170,8 @@ IDs green: 121/217. Scenarios passing: 177/304.
 | PER-6 | GREEN | 1 | http |
 | PER-7 | GREEN | 1 | http |
 | PER-7b | GREEN | 1 | http |
-| MEM-1 | RED | 1 | http |
-| MEM-1a | RED | 2 | http |
+| MEM-1 | GREEN | 1 | http |
+| MEM-1a | GREEN | 2 | http |
 | MEM-1b | GREEN | 2 | http |
 | MEM-1c | GREEN | 1 | http |
 | MEM-1d | GREEN | 1 | http |
@@ -179,10 +179,10 @@ IDs green: 121/217. Scenarios passing: 177/304.
 | MEM-1f | GREEN | 1 | http |
 | MEM-1g | GREEN | 1 | http |
 | MEM-2 | NOT RUN | 2 | ui |
-| MEM-3 | RED | 2 | http |
-| MEM-3b | RED | 1 | http |
-| MEM-3c | RED | 3 | http |
-| MEM-4 | RED | 2 | http |
+| MEM-3 | GREEN | 2 | http |
+| MEM-3b | GREEN | 1 | http |
+| MEM-3c | GREEN | 3 | http |
+| MEM-4 | GREEN | 2 | http |
 | MEM-4b | GREEN | 1 | http |
 | CONF-1 | GREEN | 2 | http |
 | CONF-2 | GREEN | 2 | http |
@@ -295,7 +295,7 @@ IDs green: 121/217. Scenarios passing: 177/304.
 | corr.feature | An endpoint beyond one grid period stays free | NOT RUN |
 | corr.feature | Snap distance scales with the grid | NOT RUN |
 | corr.feature | Dragging an attached endpoint away detaches it | NOT RUN |
-| mem.feature | The object quota rejects further objects | FAIL |
+| mem.feature | The object quota rejects further objects | PASS |
 | mem.feature | Deleting an object frees quota | PASS |
 | mem.feature | An op body over the limit is rejected | PASS |
 | mem.feature | An op within the size limit applies | PASS |
@@ -305,11 +305,11 @@ IDs green: 121/217. Scenarios passing: 177/304.
 | mem.feature | The subscriber quota refuses another connection | PASS |
 | mem.feature | The chamber quota refuses another chamber | PASS |
 | mem.feature | A quota rejection shows a notice | NOT RUN |
-| mem.feature | An idle chamber is unloaded | FAIL |
+| mem.feature | An idle chamber is unloaded | PASS |
 | mem.feature | A connected chamber stays loaded | PASS |
-| mem.feature | Reconnecting after an unload restores identical state | FAIL |
-| mem.feature | The least recently used idle chamber is evicted | FAIL |
-| mem.feature | The byte limit also triggers eviction | FAIL |
+| mem.feature | Reconnecting after an unload restores identical state | PASS |
+| mem.feature | The least recently used idle chamber is evicted | PASS |
+| mem.feature | The byte limit also triggers eviction | PASS |
 | mem.feature | A chamber with subscribers is never evicted | PASS |
 | obj.feature | An added object is broadcast with every field | PASS |
 | obj.feature | The anchor is the top-left corner | NOT RUN |
@@ -377,7 +377,7 @@ IDs green: 121/217. Scenarios passing: 177/304.
 | per.feature | Applied ops are retained in a log | PASS |
 | per.feature | A flushed op survives a crash | PASS |
 | per.feature | A graceful stop writes pending ops | PASS |
-| per.feature | An unloaded chamber keeps its ops through a crash | FAIL |
+| per.feature | An unloaded chamber keeps its ops through a crash | PASS |
 | per.feature | The last member leaving writes pending ops | PASS |
 | per.feature | A crash under load leaves consistent state | PASS |
 | per.feature | A restart preserves objects | PASS |

@@ -58,6 +58,8 @@ Writer :: struct {
 	mutex:            sync.Mutex,
 	wake:             sync.Cond,
 	queue:            [dynamic]Pending_Op,
+	held:             [dynamic]string,
+	behind:           [dynamic]string,
 	flush_requested:  bool,
 	stopping:         bool,
 	interval:         time.Duration,
@@ -68,6 +70,8 @@ Writer :: struct {
 writer_start :: proc(store: ^Store, flush_interval_seconds: f64) {
 	store.writer.interval = time.Duration(flush_interval_seconds * f64(time.Second))
 	store.writer.queue = make([dynamic]Pending_Op, runtime.heap_allocator())
+	store.writer.held = make([dynamic]string, runtime.heap_allocator())
+	store.writer.behind = make([dynamic]string, runtime.heap_allocator())
 	store.writer.thread = thread.create_and_start_with_poly_data(store, writer_loop)
 }
 
@@ -231,6 +235,51 @@ marshal_stored :: proc(value: any, allocator: runtime.Allocator) -> string {
 	return string(encoded)
 }
 
+// A chamber's ops are unwritten from when they are appended until the writer writes their batch.
+// A chamber that lost ops stays behind storage until ADR 0012's full-state write, which is not
+// built yet, so it counts as unwritten for the rest of the process.
+@(private)
+has_unwritten_ops :: proc(user_data: rawptr, chamber_id: string) -> bool {
+	store := (^Store)(user_data)
+
+	sync.lock(&store.writer.mutex)
+	defer sync.unlock(&store.writer.mutex)
+
+	for entry in store.writer.queue {
+		if entry.chamber_id == chamber_id {
+			return true
+		}
+	}
+
+	for id in store.writer.held {
+		if id == chamber_id {
+			return true
+		}
+	}
+
+	for id in store.writer.behind {
+		if id == chamber_id {
+			return true
+		}
+	}
+
+	return false
+}
+
+@(private = "file")
+mark_chamber_behind :: proc(store: ^Store, chamber_id: string) {
+	sync.lock(&store.writer.mutex)
+	defer sync.unlock(&store.writer.mutex)
+
+	for id in store.writer.behind {
+		if id == chamber_id {
+			return
+		}
+	}
+
+	append(&store.writer.behind, strings.clone(chamber_id, runtime.heap_allocator()))
+}
+
 @(private)
 request_flush :: proc(user_data: rawptr) {
 	store := (^Store)(user_data)
@@ -249,6 +298,7 @@ writer_loop :: proc(store: ^Store) {
 	for {
 		stopping := writer_take(store, &pending)
 		lost_in_pass := writer_pass(&pending, commit_chamber_ops, store)
+		writer_release_settled(store, pending[:])
 		free_all(context.temp_allocator)
 
 		if stopping {
@@ -274,8 +324,32 @@ writer_take :: proc(store: ^Store, pending: ^[dynamic]Pending_Op) -> (stopping: 
 
 	append(pending, ..writer.queue[:])
 	clear(&writer.queue)
+	hold_chamber_ids(writer, pending[:])
 
 	return writer.stopping
+}
+
+@(private = "file")
+writer_release_settled :: proc(store: ^Store, pending: []Pending_Op) {
+	sync.lock(&store.writer.mutex)
+	defer sync.unlock(&store.writer.mutex)
+
+	hold_chamber_ids(&store.writer, pending)
+}
+
+// The caller holds the writer's mutex.
+@(private = "file")
+hold_chamber_ids :: proc(writer: ^Writer, pending: []Pending_Op) {
+	allocator := runtime.heap_allocator()
+
+	for id in writer.held {
+		delete(id, allocator)
+	}
+	clear(&writer.held)
+
+	for id in pending_chamber_ids(pending) {
+		append(&writer.held, strings.clone(id, allocator))
+	}
 }
 
 // One failing chamber must not delay another, so each pass offers every chamber one attempt.
@@ -387,7 +461,12 @@ commit_chamber_ops :: proc(user_data: rawptr, chamber_id: string, batch: []Pendi
 		return .settled
 	}
 
-	return .lost if write == .permanent_failure else .retry
+	if write == .permanent_failure {
+		mark_chamber_behind(store, chamber_id)
+		return .lost
+	}
+
+	return .retry
 }
 
 // A chamber id is logged bare, as log readers match `id=<chamber id>`, unless it could break the key=value line.

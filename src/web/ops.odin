@@ -11,9 +11,9 @@ import "../core"
 OBJECT_FIELDS :: []string{"id", "kind", "parent", "x", "y", "w", "h", "rot", "z", "props"}
 
 Op_Request :: struct {
-	state:   ^Web_State,
-	chamber: ^core.Chamber,
-	client:  core.Client,
+	state:      ^Web_State,
+	chamber_id: string,
+	client:     core.Client,
 }
 
 Op_Reply :: struct {
@@ -27,14 +27,7 @@ Op_Parse_Failure :: enum {
 }
 
 handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.Client, request: ^http.Request, response: ^http.Response) {
-	chamber, loaded := core.ensure_chamber_loaded(state.chambers, stored)
-	if !loaded {
-		http.headers_set_close(&response.headers)
-		http.respond(response, http.Status.Internal_Server_Error)
-		return
-	}
-
-	op_request := new_clone(Op_Request{state, chamber, client}, context.temp_allocator)
+	op_request := new_clone(Op_Request{state, stored.id, client}, context.temp_allocator)
 
 	read_json_object(request, response, state.chambers.quotas.op_payload_bytes, op_request, on_op_object)
 }
@@ -43,6 +36,14 @@ handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.
 on_op_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.Object) {
 	op_request := (^Op_Request)(user_data)
 
+	// The chamber may have left memory while the body was read, so it is resolved only now.
+	chamber, loaded := core.ensure_chamber_loaded(op_request.state.chambers, op_request.chamber_id)
+	if !loaded {
+		http.headers_set_close(&response.headers)
+		http.respond(response, http.Status.Internal_Server_Error)
+		return
+	}
+
 	op, failure := parse_op(fields)
 	if failure != .none {
 		code, _ := reflect.enum_name_from_value(failure)
@@ -50,7 +51,7 @@ on_op_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.O
 		return
 	}
 
-	seq, rejection := core.submit_op(op_request.state.chambers, op_request.chamber, op_request.client, op)
+	seq, rejection := core.submit_op(op_request.state.chambers, chamber, op_request.client, op)
 
 	switch rejection {
 	case .none:
@@ -66,7 +67,7 @@ on_op_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.O
 		http.headers_set_close(&response.headers)
 		http.respond(response, http.Status.Internal_Server_Error)
 
-	case .invalid_name, .immutable_field, .invalid_size, .parent_not_room, .unknown_attachment_room, .t_out_of_range, .invalid_grid_period, .invalid_corridor, .room_cannot_have_parent, .corridor_cannot_have_parent, .rotation_not_allowed, .parent_without_coordinates, .duplicate_door_number, .duplicate_ellipse_side, .unknown_image:
+	case .invalid_name, .immutable_field, .invalid_size, .parent_not_room, .unknown_attachment_room, .t_out_of_range, .invalid_grid_period, .invalid_corridor, .room_cannot_have_parent, .corridor_cannot_have_parent, .rotation_not_allowed, .parent_without_coordinates, .duplicate_door_number, .duplicate_ellipse_side, .unknown_image, .object_quota_exceeded:
 		code, _ := reflect.enum_name_from_value(rejection)
 		respond_error(response, code, .Unprocessable_Content)
 	}

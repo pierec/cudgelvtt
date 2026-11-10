@@ -953,3 +953,45 @@ a_chamber_without_objects_loads_none :: proc(t: ^testing.T) {
 	testing.expect(t, ok)
 	testing.expect_value(t, len(loaded), 0)
 }
+
+@(test)
+appended_ops_stay_unwritten_until_the_writer_writes_them :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "unwritten")
+	defer os.remove_all(root)
+
+	created_chamber_db(t, &store, "AAAAAAAA")
+	writer_start(&store, 60)
+	port := storage_port(&store)
+
+	testing.expect(t, !port.has_unwritten_ops(port.user_data, "AAAAAAAA"))
+
+	applied := core.Op_Applied{seq = 1, client_id = "client", op = core.Op{op_id = "op-1", type = .clear}}
+	port.append_op(port.user_data, "AAAAAAAA", applied, core.Projection_Change{cleared = true})
+	testing.expect(t, port.has_unwritten_ops(port.user_data, "AAAAAAAA"))
+	testing.expect(t, !port.has_unwritten_ops(port.user_data, "BBBBBBBB"))
+
+	port.request_flush(port.user_data)
+	deadline := time.time_add(time.now(), 5 * time.Second)
+	for port.has_unwritten_ops(port.user_data, "AAAAAAAA") && time.diff(time.now(), deadline) > 0 {
+		time.sleep(10 * time.Millisecond)
+	}
+
+	testing.expect(t, !port.has_unwritten_ops(port.user_data, "AAAAAAAA"))
+	testing.expect_value(t, loaded_seq(&store, "AAAAAAAA"), 1)
+	testing.expect_value(t, writer_stop(&store), 0)
+}
+
+@(test)
+a_chamber_that_lost_ops_stays_unwritten :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "behind")
+	defer os.remove_all(root)
+
+	created_chamber_db(t, &store, "AAAAAAAA")
+	port := storage_port(&store)
+
+	commit_chamber_ops(&store, "AAAAAAAA", applied_at(1))
+	testing.expect(t, !port.has_unwritten_ops(port.user_data, "AAAAAAAA"))
+
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1)), Chamber_Commit_Outcome.lost)
+	testing.expect(t, port.has_unwritten_ops(port.user_data, "AAAAAAAA"))
+}

@@ -3,6 +3,7 @@ package core
 import "base:runtime"
 import "core:strings"
 import "core:testing"
+import "core:time"
 
 Storage_Double :: struct {
 	existing: int,
@@ -15,6 +16,7 @@ Storage_Double :: struct {
 	logged:   []Applied_Op_Id,
 	projected: []Object,
 	image_outcome: Image_Read,
+	unwritten: bool,
 }
 
 double_count :: proc(user_data: rawptr) -> (int, bool) {
@@ -69,6 +71,10 @@ double_open_image :: proc(user_data: rawptr, _: string, _: string) -> (Image_Rea
 
 double_close_image :: proc(_: Image_Reader) {}
 
+double_has_unwritten_ops :: proc(user_data: rawptr, _: string) -> bool {
+	return (^Storage_Double)(user_data).unwritten
+}
+
 double_flush :: proc(user_data: rawptr) {
 	(^Storage_Double)(user_data).flushes += 1
 }
@@ -80,6 +86,37 @@ fixed_random :: proc(buffer: []byte) {
 }
 
 TEST_OP_LOG_RETAIN :: 100
+TEST_OBJECT_QUOTA :: 1000
+TEST_IDLE_UNLOAD :: 10 * time.Second
+
+Residency_Record :: struct {
+	change:     Residency_Change,
+	chamber_id: string,
+}
+
+// Each test runs on its own thread, so a thread-local clock and record keep tests apart.
+@(thread_local)
+test_now: time.Time
+
+@(thread_local)
+residency_records: [dynamic]Residency_Record
+
+test_residency :: proc() -> Residency {
+	test_now = time.unix(1_000_000, 0)
+	residency_records = make([dynamic]Residency_Record, context.temp_allocator)
+
+	return Residency {
+		idle_unload = TEST_IDLE_UNLOAD,
+		max_loaded_chambers = 64,
+		max_loaded_bytes = 1 << 30,
+		clock = proc "contextless" () -> time.Time {
+			return test_now
+		},
+		report = proc(change: Residency_Change, chamber_id: string) {
+			append(&residency_records, Residency_Record{change, chamber_id})
+		},
+	}
+}
 
 test_chambers :: proc(double: ^Storage_Double, limit: int) -> Chambers {
 	double.created = make([dynamic]Stored_Chamber, context.temp_allocator)
@@ -87,7 +124,7 @@ test_chambers :: proc(double: ^Storage_Double, limit: int) -> Chambers {
 	double.changes = make([dynamic]Projection_Change, context.temp_allocator)
 
 	chambers: Chambers
-	chambers_init(&chambers, Storage_Port{double, double_count, double_create, double_load, double_load_applied_ops, double_load_objects, double_append, double_flush, nil, double_open_image, nil, double_close_image}, Quotas{chambers = limit, subscribers_per_chamber = 2}, TEST_OP_LOG_RETAIN, fixed_random, context.temp_allocator)
+	chambers_init(&chambers, Storage_Port{double, double_count, double_create, double_load, double_load_applied_ops, double_load_objects, double_append, double_flush, nil, double_open_image, nil, double_close_image, double_has_unwritten_ops}, Quotas{chambers = limit, subscribers_per_chamber = 2, objects_per_chamber = TEST_OBJECT_QUOTA}, TEST_OP_LOG_RETAIN, fixed_random, test_residency(), context.temp_allocator)
 
 	return chambers
 }
@@ -323,7 +360,7 @@ joined_chamber :: proc(t: ^testing.T, double: ^Storage_Double, chambers: ^Chambe
 	stored, outcome := find_chamber(chambers, created.id, context.temp_allocator)
 	testing.expect_value(t, outcome, Chamber_Load.loaded)
 
-	chamber, loaded := ensure_chamber_loaded(chambers, stored)
+	chamber, loaded := ensure_chamber_loaded(chambers, stored.id)
 	testing.expect(t, loaded)
 
 	return chamber

@@ -70,6 +70,8 @@ Storage_Port :: struct {
 	open_image:       proc(user_data: rawptr, chamber_id: string, file: string) -> (reader: Image_Reader, size: int, outcome: Image_Read),
 	read_image_chunk: proc(reader: Image_Reader, buffer: []byte) -> (count: int, ok: bool),
 	close_image:      proc(reader: Image_Reader),
+	// Whether ops appended for the chamber are still waiting to be written or reported lost.
+	has_unwritten_ops: proc(user_data: rawptr, chamber_id: string) -> bool,
 }
 
 Chambers :: struct {
@@ -77,6 +79,7 @@ Chambers :: struct {
 	quotas:        Quotas,
 	op_log_retain: int,
 	random_bytes:  Random_Bytes,
+	residency:     Residency,
 	count:         int,
 	loaded:        map[string]^Chamber,
 	allocator:     runtime.Allocator,
@@ -106,12 +109,13 @@ Join_Rejection :: enum {
 	invalid_display_name,
 }
 
-chambers_init :: proc(chambers: ^Chambers, storage: Storage_Port, quotas: Quotas, op_log_retain: int, random_bytes: Random_Bytes, allocator := context.allocator) -> (ok: bool) {
+chambers_init :: proc(chambers: ^Chambers, storage: Storage_Port, quotas: Quotas, op_log_retain: int, random_bytes: Random_Bytes, residency: Residency, allocator := context.allocator) -> (ok: bool) {
 	chambers^ = Chambers {
 		storage       = storage,
 		quotas        = quotas,
 		op_log_retain = op_log_retain,
 		random_bytes  = random_bytes,
+		residency     = residency,
 		loaded        = make(map[string]^Chamber, allocator),
 		allocator     = allocator,
 	}
@@ -168,6 +172,7 @@ find_chamber :: proc(chambers: ^Chambers, id: string, allocator := context.alloc
 	}
 
 	if loaded, hit := chambers.loaded[canonical]; hit {
+		touch_chamber(chambers, loaded)
 		return copy_stored(loaded.stored, allocator), .loaded
 	}
 

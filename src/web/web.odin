@@ -85,6 +85,7 @@ serve :: proc(chambers: ^core.Chambers, config: Web_Config, endpoint: net.Endpoi
 	server: http.Server
 	listen_with_retry(&server, endpoint, options) or_return
 	watch_stop_signals(&state)
+	schedule_chamber_sweep(&state)
 
 	fmt.printfln("cudgelvtt: listening on %s", net.endpoint_to_string(endpoint, context.temp_allocator))
 

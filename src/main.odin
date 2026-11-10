@@ -4,6 +4,7 @@ import "core:crypto"
 import "core:fmt"
 import "core:net"
 import "core:os"
+import "core:time"
 
 import "core"
 import "store"
@@ -23,8 +24,16 @@ main :: proc() {
 	store.store_init(&chamber_store, config.data_dir)
 	store.writer_start(&chamber_store, config.flush_interval_seconds)
 
+	residency := core.Residency {
+		idle_unload         = time.Duration(config.idle_unload_seconds * f64(time.Second)),
+		max_loaded_chambers = config.max_loaded_chambers,
+		max_loaded_bytes    = config.max_loaded_bytes,
+		clock               = time.now,
+		report              = web.log_residency,
+	}
+
 	chambers: core.Chambers
-	if !core.chambers_init(&chambers, store.storage_port(&chamber_store), config.quotas, config.op_log_retain, crypto.rand_bytes) {
+	if !core.chambers_init(&chambers, store.storage_port(&chamber_store), config.quotas, config.op_log_retain, crypto.rand_bytes, residency) {
 		exit_with("cudgelvtt: cannot read the data directory %q", config.data_dir)
 	}
 

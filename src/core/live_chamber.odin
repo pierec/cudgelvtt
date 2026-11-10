@@ -2,6 +2,7 @@ package core
 
 import "base:runtime"
 import "core:strings"
+import "core:time"
 
 Peer :: struct {
 	client_id: string,
@@ -63,11 +64,22 @@ Chamber :: struct {
 	applied_ops:  Applied_Ops,
 	subscribers:  [dynamic]^Subscriber,
 	connected:    [dynamic]Connected_Client,
+	last_used:    time.Time,
+	departure:    Departure,
+	object_bytes: int,
 }
 
-ensure_chamber_loaded :: proc(chambers: ^Chambers, stored: Stored_Chamber) -> (chamber: ^Chamber, ok: bool) {
-	if loaded, hit := chambers.loaded[stored.id]; hit {
+// A miss reads the chamber's stored record afresh, so a chamber that left memory while a request
+// waited comes back with the seq and meta its last ops wrote, never with a copy the request held.
+ensure_chamber_loaded :: proc(chambers: ^Chambers, id: string) -> (chamber: ^Chamber, ok: bool) {
+	if loaded, hit := chambers.loaded[id]; hit {
+		touch_chamber(chambers, loaded)
 		return loaded, true
+	}
+
+	stored, outcome := chambers.storage.load_chamber(chambers.storage.user_data, id, context.temp_allocator)
+	if outcome != .loaded {
+		return nil, false
 	}
 
 	applied := chambers.storage.load_applied_ops(chambers.storage.user_data, stored.id, chambers.op_log_retain, context.temp_allocator) or_return
@@ -75,9 +87,9 @@ ensure_chamber_loaded :: proc(chambers: ^Chambers, stored: Stored_Chamber) -> (c
 
 	chamber = new(Chamber, chambers.allocator)
 	chamber.stored = copy_stored(stored, chambers.allocator)
-	chamber.objects = make(map[string]Object, chambers.allocator)
+	chamber.objects = make(map[string]Object, len(objects), chambers.allocator)
 	for object in objects {
-		chamber.objects[object.id] = clone_object(object, chambers.allocator)
+		place_object(chamber, clone_object(object, chambers.allocator))
 	}
 
 	applied_ops_init(&chamber.applied_ops, chambers.allocator)
@@ -88,6 +100,8 @@ ensure_chamber_loaded :: proc(chambers: ^Chambers, stored: Stored_Chamber) -> (c
 	chamber.subscribers = make([dynamic]^Subscriber, chambers.allocator)
 	chamber.connected = make([dynamic]Connected_Client, chambers.allocator)
 	chambers.loaded[chamber.id] = chamber
+	touch_chamber(chambers, chamber)
+	chambers.residency.report(.loaded, chamber.id)
 
 	return chamber, true
 }
@@ -97,6 +111,8 @@ subscribe :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, sink: 
 	if len(chamber.subscribers) >= chambers.quotas.subscribers_per_chamber {
 		return {}, nil, .subscriber_limit
 	}
+
+	touch_chamber(chambers, chamber)
 
 	subscriber = new(Subscriber, chambers.allocator)
 	subscriber^ = Subscriber{chamber, strings.clone(client.client_id, chambers.allocator), sink}
@@ -138,6 +154,7 @@ unsubscribe :: proc(chambers: ^Chambers, subscriber: ^Subscriber) {
 
 	delete(client_id, chambers.allocator)
 	free(subscriber, chambers.allocator)
+	touch_chamber(chambers, chamber)
 
 	if len(chamber.subscribers) == 0 {
 		chambers.storage.request_flush(chambers.storage.user_data)

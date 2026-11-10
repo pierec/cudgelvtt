@@ -41,6 +41,7 @@ storage_port :: proc(store: ^Store) -> core.Storage_Port {
 		open_image = open_image,
 		read_image_chunk = read_image_chunk,
 		close_image = close_image,
+		has_unwritten_ops = has_unwritten_ops,
 	}
 }
 
