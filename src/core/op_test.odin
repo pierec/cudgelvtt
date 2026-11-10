@@ -394,7 +394,7 @@ corridor_points_must_be_valid :: proc(t: ^testing.T) {
 		{corridor(2, Free_Point{0, 0}, Attached_Point{"hall", .N, 1}), .none},
 	}
 
-	for entry, index in cases {
+	for entry in cases {
 		_, rejection := submit_op(&chambers, chamber, client, add_op("op-c", entry.object))
 		testing.expect_value(t, rejection, entry.expected)
 		delete_key(&chamber.objects, "c")
