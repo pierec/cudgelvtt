@@ -1,6 +1,6 @@
 # 0011. Key the op log by the core's seq
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-10
 
 ## Context
