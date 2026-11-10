@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 104/217. Scenarios passing: 156/304.
+IDs green: 114/217. Scenarios passing: 163/304.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -41,7 +41,7 @@ IDs green: 104/217. Scenarios passing: 156/304.
 | OBJ-4c | NOT RUN | 1 | ui |
 | OBJ-4d | NOT RUN | 2 | ui |
 | OBJ-5 | NOT RUN | 2 | http, ui |
-| OBJ-5b | RED | 1 | http |
+| OBJ-5b | GREEN | 1 | http |
 | OBJ-6 | GREEN | 1 | http |
 | OBJ-7 | GREEN | 1 | http |
 | OBJ-8 | GREEN | 1 | http |
@@ -55,14 +55,14 @@ IDs green: 104/217. Scenarios passing: 156/304.
 | OBJ-11b | GREEN | 1 | http |
 | OBJ-12 | GREEN | 1 | http |
 | ROOM-1 | NOT RUN | 2 | http, ui |
-| ROOM-1b | RED | 2 | http, ui |
+| ROOM-1b | NOT RUN | 2 | http, ui |
 | ROOM-2 | NOT RUN | 2 | ui |
 | ROOM-3 | NOT RUN | 3 | ui |
 | ROOM-3b | NOT RUN | 1 | ui |
 | ROOM-3c | NOT RUN | 1 | ui |
 | ROOM-3d | NOT RUN | 1 | ui |
 | ROOM-3e | NOT RUN | 1 | ui |
-| ROOM-4 | RED | 4 | http, ui |
+| ROOM-4 | NOT RUN | 4 | http, ui |
 | ROOM-5 | NOT RUN | 3 | http, ui |
 | ROOM-6 | RED | 1 | http |
 | ROOM-6b | RED | 2 | http, ui |
@@ -72,13 +72,13 @@ IDs green: 104/217. Scenarios passing: 156/304.
 | ROOM-10b | RED | 3 | http, ui |
 | ROOM-10c | RED | 4 | http, ui |
 | ROOM-10d | RED | 2 | http, ui |
-| ROOM-11b | RED | 3 | http, ui |
+| ROOM-11b | NOT RUN | 3 | http, ui |
 | ROOM-11c | NOT RUN | 1 | ui |
 | ROOM-12 | NOT RUN | 1 | ui |
 | ROOM-12b | NOT RUN | 1 | ui |
-| ROOM-13 | RED | 3 | http |
+| ROOM-13 | GREEN | 3 | http |
 | ROOM-14 | GREEN | 1 | http |
-| CORR-1 | RED | 1 | http |
+| CORR-1 | GREEN | 1 | http |
 | CORR-2 | NOT RUN | 2 | ui |
 | CORR-3 | GREEN | 2 | http |
 | CORR-3b | NOT RUN | 3 | http, ui |
@@ -103,20 +103,20 @@ IDs green: 104/217. Scenarios passing: 156/304.
 | OPS-8b | GREEN | 1 | http |
 | OPS-9 | GREEN | 2 | http |
 | OPS-9b | GREEN | 2 | http |
-| OPS-10 | RED | 2 | http |
+| OPS-10 | GREEN | 2 | http |
 | OPS-10a | GREEN | 2 | http |
-| OPS-10b | RED | 1 | http |
+| OPS-10b | GREEN | 1 | http |
 | OPS-10c | GREEN | 1 | http |
 | OPS-10d | GREEN | 1 | http |
-| OPS-10e | RED | 2 | http |
+| OPS-10e | GREEN | 2 | http |
 | OPS-10f | GREEN | 1 | http |
 | OPS-10g | GREEN | 1 | http |
 | OPS-10h | GREEN | 1 | http |
 | OPS-10i | GREEN | 1 | http |
-| OPS-10j | RED | 1 | http |
-| OPS-10k | RED | 1 | http |
-| OPS-10l | RED | 1 | http |
-| OPS-10m | RED | 1 | http |
+| OPS-10j | GREEN | 1 | http |
+| OPS-10k | GREEN | 1 | http |
+| OPS-10l | GREEN | 1 | http |
+| OPS-10m | GREEN | 1 | http |
 | OPS-10n | GREEN | 2 | http |
 | OPS-10o | GREEN | 2 | http |
 | OPS-10p | GREEN | 3 | http |
@@ -278,7 +278,7 @@ IDs green: 104/217. Scenarios passing: 156/304.
 | conf.feature | An invalid value stops startup | PASS |
 | conf.feature | The listen port comes from configuration | PASS |
 | conf.feature | An unsupported log level stops startup | PASS |
-| corr.feature | A corridor cannot have a parent | FAIL |
+| corr.feature | A corridor cannot have a parent | PASS |
 | corr.feature | The snapshot keeps the attachment reference | PASS |
 | corr.feature | A room move leaves the attachment reference untouched | PASS |
 | corr.feature | A room move sends no corridor op | PASS |
@@ -327,7 +327,7 @@ IDs green: 104/217. Scenarios passing: 156/304.
 | obj.feature | Send to back places the object at the bottom | NOT RUN |
 | obj.feature | Non-structural kinds may rotate | PASS |
 | obj.feature | Rotation pivots clockwise on the center | NOT RUN |
-| obj.feature | Structural kinds cannot rotate | FAIL |
+| obj.feature | Structural kinds cannot rotate | PASS |
 | obj.feature | Each kind can be added | PASS |
 | obj.feature | Rooms accept every shape | PASS |
 | obj.feature | A plain shape carries its props | PASS |
@@ -414,18 +414,18 @@ IDs green: 104/217. Scenarios passing: 156/304.
 | room.feature | A room dropped in a larger room stays world-parented | NOT RUN |
 | room.feature | Children draw directly above their room | NOT RUN |
 | room.feature | A note cannot be the parent of an object | PASS |
-| room.feature | A room cannot have a parent | FAIL |
-| room.feature | A reparent patch needs both coordinates | FAIL |
+| room.feature | A room cannot have a parent | PASS |
+| room.feature | A reparent patch needs both coordinates | PASS |
 | room.feature | A complete reparent patch applies | PASS |
 | room.feature | Moving a room is a single op | PASS |
 | room.feature | Deleting a room converts children to world coordinates | FAIL |
 | room.feature | The delete event carries child conversions | FAIL |
 | room.feature | The client applies delete effects | NOT RUN |
 | room.feature | Shrinking a room strands children without changing them | PASS |
-| room.feature | Two doors cannot share a number | FAIL |
-| room.feature | An ellipse allows one door per side | FAIL |
+| room.feature | Two doors cannot share a number | PASS |
+| room.feature | An ellipse allows one door per side | PASS |
 | room.feature | A rect allows several doors on one wall | PASS |
-| room.feature | Changing a room to an ellipse validates its doors | FAIL |
+| room.feature | Changing a room to an ellipse validates its doors | PASS |
 | room.feature | A door edit replaces the whole array | PASS |
 | room.feature | The first door is number 1 | NOT RUN |
 | room.feature | The next door takes the highest number plus one | NOT RUN |

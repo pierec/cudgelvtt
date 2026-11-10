@@ -53,6 +53,12 @@ Op_Rejection :: enum {
 	t_out_of_range,
 	invalid_grid_period,
 	invalid_corridor,
+	room_cannot_have_parent,
+	corridor_cannot_have_parent,
+	rotation_not_allowed,
+	parent_without_coordinates,
+	duplicate_door_number,
+	duplicate_ellipse_side,
 	unknown_image,
 	storage_failed,
 }
@@ -103,6 +109,10 @@ validate_placed_object :: proc(chambers: ^Chambers, chamber: ^Chamber, object: O
 		return rejection
 	}
 
+	if rejection := validate_structural_placement(object); rejection != .none {
+		return rejection
+	}
+
 	if object.parent != "" && !is_live_room(chamber, object.parent) {
 		return .parent_not_room
 	}
@@ -126,10 +136,44 @@ validate_placed_object :: proc(chambers: ^Chambers, chamber: ^Chamber, object: O
 }
 
 @(private = "file")
+validate_structural_placement :: proc(object: Object) -> Op_Rejection {
+	if object.parent != "" {
+		#partial switch object.kind {
+		case .room:
+			return .room_cannot_have_parent
+
+		case .corridor:
+			return .corridor_cannot_have_parent
+		}
+	}
+
+	if (object.kind == .room || object.kind == .corridor) && object.rot != 0 {
+		return .rotation_not_allowed
+	}
+
+	return .none
+}
+
+@(private = "file")
 validate_doors :: proc(room: Room_Props) -> Op_Rejection {
+	sides_taken: bit_set[Compass]
+	numbers_taken := make(map[int]struct{}, context.temp_allocator)
+
 	for door in room.doors {
 		if !in_unit_range(door.t) {
 			return .t_out_of_range
+		}
+
+		if door.n in numbers_taken {
+			return .duplicate_door_number
+		}
+		numbers_taken[door.n] = {}
+
+		if room.shape == .ellipse {
+			if door.side in sides_taken {
+				return .duplicate_ellipse_side
+			}
+			sides_taken += {door.side}
 		}
 	}
 
@@ -247,6 +291,10 @@ update_object :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op
 
 	if patch.named_immutable != {} {
 		return nil, .immutable_field
+	}
+
+	if _, reparented := patch.parent.?; reparented && (patch.x == nil || patch.y == nil) {
+		return nil, .parent_without_coordinates
 	}
 
 	candidate := patched_object(current, patch)

@@ -66,7 +66,7 @@ on_op_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.O
 		http.headers_set_close(&response.headers)
 		http.respond(response, http.Status.Internal_Server_Error)
 
-	case .invalid_name, .immutable_field, .invalid_size, .parent_not_room, .unknown_attachment_room, .t_out_of_range, .invalid_grid_period, .invalid_corridor, .unknown_image:
+	case .invalid_name, .immutable_field, .invalid_size, .parent_not_room, .unknown_attachment_room, .t_out_of_range, .invalid_grid_period, .invalid_corridor, .room_cannot_have_parent, .corridor_cannot_have_parent, .rotation_not_allowed, .parent_without_coordinates, .duplicate_door_number, .duplicate_ellipse_side, .unknown_image:
 		code, _ := reflect.enum_name_from_value(rejection)
 		respond_error(response, code, .Unprocessable_Content)
 	}

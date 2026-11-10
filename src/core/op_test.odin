@@ -246,7 +246,7 @@ a_parent_must_name_a_live_room :: proc(t: ^testing.T) {
 	testing.expect_value(t, rejection, Op_Rejection.parent_not_room)
 
 	submit_op(&chambers, chamber, client, add_op("op-3", test_note("a")))
-	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "a", patch = Object_Patch{parent = "nowhere"}})
+	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "a", patch = Object_Patch{parent = "nowhere", x = 0.0, y = 0.0}})
 	testing.expect_value(t, rejection, Op_Rejection.parent_not_room)
 	testing.expect_value(t, chamber.objects["a"].parent, "")
 }
@@ -357,4 +357,63 @@ an_image_needs_a_stored_upload_and_storage_to_answer :: proc(t: ^testing.T) {
 	double.image_outcome = .found
 	_, accepted := submit_op(&chambers, chamber, client, add_op("op-2", image))
 	testing.expect_value(t, accepted, Op_Rejection.none)
+}
+
+@(test)
+structural_kinds_take_neither_parent_nor_rotation :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Room_Props{shape = .rect}}
+	_, accepted := submit_op(&chambers, chamber, client, add_op("op-1", hall))
+	testing.expect_value(t, accepted, Op_Rejection.none)
+
+	hut := Object{id = "hut", kind = .room, parent = "hall", w = 4, h = 4, props = Room_Props{shape = .rect}}
+	_, rejection := submit_op(&chambers, chamber, client, add_op("op-2", hut))
+	testing.expect_value(t, rejection, Op_Rejection.room_cannot_have_parent)
+
+	tunnel := Object{id = "tunnel", kind = .corridor, parent = "hall", props = Corridor_Props{points = {Free_Point{0, 0}, Free_Point{1, 1}}, width = 2}}
+	_, rejection = submit_op(&chambers, chamber, client, add_op("op-3", tunnel))
+	testing.expect_value(t, rejection, Op_Rejection.corridor_cannot_have_parent)
+
+	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "hall", patch = Object_Patch{rot = 45.0}})
+	testing.expect_value(t, rejection, Op_Rejection.rotation_not_allowed)
+}
+
+@(test)
+a_reparent_patch_needs_both_coordinates :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	_, accepted := submit_op(&chambers, chamber, client, add_op("op-1", test_note("n")))
+	testing.expect_value(t, accepted, Op_Rejection.none)
+
+	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "n", patch = Object_Patch{parent = "", x = 1.0}})
+	testing.expect_value(t, rejection, Op_Rejection.parent_without_coordinates)
+
+	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-3", type = .update, id = "n", patch = Object_Patch{parent = "", x = 1.0, y = 2.0}})
+	testing.expect_value(t, rejection, Op_Rejection.none)
+}
+
+@(test)
+doors_need_unique_numbers_and_ellipses_one_per_side :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	same_number := []Door{{.N, 0.2, 1}, {.E, 0.5, 1}}
+	_, rejection := submit_op(&chambers, chamber, client, add_op("op-1", Object{id = "a", kind = .room, w = 4, h = 4, props = Room_Props{shape = .rect, doors = same_number}}))
+	testing.expect_value(t, rejection, Op_Rejection.duplicate_door_number)
+
+	same_side := []Door{{.N, 0.2, 1}, {.N, 0.8, 2}}
+	_, rejection = submit_op(&chambers, chamber, client, add_op("op-2", Object{id = "b", kind = .room, w = 4, h = 4, props = Room_Props{shape = .ellipse, doors = same_side}}))
+	testing.expect_value(t, rejection, Op_Rejection.duplicate_ellipse_side)
+
+	_, accepted := submit_op(&chambers, chamber, client, add_op("op-3", Object{id = "c", kind = .room, w = 4, h = 4, props = Room_Props{shape = .rect, doors = same_side}}))
+	testing.expect_value(t, accepted, Op_Rejection.none)
+
+	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "c", patch = Object_Patch{props = Room_Props{shape = .ellipse, doors = same_side}}})
+	testing.expect_value(t, rejection, Op_Rejection.duplicate_ellipse_side)
 }
