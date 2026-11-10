@@ -1,2 +1,2 @@
 #!/bin/sh
-exec .venv/bin/python tools/gate.py --fast
+exec uv run tools/gate.py --fast

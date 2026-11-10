@@ -15,7 +15,7 @@ Work on a branch, never on `main`; if you are on `main`, create `milestone/<Mn>`
 
 ## Loop
 
-1. **Find the remaining work.** `.venv/bin/python tools/spec_coverage.py --todo` lists the IDs that are not green, and the `## Scenarios` table in `acceptance.md` shows each scenario's status. Keep the IDs whose scenarios fall in this milestone's selector and have no open entry in `spec/vtt-defects.md`. Follow the plan's order: for M1, `conf`, then `cham`, then `api`.
+1. **Find the remaining work.** `uv run tools/spec_coverage.py --todo` lists the IDs that are not green, and the `## Scenarios` table in `acceptance.md` shows each scenario's status. Keep the IDs whose scenarios fall in this milestone's selector and have no open entry in `spec/vtt-defects.md`. Follow the plan's order: for M1, `conf`, then `cham`, then `api`.
 
 2. **Pick a slice.** Take the IDs of one `Rule` from one feature file, or a small related group; split `room` by `Rule`. A slice should be reviewable in one sitting. Rules have no tags of their own, so select by ID tags combined with the layer, such as `(CONF-2 or CONF-2b) and http`.
 

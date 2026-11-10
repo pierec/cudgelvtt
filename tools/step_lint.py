@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run
 """Check the step layer against the feature files.
 
 Every scenario step (Outline placeholders, Backgrounds and Rules expanded by

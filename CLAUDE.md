@@ -20,7 +20,7 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 | `make test` | Odin unit tests |
 | `make test-bdd` | Acceptance suite; narrow with `ARGS='-m "ops and http"'` |
 | `make spec-coverage` | Check traceability and regenerate `acceptance.md` from the last run; after a narrow run, use `make gate` before committing it |
-| `.venv/bin/python tools/spec_coverage.py --todo` | List spec IDs that are not green |
+| `uv run tools/spec_coverage.py --todo` | List spec IDs that are not green |
 | `make check` / `make check-arch` | Type-check / verify package dependencies |
 | `make gate MILESTONE=M2` | Decide whether the tree may be committed; `FINAL=1` also requires the milestone fully green |
 | `make hooks` | Install the pre-commit guard (once per clone) |

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run
 """Check spec-to-scenario traceability and generate acceptance.md."""
 
 import argparse

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run
 """Fetch the pinned third-party sources into deps/ and check the Odin compiler."""
 
 import hashlib

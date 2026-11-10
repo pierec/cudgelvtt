@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run
 """M2 physical gate: kill -9 a server mid-session, restart it, and check what survived.
 
 Each run posts notes as fast as one member can while another stream is subscribed,

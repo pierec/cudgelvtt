@@ -27,16 +27,16 @@ test: $(DEPS) $(SQLITE_LIB)
 	@for package in $(PACKAGES); do odin test $$package $(COLLECTIONS) -out:out/test-$$(basename $$package) || exit 1; done
 
 test-bdd:
-	.venv/bin/pytest $(ARGS)
+	uv run pytest $(ARGS)
 
 test-transport: build
-	.venv/bin/pytest tests/transport $(ARGS)
+	uv run pytest tests/transport $(ARGS)
 
 step-lint:
-	.venv/bin/python tools/step_lint.py $(ARGS)
+	uv run tools/step_lint.py $(ARGS)
 
 spec-coverage:
-	.venv/bin/python tools/spec_coverage.py
+	uv run tools/spec_coverage.py
 
 check: $(DEPS)
 	odin check $(SRC) $(COLLECTIONS)
@@ -47,7 +47,7 @@ check-arch:
 	! grep -nE 'import .*"\.\./store"' $(SRC)/web/*.odin
 
 gate:
-	.venv/bin/python tools/gate.py --milestone $(MILESTONE) $(if $(FINAL),--final)
+	uv run tools/gate.py --milestone $(MILESTONE) $(if $(FINAL),--final)
 
 hooks:
 	git config core.hooksPath .githooks
@@ -59,13 +59,13 @@ clean:
 	rm -rf out
 
 deps:
-	.venv/bin/python tools/fetch_deps.py
+	uv run tools/fetch_deps.py
 
 deps/sqlite/sqlite3.c:
-	.venv/bin/python tools/fetch_deps.py
+	uv run tools/fetch_deps.py
 
 $(DEPS): tools/fetch_deps.py $(ODIN_HTTP_PATCHES)
-	.venv/bin/python tools/fetch_deps.py
+	uv run tools/fetch_deps.py
 
 $(SQLITE_LIB): deps/sqlite/sqlite3.c
 	mkdir -p out

@@ -28,10 +28,11 @@ Development is driven by the acceptance suite. The scenarios in `tests/features/
 The test suite also needs Python 3.11 or later, [uv](https://docs.astral.sh/uv/), and Chromium at `/usr/bin/chromium` (set `VTT_CHROMIUM` to use another path).
 
 ```
-uv venv
-uv pip install -r pyproject.toml
+uv sync
 make hooks
 ```
+
+Run every Python script and pytest through `uv run` (for example `uv run tools/crash_gate.py`), so it uses the project's locked environment. The Makefile and the pre-commit hook already do.
 
 `make hooks` installs the pre-commit guard, and needs running once per clone.
 
@@ -57,7 +58,7 @@ make hooks
 | `make test-bdd ARGS='-m "ops and http"'` | Run a narrow set of scenarios |
 | `make check` / `make check-arch` | Type-check / verify package dependencies |
 | `make step-lint` | Find undefined, ambiguous, or non-asserting steps |
-| `.venv/bin/python tools/spec_coverage.py --todo` | List spec IDs that are not green |
+| `uv run tools/spec_coverage.py --todo` | List spec IDs that are not green |
 | `make gate MILESTONE=M2` | Decide whether the tree may be committed |
 | `make gate MILESTONE=M2 FINAL=1` | Decide whether the milestone is done |
 
