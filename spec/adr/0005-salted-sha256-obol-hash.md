@@ -1,6 +1,6 @@
 # 0005. Store the obol as one salted SHA-256 hash
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-09
 
 ## Context
