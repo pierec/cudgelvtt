@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.9, frozen for the v1 acceptance suite.
+Status: v0.10, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -84,7 +84,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 
 - [ARCH-1] Adapters depend on the core; the core imports neither adapter. Nothing in the core references HTTP, SSE, JSON, cookies, files, pages, or SQL.
 - [ARCH-2] The core exposes the behavioral surface of this document as plain operations and event streams over domain types.
-- [ARCH-3] The core operation set is: `create_chamber(name?) → {id, obol}`; `authenticate(id, obol) → ok?`; `submit_op(client, op) → {seq?} | rejection`; `subscribe(client) → snapshot + ordered event stream`; `unsubscribe(client)`; `store_image(bytes) → {file, dims}`; `load_image(file) → bytes`; plus chamber load/unload and eviction.
+- [ARCH-3] The core operation set is: `create_chamber(name?) → {id, obol}`; `authenticate(id, obol) → ok?`; `submit_op(client, op) → {seq?} | rejection`; `subscribe(client) → snapshot + ordered event stream`; `unsubscribe(client)`; `store_image(bytes) → {file, dims}`; `load_image(file) → {format, size, reader}`, read in chunks so an image is never held whole in memory; plus chamber load/unload and eviction.
 - [ARCH-4] Events originate in the core; adapters render them onto a wire.
 - [ARCH-5] The web adapter contains no domain rules: routing, session cookies, JSON mapping, SSE framing and keepalives, server-rendered pages, and dropping slow consumers only.
 - [ARCH-6] Persistence is a port: a small struct of procedures owned by the core, implemented by the storage adapter, and wired in `main`. One production implementation exists; a test double MAY exist.
@@ -486,6 +486,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.10: images stream through the core in chunks instead of loading whole, so a fetch costs one chunk of memory (ADR 0010). Reworded [ARCH-3].
 - v0.9: a graceful stop that cannot write acknowledged ops exits non-zero and logs the loss, so a supervisor sees it (ADR 0009). Reworded [PER-7]; added [PER-7b].
 - v0.8: chamber state is in-memory first with write-behind storage, so an op is acknowledged before it is written. A process crash may lose ops not yet written, leaving a consistent seq prefix; abandoned chambers and graceful stops always flush (ADR 0004). Reworded [PER-2b] and [PER-2c]; added [PER-2d], [PER-2e], and `flush_interval_seconds`.
 - v0.7: spec freeze for the BDD suite. Scenarios are authoritative for behavior. Obol stays hashed and is shown once at creation, so the share panel loses it. Drags emit one op on release. Added client-side undo/redo (§UNDO). Room deletes carry server-computed `effects`, so clients no longer duplicate the conversion, and op-log replay was removed. Sessions carry `client_id` and name, last 30 days, and renew on visit. Wall addressing became a literal table, and outlines, anchor, and `t` direction are defined. Validation list and error codes completed. Added `quotas.chambers`, content-hashed images, and seconds-based config knobs. Persistence became a core-owned port. Non-behavioral statements moved to non-goals; test layers reduced to `@http` and `@ui`.
