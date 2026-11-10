@@ -7,7 +7,7 @@ DEPS     := deps/odin-http.stamp
 ODIN_HTTP_PATCHES := patches/odin-http $(wildcard patches/odin-http/*.patch)
 SQLITE_LIB := out/libsqlite3.a
 
-.PHONY: all build release run test test-bdd test-transport step-lint spec-coverage check check-arch gate hooks vet clean deps spike
+.PHONY: all build release run test test-bdd test-transport step-lint spec-coverage check check-arch gate hooks vet clean deps spike spike-threaded
 
 all: build
 
@@ -74,3 +74,6 @@ $(SQLITE_LIB): deps/sqlite/sqlite3.c
 
 spike: deps $(SQLITE_LIB)
 	odin build spike/m0 -collection:deps=deps -out:out/spike-m0 -o:speed -extra-linker-flags:-static
+
+spike-threaded: deps $(SQLITE_LIB)
+	odin build spike/threaded -collection:deps=deps -out:out/spike-threaded -o:speed -extra-linker-flags:-static
