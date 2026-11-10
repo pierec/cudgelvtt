@@ -4,6 +4,7 @@ import "core:c"
 import "core:fmt"
 import "core:os"
 import "core:path/filepath"
+import "core:slice"
 import "core:strings"
 import "core:testing"
 import "core:time"
@@ -431,6 +432,144 @@ a_database_of_another_model_version_fails_to_load :: proc(t: ^testing.T) {
 	_, outcome := port.load_chamber(port.user_data, "AAAAAAAA", context.temp_allocator)
 
 	testing.expect_value(t, outcome, core.Chamber_Load.failed)
+}
+
+loaded_chamber :: proc(store: ^Store, id: string) -> (core.Stored_Chamber, core.Chamber_Load) {
+	port := storage_port(store)
+
+	return port.load_chamber(port.user_data, id, context.temp_allocator)
+}
+
+chamber_directory_listing :: proc(store: ^Store, id: string) -> string {
+	entries, _ := os.read_all_directory_by_path(fmt.tprintf("%s/%s", store.chambers_path, id), context.temp_allocator)
+	names := make([dynamic]string, context.temp_allocator)
+
+	for entry in entries {
+		append(&names, entry.name)
+	}
+
+	slice.sort(names[:])
+
+	return strings.join(names[:], ",", context.temp_allocator)
+}
+
+@(test)
+a_load_sees_commits_still_in_the_wal :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "load-wal")
+	defer os.remove_all(root)
+
+	db_path := created_chamber_db(t, &store, "AAAAAAAA")
+
+	writer: rawptr
+	testing.expect_value(t, sqlite3_open(db_path, &writer), c.int(SQLITE_OK))
+	defer sqlite3_close(writer)
+	testing.expect_value(t, sqlite3_exec(writer, "SELECT COUNT(*) FROM ops", nil, nil, nil), c.int(SQLITE_OK))
+
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1), []i64{0}), Chamber_Commit_Outcome.settled)
+	testing.expect(t, os.exists(fmt.tprintf("%s-wal", db_path)))
+
+	chamber, outcome := loaded_chamber(&store, "AAAAAAAA")
+
+	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
+	testing.expect_value(t, chamber.seq, 1)
+	testing.expect_value(t, chamber.meta.name, "Name")
+}
+
+@(test)
+a_load_sees_commits_after_a_checkpoint :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "load-checkpoint")
+	defer os.remove_all(root)
+
+	db_path := created_chamber_db(t, &store, "AAAAAAAA")
+
+	writer: rawptr
+	testing.expect_value(t, sqlite3_open(db_path, &writer), c.int(SQLITE_OK))
+	defer sqlite3_close(writer)
+	testing.expect_value(t, sqlite3_exec(writer, "SELECT COUNT(*) FROM ops", nil, nil, nil), c.int(SQLITE_OK))
+
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1), []i64{0}), Chamber_Commit_Outcome.settled)
+	testing.expect_value(t, sqlite3_exec(writer, "PRAGMA wal_checkpoint(TRUNCATE)", nil, nil, nil), c.int(SQLITE_OK))
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(2), []i64{0}), Chamber_Commit_Outcome.settled)
+
+	chamber, outcome := loaded_chamber(&store, "AAAAAAAA")
+
+	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
+	testing.expect_value(t, chamber.seq, 2)
+}
+
+@(test)
+a_load_leaves_a_closed_database_untouched :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "load-untouched")
+	defer os.remove_all(root)
+
+	created_chamber_db(t, &store, "AAAAAAAA")
+	commit_chamber_ops(&store, "AAAAAAAA", applied_at(1), []i64{0})
+
+	db_file := fmt.tprintf("%s/AAAAAAAA/%s", store.chambers_path, CHAMBER_DB_FILE)
+	before_bytes, before_bytes_err := os.read_entire_file(db_file, context.temp_allocator)
+	before_info, before_info_err := os.stat(db_file, context.temp_allocator)
+
+	chamber, outcome := loaded_chamber(&store, "AAAAAAAA")
+	loaded_chamber(&store, "AAAAAAAA")
+
+	after_bytes, after_bytes_err := os.read_entire_file(db_file, context.temp_allocator)
+	after_info, after_info_err := os.stat(db_file, context.temp_allocator)
+
+	testing.expect(t, before_bytes_err == nil && before_info_err == nil && after_bytes_err == nil && after_info_err == nil)
+	testing.expect(t, len(before_bytes) > 0)
+
+	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
+	testing.expect_value(t, chamber.seq, 1)
+	testing.expect(t, slice.equal(before_bytes, after_bytes))
+	testing.expect(t, before_info.modification_time == after_info.modification_time)
+}
+
+@(test)
+a_load_after_a_crash_leaves_the_wal_unchecked :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "load-crash")
+	defer os.remove_all(root)
+
+	db_path := created_chamber_db(t, &store, "AAAAAAAA")
+
+	writer: rawptr
+	testing.expect_value(t, sqlite3_open(db_path, &writer), c.int(SQLITE_OK))
+	defer sqlite3_close(writer)
+	testing.expect_value(t, sqlite3_exec(writer, "SELECT COUNT(*) FROM ops", nil, nil, nil), c.int(SQLITE_OK))
+
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1), []i64{0}), Chamber_Commit_Outcome.settled)
+
+	crashed_directory := fmt.tprintf("%s/BBBBBBBB", store.chambers_path)
+	testing.expect(t, os.make_directory_all(crashed_directory) == nil)
+
+	crashed_db := fmt.tprintf("%s/%s", crashed_directory, CHAMBER_DB_FILE)
+	testing.expect(t, os.copy_file(crashed_db, string(db_path)) == nil)
+	testing.expect(t, os.copy_file(fmt.tprintf("%s-wal", crashed_db), fmt.tprintf("%s-wal", db_path)) == nil)
+
+	before_bytes, before_err := os.read_entire_file(crashed_db, context.temp_allocator)
+	testing.expect(t, before_err == nil)
+
+	chamber, outcome := loaded_chamber(&store, "BBBBBBBB")
+
+	after_bytes, after_err := os.read_entire_file(crashed_db, context.temp_allocator)
+	testing.expect(t, after_err == nil)
+
+	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
+	testing.expect_value(t, chamber.seq, 1)
+	testing.expect(t, slice.equal(before_bytes, after_bytes))
+	testing.expect(t, os.exists(fmt.tprintf("%s-wal", crashed_db)))
+}
+
+@(test)
+a_missing_database_creates_nothing_on_load :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "load-nothing")
+	defer os.remove_all(root)
+
+	testing.expect(t, os.make_directory_all(fmt.tprintf("%s/ABCDEFGH", store.chambers_path)) == nil)
+
+	_, outcome := loaded_chamber(&store, "ABCDEFGH")
+
+	testing.expect_value(t, outcome, core.Chamber_Load.failed)
+	testing.expect_value(t, chamber_directory_listing(&store, "ABCDEFGH"), "")
 }
 
 @(test)

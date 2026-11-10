@@ -24,6 +24,7 @@ SQLITE_PROTOCOL :: 15
 SQLITE_SCHEMA :: 17
 SQLITE_ROW :: 100
 SQLITE_DONE :: 101
+SQLITE_OPEN_READONLY :: 0x00000001
 SQLITE_OPEN_READWRITE :: 0x00000002
 SQLITE_PRIMARY_RESULT_MASK :: 0xff
 
@@ -111,7 +112,7 @@ read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: 
 	db: rawptr
 	defer sqlite3_close(db)
 
-	if sqlite3_open_v2(strings.clone_to_cstring(path, context.temp_allocator), &db, SQLITE_OPEN_READWRITE, nil) != SQLITE_OK {
+	if sqlite3_open_v2(strings.clone_to_cstring(path, context.temp_allocator), &db, SQLITE_OPEN_READONLY, nil) != SQLITE_OK {
 		return false
 	}
 
