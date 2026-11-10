@@ -218,7 +218,7 @@ def full_gate(milestone: str, final: bool) -> None:
     require_hooks_installed()
     require_contract_intact(changed_protected_paths())
 
-    for target in ("check", "check-arch", "test", "step-lint", "build"):
+    for target in ("check", "check-arch", "test", "step-lint", "build", "test-transport"):
         require_make(target)
 
     selector = CUMULATIVE_SELECTORS[milestone]

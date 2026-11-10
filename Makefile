@@ -7,7 +7,7 @@ DEPS     := deps/odin-http.stamp
 ODIN_HTTP_PATCHES := patches/odin-http $(wildcard patches/odin-http/*.patch)
 SQLITE_LIB := out/libsqlite3.a
 
-.PHONY: all build release run test test-bdd step-lint spec-coverage check check-arch gate hooks vet clean deps spike
+.PHONY: all build release run test test-bdd test-transport step-lint spec-coverage check check-arch gate hooks vet clean deps spike
 
 all: build
 
@@ -28,6 +28,9 @@ test: $(DEPS) $(SQLITE_LIB)
 
 test-bdd:
 	.venv/bin/pytest $(ARGS)
+
+test-transport: build
+	.venv/bin/pytest tests/transport $(ARGS)
 
 step-lint:
 	.venv/bin/python tools/step_lint.py $(ARGS)
