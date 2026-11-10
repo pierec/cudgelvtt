@@ -1,6 +1,6 @@
 # 0007. Load a chamber by canonical id through the storage port
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-09
 
 ## Context
