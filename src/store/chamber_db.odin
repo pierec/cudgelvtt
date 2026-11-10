@@ -115,13 +115,15 @@ write_chamber_db :: proc(path: string, chamber: core.Stored_Chamber) -> bool {
 	return true
 }
 
-read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: runtime.Allocator) -> (ok: bool) {
+read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: runtime.Allocator, busy_timeout_ms: c.int = 0) -> (ok: bool) {
 	db: rawptr
 	defer sqlite3_close(db)
 
 	if sqlite3_open_v2(strings.clone_to_cstring(path, context.temp_allocator), &db, SQLITE_OPEN_READONLY, nil) != SQLITE_OK {
 		return false
 	}
+
+	sqlite3_busy_timeout(db, busy_timeout_ms)
 
 	statement: rawptr
 	defer sqlite3_finalize(statement)
@@ -170,13 +172,15 @@ read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: 
 // Reads back from the newest op and stops at the first one older than `since`, so the read costs
 // only the recent ops; `ts` follows the server's clock, which normally only moves forward. `ts`
 // has one-second resolution, so an op reports the end of its second and never expires early.
-read_applied_ops :: proc(path: string, since: time.Time, allocator: runtime.Allocator) -> (applied: []core.Applied_Op_Id, ok: bool) {
+read_applied_ops :: proc(path: string, since: time.Time, allocator: runtime.Allocator, busy_timeout_ms: c.int = 0) -> (applied: []core.Applied_Op_Id, ok: bool) {
 	db: rawptr
 	defer sqlite3_close(db)
 
 	if sqlite3_open_v2(strings.clone_to_cstring(path, context.temp_allocator), &db, SQLITE_OPEN_READONLY, nil) != SQLITE_OK {
 		return nil, false
 	}
+
+	sqlite3_busy_timeout(db, busy_timeout_ms)
 
 	statement: rawptr
 	defer sqlite3_finalize(statement)
@@ -215,13 +219,15 @@ read_applied_ops :: proc(path: string, since: time.Time, allocator: runtime.Allo
 	return read[:], true
 }
 
-read_objects :: proc(path: string, allocator: runtime.Allocator) -> (objects: []core.Object, ok: bool) {
+read_objects :: proc(path: string, allocator: runtime.Allocator, busy_timeout_ms: c.int = 0) -> (objects: []core.Object, ok: bool) {
 	db: rawptr
 	defer sqlite3_close(db)
 
 	if sqlite3_open_v2(strings.clone_to_cstring(path, context.temp_allocator), &db, SQLITE_OPEN_READONLY, nil) != SQLITE_OK {
 		return nil, false
 	}
+
+	sqlite3_busy_timeout(db, busy_timeout_ms)
 
 	statement: rawptr
 	defer sqlite3_finalize(statement)

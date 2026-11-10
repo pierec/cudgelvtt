@@ -4,6 +4,7 @@
 package store
 
 import "base:runtime"
+import "core:c"
 import "core:os"
 import "core:path/filepath"
 import "core:strings"
@@ -19,9 +20,12 @@ SERVER_SECRET_STAGING_FILE :: ".server.secret.staging"
 SERVER_SECRET_LENGTH :: 32
 OWNER_ONLY :: os.Permissions{.Read_User, .Write_User}
 
+// `read_busy_timeout_ms` is how long a load waits for a database the writer has locked. It must
+// stay zero while loads run on an event loop.
 Store :: struct {
-	chambers_path: string,
-	writer:        Writer,
+	chambers_path:        string,
+	writer:               Writer,
+	read_busy_timeout_ms: c.int,
 }
 
 store_init :: proc(store: ^Store, data_dir: string, allocator := context.allocator) {
@@ -129,7 +133,7 @@ load_chamber :: proc(user_data: rawptr, id: string, allocator: runtime.Allocator
 		return {}, .failed
 	}
 
-	if !read_chamber_db(db_path, &chamber, allocator) {
+	if !read_chamber_db(db_path, &chamber, allocator, store.read_busy_timeout_ms) {
 		return {}, .failed
 	}
 
@@ -151,7 +155,7 @@ load_applied_ops :: proc(user_data: rawptr, chamber_id: string, since: time.Time
 		return nil, false
 	}
 
-	return read_applied_ops(db_path, since, allocator)
+	return read_applied_ops(db_path, since, allocator, store.read_busy_timeout_ms)
 }
 
 @(private = "file")
@@ -167,7 +171,7 @@ load_objects :: proc(user_data: rawptr, chamber_id: string, allocator: runtime.A
 		return nil, false
 	}
 
-	return read_objects(db_path, allocator)
+	return read_objects(db_path, allocator, store.read_busy_timeout_ms)
 }
 
 @(private = "file")
