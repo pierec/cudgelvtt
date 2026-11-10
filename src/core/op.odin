@@ -2,6 +2,7 @@ package core
 
 import "core:slice"
 import "core:strings"
+import "core:time"
 
 Op_Type :: enum {
 	add,
@@ -55,6 +56,7 @@ Op_Rejection :: enum {
 	invalid_payload,
 	invalid_name,
 	duplicate_id,
+	stale_op,
 	immutable_field,
 	invalid_size,
 	parent_not_room,
@@ -73,10 +75,19 @@ Op_Rejection :: enum {
 	storage_failed,
 }
 
-// A nil seq is a no-op ([OPS-5]): the op names an object that does not exist. A retried op
-// answers the seq it took when it applied ([OPS-8]).
-submit_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: Maybe(i64), rejection: Op_Rejection) {
-	if original, retried := applied_seq(&chamber.applied_ops, client.client_id, op.op_id); retried {
+// A nil seq is a no-op ([OPS-5]): the op names an object that does not exist. `age` is how long
+// the op has been pending on its client ([OPS-8c]); an op pending too long is stale even if it
+// already applied. A recent retry answers the seq it took when it applied ([OPS-8]).
+submit_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op, age: time.Duration = 0) -> (seq: Maybe(i64), rejection: Op_Rejection) {
+	if !valid_op_id(op.op_id) || age < 0 {
+		return nil, .invalid_payload
+	}
+
+	if age > MAX_OP_AGE {
+		return nil, .stale_op
+	}
+
+	if original, retried := recent_seq(&chamber.recent_ops, client.client_id, op.op_id, chambers.residency.clock()); retried {
 		return original, .none
 	}
 
@@ -472,7 +483,8 @@ record_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op
 	chamber.seq += 1
 	applied := Op_Applied{chamber.seq, client.client_id, op, effects}
 
-	remember_applied(&chamber.applied_ops, Applied_Op_Id{client.client_id, op.op_id, chamber.seq}, chambers.op_log_retain, chambers.allocator)
+	now := chambers.residency.clock()
+	remember_applied(&chamber.recent_ops, Applied_Op_Id{client.client_id, op.op_id, chamber.seq, now}, now, chambers.allocator)
 	chambers.storage.append_op(chambers.storage.user_data, chamber.id, applied, change)
 	broadcast_except(chamber, nil, applied)
 

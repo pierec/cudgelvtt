@@ -14,6 +14,7 @@ Storage_Double :: struct {
 	changes:  [dynamic]Projection_Change,
 	flushes:  int,
 	logged:   []Applied_Op_Id,
+	applied_since: time.Time,
 	projected: []Object,
 	image_outcome: Image_Read,
 	unwritten: bool,
@@ -49,10 +50,11 @@ double_load :: proc(user_data: rawptr, id: string, _: runtime.Allocator) -> (Sto
 	return {}, .unknown
 }
 
-double_load_applied_ops :: proc(user_data: rawptr, _: string, limit: int, _: runtime.Allocator) -> ([]Applied_Op_Id, bool) {
-	logged := (^Storage_Double)(user_data).logged
+double_load_applied_ops :: proc(user_data: rawptr, _: string, since: time.Time, _: runtime.Allocator) -> ([]Applied_Op_Id, bool) {
+	double := (^Storage_Double)(user_data)
+	double.applied_since = since
 
-	return logged[max(0, len(logged) - limit):], true
+	return double.logged, true
 }
 
 double_load_objects :: proc(user_data: rawptr, _: string, _: runtime.Allocator) -> ([]Object, bool) {
@@ -85,7 +87,6 @@ fixed_random :: proc(buffer: []byte) {
 	}
 }
 
-TEST_OP_LOG_RETAIN :: 100
 TEST_OBJECT_QUOTA :: 1000
 TEST_IDLE_UNLOAD :: 10 * time.Second
 
@@ -124,7 +125,7 @@ test_chambers :: proc(double: ^Storage_Double, limit: int) -> Chambers {
 	double.changes = make([dynamic]Projection_Change, context.temp_allocator)
 
 	chambers: Chambers
-	chambers_init(&chambers, Storage_Port{double, double_count, double_create, double_load, double_load_applied_ops, double_load_objects, double_append, double_flush, nil, double_open_image, nil, double_close_image, double_has_unwritten_ops}, Quotas{chambers = limit, subscribers_per_chamber = 2, objects_per_chamber = TEST_OBJECT_QUOTA}, TEST_OP_LOG_RETAIN, fixed_random, test_residency(), context.temp_allocator)
+	chambers_init(&chambers, Storage_Port{double, double_count, double_create, double_load, double_load_applied_ops, double_load_objects, double_append, double_flush, nil, double_open_image, nil, double_close_image, double_has_unwritten_ops}, Quotas{chambers = limit, subscribers_per_chamber = 2, objects_per_chamber = TEST_OBJECT_QUOTA}, fixed_random, test_residency(), context.temp_allocator)
 
 	return chambers
 }

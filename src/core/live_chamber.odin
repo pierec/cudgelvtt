@@ -61,7 +61,7 @@ Connected_Client :: struct {
 Chamber :: struct {
 	using stored: Stored_Chamber,
 	objects:      map[string]Object,
-	applied_ops:  Applied_Ops,
+	recent_ops:   Recent_Ops,
 	subscribers:  [dynamic]^Subscriber,
 	connected:    [dynamic]Connected_Client,
 	last_used:    time.Time,
@@ -82,7 +82,8 @@ ensure_chamber_loaded :: proc(chambers: ^Chambers, id: string) -> (chamber: ^Cha
 		return nil, false
 	}
 
-	applied := chambers.storage.load_applied_ops(chambers.storage.user_data, stored.id, chambers.op_log_retain, context.temp_allocator) or_return
+	now := chambers.residency.clock()
+	applied := chambers.storage.load_applied_ops(chambers.storage.user_data, stored.id, time.time_add(now, -RECENT_OP_LIFETIME), context.temp_allocator) or_return
 	objects := chambers.storage.load_objects(chambers.storage.user_data, stored.id, context.temp_allocator) or_return
 
 	chamber = new(Chamber, chambers.allocator)
@@ -92,9 +93,9 @@ ensure_chamber_loaded :: proc(chambers: ^Chambers, id: string) -> (chamber: ^Cha
 		place_object(chamber, clone_object(object, chambers.allocator))
 	}
 
-	applied_ops_init(&chamber.applied_ops, chambers.allocator)
+	recent_ops_init(&chamber.recent_ops, chambers.allocator)
 	for id in applied {
-		remember_applied(&chamber.applied_ops, id, chambers.op_log_retain, chambers.allocator)
+		remember_applied(&chamber.recent_ops, id, now, chambers.allocator)
 	}
 
 	chamber.subscribers = make([dynamic]^Subscriber, chambers.allocator)

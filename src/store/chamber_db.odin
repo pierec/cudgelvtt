@@ -3,7 +3,9 @@ package store
 import "base:runtime"
 import "core:c"
 import "core:fmt"
+import "core:slice"
 import "core:strings"
+import "core:time"
 
 import "../core"
 
@@ -35,7 +37,7 @@ INSERT_META :: "INSERT INTO meta (key, value) VALUES (?1, ?2)"
 SELECT_META :: "SELECT key, value FROM meta"
 SELECT_LATEST_SEQ :: "SELECT COALESCE(MAX(seq), 0) FROM ops"
 SELECT_OBJECTS :: "SELECT id, kind, parent, x, y, w, h, rot, z, props FROM objects"
-SELECT_APPLIED_OPS :: "SELECT client_id, op_id, seq FROM (SELECT client_id, op_id, seq FROM ops ORDER BY seq DESC LIMIT ?1) ORDER BY seq"
+SELECT_LATEST_OPS :: "SELECT client_id, op_id, seq, ts FROM ops ORDER BY seq DESC"
 INSERT_OP :: "INSERT INTO ops (seq, op_id, client_id, type, payload, ts) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"
 UPDATE_META :: "UPDATE meta SET value = ?2 WHERE key = ?1"
 UPSERT_OBJECT :: "INSERT OR REPLACE INTO objects (id, kind, parent, x, y, w, h, rot, z, props) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
@@ -165,7 +167,10 @@ read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: 
 	return read_latest_seq(db, &chamber.seq)
 }
 
-read_applied_ops :: proc(path: string, limit: int, allocator: runtime.Allocator) -> (applied: []core.Applied_Op_Id, ok: bool) {
+// Reads back from the newest op and stops at the first one older than `since`, so the read costs
+// only the recent ops; `ts` follows the server's clock, which normally only moves forward. `ts`
+// has one-second resolution, so an op reports the end of its second and never expires early.
+read_applied_ops :: proc(path: string, since: time.Time, allocator: runtime.Allocator) -> (applied: []core.Applied_Op_Id, ok: bool) {
 	db: rawptr
 	defer sqlite3_close(db)
 
@@ -176,27 +181,38 @@ read_applied_ops :: proc(path: string, limit: int, allocator: runtime.Allocator)
 	statement: rawptr
 	defer sqlite3_finalize(statement)
 
-	if sqlite3_prepare_v2(db, SELECT_APPLIED_OPS, -1, &statement, nil) != SQLITE_OK || sqlite3_bind_int64(statement, 1, i64(limit)) != SQLITE_OK {
+	if sqlite3_prepare_v2(db, SELECT_LATEST_OPS, -1, &statement, nil) != SQLITE_OK {
 		return nil, false
 	}
 
+	since_ts := time.to_unix_seconds(since)
 	read := make([dynamic]core.Applied_Op_Id, allocator)
 
 	for {
 		step := sqlite3_step(statement)
-		if step == SQLITE_DONE {
-			return read[:], true
-		}
-		if step != SQLITE_ROW {
+		if step != SQLITE_ROW && step != SQLITE_DONE {
 			return nil, false
 		}
 
+		if step == SQLITE_DONE {
+			break
+		}
+
+		ts := sqlite3_column_int64(statement, 3)
+		if ts < since_ts {
+			break
+		}
+
 		append(&read, core.Applied_Op_Id {
-			client_id = strings.clone(column_string(statement, 0), allocator),
-			op_id     = strings.clone(column_string(statement, 1), allocator),
-			seq       = sqlite3_column_int64(statement, 2),
+			client_id  = strings.clone(column_string(statement, 0), allocator),
+			op_id      = strings.clone(column_string(statement, 1), allocator),
+			seq        = sqlite3_column_int64(statement, 2),
+			applied_at = time.unix(ts + 1, 0),
 		})
 	}
+
+	slice.reverse(read[:])
+	return read[:], true
 }
 
 read_objects :: proc(path: string, allocator: runtime.Allocator) -> (objects: []core.Object, ok: bool) {

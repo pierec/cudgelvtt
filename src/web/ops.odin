@@ -3,6 +3,7 @@ package web
 import "core:encoding/json"
 import "core:math"
 import "core:reflect"
+import "core:time"
 
 import http "deps:odin-http"
 
@@ -45,13 +46,18 @@ on_op_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.O
 	}
 
 	op, failure := parse_op(fields)
+	age, age_ok := parse_op_age(fields)
+	if !age_ok {
+		failure = .invalid_payload
+	}
+
 	if failure != .none {
 		code, _ := reflect.enum_name_from_value(failure)
 		respond_error(response, code, .Bad_Request if failure == .invalid_payload else .Unprocessable_Content)
 		return
 	}
 
-	seq, rejection := core.submit_op(op_request.state.chambers, chamber, op_request.client, op)
+	seq, rejection := core.submit_op(op_request.state.chambers, chamber, op_request.client, op, age)
 
 	switch rejection {
 	case .none:
@@ -60,8 +66,9 @@ on_op_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.O
 	case .invalid_payload:
 		respond_error(response, "invalid_payload", .Bad_Request)
 
-	case .duplicate_id:
-		respond_error(response, "duplicate_id", .Conflict)
+	case .duplicate_id, .stale_op:
+		code, _ := reflect.enum_name_from_value(rejection)
+		respond_error(response, code, .Conflict)
 
 	case .storage_failed:
 		http.headers_set_close(&response.headers)
@@ -74,10 +81,11 @@ on_op_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.O
 }
 
 // Parsed strings and slices live in the request's temp allocator; the core copies what it keeps.
+// Every op type may carry `age_ms`, which parse_op_age reads.
 parse_op :: proc(fields: json.Object) -> (op: core.Op, failure: Op_Parse_Failure) {
 	op_id, has_op_id := fields["op_id"].(json.String)
 	type_name, has_type := fields["type"].(json.String)
-	if !has_op_id || op_id == "" || !has_type {
+	if !has_op_id || !core.valid_op_id(op_id) || !has_type {
 		return {}, .invalid_payload
 	}
 
@@ -91,7 +99,7 @@ parse_op :: proc(fields: json.Object) -> (op: core.Op, failure: Op_Parse_Failure
 	switch type {
 	case .add:
 		object_fields, has_object := fields["object"].(json.Object)
-		if !has_exactly(fields, "op_id", "type", "object") || !has_object {
+		if !has_op_fields(fields, "object") || !has_object {
 			return {}, .invalid_payload
 		}
 
@@ -102,7 +110,7 @@ parse_op :: proc(fields: json.Object) -> (op: core.Op, failure: Op_Parse_Failure
 	case .update:
 		id, has_id := fields["id"].(json.String)
 		patch_fields, has_patch := fields["patch"].(json.Object)
-		if !has_exactly(fields, "op_id", "type", "id", "patch") || !has_id || !has_patch {
+		if !has_op_fields(fields, "id", "patch") || !has_id || !has_patch {
 			return {}, .invalid_payload
 		}
 
@@ -112,7 +120,7 @@ parse_op :: proc(fields: json.Object) -> (op: core.Op, failure: Op_Parse_Failure
 
 	case .delete:
 		id, has_id := fields["id"].(json.String)
-		if !has_exactly(fields, "op_id", "type", "id") || !has_id {
+		if !has_op_fields(fields, "id") || !has_id {
 			return {}, .invalid_payload
 		}
 
@@ -120,11 +128,11 @@ parse_op :: proc(fields: json.Object) -> (op: core.Op, failure: Op_Parse_Failure
 		return op, .none
 
 	case .clear:
-		return op, .none if has_exactly(fields, "op_id", "type") else .invalid_payload
+		return op, .none if has_op_fields(fields) else .invalid_payload
 
 	case .meta:
 		patch_fields, has_patch := fields["patch"].(json.Object)
-		if !has_exactly(fields, "op_id", "type", "patch") || !has_patch || len(patch_fields) == 0 || !has_only(patch_fields, {"name", "grid_period"}) {
+		if !has_op_fields(fields, "patch") || !has_patch || len(patch_fields) == 0 || !has_only(patch_fields, {"name", "grid_period"}) {
 			return {}, .invalid_payload
 		}
 
@@ -139,6 +147,34 @@ parse_op :: proc(fields: json.Object) -> (op: core.Op, failure: Op_Parse_Failure
 	}
 
 	return {}, .invalid_payload
+}
+
+// `age_ms` is a non-negative integer of milliseconds, absent meaning 0 ([OPS-8c]). Any age past
+// core.MAX_OP_AGE is equally stale, so larger values are capped where they would overflow.
+parse_op_age :: proc(fields: json.Object) -> (age: time.Duration, ok: bool) {
+	if "age_ms" not_in fields {
+		return 0, true
+	}
+
+	milliseconds: f64
+	#partial switch typed in fields["age_ms"] {
+	case json.Integer:
+		milliseconds = f64(typed)
+
+	case json.Float:
+		milliseconds = typed
+
+	case:
+		return 0, false
+	}
+
+	if milliseconds < 0 || milliseconds != math.trunc(milliseconds) {
+		return 0, false
+	}
+
+	capped := min(milliseconds, f64(core.MAX_OP_AGE / time.Millisecond) + 1)
+
+	return time.Duration(capped) * time.Millisecond, true
 }
 
 // A missing `parent`, `rot`, or `z` takes its default ([OBJ-1c]); `assign_z` reports the missing `z`.
@@ -336,6 +372,22 @@ parse_corridor_points :: proc(value: json.Value, ok: ^bool) -> []core.Corridor_P
 @(private = "file")
 has_exactly :: proc(fields: json.Object, names: ..string) -> bool {
 	if len(fields) != len(names) {
+		return false
+	}
+
+	for name in names {
+		if name not_in fields {
+			return false
+		}
+	}
+
+	return true
+}
+
+@(private = "file")
+has_op_fields :: proc(fields: json.Object, names: ..string) -> bool {
+	optional := 1 if "age_ms" in fields else 0
+	if len(fields) != 2 + len(names) + optional || "op_id" not_in fields || "type" not_in fields {
 		return false
 	}
 

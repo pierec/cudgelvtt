@@ -848,7 +848,7 @@ a_stored_room_delete_payload_carries_its_effects :: proc(t: ^testing.T) {
 }
 
 @(test)
-the_latest_applied_ops_load_back_oldest_first :: proc(t: ^testing.T) {
+the_ops_applied_since_a_time_load_back_oldest_first :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "applied-ops")
 	defer os.remove_all(root)
 
@@ -858,17 +858,17 @@ the_latest_applied_ops_load_back_oldest_first :: proc(t: ^testing.T) {
 	for &pending, index in batch {
 		seq := i64(index + 1)
 		op := core.Op{op_id = fmt.tprintf("op-%d", seq), type = .clear}
-		pending = pending_op_record("AAAAAAAA", core.Op_Applied{seq, "client", op, nil}, {cleared = true}, 0, context.temp_allocator)
+		pending = pending_op_record("AAAAAAAA", core.Op_Applied{seq, "client", op, nil}, {cleared = true}, 1000 + seq, context.temp_allocator)
 	}
 	commit_chamber_ops(&store, "AAAAAAAA", batch)
 
 	port := storage_port(&store)
-	applied, ok := port.load_applied_ops(port.user_data, "AAAAAAAA", 2, context.temp_allocator)
+	applied, ok := port.load_applied_ops(port.user_data, "AAAAAAAA", time.unix(1002, 500_000_000), context.temp_allocator)
 
 	testing.expect(t, ok)
 	testing.expect_value(t, len(applied), 2)
-	testing.expect_value(t, applied[0], core.Applied_Op_Id{"client", "op-2", 2})
-	testing.expect_value(t, applied[1], core.Applied_Op_Id{"client", "op-3", 3})
+	testing.expect_value(t, applied[0], core.Applied_Op_Id{"client", "op-2", 2, time.unix(1003, 0)})
+	testing.expect_value(t, applied[1], core.Applied_Op_Id{"client", "op-3", 3, time.unix(1004, 0)})
 }
 
 @(test)

@@ -4,6 +4,7 @@ import "core:encoding/json"
 import "core:slice"
 import "core:strings"
 import "core:testing"
+import "core:time"
 
 import "../core"
 
@@ -103,4 +104,58 @@ marshalled_keys :: proc(op: core.Op, nested: Maybe(string)) -> string {
 	slice.sort(keys[:])
 
 	return strings.join(keys[:], " ", context.temp_allocator)
+}
+
+@(test)
+every_op_type_may_carry_an_age :: proc(t: ^testing.T) {
+	bodies := []string {
+		`{"op_id":"o","type":"update","id":"a","patch":{"x":9},"age_ms":5}`,
+		`{"op_id":"o","type":"delete","id":"a","age_ms":5}`,
+		`{"op_id":"o","type":"clear","age_ms":5}`,
+		`{"op_id":"o","type":"meta","patch":{"name":"Hall"},"age_ms":5}`,
+	}
+
+	for body in bodies {
+		fields, _ := parse_json_object(body)
+		_, failure := parse_op(fields)
+		age, ok := parse_op_age(fields)
+
+		testing.expect_value(t, failure, Op_Parse_Failure.none)
+		testing.expect(t, ok)
+		testing.expect_value(t, age, 5 * time.Millisecond)
+	}
+}
+
+@(test)
+an_age_is_a_non_negative_integer_of_milliseconds :: proc(t: ^testing.T) {
+	Case :: struct {
+		body: string,
+		age:  time.Duration,
+		ok:   bool,
+	}
+
+	cases := []Case {
+		{`{"op_id":"o","type":"clear"}`, 0, true},
+		{`{"op_id":"o","type":"clear","age_ms":0}`, 0, true},
+		{`{"op_id":"o","type":"clear","age_ms":60000}`, 60 * time.Second, true},
+		{`{"op_id":"o","type":"clear","age_ms":1e300}`, 60001 * time.Millisecond, true},
+		{`{"op_id":"o","type":"clear","age_ms":-1}`, 0, false},
+		{`{"op_id":"o","type":"clear","age_ms":1.5}`, 0, false},
+		{`{"op_id":"o","type":"clear","age_ms":"5"}`, 0, false},
+	}
+
+	for c in cases {
+		fields, _ := parse_json_object(c.body)
+		age, ok := parse_op_age(fields)
+
+		testing.expect_value(t, ok, c.ok)
+		testing.expect_value(t, age, c.age)
+	}
+}
+
+@(test)
+an_op_id_longer_than_64_bytes_is_malformed :: proc(t: ^testing.T) {
+	_, failure := parsed_op(t, strings.concatenate({`{"op_id":"`, strings.repeat("o", 65, context.temp_allocator), `","type":"clear"}`}, context.temp_allocator))
+
+	testing.expect_value(t, failure, Op_Parse_Failure.invalid_payload)
 }

@@ -7,6 +7,7 @@ import "base:runtime"
 import "core:os"
 import "core:path/filepath"
 import "core:strings"
+import "core:time"
 
 import "../core"
 
@@ -138,7 +139,7 @@ load_chamber :: proc(user_data: rawptr, id: string, allocator: runtime.Allocator
 }
 
 @(private = "file")
-load_applied_ops :: proc(user_data: rawptr, chamber_id: string, limit: int, allocator: runtime.Allocator) -> (applied: []core.Applied_Op_Id, ok: bool) {
+load_applied_ops :: proc(user_data: rawptr, chamber_id: string, since: time.Time, allocator: runtime.Allocator) -> (applied: []core.Applied_Op_Id, ok: bool) {
 	store := (^Store)(user_data)
 
 	if !safe_segment(chamber_id) {
@@ -150,7 +151,7 @@ load_applied_ops :: proc(user_data: rawptr, chamber_id: string, limit: int, allo
 		return nil, false
 	}
 
-	return read_applied_ops(db_path, limit, allocator)
+	return read_applied_ops(db_path, since, allocator)
 }
 
 @(private = "file")

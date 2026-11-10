@@ -33,7 +33,7 @@ main :: proc() {
 	}
 
 	chambers: core.Chambers
-	if !core.chambers_init(&chambers, store.storage_port(&chamber_store), config.quotas, config.op_log_retain, crypto.rand_bytes, residency) {
+	if !core.chambers_init(&chambers, store.storage_port(&chamber_store), config.quotas, crypto.rand_bytes, residency) {
 		exit_with("cudgelvtt: cannot read the data directory %q", config.data_dir)
 	}
 

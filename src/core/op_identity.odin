@@ -1,77 +1,158 @@
 package core
 
 import "base:runtime"
-import "core:container/queue"
 import "core:strings"
+import "core:time"
 
-// An applied op's identity ([OPS-8]): who sent it, the id they gave it, and the seq it took.
+// [OPS-8] fixes how far back a retry is recognized, and [OPS-8c] how long an op may stay pending;
+// both are protocol constants, not configuration.
+RECENT_OPS_PER_CLIENT :: 16
+RECENT_OP_LIFETIME :: 2 * time.Minute
+MAX_OP_AGE :: 60 * time.Second
+MAX_OP_ID_BYTES :: 64
+
+// An applied op's identity ([OPS-8]): who sent it, the id they gave it, the seq it took, and when
+// the server applied it.
 Applied_Op_Id :: struct {
-	client_id: string,
-	op_id:     string,
-	seq:       i64,
+	client_id:  string,
+	op_id:      string,
+	seq:        i64,
+	applied_at: time.Time,
 }
 
 @(private)
-Remembered_Op :: struct {
-	key: string,
-	seq: i64,
+Recent_Op :: struct {
+	op_id:      string,
+	seq:        i64,
+	applied_at: time.Time,
 }
 
-// The latest `op_log_retain` applied ops by `(client_id, op_id)`, oldest first in `order`; an op
-// that falls out of the window is forgotten, as truncation forgets it from the op log ([PER-4]).
-Applied_Ops :: struct {
-	seqs:  map[string]i64,
-	order: queue.Queue(Remembered_Op),
-	bytes: int,
+// A client's latest applied ops, oldest first.
+@(private)
+Client_Recent_Ops :: struct {
+	ops:   [RECENT_OPS_PER_CLIENT]Recent_Op,
+	count: int,
+}
+
+// Each client's last RECENT_OPS_PER_CLIENT applied ops that are younger than RECENT_OP_LIFETIME,
+// so memory follows recent activity rather than the op log's length.
+Recent_Ops :: struct {
+	clients: map[string]Client_Recent_Ops,
+	bytes:   int,
+}
+
+valid_op_id :: proc(op_id: string) -> bool {
+	return 0 < len(op_id) && len(op_id) <= MAX_OP_ID_BYTES
 }
 
 @(private)
-applied_ops_init :: proc(applied: ^Applied_Ops, allocator: runtime.Allocator) {
-	applied.seqs = make(map[string]i64, allocator)
-	queue.init(&applied.order, allocator = allocator)
+recent_ops_init :: proc(recent: ^Recent_Ops, allocator: runtime.Allocator) {
+	recent.clients = make(map[string]Client_Recent_Ops, allocator)
 }
 
 @(private)
-applied_ops_destroy :: proc(applied: ^Applied_Ops, allocator: runtime.Allocator) {
-	for queue.len(applied.order) > 0 {
-		delete(queue.pop_front(&applied.order).key, allocator)
+recent_ops_destroy :: proc(recent: ^Recent_Ops, allocator: runtime.Allocator) {
+	for client_id, &client in recent.clients {
+		for op in client.ops[:client.count] {
+			delete(op.op_id, allocator)
+		}
+
+		delete(client_id, allocator)
 	}
 
-	queue.destroy(&applied.order)
-	delete(applied.seqs)
+	delete(recent.clients)
+	recent.bytes = 0
 }
 
 @(private)
-applied_seq :: proc(applied: ^Applied_Ops, client_id: string, op_id: string) -> (seq: i64, found: bool) {
-	return applied.seqs[op_key(client_id, op_id, context.temp_allocator)]
+recent_seq :: proc(recent: ^Recent_Ops, client_id: string, op_id: string, now: time.Time) -> (seq: i64, found: bool) {
+	client, known := &recent.clients[client_id]
+	if !known {
+		return 0, false
+	}
+
+	for op in client.ops[:client.count] {
+		if op.op_id == op_id && !expired(op, now) {
+			return op.seq, true
+		}
+	}
+
+	return 0, false
 }
 
+// A key that appears twice keeps its first seq; the oldest op makes room once the client has
+// RECENT_OPS_PER_CLIENT of them.
 @(private)
-remember_applied :: proc(applied: ^Applied_Ops, id: Applied_Op_Id, retain: int, allocator: runtime.Allocator) {
-	if _, known := applied_seq(applied, id.client_id, id.op_id); known || retain <= 0 {
+remember_applied :: proc(recent: ^Recent_Ops, id: Applied_Op_Id, now: time.Time, allocator: runtime.Allocator) {
+	if expired(Recent_Op{applied_at = id.applied_at}, now) {
 		return
 	}
 
-	key := op_key(id.client_id, id.op_id, allocator)
-	applied.seqs[key] = id.seq
-	queue.push_back(&applied.order, Remembered_Op{key, id.seq})
-	applied.bytes += remembered_bytes(key)
+	if _, known := recent_seq(recent, id.client_id, id.op_id, now); known {
+		return
+	}
 
-	for queue.len(applied.order) > retain {
-		oldest := queue.pop_front(&applied.order)
-		delete_key(&applied.seqs, oldest.key)
-		applied.bytes -= remembered_bytes(oldest.key)
-		delete(oldest.key, allocator)
+	client, listed := &recent.clients[id.client_id]
+	if !listed {
+		key := strings.clone(id.client_id, allocator)
+		recent.clients[key] = {}
+		recent.bytes += client_bytes(key)
+		client = &recent.clients[key]
+	}
+
+	if client.count == RECENT_OPS_PER_CLIENT {
+		forget_oldest(recent, client, allocator)
+	}
+
+	client.ops[client.count] = Recent_Op{strings.clone(id.op_id, allocator), id.seq, id.applied_at}
+	client.count += 1
+	recent.bytes += recent_op_bytes(id.op_id)
+}
+
+// Drops expired ops, and clients left with none, so an idle chamber holds no op identities.
+@(private)
+forget_expired :: proc(recent: ^Recent_Ops, now: time.Time, allocator: runtime.Allocator) {
+	emptied := make([dynamic]string, context.temp_allocator)
+
+	for client_id, &client in recent.clients {
+		for client.count > 0 && expired(client.ops[0], now) {
+			forget_oldest(recent, &client, allocator)
+		}
+
+		if client.count == 0 {
+			append(&emptied, client_id)
+		}
+	}
+
+	for client_id in emptied {
+		delete_key(&recent.clients, client_id)
+		recent.bytes -= client_bytes(client_id)
+		delete(client_id, allocator)
 	}
 }
 
 @(private = "file")
-remembered_bytes :: proc(key: string) -> int {
-	return REMEMBERED_OP_BASE_BYTES + len(key)
+forget_oldest :: proc(recent: ^Recent_Ops, client: ^Client_Recent_Ops, allocator: runtime.Allocator) {
+	oldest := client.ops[0]
+	recent.bytes -= recent_op_bytes(oldest.op_id)
+	delete(oldest.op_id, allocator)
+
+	copy(client.ops[:], client.ops[1:client.count])
+	client.count -= 1
+	client.ops[client.count] = {}
 }
 
-// A client id never contains NUL, so the first NUL ends it and the key is unambiguous.
 @(private = "file")
-op_key :: proc(client_id: string, op_id: string, allocator: runtime.Allocator) -> string {
-	return strings.concatenate({client_id, "\x00", op_id}, allocator)
+expired :: proc(op: Recent_Op, now: time.Time) -> bool {
+	return time.diff(op.applied_at, now) > RECENT_OP_LIFETIME
+}
+
+@(private = "file")
+client_bytes :: proc(client_id: string) -> int {
+	return size_of(Client_Recent_Ops) + len(client_id)
+}
+
+@(private = "file")
+recent_op_bytes :: proc(op_id: string) -> int {
+	return REMEMBERED_OP_BASE_BYTES + len(op_id)
 }

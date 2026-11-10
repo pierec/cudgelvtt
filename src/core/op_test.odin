@@ -1,7 +1,10 @@
 package core
 
+import "core:fmt"
 import "core:slice"
+import "core:strings"
 import "core:testing"
+import "core:time"
 
 test_note :: proc(id: string, x: f64 = 1, y: f64 = 2) -> Object {
 	return Object{id = id, kind = .note, x = x, y = y, w = 30, h = 40, props = Note_Props{"text", "red", 12}}
@@ -252,37 +255,118 @@ a_parent_must_name_a_live_room :: proc(t: ^testing.T) {
 }
 
 @(test)
-applied_ops_are_remembered_across_a_reload_within_the_retained_window :: proc(t: ^testing.T) {
+a_reload_remembers_the_ops_storage_reports_as_recent :: proc(t: ^testing.T) {
 	double: Storage_Double
-	double.logged = {{"a", "op-1", 1}, {"a", "op-2", 2}, {"a", "op-3", 3}}
 	chambers := test_chambers(&double, 10)
-	chambers.op_log_retain = 2
+	applied_at := time.time_add(test_now, -RECENT_OP_LIFETIME)
+	double.logged = {{"a", "op-1", 1, time.time_add(applied_at, -time.Second)}, {"a", "op-2", 2, applied_at}}
 	chamber, client := op_chamber(t, &double, &chambers)
-	chamber.seq = 3
+	chamber.seq = 2
 
-	retained, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .clear})
-	truncated, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .clear})
+	testing.expect_value(t, double.applied_since, time.time_add(test_now, -RECENT_OP_LIFETIME))
 
-	testing.expect_value(t, retained.?, i64(2))
-	testing.expect_value(t, truncated.?, i64(4))
+	recent, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .clear})
+	expired, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .clear})
+
+	testing.expect_value(t, recent.?, i64(2))
+	testing.expect_value(t, expired.?, i64(3))
 }
 
 @(test)
-the_oldest_applied_op_is_forgotten_beyond_the_retained_window :: proc(t: ^testing.T) {
+a_client_remembers_only_its_latest_ops :: proc(t: ^testing.T) {
 	double: Storage_Double
 	chambers := test_chambers(&double, 10)
-	chambers.op_log_retain = 2
-	chamber, client := op_chamber(t, &double, &chambers)
+	chamber, alice := op_chamber(t, &double, &chambers)
+	bob := Client{chamber.id, "b", "B"}
 
-	for op_id in ([]string{"op-1", "op-2", "op-3"}) {
-		submit_op(&chambers, chamber, client, Op{op_id = op_id, type = .clear})
+	submit_op(&chambers, chamber, bob, Op{op_id = "op-0", type = .clear})
+	for index in 1 ..= RECENT_OPS_PER_CLIENT + 1 {
+		submit_op(&chambers, chamber, alice, Op{op_id = fmt.tprintf("op-%d", index), type = .clear})
 	}
 
-	remembered, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .clear})
+	bobs, _ := submit_op(&chambers, chamber, bob, Op{op_id = "op-0", type = .clear})
+	remembered, _ := submit_op(&chambers, chamber, alice, Op{op_id = "op-2", type = .clear})
+	forgotten, _ := submit_op(&chambers, chamber, alice, Op{op_id = "op-1", type = .clear})
+
+	testing.expect_value(t, bobs.?, i64(1))
+	testing.expect_value(t, remembered.?, i64(3))
+	testing.expect_value(t, forgotten.?, i64(RECENT_OPS_PER_CLIENT + 3))
+}
+
+@(test)
+an_op_is_forgotten_once_it_outlives_the_recent_window :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .clear})
+
+	test_now = time.time_add(test_now, RECENT_OP_LIFETIME)
+	remembered, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .clear})
+
+	test_now = time.time_add(test_now, time.Millisecond)
 	forgotten, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .clear})
 
-	testing.expect_value(t, remembered.?, i64(2))
-	testing.expect_value(t, forgotten.?, i64(4))
+	testing.expect_value(t, remembered.?, i64(1))
+	testing.expect_value(t, forgotten.?, i64(2))
+}
+
+@(test)
+a_sweep_drops_expired_ops_and_their_clients :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chambers.residency.idle_unload = time.Hour
+	chamber, alice := op_chamber(t, &double, &chambers)
+	bob := Client{chamber.id, "b", "B"}
+
+	submit_op(&chambers, chamber, alice, Op{op_id = "op-1", type = .clear})
+	test_now = time.time_add(test_now, time.Minute)
+	submit_op(&chambers, chamber, bob, Op{op_id = "op-1", type = .clear})
+	test_now = time.time_add(test_now, RECENT_OP_LIFETIME)
+
+	sweep_chambers(&chambers)
+
+	testing.expect(t, "a" not_in chamber.recent_ops.clients)
+	testing.expect(t, "b" in chamber.recent_ops.clients)
+
+	test_now = time.time_add(test_now, time.Minute)
+	sweep_chambers(&chambers)
+
+	testing.expect_value(t, len(chamber.recent_ops.clients), 0)
+	testing.expect_value(t, chamber.recent_ops.bytes, 0)
+}
+
+@(test)
+an_op_pending_too_long_is_stale_even_when_applied :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	first, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .clear})
+	retried, retried_rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .clear}, MAX_OP_AGE)
+	_, stale := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .clear}, MAX_OP_AGE + time.Millisecond)
+	_, fresh_stale := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .clear}, MAX_OP_AGE + time.Millisecond)
+
+	testing.expect_value(t, retried_rejection, Op_Rejection.none)
+	testing.expect_value(t, retried.?, first.?)
+	testing.expect_value(t, stale, Op_Rejection.stale_op)
+	testing.expect_value(t, fresh_stale, Op_Rejection.stale_op)
+	testing.expect_value(t, chamber.seq, i64(1))
+}
+
+@(test)
+an_op_id_is_one_to_64_bytes :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	_, empty := submit_op(&chambers, chamber, client, Op{op_id = "", type = .clear})
+	_, long := submit_op(&chambers, chamber, client, Op{op_id = strings.repeat("o", MAX_OP_ID_BYTES + 1, context.temp_allocator), type = .clear})
+	longest, _ := submit_op(&chambers, chamber, client, Op{op_id = strings.repeat("o", MAX_OP_ID_BYTES, context.temp_allocator), type = .clear})
+
+	testing.expect_value(t, empty, Op_Rejection.invalid_payload)
+	testing.expect_value(t, long, Op_Rejection.invalid_payload)
+	testing.expect_value(t, longest.?, i64(1))
 }
 
 @(test)

@@ -43,6 +43,8 @@ sweep_chambers :: proc(chambers: ^Chambers) {
 	now := chambers.residency.clock()
 
 	for _, chamber in chambers.loaded {
+		forget_expired(&chamber.recent_ops, now, chambers.allocator)
+
 		if chamber.departure == .none && is_idle(chamber) && time.diff(chamber.last_used, now) >= chambers.residency.idle_unload {
 			depart(chambers, chamber, .unloading)
 		}
@@ -63,7 +65,7 @@ sweep_chambers :: proc(chambers: ^Chambers) {
 }
 
 estimated_bytes :: proc(chamber: ^Chamber) -> int {
-	return chamber.object_bytes + chamber.applied_ops.bytes
+	return chamber.object_bytes + chamber.recent_ops.bytes
 }
 
 @(private)
@@ -182,7 +184,7 @@ destroy_chamber :: proc(chamber: ^Chamber, allocator: runtime.Allocator) {
 	}
 	delete(chamber.objects)
 
-	applied_ops_destroy(&chamber.applied_ops, allocator)
+	recent_ops_destroy(&chamber.recent_ops, allocator)
 
 	for connected in chamber.connected {
 		delete(connected.client_id, allocator)

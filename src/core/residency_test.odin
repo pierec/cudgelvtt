@@ -157,7 +157,7 @@ estimated_bytes_follow_objects_and_remembered_ops :: proc(t: ^testing.T) {
 	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
 	added := chamber.object_bytes
 	testing.expect(t, added >= OBJECT_BASE_BYTES)
-	testing.expect(t, chamber.applied_ops.bytes >= REMEMBERED_OP_BASE_BYTES)
+	testing.expect(t, chamber.recent_ops.bytes >= REMEMBERED_OP_BASE_BYTES)
 
 	submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .delete, id = "a"})
 	testing.expect_value(t, chamber.object_bytes, 0)

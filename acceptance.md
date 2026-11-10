@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 129/217. Scenarios passing: 185/304.
+IDs green: 131/219. Scenarios passing: 189/308.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -101,6 +101,7 @@ IDs green: 129/217. Scenarios passing: 185/304.
 | OPS-7 | GREEN | 1 | http |
 | OPS-8 | GREEN | 2 | http |
 | OPS-8b | GREEN | 1 | http |
+| OPS-8c | GREEN | 2 | http |
 | OPS-9 | GREEN | 2 | http |
 | OPS-9b | GREEN | 2 | http |
 | OPS-10 | GREEN | 2 | http |
@@ -122,6 +123,7 @@ IDs green: 129/217. Scenarios passing: 185/304.
 | OPS-10p | GREEN | 3 | http |
 | OPS-10q | GREEN | 1 | http |
 | OPS-10r | GREEN | 1 | http |
+| OPS-10s | GREEN | 2 | http |
 | SYNC-1 | GREEN | 2 | http |
 | SYNC-2 | GREEN | 3 | http |
 | SYNC-2b | GREEN | 1 | http |
@@ -357,6 +359,10 @@ IDs green: 129/217. Scenarios passing: 185/304.
 | ops.feature | A retried op returns its original seq | PASS |
 | ops.feature | Op ids are scoped to the sending client | PASS |
 | ops.feature | A rejected op is evaluated afresh on retry | PASS |
+| ops.feature | A retry within a minute returns the original seq | PASS |
+| ops.feature | An op pending over a minute is rejected | PASS |
+| ops.feature | An out-of-range op id is rejected | PASS |
+| ops.feature | A 64-byte op id is accepted | PASS |
 | ops.feature | Seq numbers are contiguous from 1 | PASS |
 | ops.feature | Rejected ops consume no seq | PASS |
 | ops.feature | The later of two updates to a field wins | PASS |
