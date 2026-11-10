@@ -5,28 +5,32 @@
 
 ## Context
 
-[OPS-8] dedupe is an in-memory map of `(client_id, op_id) -> seq`, rebuilt from the op log at load and capped at `op_log_retain` (ADR 0004, ADR 0009). [PER-4] lets only truncation end dedupe, so a restart or a later unload and reload must not. The port's only read, `load_chamber`, runs on every `/c/{id}` request that misses the loaded chambers, including page visits and joins (ADR 0007), so it is the wrong place for a read of up to 100k rows.
+[OPS-8] (spec v0.12) promises that a retry returns the op's original seq only while the op is among its client's last 16 applied ops and was applied within the last 2 minutes. [OPS-8c] lets an op carry `age_ms`, the time it has been pending on its client, and rejects it as `stale_op` past 60000 ms. [OPS-10s] bounds `op_id` to 1 to 64 bytes. [PER-4] no longer ties dedupe to the truncated op log. These three numbers are protocol constants, not configuration.
+
+The earlier design kept every key of the latest `op_log_retain` ops per live chamber, which with ids bounded only by the 64 KiB body could pin gigabytes (the open MEM defect in `spec/vtt-defects.md`). A restart or an unload and reload must still not forget a recent op, so the identities are rebuilt at load. The port's `load_chamber` runs on every `/c/{id}` miss, including page visits and joins (ADR 0007), so it is the wrong place for that read.
 
 ## Decision
 
-`Storage_Port` gains `load_applied_ops(chamber_id, limit) -> ([]Applied_Op_Id, ok)`, the latest `limit` ops of the log, oldest first. `ensure_chamber_loaded` calls it once, when it builds the live chamber, with `limit = op_log_retain`; it now reports failure, and `events` and `ops` answer 500 when it does.
+The core keeps `Recent_Ops` per chamber: a map from `client_id` to that client's last 16 applied ops (`op_id`, seq, applied-at on the server clock), oldest first in a fixed array. Each applied op is remembered; a client's 17th op pushes out its oldest. A lookup ignores an op applied more than 2 minutes ago. The 250 ms chamber sweep drops expired ops and every client left with none, so memory follows the last 2 minutes of activity: at most 16 × (64-byte id + overhead) per client that applied an op in that time, independent of `op_log_retain`. The estimate still counts toward `max_loaded_bytes` ([MEM-4]). Rejected and no-op submissions are never remembered ([OPS-8b]). A key that appears twice keeps its first seq.
 
-The core keeps an `Applied_Ops` window per chamber: a map from `(client_id, op_id)` to seq, and a FIFO of the same keys in seq order. Each applied op is remembered; when the window exceeds `op_log_retain` entries, the oldest is forgotten. Rejected and no-op submissions are never remembered ([OPS-8b]).
+`submit_op` takes the op's age as a separate argument; it is not part of `Op`, so it is never applied, broadcast, or stored. The core checks, in order: the `op_id` length (`invalid_payload`), the age (`stale_op` over 60000 ms), then the recent ops, then validation. So a retry with age at most 60000 ms of an op still remembered returns the original seq, and an op over 60000 ms is rejected as `stale_op` even if it was applied. A client whose op went stale cannot learn whether it applied; it resyncs from the snapshot like any other client. The web adapter parses `age_ms` (absent is 0; negative, fractional, or non-numeric is `invalid_payload`) and the `op_id` bound before the core sees the op; a malformed retry still gets 400.
 
-`submit_op` checks the window before validating, so as far as the core is concerned a retry answers the original seq whatever its body now holds. The web adapter still parses the body first, so a malformed retry gets 400. A key that appears twice in an old log (ADR 0009 allowed it before M2) keeps its first seq.
+`Storage_Port` has `load_applied_ops(chamber_id, since) -> ([]Applied_Op_Id, ok)`: the ops applied at or after `since`, oldest first, each with its applied-at time. `ensure_chamber_loaded` calls it once, when it builds the live chamber, with `since` 2 minutes before now, and remembers the result, so the per-client cap applies as it does live. The store reads the op log newest first by its primary key and stops at the first row whose `ts` is older than `since`, so a load reads only the recent tail. `ts` has one-second resolution, so a row reports the end of its second and is never forgotten early.
 
 ## Alternatives
 
-- **Return the op ids from `load_chamber`.** One read instead of two, but every miss on a page visit or join would read the window.
+- **Keep the window capped at `op_log_retain`.** Memory grows with configuration and id length; this is the defect the spec change resolves.
+- **Check `stale_op` only for ops not already applied.** A retry past a minute would still learn its seq, but the rule would depend on dedupe state; one rule for every op is simpler to state and test.
+- **Add an index on `ts` and filter with `WHERE ts >= ?`.** Exact under clock steps, but a schema change; the newest-first scan costs the same rows without one.
+- **Return the op ids from `load_chamber`.** One read instead of two, but every miss on a page visit or join would read them.
 - **Dedupe in storage with `UNIQUE(client_id, op_id)`.** Rejected by ADR 0009: storage would judge the core's ops.
-- **Keep the window only in memory.** A restart would re-apply a retried op under a new seq, which [PER-4] does not allow.
 
 ## Consequences
 
-A retry after a restart answers its original seq, as long as the op was written before the stop.
+A retry after a restart answers its original seq if the op was written before the stop and is still within the window. Truncation of the op log ([PER-4]) is now independent of dedupe and can cut by any rule.
 
-Memory is bounded only by the op body limit. `op_id` is limited only by the 64 KiB op body ([MEM-1b]), and each remembered key is a heap copy of `client_id`, NUL, and `op_id`. One member sending ops with ids of about 60 KiB can pin about `op_log_retain` × 64 KiB, roughly 6 GB, in a single chamber, and [MEM-4b] keeps eviction from reclaiming a chamber with live subscribers. Nothing counts the window toward `max_loaded_bytes`. Even with uuid-sized ids a full window is about 15 MB, so 64 chambers come to about 1 GB: the plan's `MemoryMax=1G` rail, against its worst-case estimate of about 400 MB. The fix is a human decision, tracked in `spec/vtt-defects.md`: cap `op_id` length in the spec, lower the `op_log_retain` default ([CONF-3]), or accept the cost and revise the budget.
+The load stops at the first row older than `since`. If the server clock steps backwards, rows after the step may sit behind an older-looking row and be missed, and a client may see a recent op re-applied after a restart. Both need a clock step and a restart within 2 minutes.
 
-Loading is not cheap. Rebuilding the window reads up to 100k rows on the event loop, clones 200k strings into the temp allocator, then copies the keys into the chamber's allocator. That is far more than ADR 0007's "one short read", and it can stall every stream at the first `events` or `ops` miss. It also adds a second read-only open per load, so once chambers unload, the `SQLITE_BUSY` race with the writer that the plan describes will make `events` and `ops` answer 500.
+The core decides applied-at with its clock, while the store stamps `ts` with its own `time.now()` when it queues the op; both read the same wall clock, so they differ by microseconds.
 
-The window forgets by count at `op_log_retain`. The store does not truncate the op log yet, and the plan's truncation cuts by seq range, which stops matching the count once a permanent write failure leaves a gap (ADR 0012). When [PER-4] truncation lands, it should drop the same ops the window forgets.
+A load still opens a second read-only connection, so the `SQLITE_BUSY` race with the writer that the plan describes can make `events` and `ops` answer 500.

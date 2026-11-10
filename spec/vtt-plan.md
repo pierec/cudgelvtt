@@ -155,9 +155,10 @@ Per-chamber `chamber.db`:
 - `ops` = serialized `Op_Applied` rows: `seq INTEGER PRIMARY KEY` (the
   broadcast seq, assigned by the core), `op_id`, `client_id`, `type`,
   `payload` (JSON of the op), `ts`. No uniqueness constraint: the core owns
-  op identity (ADR 0009). The dedupe check is an in-memory map rebuilt from
-  this table at load and capped at `op_log_retain`, so retried POSTs return
-  the original seq.
+  op identity (ADR 0009). The dedupe check is an in-memory record of each
+  client's last 16 applied ops from the last 2 minutes, rebuilt at load from
+  the rows whose `ts` falls in that window, so retried POSTs return the
+  original seq (ADR 0015).
 - `objects` = flattened `Object` projection: one column per field (`parent`
   included, empty = world), `props` stored as JSON of the union payload.
 - `PRAGMA user_version` tracks the model version; bump it when an Odin type
@@ -274,8 +275,8 @@ playtest and adjust to reality.
   monotonic, and clients never see it - resync is full-state. Trade: the log can no
   longer rebuild the projection from scratch - fine, the projection is
   written in the same tx as each op and v1 dbs are disposable anyway.
-  Also shrinks the `(client_id, op_id)` idempotency window - irrelevant
-  at 100k retained (retries land in seconds).
+  Truncation does not touch the `(client_id, op_id)` dedupe window, which
+  covers only each client's last 16 ops from the last 2 minutes ([OPS-8]).
 
 Outer rail: `MemoryMax=1G` in the systemd unit. Worst case with every quota
 hit: 64 x (5 MB objects + 0.25 MB SQLite + slack) ~ 400 MB; realistic
