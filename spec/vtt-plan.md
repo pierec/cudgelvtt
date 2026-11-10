@@ -307,6 +307,11 @@ Ops, validation, sync, presence, persistence, limits. No browser needed.
 - **Selector:** `http and not (conf or cham or api)`
 - **Gate:** kill -9 mid-session, restart: a consistent seq prefix, with at most
   about `flush_interval_seconds` of ops lost.
+- [x] Passed 2026-11-10 with `tools/crash_gate.py`: one member posting about
+      1000 ops/s with a subscriber attached, killed after 1.5 s and 3.2 s,
+      at `flush_interval_seconds` 0.1 and 1.0. Every run left seqs 1..N with
+      no gap, `objects` matching, and the restarted snapshot at seq N. Lost
+      ops spanned at most 80 ms at 0.1 s and 556 ms at 1.0 s.
 
 ### Spike - Threaded transport (not BDD-driven, before M3)
 Question: is a single-threaded core behind blocking connection threads simpler
