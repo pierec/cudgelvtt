@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.11, frozen for the v1 acceptance suite.
+Status: v0.12, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -226,8 +226,9 @@ Doors & wall addressing:
 - [OPS-6] `clear` removes all objects unconditionally.
 - [OPS-6b] The client MUST confirm with the user before sending `clear`.
 - [OPS-7] `meta` carries a chamber-meta patch with fields `name` and `grid_period`; it is persisted and broadcast like object ops.
-- [OPS-8] Every op carries a client-generated `op_id`. Resubmitting an applied op with the same `(client_id, op_id)` returns its original `seq` without re-applying or re-broadcasting it.
+- [OPS-8] Every op carries a client-generated `op_id` of 1 to 64 bytes. Resubmitting an applied op with the same `(client_id, op_id)` returns its original `seq` without re-applying or re-broadcasting it, provided the op is among that client's last 16 applied ops and was applied within the last 2 minutes.
 - [OPS-8b] Rejected and no-op submissions are not remembered: a retry is evaluated afresh.
+- [OPS-8c] An op MAY carry `age_ms`, a non-negative integer: the milliseconds since the client first submitted it, measured on the client's monotonic clock, so client and server clocks never need to agree. Absent means 0. A client sets it on every retry. An op with `age_ms` over 60000 is rejected with `stale_op`.
 - [OPS-9] The server assigns each applied op the next `seq`, contiguous from 1 per chamber; application order is seq order.
 - [OPS-9b] Conflicting updates resolve last-write-wins by seq per top-level field, with `props` as one field.
 - [OPS-10] Validation rejects with the codes in §API, persisting and broadcasting nothing, and is evaluated against the object as it would be after the op. Umbrella over:
@@ -249,6 +250,7 @@ Doors & wall addressing:
 - [OPS-10p] Reject `invalid_corridor`: fewer than 2 points, an Attached middle point, or non-positive `width`.
 - [OPS-10q] Reject `unknown_image`: an image `file` that is not an upload stored in this chamber.
 - [OPS-10r] Reject `invalid_name`: a `meta` name failing [CHAM-1c].
+- [OPS-10s] Reject `invalid_payload`: an `op_id` that is empty or longer than 64 bytes.
 
 ## SYNC — Synchronization
 
@@ -302,7 +304,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [PER-2d] Each write of a chamber's ops to storage is logged as one line containing `event=chamber_flushed`, `id=<chamber id>`, and `seq=<highest seq written>`.
 - [PER-2e] When a chamber's last subscriber disconnects, its unwritten ops MUST be written without waiting for `flush_interval_seconds`.
 - [PER-3] A restarted server serves the same chamber state and continues the same `seq` sequence.
-- [PER-4] The op log MAY be truncated to the latest `op_log_retain` ops; truncation has no client-visible effect other than ending [OPS-8] dedupe for truncated ops.
+- [PER-4] The op log MAY be truncated to the latest `op_log_retain` ops; truncation has no client-visible effect.
 - [PER-5] Uploaded images are named by the SHA-256 of their content and live in the chamber's directory; uploading identical bytes twice returns the same `file`.
 - [PER-5b] Image files are never auto-deleted in v1, which is what lets [UNDO-7] restore a deleted image.
 - [PER-6] A copy of the data directory taken while the server is stopped is a complete backup.
@@ -390,7 +392,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | 401 | `invalid_session` |
   | 403 | `invalid_obol` |
   | 404 | `unknown_chamber`, `not_found` |
-  | 409 | `duplicate_id` |
+  | 409 | `duplicate_id`, `stale_op` |
   | 413 | `payload_too_large`, `image_too_large` |
   | 415 | `unsupported_image` |
   | 422 | `invalid_name`, `invalid_display_name`, `parent_not_room`, `room_cannot_have_parent`, `corridor_cannot_have_parent`, `unknown_attachment_room`, `t_out_of_range`, `duplicate_ellipse_side`, `duplicate_door_number`, `unknown_kind`, `immutable_field`, `invalid_grid_period`, `rotation_not_allowed`, `parent_without_coordinates`, `invalid_size`, `invalid_corridor`, `unknown_image`, `object_quota_exceeded`, `image_quota_exceeded` |
@@ -486,6 +488,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.12: op dedupe covers only a client's recent ops, at most 16 applied within 2 minutes, instead of the whole retained op log, so its memory no longer grows with `op_log_retain`. Ops carry an optional `age_ms` and are rejected as `stale_op` after a minute, without synchronized clocks. `op_id` is limited to 64 bytes. Reworded [OPS-8] and [PER-4]; added [OPS-8c] and [OPS-10s].
 - v0.11: a permanent write failure no longer leaves storage behind memory: the chamber's full state is written from memory, and the op log may keep a gap (ADR 0012). Reworded [PER-2c].
 - v0.10: images stream through the core in chunks instead of loading whole, so a fetch costs one chunk of memory (ADR 0010). Reworded [ARCH-3].
 - v0.9: a graceful stop that cannot write acknowledged ops exits non-zero and logs the loss, so a supervisor sees it (ADR 0009). Reworded [PER-7]; added [PER-7b].
