@@ -20,17 +20,23 @@ Pending_Op :: struct {
 WRITER_STOP_RETRIES :: 2
 WRITER_STOP_RETRY_DELAY :: 100 * time.Millisecond
 
-// Returns false to keep the batch queued for another attempt.
-Chamber_Commit :: #type proc(user_data: rawptr, chamber_id: string, batch: []core.Op_Applied, ts: []i64) -> (settled: bool)
+Chamber_Commit_Outcome :: enum {
+	settled,
+	retry,
+	lost,
+}
+
+Chamber_Commit :: #type proc(user_data: rawptr, chamber_id: string, batch: []core.Op_Applied, ts: []i64) -> Chamber_Commit_Outcome
 
 Writer :: struct {
-	mutex:           sync.Mutex,
-	wake:            sync.Cond,
-	queue:           [dynamic]Pending_Op,
-	flush_requested: bool,
-	stopping:        bool,
-	interval:        time.Duration,
-	thread:          ^thread.Thread,
+	mutex:            sync.Mutex,
+	wake:             sync.Cond,
+	queue:            [dynamic]Pending_Op,
+	flush_requested:  bool,
+	stopping:         bool,
+	interval:         time.Duration,
+	thread:           ^thread.Thread,
+	ops_lost_at_stop: int,
 }
 
 writer_start :: proc(store: ^Store, flush_interval_seconds: f64) {
@@ -39,7 +45,7 @@ writer_start :: proc(store: ^Store, flush_interval_seconds: f64) {
 	store.writer.thread = thread.create_and_start_with_poly_data(store, writer_loop)
 }
 
-writer_stop :: proc(store: ^Store) {
+writer_stop :: proc(store: ^Store) -> (ops_lost_at_stop: int) {
 	sync.lock(&store.writer.mutex)
 	store.writer.stopping = true
 	sync.cond_signal(&store.writer.wake)
@@ -47,6 +53,8 @@ writer_stop :: proc(store: ^Store) {
 
 	thread.join(store.writer.thread)
 	thread.destroy(store.writer.thread)
+
+	return store.writer.ops_lost_at_stop
 }
 
 @(private)
@@ -92,12 +100,12 @@ writer_loop :: proc(store: ^Store) {
 
 	for {
 		stopping := writer_take(store, &pending)
-		writer_pass(&pending, commit_chamber_ops, store)
+		lost_in_pass := writer_pass(&pending, commit_chamber_ops, store)
 		free_all(context.temp_allocator)
 
 		if stopping {
-			writer_retry_failed(&pending, commit_chamber_ops, store, WRITER_STOP_RETRIES, WRITER_STOP_RETRY_DELAY)
-			report_lost_ops(pending[:])
+			lost_in_retries := writer_retry_failed(&pending, commit_chamber_ops, store, WRITER_STOP_RETRIES, WRITER_STOP_RETRY_DELAY)
+			store.writer.ops_lost_at_stop = lost_in_pass + lost_in_retries + report_lost_ops(pending[:])
 			return
 		}
 	}
@@ -124,8 +132,9 @@ writer_take :: proc(store: ^Store, pending: ^[dynamic]Pending_Op) -> (stopping: 
 
 // One failing chamber must not delay another, so each pass offers every chamber one attempt.
 // A chamber's ops stay queued in seq order until a whole batch commits, which keeps its seq contiguous on disk.
+// A batch that retrying cannot fix is dropped as lost rather than retried forever.
 @(private)
-writer_pass :: proc(pending: ^[dynamic]Pending_Op, commit: Chamber_Commit, user_data: rawptr) {
+writer_pass :: proc(pending: ^[dynamic]Pending_Op, commit: Chamber_Commit, user_data: rawptr) -> (lost_ops: int) {
 	for chamber_id in pending_chamber_ids(pending[:]) {
 		batch := make([dynamic]core.Op_Applied, context.temp_allocator)
 		ts := make([dynamic]i64, context.temp_allocator)
@@ -137,38 +146,56 @@ writer_pass :: proc(pending: ^[dynamic]Pending_Op, commit: Chamber_Commit, user_
 			}
 		}
 
-		if commit(user_data, chamber_id, batch[:], ts[:]) {
+		switch commit(user_data, chamber_id, batch[:], ts[:]) {
+		case .settled:
 			discard_chamber_ops(pending, chamber_id)
+
+		case .lost:
+			lost_ops += report_chamber_ops_lost(pending[:], chamber_id)
+			discard_chamber_ops(pending, chamber_id)
+
+		case .retry:
 		}
 	}
+
+	return lost_ops
 }
 
 @(private)
-writer_retry_failed :: proc(pending: ^[dynamic]Pending_Op, commit: Chamber_Commit, user_data: rawptr, retries: int, delay: time.Duration) {
+writer_retry_failed :: proc(pending: ^[dynamic]Pending_Op, commit: Chamber_Commit, user_data: rawptr, retries: int, delay: time.Duration) -> (lost_ops: int) {
 	for _ in 0 ..< retries {
 		if len(pending) == 0 {
 			return
 		}
 
 		time.sleep(delay)
-		writer_pass(pending, commit, user_data)
+		lost_ops += writer_pass(pending, commit, user_data)
 		free_all(context.temp_allocator)
 	}
+
+	return
 }
 
 @(private = "file")
-report_lost_ops :: proc(pending: []Pending_Op) {
+report_lost_ops :: proc(pending: []Pending_Op) -> (lost_ops: int) {
 	for chamber_id in pending_chamber_ids(pending) {
-		lost := 0
-
-		for entry in pending {
-			if entry.chamber_id == chamber_id {
-				lost += 1
-			}
-		}
-
-		fmt.eprintfln("event=chamber_ops_lost id=%s count=%d", chamber_id, lost)
+		lost_ops += report_chamber_ops_lost(pending, chamber_id)
 	}
+
+	return
+}
+
+@(private = "file")
+report_chamber_ops_lost :: proc(pending: []Pending_Op, chamber_id: string) -> (lost: int) {
+	for entry in pending {
+		if entry.chamber_id == chamber_id {
+			lost += 1
+		}
+	}
+
+	fmt.eprintfln("event=chamber_ops_lost id=%s count=%d", loggable_chamber_id(chamber_id), lost)
+
+	return
 }
 
 @(private = "file")
@@ -189,31 +216,47 @@ pending_chamber_ids :: proc(pending: []Pending_Op) -> []string {
 }
 
 @(private)
-commit_chamber_ops :: proc(user_data: rawptr, chamber_id: string, batch: []core.Op_Applied, ts: []i64) -> (settled: bool) {
+commit_chamber_ops :: proc(user_data: rawptr, chamber_id: string, batch: []core.Op_Applied, ts: []i64) -> Chamber_Commit_Outcome {
 	store := (^Store)(user_data)
 
 	if !safe_segment(chamber_id) {
-		return false
+		fmt.eprintfln("event=chamber_flush_failed id=%s count=%d reason=unsafe_chamber_id", loggable_chamber_id(chamber_id), len(batch))
+		return .lost
 	}
 
 	db_path, db_path_err := filepath.join({store.chambers_path, chamber_id, CHAMBER_DB_FILE}, context.temp_allocator)
 	if db_path_err != nil {
-		return false
+		return .retry
 	}
 
-	if write_chamber_ops(db_path, chamber_id, batch, ts) {
-		fmt.printfln("event=chamber_flushed id=%s seq=%d", chamber_id, batch[len(batch) - 1].seq)
-		return true
+	write := write_chamber_ops(db_path, chamber_id, batch, ts)
+	if write == .written {
+		fmt.printfln("event=chamber_flushed id=%s seq=%d", loggable_chamber_id(chamber_id), batch[len(batch) - 1].seq)
+		return .settled
 	}
 
 	entries, listing_err := os.read_all_directory_by_path(store.chambers_path, context.temp_allocator)
-	if !chamber_entry_removed(entries, listing_err, chamber_id) {
-		return false
+	if chamber_entry_removed(entries, listing_err, chamber_id) {
+		fmt.eprintfln("event=chamber_flush_failed id=%s reason=chamber_directory_removed dropped=%d", loggable_chamber_id(chamber_id), len(batch))
+		return .settled
 	}
 
-	fmt.eprintfln("event=chamber_flush_failed id=%s reason=chamber_directory_removed dropped=%d", chamber_id, len(batch))
+	return .lost if write == .permanent_failure else .retry
+}
 
-	return true
+// A chamber id is logged bare, as log readers match `id=<chamber id>`, unless it could break the key=value line.
+@(private)
+loggable_chamber_id :: proc(chamber_id: string) -> string {
+	for character in transmute([]byte)chamber_id {
+		switch character {
+		case 'A' ..= 'Z', 'a' ..= 'z', '0' ..= '9', '-', '_':
+			continue
+		}
+
+		return fmt.tprintf("%q", chamber_id)
+	}
+
+	return chamber_id if chamber_id != "" else `""`
 }
 
 // An operator may delete a chamber's directory ([PER-1]), but a failed lookup, a missing or
