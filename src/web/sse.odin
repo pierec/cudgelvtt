@@ -12,6 +12,7 @@ import "core:time"
 import http "deps:odin-http"
 
 import "../core"
+import _ "../json_number"
 
 SSE_MAX_QUEUED_BYTES :: 1 << 20
 SSE_BUFFER_RELEASE_DELAY :: 1 * time.Second

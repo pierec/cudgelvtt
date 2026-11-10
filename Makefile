@@ -1,6 +1,6 @@
 BIN      := out/cudgelvtt
 SRC      := src
-PACKAGES := $(SRC) $(SRC)/core $(SRC)/web $(SRC)/store
+PACKAGES := $(SRC) $(SRC)/core $(SRC)/web $(SRC)/store $(SRC)/json_number
 COLLECTIONS := -collection:deps=deps
 LINK     := -extra-linker-flags:-static
 DEPS     := deps/odin-http.stamp
@@ -42,7 +42,7 @@ check: $(DEPS)
 	odin check $(SRC) $(COLLECTIONS)
 
 check-arch:
-	! grep -nE 'import .*"(core:net|core:encoding/json|.*http.*|.*sqlite.*|\.\./web|\.\./store)"' $(SRC)/core/*.odin
+	! grep -nE 'import .*"(core:net|core:encoding/json|.*http.*|.*sqlite.*|\.\./web|\.\./store|\.\./json_number)"' $(SRC)/core/*.odin
 	! grep -nE 'import .*"\.\./web"' $(SRC)/store/*.odin
 	! grep -nE 'import .*"\.\./store"' $(SRC)/web/*.odin
 

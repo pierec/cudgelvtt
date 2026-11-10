@@ -11,6 +11,7 @@ import "core:thread"
 import "core:time"
 
 import "../core"
+import _ "../json_number"
 
 Pending_Op :: struct {
 	chamber_id: string,
@@ -227,7 +228,7 @@ stored_patch :: proc(patch: core.Object_Patch) -> Stored_Patch {
 }
 
 // The stored types are all marshallable, so only running out of memory can fail here.
-@(private = "file")
+@(private)
 marshal_stored :: proc(value: any, allocator: runtime.Allocator) -> string {
 	encoded, err := json.marshal(value, {use_enum_names = true}, allocator)
 	assert(err == nil, "a stored value failed to marshal")
