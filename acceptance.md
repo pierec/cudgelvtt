@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 128/217. Scenarios passing: 183/304.
+IDs green: 129/217. Scenarios passing: 184/304.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -136,7 +136,7 @@ IDs green: 128/217. Scenarios passing: 183/304.
 | SYNC-8 | NOT RUN | 1 | ui |
 | SYNC-8b | NOT RUN | 1 | ui |
 | SYNC-9 | GREEN | 2 | http |
-| SYNC-9b | RED | 1 | http |
+| SYNC-9b | GREEN | 1 | http |
 | SYNC-10 | NOT RUN | 1 | ui |
 | UNDO-1 | NOT RUN | 2 | ui |
 | UNDO-2 | NOT RUN | 2 | ui |
@@ -459,7 +459,7 @@ IDs green: 128/217. Scenarios passing: 183/304.
 | sync.feature | A release in place emits no op | NOT RUN |
 | sync.feature | A stalled subscriber is disconnected | PASS |
 | sync.feature | A stalled subscriber does not delay the others | PASS |
-| sync.feature | A dropped subscriber catches up on reconnect | FAIL |
+| sync.feature | A dropped subscriber catches up on reconnect | PASS |
 | sync.feature | A client sends ops one at a time | NOT RUN |
 | ui.feature | Each tool can be selected | NOT RUN |
 | ui.feature | The wheel zooms the view | NOT RUN |

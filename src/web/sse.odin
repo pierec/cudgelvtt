@@ -6,6 +6,7 @@ import "core:encoding/json"
 import "core:nbio"
 import "core:net"
 import "core:strings"
+import "core:sys/posix"
 import "core:time"
 
 import http "deps:odin-http"
@@ -23,9 +24,12 @@ Sse_Stream :: struct {
 	socket:       net.TCP_Socket,
 	queued:       [dynamic]byte,
 	in_flight:    [dynamic]byte,
+	sent:         int,
+	progressed:   time.Tick,
 	send_op:      ^nbio.Operation,
 	recv_op:      ^nbio.Operation,
 	keepalive_op: ^nbio.Operation,
+	watchdog_op:  ^nbio.Operation,
 	recv_buf:     [64]byte,
 	doomed:       bool,
 	dropped:      bool,
@@ -179,7 +183,7 @@ sse_stream_doom :: proc(stream: ^Sse_Stream) {
 	stream.doomed = true
 
 	nbio.timeout_poly(0, stream, proc(_: ^nbio.Operation, stream: ^Sse_Stream) {
-		sse_stream_drop(stream)
+		sse_stream_abort(stream)
 	})
 }
 
@@ -191,9 +195,51 @@ sse_stream_pump :: proc(stream: ^Sse_Stream) {
 
 	stream.queued, stream.in_flight = stream.in_flight, stream.queued
 	clear(&stream.queued)
+	stream.sent = 0
+	stream.progressed = time.tick_now()
 
-	timeout := seconds_duration(stream.state.config.sse_write_timeout_seconds)
-	stream.send_op = nbio.send_poly(stream.socket, {stream.in_flight[:]}, stream, on_sse_sent, timeout = timeout)
+	sse_stream_send_rest(stream)
+
+	if stream.watchdog_op == nil {
+		sse_stream_watch(stream, sse_write_timeout(stream))
+	}
+}
+
+// Each send completes on partial progress, so the write timeout measures how long a subscriber
+// accepts nothing, not how long a large frame such as a snapshot takes to arrive.
+@(private = "file")
+sse_stream_send_rest :: proc(stream: ^Sse_Stream) {
+	stream.send_op = nbio.send_poly(stream.socket, {stream.in_flight[stream.sent:]}, stream, on_sse_sent, all = false)
+}
+
+// The watchdog stands in for a send timeout: nbio panics when a linked timeout races the
+// completion of its send, while removing a send is safe at any time.
+@(private = "file")
+sse_stream_watch :: proc(stream: ^Sse_Stream, after: time.Duration) {
+	stream.watchdog_op = nbio.timeout_poly(after, stream, on_sse_watchdog)
+}
+
+@(private = "file")
+on_sse_watchdog :: proc(_: ^nbio.Operation, stream: ^Sse_Stream) {
+	stream.watchdog_op = nil
+
+	if stream.send_op == nil {
+		return
+	}
+
+	idle := time.tick_since(stream.progressed)
+	timeout := sse_write_timeout(stream)
+	if idle >= timeout {
+		sse_stream_abort(stream)
+		return
+	}
+
+	sse_stream_watch(stream, timeout - idle)
+}
+
+@(private = "file")
+sse_write_timeout :: proc(stream: ^Sse_Stream) -> time.Duration {
+	return seconds_duration(stream.state.config.sse_write_timeout_seconds)
 }
 
 @(private = "file")
@@ -201,7 +247,14 @@ on_sse_sent :: proc(op: ^nbio.Operation, stream: ^Sse_Stream) {
 	stream.send_op = nil
 
 	if op.send.err != nil {
-		sse_stream_drop(stream)
+		sse_stream_abort(stream)
+		return
+	}
+
+	stream.sent += op.send.sent
+	stream.progressed = time.tick_now()
+	if stream.sent < len(stream.in_flight) {
+		sse_stream_send_rest(stream)
 		return
 	}
 
@@ -243,6 +296,20 @@ on_sse_keepalive :: proc(_: ^nbio.Operation, stream: ^Sse_Stream) {
 	sse_stream_schedule_keepalive(stream)
 }
 
+// A stalled subscriber resyncs from a fresh snapshot, so the frames still queued in the kernel
+// are worthless: closing with a reset discards them instead of trickling them out first.
+@(private = "file")
+sse_stream_abort :: proc(stream: ^Sse_Stream) {
+	if stream.dropped {
+		return
+	}
+
+	discard_unsent := posix.linger{l_onoff = 1, l_linger = 0}
+	posix.setsockopt(posix.FD(stream.socket), posix.SOL_SOCKET, .LINGER, &discard_unsent, size_of(discard_unsent))
+
+	sse_stream_drop(stream)
+}
+
 @(private = "file")
 sse_stream_drop :: proc(stream: ^Sse_Stream) {
 	if stream.dropped {
@@ -258,9 +325,11 @@ sse_stream_drop :: proc(stream: ^Sse_Stream) {
 	nbio.remove(stream.send_op)
 	nbio.remove(stream.recv_op)
 	nbio.remove(stream.keepalive_op)
+	nbio.remove(stream.watchdog_op)
 	stream.send_op = nil
 	stream.recv_op = nil
 	stream.keepalive_op = nil
+	stream.watchdog_op = nil
 
 	stream.response._conn.state = .Will_Close
 	http.respond(stream.response)
