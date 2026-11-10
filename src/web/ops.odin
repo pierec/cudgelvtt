@@ -1,13 +1,14 @@
 package web
 
 import "core:encoding/json"
+import "core:math"
+import "core:reflect"
 
 import http "deps:odin-http"
 
 import "../core"
 
-META_OP_FIELD_COUNT :: 3
-META_PATCH_FIELD_COUNT :: 1
+OBJECT_FIELDS :: []string{"id", "kind", "parent", "x", "y", "w", "h", "rot", "z", "props"}
 
 Op_Request :: struct {
 	state:   ^Web_State,
@@ -16,7 +17,13 @@ Op_Request :: struct {
 }
 
 Op_Reply :: struct {
-	seq: i64,
+	seq: Maybe(i64),
+}
+
+Op_Parse_Failure :: enum {
+	none,
+	invalid_payload,
+	unknown_kind,
 }
 
 handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.Client, request: ^http.Request, response: ^http.Response) {
@@ -30,9 +37,10 @@ handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.
 on_op_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.Object) {
 	op_request := (^Op_Request)(user_data)
 
-	op, parsed := parse_meta_op(fields)
-	if !parsed {
-		respond_error(response, "invalid_payload", .Bad_Request)
+	op, failure := parse_op(fields)
+	if failure != .none {
+		code, _ := reflect.enum_name_from_value(failure)
+		respond_error(response, code, .Bad_Request if failure == .invalid_payload else .Unprocessable_Content)
 		return
 	}
 
@@ -42,26 +50,376 @@ on_op_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.O
 	case .none:
 		http.respond_json(response, Op_Reply{seq})
 
-	case .invalid_name:
-		respond_error(response, "invalid_name", .Unprocessable_Content)
+	case .invalid_payload:
+		respond_error(response, "invalid_payload", .Bad_Request)
+
+	case .duplicate_id:
+		respond_error(response, "duplicate_id", .Conflict)
+
+	case .invalid_name, .immutable_field, .invalid_size:
+		code, _ := reflect.enum_name_from_value(rejection)
+		respond_error(response, code, .Unprocessable_Content)
 	}
 }
 
+// Parsed strings and slices live in the request's temp allocator; the core copies what it keeps.
+parse_op :: proc(fields: json.Object) -> (op: core.Op, failure: Op_Parse_Failure) {
+	op_id, has_op_id := fields["op_id"].(json.String)
+	type_name, has_type := fields["type"].(json.String)
+	if !has_op_id || op_id == "" || !has_type {
+		return {}, .invalid_payload
+	}
+
+	type, known_type := reflect.enum_from_name(core.Op_Type, type_name)
+	if !known_type {
+		return {}, .invalid_payload
+	}
+
+	op = core.Op{op_id = op_id, type = type}
+
+	switch type {
+	case .add:
+		object_fields, has_object := fields["object"].(json.Object)
+		if !has_exactly(fields, "op_id", "type", "object") || !has_object {
+			return {}, .invalid_payload
+		}
+
+		object, assign_z, object_failure := parse_object(object_fields)
+		op.object, op.assign_z = object, assign_z
+		return op, object_failure
+
+	case .update:
+		id, has_id := fields["id"].(json.String)
+		patch_fields, has_patch := fields["patch"].(json.Object)
+		if !has_exactly(fields, "op_id", "type", "id", "patch") || !has_id || !has_patch {
+			return {}, .invalid_payload
+		}
+
+		patch, patch_ok := parse_object_patch(patch_fields)
+		op.id, op.patch = id, patch
+		return op, .none if patch_ok else .invalid_payload
+
+	case .delete:
+		id, has_id := fields["id"].(json.String)
+		if !has_exactly(fields, "op_id", "type", "id") || !has_id {
+			return {}, .invalid_payload
+		}
+
+		op.id = id
+		return op, .none
+
+	case .clear:
+		return op, .none if has_exactly(fields, "op_id", "type") else .invalid_payload
+
+	case .meta:
+		patch_fields, has_patch := fields["patch"].(json.Object)
+		if !has_exactly(fields, "op_id", "type", "patch") || !has_patch || !has_exactly(patch_fields, "name") {
+			return {}, .invalid_payload
+		}
+
+		name, has_name := patch_fields["name"].(json.String)
+		op.meta = core.Meta_Patch{name}
+		return op, .none if has_name else .invalid_payload
+	}
+
+	return {}, .invalid_payload
+}
+
+// A missing `parent`, `rot`, or `z` takes its default ([OBJ-1c]); `assign_z` reports the missing `z`.
 @(private = "file")
-parse_meta_op :: proc(fields: json.Object) -> (op: core.Op, ok: bool) {
-	if len(fields) != META_OP_FIELD_COUNT {
+parse_object :: proc(fields: json.Object) -> (object: core.Object, assign_z: bool, failure: Op_Parse_Failure) {
+	if !has_only(fields, OBJECT_FIELDS) {
+		return {}, false, .invalid_payload
+	}
+
+	id, has_id := fields["id"].(json.String)
+	kind_name, has_kind := fields["kind"].(json.String)
+	props_fields, has_props := fields["props"].(json.Object)
+	if !has_id || id == "" || !has_kind || !has_props {
+		return {}, false, .invalid_payload
+	}
+
+	object.id = id
+	ok := true
+
+	object.parent = optional_string(fields, "parent", &ok)
+	object.x = required_number(fields, "x", &ok)
+	object.y = required_number(fields, "y", &ok)
+	object.w = required_number(fields, "w", &ok)
+	object.h = required_number(fields, "h", &ok)
+	object.rot = optional_number(fields, "rot", &ok).? or_else 0
+
+	z := optional_integer(fields, "z", &ok)
+	object.z, assign_z = z.? or_else 0, z == nil
+
+	props, props_ok := parse_props(props_fields)
+	if !ok || !props_ok {
+		return {}, false, .invalid_payload
+	}
+
+	object.props = props
+
+	kind, known_kind := reflect.enum_from_name(core.Object_Kind, kind_name)
+	if !known_kind {
+		return {}, false, .unknown_kind
+	}
+
+	object.kind = kind
+
+	return object, assign_z, .none
+}
+
+@(private = "file")
+parse_object_patch :: proc(fields: json.Object) -> (patch: core.Object_Patch, ok: bool) {
+	if !has_only(fields, OBJECT_FIELDS) {
 		return {}, false
 	}
 
-	op_id := fields["op_id"].(json.String) or_return
-	type := fields["type"].(json.String) or_return
-	patch := fields["patch"].(json.Object) or_return
+	ok = true
 
-	if op_id == "" || type != "meta" || len(patch) != META_PATCH_FIELD_COUNT {
-		return {}, false
+	if "id" in fields {
+		_, ok = fields["id"].(json.String)
+		patch.named_immutable += {.id}
 	}
 
-	name := patch["name"].(json.String) or_return
+	if "kind" in fields {
+		_, is_string := fields["kind"].(json.String)
+		ok &&= is_string
+		patch.named_immutable += {.kind}
+	}
 
-	return core.Op{op_id, .meta, core.Meta_Patch{name}}, true
+	if "parent" in fields {
+		patch.parent = optional_string(fields, "parent", &ok)
+	}
+
+	patch.x = optional_number(fields, "x", &ok)
+	patch.y = optional_number(fields, "y", &ok)
+	patch.w = optional_number(fields, "w", &ok)
+	patch.h = optional_number(fields, "h", &ok)
+	patch.rot = optional_number(fields, "rot", &ok)
+	patch.z = optional_integer(fields, "z", &ok)
+
+	if "props" in fields {
+		props_fields, is_object := fields["props"].(json.Object)
+		props, props_ok := parse_props(props_fields)
+		patch.props = props
+		ok &&= is_object && props_ok
+	}
+
+	return patch, ok
+}
+
+// Each kind's props have a distinct set of names ([OBJ-7..11]), so props parse without knowing the
+// object's kind; the core rejects props that do not match it.
+@(private = "file")
+parse_props :: proc(fields: json.Object) -> (props: core.Props, ok: bool) {
+	ok = true
+
+	switch {
+	case has_exactly(fields, "text", "color", "size"):
+		props = core.Note_Props {
+			text  = required_string(fields, "text", &ok),
+			color = required_string(fields, "color", &ok),
+			size  = required_integer(fields, "size", &ok),
+		}
+
+	case has_exactly(fields, "shape", "label", "color", "doors"):
+		props = core.Room_Props {
+			shape = required_enum(core.Shape, fields, "shape", &ok),
+			label = required_string(fields, "label", &ok),
+			color = required_string(fields, "color", &ok),
+			doors = parse_doors(fields["doors"], &ok),
+		}
+
+	case has_exactly(fields, "shape", "color"):
+		props = core.Shape_Props {
+			shape = required_enum(core.Shape, fields, "shape", &ok),
+			color = required_string(fields, "color", &ok),
+		}
+
+	case has_exactly(fields, "file", "natural_w", "natural_h"):
+		props = core.Image_Props {
+			file      = required_string(fields, "file", &ok),
+			natural_w = required_integer(fields, "natural_w", &ok),
+			natural_h = required_integer(fields, "natural_h", &ok),
+		}
+
+	case has_exactly(fields, "width", "points"):
+		props = core.Corridor_Props {
+			width  = required_number(fields, "width", &ok),
+			points = parse_corridor_points(fields["points"], &ok),
+		}
+
+	case:
+		ok = false
+	}
+
+	return props, ok
+}
+
+@(private = "file")
+parse_doors :: proc(value: json.Value, ok: ^bool) -> []core.Door {
+	entries, is_array := value.(json.Array)
+	if !is_array {
+		ok^ = false
+		return nil
+	}
+
+	doors := make([]core.Door, len(entries), context.temp_allocator)
+
+	for entry, index in entries {
+		fields, is_object := entry.(json.Object)
+		if !is_object || !has_exactly(fields, "side", "t", "n") {
+			ok^ = false
+			return nil
+		}
+
+		doors[index] = core.Door {
+			side = required_enum(core.Compass, fields, "side", ok),
+			t    = required_number(fields, "t", ok),
+			n    = required_integer(fields, "n", ok),
+		}
+	}
+
+	return doors
+}
+
+@(private = "file")
+parse_corridor_points :: proc(value: json.Value, ok: ^bool) -> []core.Corridor_Point {
+	entries, is_array := value.(json.Array)
+	if !is_array {
+		ok^ = false
+		return nil
+	}
+
+	points := make([]core.Corridor_Point, len(entries), context.temp_allocator)
+
+	for entry, index in entries {
+		fields, is_object := entry.(json.Object)
+
+		switch {
+		case is_object && has_exactly(fields, "dx", "dy"):
+			points[index] = core.Free_Point{required_number(fields, "dx", ok), required_number(fields, "dy", ok)}
+
+		case is_object && has_exactly(fields, "room", "side", "t"):
+			points[index] = core.Attached_Point {
+				room = required_string(fields, "room", ok),
+				side = required_enum(core.Compass, fields, "side", ok),
+				t    = required_number(fields, "t", ok),
+			}
+
+		case:
+			ok^ = false
+			return nil
+		}
+	}
+
+	return points
+}
+
+@(private = "file")
+has_exactly :: proc(fields: json.Object, names: ..string) -> bool {
+	if len(fields) != len(names) {
+		return false
+	}
+
+	for name in names {
+		if name not_in fields {
+			return false
+		}
+	}
+
+	return true
+}
+
+@(private = "file")
+has_only :: proc(fields: json.Object, allowed: []string) -> bool {
+	outer: for name in fields {
+		for candidate in allowed {
+			if name == candidate {
+				continue outer
+			}
+		}
+
+		return false
+	}
+
+	return true
+}
+
+@(private = "file")
+required_string :: proc(fields: json.Object, name: string, ok: ^bool) -> string {
+	text, is_string := fields[name].(json.String)
+	ok^ &&= is_string
+
+	return text
+}
+
+@(private = "file")
+optional_string :: proc(fields: json.Object, name: string, ok: ^bool) -> string {
+	if name not_in fields {
+		return ""
+	}
+
+	return required_string(fields, name, ok)
+}
+
+@(private = "file")
+required_number :: proc(fields: json.Object, name: string, ok: ^bool) -> f64 {
+	#partial switch typed in fields[name] {
+	case json.Integer:
+		return f64(typed)
+
+	case json.Float:
+		return typed
+	}
+
+	ok^ = false
+
+	return 0
+}
+
+@(private = "file")
+optional_number :: proc(fields: json.Object, name: string, ok: ^bool) -> Maybe(f64) {
+	if name not_in fields {
+		return nil
+	}
+
+	return required_number(fields, name, ok)
+}
+
+// The body parser reads every number as a float, so an integer field takes any integral value in range.
+@(private = "file")
+required_integer :: proc(fields: json.Object, name: string, ok: ^bool) -> int {
+	#partial switch typed in fields[name] {
+	case json.Integer:
+		return int(typed)
+
+	case json.Float:
+		if typed == math.trunc(typed) && f64(min(int)) <= typed && typed < -f64(min(int)) {
+			return int(typed)
+		}
+	}
+
+	ok^ = false
+
+	return 0
+}
+
+@(private = "file")
+optional_integer :: proc(fields: json.Object, name: string, ok: ^bool) -> Maybe(int) {
+	if name not_in fields {
+		return nil
+	}
+
+	return required_integer(fields, name, ok)
+}
+
+@(private = "file")
+required_enum :: proc($Enum: typeid, fields: json.Object, name: string, ok: ^bool) -> Enum {
+	text, is_string := fields[name].(json.String)
+	value, known := reflect.enum_from_name(Enum, text)
+	ok^ &&= is_string && known
+
+	return value
 }

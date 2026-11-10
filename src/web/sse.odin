@@ -35,14 +35,14 @@ Snapshot_Body :: struct {
 	client_id: string,
 	meta:      core.Chamber_Meta,
 	seq:       i64,
-	objects:   []struct {},
+	objects:   []core.Object,
 	peers:     []core.Peer,
 }
 
 Op_Event_Body :: struct {
 	seq:       i64,
 	client_id: string,
-	op:        core.Op,
+	op:        Op_Wire,
 	effects:   []struct {},
 }
 
@@ -104,7 +104,7 @@ sse_stream_open :: proc(stream: ^Sse_Stream, snapshot: core.Snapshot) {
 	append(&stream.queued, ..bytes.buffer_to_bytes(&response._buf))
 	bytes.buffer_reset(&response._buf)
 
-	body := Snapshot_Body{snapshot.client_id, snapshot.meta, snapshot.seq, nil, snapshot.peers}
+	body := Snapshot_Body{snapshot.client_id, snapshot.meta, snapshot.seq, snapshot.objects, snapshot.peers}
 	append(&stream.queued, ..sse_render_frame(&stream.state.frame_scratch, "snapshot", nil, body))
 
 	sse_stream_pump(stream)
@@ -142,7 +142,7 @@ deliver_chamber_event :: proc(user_data: rawptr, event: core.Chamber_Event) {
 
 	switch typed in event {
 	case core.Op_Applied:
-		body := Op_Event_Body{typed.seq, typed.client_id, typed.op, nil}
+		body := Op_Event_Body{typed.seq, typed.client_id, op_wire(typed.op), nil}
 		sse_stream_queue(stream, sse_render_frame(scratch, "op", typed.seq, body))
 
 	case core.Presence_Update:

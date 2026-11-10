@@ -22,7 +22,7 @@ rendering_a_frame_leaves_the_temp_allocator_alone :: proc(t: ^testing.T) {
 an_op_frame_carries_its_seq_as_the_sse_id :: proc(t: ^testing.T) {
 	scratch := strings.builder_make(context.temp_allocator)
 
-	body := Op_Event_Body{7, "c1", core.Op{"o1", .meta, core.Meta_Patch{"Hall"}}, nil}
+	body := Op_Event_Body{7, "c1", op_wire(core.Op{op_id = "o1", type = .meta, meta = core.Meta_Patch{"Hall"}}), nil}
 	frame := string(sse_render_frame(&scratch, "op", 7, body))
 
 	testing.expect(t, strings.has_prefix(frame, "id: 7\nevent: op\ndata: {"))

@@ -10,6 +10,7 @@ Storage_Double :: struct {
 	taken:    int,
 	loads:    int,
 	appended: [dynamic]Op_Applied,
+	changes:  [dynamic]Projection_Change,
 	flushes:  int,
 }
 
@@ -43,9 +44,10 @@ double_load :: proc(user_data: rawptr, id: string, _: runtime.Allocator) -> (Sto
 	return {}, .unknown
 }
 
-double_append :: proc(user_data: rawptr, chamber_id: string, applied: Op_Applied) {
+double_append :: proc(user_data: rawptr, chamber_id: string, applied: Op_Applied, change: Projection_Change) {
 	double := (^Storage_Double)(user_data)
 	append(&double.appended, applied)
+	append(&double.changes, change)
 }
 
 double_flush :: proc(user_data: rawptr) {
@@ -61,6 +63,7 @@ fixed_random :: proc(buffer: []byte) {
 test_chambers :: proc(double: ^Storage_Double, limit: int) -> Chambers {
 	double.created = make([dynamic]Stored_Chamber, context.temp_allocator)
 	double.appended = make([dynamic]Op_Applied, context.temp_allocator)
+	double.changes = make([dynamic]Projection_Change, context.temp_allocator)
 
 	chambers: Chambers
 	chambers_init(&chambers, Storage_Port{double, double_count, double_create, double_load, double_append, double_flush, nil, nil, nil, nil}, Quotas{chambers = limit, subscribers_per_chamber = 2}, fixed_random, context.temp_allocator)
@@ -398,14 +401,15 @@ submit_op_applies_broadcasts_and_appends :: proc(t: ^testing.T) {
 	subscriber_client := Client{chamber.id, "a", "A"}
 	_, subscriber, _ := subscribe(&chambers, chamber, subscriber_client, Event_Sink{&log, record_event}, context.temp_allocator)
 
-	seq, rejection := submit_op(&chambers, chamber, subscriber_client, Op{"op-1", .meta, Meta_Patch{"  Hall  "}})
+	seq, rejection := submit_op(&chambers, chamber, subscriber_client, Op{op_id = "op-1", type = .meta, meta = Meta_Patch{"  Hall  "}})
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
-	testing.expect_value(t, seq, i64(1))
+	testing.expect_value(t, seq.?, i64(1))
 	testing.expect_value(t, chamber.meta.name, "Hall")
 	testing.expect_value(t, len(log.ops), 1)
-	testing.expect_value(t, log.ops[0].op.patch.name, "Hall")
+	testing.expect_value(t, log.ops[0].op.meta.?.name, "Hall")
 	testing.expect_value(t, len(double.appended), 1)
+	testing.expect_value(t, double.changes[0].meta.?.name, "Hall")
 
 	unsubscribe(&chambers, subscriber)
 }
@@ -417,10 +421,10 @@ submit_op_rejects_a_name_out_of_range :: proc(t: ^testing.T) {
 	chamber := joined_chamber(t, &double, &chambers)
 
 	for name in ([]string{"", "   ", strings.repeat("x", MAX_CHAMBER_NAME_LENGTH + 1, context.temp_allocator)}) {
-		seq, rejection := submit_op(&chambers, chamber, Client{chamber.id, "a", "A"}, Op{"op", .meta, Meta_Patch{name}})
+		seq, rejection := submit_op(&chambers, chamber, Client{chamber.id, "a", "A"}, Op{op_id = "op", type = .meta, meta = Meta_Patch{name}})
 
 		testing.expect_value(t, rejection, Op_Rejection.invalid_name)
-		testing.expect_value(t, seq, i64(0))
+		testing.expect(t, seq == nil)
 	}
 
 	testing.expect_value(t, chamber.seq, i64(0))

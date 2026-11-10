@@ -61,7 +61,7 @@ Storage_Port :: struct {
 	count_chambers: proc(user_data: rawptr) -> (count: int, ok: bool),
 	create_chamber: proc(user_data: rawptr, chamber: Stored_Chamber) -> Chamber_Creation,
 	load_chamber:   proc(user_data: rawptr, id: string, allocator: runtime.Allocator) -> (chamber: Stored_Chamber, outcome: Chamber_Load),
-	append_op:      proc(user_data: rawptr, chamber_id: string, applied: Op_Applied),
+	append_op:      proc(user_data: rawptr, chamber_id: string, applied: Op_Applied, change: Projection_Change),
 	request_flush:  proc(user_data: rawptr),
 	write_image:    proc(user_data: rawptr, chamber_id: string, file: string, content: []byte, chamber_limit: int) -> Image_Write,
 	open_image:       proc(user_data: rawptr, chamber_id: string, file: string) -> (reader: Image_Reader, size: int, outcome: Image_Read),

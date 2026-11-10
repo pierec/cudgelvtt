@@ -1,6 +1,7 @@
 package store
 
 import "base:runtime"
+import "core:encoding/json"
 import "core:fmt"
 import "core:os"
 import "core:path/filepath"
@@ -13,8 +14,33 @@ import "../core"
 
 Pending_Op :: struct {
 	chamber_id: string,
-	applied:    core.Op_Applied,
+	seq:        i64,
+	op_id:      string,
+	client_id:  string,
+	type:       core.Op_Type,
+	payload:    string,
 	ts:         i64,
+	change:     Pending_Change,
+}
+
+Pending_Change :: struct {
+	meta:     Maybe(core.Chamber_Meta),
+	cleared:  bool,
+	upserted: []Object_Row,
+	removed:  []string,
+}
+
+Object_Row :: struct {
+	id:     string,
+	kind:   core.Object_Kind,
+	parent: string,
+	x:      f64,
+	y:      f64,
+	w:      f64,
+	h:      f64,
+	rot:    f64,
+	z:      int,
+	props:  string,
 }
 
 WRITER_STOP_RETRIES :: 2
@@ -26,7 +52,7 @@ Chamber_Commit_Outcome :: enum {
 	lost,
 }
 
-Chamber_Commit :: #type proc(user_data: rawptr, chamber_id: string, batch: []core.Op_Applied, ts: []i64) -> Chamber_Commit_Outcome
+Chamber_Commit :: #type proc(user_data: rawptr, chamber_id: string, batch: []Pending_Op) -> Chamber_Commit_Outcome
 
 Writer :: struct {
 	mutex:            sync.Mutex,
@@ -58,9 +84,9 @@ writer_stop :: proc(store: ^Store) -> (ops_lost_at_stop: int) {
 }
 
 @(private)
-append_op :: proc(user_data: rawptr, chamber_id: string, applied: core.Op_Applied) {
+append_op :: proc(user_data: rawptr, chamber_id: string, applied: core.Op_Applied, change: core.Projection_Change) {
 	store := (^Store)(user_data)
-	pending := pending_op_clone(chamber_id, applied, time.to_unix_seconds(time.now()))
+	pending := pending_op_record(chamber_id, applied, change, time.to_unix_seconds(time.now()), runtime.heap_allocator())
 
 	sync.lock(&store.writer.mutex)
 	defer sync.unlock(&store.writer.mutex)
@@ -68,19 +94,113 @@ append_op :: proc(user_data: rawptr, chamber_id: string, applied: core.Op_Applie
 	append(&store.writer.queue, pending)
 }
 
+// The record is rendered on the caller's stack, as the applied op and change borrow chamber and request memory.
 @(private)
-pending_op_clone :: proc(chamber_id: string, applied: core.Op_Applied, ts: i64) -> Pending_Op {
-	allocator := runtime.heap_allocator()
-
-	return Pending_Op {
+pending_op_record :: proc(chamber_id: string, applied: core.Op_Applied, change: core.Projection_Change, ts: i64, allocator: runtime.Allocator) -> Pending_Op {
+	pending := Pending_Op {
 		chamber_id = strings.clone(chamber_id, allocator),
-		applied = core.Op_Applied {
-			seq = applied.seq,
-			client_id = strings.clone(applied.client_id, allocator),
-			op = core.Op{strings.clone(applied.op.op_id, allocator), applied.op.type, core.Meta_Patch{strings.clone(applied.op.patch.name, allocator)}},
-		},
-		ts = ts,
+		seq        = applied.seq,
+		op_id      = strings.clone(applied.op.op_id, allocator),
+		client_id  = strings.clone(applied.client_id, allocator),
+		type       = applied.op.type,
+		payload    = marshal_stored(stored_op(applied.op), allocator),
+		ts         = ts,
+		change     = Pending_Change{cleared = change.cleared},
 	}
+
+	if meta, changed := change.meta.?; changed {
+		pending.change.meta = core.Chamber_Meta{strings.clone(meta.name, allocator), meta.grid_period}
+	}
+
+	pending.change.upserted = make([]Object_Row, len(change.upserted), allocator)
+	for object, index in change.upserted {
+		pending.change.upserted[index] = Object_Row {
+			id     = strings.clone(object.id, allocator),
+			kind   = object.kind,
+			parent = strings.clone(object.parent, allocator),
+			x      = object.x,
+			y      = object.y,
+			w      = object.w,
+			h      = object.h,
+			rot    = object.rot,
+			z      = object.z,
+			props  = marshal_stored(object.props, allocator),
+		}
+	}
+
+	pending.change.removed = make([]string, len(change.removed), allocator)
+	for id, index in change.removed {
+		pending.change.removed[index] = strings.clone(id, allocator)
+	}
+
+	return pending
+}
+
+@(private)
+free_pending_op :: proc(pending: Pending_Op, allocator: runtime.Allocator) {
+	delete(pending.chamber_id, allocator)
+	delete(pending.op_id, allocator)
+	delete(pending.client_id, allocator)
+	delete(pending.payload, allocator)
+
+	if meta, changed := pending.change.meta.?; changed {
+		delete(meta.name, allocator)
+	}
+
+	for row in pending.change.upserted {
+		delete(row.id, allocator)
+		delete(row.parent, allocator)
+		delete(row.props, allocator)
+	}
+	delete(pending.change.upserted, allocator)
+
+	for id in pending.change.removed {
+		delete(id, allocator)
+	}
+	delete(pending.change.removed, allocator)
+}
+
+// The `ops.payload` format: the op's set fields, with only the listed fields of a patch.
+@(private = "file")
+Stored_Op :: struct {
+	op_id:  string,
+	type:   core.Op_Type,
+	object: Maybe(core.Object) `json:",omitempty"`,
+	id:     string `json:",omitempty"`,
+	patch:  Maybe(Stored_Patch) `json:",omitempty"`,
+	meta:   Maybe(core.Meta_Patch) `json:",omitempty"`,
+}
+
+@(private = "file")
+Stored_Patch :: struct {
+	parent: Maybe(string) `json:",omitempty"`,
+	x:      Maybe(f64) `json:",omitempty"`,
+	y:      Maybe(f64) `json:",omitempty"`,
+	w:      Maybe(f64) `json:",omitempty"`,
+	h:      Maybe(f64) `json:",omitempty"`,
+	rot:    Maybe(f64) `json:",omitempty"`,
+	z:      Maybe(int) `json:",omitempty"`,
+	props:  core.Props `json:",omitempty"`,
+}
+
+@(private = "file")
+stored_op :: proc(op: core.Op) -> Stored_Op {
+	stored := Stored_Op{op_id = op.op_id, type = op.type, object = op.object, id = op.id, meta = op.meta}
+
+	if patch, listed := op.patch.?; listed {
+		stored.patch = Stored_Patch{patch.parent, patch.x, patch.y, patch.w, patch.h, patch.rot, patch.z, patch.props}
+	}
+
+	return stored
+}
+
+// The stored types are all marshallable, so only running out of memory can fail here.
+@(private = "file")
+marshal_stored :: proc(value: any, allocator: runtime.Allocator) -> string {
+	encoded, err := json.marshal(value, {use_enum_names = true}, allocator)
+	assert(err == nil, "a stored value failed to marshal")
+
+	return string(encoded)
 }
 
 @(private)
@@ -136,17 +256,15 @@ writer_take :: proc(store: ^Store, pending: ^[dynamic]Pending_Op) -> (stopping: 
 @(private)
 writer_pass :: proc(pending: ^[dynamic]Pending_Op, commit: Chamber_Commit, user_data: rawptr) -> (lost_ops: int) {
 	for chamber_id in pending_chamber_ids(pending[:]) {
-		batch := make([dynamic]core.Op_Applied, context.temp_allocator)
-		ts := make([dynamic]i64, context.temp_allocator)
+		batch := make([dynamic]Pending_Op, context.temp_allocator)
 
 		for entry in pending {
 			if entry.chamber_id == chamber_id {
-				append(&batch, entry.applied)
-				append(&ts, entry.ts)
+				append(&batch, entry)
 			}
 		}
 
-		switch commit(user_data, chamber_id, batch[:], ts[:]) {
+		switch commit(user_data, chamber_id, batch[:]) {
 		case .settled:
 			discard_chamber_ops(pending, chamber_id)
 
@@ -216,7 +334,7 @@ pending_chamber_ids :: proc(pending: []Pending_Op) -> []string {
 }
 
 @(private)
-commit_chamber_ops :: proc(user_data: rawptr, chamber_id: string, batch: []core.Op_Applied, ts: []i64) -> Chamber_Commit_Outcome {
+commit_chamber_ops :: proc(user_data: rawptr, chamber_id: string, batch: []Pending_Op) -> Chamber_Commit_Outcome {
 	store := (^Store)(user_data)
 
 	if !safe_segment(chamber_id) {
@@ -229,7 +347,7 @@ commit_chamber_ops :: proc(user_data: rawptr, chamber_id: string, batch: []core.
 		return .retry
 	}
 
-	write := write_chamber_ops(db_path, chamber_id, batch, ts)
+	write := write_chamber_ops(db_path, chamber_id, batch)
 	if write == .written {
 		fmt.printfln("event=chamber_flushed id=%s seq=%d", loggable_chamber_id(chamber_id), batch[len(batch) - 1].seq)
 		return .settled
@@ -283,10 +401,7 @@ discard_chamber_ops :: proc(pending: ^[dynamic]Pending_Op, chamber_id: string) {
 
 	for entry in pending {
 		if entry.chamber_id == chamber_id {
-			delete(entry.chamber_id, allocator)
-			delete(entry.applied.client_id, allocator)
-			delete(entry.applied.op.op_id, allocator)
-			delete(entry.applied.op.patch.name, allocator)
+			free_pending_op(entry, allocator)
 			continue
 		}
 

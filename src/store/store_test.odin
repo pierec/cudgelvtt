@@ -1,5 +1,6 @@
 package store
 
+import "base:runtime"
 import "core:c"
 import "core:fmt"
 import "core:os"
@@ -180,7 +181,7 @@ Commit_Double :: struct {
 	written:  [dynamic]i64,
 }
 
-double_commit :: proc(user_data: rawptr, chamber_id: string, batch: []core.Op_Applied, _: []i64) -> Chamber_Commit_Outcome {
+double_commit :: proc(user_data: rawptr, chamber_id: string, batch: []Pending_Op) -> Chamber_Commit_Outcome {
 	double := (^Commit_Double)(user_data)
 
 	if chamber_id == double.failing || chamber_id == double.refusing {
@@ -188,16 +189,22 @@ double_commit :: proc(user_data: rawptr, chamber_id: string, batch: []core.Op_Ap
 		return .lost if chamber_id == double.refusing else .retry
 	}
 
-	for applied in batch {
-		append(&double.written, applied.seq)
+	for pending in batch {
+		append(&double.written, pending.seq)
 	}
 
 	return .settled
 }
 
+rename_record :: proc(chamber_id: string, seq: i64, allocator: runtime.Allocator) -> Pending_Op {
+	applied := core.Op_Applied{seq, "client", core.Op{op_id = "op", type = .meta, meta = core.Meta_Patch{"Name"}}}
+	change := core.Projection_Change{meta = core.Chamber_Meta{"Name", core.DEFAULT_GRID_PERIOD}}
+
+	return pending_op_record(chamber_id, applied, change, 0, allocator)
+}
+
 queue_op :: proc(pending: ^[dynamic]Pending_Op, chamber_id: string, seq: i64) {
-	applied := core.Op_Applied{seq, "client", core.Op{"op", .meta, core.Meta_Patch{"Name"}}}
-	append(pending, pending_op_clone(chamber_id, applied, 0))
+	append(pending, rename_record(chamber_id, seq, runtime.heap_allocator()))
 }
 
 release_queued :: proc(pending: ^[dynamic]Pending_Op) {
@@ -229,8 +236,8 @@ a_failing_chamber_does_not_block_the_others :: proc(t: ^testing.T) {
 	testing.expect_value(t, double.written[1], i64(2))
 	testing.expect_value(t, double.attempts, 1)
 	testing.expect_value(t, len(pending), 2)
-	testing.expect_value(t, pending[0].applied.seq, i64(1))
-	testing.expect_value(t, pending[1].applied.seq, i64(2))
+	testing.expect_value(t, pending[0].seq, i64(1))
+	testing.expect_value(t, pending[1].seq, i64(2))
 }
 
 @(test)
@@ -343,9 +350,9 @@ only_plain_chamber_ids_are_logged_bare :: proc(t: ^testing.T) {
 	testing.expect_value(t, loggable_chamber_id(""), `""`)
 }
 
-applied_at :: proc(seq: i64) -> []core.Op_Applied {
-	batch := make([]core.Op_Applied, 1, context.temp_allocator)
-	batch[0] = core.Op_Applied{seq, "client", core.Op{"op", .meta, core.Meta_Patch{"Name"}}}
+applied_at :: proc(seq: i64) -> []Pending_Op {
+	batch := make([]Pending_Op, 1, context.temp_allocator)
+	batch[0] = rename_record("AAAAAAAA", seq, context.temp_allocator)
 
 	return batch
 }
@@ -371,8 +378,8 @@ a_constraint_violation_loses_the_batch :: proc(t: ^testing.T) {
 
 	created_chamber_db(t, &store, "AAAAAAAA")
 
-	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1), []i64{0}), Chamber_Commit_Outcome.settled)
-	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1), []i64{0}), Chamber_Commit_Outcome.lost)
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1)), Chamber_Commit_Outcome.settled)
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1)), Chamber_Commit_Outcome.lost)
 }
 
 @(test)
@@ -386,12 +393,12 @@ a_locked_database_keeps_the_batch_for_a_retry :: proc(t: ^testing.T) {
 	testing.expect_value(t, sqlite3_open(db_path, &holder), c.int(SQLITE_OK))
 	testing.expect_value(t, sqlite3_exec(holder, "BEGIN IMMEDIATE", nil, nil, nil), c.int(SQLITE_OK))
 
-	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1), []i64{0}), Chamber_Commit_Outcome.retry)
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1)), Chamber_Commit_Outcome.retry)
 
 	sqlite3_exec(holder, "ROLLBACK", nil, nil, nil)
 	sqlite3_close(holder)
 
-	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1), []i64{0}), Chamber_Commit_Outcome.settled)
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1)), Chamber_Commit_Outcome.settled)
 	testing.expect_value(t, loaded_seq(&store, "AAAAAAAA"), 1)
 }
 
@@ -402,7 +409,7 @@ a_refused_chamber_does_not_stop_another_from_flushing :: proc(t: ^testing.T) {
 
 	created_chamber_db(t, &store, "AAAAAAAA")
 	created_chamber_db(t, &store, "BBBBBBBB")
-	commit_chamber_ops(&store, "AAAAAAAA", applied_at(1), []i64{0})
+	commit_chamber_ops(&store, "AAAAAAAA", applied_at(1))
 
 	pending := make([dynamic]Pending_Op, context.temp_allocator)
 	defer release_queued(&pending)
@@ -447,7 +454,7 @@ a_load_sees_commits_still_in_the_wal :: proc(t: ^testing.T) {
 	defer sqlite3_close(writer)
 	testing.expect_value(t, sqlite3_exec(writer, "SELECT COUNT(*) FROM ops", nil, nil, nil), c.int(SQLITE_OK))
 
-	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1), []i64{0}), Chamber_Commit_Outcome.settled)
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1)), Chamber_Commit_Outcome.settled)
 	testing.expect(t, os.exists(fmt.tprintf("%s-wal", db_path)))
 
 	chamber, outcome := loaded_chamber(&store, "AAAAAAAA")
@@ -469,9 +476,9 @@ a_load_sees_commits_after_a_checkpoint :: proc(t: ^testing.T) {
 	defer sqlite3_close(writer)
 	testing.expect_value(t, sqlite3_exec(writer, "SELECT COUNT(*) FROM ops", nil, nil, nil), c.int(SQLITE_OK))
 
-	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1), []i64{0}), Chamber_Commit_Outcome.settled)
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1)), Chamber_Commit_Outcome.settled)
 	testing.expect_value(t, sqlite3_exec(writer, "PRAGMA wal_checkpoint(TRUNCATE)", nil, nil, nil), c.int(SQLITE_OK))
-	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(2), []i64{0}), Chamber_Commit_Outcome.settled)
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(2)), Chamber_Commit_Outcome.settled)
 
 	chamber, outcome := loaded_chamber(&store, "AAAAAAAA")
 
@@ -485,7 +492,7 @@ a_load_leaves_a_closed_database_untouched :: proc(t: ^testing.T) {
 	defer os.remove_all(root)
 
 	created_chamber_db(t, &store, "AAAAAAAA")
-	commit_chamber_ops(&store, "AAAAAAAA", applied_at(1), []i64{0})
+	commit_chamber_ops(&store, "AAAAAAAA", applied_at(1))
 
 	db_file := fmt.tprintf("%s/AAAAAAAA/%s", store.chambers_path, CHAMBER_DB_FILE)
 	before_bytes, before_bytes_err := os.read_entire_file(db_file, context.temp_allocator)
@@ -518,7 +525,7 @@ a_load_after_a_crash_leaves_the_wal_unchecked :: proc(t: ^testing.T) {
 	defer sqlite3_close(writer)
 	testing.expect_value(t, sqlite3_exec(writer, "SELECT COUNT(*) FROM ops", nil, nil, nil), c.int(SQLITE_OK))
 
-	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1), []i64{0}), Chamber_Commit_Outcome.settled)
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1)), Chamber_Commit_Outcome.settled)
 
 	crashed_directory := fmt.tprintf("%s/BBBBBBBB", store.chambers_path)
 	testing.expect(t, os.make_directory_all(crashed_directory) == nil)
@@ -565,11 +572,8 @@ only_a_readable_listing_without_the_chamber_counts_as_removed :: proc(t: ^testin
 	testing.expect(t, !chamber_entry_removed(nil, os.General_Error.Not_Exist, "AAAAAAAA"))
 }
 
-queued_applied :: proc() -> []core.Op_Applied {
-	batch := make([]core.Op_Applied, 1, context.temp_allocator)
-	batch[0] = core.Op_Applied{1, "client", core.Op{"op", .meta, core.Meta_Patch{"Name"}}}
-
-	return batch
+queued_applied :: proc() -> []Pending_Op {
+	return applied_at(1)
 }
 
 @(test)
@@ -579,7 +583,7 @@ a_chamber_removed_under_a_readable_store_is_settled :: proc(t: ^testing.T) {
 
 	testing.expect(t, os.make_directory_all(store.chambers_path) == nil)
 
-	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", queued_applied(), []i64{0}), Chamber_Commit_Outcome.settled)
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", queued_applied()), Chamber_Commit_Outcome.settled)
 }
 
 @(test)
@@ -587,7 +591,7 @@ ops_are_retained_when_the_chambers_directory_is_missing :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "unmounted")
 	defer os.remove_all(root)
 
-	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", queued_applied(), []i64{0}), Chamber_Commit_Outcome.retry)
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", queued_applied()), Chamber_Commit_Outcome.retry)
 }
 
 @(test)
@@ -706,7 +710,7 @@ ops_of_an_unsafe_chamber_id_are_not_committed :: proc(t: ^testing.T) {
 	names := [?]string{"..", ".", "a/b", "a\\b", "", "a\x00b", "../escape", "x/../ABCDEFGH", "ABCDEFGH/../ABCDEFGH"}
 
 	for name in names {
-		testing.expect_value(t, commit_chamber_ops(&store, name, queued_applied(), []i64{0}), Chamber_Commit_Outcome.lost)
+		testing.expect_value(t, commit_chamber_ops(&store, name, queued_applied()), Chamber_Commit_Outcome.lost)
 	}
 
 	chamber, outcome := port.load_chamber(port.user_data, "ABCDEFGH", context.temp_allocator)
@@ -751,4 +755,84 @@ an_image_of_an_unsafe_chamber_id_or_file_fails_to_open :: proc(t: ^testing.T) {
 	}
 
 	expect_nothing_created_outside_chambers(t, store, root)
+}
+
+object_change_at :: proc(seq: i64, change: core.Projection_Change) -> []Pending_Op {
+	batch := make([]Pending_Op, 1, context.temp_allocator)
+	applied := core.Op_Applied{seq, "client", core.Op{op_id = "op", type = .add}}
+	batch[0] = pending_op_record("AAAAAAAA", applied, change, 0, context.temp_allocator)
+
+	return batch
+}
+
+Projected :: struct {
+	count:  int,
+	x:      f64,
+	props:  string,
+}
+
+projected_objects :: proc(db_path: cstring) -> (projected: Projected) {
+	db: rawptr
+	defer sqlite3_close(db)
+	sqlite3_open(db_path, &db)
+
+	statement: rawptr
+	defer sqlite3_finalize(statement)
+	sqlite3_prepare_v2(db, "SELECT COUNT(*), COALESCE(MAX(x), 0), COALESCE(MIN(props), '') FROM objects", -1, &statement, nil)
+
+	if sqlite3_step(statement) == SQLITE_ROW {
+		projected.count = int(sqlite3_column_int64(statement, 0))
+		projected.x = sqlite3_column_double(statement, 1)
+		projected.props = strings.clone(column_text_for_test(statement, 2), context.temp_allocator)
+	}
+
+	return projected
+}
+
+column_text_for_test :: proc(statement: rawptr, column: c.int) -> string {
+	text := sqlite3_column_text(statement, column)
+	return string(text[:sqlite3_column_bytes(statement, column)])
+}
+
+@(test)
+committed_changes_maintain_the_objects_projection :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "projection")
+	defer os.remove_all(root)
+
+	db_path := created_chamber_db(t, &store, "AAAAAAAA")
+
+	note := core.Object{id = "a", kind = .note, x = 1, y = 2, w = 30, h = 40, z = 1, props = core.Note_Props{"t", "red", 12}}
+	moved := note
+	moved.x = 9
+	other := note
+	other.id = "b"
+
+	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(1, {upserted = {note}}))
+	added := projected_objects(db_path)
+	testing.expect_value(t, added.count, 1)
+	testing.expect_value(t, added.props, `{"text":"t","color":"red","size":12}`)
+
+	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(2, {upserted = {moved}}))
+	updated := projected_objects(db_path)
+	testing.expect_value(t, updated.count, 1)
+	testing.expect_value(t, updated.x, 9)
+
+	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(3, {upserted = {other}}))
+	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(4, {removed = {"a"}}))
+	testing.expect_value(t, projected_objects(db_path).count, 1)
+
+	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(5, {cleared = true}))
+	testing.expect_value(t, projected_objects(db_path).count, 0)
+	testing.expect_value(t, loaded_seq(&store, "AAAAAAAA"), 5)
+}
+
+@(test)
+a_stored_update_payload_lists_only_the_patched_fields :: proc(t: ^testing.T) {
+	update := core.Op{op_id = "op", type = .update, id = "a", patch = core.Object_Patch{x = 9}}
+	pending := pending_op_record("AAAAAAAA", core.Op_Applied{1, "client", update}, {}, 0, context.temp_allocator)
+
+	testing.expect(t, strings.has_prefix(pending.payload, `{"op_id":"op","type":"update","id":"a","patch":{"x":9`))
+	testing.expect(t, strings.has_suffix(pending.payload, "}}"))
+	testing.expect(t, !strings.contains(pending.payload, `"y"`))
+	testing.expect(t, !strings.contains(pending.payload, `"object"`))
 }

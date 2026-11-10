@@ -2,7 +2,6 @@ package store
 
 import "base:runtime"
 import "core:c"
-import "core:encoding/json"
 import "core:fmt"
 import "core:strings"
 
@@ -28,14 +27,18 @@ SQLITE_OPEN_READONLY :: 0x00000001
 SQLITE_OPEN_READWRITE :: 0x00000002
 SQLITE_PRIMARY_RESULT_MASK :: 0xff
 
-MODEL_VERSION :: 3
+MODEL_VERSION :: 4
 CREATE_OPS_TABLE :: "CREATE TABLE ops (seq INTEGER PRIMARY KEY, op_id TEXT NOT NULL, client_id TEXT NOT NULL, type TEXT NOT NULL, payload TEXT NOT NULL, ts INTEGER NOT NULL)"
+CREATE_OBJECTS_TABLE :: "CREATE TABLE objects (id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, parent TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, w REAL NOT NULL, h REAL NOT NULL, rot REAL NOT NULL, z INTEGER NOT NULL, props TEXT NOT NULL) WITHOUT ROWID"
 CREATE_META_TABLE :: "CREATE TABLE meta (key TEXT PRIMARY KEY NOT NULL, value NOT NULL) WITHOUT ROWID"
 INSERT_META :: "INSERT INTO meta (key, value) VALUES (?1, ?2)"
 SELECT_META :: "SELECT key, value FROM meta"
 SELECT_LATEST_SEQ :: "SELECT COALESCE(MAX(seq), 0) FROM ops"
 INSERT_OP :: "INSERT INTO ops (seq, op_id, client_id, type, payload, ts) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"
-UPDATE_META_NAME :: "UPDATE meta SET value = ?1 WHERE key = 'name'"
+UPDATE_META :: "UPDATE meta SET value = ?2 WHERE key = ?1"
+UPSERT_OBJECT :: "INSERT OR REPLACE INTO objects (id, kind, parent, x, y, w, h, rot, z, props) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
+DELETE_OBJECT :: "DELETE FROM objects WHERE id = ?1"
+DELETE_ALL_OBJECTS :: "DELETE FROM objects"
 BUSY_TIMEOUT_MS :: 1000
 
 @(default_calling_convention = "c")
@@ -97,6 +100,7 @@ write_chamber_db :: proc(path: string, chamber: core.Stored_Chamber) -> bool {
 	exec(db, "BEGIN IMMEDIATE") or_return
 	exec(db, CREATE_META_TABLE) or_return
 	exec(db, CREATE_OPS_TABLE) or_return
+	exec(db, CREATE_OBJECTS_TABLE) or_return
 	insert_meta(db, "name", chamber.meta.name) or_return
 	insert_meta(db, "grid_period", chamber.meta.grid_period) or_return
 	insert_meta(db, "obol_hash", obol_hash[:]) or_return
@@ -159,14 +163,14 @@ read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: 
 	return read_latest_seq(db, &chamber.seq)
 }
 
-write_chamber_ops :: proc(path: string, chamber_id: string, batch: []core.Op_Applied, ts: []i64) -> (write: Ops_Write) {
+write_chamber_ops :: proc(path: string, chamber_id: string, batch: []Pending_Op) -> (write: Ops_Write) {
 	db: rawptr
 	defer sqlite3_close(db)
 
 	opened := sqlite3_open_v2(strings.clone_to_cstring(path, context.temp_allocator), &db, SQLITE_OPEN_READWRITE, nil)
 	if opened == SQLITE_OK {
 		sqlite3_busy_timeout(db, BUSY_TIMEOUT_MS)
-		write = write_ops_transaction(db, batch, ts)
+		write = write_ops_transaction(db, batch)
 	} else {
 		write = ops_write_failure(opened)
 	}
@@ -197,7 +201,16 @@ ops_write_failure :: proc(result: c.int) -> Ops_Write {
 }
 
 @(private = "file")
-write_ops_transaction :: proc(db: rawptr, batch: []core.Op_Applied, ts: []i64) -> Ops_Write {
+Op_Statements :: struct {
+	insert_op:   rawptr,
+	update_meta: rawptr,
+	upsert:      rawptr,
+	remove:      rawptr,
+	remove_all:  rawptr,
+}
+
+@(private = "file")
+write_ops_transaction :: proc(db: rawptr, batch: []Pending_Op) -> Ops_Write {
 	if write := exec_write(db, "PRAGMA synchronous = NORMAL"); write != .written {
 		return write
 	}
@@ -206,25 +219,51 @@ write_ops_transaction :: proc(db: rawptr, batch: []core.Op_Applied, ts: []i64) -
 		return write
 	}
 
-	insert: rawptr
-	defer sqlite3_finalize(insert)
-	if prepared := sqlite3_prepare_v2(db, INSERT_OP, -1, &insert, nil); prepared != SQLITE_OK {
+	statements: Op_Statements
+	defer finalize_op_statements(statements)
+
+	if prepared := prepare_op_statements(db, &statements); prepared != SQLITE_OK {
 		return ops_write_failure(prepared)
 	}
 
-	rename: rawptr
-	defer sqlite3_finalize(rename)
-	if prepared := sqlite3_prepare_v2(db, UPDATE_META_NAME, -1, &rename, nil); prepared != SQLITE_OK {
-		return ops_write_failure(prepared)
-	}
-
-	for applied, index in batch {
-		if write := write_op(insert, rename, applied, ts[index]); write != .written {
+	for pending in batch {
+		if write := write_op(statements, pending); write != .written {
 			return write
 		}
 	}
 
 	return exec_write(db, "COMMIT")
+}
+
+@(private = "file")
+prepare_op_statements :: proc(db: rawptr, statements: ^Op_Statements) -> c.int {
+	sources := [?]struct {
+		sql:       cstring,
+		statement: ^rawptr,
+	} {
+		{INSERT_OP, &statements.insert_op},
+		{UPDATE_META, &statements.update_meta},
+		{UPSERT_OBJECT, &statements.upsert},
+		{DELETE_OBJECT, &statements.remove},
+		{DELETE_ALL_OBJECTS, &statements.remove_all},
+	}
+
+	for source in sources {
+		if prepared := sqlite3_prepare_v2(db, source.sql, -1, source.statement, nil); prepared != SQLITE_OK {
+			return prepared
+		}
+	}
+
+	return SQLITE_OK
+}
+
+@(private = "file")
+finalize_op_statements :: proc(statements: Op_Statements) {
+	sqlite3_finalize(statements.insert_op)
+	sqlite3_finalize(statements.update_meta)
+	sqlite3_finalize(statements.upsert)
+	sqlite3_finalize(statements.remove)
+	sqlite3_finalize(statements.remove_all)
 }
 
 @(private = "file")
@@ -238,35 +277,106 @@ exec_write :: proc(db: rawptr, sql: cstring) -> Ops_Write {
 }
 
 @(private = "file")
-write_op :: proc(insert: rawptr, rename: rawptr, applied: core.Op_Applied, ts: i64) -> Ops_Write {
-	payload, marshal_err := json.marshal(applied.op, {use_enum_names = true}, context.temp_allocator)
-	if marshal_err != nil {
-		return .permanent_failure
-	}
-
+write_op :: proc(statements: Op_Statements, pending: Pending_Op) -> Ops_Write {
+	insert := statements.insert_op
 	sqlite3_reset(insert)
-	sqlite3_bind_int64(insert, 1, applied.seq)
-	bind_text(insert, 2, applied.op.op_id)
-	bind_text(insert, 3, applied.client_id)
-	bind_text(insert, 4, fmt.tprint(applied.op.type))
-	bind_text(insert, 5, string(payload))
-	sqlite3_bind_int64(insert, 6, ts)
-	if inserted := sqlite3_step(insert); inserted != SQLITE_DONE {
-		return ops_write_failure(inserted)
+	sqlite3_bind_int64(insert, 1, pending.seq)
+	bind_text(insert, 2, pending.op_id)
+	bind_text(insert, 3, pending.client_id)
+	bind_text(insert, 4, fmt.tprint(pending.type))
+	bind_text(insert, 5, pending.payload)
+	sqlite3_bind_int64(insert, 6, pending.ts)
+	if write := step_write(insert); write != .written {
+		return write
 	}
 
-	sqlite3_reset(rename)
-	bind_text(rename, 1, applied.op.patch.name)
-	if renamed := sqlite3_step(rename); renamed != SQLITE_DONE {
-		return ops_write_failure(renamed)
+	return write_change(statements, pending.change)
+}
+
+@(private = "file")
+write_change :: proc(statements: Op_Statements, change: Pending_Change) -> Ops_Write {
+	if meta, changed := change.meta.?; changed {
+		if write := write_meta(statements.update_meta, "name", meta.name); write != .written {
+			return write
+		}
+
+		if write := write_meta(statements.update_meta, "grid_period", meta.grid_period); write != .written {
+			return write
+		}
+	}
+
+	if change.cleared {
+		sqlite3_reset(statements.remove_all)
+		if write := step_write(statements.remove_all); write != .written {
+			return write
+		}
+	}
+
+	for id in change.removed {
+		sqlite3_reset(statements.remove)
+		bind_text(statements.remove, 1, id)
+		if write := step_write(statements.remove); write != .written {
+			return write
+		}
+	}
+
+	for row in change.upserted {
+		if write := write_object_row(statements.upsert, row); write != .written {
+			return write
+		}
 	}
 
 	return .written
 }
 
 @(private = "file")
+write_meta :: proc(update: rawptr, key: string, value: Meta_Value) -> Ops_Write {
+	sqlite3_reset(update)
+	bind_text(update, 1, key)
+
+	switch typed in value {
+	case string:
+		bind_text(update, 2, typed)
+	case f64:
+		sqlite3_bind_double(update, 2, typed)
+	case []byte:
+		sqlite3_bind_blob(update, 2, raw_data(typed), c.int(len(typed)), nil)
+	}
+
+	return step_write(update)
+}
+
+@(private = "file")
+write_object_row :: proc(upsert: rawptr, row: Object_Row) -> Ops_Write {
+	sqlite3_reset(upsert)
+	bind_text(upsert, 1, row.id)
+	bind_text(upsert, 2, fmt.tprint(row.kind))
+	bind_text(upsert, 3, row.parent)
+	sqlite3_bind_double(upsert, 4, row.x)
+	sqlite3_bind_double(upsert, 5, row.y)
+	sqlite3_bind_double(upsert, 6, row.w)
+	sqlite3_bind_double(upsert, 7, row.h)
+	sqlite3_bind_double(upsert, 8, row.rot)
+	sqlite3_bind_int64(upsert, 9, i64(row.z))
+	bind_text(upsert, 10, row.props)
+
+	return step_write(upsert)
+}
+
+@(private = "file")
+step_write :: proc(statement: rawptr) -> Ops_Write {
+	if stepped := sqlite3_step(statement); stepped != SQLITE_DONE {
+		return ops_write_failure(stepped)
+	}
+
+	return .written
+}
+
+@(private = "file")
+// An empty Odin string has no data pointer, which SQLite would bind as NULL rather than ''.
 bind_text :: proc(statement: rawptr, index: c.int, text: string) {
-	sqlite3_bind_text(statement, index, raw_data(text), c.int(len(text)), nil)
+	data := raw_data(text) if len(text) > 0 else transmute([^]byte)cstring("")
+	sqlite3_bind_text(statement, index, data, c.int(len(text)), nil)
 }
 
 @(private = "file")

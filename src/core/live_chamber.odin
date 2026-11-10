@@ -3,31 +3,6 @@ package core
 import "base:runtime"
 import "core:strings"
 
-Op_Type :: enum {
-	meta,
-}
-
-Meta_Patch :: struct {
-	name: string,
-}
-
-Op :: struct {
-	op_id: string,
-	type:  Op_Type,
-	patch: Meta_Patch,
-}
-
-Op_Applied :: struct {
-	seq:       i64,
-	client_id: string,
-	op:        Op,
-}
-
-Op_Rejection :: enum {
-	none,
-	invalid_name,
-}
-
 Peer :: struct {
 	client_id: string,
 	name:      string,
@@ -49,6 +24,7 @@ Snapshot :: struct {
 	client_id: string,
 	meta:      Chamber_Meta,
 	seq:       i64,
+	objects:   []Object,
 	peers:     []Peer,
 }
 
@@ -83,6 +59,7 @@ Connected_Client :: struct {
 
 Chamber :: struct {
 	using stored: Stored_Chamber,
+	objects:      map[string]Object,
 	subscribers:  [dynamic]^Subscriber,
 	connected:    [dynamic]Connected_Client,
 }
@@ -94,6 +71,7 @@ ensure_chamber_loaded :: proc(chambers: ^Chambers, stored: Stored_Chamber) -> ^C
 
 	chamber := new(Chamber, chambers.allocator)
 	chamber.stored = copy_stored(stored, chambers.allocator)
+	chamber.objects = make(map[string]Object, chambers.allocator)
 	chamber.subscribers = make([dynamic]^Subscriber, chambers.allocator)
 	chamber.connected = make([dynamic]Connected_Client, chambers.allocator)
 	chambers.loaded[chamber.id] = chamber
@@ -101,7 +79,7 @@ ensure_chamber_loaded :: proc(chambers: ^Chambers, stored: Stored_Chamber) -> ^C
 	return chamber
 }
 
-// The snapshot's peers borrow chamber memory and must be rendered before the caller returns to its event loop.
+// The snapshot's objects and peers borrow chamber memory and must be rendered before the caller returns to its event loop.
 subscribe :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, sink: Event_Sink, allocator := context.allocator) -> (snapshot: Snapshot, subscriber: ^Subscriber, rejection: Subscribe_Rejection) {
 	if len(chamber.subscribers) >= chambers.quotas.subscribers_per_chamber {
 		return {}, nil, .subscriber_limit
@@ -117,6 +95,7 @@ subscribe :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, sink: 
 		client_id = client.client_id,
 		meta      = chamber.meta,
 		seq       = chamber.seq,
+		objects   = snapshot_objects(chamber, allocator),
 		peers     = snapshot_peers(chamber, allocator),
 	}
 
@@ -150,28 +129,6 @@ unsubscribe :: proc(chambers: ^Chambers, subscriber: ^Subscriber) {
 	if len(chamber.subscribers) == 0 {
 		chambers.storage.request_flush(chambers.storage.user_data)
 	}
-}
-
-submit_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: i64, rejection: Op_Rejection) {
-	name, name_ok := trimmed_within(op.patch.name, MAX_CHAMBER_NAME_LENGTH)
-	if !name_ok {
-		return 0, .invalid_name
-	}
-
-	delete(chamber.meta.name, chambers.allocator)
-	chamber.meta.name = strings.clone(name, chambers.allocator)
-	chamber.seq += 1
-
-	applied := Op_Applied {
-		seq       = chamber.seq,
-		client_id = client.client_id,
-		op        = Op{op.op_id, op.type, Meta_Patch{chamber.meta.name}},
-	}
-
-	chambers.storage.append_op(chambers.storage.user_data, chamber.id, applied)
-	broadcast_except(chamber, nil, applied)
-
-	return chamber.seq, .none
 }
 
 @(private)
@@ -228,11 +185,22 @@ snapshot_peers :: proc(chamber: ^Chamber, allocator: runtime.Allocator) -> []Pee
 }
 
 @(private = "file")
+snapshot_objects :: proc(chamber: ^Chamber, allocator: runtime.Allocator) -> []Object {
+	objects := make([dynamic]Object, 0, len(chamber.objects), allocator)
+
+	for _, object in chamber.objects {
+		append(&objects, object)
+	}
+
+	return objects[:]
+}
+
+@(private = "file")
 presence_update :: proc(status: Presence_Status, client_id: string, name: string, chamber: ^Chamber) -> Presence_Update {
 	return Presence_Update{status, client_id, name, len(chamber.connected)}
 }
 
-@(private = "file")
+@(private)
 broadcast_except :: proc(chamber: ^Chamber, excluded: ^Subscriber, event: Chamber_Event) {
 	for subscriber in chamber.subscribers {
 		if subscriber != excluded {
