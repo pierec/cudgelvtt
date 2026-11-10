@@ -1,6 +1,6 @@
 BIN      := out/cudgelvtt
 SRC      := src
-PACKAGES := $(SRC) $(SRC)/core $(SRC)/web $(SRC)/store $(SRC)/json_number
+PACKAGES := $(SRC) $(SRC)/core $(SRC)/web $(SRC)/store $(SRC)/json_number $(SRC)/httpd
 COLLECTIONS := -collection:deps=deps
 LINK     := -extra-linker-flags:-static
 DEPS     := deps/odin-http.stamp
@@ -45,6 +45,7 @@ check-arch:
 	! grep -nE 'import .*"(core:net|core:encoding/json|.*http.*|.*sqlite.*|\.\./web|\.\./store|\.\./json_number)"' $(SRC)/core/*.odin
 	! grep -nE 'import .*"\.\./web"' $(SRC)/store/*.odin
 	! grep -nE 'import .*"\.\./store"' $(SRC)/web/*.odin
+	! grep -nE 'import .*"\.\./(core|web|store)"' $(SRC)/httpd/*.odin
 
 gate:
 	uv run tools/gate.py --milestone $(MILESTONE) $(if $(FINAL),--final)
