@@ -29,7 +29,6 @@ SQLITE_OPEN_READWRITE :: 0x00000002
 SQLITE_PRIMARY_RESULT_MASK :: 0xff
 
 MODEL_VERSION :: 3
-SELECT_MODEL_VERSION :: "PRAGMA user_version"
 CREATE_OPS_TABLE :: "CREATE TABLE ops (seq INTEGER PRIMARY KEY, op_id TEXT NOT NULL, client_id TEXT NOT NULL, type TEXT NOT NULL, payload TEXT NOT NULL, ts INTEGER NOT NULL)"
 CREATE_META_TABLE :: "CREATE TABLE meta (key TEXT PRIMARY KEY NOT NULL, value NOT NULL) WITHOUT ROWID"
 INSERT_META :: "INSERT INTO meta (key, value) VALUES (?1, ?2)"
@@ -113,10 +112,6 @@ read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: 
 	defer sqlite3_close(db)
 
 	if sqlite3_open_v2(strings.clone_to_cstring(path, context.temp_allocator), &db, SQLITE_OPEN_READONLY, nil) != SQLITE_OK {
-		return false
-	}
-
-	if !model_version_current(db, path) {
 		return false
 	}
 
@@ -272,25 +267,6 @@ write_op :: proc(insert: rawptr, rename: rawptr, applied: core.Op_Applied, ts: i
 @(private = "file")
 bind_text :: proc(statement: rawptr, index: c.int, text: string) {
 	sqlite3_bind_text(statement, index, raw_data(text), c.int(len(text)), nil)
-}
-
-// Dev databases are disposable, so another model version is refused rather than migrated.
-@(private = "file")
-model_version_current :: proc(db: rawptr, path: string) -> bool {
-	statement: rawptr
-	defer sqlite3_finalize(statement)
-
-	if sqlite3_prepare_v2(db, SELECT_MODEL_VERSION, -1, &statement, nil) != SQLITE_OK || sqlite3_step(statement) != SQLITE_ROW {
-		return false
-	}
-
-	version := sqlite3_column_int64(statement, 0)
-	if version != MODEL_VERSION {
-		fmt.eprintfln("event=chamber_load_failed path=%q reason=model_version found=%d expected=%d", path, version, MODEL_VERSION)
-		return false
-	}
-
-	return true
 }
 
 @(private = "file")

@@ -416,24 +416,6 @@ a_refused_chamber_does_not_stop_another_from_flushing :: proc(t: ^testing.T) {
 	testing.expect_value(t, loaded_seq(&store, "BBBBBBBB"), 2)
 }
 
-@(test)
-a_database_of_another_model_version_fails_to_load :: proc(t: ^testing.T) {
-	store, root := scratch_store(t, "model-version")
-	defer os.remove_all(root)
-
-	db_path := created_chamber_db(t, &store, "AAAAAAAA")
-
-	db: rawptr
-	testing.expect_value(t, sqlite3_open(db_path, &db), c.int(SQLITE_OK))
-	testing.expect_value(t, sqlite3_exec(db, "PRAGMA user_version = 2", nil, nil, nil), c.int(SQLITE_OK))
-	sqlite3_close(db)
-
-	port := storage_port(&store)
-	_, outcome := port.load_chamber(port.user_data, "AAAAAAAA", context.temp_allocator)
-
-	testing.expect_value(t, outcome, core.Chamber_Load.failed)
-}
-
 loaded_chamber :: proc(store: ^Store, id: string) -> (core.Stored_Chamber, core.Chamber_Load) {
 	port := storage_port(store)
 
