@@ -165,3 +165,14 @@ Feature: Persistence
     Given a chamber with Alice connected
     When the server receives SIGTERM
     Then the server process exits with status 0 within 5 seconds
+
+  @PER-7b @http
+  Scenario: Unwritable ops at SIGTERM fail the exit status
+    Given a server configured with:
+      | flush_interval_seconds | 60 |
+    And a chamber with Alice connected
+    And another process holds a write lock on the chamber's database
+    And a note "Scrap" at (1, 2)
+    When the server receives SIGTERM
+    Then the server process exits with a non-zero status within 10 seconds
+    And the server log records "event=chamber_ops_lost" for the chamber within 1 seconds

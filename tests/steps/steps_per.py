@@ -2,7 +2,9 @@
 
 import hashlib
 import shutil
+import sqlite3
 import threading
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +16,7 @@ from steps import images
 from steps import objects as objs
 from steps.harness import ServerProcess, expect_eventually, line_with
 from steps.members import Member
-from steps.rx import QUOTED, WHO, rx
+from steps.rx import NUM, QUOTED, WHO, rx
 from steps.steps_common import upload_recorded
 from steps.vtt import Vtt
 
@@ -22,6 +24,7 @@ KILL_AFTER_ACKNOWLEDGED = 5
 LOAD_SECONDS = 10.0
 FLUSH_WAIT_SECONDS = 5.0
 BACKUP_DIRECTORY = "backup"
+CHAMBER_DATABASE = "chamber.db"
 
 
 class NotesUnderLoad:
@@ -166,3 +169,27 @@ def _(vtt: Vtt, backup_path: Path):
     assert backup_path.is_dir(), "no copy of the data directory exists"
     vtt.server.configure("data_dir", backup_path)
     vtt.server.start()
+
+
+@pytest.fixture
+def database_locks() -> Iterator[list[sqlite3.Connection]]:
+    connections: list[sqlite3.Connection] = []
+    yield connections
+    for connection in connections:
+        connection.close()
+
+
+@given("another process holds a write lock on the chamber's database")
+def _(vtt: Vtt, database_locks: list[sqlite3.Connection]):
+    path = vtt.server.data_dir / "chambers" / vtt.current_chamber.id / CHAMBER_DATABASE
+    assert path.is_file(), f"{path} does not exist"
+    connection = sqlite3.connect(path, timeout=0, isolation_level=None)
+    database_locks.append(connection)
+    connection.execute("BEGIN EXCLUSIVE")
+
+
+@then(rx("the server process exits with a non-zero status within {seconds} seconds", seconds=NUM("seconds")))
+def _(vtt: Vtt, seconds: float):
+    status = vtt.server.wait_for_exit(seconds)
+    assert status is not None, f"server still running after {seconds} seconds\n{vtt.server.output}"
+    assert status > 0, f"server exit status is {status}\n{vtt.server.output}"
