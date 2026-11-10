@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 129/217. Scenarios passing: 184/304.
+IDs green: 129/217. Scenarios passing: 185/304.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -219,7 +219,7 @@ IDs green: 129/217. Scenarios passing: 184/304.
 | UI-10 | NOT RUN | 2 | ui |
 | UI-10b | NOT RUN | 1 | ui |
 | UI-11 | NOT RUN | 4 | ui |
-| UI-12 | RED | 2 | http, ui |
+| UI-12 | NOT RUN | 2 | http, ui |
 | UI-13 | NOT RUN | 1 | ui |
 
 ## Scenarios
@@ -264,6 +264,7 @@ IDs green: 129/217. Scenarios passing: 184/304.
 | cham.feature | An expired session is refused | PASS |
 | cham.feature | An unauthenticated visitor gets the join form | PASS |
 | cham.feature | A joined member gets the board shell | PASS |
+| cham.feature | The server-rendered page escapes the chamber name | PASS |
 | cham.feature | An expired session opens the rejoin overlay over the board | NOT RUN |
 | cham.feature | A chamber that does not exist responds not found | PASS |
 | cham.feature | Any member can rename the chamber | PASS |
@@ -497,7 +498,6 @@ IDs green: 129/217. Scenarios passing: 184/304.
 | ui.feature | A lost connection shows the banner | NOT RUN |
 | ui.feature | A restored connection shows the resync indicator | NOT RUN |
 | ui.feature | A rejected op shows a transient notice | NOT RUN |
-| ui.feature | The server-rendered page escapes the chamber name | FAIL |
 | ui.feature | The client renders user text literally | NOT RUN |
 | ui.feature | The test seam is available | NOT RUN |
 | undo.feature | A reload empties the history | NOT RUN |
