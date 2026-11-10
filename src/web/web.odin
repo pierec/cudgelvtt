@@ -81,7 +81,6 @@ serve :: proc(chambers: ^core.Chambers, config: Web_Config, endpoint: net.Endpoi
 
 	options := http.Default_Server_Opts
 	options.thread_count = 1
-	options.auto_expect_continue = false
 
 	server: http.Server
 	listen_with_retry(&server, endpoint, options) or_return
@@ -89,31 +88,7 @@ serve :: proc(chambers: ^core.Chambers, config: Web_Config, endpoint: net.Endpoi
 
 	fmt.printfln("cudgelvtt: listening on %s", net.endpoint_to_string(endpoint, context.temp_allocator))
 
-	return http.serve(&server, http.middleware_proc(&routes, refuse_bad_framing))
-}
-
-@(private = "file")
-refuse_bad_framing :: proc(handler: ^http.Handler, request: ^http.Request, response: ^http.Response) {
-	transfer_encoding := header_value(request.headers, "transfer-encoding")
-	content_length := header_value(request.headers, "content-length")
-
-	if !request_framing_is_valid(transfer_encoding, content_length) {
-		http.headers_set_close(&response.headers)
-		respond_error(response, "invalid_payload", .Bad_Request)
-		return
-	}
-
-	next := handler.next.(^http.Handler)
-	next.handle(next, request, response)
-}
-
-@(private = "file")
-header_value :: proc(headers: http.Headers, name: string) -> Maybe(string) {
-	if value, present := http.headers_get_unsafe(headers, name); present {
-		return value
-	}
-
-	return nil
+	return http.serve(&server, routes)
 }
 
 @(private = "file")
