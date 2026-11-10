@@ -4,9 +4,8 @@ import "base:runtime"
 import "core:strings"
 import "core:time"
 
-import http "deps:odin-http"
-
 import "../core"
+import "../httpd"
 
 LANDING_PAGE :: #load("pages/landing.html", string)
 JOIN_PAGE :: #load("pages/join.html", string)
@@ -19,19 +18,13 @@ PLACEHOLDER_OPEN :: "{{"
 NAME_PLACEHOLDER :: "{{name}}"
 ID_PLACEHOLDER :: "{{id}}"
 
-handle_landing_page :: proc(_: ^http.Request, response: ^http.Response) {
-	http.respond_html(response, LANDING_PAGE)
-}
-
-handle_chamber_page :: proc(handler: ^http.Handler, request: ^http.Request, response: ^http.Response) {
-	state := (^Web_State)(handler.user_data)
-
-	chamber, found := resolve_chamber(state, request, response)
+handle_chamber_page :: proc(state: ^Web_State, id: string, request: ^httpd.Request, response: ^httpd.Response) {
+	chamber, found := resolve_chamber(state, id, response)
 	if !found {
 		return
 	}
 
-	if request.url_params[0] != chamber.id {
+	if id != chamber.id {
 		respond_canonical_redirect(response, chamber.id)
 		return
 	}
@@ -40,24 +33,23 @@ handle_chamber_page :: proc(handler: ^http.Handler, request: ^http.Request, resp
 
 	client, is_member := member_session(state.config, request, chamber.id, now, context.temp_allocator)
 	if !is_member {
-		http.respond_html(response, render_page(JOIN_PAGE, chamber, context.temp_allocator))
+		respond_html(response, render_page(JOIN_PAGE, chamber, context.temp_allocator))
 		return
 	}
 
-	append(&response.cookies, session_cookie(state.config, client, now, context.temp_allocator))
-	http.respond_html(response, render_page(BOARD_SHELL_PAGE, chamber, context.temp_allocator))
+	issue_session_cookie(state.config, response, client, now)
+	respond_html(response, render_page(BOARD_SHELL_PAGE, chamber, context.temp_allocator))
 }
 
-handle_static_asset :: proc(request: ^http.Request, response: ^http.Response) {
-	content, known := static_asset(request.url_params[0])
+handle_static_asset :: proc(name: string, response: ^httpd.Response) {
+	content, known := static_asset(name)
 	if !known {
 		respond_error(response, "not_found", .Not_Found)
 		return
 	}
 
-	http.headers_set_content_type(&response.headers, http.Mime_Type.Js)
-	http.body_set(response, content)
-	http.respond(response, http.Status.OK)
+	httpd.set_header(response, "content-type", "application/javascript")
+	strings.write_string(&response.body, content)
 }
 
 static_asset :: proc(name: string) -> (content: string, known: bool) {
@@ -134,7 +126,7 @@ write_html_escaped :: proc(page: ^strings.Builder, text: string) {
 }
 
 @(private = "file")
-respond_canonical_redirect :: proc(response: ^http.Response, chamber_id: string) {
-	http.headers_set_unsafe(&response.headers, "location", strings.concatenate({"/c/", chamber_id}, context.temp_allocator))
-	http.respond(response, http.Status.Permanent_Redirect)
+respond_canonical_redirect :: proc(response: ^httpd.Response, chamber_id: string) {
+	response.status = .Permanent_Redirect
+	httpd.set_header(response, "location", strings.concatenate({"/c/", chamber_id}, context.temp_allocator))
 }

@@ -3,23 +3,19 @@
 // Depends on core; core must never depend on web.
 package web
 
-import "base:intrinsics"
-import "base:runtime"
 import "core:c/libc"
 import "core:encoding/json"
 import "core:fmt"
-import "core:nbio"
 import "core:net"
 import "core:strings"
+import "core:sync"
+import "core:thread"
 import "core:time"
 
-import http "deps:odin-http"
-
 import "../core"
+import "../httpd"
 
-BIND_ATTEMPTS :: 20
-BIND_RETRY_DELAY :: 100 * time.Millisecond
-STOP_SIGNAL_POLL_INTERVAL :: 100 * time.Millisecond
+STOP_SIGNAL_POLL_INTERVAL :: 50 * time.Millisecond
 
 Web_Config :: struct {
 	public_base_url:           string,
@@ -30,10 +26,8 @@ Web_Config :: struct {
 }
 
 Web_State :: struct {
-	chambers:      ^core.Chambers,
-	config:        Web_Config,
-	on_stop:       Stop_Handler,
-	frame_scratch: strings.Builder,
+	chambers: ^core.Chambers,
+	config:   Web_Config,
 }
 
 Stop_Handler :: struct {
@@ -56,92 +50,101 @@ Error_Body :: struct {
 	error: string,
 }
 
-Join_Request :: struct {
-	state:   ^Web_State,
-	chamber: core.Stored_Chamber,
-}
-
-// on_stop runs on the event loop after SIGTERM or SIGINT; it is expected to end the process.
+// Serves until SIGTERM or SIGINT, then runs on_stop, which is expected to end the process.
 serve :: proc(chambers: ^core.Chambers, config: Web_Config, endpoint: net.Endpoint, on_stop: Stop_Handler) -> net.Network_Error {
-	state := Web_State{chambers, config, on_stop, strings.builder_make(runtime.heap_allocator())}
+	state := Web_State{chambers, config}
 
-	router: http.Router
-	http.router_init(&router)
-	http.route_get(&router, "/", http.handler(handle_landing_page))
-	http.route_post(&router, "/chambers", http.Handler{user_data = &state, handle = handle_create_chamber})
-	http.route_get(&router, "/static/([^/]+)", http.handler(handle_static_asset))
-	http.route_get(&router, "/c/([^/]+)", http.Handler{user_data = &state, handle = handle_chamber_page})
-	http.route_post(&router, "/c/([^/]+)/join", http.Handler{user_data = &state, handle = handle_join})
-	http.route_get(&router, "/c/([^/]+)/events", session_only(&state, handle_events))
-	http.route_post(&router, "/c/([^/]+)/ops", session_only(&state, handle_ops))
-	http.route_post(&router, "/c/([^/]+)/img", session_only(&state, handle_image_upload))
-	http.route_get(&router, "/c/([^/]+)/img/(.+)", session_only(&state, handle_image_fetch))
+	server := httpd.Server{handler = handle_request, user_data = &state}
+	httpd.listen(&server, endpoint) or_return
 
-	routes := http.router_handler(&router)
-
-	options := http.Default_Server_Opts
-	options.thread_count = 1
-
-	server: http.Server
-	listen_with_retry(&server, endpoint, options) or_return
-	watch_stop_signals(&state)
-	schedule_chamber_sweep(&state)
+	watch_stop_signals()
+	core.sweep_start(chambers, CHAMBER_SWEEP_INTERVAL)
 
 	fmt.printfln("cudgelvtt: listening on %s", net.endpoint_to_string(endpoint, context.temp_allocator))
 
-	return http.serve(&server, routes)
+	thread.create_and_start_with_poly_data(&server, httpd.serve)
+
+	for !sync.atomic_load(&stop_requested) {
+		time.sleep(STOP_SIGNAL_POLL_INTERVAL)
+	}
+
+	on_stop.stop(on_stop.user_data)
 }
 
 @(private = "file")
 stop_requested: bool
 
-// odin-http's graceful shutdown never finishes while an idle keep-alive connection is open,
-// so the process stops itself: the signal only sets a flag, and the event loop polls it.
 @(private = "file")
-watch_stop_signals :: proc(state: ^Web_State) {
+watch_stop_signals :: proc() {
 	on_stop_signal :: proc "c" (_: i32) {
-		intrinsics.atomic_store(&stop_requested, true)
+		sync.atomic_store(&stop_requested, true)
 	}
 
 	libc.signal(libc.SIGTERM, on_stop_signal)
 	libc.signal(libc.SIGINT, on_stop_signal)
-
-	nbio.timeout_poly(STOP_SIGNAL_POLL_INTERVAL, state, on_stop_signal_poll)
 }
 
 @(private = "file")
-on_stop_signal_poll :: proc(_: ^nbio.Operation, state: ^Web_State) {
-	if intrinsics.atomic_load(&stop_requested) {
-		state.on_stop.stop(state.on_stop.user_data)
-	}
-
-	nbio.timeout_poly(STOP_SIGNAL_POLL_INTERVAL, state, on_stop_signal_poll)
-}
-
-@(private = "file")
-listen_with_retry :: proc(server: ^http.Server, endpoint: net.Endpoint, options: http.Server_Opts) -> (err: net.Network_Error) {
-	for _ in 0 ..< BIND_ATTEMPTS {
-		server^ = {}
-		err = http.listen(server, endpoint, options)
-
-		if err != net.Bind_Error.Address_In_Use {
-			return err
-		}
-
-		time.sleep(BIND_RETRY_DELAY)
-	}
-
-	return err
-}
-
-@(private = "file")
-handle_create_chamber :: proc(handler: ^http.Handler, request: ^http.Request, response: ^http.Response) {
-	read_json_object(request, response, JSON_BODY_LIMIT, handler.user_data, on_creation_object)
-}
-
-@(private = "file")
-on_creation_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.Object) {
+handle_request :: proc(user_data: rawptr, request: ^httpd.Request, response: ^httpd.Response) {
 	state := (^Web_State)(user_data)
+	segments := strings.split(strings.trim_prefix(request.path, "/"), "/", context.temp_allocator)
+
+	reads := request.method == "GET" || request.is_head
+	posts := request.method == "POST"
+
+	switch {
+	case reads && request.path == "/":
+		respond_html(response, LANDING_PAGE)
+
+	case posts && request.path == "/chambers":
+		handle_create_chamber(state, request, response)
+
+	case reads && len(segments) == 2 && segments[0] == "static":
+		handle_static_asset(segments[1], response)
+
+	case len(segments) >= 2 && segments[0] == "c" && segments[1] != "":
+		handle_chamber_route(state, segments[1], segments[2:], request, response)
+
+	case:
+		respond_error(response, "not_found", .Not_Found)
+	}
+}
+
+@(private = "file")
+handle_chamber_route :: proc(state: ^Web_State, id: string, route: []string, request: ^httpd.Request, response: ^httpd.Response) {
+	reads := request.method == "GET" || request.is_head
+	posts := request.method == "POST"
+
+	switch {
+	case reads && len(route) == 0:
+		handle_chamber_page(state, id, request, response)
+
+	case posts && len(route) == 1 && route[0] == "join":
+		handle_join(state, id, request, response)
+
+	case reads && len(route) == 1 && route[0] == "events":
+		handle_session_route(state, id, handle_events, request, response)
+
+	case posts && len(route) == 1 && route[0] == "ops":
+		handle_session_route(state, id, handle_ops, request, response)
+
+	case posts && len(route) == 1 && route[0] == "img":
+		handle_session_route(state, id, handle_image_upload, request, response)
+
+	case reads && len(route) >= 2 && route[0] == "img" && route[1] != "":
+		handle_session_route(state, id, handle_image_fetch, request, response)
+
+	case:
+		respond_error(response, "not_found", .Not_Found)
+	}
+}
+
+@(private = "file")
+handle_create_chamber :: proc(state: ^Web_State, request: ^httpd.Request, response: ^httpd.Response) {
+	fields, read := read_json_object(request, response, JSON_BODY_LIMIT)
+	if !read {
+		return
+	}
 
 	name: Maybe(string)
 	if supplied, present := fields["name"]; present {
@@ -159,7 +162,7 @@ on_creation_object :: proc(user_data: rawptr, response: ^http.Response, fields: 
 	switch rejection {
 	case .none:
 		url := fmt.tprintf("%s/c/%s", state.config.public_base_url, created.id)
-		http.respond_json(response, Chamber_Created_Body{created.id, created.obol, url}, .Created)
+		respond_json(response, Chamber_Created_Body{created.id, created.obol, url}, .Created)
 
 	case .invalid_name:
 		respond_error(response, "invalid_name", .Unprocessable_Content)
@@ -168,26 +171,21 @@ on_creation_object :: proc(user_data: rawptr, response: ^http.Response, fields: 
 		respond_error(response, "chamber_limit", .Too_Many_Requests)
 
 	case .storage_failed:
-		http.respond(response, http.Status.Internal_Server_Error)
+		respond_failure(response)
 	}
 }
 
 @(private = "file")
-handle_join :: proc(handler: ^http.Handler, request: ^http.Request, response: ^http.Response) {
-	state := (^Web_State)(handler.user_data)
-
-	chamber, found := resolve_chamber(state, request, response)
+handle_join :: proc(state: ^Web_State, id: string, request: ^httpd.Request, response: ^httpd.Response) {
+	chamber, found := resolve_chamber(state, id, response)
 	if !found {
 		return
 	}
 
-	join := new_clone(Join_Request{state, chamber}, context.temp_allocator)
-	read_json_object(request, response, JSON_BODY_LIMIT, join, on_join_object)
-}
-
-@(private = "file")
-on_join_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.Object) {
-	join := (^Join_Request)(user_data)
+	fields, read := read_json_object(request, response, JSON_BODY_LIMIT)
+	if !read {
+		return
+	}
 
 	name, name_ok := fields["name"].(json.String)
 	obol, obol_ok := fields["obol"].(json.String)
@@ -196,12 +194,12 @@ on_join_object :: proc(user_data: rawptr, response: ^http.Response, fields: json
 		return
 	}
 
-	client, rejection := core.join_chamber(join.state.chambers, join.chamber, name, obol, context.temp_allocator)
+	client, rejection := core.join_chamber(state.chambers, chamber, name, obol, context.temp_allocator)
 
 	switch rejection {
 	case .none:
-		append(&response.cookies, session_cookie(join.state.config, client, time.now(), context.temp_allocator))
-		http.respond_json(response, Joined_Body{client.client_id, client.name})
+		issue_session_cookie(state.config, response, client, time.now())
+		respond_json(response, Joined_Body{client.client_id, client.name})
 
 	case .invalid_obol:
 		respond_error(response, "invalid_obol", .Forbidden)
@@ -211,6 +209,25 @@ on_join_object :: proc(user_data: rawptr, response: ^http.Response, fields: json
 	}
 }
 
-respond_error :: proc(response: ^http.Response, code: string, status: http.Status) {
-	http.respond_json(response, Error_Body{code}, status)
+respond_json :: proc(response: ^httpd.Response, body: any, status := httpd.Status.OK) {
+	response.status = status
+	httpd.set_header(response, "content-type", "application/json")
+
+	options: json.Marshal_Options
+	json.marshal_to_builder(&response.body, body, &options)
+}
+
+respond_error :: proc(response: ^httpd.Response, code: string, status: httpd.Status) {
+	respond_json(response, Error_Body{code}, status)
+}
+
+respond_html :: proc(response: ^httpd.Response, page: string) {
+	httpd.set_header(response, "content-type", "text/html; charset=utf-8")
+	strings.write_string(&response.body, page)
+}
+
+// A storage failure may leave the request half read, so the connection does not carry another.
+respond_failure :: proc(response: ^httpd.Response) {
+	response.status = .Internal_Server_Error
+	response.close = true
 }

@@ -11,6 +11,7 @@ import "store"
 import "web"
 
 DEFAULT_CONFIG_PATH :: "cudgelvtt.conf"
+LOAD_BUSY_TIMEOUT_MS :: 1000
 
 main :: proc() {
 	config := load_config()
@@ -22,6 +23,7 @@ main :: proc() {
 
 	chamber_store: store.Store
 	store.store_init(&chamber_store, config.data_dir)
+	chamber_store.read_busy_timeout_ms = LOAD_BUSY_TIMEOUT_MS
 	store.writer_start(&chamber_store, config.flush_interval_seconds)
 
 	residency := core.Residency {

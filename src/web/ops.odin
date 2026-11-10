@@ -5,17 +5,10 @@ import "core:math"
 import "core:reflect"
 import "core:time"
 
-import http "deps:odin-http"
-
 import "../core"
+import "../httpd"
 
 OBJECT_FIELDS :: []string{"id", "kind", "parent", "x", "y", "w", "h", "rot", "z", "props"}
-
-Op_Request :: struct {
-	state:      ^Web_State,
-	chamber_id: string,
-	client:     core.Client,
-}
 
 Op_Reply :: struct {
 	seq: Maybe(i64),
@@ -27,24 +20,11 @@ Op_Parse_Failure :: enum {
 	unknown_kind,
 }
 
-handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.Client, request: ^http.Request, response: ^http.Response) {
-	op_request := new_clone(Op_Request{state, stored.id, client}, context.temp_allocator)
-
-	read_json_object(request, response, state.chambers.quotas.op_payload_bytes, op_request, on_op_object)
-}
-
-@(private = "file")
-on_op_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.Object) {
-	op_request := (^Op_Request)(user_data)
-
-	// The chamber may have left memory while the body was read, so it is resolved only now.
-	chamber, loaded := core.hold_chamber(op_request.state.chambers, op_request.chamber_id)
-	if !loaded {
-		http.headers_set_close(&response.headers)
-		http.respond(response, http.Status.Internal_Server_Error)
+handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.Client, request: ^httpd.Request, response: ^httpd.Response) {
+	fields, read := read_json_object(request, response, state.chambers.quotas.op_payload_bytes)
+	if !read {
 		return
 	}
-	defer core.release_chamber(op_request.state.chambers, chamber)
 
 	op, failure := parse_op(fields)
 	age, age_ok := parse_op_age(fields)
@@ -58,11 +38,18 @@ on_op_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.O
 		return
 	}
 
-	seq, rejection := core.submit_op(op_request.state.chambers, chamber, op_request.client, op, age)
+	chamber, loaded := core.hold_chamber(state.chambers, stored.id)
+	if !loaded {
+		respond_failure(response)
+		return
+	}
+
+	seq, rejection := core.submit_op(state.chambers, chamber, client, op, age)
+	core.release_chamber(state.chambers, chamber)
 
 	switch rejection {
 	case .none:
-		http.respond_json(response, Op_Reply{seq})
+		respond_json(response, Op_Reply{seq})
 
 	case .invalid_payload:
 		respond_error(response, "invalid_payload", .Bad_Request)
@@ -72,8 +59,7 @@ on_op_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.O
 		respond_error(response, code, .Conflict)
 
 	case .storage_failed:
-		http.headers_set_close(&response.headers)
-		http.respond(response, http.Status.Internal_Server_Error)
+		respond_failure(response)
 
 	case .invalid_name, .immutable_field, .invalid_size, .parent_not_room, .unknown_attachment_room, .t_out_of_range, .invalid_grid_period, .invalid_corridor, .room_cannot_have_parent, .corridor_cannot_have_parent, .rotation_not_allowed, .parent_without_coordinates, .duplicate_door_number, .duplicate_ellipse_side, .unknown_image, .object_quota_exceeded:
 		code, _ := reflect.enum_name_from_value(rejection)

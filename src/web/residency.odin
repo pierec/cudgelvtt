@@ -1,7 +1,6 @@
 package web
 
 import "core:fmt"
-import "core:nbio"
 import "core:time"
 
 import "../core"
@@ -20,16 +19,4 @@ log_residency :: proc(change: core.Residency_Change, chamber_id: string) {
 	case .evicted:
 		fmt.printfln("event=chamber_evicted id=%s", chamber_id)
 	}
-}
-
-@(private)
-schedule_chamber_sweep :: proc(state: ^Web_State) {
-	nbio.timeout_poly(CHAMBER_SWEEP_INTERVAL, state, on_chamber_sweep)
-}
-
-@(private = "file")
-on_chamber_sweep :: proc(_: ^nbio.Operation, state: ^Web_State) {
-	core.sweep_chambers(state.chambers)
-
-	schedule_chamber_sweep(state)
 }

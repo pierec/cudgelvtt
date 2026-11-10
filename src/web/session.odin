@@ -12,26 +12,43 @@ import "core:strconv"
 import "core:strings"
 import "core:time"
 
-import http "deps:odin-http"
-
 import "../core"
+import "../httpd"
 
 SESSION_COOKIE_PREFIX :: "vtt_"
 HTTPS_PREFIX :: "https://"
 SESSION_SIGNED_FIELDS :: 3
 
-session_cookie :: proc(config: Web_Config, client: core.Client, now: time.Time, allocator: runtime.Allocator) -> http.Cookie {
+Session_Cookie :: struct {
+	name:            string,
+	value:           string,
+	path:            string,
+	max_age_seconds: int,
+	secure:          bool,
+}
+
+session_cookie :: proc(config: Web_Config, client: core.Client, now: time.Time, allocator: runtime.Allocator) -> Session_Cookie {
 	expires_at := time.to_unix_seconds(now) + i64(config.session_ttl_seconds)
 
-	return http.Cookie {
+	return Session_Cookie {
 		name = strings.concatenate({SESSION_COOKIE_PREFIX, client.chamber_id}, allocator),
 		value = session_value(config.session_secret, client, expires_at, allocator),
 		path = fmt.aprintf("/c/%s", client.chamber_id, allocator = allocator),
-		max_age_secs = config.session_ttl_seconds,
-		http_only = true,
+		max_age_seconds = config.session_ttl_seconds,
 		secure = strings.has_prefix(config.public_base_url, HTTPS_PREFIX),
-		same_site = .Lax,
 	}
+}
+
+// Scripts never read the cookie, and it is not sent on cross-site subrequests.
+set_cookie_value :: proc(cookie: Session_Cookie, allocator: runtime.Allocator) -> string {
+	secure := "; Secure" if cookie.secure else ""
+
+	return fmt.aprintf("%s=%s; Path=%s; Max-Age=%d; HttpOnly; SameSite=Lax%s", cookie.name, cookie.value, cookie.path, cookie.max_age_seconds, secure, allocator = allocator)
+}
+
+issue_session_cookie :: proc(config: Web_Config, response: ^httpd.Response, client: core.Client, now: time.Time) {
+	cookie := session_cookie(config, client, now, context.temp_allocator)
+	httpd.set_header(response, "set-cookie", set_cookie_value(cookie, context.temp_allocator))
 }
 
 session_value :: proc(secret: []byte, client: core.Client, expires_at: i64, allocator: runtime.Allocator) -> string {
@@ -41,9 +58,9 @@ session_value :: proc(secret: []byte, client: core.Client, expires_at: i64, allo
 	return fmt.aprintf("%s.%s", fields, session_tag(secret, client.chamber_id, fields), allocator = allocator)
 }
 
-member_session :: proc(config: Web_Config, request: ^http.Request, chamber_id: string, now: time.Time, allocator: runtime.Allocator) -> (client: core.Client, ok: bool) {
+member_session :: proc(config: Web_Config, request: ^httpd.Request, chamber_id: string, now: time.Time, allocator: runtime.Allocator) -> (client: core.Client, ok: bool) {
 	cookie_name := strings.concatenate({SESSION_COOKIE_PREFIX, chamber_id}, context.temp_allocator)
-	value := http.request_cookie_get(request, cookie_name) or_return
+	value := httpd.request_cookie(request, cookie_name) or_return
 
 	return verify_session(config.session_secret, chamber_id, value, now, allocator)
 }

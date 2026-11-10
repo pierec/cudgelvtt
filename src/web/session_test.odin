@@ -22,11 +22,13 @@ the_cookie_carries_its_chamber_scope_and_protections :: proc(t: ^testing.T) {
 	cookie := session_cookie(test_config(), test_client(), time.unix(1000, 0), context.temp_allocator)
 
 	testing.expect_value(t, cookie.name, "vtt_ABCDEFGH")
-	testing.expect_value(t, cookie.path.?, "/c/ABCDEFGH")
-	testing.expect_value(t, cookie.max_age_secs.?, 60)
-	testing.expect(t, cookie.http_only)
-	testing.expect(t, cookie.same_site == .Lax)
+	testing.expect_value(t, cookie.path, "/c/ABCDEFGH")
+	testing.expect_value(t, cookie.max_age_seconds, 60)
 	testing.expect(t, !cookie.secure)
+
+	header := set_cookie_value(cookie, context.temp_allocator)
+	testing.expect(t, strings.contains(header, "; Path=/c/ABCDEFGH; Max-Age=60; HttpOnly; SameSite=Lax"))
+	testing.expect(t, !strings.contains(header, "Secure"))
 }
 
 @(test)
