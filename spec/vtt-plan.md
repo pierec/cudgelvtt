@@ -327,30 +327,69 @@ not a concern.
 
 The unit of serialization is the chamber, not the process, and the choice of
 transport must not shape the core.
-- [ ] The core is safe to call from any thread. Each loaded chamber has its
+- [x] The core is safe to call from any thread. Each loaded chamber has its
       own lock, covering apply, broadcast and the snapshot with its
       subscription ([SYNC-2]). A registry lock guards the loaded chambers
       and residency decisions and is never held while waiting for a chamber.
-      Lock order: registry, chamber, writer. Entry points take a chamber id
-      and pin the chamber, so the sweep never frees one in use. A load reads
-      storage outside the registry lock. The snapshot reaches a subscriber
-      through its sink, under the chamber lock. The core owns its sweep
-      thread. The writer thread is unchanged.
-- [ ] A small blocking HTTP/1.1 server over `core:net` serves `ops` and
-      `events` only: one thread per connection; a POST calls the core on its
-      own thread; each subscriber thread drains its own byte-bounded queue
-      with a socket send timeout for [SYNC-9], and waits in `poll` on the
-      socket and a wake descriptor so a disconnect is seen at once. The
-      chamber load runs on the requesting thread with `sqlite3_busy_timeout`.
-- [ ] Rerun ADR 0002's measurements, direct and behind Caddy, against the M0
-      binary and the spike on the same machine: p50/p99/worst event latency
-      over 5 streams, a 12.8 MB flood with a stalled client, overflow and
-      send-timeout drops, disconnect detection, reconnect.
-- [ ] Observe, without gating on it, the latency in one chamber while
-      another has a flood with a stalled client, a large-snapshot join, and
-      a load against a locked `chamber.db`.
-- [ ] Count what it would delete: the watchdog, linger resets, deferred
-      frees, odin-http patches, and the load race workaround.
+      Lock order: registry, chamber, writer. An adapter reaches a chamber
+      only through `hold_chamber` and `release_chamber`, which pin and lock
+      it, so the sweep never frees one in use. A load reads storage outside
+      the registry lock. The snapshot is rendered while the chamber is held.
+      The core owns its sweep thread. The writer thread is unchanged.
+      Done in `src/core`, with the product still on the loop: unit tests,
+      a threaded test clean under `-sanitize:thread`, and the 272 `http`
+      scenarios pass.
+- [x] A small blocking HTTP/1.1 server over `core:net` serves `ops` and
+      `events` only (`spike/threaded/`, `make spike-threaded`): one thread
+      per connection; a POST calls the core on its own thread; each
+      subscriber thread drains its own byte-bounded queue and waits in
+      `poll` on the socket and a wake descriptor, so a disconnect is seen at
+      once. The chamber load runs on the requesting thread with
+      `sqlite3_busy_timeout`. Two findings: a blocking send with
+      `SO_SNDTIMEO` dropped a stalled subscriber after up to twice the
+      timeout, so the send waits for writability and then sends what fits;
+      and an overflow shuts the socket down to end a send in progress.
+- [x] Measured 2026-11-10 with `spike/m0/probe.py --threaded` on a 4-core
+      machine, 5 streams, 80-byte events. Each range is the spread over 4 to
+      6 runs.
+
+      | Server, path                     | p50 ms  | p99 ms   | worst ms |
+      |----------------------------------|---------|----------|----------|
+      | M0 binary, direct                | 0.7-1.0 | 3.3-3.9  | 5.5-9.3  |
+      | Product on the loop, direct      | 0.9-2.0 | 2.2-5.0  | 2.5-7.5  |
+      | Threaded spike, direct           | 0.9-1.5 | 2.1-6.8  | 2.4-13.9 |
+      | Product on the loop, behind Caddy| 2.8-3.6 | 5.3-6.9  | 35-37    |
+      | Threaded spike, behind Caddy     | 2.5-3.0 | 4.8-6.5  | 6.1-10.0 |
+
+      The product and the spike ran the same ops over one kept-alive
+      connection; the M0 binary publishes opaque bytes over a connection
+      per event and parses nothing.
+      A 12.8 MB flood of 60 KB ops with a stalled client: p50 10-13 ms on
+      the spike and 13-15 ms on the product, so that cost is the op, not
+      the transport. Overflow drop, send-timeout drop, disconnect
+      detection and reconnect all work, direct and behind Caddy. Five
+      kill -9 runs left a contiguous seq prefix.
+- [x] Observed, not gated: p99 and worst latency in one chamber while
+      another is made slow.
+
+      | Other chamber has                | Loop p99 / worst ms | Spike p99 / worst ms |
+      |----------------------------------|---------------------|----------------------|
+      | nothing                          | 3.5 / 4.0           | 2.8 / 3.6            |
+      | a flood with a stalled client    | 6.6 / 12.4          | 1.1 / 4.6            |
+      | joins of a 17 MiB snapshot       | 719 / 960           | 3.1 / 20.2           |
+      | loads against a locked database  | not run             | 2.6 / 4.2            |
+
+      On the spike the loads waited up to 960 ms for the lock and then
+      succeeded; the loop answers 500 there.
+- [x] Counted. Leaves the tree: about 240 lines of stream mechanics in
+      `src/web/sse.odin` (about 190 in the spike), about 130 lines of image
+      download pump and watchdog (a blocking loop of about 30), the stop
+      poll and sweep timers, the six odin-http patches (460 lines of diff),
+      and odin-http's server itself (about 3900 lines) with the coupling to
+      its internals. Enters the tree: `spike/threaded/http.odin`, 355
+      lines, and an estimated 100 more for cookies, response headers,
+      `HEAD` and streamed bodies. The code we wrote grows by about 280
+      lines; the transport code in the binary shrinks by about 3900.
 - **Gate:** latency no worse than ADR 0002's figures and a clear net
   reduction in transport code. Pass -> an ADR superseding 0002 and a
   migration of the remaining routes (pages, join, images) with the http
@@ -358,6 +397,11 @@ transport must not shape the core.
   loop and fix the load race there: wait for the chamber's drain, retry off
   the loop, then answer 503 `storage_busy` with `Retry-After` (needs a spec
   change).
+- **Result:** for the user to judge; ADR 0020 is `Proposed`. Medians match
+  the loop, and behind Caddy the spike is better throughout. Direct, the
+  spike's worst event exceeded ADR 0002's 7 ms in some runs (up to 14 ms).
+  The code count passes only if the patched library counts as transport
+  code.
 
 ### M3 - Canvas client
 Rendering, tools, containment, corridors, doors, notices.
