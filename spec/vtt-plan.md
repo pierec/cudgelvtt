@@ -242,6 +242,12 @@ playtest and adjust to reality.
   one id reads storage once per idle window rather than per request
   (ADR 0007). Lands in M2 with idle unload and pressure eviction, which
   bound the memory it costs.
+- Load racing the writer: once chambers unload, a read-only load can meet
+  the writer thread's last flush and fail with `SQLITE_BUSY` or
+  `SQLITE_BUSY_RECOVERY` (measured in review: about a quarter of loads in a
+  tight open/insert/close loop). A busy timeout would stall the event loop,
+  so a load should wait for the chamber's drain to finish or retry off the
+  loop instead.
 
 ### Transient memory
 - `snapshot` event JSON built in a request-scoped temp allocator, freed
