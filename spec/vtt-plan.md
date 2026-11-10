@@ -237,6 +237,11 @@ playtest and adjust to reality.
   LRU idle chambers; never evict a chamber with live subs or unwritten ops.
 - Accounting: estimated bytes per chamber = sum of applied op payload
   sizes. Crude, free, no `size_of` walking.
+- Loading: a chamber page visit or join that misses the loaded chambers
+  loads the chamber, as an `events` or `ops` miss does, so a flood against
+  one id reads storage once per idle window rather than per request
+  (ADR 0007). Lands in M2 with idle unload and pressure eviction, which
+  bound the memory it costs.
 
 ### Transient memory
 - `snapshot` event JSON built in a request-scoped temp allocator, freed
