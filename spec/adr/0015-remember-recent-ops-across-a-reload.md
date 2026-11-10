@@ -1,6 +1,6 @@
 # 0015. Remember recent ops across a reload
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-10
 
 ## Context

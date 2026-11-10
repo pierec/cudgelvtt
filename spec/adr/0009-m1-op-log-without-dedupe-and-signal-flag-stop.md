@@ -1,6 +1,6 @@
 # 0009. Land the op log without dedupe, and stop by a polled signal flag
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-09
 
 ## Context
