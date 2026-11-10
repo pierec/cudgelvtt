@@ -1,6 +1,6 @@
 # 0010. Stream images through the storage port and take over the socket for them
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-09
 
 ## Context
