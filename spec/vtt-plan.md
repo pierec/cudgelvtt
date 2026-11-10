@@ -404,10 +404,14 @@ transport must not shape the core.
   with other load, and is more than good enough. The patched library counts
   as transport code, so the transport shrinks. Isolation between chambers,
   though not gated, weighed in favour.
-- [ ] Migrate the remaining routes (pages, join, images, static) to the
-      blocking server, then remove odin-http and its patches. Before the
-      image routes move, `store.write_image` needs a lock per chamber, and
-      chunked request bodies need a decision (ADR 0020).
+- [x] Migrated 2026-11-11: every route is served by `src/httpd`, one thread
+      per connection, and odin-http and its six patches are out of the
+      product. The 272 `http` scenarios, `make test-transport` and
+      `tools/crash_gate.py` pass. `web` shrank by about 250 lines; `httpd`
+      is about 465. Only the M0 spike still builds on odin-http
+      (`make spike` fetches it).
+- [ ] Before real use: a lock per chamber in `store.write_image`, and a
+      decision on chunked request bodies, now answered 501 (ADR 0020).
 
 ### M3 - Canvas client
 Rendering, tools, containment, corridors, doors, notices.

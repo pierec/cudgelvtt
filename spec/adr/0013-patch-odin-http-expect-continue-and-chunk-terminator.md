@@ -1,6 +1,6 @@
 # 0013. More odin-http patches: Expect 100-continue, the chunk-data terminator, and bounded scanning
 
-- **Status:** Accepted
+- **Status:** Superseded by 0020
 - **Date:** 2026-11-10
 
 ## Context

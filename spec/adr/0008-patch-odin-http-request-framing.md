@@ -1,6 +1,6 @@
 # 0008. Patch odin-http's request body framing, carried as patch files over the pinned commit
 
-- **Status:** Accepted
+- **Status:** Superseded by 0020
 - **Date:** 2026-11-09
 
 ## Context

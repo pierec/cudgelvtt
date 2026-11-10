@@ -1,6 +1,6 @@
 # 0018. Time SSE writes by progress and reset dropped streams
 
-- **Status:** Accepted
+- **Status:** Superseded by 0020
 - **Date:** 2026-11-10
 
 ## Context
