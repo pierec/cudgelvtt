@@ -7,7 +7,7 @@
 
 [CHAM-3b] allows the obol to be persisted only as a salted hash, and the plan keeps `obol_hash` and `salt` in chamber meta. Neither fixes the algorithm, and every stored chamber depends on the choice once joining verifies against it.
 
-A 9-character obol from a 31-character alphabet carries about 44.6 bits of entropy, generated from a cryptographic source. It is never chosen by a person, so dictionary attacks do not apply. Verification will run on the single event loop of ADR 0002, where a deliberately slow hash delays every stream.
+A 9-character obol from a 31-character alphabet carries about 44.6 bits of entropy, generated from a cryptographic source. It is never chosen by a person, so dictionary attacks do not apply. Verification runs once per join, on the single event loop of ADR 0002; later requests are authorized by the session cookie of ADR 0006, not the obol. A deliberately slow hash would still delay every open stream during each join.
 
 Reading a hash requires access to the data directory, and that directory already holds the whole board in plain form.
 
