@@ -1,6 +1,6 @@
 # 0014. Hand storage the state an op leaves
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-10
 
 ## Context

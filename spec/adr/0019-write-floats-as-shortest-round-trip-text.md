@@ -1,6 +1,6 @@
 # 0019. Write floats as shortest round-trip text
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-10
 
 ## Context

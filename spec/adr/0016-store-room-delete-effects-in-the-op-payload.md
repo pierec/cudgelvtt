@@ -1,6 +1,6 @@
 # 0016. Store a room delete's effects in the op payload
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-10
 
 ## Context

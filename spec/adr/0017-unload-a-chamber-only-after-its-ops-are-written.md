@@ -1,6 +1,6 @@
 # 0017. Unload a chamber only after its ops are written
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-10
 
 ## Context
