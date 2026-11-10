@@ -1,6 +1,6 @@
 # 0006. Sign session cookies with HMAC-SHA256 and a per-server secret file
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-09
 
 ## Context
