@@ -103,7 +103,7 @@ pending_op_record :: proc(chamber_id: string, applied: core.Op_Applied, change: 
 		op_id      = strings.clone(applied.op.op_id, allocator),
 		client_id  = strings.clone(applied.client_id, allocator),
 		type       = applied.op.type,
-		payload    = marshal_stored(stored_op(applied.op), allocator),
+		payload    = marshal_stored(stored_op(applied), allocator),
 		ts         = ts,
 		change     = Pending_Change{cleared = change.cleared},
 	}
@@ -163,12 +163,19 @@ free_pending_op :: proc(pending: Pending_Op, allocator: runtime.Allocator) {
 // The `ops.payload` format: the op's set fields, with only the listed fields of a patch.
 @(private = "file")
 Stored_Op :: struct {
-	op_id:  string,
-	type:   core.Op_Type,
-	object: Maybe(core.Object) `json:",omitempty"`,
-	id:     string `json:",omitempty"`,
-	patch:  Maybe(Stored_Patch) `json:",omitempty"`,
-	meta:   Maybe(Stored_Meta_Patch) `json:",omitempty"`,
+	op_id:   string,
+	type:    core.Op_Type,
+	object:  Maybe(core.Object) `json:",omitempty"`,
+	id:      string `json:",omitempty"`,
+	patch:   Maybe(Stored_Patch) `json:",omitempty"`,
+	meta:    Maybe(Stored_Meta_Patch) `json:",omitempty"`,
+	effects: []Stored_Effect `json:",omitempty"`,
+}
+
+@(private = "file")
+Stored_Effect :: struct {
+	id:    string,
+	patch: Stored_Patch,
 }
 
 @(private = "file")
@@ -190,7 +197,8 @@ Stored_Patch :: struct {
 }
 
 @(private = "file")
-stored_op :: proc(op: core.Op) -> Stored_Op {
+stored_op :: proc(applied: core.Op_Applied) -> Stored_Op {
+	op := applied.op
 	stored := Stored_Op{op_id = op.op_id, type = op.type, object = op.object, id = op.id}
 
 	if meta, listed := op.meta.?; listed {
@@ -198,10 +206,20 @@ stored_op :: proc(op: core.Op) -> Stored_Op {
 	}
 
 	if patch, listed := op.patch.?; listed {
-		stored.patch = Stored_Patch{patch.parent, patch.x, patch.y, patch.w, patch.h, patch.rot, patch.z, patch.props}
+		stored.patch = stored_patch(patch)
+	}
+
+	stored.effects = make([]Stored_Effect, len(applied.effects), context.temp_allocator)
+	for effect, index in applied.effects {
+		stored.effects[index] = Stored_Effect{effect.id, stored_patch(effect.patch)}
 	}
 
 	return stored
+}
+
+@(private = "file")
+stored_patch :: proc(patch: core.Object_Patch) -> Stored_Patch {
+	return Stored_Patch{patch.parent, patch.x, patch.y, patch.w, patch.h, patch.rot, patch.z, patch.props}
 }
 
 // The stored types are all marshallable, so only running out of memory can fail here.

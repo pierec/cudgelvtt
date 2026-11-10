@@ -197,7 +197,7 @@ double_commit :: proc(user_data: rawptr, chamber_id: string, batch: []Pending_Op
 }
 
 rename_record :: proc(chamber_id: string, seq: i64, allocator: runtime.Allocator) -> Pending_Op {
-	applied := core.Op_Applied{seq, "client", core.Op{op_id = "op", type = .meta, meta = core.Meta_Patch{name = "Name"}}}
+	applied := core.Op_Applied{seq, "client", core.Op{op_id = "op", type = .meta, meta = core.Meta_Patch{name = "Name"}}, nil}
 	change := core.Projection_Change{meta = core.Chamber_Meta{"Name", core.DEFAULT_GRID_PERIOD}}
 
 	return pending_op_record(chamber_id, applied, change, 0, allocator)
@@ -759,7 +759,7 @@ an_image_of_an_unsafe_chamber_id_or_file_fails_to_open :: proc(t: ^testing.T) {
 
 object_change_at :: proc(seq: i64, change: core.Projection_Change) -> []Pending_Op {
 	batch := make([]Pending_Op, 1, context.temp_allocator)
-	applied := core.Op_Applied{seq, "client", core.Op{op_id = "op", type = .add}}
+	applied := core.Op_Applied{seq, "client", core.Op{op_id = "op", type = .add}, nil}
 	batch[0] = pending_op_record("AAAAAAAA", applied, change, 0, context.temp_allocator)
 
 	return batch
@@ -829,12 +829,22 @@ committed_changes_maintain_the_objects_projection :: proc(t: ^testing.T) {
 @(test)
 a_stored_update_payload_lists_only_the_patched_fields :: proc(t: ^testing.T) {
 	update := core.Op{op_id = "op", type = .update, id = "a", patch = core.Object_Patch{x = 9}}
-	pending := pending_op_record("AAAAAAAA", core.Op_Applied{1, "client", update}, {}, 0, context.temp_allocator)
+	pending := pending_op_record("AAAAAAAA", core.Op_Applied{1, "client", update, nil}, {}, 0, context.temp_allocator)
 
 	testing.expect(t, strings.has_prefix(pending.payload, `{"op_id":"op","type":"update","id":"a","patch":{"x":9`))
 	testing.expect(t, strings.has_suffix(pending.payload, "}}"))
 	testing.expect(t, !strings.contains(pending.payload, `"y"`))
 	testing.expect(t, !strings.contains(pending.payload, `"object"`))
+}
+
+@(test)
+a_stored_room_delete_payload_carries_its_effects :: proc(t: ^testing.T) {
+	delete_op := core.Op{op_id = "op", type = .delete, id = "hall"}
+	effects := []core.Effect{{"scrap", core.Object_Patch{parent = "", x = 105, y = 106}}}
+	pending := pending_op_record("AAAAAAAA", core.Op_Applied{1, "client", delete_op, effects}, {}, 0, context.temp_allocator)
+
+	testing.expect(t, strings.has_prefix(pending.payload, `{"op_id":"op","type":"delete","id":"hall","effects":[{"id":"scrap","patch":{"parent":"","x":105`))
+	testing.expect(t, strings.contains(pending.payload, `"y":106`))
 }
 
 @(test)
@@ -848,7 +858,7 @@ the_latest_applied_ops_load_back_oldest_first :: proc(t: ^testing.T) {
 	for &pending, index in batch {
 		seq := i64(index + 1)
 		op := core.Op{op_id = fmt.tprintf("op-%d", seq), type = .clear}
-		pending = pending_op_record("AAAAAAAA", core.Op_Applied{seq, "client", op}, {cleared = true}, 0, context.temp_allocator)
+		pending = pending_op_record("AAAAAAAA", core.Op_Applied{seq, "client", op, nil}, {cleared = true}, 0, context.temp_allocator)
 	}
 	commit_chamber_ops(&store, "AAAAAAAA", batch)
 

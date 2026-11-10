@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 114/217. Scenarios passing: 163/304.
+IDs green: 116/217. Scenarios passing: 171/304.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -64,14 +64,14 @@ IDs green: 114/217. Scenarios passing: 163/304.
 | ROOM-3e | NOT RUN | 1 | ui |
 | ROOM-4 | NOT RUN | 4 | http, ui |
 | ROOM-5 | NOT RUN | 3 | http, ui |
-| ROOM-6 | RED | 1 | http |
-| ROOM-6b | RED | 2 | http, ui |
+| ROOM-6 | GREEN | 1 | http |
+| ROOM-6b | NOT RUN | 2 | http, ui |
 | ROOM-7 | GREEN | 1 | http |
 | ROOM-8 | NOT RUN | 1 | ui |
-| ROOM-10 | RED | 5 | http, ui |
-| ROOM-10b | RED | 3 | http, ui |
-| ROOM-10c | RED | 4 | http, ui |
-| ROOM-10d | RED | 2 | http, ui |
+| ROOM-10 | NOT RUN | 5 | http, ui |
+| ROOM-10b | NOT RUN | 3 | http, ui |
+| ROOM-10c | NOT RUN | 4 | http, ui |
+| ROOM-10d | NOT RUN | 2 | http, ui |
 | ROOM-11b | NOT RUN | 3 | http, ui |
 | ROOM-11c | NOT RUN | 1 | ui |
 | ROOM-12 | NOT RUN | 1 | ui |
@@ -82,8 +82,8 @@ IDs green: 114/217. Scenarios passing: 163/304.
 | CORR-2 | NOT RUN | 2 | ui |
 | CORR-3 | GREEN | 2 | http |
 | CORR-3b | NOT RUN | 3 | http, ui |
-| CORR-4 | RED | 5 | http |
-| CORR-4b | RED | 2 | http, ui |
+| CORR-4 | GREEN | 5 | http |
+| CORR-4b | NOT RUN | 2 | http, ui |
 | CORR-5 | NOT RUN | 2 | ui |
 | CORR-5b | NOT RUN | 3 | ui |
 | CORR-5d | NOT RUN | 1 | ui |
@@ -282,8 +282,8 @@ IDs green: 114/217. Scenarios passing: 163/304.
 | corr.feature | The snapshot keeps the attachment reference | PASS |
 | corr.feature | A room move leaves the attachment reference untouched | PASS |
 | corr.feature | A room move sends no corridor op | PASS |
-| corr.feature | Deleting a room frees attached endpoints in the stored state | FAIL |
-| corr.feature | The delete event carries the corridor conversion | FAIL |
+| corr.feature | Deleting a room frees attached endpoints in the stored state | PASS |
+| corr.feature | The delete event carries the corridor conversion | PASS |
 | corr.feature | A middle point cannot attach | PASS |
 | corr.feature | An attached endpoint follows a moved room | NOT RUN |
 | corr.feature | An attached endpoint follows a resized room | NOT RUN |
@@ -418,8 +418,8 @@ IDs green: 114/217. Scenarios passing: 163/304.
 | room.feature | A reparent patch needs both coordinates | PASS |
 | room.feature | A complete reparent patch applies | PASS |
 | room.feature | Moving a room is a single op | PASS |
-| room.feature | Deleting a room converts children to world coordinates | FAIL |
-| room.feature | The delete event carries child conversions | FAIL |
+| room.feature | Deleting a room converts children to world coordinates | PASS |
+| room.feature | The delete event carries child conversions | PASS |
 | room.feature | The client applies delete effects | NOT RUN |
 | room.feature | Shrinking a room strands children without changing them | PASS |
 | room.feature | Two doors cannot share a number | PASS |
@@ -433,10 +433,10 @@ IDs green: 114/217. Scenarios passing: 163/304.
 | room.feature | Added doors spread evenly along a wall | NOT RUN |
 | room.feature | Dragging a door adjusts its position | NOT RUN |
 | room.feature | Clicking a door with the door tool removes it | NOT RUN |
-| room.feature | Rect walls resolve by side | FAIL |
-| room.feature | Triangle walls resolve by side | FAIL |
-| room.feature | Hex walls resolve by side | FAIL |
-| room.feature | Ellipse sides resolve to fixed points | FAIL |
+| room.feature | Rect walls resolve by side | PASS |
+| room.feature | Triangle walls resolve by side | PASS |
+| room.feature | Hex walls resolve by side | PASS |
+| room.feature | Ellipse sides resolve to fixed points | PASS |
 | room.feature | The client draws an attached endpoint on the addressed wall | NOT RUN |
 | sync.feature | The event stream is served as SSE | PASS |
 | sync.feature | One POST submits one op | PASS |

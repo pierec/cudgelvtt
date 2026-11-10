@@ -43,7 +43,7 @@ Op_Event_Body :: struct {
 	seq:       i64,
 	client_id: string,
 	op:        Op_Wire,
-	effects:   []struct {},
+	effects:   []Effect_Wire,
 }
 
 handle_events :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.Client, request: ^http.Request, response: ^http.Response) {
@@ -148,7 +148,10 @@ deliver_chamber_event :: proc(user_data: rawptr, event: core.Chamber_Event) {
 
 	switch typed in event {
 	case core.Op_Applied:
-		body := Op_Event_Body{typed.seq, typed.client_id, op_wire(typed.op), nil}
+		effects := effects_wire(typed.effects, runtime.heap_allocator())
+		defer delete(effects, runtime.heap_allocator())
+
+		body := Op_Event_Body{typed.seq, typed.client_id, op_wire(typed.op), effects}
 		sse_stream_queue(stream, sse_render_frame(scratch, "op", typed.seq, body))
 
 	case core.Presence_Update:

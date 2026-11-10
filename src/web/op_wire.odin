@@ -59,6 +59,22 @@ Object_Patch_Wire :: struct {
 	props:  core.Props `json:",omitempty"`,
 }
 
+// A server-computed change to another object, carried on the op event ([ROOM-6b], [CORR-4b]).
+Effect_Wire :: struct {
+	id:    string,
+	patch: Object_Patch_Wire,
+}
+
+effects_wire :: proc(effects: []core.Effect, allocator := context.allocator) -> []Effect_Wire {
+	wire := make([]Effect_Wire, len(effects), allocator)
+
+	for effect, index in effects {
+		wire[index] = Effect_Wire{effect.id, object_patch_wire(effect.patch)}
+	}
+
+	return wire
+}
+
 op_wire :: proc(op: core.Op) -> Op_Wire {
 	switch op.type {
 	case .add:
@@ -66,7 +82,7 @@ op_wire :: proc(op: core.Op) -> Op_Wire {
 
 	case .update:
 		patch := op.patch.? or_else {}
-		return Update_Op_Wire{op.op_id, op.type, op.id, Object_Patch_Wire{patch.parent, patch.x, patch.y, patch.w, patch.h, patch.rot, patch.z, patch.props}}
+		return Update_Op_Wire{op.op_id, op.type, op.id, object_patch_wire(patch)}
 
 	case .delete:
 		return Delete_Op_Wire{op.op_id, op.type, op.id}
@@ -80,4 +96,9 @@ op_wire :: proc(op: core.Op) -> Op_Wire {
 	}
 
 	return nil
+}
+
+@(private = "file")
+object_patch_wire :: proc(patch: core.Object_Patch) -> Object_Patch_Wire {
+	return Object_Patch_Wire{patch.parent, patch.x, patch.y, patch.w, patch.h, patch.rot, patch.z, patch.props}
 }

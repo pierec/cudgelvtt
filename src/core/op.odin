@@ -1,5 +1,6 @@
 package core
 
+import "core:slice"
 import "core:strings"
 
 Op_Type :: enum {
@@ -27,10 +28,18 @@ Op :: struct {
 	assign_z: bool,
 }
 
+// Effects are the changes an op makes to other objects: a room delete unparents its children
+// ([ROOM-6b]) and frees the corridor points attached to it ([CORR-4b]).
 Op_Applied :: struct {
 	seq:       i64,
 	client_id: string,
 	op:        Op,
+	effects:   []Effect,
+}
+
+Effect :: struct {
+	id:    string,
+	patch: Object_Patch,
 }
 
 // What an applied op leaves in the chamber's state, so storage writes it without re-deriving it.
@@ -317,10 +326,80 @@ delete_object :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op
 		return nil, .none
 	}
 
+	effects: []Effect
+	if current.kind == .room {
+		effects = release_room(chambers, chamber, current)
+	}
+
+	upserted := make([]Object, len(effects), context.temp_allocator)
+	for effect, index in effects {
+		upserted[index] = chamber.objects[effect.id]
+	}
+
 	delete_key(&chamber.objects, op.id)
 	free_object(current, chambers.allocator)
 
-	return record_op(chambers, chamber, client, op, Projection_Change{removed = {op.id}}), .none
+	return record_op(chambers, chamber, client, op, Projection_Change{upserted = upserted, removed = {op.id}}, effects), .none
+}
+
+// Unparents the room's children to world coordinates ([ROOM-6]) and frees the corridor points attached
+// to it at their resolved positions ([CORR-4]), returning one effect per changed object, ordered by id.
+@(private = "file")
+release_room :: proc(chambers: ^Chambers, chamber: ^Chamber, room: Object) -> []Effect {
+	effects := make([dynamic]Effect, context.temp_allocator)
+
+	for _, object in chamber.objects {
+		if object.parent == room.id {
+			patch := Object_Patch{parent = "", x = room.x + object.x, y = room.y + object.y}
+			append(&effects, Effect{object.id, patch})
+			continue
+		}
+
+		if corridor, is_corridor := object.props.(Corridor_Props); is_corridor {
+			if freed, attached := freed_corridor(corridor, object, room); attached {
+				append(&effects, Effect{object.id, Object_Patch{props = freed}})
+			}
+		}
+	}
+
+	slice.sort_by(effects[:], proc(a, b: Effect) -> bool {
+		return a.id < b.id
+	})
+
+	for &effect in effects {
+		current := chamber.objects[effect.id]
+		stored := clone_object(patched_object(current, effect.patch), chambers.allocator)
+		delete_key(&chamber.objects, effect.id)
+		free_object(current, chambers.allocator)
+		chamber.objects[stored.id] = stored
+
+		effect.id = stored.id
+		if effect.patch.props != nil {
+			effect.patch.props = stored.props
+		}
+	}
+
+	return effects[:]
+}
+
+@(private = "file")
+freed_corridor :: proc(corridor: Corridor_Props, object: Object, room: Object) -> (freed: Corridor_Props, attached: bool) {
+	room_props := room.props.(Room_Props) or_else {}
+	freed = corridor
+	freed.points = slice.clone(corridor.points, context.temp_allocator)
+
+	for &point in freed.points {
+		anchor, is_attached := point.(Attached_Point)
+		if !is_attached || anchor.room != room.id {
+			continue
+		}
+
+		on_wall := wall_point(room_props.shape, room.w, room.h, anchor.side, anchor.t)
+		point = Free_Point{room.x + on_wall.x - object.x, room.y + on_wall.y - object.y}
+		attached = true
+	}
+
+	return freed, attached
 }
 
 @(private = "file")
@@ -386,9 +465,9 @@ next_z :: proc(chamber: ^Chamber) -> int {
 }
 
 @(private = "file")
-record_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op, change: Projection_Change) -> i64 {
+record_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op, change: Projection_Change, effects: []Effect = nil) -> i64 {
 	chamber.seq += 1
-	applied := Op_Applied{chamber.seq, client.client_id, op}
+	applied := Op_Applied{chamber.seq, client.client_id, op, effects}
 
 	remember_applied(&chamber.applied_ops, Applied_Op_Id{client.client_id, op.op_id, chamber.seq}, chambers.op_log_retain, chambers.allocator)
 	chambers.storage.append_op(chambers.storage.user_data, chamber.id, applied, change)

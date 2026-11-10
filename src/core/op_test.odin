@@ -417,3 +417,58 @@ doors_need_unique_numbers_and_ellipses_one_per_side :: proc(t: ^testing.T) {
 	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "c", patch = Object_Patch{props = Room_Props{shape = .ellipse, doors = same_side}}})
 	testing.expect_value(t, rejection, Op_Rejection.duplicate_ellipse_side)
 }
+
+@(test)
+a_room_delete_releases_its_children_and_attached_corridor_points :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	hall := Object{id = "hall", kind = .room, x = 100, y = 100, w = 40, h = 20, props = Room_Props{shape = .rect}}
+	scrap := test_note("scrap", 5, 6)
+	scrap.parent = "hall"
+	points := []Corridor_Point{Attached_Point{"hall", .S, 0.5}, Free_Point{0, 0}, Attached_Point{"hall", .N, 0.5}}
+	tunnel := Object{id = "tunnel", kind = .corridor, x = 10, y = 20, props = Corridor_Props{width = 2, points = points}}
+	bystander := test_note("bystander")
+
+	for object in ([]Object{hall, scrap, tunnel, bystander}) {
+		submit_op(&chambers, chamber, client, add_op(object.id, object))
+	}
+	submit_op(&chambers, chamber, client, Op{op_id = "op-delete", type = .delete, id = "hall"})
+
+	released := chamber.objects["scrap"]
+	testing.expect_value(t, released.parent, "")
+	testing.expect_value(t, released.x, 105.0)
+	testing.expect_value(t, released.y, 106.0)
+
+	freed := chamber.objects["tunnel"].props.(Corridor_Props).points
+	testing.expect_value(t, freed[0].(Free_Point), Free_Point{110, 100})
+	testing.expect_value(t, freed[1].(Free_Point), Free_Point{0, 0})
+	testing.expect_value(t, freed[2].(Free_Point), Free_Point{110, 80})
+
+	applied, change := double.appended[4], double.changes[4]
+	testing.expect_value(t, len(applied.effects), 2)
+	testing.expect_value(t, applied.effects[0].id, "scrap")
+	testing.expect_value(t, applied.effects[0].patch.parent.?, "")
+	testing.expect_value(t, applied.effects[0].patch.x.?, 105.0)
+	testing.expect_value(t, applied.effects[1].id, "tunnel")
+	testing.expect_value(t, applied.effects[1].patch.props.(Corridor_Props).points[2].(Free_Point), Free_Point{110, 80})
+
+	testing.expect_value(t, len(change.upserted), 2)
+	testing.expect_value(t, change.upserted[0].parent, "")
+	testing.expect_value(t, change.upserted[1].id, "tunnel")
+	testing.expect_value(t, change.removed[0], "hall")
+}
+
+@(test)
+a_delete_of_anything_but_a_room_has_no_effects :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
+	submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .delete, id = "a"})
+
+	testing.expect_value(t, len(double.appended[1].effects), 0)
+	testing.expect_value(t, len(double.changes[1].upserted), 0)
+}
