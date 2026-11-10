@@ -152,11 +152,12 @@ chamber index: a chamber exists if its directory exists ([PER-1]), and the
 Per-chamber `chamber.db`:
 - `meta(key, value)` = chamber meta (name, grid_period, obol_hash, salt); name
   and grid_period are updated by meta ops.
-- `ops` = serialized `Op_Applied` rows: `seq INTEGER PRIMARY KEY
-  AUTOINCREMENT` (rowid doubles as broadcast seq), `op_id`, `client_id`,
-  `type`, `payload` (JSON of the op), `ts`, `UNIQUE(client_id, op_id)`. The
-  runtime dedupe check is an in-memory map rebuilt from this table at load
-  and capped at `op_log_retain`, so retried POSTs return the original seq.
+- `ops` = serialized `Op_Applied` rows: `seq INTEGER PRIMARY KEY` (the
+  broadcast seq, assigned by the core), `op_id`, `client_id`, `type`,
+  `payload` (JSON of the op), `ts`. No uniqueness constraint: the core owns
+  op identity (ADR 0009). The dedupe check is an in-memory map rebuilt from
+  this table at load and capped at `op_log_retain`, so retried POSTs return
+  the original seq.
 - `objects` = flattened `Object` projection: one column per field (`parent`
   included, empty = world), `props` stored as JSON of the union payload.
 - `PRAGMA user_version` tracks the model version; bump it when an Odin type

@@ -11,7 +11,9 @@ ADR 0004 requires SIGTERM to drain everything before exit. odin-http's graceful 
 
 ## Decision
 
-The M1 `ops` table omits the `UNIQUE(client_id, op_id)` constraint. M2 adds it together with the in-memory dedupe map of ADR 0004. Until then a retried `op_id` re-applies and takes a new `seq`. `PRAGMA user_version` goes to 2.
+The `ops` table has no `UNIQUE(client_id, op_id)` constraint, in M1 or later. The core is authoritative for which ops exist, and storage persists what the core hands it without judging it. [OPS-8] dedupe is the in-memory map of ADR 0004 alone, arriving in M2; until then a retried `op_id` re-applies and takes a new `seq`. `PRAGMA user_version` goes to 2.
+
+A write that fails for a reason retrying cannot fix, such as a constraint violation or a malformed row, is not retried forever. The writer retries only transient failures, such as a busy or locked database or an I/O error. On a permanent failure it logs the chamber's unwritten ops as lost, in the shape used at stop below, and carries on with the other chambers.
 
 The server stops itself without odin-http's shutdown. `web` installs SIGTERM and SIGINT handlers that set one atomic flag, the event loop polls the flag every 100 ms, and `main`'s stop handler joins the writer thread and exits 0. Open sockets close with the process.
 
@@ -21,7 +23,8 @@ At stop the writer offers every chamber a final attempt, then retries failed cha
 
 - **Keep `UNIQUE` and make the writer ignore conflicts.** The op log would then disagree with the applied ops about `seq`, breaking the contiguous prefix of [PER-2c].
 - **Keep `UNIQUE` and pull [OPS-8] dedupe into M1.** Pulls replay of the op log at load into this slice, which M2 owns.
-- **Fix `connection_close` in a patched odin-http.** A pinned patch to carry for one code path; the stop handler does not need a graceful close of plain keep-alive connections.
+- **Add `UNIQUE` in M2 as a backstop behind the in-memory map.** It acts only when the map has a bug, and then turns a stored duplicate into a chamber that can no longer be written. A second, storage-side authority for op identity also contradicts the core being the only one.
+- **Fix `connection_close` in a patched odin-http.** Possible with the patch files of ADR 0008, but unnecessary: the stop path needs no graceful close of plain keep-alive connections, and exiting closes them.
 - **A self-pipe to wake the loop at the moment of the signal.** Exact, but needs a pipe watched through `nbio`, for no observable benefit over a 100 ms poll at shutdown.
 
 ## Consequences
