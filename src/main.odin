@@ -24,7 +24,7 @@ main :: proc() {
 	store.writer_start(&chamber_store, config.flush_interval_seconds)
 
 	chambers: core.Chambers
-	if !core.chambers_init(&chambers, store.storage_port(&chamber_store), config.quotas, crypto.rand_bytes) {
+	if !core.chambers_init(&chambers, store.storage_port(&chamber_store), config.quotas, config.op_log_retain, crypto.rand_bytes) {
 		exit_with("cudgelvtt: cannot read the data directory %q", config.data_dir)
 	}
 

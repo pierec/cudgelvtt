@@ -33,6 +33,7 @@ storage_port :: proc(store: ^Store) -> core.Storage_Port {
 		count_chambers = count_chambers,
 		create_chamber = create_chamber,
 		load_chamber = load_chamber,
+		load_applied_ops = load_applied_ops,
 		append_op = append_op,
 		request_flush = request_flush,
 		write_image = write_image,
@@ -132,6 +133,22 @@ load_chamber :: proc(user_data: rawptr, id: string, allocator: runtime.Allocator
 	chamber.id = strings.clone(id, allocator)
 
 	return chamber, .loaded
+}
+
+@(private = "file")
+load_applied_ops :: proc(user_data: rawptr, chamber_id: string, limit: int, allocator: runtime.Allocator) -> (applied: []core.Applied_Op_Id, ok: bool) {
+	store := (^Store)(user_data)
+
+	if !safe_segment(chamber_id) {
+		return nil, false
+	}
+
+	db_path, db_path_err := filepath.join({store.chambers_path, chamber_id, CHAMBER_DB_FILE}, context.temp_allocator)
+	if db_path_err != nil {
+		return nil, false
+	}
+
+	return read_applied_ops(db_path, limit, allocator)
 }
 
 @(private = "file")

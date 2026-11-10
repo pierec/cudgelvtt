@@ -47,10 +47,16 @@ Op_Rejection :: enum {
 	duplicate_id,
 	immutable_field,
 	invalid_size,
+	parent_not_room,
 }
 
-// A nil seq is a no-op ([OPS-5]): the op names an object that does not exist.
+// A nil seq is a no-op ([OPS-5]): the op names an object that does not exist. A retried op
+// answers the seq it took when it applied ([OPS-8]).
 submit_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: Maybe(i64), rejection: Op_Rejection) {
+	if original, retried := applied_seq(&chamber.applied_ops, client.client_id, op.op_id); retried {
+		return original, .none
+	}
+
 	switch op.type {
 	case .add:
 		return add_object(chambers, chamber, client, op)
@@ -84,6 +90,26 @@ validate_object :: proc(object: Object) -> Op_Rejection {
 }
 
 @(private = "file")
+validate_placed_object :: proc(chamber: ^Chamber, object: Object) -> Op_Rejection {
+	if rejection := validate_object(object); rejection != .none {
+		return rejection
+	}
+
+	if object.parent != "" && !is_live_room(chamber, object.parent) {
+		return .parent_not_room
+	}
+
+	return .none
+}
+
+@(private = "file")
+is_live_room :: proc(chamber: ^Chamber, id: string) -> bool {
+	object, live := chamber.objects[id]
+
+	return live && object.kind == .room
+}
+
+@(private = "file")
 valid_size :: proc(object: Object) -> bool {
 	if object.kind == .corridor {
 		return object.w == 0 && object.h == 0
@@ -107,7 +133,7 @@ add_object :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: O
 		object.z = next_z(chamber)
 	}
 
-	if rejection = validate_object(object); rejection != .none {
+	if rejection = validate_placed_object(chamber, object); rejection != .none {
 		return nil, rejection
 	}
 
@@ -138,7 +164,7 @@ update_object :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op
 	}
 
 	candidate := patched_object(current, patch)
-	if rejection = validate_object(candidate); rejection != .none {
+	if rejection = validate_placed_object(chamber, candidate); rejection != .none {
 		return nil, rejection
 	}
 
@@ -214,6 +240,7 @@ record_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op
 	chamber.seq += 1
 	applied := Op_Applied{chamber.seq, client.client_id, op}
 
+	remember_applied(&chamber.applied_ops, Applied_Op_Id{client.client_id, op.op_id, chamber.seq}, chambers.op_log_retain, chambers.allocator)
 	chambers.storage.append_op(chambers.storage.user_data, chamber.id, applied, change)
 	broadcast_except(chamber, nil, applied)
 

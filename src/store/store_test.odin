@@ -836,3 +836,27 @@ a_stored_update_payload_lists_only_the_patched_fields :: proc(t: ^testing.T) {
 	testing.expect(t, !strings.contains(pending.payload, `"y"`))
 	testing.expect(t, !strings.contains(pending.payload, `"object"`))
 }
+
+@(test)
+the_latest_applied_ops_load_back_oldest_first :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "applied-ops")
+	defer os.remove_all(root)
+
+	created_chamber_db(t, &store, "AAAAAAAA")
+
+	batch := make([]Pending_Op, 3, context.temp_allocator)
+	for &pending, index in batch {
+		seq := i64(index + 1)
+		op := core.Op{op_id = fmt.tprintf("op-%d", seq), type = .clear}
+		pending = pending_op_record("AAAAAAAA", core.Op_Applied{seq, "client", op}, {cleared = true}, 0, context.temp_allocator)
+	}
+	commit_chamber_ops(&store, "AAAAAAAA", batch)
+
+	port := storage_port(&store)
+	applied, ok := port.load_applied_ops(port.user_data, "AAAAAAAA", 2, context.temp_allocator)
+
+	testing.expect(t, ok)
+	testing.expect_value(t, len(applied), 2)
+	testing.expect_value(t, applied[0], core.Applied_Op_Id{"client", "op-2", 2})
+	testing.expect_value(t, applied[1], core.Applied_Op_Id{"client", "op-3", 3})
+}

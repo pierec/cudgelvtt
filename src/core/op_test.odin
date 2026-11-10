@@ -6,8 +6,8 @@ test_note :: proc(id: string, x: f64 = 1, y: f64 = 2) -> Object {
 	return Object{id = id, kind = .note, x = x, y = y, w = 30, h = 40, props = Note_Props{"text", "red", 12}}
 }
 
-add_op :: proc(object: Object, assign_z := true) -> Op {
-	return Op{op_id = "op", type = .add, object = object, assign_z = assign_z}
+add_op :: proc(op_id: string, object: Object, assign_z := true) -> Op {
+	return Op{op_id = op_id, type = .add, object = object, assign_z = assign_z}
 }
 
 op_chamber :: proc(t: ^testing.T, double: ^Storage_Double, chambers: ^Chambers) -> (chamber: ^Chamber, client: Client) {
@@ -22,8 +22,8 @@ an_add_assigns_the_next_z_and_records_the_object :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	first, _ := submit_op(&chambers, chamber, client, add_op(test_note("a")))
-	second, rejection := submit_op(&chambers, chamber, client, add_op(test_note("b")))
+	first, _ := submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
+	second, rejection := submit_op(&chambers, chamber, client, add_op("op-2", test_note("b")))
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, first.?, i64(1))
@@ -42,7 +42,7 @@ an_add_keeps_a_supplied_z :: proc(t: ^testing.T) {
 
 	note := test_note("a")
 	note.z = 7
-	submit_op(&chambers, chamber, client, add_op(note, assign_z = false))
+	submit_op(&chambers, chamber, client, add_op("op-1", note, assign_z = false))
 
 	testing.expect_value(t, chamber.objects["a"].z, 7)
 }
@@ -53,14 +53,14 @@ a_live_id_cannot_be_added_twice_but_a_deleted_one_can :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op(test_note("a")))
-	duplicate, rejection := submit_op(&chambers, chamber, client, add_op(test_note("a")))
+	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
+	duplicate, rejection := submit_op(&chambers, chamber, client, add_op("op-2", test_note("a")))
 
 	testing.expect_value(t, rejection, Op_Rejection.duplicate_id)
 	testing.expect(t, duplicate == nil)
 
-	submit_op(&chambers, chamber, client, Op{op_id = "op", type = .delete, id = "a"})
-	_, rejection = submit_op(&chambers, chamber, client, add_op(test_note("a")))
+	submit_op(&chambers, chamber, client, Op{op_id = "op-3", type = .delete, id = "a"})
+	_, rejection = submit_op(&chambers, chamber, client, add_op("op-4", test_note("a")))
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, chamber.seq, i64(3))
@@ -72,8 +72,8 @@ an_update_replaces_only_listed_fields :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op(test_note("a")))
-	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op", type = .update, id = "a", patch = Object_Patch{x = 9}})
+	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
+	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "a", patch = Object_Patch{x = 9}})
 
 	updated := chamber.objects["a"]
 	testing.expect_value(t, rejection, Op_Rejection.none)
@@ -90,8 +90,8 @@ a_props_patch_replaces_all_props :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op(test_note("a")))
-	submit_op(&chambers, chamber, client, Op{op_id = "op", type = .update, id = "a", patch = Object_Patch{props = Note_Props{"new", "blue", 14}}})
+	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
+	submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "a", patch = Object_Patch{props = Note_Props{"new", "blue", 14}}})
 
 	testing.expect_value(t, chamber.objects["a"].props.(Note_Props), Note_Props{"new", "blue", 14})
 }
@@ -102,8 +102,8 @@ props_of_another_kind_are_invalid :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op(test_note("a")))
-	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op", type = .update, id = "a", patch = Object_Patch{props = Shape_Props{.rect, "blue"}}})
+	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
+	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "a", patch = Object_Patch{props = Shape_Props{.rect, "blue"}}})
 
 	testing.expect_value(t, rejection, Op_Rejection.invalid_payload)
 	testing.expect_value(t, chamber.seq, i64(1))
@@ -115,10 +115,10 @@ a_patch_naming_an_immutable_field_is_rejected :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op(test_note("a")))
+	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
 
 	for field in Immutable_Field {
-		_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op", type = .update, id = "a", patch = Object_Patch{named_immutable = {field}}})
+		_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "a", patch = Object_Patch{named_immutable = {field}}})
 		testing.expect_value(t, rejection, Op_Rejection.immutable_field)
 	}
 }
@@ -129,8 +129,8 @@ an_update_or_delete_of_an_unknown_id_is_a_no_op :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	updated, update_rejection := submit_op(&chambers, chamber, client, Op{op_id = "op", type = .update, id = "nowhere", patch = Object_Patch{x = 1}})
-	deleted, delete_rejection := submit_op(&chambers, chamber, client, Op{op_id = "op", type = .delete, id = "nowhere"})
+	updated, update_rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .update, id = "nowhere", patch = Object_Patch{x = 1}})
+	deleted, delete_rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .delete, id = "nowhere"})
 
 	testing.expect(t, updated == nil && deleted == nil)
 	testing.expect_value(t, update_rejection, Op_Rejection.none)
@@ -148,16 +148,16 @@ sizes_must_be_positive_except_on_corridors :: proc(t: ^testing.T) {
 	for size in ([][2]f64{{0, 10}, {10, 0}, {-1, 10}}) {
 		note := test_note("a")
 		note.w, note.h = size[0], size[1]
-		_, rejection := submit_op(&chambers, chamber, client, add_op(note))
+		_, rejection := submit_op(&chambers, chamber, client, add_op("op-1", note))
 		testing.expect_value(t, rejection, Op_Rejection.invalid_size)
 	}
 
 	corridor := Object{id = "c", kind = .corridor, w = 1, props = Corridor_Props{width = 10}}
-	_, rejection := submit_op(&chambers, chamber, client, add_op(corridor))
+	_, rejection := submit_op(&chambers, chamber, client, add_op("op-2", corridor))
 	testing.expect_value(t, rejection, Op_Rejection.invalid_size)
 
-	submit_op(&chambers, chamber, client, add_op(test_note("a")))
-	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op", type = .update, id = "a", patch = Object_Patch{h = 0}})
+	submit_op(&chambers, chamber, client, add_op("op-3", test_note("a")))
+	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "a", patch = Object_Patch{h = 0}})
 	testing.expect_value(t, rejection, Op_Rejection.invalid_size)
 	testing.expect_value(t, chamber.objects["a"].h, 40)
 }
@@ -168,12 +168,118 @@ clear_removes_every_object :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op(test_note("a")))
-	submit_op(&chambers, chamber, client, add_op(test_note("b")))
-	seq, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op", type = .clear})
+	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
+	submit_op(&chambers, chamber, client, add_op("op-2", test_note("b")))
+	seq, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-3", type = .clear})
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, seq.?, i64(3))
 	testing.expect_value(t, len(chamber.objects), 0)
 	testing.expect(t, double.changes[2].cleared)
+}
+
+@(test)
+a_retried_op_answers_its_original_seq_without_applying_again :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	first, _ := submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
+	retried, rejection := submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
+
+	testing.expect_value(t, rejection, Op_Rejection.none)
+	testing.expect_value(t, retried.?, first.?)
+	testing.expect_value(t, chamber.seq, i64(1))
+	testing.expect_value(t, len(double.appended), 1)
+}
+
+@(test)
+op_ids_are_scoped_to_the_sending_client :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, alice := op_chamber(t, &double, &chambers)
+	bob := Client{chamber.id, "b", "B"}
+
+	first, _ := submit_op(&chambers, chamber, alice, add_op("op-1", test_note("a")))
+	second, _ := submit_op(&chambers, chamber, bob, add_op("op-1", test_note("b")))
+
+	testing.expect_value(t, first.?, i64(1))
+	testing.expect_value(t, second.?, i64(2))
+}
+
+@(test)
+rejected_and_no_op_submissions_are_not_remembered :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	orphan := test_note("a")
+	orphan.parent = "hall"
+	_, rejection := submit_op(&chambers, chamber, client, add_op("op-1", orphan))
+	testing.expect_value(t, rejection, Op_Rejection.parent_not_room)
+
+	no_op, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .delete, id = "hall"})
+	testing.expect(t, no_op == nil)
+
+	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Room_Props{shape = .rect}}
+	submit_op(&chambers, chamber, client, add_op("op-3", hall))
+
+	added, _ := submit_op(&chambers, chamber, client, add_op("op-1", orphan))
+	deleted, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .delete, id = "a"})
+
+	testing.expect_value(t, added.?, i64(2))
+	testing.expect_value(t, deleted.?, i64(3))
+}
+
+@(test)
+a_parent_must_name_a_live_room :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	submit_op(&chambers, chamber, client, add_op("op-1", test_note("scrap")))
+
+	child := test_note("a")
+	child.parent = "scrap"
+	_, rejection := submit_op(&chambers, chamber, client, add_op("op-2", child))
+	testing.expect_value(t, rejection, Op_Rejection.parent_not_room)
+
+	submit_op(&chambers, chamber, client, add_op("op-3", test_note("a")))
+	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "a", patch = Object_Patch{parent = "nowhere"}})
+	testing.expect_value(t, rejection, Op_Rejection.parent_not_room)
+	testing.expect_value(t, chamber.objects["a"].parent, "")
+}
+
+@(test)
+applied_ops_are_remembered_across_a_reload_within_the_retained_window :: proc(t: ^testing.T) {
+	double: Storage_Double
+	double.logged = {{"a", "op-1", 1}, {"a", "op-2", 2}, {"a", "op-3", 3}}
+	chambers := test_chambers(&double, 10)
+	chambers.op_log_retain = 2
+	chamber, client := op_chamber(t, &double, &chambers)
+	chamber.seq = 3
+
+	retained, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .clear})
+	truncated, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .clear})
+
+	testing.expect_value(t, retained.?, i64(2))
+	testing.expect_value(t, truncated.?, i64(4))
+}
+
+@(test)
+the_oldest_applied_op_is_forgotten_beyond_the_retained_window :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chambers.op_log_retain = 2
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	for op_id in ([]string{"op-1", "op-2", "op-3"}) {
+		submit_op(&chambers, chamber, client, Op{op_id = op_id, type = .clear})
+	}
+
+	remembered, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .clear})
+	forgotten, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .clear})
+
+	testing.expect_value(t, remembered.?, i64(2))
+	testing.expect_value(t, forgotten.?, i64(4))
 }

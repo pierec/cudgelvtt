@@ -12,6 +12,7 @@ Storage_Double :: struct {
 	appended: [dynamic]Op_Applied,
 	changes:  [dynamic]Projection_Change,
 	flushes:  int,
+	logged:   []Applied_Op_Id,
 }
 
 double_count :: proc(user_data: rawptr) -> (int, bool) {
@@ -44,6 +45,12 @@ double_load :: proc(user_data: rawptr, id: string, _: runtime.Allocator) -> (Sto
 	return {}, .unknown
 }
 
+double_load_applied_ops :: proc(user_data: rawptr, _: string, limit: int, _: runtime.Allocator) -> ([]Applied_Op_Id, bool) {
+	logged := (^Storage_Double)(user_data).logged
+
+	return logged[max(0, len(logged) - limit):], true
+}
+
 double_append :: proc(user_data: rawptr, chamber_id: string, applied: Op_Applied, change: Projection_Change) {
 	double := (^Storage_Double)(user_data)
 	append(&double.appended, applied)
@@ -60,13 +67,15 @@ fixed_random :: proc(buffer: []byte) {
 	}
 }
 
+TEST_OP_LOG_RETAIN :: 100
+
 test_chambers :: proc(double: ^Storage_Double, limit: int) -> Chambers {
 	double.created = make([dynamic]Stored_Chamber, context.temp_allocator)
 	double.appended = make([dynamic]Op_Applied, context.temp_allocator)
 	double.changes = make([dynamic]Projection_Change, context.temp_allocator)
 
 	chambers: Chambers
-	chambers_init(&chambers, Storage_Port{double, double_count, double_create, double_load, double_append, double_flush, nil, nil, nil, nil}, Quotas{chambers = limit, subscribers_per_chamber = 2}, fixed_random, context.temp_allocator)
+	chambers_init(&chambers, Storage_Port{double, double_count, double_create, double_load, double_load_applied_ops, double_append, double_flush, nil, nil, nil, nil}, Quotas{chambers = limit, subscribers_per_chamber = 2}, TEST_OP_LOG_RETAIN, fixed_random, context.temp_allocator)
 
 	return chambers
 }
@@ -302,7 +311,10 @@ joined_chamber :: proc(t: ^testing.T, double: ^Storage_Double, chambers: ^Chambe
 	stored, outcome := find_chamber(chambers, created.id, context.temp_allocator)
 	testing.expect_value(t, outcome, Chamber_Load.loaded)
 
-	return ensure_chamber_loaded(chambers, stored)
+	chamber, loaded := ensure_chamber_loaded(chambers, stored)
+	testing.expect(t, loaded)
+
+	return chamber
 }
 
 @(test)

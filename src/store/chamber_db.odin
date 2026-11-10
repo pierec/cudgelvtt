@@ -34,6 +34,7 @@ CREATE_META_TABLE :: "CREATE TABLE meta (key TEXT PRIMARY KEY NOT NULL, value NO
 INSERT_META :: "INSERT INTO meta (key, value) VALUES (?1, ?2)"
 SELECT_META :: "SELECT key, value FROM meta"
 SELECT_LATEST_SEQ :: "SELECT COALESCE(MAX(seq), 0) FROM ops"
+SELECT_APPLIED_OPS :: "SELECT client_id, op_id, seq FROM (SELECT client_id, op_id, seq FROM ops ORDER BY seq DESC LIMIT ?1) ORDER BY seq"
 INSERT_OP :: "INSERT INTO ops (seq, op_id, client_id, type, payload, ts) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"
 UPDATE_META :: "UPDATE meta SET value = ?2 WHERE key = ?1"
 UPSERT_OBJECT :: "INSERT OR REPLACE INTO objects (id, kind, parent, x, y, w, h, rot, z, props) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
@@ -161,6 +162,40 @@ read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: 
 	}
 
 	return read_latest_seq(db, &chamber.seq)
+}
+
+read_applied_ops :: proc(path: string, limit: int, allocator: runtime.Allocator) -> (applied: []core.Applied_Op_Id, ok: bool) {
+	db: rawptr
+	defer sqlite3_close(db)
+
+	if sqlite3_open_v2(strings.clone_to_cstring(path, context.temp_allocator), &db, SQLITE_OPEN_READONLY, nil) != SQLITE_OK {
+		return nil, false
+	}
+
+	statement: rawptr
+	defer sqlite3_finalize(statement)
+
+	if sqlite3_prepare_v2(db, SELECT_APPLIED_OPS, -1, &statement, nil) != SQLITE_OK || sqlite3_bind_int64(statement, 1, i64(limit)) != SQLITE_OK {
+		return nil, false
+	}
+
+	read := make([dynamic]core.Applied_Op_Id, allocator)
+
+	for {
+		step := sqlite3_step(statement)
+		if step == SQLITE_DONE {
+			return read[:], true
+		}
+		if step != SQLITE_ROW {
+			return nil, false
+		}
+
+		append(&read, core.Applied_Op_Id {
+			client_id = strings.clone(column_string(statement, 0), allocator),
+			op_id     = strings.clone(column_string(statement, 1), allocator),
+			seq       = sqlite3_column_int64(statement, 2),
+		})
+	}
 }
 
 write_chamber_ops :: proc(path: string, chamber_id: string, batch: []Pending_Op) -> (write: Ops_Write) {

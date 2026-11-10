@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 92/217. Scenarios passing: 142/304.
+IDs green: 96/217. Scenarios passing: 147/304.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -54,7 +54,7 @@ IDs green: 92/217. Scenarios passing: 142/304.
 | OBJ-11 | GREEN | 1 | http |
 | OBJ-11b | GREEN | 1 | http |
 | OBJ-12 | GREEN | 1 | http |
-| ROOM-1 | RED | 2 | http, ui |
+| ROOM-1 | NOT RUN | 2 | http, ui |
 | ROOM-1b | RED | 2 | http, ui |
 | ROOM-2 | NOT RUN | 2 | ui |
 | ROOM-3 | NOT RUN | 3 | ui |
@@ -99,12 +99,12 @@ IDs green: 92/217. Scenarios passing: 142/304.
 | OPS-6 | GREEN | 1 | http |
 | OPS-6b | NOT RUN | 1 | ui |
 | OPS-7 | GREEN | 1 | http |
-| OPS-8 | RED | 2 | http |
-| OPS-8b | RED | 1 | http |
+| OPS-8 | GREEN | 2 | http |
+| OPS-8b | GREEN | 1 | http |
 | OPS-9 | GREEN | 2 | http |
 | OPS-9b | GREEN | 2 | http |
 | OPS-10 | RED | 2 | http |
-| OPS-10a | RED | 2 | http |
+| OPS-10a | GREEN | 2 | http |
 | OPS-10b | RED | 1 | http |
 | OPS-10c | RED | 1 | http |
 | OPS-10d | RED | 1 | http |
@@ -158,7 +158,7 @@ IDs green: 92/217. Scenarios passing: 142/304.
 | UNDO-13 | NOT RUN | 4 | ui |
 | UNDO-13b | NOT RUN | 1 | ui |
 | PER-1 | GREEN | 2 | http |
-| PER-2 | RED | 1 | http |
+| PER-2 | GREEN | 1 | http |
 | PER-2b | RED | 3 | http |
 | PER-2c | GREEN | 1 | http |
 | PER-2d | RED | 1 | http |
@@ -353,15 +353,15 @@ IDs green: 92/217. Scenarios passing: 142/304.
 | ops.feature | Clear removes every object | PASS |
 | ops.feature | Clearing asks for confirmation first | NOT RUN |
 | ops.feature | A meta op updates the stored chamber meta | PASS |
-| ops.feature | A retried op returns its original seq | FAIL |
+| ops.feature | A retried op returns its original seq | PASS |
 | ops.feature | Op ids are scoped to the sending client | PASS |
-| ops.feature | A rejected op is evaluated afresh on retry | FAIL |
+| ops.feature | A rejected op is evaluated afresh on retry | PASS |
 | ops.feature | Seq numbers are contiguous from 1 | PASS |
 | ops.feature | Rejected ops consume no seq | PASS |
 | ops.feature | The later of two updates to a field wins | PASS |
 | ops.feature | Updates to different fields both survive | PASS |
 | ops.feature | A rejected op leaves no trace | PASS |
-| ops.feature | A parent naming no object is rejected | FAIL |
+| ops.feature | A parent naming no object is rejected | PASS |
 | ops.feature | Attaching to an unknown room is rejected | FAIL |
 | ops.feature | A wall position outside the unit range is rejected | FAIL |
 | ops.feature | An unknown kind is rejected | PASS |
@@ -374,7 +374,7 @@ IDs green: 92/217. Scenarios passing: 142/304.
 | ops.feature | A meta rename obeys the name limits | PASS |
 | per.feature | Each chamber has its own directory | PASS |
 | per.feature | Removing a chamber's directory removes the chamber | PASS |
-| per.feature | Applied ops are retained in a log | FAIL |
+| per.feature | Applied ops are retained in a log | PASS |
 | per.feature | A flushed op survives a crash | FAIL |
 | per.feature | A graceful stop writes pending ops | FAIL |
 | per.feature | An unloaded chamber keeps its ops through a crash | FAIL |
@@ -413,7 +413,7 @@ IDs green: 92/217. Scenarios passing: 142/304.
 | room.feature | Dragging a child out unparents it | NOT RUN |
 | room.feature | A room dropped in a larger room stays world-parented | NOT RUN |
 | room.feature | Children draw directly above their room | NOT RUN |
-| room.feature | A note cannot be the parent of an object | FAIL |
+| room.feature | A note cannot be the parent of an object | PASS |
 | room.feature | A room cannot have a parent | FAIL |
 | room.feature | A reparent patch needs both coordinates | FAIL |
 | room.feature | A complete reparent patch applies | PASS |

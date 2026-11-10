@@ -61,6 +61,8 @@ Storage_Port :: struct {
 	count_chambers: proc(user_data: rawptr) -> (count: int, ok: bool),
 	create_chamber: proc(user_data: rawptr, chamber: Stored_Chamber) -> Chamber_Creation,
 	load_chamber:   proc(user_data: rawptr, id: string, allocator: runtime.Allocator) -> (chamber: Stored_Chamber, outcome: Chamber_Load),
+	// The latest `limit` applied ops of the chamber, oldest first.
+	load_applied_ops: proc(user_data: rawptr, chamber_id: string, limit: int, allocator: runtime.Allocator) -> (applied: []Applied_Op_Id, ok: bool),
 	append_op:      proc(user_data: rawptr, chamber_id: string, applied: Op_Applied, change: Projection_Change),
 	request_flush:  proc(user_data: rawptr),
 	write_image:    proc(user_data: rawptr, chamber_id: string, file: string, content: []byte, chamber_limit: int) -> Image_Write,
@@ -70,12 +72,13 @@ Storage_Port :: struct {
 }
 
 Chambers :: struct {
-	storage:      Storage_Port,
-	quotas:       Quotas,
-	random_bytes: Random_Bytes,
-	count:        int,
-	loaded:       map[string]^Chamber,
-	allocator:    runtime.Allocator,
+	storage:       Storage_Port,
+	quotas:        Quotas,
+	op_log_retain: int,
+	random_bytes:  Random_Bytes,
+	count:         int,
+	loaded:        map[string]^Chamber,
+	allocator:     runtime.Allocator,
 }
 
 Created_Chamber :: struct {
@@ -102,13 +105,14 @@ Join_Rejection :: enum {
 	invalid_display_name,
 }
 
-chambers_init :: proc(chambers: ^Chambers, storage: Storage_Port, quotas: Quotas, random_bytes: Random_Bytes, allocator := context.allocator) -> (ok: bool) {
+chambers_init :: proc(chambers: ^Chambers, storage: Storage_Port, quotas: Quotas, op_log_retain: int, random_bytes: Random_Bytes, allocator := context.allocator) -> (ok: bool) {
 	chambers^ = Chambers {
-		storage      = storage,
-		quotas       = quotas,
-		random_bytes = random_bytes,
-		loaded       = make(map[string]^Chamber, allocator),
-		allocator    = allocator,
+		storage       = storage,
+		quotas        = quotas,
+		op_log_retain = op_log_retain,
+		random_bytes  = random_bytes,
+		loaded        = make(map[string]^Chamber, allocator),
+		allocator     = allocator,
 	}
 
 	chambers.count, ok = storage.count_chambers(storage.user_data)

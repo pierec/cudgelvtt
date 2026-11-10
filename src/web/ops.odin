@@ -27,7 +27,13 @@ Op_Parse_Failure :: enum {
 }
 
 handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.Client, request: ^http.Request, response: ^http.Response) {
-	chamber := core.ensure_chamber_loaded(state.chambers, stored)
+	chamber, loaded := core.ensure_chamber_loaded(state.chambers, stored)
+	if !loaded {
+		http.headers_set_close(&response.headers)
+		http.respond(response, http.Status.Internal_Server_Error)
+		return
+	}
+
 	op_request := new_clone(Op_Request{state, chamber, client}, context.temp_allocator)
 
 	read_json_object(request, response, state.chambers.quotas.op_payload_bytes, op_request, on_op_object)
@@ -56,7 +62,7 @@ on_op_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.O
 	case .duplicate_id:
 		respond_error(response, "duplicate_id", .Conflict)
 
-	case .invalid_name, .immutable_field, .invalid_size:
+	case .invalid_name, .immutable_field, .invalid_size, .parent_not_room:
 		code, _ := reflect.enum_name_from_value(rejection)
 		respond_error(response, code, .Unprocessable_Content)
 	}

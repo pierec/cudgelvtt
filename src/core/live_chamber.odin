@@ -60,23 +60,31 @@ Connected_Client :: struct {
 Chamber :: struct {
 	using stored: Stored_Chamber,
 	objects:      map[string]Object,
+	applied_ops:  Applied_Ops,
 	subscribers:  [dynamic]^Subscriber,
 	connected:    [dynamic]Connected_Client,
 }
 
-ensure_chamber_loaded :: proc(chambers: ^Chambers, stored: Stored_Chamber) -> ^Chamber {
+ensure_chamber_loaded :: proc(chambers: ^Chambers, stored: Stored_Chamber) -> (chamber: ^Chamber, ok: bool) {
 	if loaded, hit := chambers.loaded[stored.id]; hit {
-		return loaded
+		return loaded, true
 	}
 
-	chamber := new(Chamber, chambers.allocator)
+	applied := chambers.storage.load_applied_ops(chambers.storage.user_data, stored.id, chambers.op_log_retain, context.temp_allocator) or_return
+
+	chamber = new(Chamber, chambers.allocator)
 	chamber.stored = copy_stored(stored, chambers.allocator)
 	chamber.objects = make(map[string]Object, chambers.allocator)
+	applied_ops_init(&chamber.applied_ops, chambers.allocator)
+	for id in applied {
+		remember_applied(&chamber.applied_ops, id, chambers.op_log_retain, chambers.allocator)
+	}
+
 	chamber.subscribers = make([dynamic]^Subscriber, chambers.allocator)
 	chamber.connected = make([dynamic]Connected_Client, chambers.allocator)
 	chambers.loaded[chamber.id] = chamber
 
-	return chamber
+	return chamber, true
 }
 
 // The snapshot's objects and peers borrow chamber memory and must be rendered before the caller returns to its event loop.
