@@ -34,6 +34,7 @@ tests/
     chamber.py   # Chamber page object (Playwright), the locator table, browser lifecycle
     fetch_probe.js  # init script wrapping fetch: op log, stream gate, delays, injected rejections
     steps_*.py   # step definitions, one module per feature file, plus steps_common
+  transport/     # plain pytest checks of the patched odin-http (ADR 0008, 0013), run by `make test-transport` and the gate; not scenarios, no spec IDs
 tools/
   spec_coverage.py
   step_lint.py   # make step-lint
