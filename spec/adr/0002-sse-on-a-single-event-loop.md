@@ -1,6 +1,6 @@
 # 0002. Deliver SSE from one event loop with a bounded queue per subscriber
 
-- **Status:** Accepted
+- **Status:** Superseded by 0020
 - **Date:** 2026-11-09
 
 ## Context

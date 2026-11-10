@@ -1,6 +1,6 @@
 # 0020. Serve each connection on its own thread over a lock per chamber
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-10
 
 ## Context

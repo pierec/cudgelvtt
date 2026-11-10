@@ -397,11 +397,17 @@ transport must not shape the core.
   loop and fix the load race there: wait for the chamber's drain, retry off
   the loop, then answer 503 `storage_busy` with `Retry-After` (needs a spec
   change).
-- **Result:** for the user to judge; ADR 0020 is `Proposed`. Medians match
-  the loop, and behind Caddy the spike is better throughout. Direct, the
-  spike's worst event exceeded ADR 0002's 7 ms in some runs (up to 14 ms).
-  The code count passes only if the patched library counts as transport
-  code.
+- **Result:** passed 2026-11-10, by the user's judgment; ADR 0020 is
+  accepted and supersedes ADR 0002. Medians match the loop, and behind Caddy
+  the spike is better throughout. Direct, the spike's worst event exceeded
+  ADR 0002's 7 ms in some runs (up to 14 ms), measured on a small laptop
+  with other load, and is more than good enough. The patched library counts
+  as transport code, so the transport shrinks. Isolation between chambers,
+  though not gated, weighed in favour.
+- [ ] Migrate the remaining routes (pages, join, images, static) to the
+      blocking server, then remove odin-http and its patches. Before the
+      image routes move, `store.write_image` needs a lock per chamber, and
+      chunked request bodies need a decision (ADR 0020).
 
 ### M3 - Canvas client
 Rendering, tools, containment, corridors, doors, notices.
