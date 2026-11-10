@@ -261,8 +261,8 @@ playtest and adjust to reality.
   power-loss durability is not a v1 goal.
 - Full-state resync (not ops-tail) means the op log serves idempotency and
   audit only, so v1 truncates it at checkpoints: `DELETE FROM ops WHERE seq <= (SELECT
-  MAX(seq) FROM ops) - 100_000`. AUTOINCREMENT keeps `seq` monotonic and
-  clients never see it - resync is full-state. Trade: the log can no
+  MAX(seq) FROM ops) - 100_000`. The core assigns `seq`, so it stays
+  monotonic, and clients never see it - resync is full-state. Trade: the log can no
   longer rebuild the projection from scratch - fine, the projection is
   written in the same tx as each op and v1 dbs are disposable anyway.
   Also shrinks the `(client_id, op_id)` idempotency window - irrelevant
