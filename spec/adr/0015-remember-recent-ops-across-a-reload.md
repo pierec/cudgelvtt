@@ -1,4 +1,4 @@
-# 0015. Rebuild op identity when a chamber goes live
+# 0015. Remember recent ops across a reload
 
 - **Status:** Proposed
 - **Date:** 2026-11-10
@@ -7,7 +7,7 @@
 
 [OPS-8] (spec v0.12) promises that a retry returns the op's original seq only while the op is among its client's last 16 applied ops and was applied within the last 2 minutes. [OPS-8c] lets an op carry `age_ms`, the time it has been pending on its client, and rejects it as `stale_op` past 60000 ms. [OPS-10s] bounds `op_id` to 1 to 64 bytes. [PER-4] no longer ties dedupe to the truncated op log. These three numbers are protocol constants, not configuration.
 
-The earlier design kept every key of the latest `op_log_retain` ops per live chamber, which with ids bounded only by the 64 KiB body could pin gigabytes (the open MEM defect in `spec/vtt-defects.md`). A restart or an unload and reload must still not forget a recent op, so the identities are rebuilt at load. The port's `load_chamber` runs on every `/c/{id}` miss, including page visits and joins (ADR 0007), so it is the wrong place for that read.
+The earlier design kept every key of the latest `op_log_retain` ops per live chamber, which with ids bounded only by the 64 KiB body could pin gigabytes (the open MEM defect in `spec/vtt-defects.md`). A restart or an unload and reload must still not forget a recent op, so the recent ops are rebuilt from the op log at load. The port's `load_chamber` runs on every `/c/{id}` miss, including page visits and joins (ADR 0007), so it is the wrong place for that read.
 
 ## Decision
 
@@ -33,4 +33,4 @@ The load stops at the first row older than `since`. If the server clock steps ba
 
 The core decides applied-at with its clock, while the store stamps `ts` with its own `time.now()` when it queues the op; both read the same wall clock, so they differ by microseconds.
 
-A load still opens a second read-only connection, so the `SQLITE_BUSY` race with the writer that the plan describes can make `events` and `ops` answer 500.
+A load still opens a second read-only connection, so the `SQLITE_BUSY` race with the writer that the plan describes can make `events` and `ops` answer 500. The threaded-transport spike in `spec/vtt-plan.md` decides how that is fixed: a busy timeout on the requesting thread, or, if the event loop stays, waiting for the chamber's drain and retrying off the loop, with 503 `storage_busy` as the last resort.

@@ -154,8 +154,8 @@ Per-chamber `chamber.db`:
   and grid_period are updated by meta ops.
 - `ops` = serialized `Op_Applied` rows: `seq INTEGER PRIMARY KEY` (the
   broadcast seq, assigned by the core), `op_id`, `client_id`, `type`,
-  `payload` (JSON of the op), `ts`. No uniqueness constraint: the core owns
-  op identity (ADR 0009). The dedupe check is an in-memory record of each
+  `payload` (JSON of the op), `ts`. No uniqueness constraint: the core alone
+  deduplicates ops (ADR 0009). The dedupe check is an in-memory record of each
   client's last 16 applied ops from the last 2 minutes, rebuilt at load from
   the rows whose `ts` falls in that window, so retried POSTs return the
   original seq (ADR 0015).
@@ -307,6 +307,35 @@ Ops, validation, sync, presence, persistence, limits. No browser needed.
 - **Selector:** `http and not (conf or cham or api)`
 - **Gate:** kill -9 mid-session, restart: a consistent seq prefix, with at most
   about `flush_interval_seconds` of ops lost.
+
+### Spike - Threaded transport (not BDD-driven, before M3)
+Question: is a single-threaded core behind blocking connection threads simpler
+than the nbio event loop (ADR 0002), at the same latency? The loop has cost
+the nbio send-timeout watchdog and `SO_LINGER` resets (ADR 0018), deferred
+buffer frees, coupling to odin-http internals and two local patches (ADRs
+0008, 0013), and it keeps the chamber load from using a SQLite busy timeout.
+At about 5 users per chamber and a few chambers per instance, thread count
+is not a concern.
+- [ ] The core runs on one thread and takes commands from a queue (submit
+      op, subscribe, load, unload), so op ordering and [SYNC-2] stay
+      lock-free. The writer thread is unchanged.
+- [ ] A small blocking HTTP/1.1 server over `core:net` serves `ops` and
+      `events` only: one thread per connection; a POST waits for the core's
+      answer; each subscriber thread drains its own byte-bounded queue with a
+      socket send timeout for [SYNC-9]. The chamber load runs on the
+      requesting thread with `sqlite3_busy_timeout`.
+- [ ] Rerun ADR 0002's measurements, direct and behind Caddy: p50/p99/worst
+      event latency over 5 streams, a 12.8 MB flood with a stalled client,
+      overflow and send-timeout drops, disconnect detection, reconnect.
+- [ ] Count what it would delete: the watchdog, linger resets, deferred
+      frees, odin-http patches, and the load race workaround.
+- **Gate:** latency no worse than ADR 0002's figures and a clear net
+  reduction in transport code. Pass -> an ADR superseding 0002 and a
+  migration of the remaining routes (pages, join, images) with the http
+  scenarios and `make test-transport` as the safety net. Fail -> keep the
+  loop and fix the load race there: wait for the chamber's drain, retry off
+  the loop, then answer 503 `storage_busy` with `Retry-After` (needs a spec
+  change).
 
 ### M3 - Canvas client
 Rendering, tools, containment, corridors, doors, notices.
