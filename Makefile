@@ -48,8 +48,8 @@ gate:
 hooks:
 	git config core.hooksPath .githooks
 
-vet:
-	odin vet $(SRC)
+vet: $(DEPS)
+	odin check $(SRC) $(COLLECTIONS) -vet
 
 clean:
 	rm -rf out
