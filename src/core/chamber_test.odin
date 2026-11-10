@@ -354,6 +354,16 @@ record_event :: proc(user_data: rawptr, event: Chamber_Event) {
 	}
 }
 
+// Tests run one thread per chambers value, so they work on the chamber without holding it.
+ensure_chamber_loaded :: proc(chambers: ^Chambers, id: string) -> (chamber: ^Chamber, ok: bool) {
+	chamber, ok = hold_chamber(chambers, id)
+	if ok {
+		release_chamber(chambers, chamber)
+	}
+
+	return chamber, ok
+}
+
 joined_chamber :: proc(t: ^testing.T, double: ^Storage_Double, chambers: ^Chambers) -> ^Chamber {
 	created, rejection := create_chamber(chambers, nil, context.temp_allocator)
 	testing.expect_value(t, rejection, Rejection.none)

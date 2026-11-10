@@ -58,12 +58,13 @@ handle_events :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: co
 		return
 	}
 
-	chamber, loaded := core.ensure_chamber_loaded(state.chambers, stored.id)
+	chamber, loaded := core.hold_chamber(state.chambers, stored.id)
 	if !loaded {
 		http.headers_set_close(&response.headers)
 		http.respond(response, http.Status.Internal_Server_Error)
 		return
 	}
+	defer core.release_chamber(state.chambers, chamber)
 
 	stream := sse_stream_create(state, response)
 	snapshot, subscriber, rejection := core.subscribe(state.chambers, chamber, client, core.Event_Sink{stream, deliver_chamber_event}, context.temp_allocator)

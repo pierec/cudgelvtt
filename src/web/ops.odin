@@ -38,12 +38,13 @@ on_op_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.O
 	op_request := (^Op_Request)(user_data)
 
 	// The chamber may have left memory while the body was read, so it is resolved only now.
-	chamber, loaded := core.ensure_chamber_loaded(op_request.state.chambers, op_request.chamber_id)
+	chamber, loaded := core.hold_chamber(op_request.state.chambers, op_request.chamber_id)
 	if !loaded {
 		http.headers_set_close(&response.headers)
 		http.respond(response, http.Status.Internal_Server_Error)
 		return
 	}
+	defer core.release_chamber(op_request.state.chambers, chamber)
 
 	op, failure := parse_op(fields)
 	age, age_ok := parse_op_age(fields)

@@ -1,6 +1,8 @@
 package core
 
 import "base:runtime"
+import "core:sync"
+import "core:thread"
 import "core:time"
 
 // Rough heap cost of an object or a remembered op beyond its strings: the map slot, the struct,
@@ -38,11 +40,22 @@ Departure :: enum {
 
 // Unloads chambers idle past `idle_unload` ([MEM-3]), then evicts the least recently used idle
 // chambers while the server is over its limits ([MEM-4]). A chamber with subscribers never
-// departs ([MEM-4b]).
+// departs ([MEM-4b]). The sweep only looks into chambers nobody holds; a held chamber is in use,
+// so it stays and counts with the size its last holder left.
 sweep_chambers :: proc(chambers: ^Chambers) {
+	sync.lock(&chambers.mutex)
+	defer sync.unlock(&chambers.mutex)
+
+	take_free_chambers(chambers)
+	defer return_swept_chambers(chambers)
+
 	now := chambers.residency.clock()
 
 	for _, chamber in chambers.loaded {
+		if !chamber.swept {
+			continue
+		}
+
 		forget_expired(&chamber.recent_ops, now, chambers.allocator)
 
 		if chamber.departure == .none && is_idle(chamber) && time.diff(chamber.last_used, now) >= chambers.residency.idle_unload {
@@ -61,6 +74,43 @@ sweep_chambers :: proc(chambers: ^Chambers) {
 
 	for chamber := written_departure(chambers); chamber != nil; chamber = written_departure(chambers) {
 		unload_chamber(chambers, chamber)
+	}
+}
+
+// Runs the sweep on a thread of its own for the rest of the process.
+sweep_start :: proc(chambers: ^Chambers, interval: time.Duration) {
+	thread.create_and_start_with_poly_data2(chambers, interval, proc(chambers: ^Chambers, interval: time.Duration) {
+		for {
+			time.sleep(interval)
+			sweep_chambers(chambers)
+			free_all(context.temp_allocator)
+		}
+	})
+}
+
+@(private = "file")
+take_free_chambers :: proc(chambers: ^Chambers) {
+	for _, chamber in chambers.loaded {
+		if !sync.try_lock(&chamber.mutex) {
+			continue
+		}
+
+		if chamber.load_state == .live {
+			chamber.swept = true
+		} else {
+			sync.unlock(&chamber.mutex)
+		}
+	}
+}
+
+@(private = "file")
+return_swept_chambers :: proc(chambers: ^Chambers) {
+	for _, chamber in chambers.loaded {
+		if chamber.swept {
+			chamber.swept = false
+			sync.atomic_store(&chamber.resident_bytes, estimated_bytes(chamber))
+			sync.unlock(&chamber.mutex)
+		}
 	}
 }
 
@@ -133,6 +183,12 @@ over_limits :: proc(chambers: ^Chambers) -> bool {
 	staying, bytes := 0, 0
 
 	for _, chamber in chambers.loaded {
+		if !chamber.swept {
+			staying += 1
+			bytes += sync.atomic_load(&chamber.resident_bytes)
+			continue
+		}
+
 		if chamber.departure == .none {
 			staying += 1
 			bytes += estimated_bytes(chamber)
@@ -145,7 +201,7 @@ over_limits :: proc(chambers: ^Chambers) -> bool {
 @(private = "file")
 least_recently_used_idle :: proc(chambers: ^Chambers) -> (oldest: ^Chamber) {
 	for _, chamber in chambers.loaded {
-		if chamber.departure != .none || !is_idle(chamber) {
+		if !chamber.swept || chamber.departure != .none || !is_idle(chamber) {
 			continue
 		}
 
@@ -160,7 +216,11 @@ least_recently_used_idle :: proc(chambers: ^Chambers) -> (oldest: ^Chamber) {
 @(private = "file")
 written_departure :: proc(chambers: ^Chambers) -> ^Chamber {
 	for _, chamber in chambers.loaded {
-		if chamber.departure != .none && !chambers.storage.has_unwritten_ops(chambers.storage.user_data, chamber.id) {
+		if !chamber.swept || chamber.departure == .none || sync.atomic_load(&chamber.pins) > 0 {
+			continue
+		}
+
+		if !chambers.storage.has_unwritten_ops(chambers.storage.user_data, chamber.id) {
 			return chamber
 		}
 	}
@@ -174,6 +234,7 @@ unload_chamber :: proc(chambers: ^Chambers, chamber: ^Chamber) {
 	chambers.residency.report(change, chamber.id)
 
 	delete_key(&chambers.loaded, chamber.id)
+	sync.unlock(&chamber.mutex)
 	destroy_chamber(chamber, chambers.allocator)
 }
 

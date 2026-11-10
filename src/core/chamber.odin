@@ -4,6 +4,7 @@ import "base:runtime"
 import "core:crypto"
 import "core:crypto/sha2"
 import "core:strings"
+import "core:sync"
 import "core:time"
 import "core:unicode/utf8"
 
@@ -75,7 +76,10 @@ Storage_Port :: struct {
 	has_unwritten_ops: proc(user_data: rawptr, chamber_id: string) -> bool,
 }
 
+// `mutex` guards `count` and `loaded`. A thread holding it never waits for a chamber's lock, so
+// no chamber can keep the others from being found.
 Chambers :: struct {
+	mutex:        sync.Mutex,
 	storage:      Storage_Port,
 	quotas:       Quotas,
 	random_bytes: Random_Bytes,
@@ -130,7 +134,7 @@ create_chamber :: proc(chambers: ^Chambers, name: Maybe(string) = nil, allocator
 		return {}, .invalid_name
 	}
 
-	if chambers.count >= chambers.quotas.chambers {
+	if !reserve_chamber(chambers) {
 		return {}, .chamber_limit
 	}
 
@@ -146,7 +150,6 @@ create_chamber :: proc(chambers: ^Chambers, name: Maybe(string) = nil, allocator
 
 		switch chambers.storage.create_chamber(chambers.storage.user_data, chamber) {
 		case .created:
-			chambers.count += 1
 			return {chamber.id, obol}, .none
 
 		case .id_taken:
@@ -155,13 +158,39 @@ create_chamber :: proc(chambers: ^Chambers, name: Maybe(string) = nil, allocator
 		case .failed:
 			delete(chamber.id, allocator)
 			delete(obol, allocator)
+			give_back_chamber(chambers)
 			return {}, .storage_failed
 		}
 	}
 
 	delete(obol, allocator)
+	give_back_chamber(chambers)
 
 	return {}, .storage_failed
+}
+
+// Counts the chamber before storage creates it, so creations racing for the last place under
+// the limit cannot all take it.
+@(private = "file")
+reserve_chamber :: proc(chambers: ^Chambers) -> bool {
+	sync.lock(&chambers.mutex)
+	defer sync.unlock(&chambers.mutex)
+
+	if chambers.count >= chambers.quotas.chambers {
+		return false
+	}
+
+	chambers.count += 1
+
+	return true
+}
+
+@(private = "file")
+give_back_chamber :: proc(chambers: ^Chambers) {
+	sync.lock(&chambers.mutex)
+	defer sync.unlock(&chambers.mutex)
+
+	chambers.count -= 1
 }
 
 find_chamber :: proc(chambers: ^Chambers, id: string, allocator := context.allocator) -> (chamber: Stored_Chamber, outcome: Chamber_Load) {
@@ -170,9 +199,19 @@ find_chamber :: proc(chambers: ^Chambers, id: string, allocator := context.alloc
 		return {}, .unknown
 	}
 
-	if loaded, hit := chambers.loaded[canonical]; hit {
-		touch_chamber(chambers, loaded)
-		return copy_stored(loaded.stored, allocator), .loaded
+	if loaded, hit := pin_loaded(chambers, canonical); hit {
+		sync.lock(&loaded.mutex)
+		live := loaded.load_state == .live
+		if live {
+			touch_chamber(chambers, loaded)
+			chamber = copy_stored(loaded.stored, allocator)
+		}
+		sync.unlock(&loaded.mutex)
+		unpin(chambers, loaded)
+
+		if live {
+			return chamber, .loaded
+		}
 	}
 
 	return chambers.storage.load_chamber(chambers.storage.user_data, canonical, allocator)

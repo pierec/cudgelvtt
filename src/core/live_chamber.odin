@@ -2,6 +2,7 @@ package core
 
 import "base:runtime"
 import "core:strings"
+import "core:sync"
 import "core:time"
 
 Peer :: struct {
@@ -34,8 +35,8 @@ Chamber_Event :: union {
 	Presence_Update,
 }
 
-// deliver runs on the broadcasting call stack, so it must not call unsubscribe
-// (or submit_op) synchronously; an adapter defers dropping a subscriber to its loop.
+// deliver runs on the broadcasting call stack with the chamber held, so it must neither block
+// nor call back into the core; an adapter queues the event and drops a subscriber later.
 Event_Sink :: struct {
 	user_data: rawptr,
 	deliver:   proc(user_data: rawptr, event: Chamber_Event),
@@ -58,36 +59,148 @@ Connected_Client :: struct {
 	connections: int,
 }
 
-Chamber :: struct {
-	using stored: Stored_Chamber,
-	objects:      map[string]Object,
-	recent_ops:   Recent_Ops,
-	subscribers:  [dynamic]^Subscriber,
-	connected:    [dynamic]Connected_Client,
-	last_used:    time.Time,
-	departure:    Departure,
-	object_bytes: int,
+@(private)
+Load_State :: enum {
+	loading,
+	live,
+	failed,
 }
 
-// A miss reads the chamber's stored record afresh, so a chamber that left memory while a request
-// waited comes back with the seq and meta its last ops wrote, never with a copy the request held.
-ensure_chamber_loaded :: proc(chambers: ^Chambers, id: string) -> (chamber: ^Chamber, ok: bool) {
-	if loaded, hit := chambers.loaded[id]; hit {
-		touch_chamber(chambers, loaded)
-		return loaded, true
+// `mutex` guards the chamber's state. `pins` counts the holders, waiters and subscribers that
+// keep the chamber in memory; it only leaves zero under the registry lock. `resident_bytes` is
+// the estimate a sweep reads for a chamber it finds held, and `swept` belongs to the sweep.
+Chamber :: struct {
+	using stored:   Stored_Chamber,
+	objects:        map[string]Object,
+	recent_ops:     Recent_Ops,
+	subscribers:    [dynamic]^Subscriber,
+	connected:      [dynamic]Connected_Client,
+	last_used:      time.Time,
+	departure:      Departure,
+	object_bytes:   int,
+	mutex:          sync.Mutex,
+	load_state:     Load_State,
+	pins:           int,
+	resident_bytes: int,
+	swept:          bool,
+}
+
+// Returns the chamber locked, loading it on a miss: until release_chamber the caller alone reads
+// and changes it, so it must not wait on a peer while holding it. Only this chamber waits for a
+// load or a slow holder. A miss reads the chamber's stored record afresh, so a chamber that left
+// memory while a request waited comes back with the seq and meta its last ops wrote, never with
+// a copy the request held.
+hold_chamber :: proc(chambers: ^Chambers, id: string) -> (chamber: ^Chamber, ok: bool) {
+	sync.lock(&chambers.mutex)
+
+	loaded, hit := chambers.loaded[id]
+	if !hit {
+		chamber = place_loading_chamber(chambers, id)
+		sync.unlock(&chambers.mutex)
+
+		if !finish_load(chambers, chamber) {
+			return nil, false
+		}
+
+		return chamber, true
 	}
 
-	stored, outcome := chambers.storage.load_chamber(chambers.storage.user_data, id, context.temp_allocator)
-	if outcome != .loaded {
+	sync.atomic_add(&loaded.pins, 1)
+	sync.unlock(&chambers.mutex)
+
+	sync.lock(&loaded.mutex)
+	if loaded.load_state != .live {
+		sync.unlock(&loaded.mutex)
+		unpin(chambers, loaded)
 		return nil, false
+	}
+
+	touch_chamber(chambers, loaded)
+
+	return loaded, true
+}
+
+release_chamber :: proc(chambers: ^Chambers, chamber: ^Chamber) {
+	sync.atomic_store(&chamber.resident_bytes, estimated_bytes(chamber))
+	sync.unlock(&chamber.mutex)
+	unpin(chambers, chamber)
+}
+
+@(private)
+pin_loaded :: proc(chambers: ^Chambers, id: string) -> (chamber: ^Chamber, hit: bool) {
+	sync.lock(&chambers.mutex)
+	defer sync.unlock(&chambers.mutex)
+
+	chamber, hit = chambers.loaded[id]
+	if hit {
+		sync.atomic_add(&chamber.pins, 1)
+	}
+
+	return chamber, hit
+}
+
+// A chamber whose load failed has already left the registry, so its last pin frees it.
+@(private)
+unpin :: proc(chambers: ^Chambers, chamber: ^Chamber) {
+	failed := chamber.load_state == .failed
+
+	if sync.atomic_sub(&chamber.pins, 1) == 1 && failed {
+		delete(chamber.id, chambers.allocator)
+		free(chamber, chambers.allocator)
+	}
+}
+
+// The caller holds the registry lock. The chamber goes in locked, so requests for it wait for
+// the load while requests for other chambers pass.
+@(private = "file")
+place_loading_chamber :: proc(chambers: ^Chambers, id: string) -> ^Chamber {
+	chamber := new(Chamber, chambers.allocator)
+	chamber.id = strings.clone(id, chambers.allocator)
+	chamber.pins = 1
+	sync.lock(&chamber.mutex)
+
+	chambers.loaded[chamber.id] = chamber
+
+	return chamber
+}
+
+@(private = "file")
+finish_load :: proc(chambers: ^Chambers, chamber: ^Chamber) -> (ok: bool) {
+	if load_stored_state(chambers, chamber) {
+		chamber.load_state = .live
+		touch_chamber(chambers, chamber)
+		chambers.residency.report(.loaded, chamber.id)
+
+		return true
+	}
+
+	chamber.load_state = .failed
+	sync.unlock(&chamber.mutex)
+
+	sync.lock(&chambers.mutex)
+	delete_key(&chambers.loaded, chamber.id)
+	sync.unlock(&chambers.mutex)
+
+	unpin(chambers, chamber)
+
+	return false
+}
+
+@(private = "file")
+load_stored_state :: proc(chambers: ^Chambers, chamber: ^Chamber) -> (ok: bool) {
+	stored, outcome := chambers.storage.load_chamber(chambers.storage.user_data, chamber.id, context.temp_allocator)
+	if outcome != .loaded {
+		return false
 	}
 
 	now := chambers.residency.clock()
 	applied := chambers.storage.load_applied_ops(chambers.storage.user_data, stored.id, time.time_add(now, -RECENT_OP_LIFETIME), context.temp_allocator) or_return
 	objects := chambers.storage.load_objects(chambers.storage.user_data, stored.id, context.temp_allocator) or_return
 
-	chamber = new(Chamber, chambers.allocator)
-	chamber.stored = copy_stored(stored, chambers.allocator)
+	registered_id := chamber.id
+	chamber.stored = stored
+	chamber.id = registered_id
+	chamber.meta.name = strings.clone(stored.meta.name, chambers.allocator)
 	chamber.objects = make(map[string]Object, len(objects), chambers.allocator)
 	for object in objects {
 		place_object(chamber, clone_object(object, chambers.allocator))
@@ -100,20 +213,20 @@ ensure_chamber_loaded :: proc(chambers: ^Chambers, id: string) -> (chamber: ^Cha
 
 	chamber.subscribers = make([dynamic]^Subscriber, chambers.allocator)
 	chamber.connected = make([dynamic]Connected_Client, chambers.allocator)
-	chambers.loaded[chamber.id] = chamber
-	touch_chamber(chambers, chamber)
-	chambers.residency.report(.loaded, chamber.id)
 
-	return chamber, true
+	return true
 }
 
-// The snapshot's objects and peers borrow chamber memory and must be rendered before the caller returns to its event loop.
+// The caller holds the chamber. The snapshot's objects and peers borrow chamber memory and must
+// be rendered before the chamber is released; no event can reach the sink until then ([SYNC-2]).
+// The subscriber pins the chamber until it unsubscribes.
 subscribe :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, sink: Event_Sink, allocator := context.allocator) -> (snapshot: Snapshot, subscriber: ^Subscriber, rejection: Subscribe_Rejection) {
 	if len(chamber.subscribers) >= chambers.quotas.subscribers_per_chamber {
 		return {}, nil, .subscriber_limit
 	}
 
 	touch_chamber(chambers, chamber)
+	sync.atomic_add(&chamber.pins, 1)
 
 	subscriber = new(Subscriber, chambers.allocator)
 	subscriber^ = Subscriber{chamber, strings.clone(client.client_id, chambers.allocator), sink}
@@ -136,8 +249,11 @@ subscribe :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, sink: 
 	return snapshot, subscriber, .none
 }
 
+// Takes the chamber's lock itself, so the caller must not hold the chamber.
 unsubscribe :: proc(chambers: ^Chambers, subscriber: ^Subscriber) {
 	chamber := subscriber.chamber
+
+	sync.lock(&chamber.mutex)
 
 	for candidate, index in chamber.subscribers {
 		if candidate == subscriber {
@@ -156,8 +272,11 @@ unsubscribe :: proc(chambers: ^Chambers, subscriber: ^Subscriber) {
 	delete(client_id, chambers.allocator)
 	free(subscriber, chambers.allocator)
 	touch_chamber(chambers, chamber)
+	idle := len(chamber.subscribers) == 0
 
-	if len(chamber.subscribers) == 0 {
+	release_chamber(chambers, chamber)
+
+	if idle {
 		chambers.storage.request_flush(chambers.storage.user_data)
 	}
 }
