@@ -34,6 +34,7 @@ CREATE_META_TABLE :: "CREATE TABLE meta (key TEXT PRIMARY KEY NOT NULL, value NO
 INSERT_META :: "INSERT INTO meta (key, value) VALUES (?1, ?2)"
 SELECT_META :: "SELECT key, value FROM meta"
 SELECT_LATEST_SEQ :: "SELECT COALESCE(MAX(seq), 0) FROM ops"
+SELECT_OBJECTS :: "SELECT id, kind, parent, x, y, w, h, rot, z, props FROM objects"
 SELECT_APPLIED_OPS :: "SELECT client_id, op_id, seq FROM (SELECT client_id, op_id, seq FROM ops ORDER BY seq DESC LIMIT ?1) ORDER BY seq"
 INSERT_OP :: "INSERT INTO ops (seq, op_id, client_id, type, payload, ts) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"
 UPDATE_META :: "UPDATE meta SET value = ?2 WHERE key = ?1"
@@ -196,6 +197,54 @@ read_applied_ops :: proc(path: string, limit: int, allocator: runtime.Allocator)
 			seq       = sqlite3_column_int64(statement, 2),
 		})
 	}
+}
+
+read_objects :: proc(path: string, allocator: runtime.Allocator) -> (objects: []core.Object, ok: bool) {
+	db: rawptr
+	defer sqlite3_close(db)
+
+	if sqlite3_open_v2(strings.clone_to_cstring(path, context.temp_allocator), &db, SQLITE_OPEN_READONLY, nil) != SQLITE_OK {
+		return nil, false
+	}
+
+	statement: rawptr
+	defer sqlite3_finalize(statement)
+
+	if sqlite3_prepare_v2(db, SELECT_OBJECTS, -1, &statement, nil) != SQLITE_OK {
+		return nil, false
+	}
+
+	read := make([dynamic]core.Object, allocator)
+
+	for {
+		step := sqlite3_step(statement)
+		if step == SQLITE_DONE {
+			return read[:], true
+		}
+		if step != SQLITE_ROW {
+			return nil, false
+		}
+
+		append(&read, object_from_columns(statement, allocator) or_return)
+	}
+}
+
+@(private = "file")
+object_from_columns :: proc(statement: rawptr, allocator: runtime.Allocator) -> (object: core.Object, ok: bool) {
+	row := Object_Row {
+		id     = strings.clone(column_string(statement, 0), allocator),
+		kind   = kind_from_stored(column_string(statement, 1)) or_return,
+		parent = strings.clone(column_string(statement, 2), allocator),
+		x      = sqlite3_column_double(statement, 3),
+		y      = sqlite3_column_double(statement, 4),
+		w      = sqlite3_column_double(statement, 5),
+		h      = sqlite3_column_double(statement, 6),
+		rot    = sqlite3_column_double(statement, 7),
+		z      = int(sqlite3_column_int64(statement, 8)),
+		props  = column_string(statement, 9),
+	}
+
+	return object_from_row(row, allocator)
 }
 
 write_chamber_ops :: proc(path: string, chamber_id: string, batch: []Pending_Op) -> (write: Ops_Write) {

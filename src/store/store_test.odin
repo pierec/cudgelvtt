@@ -870,3 +870,86 @@ the_latest_applied_ops_load_back_oldest_first :: proc(t: ^testing.T) {
 	testing.expect_value(t, applied[0], core.Applied_Op_Id{"client", "op-2", 2})
 	testing.expect_value(t, applied[1], core.Applied_Op_Id{"client", "op-3", 3})
 }
+
+@(test)
+projected_objects_load_back_with_their_props :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "objects")
+	defer os.remove_all(root)
+
+	created_chamber_db(t, &store, "AAAAAAAA")
+
+	points := []core.Corridor_Point{core.Free_Point{3, -4}, core.Attached_Point{"hall", .SE, 0.25}}
+	doors := []core.Door{{.N, 0.5, 1}}
+	written := []core.Object {
+		{id = "hall", kind = .room, x = 10, y = 20, w = 30, h = 40, z = 1, props = core.Room_Props{.hex, "Hall", "grey", doors}},
+		{id = "path", kind = .corridor, w = 1, h = 1, z = 2, props = core.Corridor_Props{2, points}},
+		{id = "map", kind = .image, parent = "hall", x = 1, y = 2, w = 300, h = 200, rot = 90, z = 3, props = core.Image_Props{"abc.png", 300, 200}},
+		{id = "scrap", kind = .note, x = 1, y = 2, w = 30, h = 40, z = 4, props = core.Note_Props{"Scrap", "red", 12}},
+		{id = "blob", kind = .shape, x = 5, y = 6, w = 7, h = 8, z = 5, props = core.Shape_Props{.ellipse, ""}},
+	}
+	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(1, {upserted = written}))
+
+	port := storage_port(&store)
+	loaded, ok := port.load_objects(port.user_data, "AAAAAAAA", context.temp_allocator)
+
+	testing.expect(t, ok)
+	testing.expect_value(t, len(loaded), len(written))
+
+	for expected in written {
+		found := false
+
+		for object in loaded {
+			if object.id == expected.id {
+				found = true
+				expect_same_object(t, object, expected)
+			}
+		}
+
+		testing.expectf(t, found, "object %q did not load back", expected.id)
+	}
+}
+
+expect_same_object :: proc(t: ^testing.T, loaded: core.Object, expected: core.Object) {
+	testing.expect_value(t, loaded.kind, expected.kind)
+	testing.expect_value(t, loaded.parent, expected.parent)
+	testing.expect_value(t, [6]f64{loaded.x, loaded.y, loaded.w, loaded.h, loaded.rot, f64(loaded.z)}, [6]f64{expected.x, expected.y, expected.w, expected.h, expected.rot, f64(expected.z)})
+
+	switch props in expected.props {
+	case core.Room_Props:
+		room := loaded.props.(core.Room_Props)
+		testing.expect_value(t, room.shape, props.shape)
+		testing.expect_value(t, room.label, props.label)
+		testing.expect_value(t, room.color, props.color)
+		testing.expect(t, slice.equal(room.doors, props.doors))
+
+	case core.Corridor_Props:
+		corridor := loaded.props.(core.Corridor_Props)
+		testing.expect_value(t, corridor.width, props.width)
+		testing.expect_value(t, len(corridor.points), len(props.points))
+		testing.expect_value(t, corridor.points[0].(core.Free_Point), props.points[0].(core.Free_Point))
+		testing.expect_value(t, corridor.points[1].(core.Attached_Point), props.points[1].(core.Attached_Point))
+
+	case core.Image_Props:
+		testing.expect_value(t, loaded.props.(core.Image_Props), props)
+
+	case core.Note_Props:
+		testing.expect_value(t, loaded.props.(core.Note_Props), props)
+
+	case core.Shape_Props:
+		testing.expect_value(t, loaded.props.(core.Shape_Props), props)
+	}
+}
+
+@(test)
+a_chamber_without_objects_loads_none :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "no-objects")
+	defer os.remove_all(root)
+
+	created_chamber_db(t, &store, "AAAAAAAA")
+
+	port := storage_port(&store)
+	loaded, ok := port.load_objects(port.user_data, "AAAAAAAA", context.temp_allocator)
+
+	testing.expect(t, ok)
+	testing.expect_value(t, len(loaded), 0)
+}

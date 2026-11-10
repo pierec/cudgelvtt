@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 116/217. Scenarios passing: 171/304.
+IDs green: 121/217. Scenarios passing: 177/304.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -161,15 +161,15 @@ IDs green: 116/217. Scenarios passing: 171/304.
 | PER-2 | GREEN | 1 | http |
 | PER-2b | RED | 3 | http |
 | PER-2c | GREEN | 1 | http |
-| PER-2d | RED | 1 | http |
-| PER-2e | RED | 1 | http |
-| PER-3 | RED | 4 | http |
+| PER-2d | GREEN | 1 | http |
+| PER-2e | GREEN | 1 | http |
+| PER-3 | GREEN | 4 | http |
 | PER-4 | GREEN | 2 | http |
 | PER-5 | GREEN | 2 | http |
 | PER-5b | NOT RUN | 2 | http, ui |
-| PER-6 | RED | 1 | http |
+| PER-6 | GREEN | 1 | http |
 | PER-7 | GREEN | 1 | http |
-| PER-7b | RED | 1 | http |
+| PER-7b | GREEN | 1 | http |
 | MEM-1 | RED | 1 | http |
 | MEM-1a | RED | 2 | http |
 | MEM-1b | GREEN | 2 | http |
@@ -375,12 +375,12 @@ IDs green: 116/217. Scenarios passing: 171/304.
 | per.feature | Each chamber has its own directory | PASS |
 | per.feature | Removing a chamber's directory removes the chamber | PASS |
 | per.feature | Applied ops are retained in a log | PASS |
-| per.feature | A flushed op survives a crash | FAIL |
-| per.feature | A graceful stop writes pending ops | FAIL |
+| per.feature | A flushed op survives a crash | PASS |
+| per.feature | A graceful stop writes pending ops | PASS |
 | per.feature | An unloaded chamber keeps its ops through a crash | FAIL |
-| per.feature | The last member leaving writes pending ops | FAIL |
+| per.feature | The last member leaving writes pending ops | PASS |
 | per.feature | A crash under load leaves consistent state | PASS |
-| per.feature | A restart preserves objects | FAIL |
+| per.feature | A restart preserves objects | PASS |
 | per.feature | A restart preserves chamber meta | PASS |
 | per.feature | A restart continues the seq sequence | PASS |
 | per.feature | A session survives a restart | PASS |
@@ -389,9 +389,9 @@ IDs green: 116/217. Scenarios passing: 171/304.
 | per.feature | An image is named by its content hash | PASS |
 | per.feature | Identical uploads return the same file | PASS |
 | per.feature | Deleting an image object keeps its file | PASS |
-| per.feature | A stopped server's data directory restores completely | FAIL |
+| per.feature | A stopped server's data directory restores completely | PASS |
 | per.feature | SIGTERM exits cleanly | PASS |
-| per.feature | Unwritable ops at SIGTERM fail the exit status | FAIL |
+| per.feature | Unwritable ops at SIGTERM fail the exit status | PASS |
 | pres.feature | Presence is empty after a restart | PASS |
 | pres.feature | The roster lists connected members | NOT RUN |
 | pres.feature | A new connection announces a join | PASS |

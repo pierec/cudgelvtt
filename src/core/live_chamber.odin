@@ -71,10 +71,15 @@ ensure_chamber_loaded :: proc(chambers: ^Chambers, stored: Stored_Chamber) -> (c
 	}
 
 	applied := chambers.storage.load_applied_ops(chambers.storage.user_data, stored.id, chambers.op_log_retain, context.temp_allocator) or_return
+	objects := chambers.storage.load_objects(chambers.storage.user_data, stored.id, context.temp_allocator) or_return
 
 	chamber = new(Chamber, chambers.allocator)
 	chamber.stored = copy_stored(stored, chambers.allocator)
 	chamber.objects = make(map[string]Object, chambers.allocator)
+	for object in objects {
+		chamber.objects[object.id] = clone_object(object, chambers.allocator)
+	}
+
 	applied_ops_init(&chamber.applied_ops, chambers.allocator)
 	for id in applied {
 		remember_applied(&chamber.applied_ops, id, chambers.op_log_retain, chambers.allocator)

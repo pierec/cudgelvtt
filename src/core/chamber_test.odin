@@ -13,6 +13,7 @@ Storage_Double :: struct {
 	changes:  [dynamic]Projection_Change,
 	flushes:  int,
 	logged:   []Applied_Op_Id,
+	projected: []Object,
 	image_outcome: Image_Read,
 }
 
@@ -52,6 +53,10 @@ double_load_applied_ops :: proc(user_data: rawptr, _: string, limit: int, _: run
 	return logged[max(0, len(logged) - limit):], true
 }
 
+double_load_objects :: proc(user_data: rawptr, _: string, _: runtime.Allocator) -> ([]Object, bool) {
+	return (^Storage_Double)(user_data).projected, true
+}
+
 double_append :: proc(user_data: rawptr, chamber_id: string, applied: Op_Applied, change: Projection_Change) {
 	double := (^Storage_Double)(user_data)
 	append(&double.appended, applied)
@@ -82,7 +87,7 @@ test_chambers :: proc(double: ^Storage_Double, limit: int) -> Chambers {
 	double.changes = make([dynamic]Projection_Change, context.temp_allocator)
 
 	chambers: Chambers
-	chambers_init(&chambers, Storage_Port{double, double_count, double_create, double_load, double_load_applied_ops, double_append, double_flush, nil, double_open_image, nil, double_close_image}, Quotas{chambers = limit, subscribers_per_chamber = 2}, TEST_OP_LOG_RETAIN, fixed_random, context.temp_allocator)
+	chambers_init(&chambers, Storage_Port{double, double_count, double_create, double_load, double_load_applied_ops, double_load_objects, double_append, double_flush, nil, double_open_image, nil, double_close_image}, Quotas{chambers = limit, subscribers_per_chamber = 2}, TEST_OP_LOG_RETAIN, fixed_random, context.temp_allocator)
 
 	return chambers
 }
@@ -322,6 +327,20 @@ joined_chamber :: proc(t: ^testing.T, double: ^Storage_Double, chambers: ^Chambe
 	testing.expect(t, loaded)
 
 	return chamber
+}
+
+@(test)
+a_loading_chamber_takes_its_stored_objects :: proc(t: ^testing.T) {
+	double: Storage_Double
+	double.projected = {{id = "scrap", kind = .note, x = 1, y = 2, w = 30, h = 40, z = 3, props = Note_Props{"Scrap", "red", 12}}}
+	chambers := test_chambers(&double, 10)
+
+	chamber := joined_chamber(t, &double, &chambers)
+	snapshot, _, _ := subscribe(&chambers, chamber, Client{chamber.id, "client", "Alice"}, Event_Sink{}, context.temp_allocator)
+
+	testing.expect_value(t, len(snapshot.objects), 1)
+	testing.expect_value(t, snapshot.objects[0].id, "scrap")
+	testing.expect_value(t, snapshot.objects[0].props.(Note_Props).text, "Scrap")
 }
 
 @(test)

@@ -63,6 +63,7 @@ Storage_Port :: struct {
 	load_chamber:   proc(user_data: rawptr, id: string, allocator: runtime.Allocator) -> (chamber: Stored_Chamber, outcome: Chamber_Load),
 	// The latest `limit` applied ops of the chamber, oldest first.
 	load_applied_ops: proc(user_data: rawptr, chamber_id: string, limit: int, allocator: runtime.Allocator) -> (applied: []Applied_Op_Id, ok: bool),
+	load_objects:   proc(user_data: rawptr, chamber_id: string, allocator: runtime.Allocator) -> (objects: []Object, ok: bool),
 	append_op:      proc(user_data: rawptr, chamber_id: string, applied: Op_Applied, change: Projection_Change),
 	request_flush:  proc(user_data: rawptr),
 	write_image:    proc(user_data: rawptr, chamber_id: string, file: string, content: []byte, chamber_limit: int) -> Image_Write,

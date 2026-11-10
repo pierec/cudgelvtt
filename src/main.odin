@@ -41,8 +41,8 @@ main :: proc() {
 }
 
 stop_server :: proc(user_data: rawptr) -> ! {
-	store.writer_stop((^store.Store)(user_data))
-	os.exit(0)
+	ops_lost := store.writer_stop((^store.Store)(user_data))
+	os.exit(1 if ops_lost > 0 else 0)
 }
 
 load_config :: proc() -> Config {
