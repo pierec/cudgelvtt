@@ -250,12 +250,6 @@ Feature: User interface
     When Alice places a note "Scrap"
     Then Alice has 1 notice
 
-  @UI-12 @http
-  Scenario: The server-rendered page escapes the chamber name
-    Given a chamber named "<script>alert(1)</script>" joined by Alice
-    When Alice loads the chamber page
-    Then the page contains no unescaped "<script>alert(1)</script>"
-
   @UI-12 @ui
   Scenario: The client renders user text literally
     When a member with display name "<img src=x onerror=window.pwned=1>" joins

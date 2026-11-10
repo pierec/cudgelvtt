@@ -207,6 +207,12 @@ Feature: Chamber lifecycle and sessions
     Then the response status is 200
     And the page shows the board shell
 
+  @UI-12 @http
+  Scenario: The server-rendered page escapes the chamber name
+    Given a chamber named "<script>alert(1)</script>" joined by Alice
+    When Alice loads the chamber page
+    Then the page contains no unescaped "<script>alert(1)</script>"
+
   @CHAM-6b @ui
   Scenario: An expired session opens the rejoin overlay over the board
     Given a board open for Alice containing a note "Scrap" at (40, 40)
