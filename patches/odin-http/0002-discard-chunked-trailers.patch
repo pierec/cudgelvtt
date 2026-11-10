@@ -1,0 +1,25 @@
+diff --git a/body.odin b/body.odin
+index f2802fe..adcad1e 100644
+--- a/body.odin
++++ b/body.odin
+@@ -302,18 +302,8 @@ _body_chunked :: proc(req: ^Request, max_length: int = -1, user_data: rawptr, cb
+ 			return
+ 		}
+ 
+-		key, ok := header_parse(&s.req.headers, string(line))
+-		if !ok {
+-			log.infof("Invalid header when decoding chunked body: %q", string(line))
+-			s.cb(s.user_data, "", .Unknown)
+-			return
+-		}
+-
+-		// A recipient MUST ignore (or consider as an error) any fields that are forbidden to be sent in a trailer.
+-		if !header_allowed_trailer(key) {
+-			log.infof("Invalid trailer header received, discarding it: %q", key)
+-			headers_delete(&s.req.headers, key)
+-		}
++		// The request headers are readonly once the body is read, so trailer fields are discarded.
++		log.debugf("Discarding trailer field when decoding chunked body: %q", string(line))
+ 
+ 		scanner_scan(s.req._scanner, s, on_scan_trailer)
+ 	}

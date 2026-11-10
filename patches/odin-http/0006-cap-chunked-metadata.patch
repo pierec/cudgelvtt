@@ -1,0 +1,113 @@
+--- a/body.odin
++++ b/body.odin
+@@ -232,6 +232,10 @@
+ 		finished:   bool,
+ 		result:     Body,
+ 		result_err: Body_Error,
++
++		// Chunk-size lines and the trailer section are bounded by the server's header limit.
++		line_limit:     int,
++		trailer_budget: int,
+ 	}
+ 
+ 	chunked_scan :: proc(s: ^Chunked_State, next: Chunked_Step) {
+@@ -239,6 +243,13 @@
+ 		scanner_scan(s.req._scanner, s, on_token)
+ 	}
+ 
++	chunked_scan_line :: proc(s: ^Chunked_State, max_length: int, next: Chunked_Step) {
++		s.req._scanner.max_token_size = max_length
++		s.req._scanner.split          = scan_lines
++
++		chunked_scan(s, next)
++	}
++
+ 	on_token :: proc(s: rawptr, token: string, err: bufio.Scanner_Error) {
+ 		s := cast(^Chunked_State)s
+ 
+@@ -282,6 +293,12 @@
+ 			return
+ 		}
+ 
++		if len(size_line) > s.line_limit {
++			log.infof("Chunk-size line too long when decoding a chunked body")
++			chunked_finish(s, "", .Too_Long)
++			return
++		}
++
+ 		// If there is a semicolon, discard everything after it,
+ 		// that would be chunk extensions which we currently have no interest in.
+ 		if semi := strings.index_byte(size_line, ';'); semi > -1 {
+@@ -299,7 +316,8 @@
+ 
+ 		// start scanning trailer headers.
+ 		if size == 0 {
+-			chunked_scan(s, on_scan_trailer)
++			s.trailer_budget = s.line_limit
++			chunked_scan_line(s, s.trailer_budget, on_scan_trailer)
+ 			return
+ 		}
+ 
+@@ -324,12 +342,9 @@
+ 			return
+ 		}
+ 
+-		s.req._scanner.max_token_size = bufio.DEFAULT_MAX_SCAN_TOKEN_SIZE
+-		s.req._scanner.split          = scan_lines
+-
+ 		strings.write_string(&s.buf, token)
+ 
+-		chunked_scan(s, on_scan_empty_line)
++		chunked_scan_line(s, s.line_limit, on_scan_empty_line)
+ 	}
+ 
+ 	on_scan_empty_line :: proc(s: ^Chunked_State, token: string, err: bufio.Scanner_Error) {
+@@ -344,12 +359,17 @@
+ 			return
+ 		}
+ 
+-		chunked_scan(s, on_scan)
++		chunked_scan_line(s, s.line_limit, on_scan)
+ 	}
+ 
+ 	on_scan_trailer :: proc(s: ^Chunked_State, line: string, err: bufio.Scanner_Error) {
++		if err != nil {
++			chunked_finish(s, "", err)
++			return
++		}
++
+ 		// Headers are done, success.
+-		if err != nil || len(line) == 0 {
++		if len(line) == 0 {
+ 			headers_delete_unsafe(&s.req.headers, "trailer")
+ 
+ 			te_header := headers_get_unsafe(s.req.headers, "transfer-encoding")
+@@ -364,10 +384,17 @@
+ 			return
+ 		}
+ 
++		s.trailer_budget -= len(line)
++		if s.trailer_budget <= 0 {
++			log.infof("Trailer section too large when decoding a chunked body")
++			chunked_finish(s, "", .Too_Long)
++			return
++		}
++
+ 		// The request headers are readonly once the body is read, so trailer fields are discarded.
+ 		log.debugf("Discarding trailer field when decoding chunked body: %q", string(line))
+ 
+-		chunked_scan(s, on_scan_trailer)
++		chunked_scan_line(s, s.trailer_budget, on_scan_trailer)
+ 	}
+ 
+ 	s := new(Chunked_State, context.temp_allocator)
+@@ -378,7 +405,7 @@
+ 	s.max_length = max_length
+ 	s.user_data  = user_data
+ 	s.cb         = cb
++	s.line_limit = req._scanner.connection.server.opts.limit_headers
+ 
+-	s.req._scanner.split = scan_lines
+-	chunked_scan(s, on_scan)
++	chunked_scan_line(s, s.line_limit, on_scan)
+ }

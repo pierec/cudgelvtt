@@ -3,7 +3,8 @@ SRC      := src
 PACKAGES := $(SRC) $(SRC)/core $(SRC)/web $(SRC)/store
 COLLECTIONS := -collection:deps=deps
 LINK     := -extra-linker-flags:-static
-DEPS     := deps/odin-http/http.odin
+DEPS     := deps/odin-http.stamp
+ODIN_HTTP_PATCHES := patches/odin-http $(wildcard patches/odin-http/*.patch)
 SQLITE_LIB := out/libsqlite3.a
 
 .PHONY: all build release run test test-bdd step-lint spec-coverage check check-arch gate hooks vet clean deps spike
@@ -57,7 +58,10 @@ clean:
 deps:
 	.venv/bin/python tools/fetch_deps.py
 
-deps/sqlite/sqlite3.c deps/odin-http/http.odin:
+deps/sqlite/sqlite3.c:
+	.venv/bin/python tools/fetch_deps.py
+
+$(DEPS): tools/fetch_deps.py $(ODIN_HTTP_PATCHES)
 	.venv/bin/python tools/fetch_deps.py
 
 $(SQLITE_LIB): deps/sqlite/sqlite3.c
