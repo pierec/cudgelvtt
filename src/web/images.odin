@@ -20,6 +20,7 @@ Image_Upload :: struct {
 IMAGE_CHUNK_BYTES :: 64 * 1024
 IMAGE_STALL_TIMEOUT :: 15 * time.Second
 IMAGE_SEND_BUFFER_BYTES :: 128 * 1024
+IMAGE_BUFFER_RELEASE_DELAY :: 1 * time.Second
 
 Image_Download :: struct {
 	state:       ^Web_State,
@@ -29,6 +30,9 @@ Image_Download :: struct {
 	pending:     []byte,
 	head_length: int,
 	remaining:   int,
+	progressed:  time.Tick,
+	send_op:     ^nbio.Operation,
+	watchdog_op: ^nbio.Operation,
 }
 
 Uploaded_Body :: struct {
@@ -125,6 +129,9 @@ image_download_start :: proc(state: ^Web_State, response: ^http.Response, source
 
 	bytes.buffer_reset(&response._buf)
 
+	download.progressed = time.tick_now()
+	image_download_watch(download, IMAGE_STALL_TIMEOUT)
+
 	image_download_send(download)
 }
 
@@ -161,28 +168,59 @@ image_download_send :: proc(download: ^Image_Download) {
 		download.remaining -= count
 	}
 
-	nbio.send_poly(download.response._conn.socket, {download.pending}, download, on_image_sent, all = false, timeout = IMAGE_STALL_TIMEOUT)
+	download.send_op = nbio.send_poly(download.response._conn.socket, {download.pending}, download, on_image_sent, all = false)
 }
 
-// A send that moved any bytes completes and restarts the stall timer, so only a socket that
+// A send that moved any bytes completes and counts as progress, so only a socket that
 // accepts nothing for IMAGE_STALL_TIMEOUT ends the download.
 @(private = "file")
 on_image_sent :: proc(op: ^nbio.Operation, download: ^Image_Download) {
+	download.send_op = nil
+
 	if op.send.err != nil {
 		image_download_finish(download, intact = false)
 		return
 	}
 
+	download.progressed = time.tick_now()
 	download.pending = download.pending[op.send.sent:]
 	image_download_send(download)
+}
+
+// The watchdog stands in for a send timeout, as for SSE streams: nbio panics when a linked
+// timeout races the completion of its send, while removing a send is safe at any time.
+@(private = "file")
+image_download_watch :: proc(download: ^Image_Download, after: time.Duration) {
+	download.watchdog_op = nbio.timeout_poly(after, download, on_image_watchdog)
+}
+
+@(private = "file")
+on_image_watchdog :: proc(_: ^nbio.Operation, download: ^Image_Download) {
+	download.watchdog_op = nil
+
+	idle := time.tick_since(download.progressed)
+	if idle >= IMAGE_STALL_TIMEOUT {
+		image_download_finish(download, intact = false)
+		return
+	}
+
+	image_download_watch(download, IMAGE_STALL_TIMEOUT - idle)
 }
 
 @(private = "file")
 image_download_finish :: proc(download: ^Image_Download, intact: bool) {
 	response := download.response
 
+	nbio.remove(download.watchdog_op)
+
+	if download.send_op != nil {
+		nbio.remove(download.send_op)
+		image_buffer_release_later(download.buffer)
+	} else {
+		delete(download.buffer, runtime.heap_allocator())
+	}
+
 	core.release_image(download.state.chambers, download.source)
-	delete(download.buffer, runtime.heap_allocator())
 	free(download, runtime.heap_allocator())
 
 	if !intact {
@@ -190,6 +228,15 @@ image_download_finish :: proc(download: ^Image_Download, intact: bool) {
 	}
 
 	http.respond(response)
+}
+
+// Removing a send only queues its cancellation, so the kernel may still read the buffer
+// until the cancel lands.
+@(private = "file")
+image_buffer_release_later :: proc(buffer: []byte) {
+	nbio.timeout_poly(IMAGE_BUFFER_RELEASE_DELAY, buffer, proc(_: ^nbio.Operation, buffer: []byte) {
+		delete(buffer, runtime.heap_allocator())
+	})
 }
 
 @(private = "file")
