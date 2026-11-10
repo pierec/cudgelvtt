@@ -41,8 +41,23 @@ Departure :: enum {
 // Unloads chambers idle past `idle_unload` ([MEM-3]), then evicts the least recently used idle
 // chambers while the server is over its limits ([MEM-4]). A chamber with subscribers never
 // departs ([MEM-4b]). The sweep only looks into chambers nobody holds; a held chamber is in use,
-// so it stays and counts with the size its last holder left.
+// so it stays and counts with the size its last holder left. Departed chambers are reported and
+// freed after the registry lock is released, so a large one does not keep the others waiting.
 sweep_chambers :: proc(chambers: ^Chambers) {
+	for departed in remove_departed_chambers(chambers) {
+		chambers.residency.report(departed.change, departed.chamber.id)
+		destroy_chamber(departed.chamber, chambers.allocator)
+	}
+}
+
+@(private = "file")
+Departed_Chamber :: struct {
+	chamber: ^Chamber,
+	change:  Residency_Change,
+}
+
+@(private = "file")
+remove_departed_chambers :: proc(chambers: ^Chambers) -> []Departed_Chamber {
 	sync.lock(&chambers.mutex)
 	defer sync.unlock(&chambers.mutex)
 
@@ -58,7 +73,7 @@ sweep_chambers :: proc(chambers: ^Chambers) {
 
 		forget_expired(&chamber.recent_ops, now, chambers.allocator)
 
-		if chamber.departure == .none && is_idle(chamber) && time.diff(chamber.last_used, now) >= chambers.residency.idle_unload {
+		if chamber.departure == .none && can_depart(chamber) && time.diff(chamber.last_used, now) >= chambers.residency.idle_unload {
 			depart(chambers, chamber, .unloading)
 		}
 	}
@@ -72,9 +87,18 @@ sweep_chambers :: proc(chambers: ^Chambers) {
 		depart(chambers, chamber, .evicting)
 	}
 
+	departed := make([dynamic]Departed_Chamber, context.temp_allocator)
 	for chamber := written_departure(chambers); chamber != nil; chamber = written_departure(chambers) {
-		unload_chamber(chambers, chamber)
+		append(&departed, unload_chamber(chambers, chamber))
 	}
+
+	return departed[:]
+}
+
+// A pinned chamber is about to be used, and its holder would cancel the departure.
+@(private = "file")
+can_depart :: proc(chamber: ^Chamber) -> bool {
+	return is_idle(chamber) && sync.atomic_load(&chamber.pins) == 0
 }
 
 // Runs the sweep on a thread of its own for the rest of the process.
@@ -201,7 +225,7 @@ over_limits :: proc(chambers: ^Chambers) -> bool {
 @(private = "file")
 least_recently_used_idle :: proc(chambers: ^Chambers) -> (oldest: ^Chamber) {
 	for _, chamber in chambers.loaded {
-		if !chamber.swept || chamber.departure != .none || !is_idle(chamber) {
+		if !chamber.swept || chamber.departure != .none || !can_depart(chamber) {
 			continue
 		}
 
@@ -229,13 +253,14 @@ written_departure :: proc(chambers: ^Chambers) -> ^Chamber {
 }
 
 @(private = "file")
-unload_chamber :: proc(chambers: ^Chambers, chamber: ^Chamber) {
+unload_chamber :: proc(chambers: ^Chambers, chamber: ^Chamber) -> Departed_Chamber {
 	change := Residency_Change.evicted if chamber.departure == .evicting else Residency_Change.unloaded
-	chambers.residency.report(change, chamber.id)
 
 	delete_key(&chambers.loaded, chamber.id)
+	chamber.swept = false
 	sync.unlock(&chamber.mutex)
-	destroy_chamber(chamber, chambers.allocator)
+
+	return Departed_Chamber{chamber, change}
 }
 
 @(private = "file")

@@ -139,7 +139,9 @@ pin_loaded :: proc(chambers: ^Chambers, id: string) -> (chamber: ^Chamber, hit: 
 	return chamber, hit
 }
 
-// A chamber whose load failed has already left the registry, so its last pin frees it.
+// A chamber whose load failed has already left the registry, so its last pin frees it. The caller
+// must have locked the chamber since pinning it, or be its loader: that is what makes
+// `load_state` final here. It is read before the pin drops, as the chamber may be freed after.
 @(private)
 unpin :: proc(chambers: ^Chambers, chamber: ^Chamber) {
 	failed := chamber.load_state == .failed
