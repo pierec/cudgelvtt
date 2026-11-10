@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 31/216. Scenarios passing: 51/303.
+IDs green: 31/217. Scenarios passing: 51/304.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -169,6 +169,7 @@ IDs green: 31/216. Scenarios passing: 51/303.
 | PER-5b | NOT RUN | 2 | http, ui |
 | PER-6 | NOT RUN | 1 | http |
 | PER-7 | NOT RUN | 1 | http |
+| PER-7b | NOT RUN | 1 | http |
 | MEM-1 | NOT RUN | 1 | http |
 | MEM-1a | NOT RUN | 2 | http |
 | MEM-1b | NOT RUN | 2 | http |
@@ -390,6 +391,7 @@ IDs green: 31/216. Scenarios passing: 51/303.
 | per.feature | Deleting an image object keeps its file | NOT RUN |
 | per.feature | A stopped server's data directory restores completely | NOT RUN |
 | per.feature | SIGTERM exits cleanly | NOT RUN |
+| per.feature | Unwritable ops at SIGTERM fail the exit status | NOT RUN |
 | pres.feature | Presence is empty after a restart | NOT RUN |
 | pres.feature | The roster lists connected members | NOT RUN |
 | pres.feature | A new connection announces a join | NOT RUN |
