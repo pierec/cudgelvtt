@@ -1,6 +1,6 @@
 # 0012. Write a chamber's full state after a permanent op loss
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-10
 
 ## Context
