@@ -369,3 +369,104 @@ an_image_another_chamber_stored_is_missing :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, outcome, core.Image_Read.missing)
 }
+
+UNSAFE_NAMES :: [?]string{"..", ".", "a/b", "a\\b", "", "a\x00b", "../escape"}
+
+expect_nothing_created_outside_chambers :: proc(t: ^testing.T, store: Store, root: string) {
+	outer, outer_err := os.read_all_directory_by_path(root, context.temp_allocator)
+	testing.expect(t, outer_err == nil)
+
+	for entry in outer {
+		testing.expect_value(t, entry.name, CHAMBERS_DIRECTORY)
+	}
+
+	inner, _ := os.read_all_directory_by_path(store.chambers_path, context.temp_allocator)
+	testing.expect_value(t, len(inner), 0)
+}
+
+@(test)
+an_unsafe_chamber_id_fails_to_load :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "unsafe-load")
+	defer os.remove_all(root)
+
+	port := storage_port(&store)
+
+	for name in UNSAFE_NAMES {
+		_, outcome := port.load_chamber(port.user_data, name, context.temp_allocator)
+		testing.expect_value(t, outcome, core.Chamber_Load.failed)
+	}
+
+	expect_nothing_created_outside_chambers(t, store, root)
+}
+
+@(test)
+an_unsafe_chamber_id_is_not_created :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "unsafe-create")
+	defer os.remove_all(root)
+
+	port := storage_port(&store)
+
+	for name in UNSAFE_NAMES {
+		testing.expect_value(t, port.create_chamber(port.user_data, stored_chamber(name)), core.Chamber_Creation.failed)
+	}
+
+	expect_nothing_created_outside_chambers(t, store, root)
+}
+
+@(test)
+ops_of_an_unsafe_chamber_id_are_not_committed :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "unsafe-ops")
+	defer os.remove_all(root)
+
+	port := storage_port(&store)
+	testing.expect_value(t, port.create_chamber(port.user_data, stored_chamber("ABCDEFGH")), core.Chamber_Creation.created)
+
+	names := [?]string{"..", ".", "a/b", "a\\b", "", "a\x00b", "../escape", "x/../ABCDEFGH", "ABCDEFGH/../ABCDEFGH"}
+
+	for name in names {
+		testing.expect(t, !commit_chamber_ops(&store, name, queued_applied(), []i64{0}))
+	}
+
+	chamber, outcome := port.load_chamber(port.user_data, "ABCDEFGH", context.temp_allocator)
+	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
+	testing.expect_value(t, chamber.seq, 0)
+
+	outer, _ := os.read_all_directory_by_path(root, context.temp_allocator)
+	for entry in outer {
+		testing.expect_value(t, entry.name, CHAMBERS_DIRECTORY)
+	}
+}
+
+@(test)
+an_image_of_an_unsafe_chamber_id_or_file_is_not_written :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "unsafe-write")
+	defer os.remove_all(root)
+
+	port := storage_port(&store)
+	content := []byte{1, 2, 3, 4}
+
+	for name in UNSAFE_NAMES {
+		testing.expect_value(t, port.write_image(port.user_data, name, "a.png", content, 8), core.Image_Write.failed)
+		testing.expect_value(t, port.write_image(port.user_data, "ABCDEFGH", name, content, 8), core.Image_Write.failed)
+	}
+
+	expect_nothing_created_outside_chambers(t, store, root)
+}
+
+@(test)
+an_image_of_an_unsafe_chamber_id_or_file_fails_to_open :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "unsafe-open")
+	defer os.remove_all(root)
+
+	port := storage_port(&store)
+
+	for name in UNSAFE_NAMES {
+		_, _, by_chamber := port.open_image(port.user_data, name, "a.png")
+		_, _, by_file := port.open_image(port.user_data, "ABCDEFGH", name)
+
+		testing.expect_value(t, by_chamber, core.Image_Read.failed)
+		testing.expect_value(t, by_file, core.Image_Read.failed)
+	}
+
+	expect_nothing_created_outside_chambers(t, store, root)
+}

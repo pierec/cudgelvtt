@@ -13,6 +13,10 @@ IMAGE_STAGING_PREFIX :: ".staging-"
 write_image :: proc(user_data: rawptr, chamber_id: string, file: string, content: []byte, chamber_limit: int) -> core.Image_Write {
 	store := (^Store)(user_data)
 
+	if !safe_segment(file) {
+		return .failed
+	}
+
 	directory, directory_ok := images_directory(store, chamber_id)
 	if !directory_ok {
 		return .failed
@@ -46,6 +50,10 @@ write_image :: proc(user_data: rawptr, chamber_id: string, file: string, content
 @(private)
 open_image :: proc(user_data: rawptr, chamber_id: string, file: string) -> (reader: core.Image_Reader, size: int, outcome: core.Image_Read) {
 	store := (^Store)(user_data)
+
+	if !safe_segment(file) {
+		return nil, 0, .failed
+	}
 
 	directory, directory_ok := images_directory(store, chamber_id)
 	if !directory_ok {
@@ -88,6 +96,10 @@ close_image :: proc(reader: core.Image_Reader) {
 
 @(private = "file")
 images_directory :: proc(store: ^Store, chamber_id: string) -> (directory: string, ok: bool) {
+	if !safe_segment(chamber_id) {
+		return "", false
+	}
+
 	path, err := filepath.join({store.chambers_path, chamber_id, IMAGES_DIRECTORY}, context.temp_allocator)
 
 	return path, err == nil

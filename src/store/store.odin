@@ -93,9 +93,23 @@ persist_server_secret :: proc(data_dir: string, path: string, secret: []byte) ->
 	return os.rename(staging, path) == nil
 }
 
+// Names arrive from outside the store; only a single plain path segment may be joined into a path.
+@(private)
+safe_segment :: proc(name: string) -> bool {
+	if name == "" || name == "." || name == ".." {
+		return false
+	}
+
+	return !strings.contains_any(name, "/\\\x00")
+}
+
 @(private = "file")
 load_chamber :: proc(user_data: rawptr, id: string, allocator: runtime.Allocator) -> (chamber: core.Stored_Chamber, outcome: core.Chamber_Load) {
 	store := (^Store)(user_data)
+
+	if !safe_segment(id) {
+		return {}, .failed
+	}
 
 	directory, directory_err := filepath.join({store.chambers_path, id}, context.temp_allocator)
 	if directory_err != nil {
@@ -144,6 +158,10 @@ count_chambers :: proc(user_data: rawptr) -> (count: int, ok: bool) {
 @(private = "file")
 create_chamber :: proc(user_data: rawptr, chamber: core.Stored_Chamber) -> core.Chamber_Creation {
 	store := (^Store)(user_data)
+
+	if !safe_segment(chamber.id) {
+		return .failed
+	}
 
 	parent_err := os.make_directory_all(store.chambers_path)
 	if parent_err != nil && parent_err != os.General_Error.Exist {

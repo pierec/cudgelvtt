@@ -192,6 +192,10 @@ pending_chamber_ids :: proc(pending: []Pending_Op) -> []string {
 commit_chamber_ops :: proc(user_data: rawptr, chamber_id: string, batch: []core.Op_Applied, ts: []i64) -> (settled: bool) {
 	store := (^Store)(user_data)
 
+	if !safe_segment(chamber_id) {
+		return false
+	}
+
 	db_path, db_path_err := filepath.join({store.chambers_path, chamber_id, CHAMBER_DB_FILE}, context.temp_allocator)
 	if db_path_err != nil {
 		return false
