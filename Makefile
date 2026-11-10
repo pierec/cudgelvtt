@@ -1,30 +1,27 @@
 BIN      := out/cudgelvtt
 SRC      := src
 PACKAGES := $(SRC) $(SRC)/core $(SRC)/web $(SRC)/store $(SRC)/json_number $(SRC)/httpd
-COLLECTIONS := -collection:deps=deps
 LINK     := -extra-linker-flags:-static
-DEPS     := deps/odin-http.stamp
-ODIN_HTTP_PATCHES := patches/odin-http $(wildcard patches/odin-http/*.patch)
 SQLITE_LIB := out/libsqlite3.a
 
 .PHONY: all build release run test test-bdd test-transport step-lint spec-coverage check check-arch gate hooks vet clean deps spike spike-threaded
 
 all: build
 
-build: $(DEPS) $(SQLITE_LIB)
+build: $(SQLITE_LIB)
 	mkdir -p out
-	odin build $(SRC) $(COLLECTIONS) -out:$(BIN) $(LINK)
+	odin build $(SRC) -out:$(BIN) $(LINK)
 
-release: $(DEPS) $(SQLITE_LIB)
+release: $(SQLITE_LIB)
 	mkdir -p out
-	odin build $(SRC) $(COLLECTIONS) -out:$(BIN) -o:speed -no-bounds-check $(LINK)
+	odin build $(SRC) -out:$(BIN) -o:speed -no-bounds-check $(LINK)
 
 run: build
 	./$(BIN)
 
-test: $(DEPS) $(SQLITE_LIB)
+test: $(SQLITE_LIB)
 	mkdir -p out
-	@for package in $(PACKAGES); do odin test $$package $(COLLECTIONS) -out:out/test-$$(basename $$package) || exit 1; done
+	@for package in $(PACKAGES); do odin test $$package -out:out/test-$$(basename $$package) || exit 1; done
 
 test-bdd:
 	uv run pytest $(ARGS)
@@ -38,8 +35,8 @@ step-lint:
 spec-coverage:
 	uv run tools/spec_coverage.py
 
-check: $(DEPS)
-	odin check $(SRC) $(COLLECTIONS)
+check:
+	odin check $(SRC)
 
 check-arch:
 	! grep -nE 'import .*"(core:net|core:encoding/json|.*http.*|.*sqlite.*|\.\./web|\.\./store|\.\./json_number)"' $(SRC)/core/*.odin
@@ -53,8 +50,8 @@ gate:
 hooks:
 	git config core.hooksPath .githooks
 
-vet: $(DEPS)
-	odin check $(SRC) $(COLLECTIONS) -vet
+vet:
+	odin check $(SRC) -vet
 
 clean:
 	rm -rf out
@@ -65,16 +62,14 @@ deps:
 deps/sqlite/sqlite3.c:
 	uv run tools/fetch_deps.py
 
-$(DEPS): tools/fetch_deps.py $(ODIN_HTTP_PATCHES)
-	uv run tools/fetch_deps.py
-
 $(SQLITE_LIB): deps/sqlite/sqlite3.c
 	mkdir -p out
 	cc -c -O2 -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DQS=0 deps/sqlite/sqlite3.c -o out/sqlite3.o
 	ar rcs $@ out/sqlite3.o
 
-spike: deps $(SQLITE_LIB)
+spike: $(SQLITE_LIB)
+	uv run tools/fetch_deps.py --spike
 	odin build spike/m0 -collection:deps=deps -out:out/spike-m0 -o:speed -extra-linker-flags:-static
 
-spike-threaded: deps $(SQLITE_LIB)
-	odin build spike/threaded -collection:deps=deps -out:out/spike-threaded -o:speed -extra-linker-flags:-static
+spike-threaded: $(SQLITE_LIB)
+	odin build spike/threaded -out:out/spike-threaded -o:speed -extra-linker-flags:-static

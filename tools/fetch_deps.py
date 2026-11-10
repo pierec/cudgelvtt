@@ -1,5 +1,8 @@
 #!/usr/bin/env -S uv run
-"""Fetch the pinned third-party sources into deps/ and check the Odin compiler."""
+"""Fetch the pinned third-party sources into deps/ and check the Odin compiler.
+
+The product needs only SQLite. `--spike` also fetches odin-http, which the M0 spike is built on.
+"""
 
 import hashlib
 import io
@@ -20,8 +23,6 @@ SQLITE_SHA3_256 = "92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28
 
 ROOT = Path(__file__).resolve().parent.parent
 DEPS = ROOT / "deps"
-ODIN_HTTP_PATCHES = ROOT / "patches" / "odin-http"
-ODIN_HTTP_STAMP = DEPS / "odin-http.stamp"
 
 
 def run(*command: str, cwd: Path | None = None) -> str:
@@ -37,7 +38,6 @@ def check_compiler() -> None:
 
 def fetch_odin_http() -> None:
     target = DEPS / "odin-http"
-    ODIN_HTTP_STAMP.unlink(missing_ok=True)
 
     if not target.exists():
         run("git", "clone", "--quiet", ODIN_HTTP_REPO, str(target))
@@ -48,19 +48,6 @@ def fetch_odin_http() -> None:
     if run("git", "rev-parse", "HEAD", cwd=target) != ODIN_HTTP_COMMIT:
         run("git", "fetch", "--quiet", "origin", cwd=target)
         run("git", "checkout", "--quiet", ODIN_HTTP_COMMIT, cwd=target)
-
-    patches = sorted(ODIN_HTTP_PATCHES.glob("*.patch"))
-    apply_patches(target, patches)
-
-    ODIN_HTTP_STAMP.write_text("".join(f"{line}\n" for line in [ODIN_HTTP_COMMIT, *(patch.name for patch in patches)]))
-
-
-def apply_patches(target: Path, patches: list[Path]) -> None:
-    for patch in patches:
-        applied = subprocess.run(["git", "apply", str(patch)], cwd=target, capture_output=True, text=True)
-
-        if applied.returncode != 0:
-            sys.exit(f"{patch.relative_to(ROOT)} does not apply to odin-http {ODIN_HTTP_COMMIT}:\n{applied.stderr}")
 
 
 def fetch_sqlite() -> None:
@@ -84,8 +71,10 @@ def fetch_sqlite() -> None:
 
 def main() -> None:
     check_compiler()
-    fetch_odin_http()
     fetch_sqlite()
+
+    if "--spike" in sys.argv[1:]:
+        fetch_odin_http()
 
 
 if __name__ == "__main__":
