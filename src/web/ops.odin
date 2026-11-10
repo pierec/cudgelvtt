@@ -62,7 +62,11 @@ on_op_object :: proc(user_data: rawptr, response: ^http.Response, fields: json.O
 	case .duplicate_id:
 		respond_error(response, "duplicate_id", .Conflict)
 
-	case .invalid_name, .immutable_field, .invalid_size, .parent_not_room:
+	case .storage_failed:
+		http.headers_set_close(&response.headers)
+		http.respond(response, http.Status.Internal_Server_Error)
+
+	case .invalid_name, .immutable_field, .invalid_size, .parent_not_room, .unknown_attachment_room, .t_out_of_range, .invalid_grid_period, .invalid_corridor, .unknown_image:
 		code, _ := reflect.enum_name_from_value(rejection)
 		respond_error(response, code, .Unprocessable_Content)
 	}
@@ -119,13 +123,18 @@ parse_op :: proc(fields: json.Object) -> (op: core.Op, failure: Op_Parse_Failure
 
 	case .meta:
 		patch_fields, has_patch := fields["patch"].(json.Object)
-		if !has_exactly(fields, "op_id", "type", "patch") || !has_patch || !has_exactly(patch_fields, "name") {
+		if !has_exactly(fields, "op_id", "type", "patch") || !has_patch || len(patch_fields) == 0 || !has_only(patch_fields, {"name", "grid_period"}) {
 			return {}, .invalid_payload
 		}
 
-		name, has_name := patch_fields["name"].(json.String)
-		op.meta = core.Meta_Patch{name}
-		return op, .none if has_name else .invalid_payload
+		ok := true
+		name: Maybe(string)
+		if "name" in patch_fields {
+			name = required_string(patch_fields, "name", &ok)
+		}
+
+		op.meta = core.Meta_Patch{name, optional_number(patch_fields, "grid_period", &ok)}
+		return op, .none if ok else .invalid_payload
 	}
 
 	return {}, .invalid_payload

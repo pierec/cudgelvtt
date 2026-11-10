@@ -13,6 +13,7 @@ Storage_Double :: struct {
 	changes:  [dynamic]Projection_Change,
 	flushes:  int,
 	logged:   []Applied_Op_Id,
+	image_outcome: Image_Read,
 }
 
 double_count :: proc(user_data: rawptr) -> (int, bool) {
@@ -57,6 +58,12 @@ double_append :: proc(user_data: rawptr, chamber_id: string, applied: Op_Applied
 	append(&double.changes, change)
 }
 
+double_open_image :: proc(user_data: rawptr, _: string, _: string) -> (Image_Reader, int, Image_Read) {
+	return nil, 0, (^Storage_Double)(user_data).image_outcome
+}
+
+double_close_image :: proc(_: Image_Reader) {}
+
 double_flush :: proc(user_data: rawptr) {
 	(^Storage_Double)(user_data).flushes += 1
 }
@@ -75,7 +82,7 @@ test_chambers :: proc(double: ^Storage_Double, limit: int) -> Chambers {
 	double.changes = make([dynamic]Projection_Change, context.temp_allocator)
 
 	chambers: Chambers
-	chambers_init(&chambers, Storage_Port{double, double_count, double_create, double_load, double_load_applied_ops, double_append, double_flush, nil, nil, nil, nil}, Quotas{chambers = limit, subscribers_per_chamber = 2}, TEST_OP_LOG_RETAIN, fixed_random, context.temp_allocator)
+	chambers_init(&chambers, Storage_Port{double, double_count, double_create, double_load, double_load_applied_ops, double_append, double_flush, nil, double_open_image, nil, double_close_image}, Quotas{chambers = limit, subscribers_per_chamber = 2}, TEST_OP_LOG_RETAIN, fixed_random, context.temp_allocator)
 
 	return chambers
 }
@@ -413,13 +420,13 @@ submit_op_applies_broadcasts_and_appends :: proc(t: ^testing.T) {
 	subscriber_client := Client{chamber.id, "a", "A"}
 	_, subscriber, _ := subscribe(&chambers, chamber, subscriber_client, Event_Sink{&log, record_event}, context.temp_allocator)
 
-	seq, rejection := submit_op(&chambers, chamber, subscriber_client, Op{op_id = "op-1", type = .meta, meta = Meta_Patch{"  Hall  "}})
+	seq, rejection := submit_op(&chambers, chamber, subscriber_client, Op{op_id = "op-1", type = .meta, meta = Meta_Patch{name = "  Hall  "}})
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, seq.?, i64(1))
 	testing.expect_value(t, chamber.meta.name, "Hall")
 	testing.expect_value(t, len(log.ops), 1)
-	testing.expect_value(t, log.ops[0].op.meta.?.name, "Hall")
+	testing.expect_value(t, log.ops[0].op.meta.?.name.?, "Hall")
 	testing.expect_value(t, len(double.appended), 1)
 	testing.expect_value(t, double.changes[0].meta.?.name, "Hall")
 
@@ -433,7 +440,7 @@ submit_op_rejects_a_name_out_of_range :: proc(t: ^testing.T) {
 	chamber := joined_chamber(t, &double, &chambers)
 
 	for name in ([]string{"", "   ", strings.repeat("x", MAX_CHAMBER_NAME_LENGTH + 1, context.temp_allocator)}) {
-		seq, rejection := submit_op(&chambers, chamber, Client{chamber.id, "a", "A"}, Op{op_id = "op", type = .meta, meta = Meta_Patch{name}})
+		seq, rejection := submit_op(&chambers, chamber, Client{chamber.id, "a", "A"}, Op{op_id = "op", type = .meta, meta = Meta_Patch{name = name}})
 
 		testing.expect_value(t, rejection, Op_Rejection.invalid_name)
 		testing.expect(t, seq == nil)

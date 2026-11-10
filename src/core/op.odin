@@ -11,7 +11,8 @@ Op_Type :: enum {
 }
 
 Meta_Patch :: struct {
-	name: string,
+	name:        Maybe(string),
+	grid_period: Maybe(f64),
 }
 
 // Only the fields of the op's type are set; `assign_z` marks an `add` whose object came without
@@ -48,6 +49,12 @@ Op_Rejection :: enum {
 	immutable_field,
 	invalid_size,
 	parent_not_room,
+	unknown_attachment_room,
+	t_out_of_range,
+	invalid_grid_period,
+	invalid_corridor,
+	unknown_image,
+	storage_failed,
 }
 
 // A nil seq is a no-op ([OPS-5]): the op names an object that does not exist. A retried op
@@ -89,8 +96,9 @@ validate_object :: proc(object: Object) -> Op_Rejection {
 	return .none
 }
 
+// `check_image` is false when the object keeps an image file that was already validated.
 @(private = "file")
-validate_placed_object :: proc(chamber: ^Chamber, object: Object) -> Op_Rejection {
+validate_placed_object :: proc(chambers: ^Chambers, chamber: ^Chamber, object: Object, check_image: bool) -> Op_Rejection {
 	if rejection := validate_object(object); rejection != .none {
 		return rejection
 	}
@@ -99,7 +107,85 @@ validate_placed_object :: proc(chamber: ^Chamber, object: Object) -> Op_Rejectio
 		return .parent_not_room
 	}
 
+	switch props in object.props {
+	case Room_Props:
+		return validate_doors(props)
+
+	case Corridor_Props:
+		return validate_corridor(chamber, props)
+
+	case Image_Props:
+		if check_image {
+			return validate_image_file(chambers, chamber.id, props.file)
+		}
+
+	case Note_Props, Shape_Props:
+	}
+
 	return .none
+}
+
+@(private = "file")
+validate_doors :: proc(room: Room_Props) -> Op_Rejection {
+	for door in room.doors {
+		if !in_unit_range(door.t) {
+			return .t_out_of_range
+		}
+	}
+
+	return .none
+}
+
+@(private = "file")
+validate_corridor :: proc(chamber: ^Chamber, corridor: Corridor_Props) -> Op_Rejection {
+	if len(corridor.points) < 2 || corridor.width <= 0 {
+		return .invalid_corridor
+	}
+
+	for point, index in corridor.points {
+		attached, is_attached := point.(Attached_Point)
+		if !is_attached {
+			continue
+		}
+
+		if index != 0 && index != len(corridor.points) - 1 {
+			return .invalid_corridor
+		}
+
+		if !is_live_room(chamber, attached.room) {
+			return .unknown_attachment_room
+		}
+
+		if !in_unit_range(attached.t) {
+			return .t_out_of_range
+		}
+	}
+
+	return .none
+}
+
+@(private = "file")
+in_unit_range :: proc(t: f64) -> bool {
+	return t >= 0 && t <= 1
+}
+
+@(private = "file")
+validate_image_file :: proc(chambers: ^Chambers, chamber_id: string, file: string) -> Op_Rejection {
+	source, outcome := load_image(chambers, chamber_id, file)
+
+	switch outcome {
+	case .found:
+		release_image(chambers, source)
+		return .none
+
+	case .missing:
+		return .unknown_image
+
+	case .failed:
+		return .storage_failed
+	}
+
+	return .storage_failed
 }
 
 @(private = "file")
@@ -133,7 +219,7 @@ add_object :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: O
 		object.z = next_z(chamber)
 	}
 
-	if rejection = validate_placed_object(chamber, object); rejection != .none {
+	if rejection = validate_placed_object(chambers, chamber, object, true); rejection != .none {
 		return nil, rejection
 	}
 
@@ -164,7 +250,7 @@ update_object :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op
 	}
 
 	candidate := patched_object(current, patch)
-	if rejection = validate_placed_object(chamber, candidate); rejection != .none {
+	if rejection = validate_placed_object(chambers, chamber, candidate, patch.props != nil); rejection != .none {
 		return nil, rejection
 	}
 
@@ -207,16 +293,32 @@ update_meta :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: 
 		return nil, .invalid_payload
 	}
 
-	name, name_ok := trimmed_within(patch.name, MAX_CHAMBER_NAME_LENGTH)
-	if !name_ok {
-		return nil, .invalid_name
+	name: string
+	if listed, has_name := patch.name.?; has_name {
+		trimmed, name_ok := trimmed_within(listed, MAX_CHAMBER_NAME_LENGTH)
+		if !name_ok {
+			return nil, .invalid_name
+		}
+
+		name = trimmed
 	}
 
-	delete(chamber.meta.name, chambers.allocator)
-	chamber.meta.name = strings.clone(name, chambers.allocator)
+	if period, has_period := patch.grid_period.?; has_period && !(period > 0) {
+		return nil, .invalid_grid_period
+	}
 
 	applied := op
-	applied.meta = Meta_Patch{chamber.meta.name}
+	applied.meta = Meta_Patch{grid_period = patch.grid_period}
+
+	if patch.name != nil {
+		delete(chamber.meta.name, chambers.allocator)
+		chamber.meta.name = strings.clone(name, chambers.allocator)
+		applied.meta = Meta_Patch{chamber.meta.name, patch.grid_period}
+	}
+
+	if period, has_period := patch.grid_period.?; has_period {
+		chamber.meta.grid_period = period
+	}
 
 	return record_op(chambers, chamber, client, applied, Projection_Change{meta = chamber.meta}), .none
 }

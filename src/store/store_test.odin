@@ -197,7 +197,7 @@ double_commit :: proc(user_data: rawptr, chamber_id: string, batch: []Pending_Op
 }
 
 rename_record :: proc(chamber_id: string, seq: i64, allocator: runtime.Allocator) -> Pending_Op {
-	applied := core.Op_Applied{seq, "client", core.Op{op_id = "op", type = .meta, meta = core.Meta_Patch{"Name"}}}
+	applied := core.Op_Applied{seq, "client", core.Op{op_id = "op", type = .meta, meta = core.Meta_Patch{name = "Name"}}}
 	change := core.Projection_Change{meta = core.Chamber_Meta{"Name", core.DEFAULT_GRID_PERIOD}}
 
 	return pending_op_record(chamber_id, applied, change, 0, allocator)

@@ -38,7 +38,13 @@ Clear_Op_Wire :: struct {
 Meta_Op_Wire :: struct {
 	op_id: string,
 	type:  core.Op_Type,
-	patch: core.Meta_Patch,
+	patch: Meta_Patch_Wire,
+}
+
+// Only the fields a patch lists appear on the wire ([OPS-3]).
+Meta_Patch_Wire :: struct {
+	name:        Maybe(string) `json:",omitempty"`,
+	grid_period: Maybe(f64) `json:",omitempty"`,
 }
 
 // Only the fields a patch lists appear on the wire ([OPS-3]).
@@ -69,7 +75,8 @@ op_wire :: proc(op: core.Op) -> Op_Wire {
 		return Clear_Op_Wire{op.op_id, op.type}
 
 	case .meta:
-		return Meta_Op_Wire{op.op_id, op.type, op.meta.? or_else {}}
+		patch := op.meta.? or_else {}
+		return Meta_Op_Wire{op.op_id, op.type, Meta_Patch_Wire{patch.name, patch.grid_period}}
 	}
 
 	return nil

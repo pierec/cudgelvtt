@@ -1,5 +1,6 @@
 package core
 
+import "core:slice"
 import "core:testing"
 
 test_note :: proc(id: string, x: f64 = 1, y: f64 = 2) -> Object {
@@ -282,4 +283,78 @@ the_oldest_applied_op_is_forgotten_beyond_the_retained_window :: proc(t: ^testin
 
 	testing.expect_value(t, remembered.?, i64(2))
 	testing.expect_value(t, forgotten.?, i64(4))
+}
+
+@(test)
+corridor_points_must_be_valid :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Room_Props{shape = .rect}}
+	submit_op(&chambers, chamber, client, add_op("op-1", hall))
+
+	corridor :: proc(width: f64, points: ..Corridor_Point) -> Object {
+		return Object{id = "c", kind = .corridor, props = Corridor_Props{width = width, points = slice.clone(points, context.temp_allocator)}}
+	}
+
+	cases := []struct {
+		object:   Object,
+		expected: Op_Rejection,
+	} {
+		{corridor(2, Free_Point{0, 0}), .invalid_corridor},
+		{corridor(0, Free_Point{0, 0}, Free_Point{1, 1}), .invalid_corridor},
+		{corridor(2, Free_Point{0, 0}, Attached_Point{"hall", .N, 0.5}, Free_Point{1, 1}), .invalid_corridor},
+		{corridor(2, Free_Point{0, 0}, Attached_Point{"nowhere", .N, 0.5}), .unknown_attachment_room},
+		{corridor(2, Free_Point{0, 0}, Attached_Point{"hall", .N, 1.1}), .t_out_of_range},
+		{corridor(2, Free_Point{0, 0}, Attached_Point{"hall", .N, 1}), .none},
+	}
+
+	for entry, index in cases {
+		_, rejection := submit_op(&chambers, chamber, client, add_op("op-c", entry.object))
+		testing.expect_value(t, rejection, entry.expected)
+		delete_key(&chamber.objects, "c")
+	}
+}
+
+@(test)
+a_grid_period_must_be_positive :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	for period in ([]f64{0, -5}) {
+		seq, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op", type = .meta, meta = Meta_Patch{grid_period = period}})
+		testing.expect_value(t, rejection, Op_Rejection.invalid_grid_period)
+		testing.expect(t, seq == nil)
+	}
+
+	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-ok", type = .meta, meta = Meta_Patch{grid_period = 25.0}})
+	testing.expect_value(t, rejection, Op_Rejection.none)
+	testing.expect_value(t, chamber.meta.grid_period, 25.0)
+}
+
+@(test)
+an_image_needs_a_stored_upload_and_storage_to_answer :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	file := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png"
+	image := Object{id = "i", kind = .image, w = 10, h = 10, props = Image_Props{file, 10, 10}}
+
+	double.image_outcome = .missing
+	_, rejection := submit_op(&chambers, chamber, client, add_op("op-1", image))
+	testing.expect_value(t, rejection, Op_Rejection.unknown_image)
+
+	double.image_outcome = .failed
+	seq, failed := submit_op(&chambers, chamber, client, add_op("op-2", image))
+	testing.expect_value(t, failed, Op_Rejection.storage_failed)
+	testing.expect(t, seq == nil)
+	testing.expect_value(t, chamber.seq, i64(0))
+	testing.expect_value(t, len(double.appended), 0)
+
+	double.image_outcome = .found
+	_, accepted := submit_op(&chambers, chamber, client, add_op("op-2", image))
+	testing.expect_value(t, accepted, Op_Rejection.none)
 }

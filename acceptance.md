@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 96/217. Scenarios passing: 147/304.
+IDs green: 104/217. Scenarios passing: 156/304.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -34,8 +34,8 @@ IDs green: 96/217. Scenarios passing: 147/304.
 | OBJ-1b | NOT RUN | 1 | ui |
 | OBJ-2 | GREEN | 1 | http |
 | OBJ-2b | NOT RUN | 2 | http, ui |
-| OBJ-3 | RED | 2 | http |
-| OBJ-3b | RED | 1 | http |
+| OBJ-3 | GREEN | 2 | http |
+| OBJ-3b | GREEN | 1 | http |
 | OBJ-4 | GREEN | 2 | http |
 | OBJ-4b | GREEN | 1 | http |
 | OBJ-4c | NOT RUN | 1 | ui |
@@ -88,7 +88,7 @@ IDs green: 96/217. Scenarios passing: 147/304.
 | CORR-5b | NOT RUN | 3 | ui |
 | CORR-5d | NOT RUN | 1 | ui |
 | CORR-5c | NOT RUN | 1 | ui |
-| CORR-6 | RED | 1 | http |
+| CORR-6 | GREEN | 1 | http |
 | OPS-1 | GREEN | 4 | http |
 | OPS-2 | GREEN | 2 | http |
 | OPS-2b | GREEN | 1 | http |
@@ -106,21 +106,21 @@ IDs green: 96/217. Scenarios passing: 147/304.
 | OPS-10 | RED | 2 | http |
 | OPS-10a | GREEN | 2 | http |
 | OPS-10b | RED | 1 | http |
-| OPS-10c | RED | 1 | http |
-| OPS-10d | RED | 1 | http |
+| OPS-10c | GREEN | 1 | http |
+| OPS-10d | GREEN | 1 | http |
 | OPS-10e | RED | 2 | http |
 | OPS-10f | GREEN | 1 | http |
 | OPS-10g | GREEN | 1 | http |
 | OPS-10h | GREEN | 1 | http |
-| OPS-10i | RED | 1 | http |
+| OPS-10i | GREEN | 1 | http |
 | OPS-10j | RED | 1 | http |
 | OPS-10k | RED | 1 | http |
 | OPS-10l | RED | 1 | http |
 | OPS-10m | RED | 1 | http |
 | OPS-10n | GREEN | 2 | http |
 | OPS-10o | GREEN | 2 | http |
-| OPS-10p | RED | 3 | http |
-| OPS-10q | RED | 1 | http |
+| OPS-10p | GREEN | 3 | http |
+| OPS-10q | GREEN | 1 | http |
 | OPS-10r | GREEN | 1 | http |
 | SYNC-1 | GREEN | 2 | http |
 | SYNC-2 | GREEN | 3 | http |
@@ -284,7 +284,7 @@ IDs green: 96/217. Scenarios passing: 147/304.
 | corr.feature | A room move sends no corridor op | PASS |
 | corr.feature | Deleting a room frees attached endpoints in the stored state | FAIL |
 | corr.feature | The delete event carries the corridor conversion | FAIL |
-| corr.feature | A middle point cannot attach | FAIL |
+| corr.feature | A middle point cannot attach | PASS |
 | corr.feature | An attached endpoint follows a moved room | NOT RUN |
 | corr.feature | An attached endpoint follows a resized room | NOT RUN |
 | corr.feature | The client applies the corridor conversion | NOT RUN |
@@ -316,8 +316,8 @@ IDs green: 96/217. Scenarios passing: 147/304.
 | obj.feature | Fractional coordinates survive a round trip | PASS |
 | obj.feature | A child keeps relative coordinates when its room moves | PASS |
 | obj.feature | A new chamber has a grid period of 10 | PASS |
-| obj.feature | The grid period changes through a meta op | FAIL |
-| obj.feature | Changing the grid period leaves objects in place | FAIL |
+| obj.feature | The grid period changes through a meta op | PASS |
+| obj.feature | Changing the grid period leaves objects in place | PASS |
 | obj.feature | Optional object fields take defaults | PASS |
 | obj.feature | The first object gets z of 1 | PASS |
 | obj.feature | A new object lands above the highest z | PASS |
@@ -362,15 +362,15 @@ IDs green: 96/217. Scenarios passing: 147/304.
 | ops.feature | Updates to different fields both survive | PASS |
 | ops.feature | A rejected op leaves no trace | PASS |
 | ops.feature | A parent naming no object is rejected | PASS |
-| ops.feature | Attaching to an unknown room is rejected | FAIL |
-| ops.feature | A wall position outside the unit range is rejected | FAIL |
+| ops.feature | Attaching to an unknown room is rejected | PASS |
+| ops.feature | A wall position outside the unit range is rejected | PASS |
 | ops.feature | An unknown kind is rejected | PASS |
-| ops.feature | A non-positive grid period is rejected | FAIL |
+| ops.feature | A non-positive grid period is rejected | PASS |
 | ops.feature | A non-positive size is rejected | PASS |
 | ops.feature | A malformed op is rejected | PASS |
-| ops.feature | A corridor needs two points | FAIL |
-| ops.feature | A corridor needs positive width | FAIL |
-| ops.feature | An image must reference a stored upload | FAIL |
+| ops.feature | A corridor needs two points | PASS |
+| ops.feature | A corridor needs positive width | PASS |
+| ops.feature | An image must reference a stored upload | PASS |
 | ops.feature | A meta rename obeys the name limits | PASS |
 | per.feature | Each chamber has its own directory | PASS |
 | per.feature | Removing a chamber's directory removes the chamber | PASS |

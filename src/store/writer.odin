@@ -168,7 +168,13 @@ Stored_Op :: struct {
 	object: Maybe(core.Object) `json:",omitempty"`,
 	id:     string `json:",omitempty"`,
 	patch:  Maybe(Stored_Patch) `json:",omitempty"`,
-	meta:   Maybe(core.Meta_Patch) `json:",omitempty"`,
+	meta:   Maybe(Stored_Meta_Patch) `json:",omitempty"`,
+}
+
+@(private = "file")
+Stored_Meta_Patch :: struct {
+	name:        Maybe(string) `json:",omitempty"`,
+	grid_period: Maybe(f64) `json:",omitempty"`,
 }
 
 @(private = "file")
@@ -185,7 +191,11 @@ Stored_Patch :: struct {
 
 @(private = "file")
 stored_op :: proc(op: core.Op) -> Stored_Op {
-	stored := Stored_Op{op_id = op.op_id, type = op.type, object = op.object, id = op.id, meta = op.meta}
+	stored := Stored_Op{op_id = op.op_id, type = op.type, object = op.object, id = op.id}
+
+	if meta, listed := op.meta.?; listed {
+		stored.meta = Stored_Meta_Patch{meta.name, meta.grid_period}
+	}
 
 	if patch, listed := op.patch.?; listed {
 		stored.patch = Stored_Patch{patch.parent, patch.x, patch.y, patch.w, patch.h, patch.rot, patch.z, patch.props}
