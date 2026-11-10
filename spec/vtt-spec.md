@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.10, frozen for the v1 acceptance suite.
+Status: v0.11, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -298,7 +298,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [PER-1] Each chamber's state lives under its own directory, `<data_dir>/chambers/{id}/`, so removing that directory removes the chamber.
 - [PER-2] Every applied op is recorded in an op log with its seq, op_id, client_id, type, payload, and timestamp.
 - [PER-2b] An applied op MUST be written to storage within `flush_interval_seconds`, and before its chamber unloads or the server stops gracefully. A server process crash MAY lose ops not yet written.
-- [PER-2c] After a crash, storage MUST hold a contiguous prefix of the seq sequence, with the op log and the projection agreeing on it.
+- [PER-2c] After a crash, storage MUST hold each chamber's state as of some seq, with the projection and that seq agreeing. The op log holds a contiguous prefix of the seq sequence, except where a permanent write failure dropped ops: the chamber's full in-memory state is then written to storage, and the op log keeps the gap.
 - [PER-2d] Each write of a chamber's ops to storage is logged as one line containing `event=chamber_flushed`, `id=<chamber id>`, and `seq=<highest seq written>`.
 - [PER-2e] When a chamber's last subscriber disconnects, its unwritten ops MUST be written without waiting for `flush_interval_seconds`.
 - [PER-3] A restarted server serves the same chamber state and continues the same `seq` sequence.
@@ -486,6 +486,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.11: a permanent write failure no longer leaves storage behind memory: the chamber's full state is written from memory, and the op log may keep a gap (ADR 0012). Reworded [PER-2c].
 - v0.10: images stream through the core in chunks instead of loading whole, so a fetch costs one chunk of memory (ADR 0010). Reworded [ARCH-3].
 - v0.9: a graceful stop that cannot write acknowledged ops exits non-zero and logs the loss, so a supervisor sees it (ADR 0009). Reworded [PER-7]; added [PER-7b].
 - v0.8: chamber state is in-memory first with write-behind storage, so an op is acknowledged before it is written. A process crash may lose ops not yet written, leaving a consistent seq prefix; abandoned chambers and graceful stops always flush (ADR 0004). Reworded [PER-2b] and [PER-2c]; added [PER-2d], [PER-2e], and `flush_interval_seconds`.

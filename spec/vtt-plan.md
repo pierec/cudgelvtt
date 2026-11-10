@@ -262,6 +262,9 @@ playtest and adjust to reality.
 - `PRAGMA cache_size = -256` (256 KB) per `chamber.db` - the ~2 MB default
   x 64 chambers would exceed all object memory.
 - Boot loads the `objects` projection; nothing replays the op log.
+- After a permanent write failure drops a chamber's ops, its next write
+  stores the full in-memory state, and the op log keeps the gap
+  ([PER-2c], ADR 0012). M2 work, with the `objects` projection.
 - `PRAGMA journal_mode = WAL`, `synchronous = NORMAL`: a written op survives
   a process crash, and ops not yet written may be lost ([PER-2b], ADR 0004);
   power-loss durability is not a v1 goal.
