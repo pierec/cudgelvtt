@@ -17,7 +17,7 @@ A write that fails for a reason retrying cannot fix, such as a constraint violat
 
 The server stops itself without odin-http's shutdown. `web` installs SIGTERM and SIGINT handlers that set one atomic flag, the event loop polls the flag every 100 ms, and `main`'s stop handler joins the writer thread and exits 0. Open sockets close with the process.
 
-At stop the writer offers every chamber a final attempt, then retries failed chambers twice, 100 ms apart. Acknowledged ops that still cannot be written are logged as `event=chamber_ops_lost id=<chamber id> count=<ops>`, and the process still exits 0, because [PER-7] states status 0 without exception.
+At stop the writer offers every chamber a final attempt, then retries failed chambers twice, 100 ms apart. Acknowledged ops that still cannot be written are logged as `event=chamber_ops_lost id=<chamber id> count=<ops>`, and the process exits with status 1 ([PER-7b]), so a supervisor watching only the exit status still sees the loss.
 
 ## Alternatives
 

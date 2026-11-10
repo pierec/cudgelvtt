@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.8, frozen for the v1 acceptance suite.
+Status: v0.9, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -306,7 +306,8 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [PER-5] Uploaded images are named by the SHA-256 of their content and live in the chamber's directory; uploading identical bytes twice returns the same `file`.
 - [PER-5b] Image files are never auto-deleted in v1, which is what lets [UNDO-7] restore a deleted image.
 - [PER-6] A copy of the data directory taken while the server is stopped is a complete backup.
-- [PER-7] On SIGTERM the server closes its streams and storage and exits with status 0.
+- [PER-7] On SIGTERM the server closes its streams and storage and exits with status 0 once every acknowledged op is written.
+- [PER-7b] If acknowledged ops still cannot be written when the server stops, it logs one line per affected chamber containing `event=chamber_ops_lost`, `id=<chamber id>`, and `count=<ops>`, and exits with a non-zero status.
 
 ## MEM — Resource limits & eviction
 
@@ -485,6 +486,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.9: a graceful stop that cannot write acknowledged ops exits non-zero and logs the loss, so a supervisor sees it (ADR 0009). Reworded [PER-7]; added [PER-7b].
 - v0.8: chamber state is in-memory first with write-behind storage, so an op is acknowledged before it is written. A process crash may lose ops not yet written, leaving a consistent seq prefix; abandoned chambers and graceful stops always flush (ADR 0004). Reworded [PER-2b] and [PER-2c]; added [PER-2d], [PER-2e], and `flush_interval_seconds`.
 - v0.7: spec freeze for the BDD suite. Scenarios are authoritative for behavior. Obol stays hashed and is shown once at creation, so the share panel loses it. Drags emit one op on release. Added client-side undo/redo (§UNDO). Room deletes carry server-computed `effects`, so clients no longer duplicate the conversion, and op-log replay was removed. Sessions carry `client_id` and name, last 30 days, and renew on visit. Wall addressing became a literal table, and outlines, anchor, and `t` direction are defined. Validation list and error codes completed. Added `quotas.chambers`, content-hashed images, and seconds-based config knobs. Persistence became a core-owned port. Non-behavioral statements moved to non-goals; test layers reduced to `@http` and `@ui`.
 - v0.6: format hardening for the agentic loop: compound IDs split with letter sub-IDs; `Acceptance:` hints; [TRACE-4]; §API IDs; per-quota IDs.
