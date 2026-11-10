@@ -110,6 +110,33 @@ Feature: Operations
     When Alice resubmits op id "op-1"
     Then the op is applied
 
+  @OPS-8c @http
+  Scenario: A retry within a minute returns the original seq
+    When Alice adds a note "Scrap" at (1, 2) with op id "op-1"
+    And Alice resubmits op id "op-1" after 59000 ms pending
+    Then both responses carry the same seq
+    And Bob receives exactly 1 op
+
+  @OPS-8c @http
+  Scenario: An op pending over a minute is rejected
+    When Alice adds a note after 60001 ms pending
+    Then the op is rejected with status 409 and code "stale_op"
+
+  @OPS-10s @http
+  Scenario Outline: An out-of-range op id is rejected
+    When Alice adds a note with an op id of <length> bytes
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+    Examples:
+      | length |
+      | 0      |
+      | 65     |
+
+  @OPS-10s @http
+  Scenario: A 64-byte op id is accepted
+    When Alice adds a note with an op id of 64 bytes
+    Then the op is applied
+
   @OPS-9 @http
   Scenario: Seq numbers are contiguous from 1
     When Alice adds 5 notes

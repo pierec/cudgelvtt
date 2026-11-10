@@ -200,6 +200,22 @@ def _(vtt: Vtt, sent_ops: dict, who: str, op_id: str):
     vtt.post_op(who, copy.deepcopy(sent_ops[(who, op_id)]))
 
 
+@when(rx("{who} resubmits op id {op_id} after {age} ms pending", who=WHO(), op_id=QUOTED("op_id"), age=INT("age")))
+def _(vtt: Vtt, sent_ops: dict, who: str, op_id: str, age: int):
+    assert (who, op_id) in sent_ops, f"{who} never sent an op with id {op_id!r}"
+    vtt.post_op(who, {**copy.deepcopy(sent_ops[(who, op_id)]), "age_ms": age})
+
+
+@when(rx("{who} adds a note after {age} ms pending", who=WHO(), age=INT("age")))
+def _(vtt: Vtt, who: str, age: int):
+    vtt.post_op(who, {**objs.add_op(objs.note(x=0, y=0)), "age_ms": age})
+
+
+@when(rx("{who} adds a note with an op id of {length} bytes", who=WHO(), length=INT("length")))
+def _(vtt: Vtt, who: str, length: int):
+    vtt.post_op(who, {**objs.add_op(objs.note(x=0, y=0)), "op_id": "o" * length})
+
+
 @then("both responses carry the same seq")
 def _(vtt: Vtt):
     first, second = vtt.op_replies[-2:]
