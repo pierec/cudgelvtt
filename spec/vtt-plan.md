@@ -314,24 +314,41 @@ Ops, validation, sync, presence, persistence, limits. No browser needed.
       ops spanned at most 80 ms at 0.1 s and 556 ms at 1.0 s.
 
 ### Spike - Threaded transport (not BDD-driven, before M3)
-Question: is a single-threaded core behind blocking connection threads simpler
-than the nbio event loop (ADR 0002), at the same latency? The loop has cost
-the nbio send-timeout watchdog and `SO_LINGER` resets (ADR 0018), deferred
-buffer frees, coupling to odin-http internals and two local patches (ADRs
-0008, 0013), and it keeps the chamber load from using a SQLite busy timeout.
-At about 5 users per chamber and a few chambers per instance, thread count
-is not a concern.
-- [ ] The core runs on one thread and takes commands from a queue (submit
-      op, subscribe, load, unload), so op ordering and [SYNC-2] stay
-      lock-free. The writer thread is unchanged.
+Question: is a core that is safe from any thread, behind blocking connection
+threads, simpler than the nbio event loop (ADR 0002), at the same latency?
+Today the core is correct only because the transport runs one loop thread, so
+the transport supplies the core's concurrency safety and its timers, and one
+chamber's slow work delays every chamber. The loop has also cost the nbio
+send-timeout watchdog and `SO_LINGER` resets (ADR 0018), deferred buffer
+frees, coupling to odin-http internals and two local patches (ADRs 0008,
+0013), and it keeps the chamber load from using a SQLite busy timeout. At
+about 5 users per chamber and a few chambers per instance, thread count is
+not a concern.
+
+The unit of serialization is the chamber, not the process, and the choice of
+transport must not shape the core.
+- [ ] The core is safe to call from any thread. Each loaded chamber has its
+      own lock, covering apply, broadcast and the snapshot with its
+      subscription ([SYNC-2]). A registry lock guards the loaded chambers
+      and residency decisions and is never held while waiting for a chamber.
+      Lock order: registry, chamber, writer. Entry points take a chamber id
+      and pin the chamber, so the sweep never frees one in use. A load reads
+      storage outside the registry lock. The snapshot reaches a subscriber
+      through its sink, under the chamber lock. The core owns its sweep
+      thread. The writer thread is unchanged.
 - [ ] A small blocking HTTP/1.1 server over `core:net` serves `ops` and
-      `events` only: one thread per connection; a POST waits for the core's
-      answer; each subscriber thread drains its own byte-bounded queue with a
-      socket send timeout for [SYNC-9]. The chamber load runs on the
-      requesting thread with `sqlite3_busy_timeout`.
-- [ ] Rerun ADR 0002's measurements, direct and behind Caddy: p50/p99/worst
-      event latency over 5 streams, a 12.8 MB flood with a stalled client,
-      overflow and send-timeout drops, disconnect detection, reconnect.
+      `events` only: one thread per connection; a POST calls the core on its
+      own thread; each subscriber thread drains its own byte-bounded queue
+      with a socket send timeout for [SYNC-9], and waits in `poll` on the
+      socket and a wake descriptor so a disconnect is seen at once. The
+      chamber load runs on the requesting thread with `sqlite3_busy_timeout`.
+- [ ] Rerun ADR 0002's measurements, direct and behind Caddy, against the M0
+      binary and the spike on the same machine: p50/p99/worst event latency
+      over 5 streams, a 12.8 MB flood with a stalled client, overflow and
+      send-timeout drops, disconnect detection, reconnect.
+- [ ] Observe, without gating on it, the latency in one chamber while
+      another has a flood with a stalled client, a large-snapshot join, and
+      a load against a locked `chamber.db`.
 - [ ] Count what it would delete: the watchdog, linger resets, deferred
       frees, odin-http patches, and the load race workaround.
 - **Gate:** latency no worse than ADR 0002's figures and a clear net
