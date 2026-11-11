@@ -34,13 +34,13 @@ Feature: Operations
 
   @OPS-3b @http
   Scenario: A props patch replaces all props
-    Given a note "Scrap" with text "old", color "red", and size 12
-    When Alice patches the props of "Scrap" with text "new", color "blue", and size 14
-    Then Bob receives an update of "Scrap" with exactly props text "new", color "blue", size 14
+    Given a note "Scrap" with text "old", color "#aa0000", and size 12
+    When Alice patches the props of "Scrap" with text "new", color "#0000aa", and size 14
+    Then Bob receives an update of "Scrap" with exactly props text "new", color "#0000aa", size 14
 
   @OPS-3b @OPS-10o @http
   Scenario: A partial props patch is invalid
-    Given a note "Scrap" with text "old", color "red", and size 12
+    Given a note "Scrap" with text "old", color "#aa0000", and size 12
     When Alice patches the props of "Scrap" with only text "new"
     Then the op is rejected with status 400 and code "invalid_payload"
 
@@ -136,6 +136,38 @@ Feature: Operations
   Scenario: A 64-byte op id is accepted
     When Alice adds a note with an op id of 64 bytes
     Then the op is applied
+
+  @OBJ-13 @OPS-10t @http
+  Scenario Outline: A color that is not six hex digits is rejected
+    When Alice adds a <kind> with color "<color>"
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+    Examples:
+      | kind  | color                           |
+      | note  | red                             |
+      | note  | #abc                            |
+      | note  | #12345g                         |
+      | note  | #1234567                        |
+      | note  | 123456                          |
+      | note  | url(http://example.test/x.png)  |
+      | room  | red                             |
+      | shape | red                             |
+
+  @OBJ-13 @OPS-10t @http
+  Scenario: A props patch with a malformed color is rejected
+    Given a note "Scrap" with text "old", color "#aa0000", and size 12
+    When Alice patches the props of "Scrap" with text "new", color "url(http://example.test/x.png)", and size 14
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+  @OBJ-13 @http
+  Scenario Outline: A six-digit hex color is accepted
+    When Alice adds a note with color "<color>"
+    Then the op is applied
+
+    Examples:
+      | color   |
+      | #a1b2c3 |
+      | #A1B2C3 |
 
   @OPS-9 @http
   Scenario: Seq numbers are contiguous from 1
