@@ -5,6 +5,7 @@ Not a scenario: the framing belongs to the transport library, so no feature file
 
 import socket
 from collections.abc import Iterator
+from io import BufferedReader
 from http.client import HTTPConnection
 from pathlib import Path
 
@@ -159,3 +160,118 @@ def receive_all(connection: socket.socket) -> bytes:
     except TimeoutError:
         pass
     return received
+
+
+def chunked_request(server: ServerProcess, body: bytes, extra_headers: str = "", target: str = "/chambers") -> bytes:
+    head = (
+        f"POST {target} HTTP/1.1\r\nHost: {HOST}:{server.port}\r\nContent-Type: application/json\r\n"
+        f"Transfer-Encoding: chunked\r\n{extra_headers}\r\n"
+    )
+    return head.encode() + body
+
+
+def read_response(reader: BufferedReader) -> bytes:
+    """One response with a Content-Length, leaving whatever follows it unread."""
+    head = b""
+    while not head.endswith(b"\r\n\r\n"):
+        line = reader.readline()
+        assert line, f"connection closed before a full head: {head!r}"
+        head += line
+
+    length = next(int(line.split(b":")[1]) for line in head.lower().split(b"\r\n") if line.startswith(b"content-length:"))
+
+    return head + reader.read(length)
+
+
+TWO_CHUNKS = b'7\r\n{"name"\r\n5\r\n:"x"}\r\n0\r\n\r\n'
+
+
+def test_chunked_body_creates_a_chamber(server: ServerProcess) -> None:
+    """Server reads a JSON body sent in two chunks."""
+    response = send_raw(server.port, chunked_request(server, TWO_CHUNKS, "Connection: close\r\n"))
+
+    assert response.startswith(b"HTTP/1.1 201 "), f"expected 201, got {response[:80]!r}"
+
+
+def test_chunked_body_with_a_trailer_is_accepted(server: ServerProcess) -> None:
+    """Server discards the trailer after a chunked body."""
+    body = b'c\r\n{"name":"x"}\r\n0\r\nX-Note: a\r\n\r\n'
+
+    response = send_raw(server.port, chunked_request(server, body, "Connection: close\r\n"))
+
+    assert response.startswith(b"HTTP/1.1 201 "), f"expected 201, got {response[:80]!r}"
+
+
+def test_expect_continue_reaches_a_chunked_body(server: ServerProcess) -> None:
+    """Server sends an interim 100 before it reads a chunked body."""
+    with socket.create_connection((HOST, server.port), timeout=READ_TIMEOUT_SECONDS) as connection:
+        head, _, _ = chunked_request(server, b"", "Expect: 100-continue\r\nConnection: close\r\n").partition(b"\r\n\r\n")
+        connection.sendall(head + b"\r\n\r\n")
+        interim = connection.recv(65536)
+        assert interim.startswith(b"HTTP/1.1 100 ") and interim.endswith(b"\r\n\r\n"), f"expected an interim 100, got {interim!r}"
+
+        connection.sendall(TWO_CHUNKS)
+        final = receive_all(connection)
+
+    assert final.startswith(b"HTTP/1.1 201 "), f"expected the handler's 201, got {final[:80]!r}"
+
+
+def test_chunked_body_over_the_json_limit_is_too_large(server: ServerProcess) -> None:
+    """Server refuses a chunked JSON body over 64 KiB with 413."""
+    chunk = b"x" * 1024
+    body = (f"{len(chunk):x}\r\n".encode() + chunk + b"\r\n") * 65 + b"0\r\n\r\n"
+
+    response = send_raw(server.port, chunked_request(server, body))
+
+    assert response.startswith(b"HTTP/1.1 413 "), f"expected 413, got {response[:80]!r}"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [b"zz\r\n{}\r\n0\r\n\r\n", b"2\r\n{}xx\r\n0\r\n\r\n", b"\r\n{}\r\n0\r\n\r\n", b"2\r\n{}\r\n0\r\nbad trailer\n\r\n"],
+    ids=["not hex", "chunk longer than its size", "empty size", "bare newline"],
+)
+def test_malformed_chunking_is_a_bad_request(server: ServerProcess, body: bytes) -> None:
+    """Server answers 400 and closes after broken chunk framing."""
+    with socket.create_connection((HOST, server.port), timeout=READ_TIMEOUT_SECONDS) as connection:
+        connection.sendall(chunked_request(server, body))
+        response = receive_all(connection)
+
+    assert response.startswith(b"HTTP/1.1 400 "), f"expected 400, got {response[:80]!r}"
+    assert b"invalid_payload" in response
+    assert b"connection: close" in response.lower()
+
+
+def test_connection_serves_another_request_after_a_chunked_one(server: ServerProcess) -> None:
+    """Server keeps the connection after a chunked body, even with the next request already sent."""
+    follow_up = f"GET / HTTP/1.1\r\nHost: {HOST}:{server.port}\r\n\r\n".encode()
+
+    with socket.create_connection((HOST, server.port), timeout=READ_TIMEOUT_SECONDS) as connection:
+        connection.sendall(chunked_request(server, TWO_CHUNKS) + follow_up)
+        with connection.makefile("rb") as reader:
+            first = read_response(reader)
+            second = read_response(reader)
+            connection.sendall(follow_up)
+            third = read_response(reader)
+
+    assert first.startswith(b"HTTP/1.1 201 ")
+    assert second.startswith(b"HTTP/1.1 200 ")
+    assert third.startswith(b"HTTP/1.1 200 ")
+
+
+@pytest.mark.parametrize("coding", ["gzip", "gzip, chunked", "identity"])
+def test_other_transfer_codings_are_not_implemented(server: ServerProcess, coding: str) -> None:
+    """Server answers 501 to a transfer coding other than chunked."""
+    head = f"POST /chambers HTTP/1.1\r\nHost: {HOST}:{server.port}\r\nTransfer-Encoding: {coding}\r\n\r\n"
+
+    response = send_raw(server.port, head.encode() + TWO_CHUNKS)
+
+    assert response.startswith(b"HTTP/1.1 501 "), f"expected 501, got {response[:80]!r}"
+
+
+def test_transfer_encoding_with_content_length_is_a_bad_request(server: ServerProcess) -> None:
+    """Server refuses a request that names both a length and chunking."""
+    response = send_raw(server.port, chunked_request(server, TWO_CHUNKS, f"Content-Length: {len(TWO_CHUNKS)}\r\n"))
+
+    assert response.startswith(b"HTTP/1.1 400 "), f"expected 400, got {response[:80]!r}"
+    assert b"connection: close" in response.lower()
