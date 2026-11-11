@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 170/221. Scenarios passing: 240/311.
+IDs green: 173/221. Scenarios passing: 246/311.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -39,7 +39,7 @@ IDs green: 170/221. Scenarios passing: 240/311.
 | OBJ-4 | GREEN | 2 | http |
 | OBJ-4b | GREEN | 1 | http |
 | OBJ-4c | GREEN | 1 | ui |
-| OBJ-4d | RED | 2 | ui |
+| OBJ-4d | GREEN | 2 | ui |
 | OBJ-5 | GREEN | 2 | http, ui |
 | OBJ-5b | GREEN | 1 | http |
 | OBJ-6 | GREEN | 1 | http |
@@ -205,7 +205,7 @@ IDs green: 170/221. Scenarios passing: 240/311.
 | UI-1b | GREEN | 2 | ui |
 | UI-1c | GREEN | 1 | ui |
 | UI-2 | GREEN | 1 | ui |
-| UI-2b | RED | 3 | ui |
+| UI-2b | GREEN | 3 | ui |
 | UI-3 | RED | 1 | ui |
 | UI-3b | RED | 1 | ui |
 | UI-4 | GREEN | 1 | ui |
@@ -216,7 +216,7 @@ IDs green: 170/221. Scenarios passing: 240/311.
 | UI-6 | RED | 1 | ui |
 | UI-6b | RED | 1 | ui |
 | UI-7 | GREEN | 2 | ui |
-| UI-7b | RED | 2 | ui |
+| UI-7b | GREEN | 2 | ui |
 | UI-8 | GREEN | 2 | ui |
 | UI-8b | RED | 5 | ui |
 | UI-9 | RED | 2 | ui |
@@ -328,8 +328,8 @@ IDs green: 170/221. Scenarios passing: 240/311.
 | obj.feature | A new object lands above the highest z | PASS |
 | obj.feature | A supplied z is kept | PASS |
 | obj.feature | Equal z ties draw in ascending id order | PASS |
-| obj.feature | Bring to front places the object on top | FAIL |
-| obj.feature | Send to back places the object at the bottom | FAIL |
+| obj.feature | Bring to front places the object on top | PASS |
+| obj.feature | Send to back places the object at the bottom | PASS |
 | obj.feature | Non-structural kinds may rotate | PASS |
 | obj.feature | Rotation pivots clockwise on the center | PASS |
 | obj.feature | Structural kinds cannot rotate | PASS |
@@ -478,9 +478,9 @@ IDs green: 170/221. Scenarios passing: 240/311.
 | ui.feature | The reset control restores the zoom | PASS |
 | ui.feature | The view pans | PASS |
 | ui.feature | Dragging out a box creates one object | PASS |
-| ui.feature | The popover edits a room size | FAIL |
-| ui.feature | The popover changes a room shape | FAIL |
-| ui.feature | The popover changes a fill color | FAIL |
+| ui.feature | The popover edits a room size | PASS |
+| ui.feature | The popover changes a room shape | PASS |
+| ui.feature | The popover changes a fill color | PASS |
 | ui.feature | Esc finishes a corridor with one op | FAIL |
 | ui.feature | A finishing double-click adds no point | FAIL |
 | ui.feature | The note tool places a note in edit mode | PASS |
@@ -492,7 +492,7 @@ IDs green: 170/221. Scenarios passing: 240/311.
 | ui.feature | A click selects an object | PASS |
 | ui.feature | Shift-click extends the selection | PASS |
 | ui.feature | The Del key deletes with one op per object | PASS |
-| ui.feature | The popover deletes the selection | FAIL |
+| ui.feature | The popover deletes the selection | PASS |
 | ui.feature | Snapping starts on | PASS |
 | ui.feature | Toggling snapping stays local to one client | PASS |
 | ui.feature | A created room snaps to the grid | FAIL |

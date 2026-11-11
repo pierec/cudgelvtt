@@ -116,25 +116,93 @@ export function showRoster(list, count, peers) {
   count.textContent = `${peers.length} connected`;
 }
 
-// Shows the label of the selected room and calls `commit(id, label)` when the member changes it.
-export function createLabelPopover(form, input, commit) {
-  let shownFor = null;
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+const DEFAULT_PICKER_COLOR = "#000000";
+
+// The popover of the selection: sizes, shape, fill color and label for a lone room or shape, and the
+// reordering and delete buttons for any selection. `actions` is told what the member changed:
+// `size(id, field, value)`, `prop(id, name, value)`, `front()`, `back()` and `remove()`.
+export function createPopover(form, actions) {
+  const part = (name) => form.querySelector(`[data-part="${name}"]`);
+  const fields = {
+    w: part("w"),
+    h: part("h"),
+    shape: part("shape"),
+    color: part("color"),
+    label: part("label"),
+  };
+  let current = null;
+
+  function commitSize(field) {
+    const object = current;
+    const input = fields[field];
+    const value = Number(input.value.trim() === "" ? Number.NaN : input.value);
+
+    if (!object || !Number.isFinite(value) || value <= 0) {
+      input.value = String(object?.[field] ?? "");
+    } else if (value !== object[field]) {
+      actions.size(object.id, field, value);
+    }
+  }
+
+  function commitProp(name, value) {
+    const object = current;
+
+    if (object && value !== String(object.props?.[name] ?? "")) {
+      actions.prop(object.id, name, value);
+    }
+  }
 
   form.addEventListener("submit", (event) => event.preventDefault());
-  input.addEventListener("change", () => {
-    if (shownFor) {
-      commit(shownFor, input.value);
+  fields.w.addEventListener("change", () => commitSize("w"));
+  fields.h.addEventListener("change", () => commitSize("h"));
+  fields.shape.addEventListener("change", () => commitProp("shape", fields.shape.value));
+  fields.label.addEventListener("change", () => commitProp("label", fields.label.value));
+  fields.color.addEventListener("change", () => {
+    const object = current;
+    const stored = String(object?.props?.color ?? "").toLowerCase();
+
+    if (object && fields.color.value.toLowerCase() !== stored) {
+      actions.prop(object.id, "color", fields.color.value.toLowerCase());
     }
   });
 
-  return {
-    show(object) {
-      form.hidden = !object;
-      shownFor = object ? object.id : null;
+  part("front").addEventListener("click", () => actions.front());
+  part("back").addEventListener("click", () => actions.back());
+  part("delete").addEventListener("click", () => actions.remove());
 
-      if (object && document.activeElement !== input) {
-        input.value = String(object.props?.label ?? "");
-      }
-    },
-  };
+  // A text field being typed in keeps what the member typed; the others always follow the object.
+  function fill(input, value, typed = false) {
+    if (!typed || document.activeElement !== input) {
+      input.value = value;
+    }
+  }
+
+  let latest = [];
+
+  form.addEventListener("focusout", () => show(latest));
+
+  // `selected` is the objects selected and shown; the form closes when there are none.
+  function show(selected) {
+    latest = selected;
+    form.hidden = selected.length === 0;
+
+    const [only] = selected.length === 1 ? selected : [];
+    const boxed = only?.kind === "room" || only?.kind === "shape";
+    current = boxed ? only : null;
+
+    for (const row of form.querySelectorAll("[data-for]")) {
+      row.hidden = !(boxed && row.dataset.for.split(" ").includes(only.kind));
+    }
+
+    if (boxed) {
+      fill(fields.w, String(only.w), true);
+      fill(fields.h, String(only.h), true);
+      fill(fields.shape, String(only.props?.shape ?? ""));
+      fill(fields.label, String(only.props?.label ?? ""), true);
+      fill(fields.color, HEX_COLOR.test(String(only.props?.color)) ? only.props.color.toLowerCase() : DEFAULT_PICKER_COLOR);
+    }
+  }
+
+  return { show };
 }

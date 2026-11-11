@@ -1,5 +1,5 @@
-import { createLabelPopover, createNoteEditor, showRoster } from "./dom.js";
-import { applyOpEvent, applyPresence, applySnapshot, createModel, createPreview, dropPatch, gesturePatch, hasArea, isResizable, newBox, newNote, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, worldAnchor } from "./model.js";
+import { createNoteEditor, createPopover, showRoster } from "./dom.js";
+import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, dropPatch, gesturePatch, hasArea, isResizable, newBox, newNote, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, worldAnchor } from "./model.js";
 import { HANDLE_REACH, buildRenderList, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, readEventStream } from "./sync.js";
 
@@ -24,7 +24,13 @@ const ops = createOpQueue(`${CHAMBER_PATH}/ops`, opSettled);
 const pendingDeletes = new Set();
 
 const editor = createNoteEditor({ canvas, view, shown: () => local.shown, commit: commitNoteText });
-const popover = createLabelPopover(document.getElementById("popover"), document.getElementById("popover-label"), commitRoomLabel);
+const popover = createPopover(document.getElementById("popover"), {
+  size: commitSize,
+  prop: commitProp,
+  front: () => reorderSelection(true),
+  back: () => reorderSelection(false),
+  remove: deleteSelection,
+});
 
 // What this client alone holds: none of it is board state.
 const local = {
@@ -50,7 +56,7 @@ function scheduleDraw() {
     drawScheduled = false;
     draw(context, devicePixelRatio, view, local.renderList, local.shown, local.selection);
     editor.follow();
-    popover.show(selectedRoom());
+    popover.show(selectedObjects());
   });
 }
 
@@ -77,11 +83,8 @@ function fitCanvasToLayout() {
   scheduleDraw();
 }
 
-function selectedRoom() {
-  const [only] = local.selection.length === 1 ? local.selection : [];
-  const object = local.shown.get(only);
-
-  return object?.kind === "room" ? object : null;
+function selectedObjects() {
+  return local.selection.map((id) => local.shown.get(id)).filter(Boolean);
 }
 
 function selectTool(tool) {
@@ -451,9 +454,48 @@ function commitNoteText(id, text) {
   commitProps(id, { text });
 }
 
-function commitRoomLabel(id, label) {
+function commitProp(id, name, value) {
   if (local.shown.has(id)) {
-    commitProps(id, { label });
+    commitProps(id, { [name]: value });
+  }
+}
+
+function commitSize(id, field, value) {
+  if (local.shown.has(id)) {
+    submitPatch(id, { [field]: value });
+  }
+}
+
+function submitPatch(id, patch) {
+  const preview = createPreview();
+
+  preview.patches.set(id, patch);
+  submitPreviewed({ type: "update", id, patch }, preview);
+}
+
+// Brings the selection above everything else, or sends it below, as one `z` patch per object that keeps
+// their order among themselves ([OBJ-4d]). A selection already clear of the rest is left alone.
+function reorderSelection(toFront) {
+  const chosen = selectedObjects().sort(byZThenId);
+  const chosenIds = new Set(chosen.map((object) => object.id));
+  const others = [...local.shown.values()].filter((object) => !chosenIds.has(object.id));
+
+  if (chosen.length === 0) {
+    return;
+  }
+
+  const first = chosen[0].z;
+  const last = chosen[chosen.length - 1].z;
+  const settled = toFront ? others.every((object) => object.z < first) : others.every((object) => object.z > last);
+  if (settled) {
+    return;
+  }
+
+  const everything = [...local.shown.values()];
+  const edge = toFront ? Math.max(...everything.map((object) => object.z)) + 1 : Math.min(...everything.map((object) => object.z)) - 1;
+
+  for (const object of chosen) {
+    submitPatch(object.id, { z: toFront ? edge + (object.z - first) : edge - (last - object.z) });
   }
 }
 
@@ -527,7 +569,9 @@ window.addEventListener("blur", () => {
 
 // A control pressed with the mouse does not take the keyboard, so Space goes on meaning pan;
 // reached with Tab it is focused, and Space presses it.
-for (const control of [resetZoomButton, snapBox.closest("label"), ...toolButtons]) {
+const popoverButtons = document.querySelectorAll("#popover button");
+
+for (const control of [resetZoomButton, snapBox.closest("label"), ...toolButtons, ...popoverButtons]) {
   control.addEventListener("mousedown", (event) => event.preventDefault());
 }
 
