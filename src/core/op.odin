@@ -123,9 +123,9 @@ validate_object :: proc(object: Object) -> Op_Rejection {
 	return .none
 }
 
-// `check_image` is false when the object keeps an image file that was already validated.
+// `props_replaced` is false when the object keeps the props it already stored, which are not validated again.
 @(private = "file")
-validate_placed_object :: proc(chambers: ^Chambers, chamber: ^Chamber, object: Object, check_image: bool) -> Op_Rejection {
+validate_placed_object :: proc(chambers: ^Chambers, chamber: ^Chamber, object: Object, props_replaced: bool) -> Op_Rejection {
 	if rejection := validate_object(object); rejection != .none {
 		return rejection
 	}
@@ -140,20 +140,49 @@ validate_placed_object :: proc(chambers: ^Chambers, chamber: ^Chamber, object: O
 
 	switch props in object.props {
 	case Room_Props:
+		if props_replaced && !valid_color(props.color) {
+			return .invalid_payload
+		}
+
 		return validate_doors(props)
 
 	case Corridor_Props:
 		return validate_corridor(chamber, props)
 
 	case Image_Props:
-		if check_image {
+		if props_replaced {
 			return validate_image_file(chambers, chamber.id, props.file)
 		}
 
-	case Note_Props, Shape_Props:
+	case Note_Props:
+		if props_replaced && !valid_color(props.color) {
+			return .invalid_payload
+		}
+
+	case Shape_Props:
+		if props_replaced && !valid_color(props.color) {
+			return .invalid_payload
+		}
 	}
 
 	return .none
+}
+
+// [OBJ-13]: `#` and six ASCII hex digits, in either case.
+valid_color :: proc(color: string) -> bool {
+	if len(color) != 7 || color[0] != '#' {
+		return false
+	}
+
+	for digit in transmute([]u8)color[1:] {
+		switch digit {
+		case '0' ..= '9', 'a' ..= 'f', 'A' ..= 'F':
+		case:
+			return false
+		}
+	}
+
+	return true
 }
 
 @(private = "file")
