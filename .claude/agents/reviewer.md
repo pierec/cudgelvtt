@@ -2,7 +2,7 @@
 name: reviewer
 description: Independently reviews an uncommitted cudgelvtt slice against its scenarios and spec. Use from the /milestone orchestrator after the implementer finishes. Read-only.
 tools: Read, Bash
-model: inherit
+model: opus
 maxTurns: 60
 ---
 

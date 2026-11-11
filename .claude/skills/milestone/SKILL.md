@@ -19,14 +19,14 @@ Work on a branch, never on `main`; if you are on `main`, create `milestone/<Mn>`
 
 2. **Pick a slice.** Take the IDs of one `Rule` from one feature file, or a small related group; split `room` by `Rule`. A slice should be reviewable in one sitting. Rules have no tags of their own, so select by ID tags combined with the layer, such as `(CONF-2 or CONF-2b) and http`.
 
-3. **Implement.** Dispatch the `implementer` agent with the selector and the spec IDs. Name the model on every dispatch and state the choice to the user. The default is `sonnet`, for slices that add more of an established pattern. Use `fable` when the slice:
+3. **Implement.** Dispatch the `implementer` agent with the selector and the spec IDs. Name the model on every dispatch and state the choice to the user. `fable` is for this orchestrating session only; never dispatch a subagent on it. The default is `sonnet`, for slices that add more of an established pattern. Use `haiku` for mechanical chores that need no design judgment, such as a rename, moving declarations, or collecting command output. Use `opus` when the slice:
    - sets a pattern later slices will copy, such as the server skeleton or the first route or handler shape
    - crosses a package boundary or defines the persistence port
    - touches a storage or wire format, or anything else that would need an ADR
    - involves concurrency or ordering, such as SSE fan-out, the op sequence, or flushing
-   - is a retry after `sonnet` used up its fix rounds on Odin mistakes rather than a spec problem; retry once on `fable` before parking
+   - is a retry after `sonnet` used up its fix rounds on Odin mistakes rather than a spec problem; retry once on `opus` before parking
 
-   The `reviewer` runs on `fable` for those slices and on `opus` otherwise.
+   The `reviewer` stays on `opus`.
 
 4. **Verify it yourself.** Run the slice with `make build && make test-bdd ARGS='-m "<selector>"'`. Agents can be wrong about their own results, so the report is a claim until this confirms it.
 
