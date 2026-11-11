@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 149/219. Scenarios passing: 212/308.
+IDs green: 156/219. Scenarios passing: 223/308.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -55,14 +55,14 @@ IDs green: 149/219. Scenarios passing: 212/308.
 | OBJ-11b | GREEN | 1 | http |
 | OBJ-12 | GREEN | 1 | http |
 | ROOM-1 | RED | 2 | http, ui |
-| ROOM-1b | RED | 2 | http, ui |
+| ROOM-1b | GREEN | 2 | http, ui |
 | ROOM-2 | RED | 2 | ui |
 | ROOM-3 | RED | 3 | ui |
 | ROOM-3b | RED | 1 | ui |
 | ROOM-3c | RED | 1 | ui |
 | ROOM-3d | RED | 1 | ui |
-| ROOM-3e | RED | 1 | ui |
-| ROOM-4 | RED | 4 | http, ui |
+| ROOM-3e | GREEN | 1 | ui |
+| ROOM-4 | GREEN | 4 | http, ui |
 | ROOM-5 | GREEN | 3 | http, ui |
 | ROOM-6 | GREEN | 1 | http |
 | ROOM-6b | GREEN | 2 | http, ui |
@@ -134,12 +134,12 @@ IDs green: 149/219. Scenarios passing: 212/308.
 | SYNC-6 | GREEN | 2 | http |
 | SYNC-6b | GREEN | 1 | http |
 | SYNC-7 | GREEN | 2 | ui |
-| SYNC-7b | RED | 2 | ui |
-| SYNC-8 | RED | 1 | ui |
+| SYNC-7b | GREEN | 2 | ui |
+| SYNC-8 | GREEN | 1 | ui |
 | SYNC-8b | GREEN | 1 | ui |
 | SYNC-9 | GREEN | 2 | http |
 | SYNC-9b | GREEN | 1 | http |
-| SYNC-10 | RED | 1 | ui |
+| SYNC-10 | GREEN | 1 | ui |
 | UNDO-1 | NOT RUN | 2 | ui |
 | UNDO-2 | NOT RUN | 2 | ui |
 | UNDO-3 | NOT RUN | 1 | ui |
@@ -202,7 +202,7 @@ IDs green: 149/219. Scenarios passing: 212/308.
 | UI-1 | GREEN | 1 | ui |
 | UI-1b | GREEN | 2 | ui |
 | UI-1c | GREEN | 1 | ui |
-| UI-2 | RED | 1 | ui |
+| UI-2 | GREEN | 1 | ui |
 | UI-2b | RED | 3 | ui |
 | UI-3 | RED | 1 | ui |
 | UI-3b | RED | 1 | ui |
@@ -408,17 +408,17 @@ IDs green: 149/219. Scenarios passing: 212/308.
 | pres.feature | Closing one of two tabs announces nothing | PASS |
 | pres.feature | A vanished connection produces a leave within two keepalives | PASS |
 | room.feature | A note dropped in a room becomes its child | FAIL |
-| room.feature | A drop into a room keeps the object where it was dropped | FAIL |
-| room.feature | A drop out of a room keeps the object where it was dropped | FAIL |
+| room.feature | A drop into a room keeps the object where it was dropped | PASS |
+| room.feature | A drop out of a room keeps the object where it was dropped | PASS |
 | room.feature | A child follows its moved room on screen | PASS |
 | room.feature | Containment follows the room outline | FAIL |
 | room.feature | A center exactly on the wall counts as inside | FAIL |
-| room.feature | Passing over a room during a drag leaves no parent | FAIL |
+| room.feature | Passing over a room during a drag leaves no parent | PASS |
 | room.feature | A note created inside a room is its child | FAIL |
 | room.feature | The smallest overlapping room wins | FAIL |
 | room.feature | An area tie goes to the topmost room | FAIL |
 | room.feature | Dragging a child out unparents it | FAIL |
-| room.feature | A room dropped in a larger room stays world-parented | FAIL |
+| room.feature | A room dropped in a larger room stays world-parented | PASS |
 | room.feature | Children draw directly above their room | PASS |
 | room.feature | A note cannot be the parent of an object | PASS |
 | room.feature | A room cannot have a parent | PASS |
@@ -460,19 +460,19 @@ IDs green: 149/219. Scenarios passing: 212/308.
 | sync.feature | A reconnect keeps the client id | PASS |
 | sync.feature | A pending op leaves the model unchanged until its echo | PASS |
 | sync.feature | The echo applies the op | PASS |
-| sync.feature | A gesture shows a local preview | FAIL |
-| sync.feature | A rejected gesture discards its preview | FAIL |
-| sync.feature | A drag emits one op on release | FAIL |
+| sync.feature | A gesture shows a local preview | PASS |
+| sync.feature | A rejected gesture discards its preview | PASS |
+| sync.feature | A drag emits one op on release | PASS |
 | sync.feature | A release in place emits no op | PASS |
 | sync.feature | A stalled subscriber is disconnected | PASS |
 | sync.feature | A stalled subscriber does not delay the others | PASS |
 | sync.feature | A dropped subscriber catches up on reconnect | PASS |
-| sync.feature | A client sends ops one at a time | FAIL |
+| sync.feature | A client sends ops one at a time | PASS |
 | ui.feature | Each tool can be selected | PASS |
 | ui.feature | The wheel zooms the view | PASS |
 | ui.feature | The reset control restores the zoom | PASS |
 | ui.feature | The view pans | PASS |
-| ui.feature | Dragging out a box creates one object | FAIL |
+| ui.feature | Dragging out a box creates one object | PASS |
 | ui.feature | The popover edits a room size | FAIL |
 | ui.feature | The popover changes a room shape | FAIL |
 | ui.feature | The popover changes a fill color | FAIL |
@@ -486,7 +486,7 @@ IDs green: 149/219. Scenarios passing: 212/308.
 | ui.feature | Dropping an image uploads it then adds it | FAIL |
 | ui.feature | A click selects an object | PASS |
 | ui.feature | Shift-click extends the selection | PASS |
-| ui.feature | The Del key deletes with one op per object | FAIL |
+| ui.feature | The Del key deletes with one op per object | PASS |
 | ui.feature | The popover deletes the selection | FAIL |
 | ui.feature | Snapping starts on | PASS |
 | ui.feature | Toggling snapping stays local to one client | PASS |
@@ -494,7 +494,7 @@ IDs green: 149/219. Scenarios passing: 212/308.
 | ui.feature | A moved room snaps to the grid | FAIL |
 | ui.feature | A room resize snaps to the grid | FAIL |
 | ui.feature | A corridor endpoint snaps to the grid | FAIL |
-| ui.feature | Snapping off keeps exact positions | FAIL |
+| ui.feature | Snapping off keeps exact positions | PASS |
 | ui.feature | Renaming in the top bar reaches other members | FAIL |
 | ui.feature | Changing the grid in the top bar reaches other members | FAIL |
 | ui.feature | The share panel shows the link | FAIL |

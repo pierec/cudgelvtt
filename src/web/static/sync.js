@@ -1,6 +1,7 @@
 // The wire: the event stream read through fetch, and the queue of ops awaiting their echo.
 
 const FRAME_END = "\n\n";
+const UNSENT = "unsent";
 
 export function newId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -57,8 +58,9 @@ function dispatchFrame(frame, handlers) {
 }
 
 // Ops are posted one at a time in the order issued ([SYNC-10]) and stay pending until their echo,
-// a snapshot that already holds them, or a refusal.
-export function createOpQueue(opsUrl) {
+// a snapshot that already holds them, or a refusal. `onSettled(op, refusal)` is told once per op
+// when it stops pending; `refusal` is the error code, or null when the op was not refused.
+export function createOpQueue(opsUrl, onSettled = () => {}) {
   const pending = [];
   let sending = false;
   let snapshotSeq = 0;
@@ -80,25 +82,27 @@ export function createOpQueue(opsUrl) {
     sending = true;
     entry.sent = true;
 
-    try {
-      entry.seq = await post(opsUrl, entry.op);
-      if (entry.seq === null || entry.seq <= snapshotSeq) {
-        discard(entry);
-      }
-    } catch {
+    const reply = await post(opsUrl, entry.op);
+    sending = false;
+    entry.seq = reply.seq;
+
+    if (reply.refusal !== null) {
+      discard(entry, reply.refusal);
+    } else if (entry.seq === null || entry.seq <= snapshotSeq) {
       discard(entry);
-    } finally {
-      sending = false;
     }
 
     sendNext();
   }
 
-  function discard(entry) {
+  function discard(entry, refusal = null) {
     const index = pending.indexOf(entry);
-    if (index >= 0) {
-      pending.splice(index, 1);
+    if (index < 0) {
+      return;
     }
+
+    pending.splice(index, 1);
+    onSettled(entry.op, refusal);
   }
 
   function acknowledge(opId) {
@@ -119,16 +123,20 @@ export function createOpQueue(opsUrl) {
 }
 
 async function post(opsUrl, op) {
-  const response = await fetch(opsUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(op),
-  });
+  try {
+    const response = await fetch(opsUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(op),
+    });
 
-  const reply = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(`op refused: ${reply.error ?? response.status}`);
+    const reply = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return { seq: null, refusal: String(reply.error ?? response.status) };
+    }
+
+    return { seq: reply.seq ?? null, refusal: null };
+  } catch {
+    return { seq: null, refusal: UNSENT };
   }
-
-  return reply.seq ?? null;
 }

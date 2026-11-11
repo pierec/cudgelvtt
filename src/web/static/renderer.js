@@ -1,4 +1,6 @@
-// The view, the render list derived from the model, and drawing.
+// The view, the render list derived from the objects to show, and drawing.
+
+import { worldAnchor } from "./model.js";
 
 const FULL_ZOOM = 1;
 const MIN_ZOOM = 0.1;
@@ -36,8 +38,8 @@ export function screenToWorld(view, x, y) {
   return { x: (x - view.x) / view.zoom, y: (y - view.y) / view.zoom };
 }
 
-export function zoomAt(view, screenX, screenY, wheelDelta) {
-  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.zoom * Math.exp(-wheelDelta * ZOOM_PER_WHEEL_UNIT)));
+export function zoomAt(view, screenX, screenY, wheelPixels) {
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.zoom * Math.exp(-wheelPixels * ZOOM_PER_WHEEL_UNIT)));
   const world = screenToWorld(view, screenX, screenY);
 
   view.zoom = zoom;
@@ -45,8 +47,14 @@ export function zoomAt(view, screenX, screenY, wheelDelta) {
   view.y = screenY - world.y * zoom;
 }
 
-export function resetZoom(view) {
+// Back to one world unit per CSS pixel on whole-pixel offsets ([UI-1b]), keeping what is under
+// the given screen point in place to the nearest pixel.
+export function resetZoom(view, screenX, screenY) {
+  const world = screenToWorld(view, screenX, screenY);
+
   view.zoom = FULL_ZOOM;
+  view.x = Math.round(screenX - world.x);
+  view.y = Math.round(screenY - world.y);
 }
 
 export function panBy(view, dx, dy) {
@@ -164,12 +172,6 @@ function wrapText(text, maxWidth, measure) {
   }
 
   return lines.map((line) => ({ text: line, width: measure(line) }));
-}
-
-function worldAnchor(object, objects) {
-  const room = object.parent ? objects.get(object.parent) : undefined;
-
-  return room ? { x: room.x + object.x, y: room.y + object.y } : { x: object.x, y: object.y };
 }
 
 function rotatedAround(center, point, degrees) {

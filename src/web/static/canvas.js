@@ -1,8 +1,11 @@
-import { applyOpEvent, applySnapshot, createModel, newNote } from "./model.js";
+import { applyOpEvent, applySnapshot, createModel, createPreview, hasArea, newBox, newNote, previewedObjects, worldAnchor } from "./model.js";
 import { buildRenderList, createView, draw, entryAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, readEventStream } from "./sync.js";
 
 const TOOLS = ["select", "pan", "room", "shape", "corridor", "note", "door", "image"];
+const WHEEL_LINE_PIXELS = 40;
+const TEXT_ENTRY = "input, textarea, select, [contenteditable]";
+const SPACE_ACTIVATED = `${TEXT_ENTRY}, button, a[href], summary`;
 const CHAMBER_PATH = location.pathname.match(/^\/c\/[^/]+/)[0];
 
 const canvas = document.querySelector("canvas");
@@ -14,7 +17,7 @@ const toolButtons = [...document.querySelectorAll("button[data-tool]")];
 const measureNote = noteMeasurer(context);
 const model = createModel();
 const view = createView();
-const ops = createOpQueue(`${CHAMBER_PATH}/ops`);
+const ops = createOpQueue(`${CHAMBER_PATH}/ops`, opSettled);
 
 // What this client alone holds: none of it is board state.
 const local = {
@@ -23,6 +26,8 @@ const local = {
   snapping: true,
   notices: [],
   history: { undo: [], redo: [] },
+  previews: [],
+  shown: model.objects,
   renderList: [],
 };
 
@@ -36,12 +41,13 @@ function scheduleDraw() {
   drawScheduled = true;
   requestAnimationFrame(() => {
     drawScheduled = false;
-    draw(context, devicePixelRatio, view, local.renderList, model.objects, local.selection);
+    draw(context, devicePixelRatio, view, local.renderList, local.shown, local.selection);
   });
 }
 
-function modelChanged() {
-  local.renderList = buildRenderList(model.objects, measureNote);
+function boardChanged() {
+  local.shown = previewedObjects(model.objects, local.previews);
+  local.renderList = buildRenderList(local.shown, measureNote);
   local.selection = local.selection.filter((id) => model.objects.has(id));
   scheduleDraw();
 }
@@ -91,46 +97,236 @@ const toolClicks = {
   note: (event) => placeNote(pointerWorldPosition(event)),
 };
 
-const gesture = { panning: null, spaceHeld: false, moved: false };
+// Where a gesture puts a point of the board. Grid snapping ([UI-8b]) belongs here and nowhere else.
+function gesturePoint(point) {
+  return point;
+}
 
-function startsPan(event) {
-  return event.button === 1 || (event.button === 0 && (gesture.spaceHeld || local.tool === "pan"));
+// A gesture runs from a press to its release. `move` follows the pointer and may fill `preview`;
+// `release` returns the ops the gesture comes to, none when it changed nothing.
+function panGesture(event) {
+  let last = { x: event.clientX, y: event.clientY };
+
+  return {
+    move(moved) {
+      panBy(view, moved.clientX - last.x, moved.clientY - last.y);
+      last = { x: moved.clientX, y: moved.clientY };
+    },
+
+    release: () => [],
+  };
+}
+
+// A gesture starts from what is shown, so one begun while an earlier op is pending builds on that
+// op's preview and its ops carry absolute values that hold whether the earlier op lands or not.
+function moveGesture(event) {
+  const grabbed = pointerWorldPosition(event);
+  const object = local.shown.get(entryAt(local.renderList, grabbed)?.id);
+  if (!object) {
+    return null;
+  }
+
+  const origin = worldAnchor(object, local.shown);
+  const preview = createPreview();
+  let patch = { x: object.x, y: object.y };
+
+  const displaced = () => patch.x !== object.x || patch.y !== object.y;
+
+  return {
+    preview,
+
+    move(moved) {
+      const at = pointerWorldPosition(moved);
+      const anchor = gesturePoint({ x: origin.x + at.x - grabbed.x, y: origin.y + at.y - grabbed.y });
+
+      patch = { x: object.x + anchor.x - origin.x, y: object.y + anchor.y - origin.y };
+      preview.patches.set(object.id, patch);
+
+      if (displaced()) {
+        local.selection = [object.id];
+      }
+    },
+
+    release: () => (displaced() ? [{ type: "update", id: object.id, patch }] : []),
+  };
+}
+
+function boxGesture(kind) {
+  return (event) => {
+    const id = newId();
+    const corner = gesturePoint(pointerWorldPosition(event));
+    const preview = createPreview();
+    let box = newBox(kind, id, corner, corner);
+
+    return {
+      preview,
+
+      move(moved) {
+        box = newBox(kind, id, corner, gesturePoint(pointerWorldPosition(moved)));
+
+        if (hasArea(box)) {
+          preview.adds.set(id, box);
+        } else {
+          preview.adds.delete(id);
+        }
+      },
+
+      release: () => (hasArea(box) ? [{ type: "add", object: box }] : []),
+    };
+  };
+}
+
+const toolGestures = {
+  select: moveGesture,
+  pan: panGesture,
+  room: boxGesture("room"),
+  shape: boxGesture("shape"),
+};
+
+const pointer = { gesture: null, pressedAt: null, moved: false, spaceHeld: false };
+
+function gestureFor(event) {
+  if (event.button === 1 || (event.button === 0 && pointer.spaceHeld)) {
+    return panGesture(event);
+  }
+
+  return event.button === 0 ? (toolGestures[local.tool]?.(event) ?? null) : null;
 }
 
 function onPointerDown(event) {
-  gesture.moved = false;
+  if (pointer.gesture) {
+    return;
+  }
 
-  if (startsPan(event)) {
+  pointer.moved = false;
+  pointer.pressedAt = { x: event.clientX, y: event.clientY };
+  pointer.gesture = gestureFor(event);
+
+  if (!pointer.gesture) {
+    return;
+  }
+
+  canvas.setPointerCapture(event.pointerId);
+
+  if (pointer.gesture.preview) {
+    local.previews.push(pointer.gesture.preview);
+  } else {
     event.preventDefault();
-    canvas.setPointerCapture(event.pointerId);
-    gesture.panning = { x: event.clientX, y: event.clientY };
   }
 }
 
 function onPointerMove(event) {
-  if (!gesture.panning) {
+  if (!pointer.gesture || (event.clientX === pointer.pressedAt.x && event.clientY === pointer.pressedAt.y && !pointer.moved)) {
     return;
   }
 
-  panBy(view, event.clientX - gesture.panning.x, event.clientY - gesture.panning.y);
-  gesture.panning = { x: event.clientX, y: event.clientY };
-  gesture.moved = true;
-  scheduleDraw();
+  pointer.moved = true;
+  pointer.gesture.move(event);
+
+  if (pointer.gesture.preview) {
+    boardChanged();
+  } else {
+    scheduleDraw();
+  }
 }
 
-function onPointerUp() {
-  gesture.panning = null;
+function onPointerUp(event) {
+  if (!pointer.gesture) {
+    return;
+  }
+
+  onPointerMove(event);
+  endGesture(pointer.gesture.release());
 }
 
-function onKeyChange(event, held) {
-  if (event.code === "Space" && !["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName)) {
-    gesture.spaceHeld = held;
-    event.preventDefault();
+function endGesture(issued) {
+  const preview = pointer.gesture.preview;
+  pointer.gesture = null;
+
+  const opIds = issued.map((op) => ops.submit(op));
+
+  if (preview) {
+    preview.awaiting = new Set(opIds);
+    dropSettledPreviews();
+  }
+
+  boardChanged();
+}
+
+// A preview outlives its gesture until every op the gesture issued is echoed or refused ([SYNC-7b]).
+function dropSettledPreviews() {
+  const kept = local.previews.filter((preview) => preview.awaiting.size > 0 || preview === pointer.gesture?.preview);
+  const dropped = kept.length < local.previews.length;
+
+  local.previews = kept;
+
+  return dropped;
+}
+
+function opSettled(op) {
+  if (op.type === "delete") {
+    pendingDeletes.delete(op.id);
+  }
+
+  for (const preview of local.previews) {
+    preview.awaiting.delete(op.op_id);
+  }
+
+  if (dropSettledPreviews()) {
+    boardChanged();
+  }
+}
+
+function matches(target, selector) {
+  return target instanceof Element && target.closest(selector) !== null;
+}
+
+function onSpace(event, held) {
+  if (!held) {
+    pointer.spaceHeld = false;
+  }
+
+  if (matches(event.target, SPACE_ACTIVATED)) {
+    return;
+  }
+
+  pointer.spaceHeld = held;
+  event.preventDefault();
+}
+
+function onKeyDown(event) {
+  if (event.code === "Space") {
+    onSpace(event, true);
+  } else if (event.key === "Delete" && !event.repeat && !matches(event.target, TEXT_ENTRY)) {
+    deleteSelection();
+  }
+}
+
+function onKeyUp(event) {
+  if (event.code === "Space") {
+    onSpace(event, false);
   }
 }
 
 function placeNote(at) {
   ops.submit({ type: "add", object: newNote(newId(), at.x, at.y) });
+}
+
+const pendingDeletes = new Set();
+
+function deleteSelection() {
+  for (const id of local.selection.filter((selected) => !pendingDeletes.has(selected))) {
+    pendingDeletes.add(id);
+    ops.submit({ type: "delete", id });
+  }
+}
+
+function wheelPixels(event) {
+  if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) {
+    return event.deltaY * WHEEL_LINE_PIXELS;
+  }
+
+  return event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? event.deltaY * canvas.clientHeight : event.deltaY;
 }
 
 function installSeam() {
@@ -177,12 +373,29 @@ for (const button of toolButtons) {
 canvas.addEventListener("pointerdown", onPointerDown);
 canvas.addEventListener("pointermove", onPointerMove);
 canvas.addEventListener("pointerup", onPointerUp);
-canvas.addEventListener("pointercancel", onPointerUp);
-window.addEventListener("keydown", (event) => onKeyChange(event, true));
-window.addEventListener("keyup", (event) => onKeyChange(event, false));
+function abandonGesture() {
+  if (pointer.gesture) {
+    endGesture([]);
+  }
+}
+
+canvas.addEventListener("pointercancel", abandonGesture);
+canvas.addEventListener("lostpointercapture", abandonGesture);
+
+window.addEventListener("keydown", onKeyDown);
+window.addEventListener("keyup", onKeyUp);
+window.addEventListener("blur", () => {
+  pointer.spaceHeld = false;
+});
+
+// A control pressed with the mouse does not take the keyboard, so Space goes on meaning pan;
+// reached with Tab it is focused, and Space presses it.
+for (const control of [resetZoomButton, snapBox.closest("label"), ...toolButtons]) {
+  control.addEventListener("mousedown", (event) => event.preventDefault());
+}
 
 canvas.addEventListener("click", (event) => {
-  if (event.button === 0 && !gesture.moved && !gesture.spaceHeld) {
+  if (event.button === 0 && !pointer.moved && !pointer.spaceHeld) {
     toolClicks[local.tool]?.(event);
   }
 });
@@ -192,14 +405,14 @@ canvas.addEventListener(
   (event) => {
     event.preventDefault();
     const at = pointerCanvasPosition(event);
-    zoomAt(view, at.x, at.y, event.deltaY);
+    zoomAt(view, at.x, at.y, wheelPixels(event));
     scheduleDraw();
   },
   { passive: false },
 );
 
 resetZoomButton.addEventListener("click", () => {
-  resetZoom(view);
+  resetZoom(view, canvas.clientWidth / 2, canvas.clientHeight / 2);
   scheduleDraw();
 });
 
@@ -216,7 +429,7 @@ readEventStream(`${CHAMBER_PATH}/events`, {
   snapshot(snapshot) {
     applySnapshot(model, snapshot);
     ops.resync(snapshot.seq);
-    modelChanged();
+    boardChanged();
   },
 
   op(event) {
@@ -224,6 +437,6 @@ readEventStream(`${CHAMBER_PATH}/events`, {
     if (event.client_id === model.clientId) {
       ops.acknowledge(event.op.op_id);
     }
-    modelChanged();
+    boardChanged();
   },
 });
