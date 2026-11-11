@@ -69,7 +69,7 @@ Feature: Room semantics
     @ROOM-3 @ui
     Scenario: A note created inside a room is its child
       Given a rect room "Hall" at (100, 100) sized 100 by 100
-      When Alice places a new note with the note tool at (150, 150)
+      When Alice places a new note with the note tool at (110, 110)
       Then the new note is a child of "Hall" in Alice's model
 
     @ROOM-3b @ui
