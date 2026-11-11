@@ -12,6 +12,7 @@ import "core:time"
 
 import "../core"
 import _ "../json_number"
+import _ "../json_text"
 
 Pending_Op :: struct {
 	chamber_id: string,
