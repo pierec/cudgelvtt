@@ -13,6 +13,9 @@ BOARD_SHELL_PAGE :: #load("pages/board_shell.html", string)
 LANDING_SCRIPT :: #load("static/landing.js", string)
 JOIN_SCRIPT :: #load("static/join.js", string)
 CANVAS_SCRIPT :: #load("static/canvas.js", string)
+MODEL_SCRIPT :: #load("static/model.js", string)
+RENDERER_SCRIPT :: #load("static/renderer.js", string)
+SYNC_SCRIPT :: #load("static/sync.js", string)
 
 PLACEHOLDER_OPEN :: "{{"
 NAME_PLACEHOLDER :: "{{name}}"
@@ -62,6 +65,15 @@ static_asset :: proc(name: string) -> (content: string, known: bool) {
 
 	case "canvas.js":
 		return CANVAS_SCRIPT, true
+
+	case "model.js":
+		return MODEL_SCRIPT, true
+
+	case "renderer.js":
+		return RENDERER_SCRIPT, true
+
+	case "sync.js":
+		return SYNC_SCRIPT, true
 	}
 
 	return "", false

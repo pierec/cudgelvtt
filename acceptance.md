@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 136/230. Scenarios passing: 207/335.
+IDs green: 141/219. Scenarios passing: 201/308.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -9,91 +9,85 @@ IDs green: 136/230. Scenarios passing: 207/335.
 | CHAM-1c | GREEN | 2 | http |
 | CHAM-2 | GREEN | 2 | http |
 | CHAM-2b | GREEN | 1 | http |
-| CHAM-3 | GREEN | 3 | http |
+| CHAM-2c | GREEN | 1 | http |
+| CHAM-3 | GREEN | 2 | http |
 | CHAM-3b | GREEN | 1 | http |
 | CHAM-3c | GREEN | 1 | http |
-| CHAM-3e | GREEN | 2 | http |
-| CHAM-3f | GREEN | 1 | http |
-| CHAM-4 | NOT RUN | 5 | http, ui |
-| CHAM-4b | GREEN | 6 | http |
+| CHAM-3e | GREEN | 1 | http |
+| CHAM-4 | GREEN | 2 | http |
+| CHAM-4b | GREEN | 4 | http |
 | CHAM-4c | GREEN | 2 | http |
 | CHAM-4d | GREEN | 1 | http |
-| CHAM-4e | GREEN | 2 | http |
-| CHAM-4f | GREEN | 1 | http |
-| CHAM-4g | GREEN | 4 | http |
-| CHAM-5b | GREEN | 2 | http |
-| CHAM-5c | GREEN | 3 | http |
-| CHAM-5d | GREEN | 2 | http |
+| CHAM-4e | GREEN | 1 | http |
+| CHAM-5 | GREEN | 1 | http |
 | CHAM-6 | GREEN | 2 | http |
-| CHAM-6b | NOT RUN | 1 | ui |
+| CHAM-6b | RED | 1 | ui |
 | CHAM-6c | GREEN | 1 | http |
 | CHAM-7 | GREEN | 1 | http |
 | PRES-1 | GREEN | 1 | http |
-| PRES-2 | NOT RUN | 1 | ui |
+| PRES-2 | RED | 1 | ui |
 | PRES-3 | GREEN | 3 | http |
 | PRES-5 | GREEN | 3 | http |
 | PRES-6 | GREEN | 1 | http |
-| PRES-7 | GREEN | 2 | http |
-| PRES-7b | GREEN | 1 | http |
 | OBJ-1 | GREEN | 1 | http |
 | OBJ-1c | GREEN | 1 | http |
-| OBJ-1b | NOT RUN | 1 | ui |
+| OBJ-1b | GREEN | 1 | ui |
 | OBJ-2 | GREEN | 1 | http |
-| OBJ-2b | NOT RUN | 2 | http, ui |
+| OBJ-2b | GREEN | 2 | http, ui |
 | OBJ-3 | GREEN | 2 | http |
 | OBJ-3b | GREEN | 1 | http |
 | OBJ-4 | GREEN | 2 | http |
 | OBJ-4b | GREEN | 1 | http |
-| OBJ-4c | NOT RUN | 1 | ui |
-| OBJ-4d | NOT RUN | 2 | ui |
-| OBJ-5 | NOT RUN | 2 | http, ui |
+| OBJ-4c | GREEN | 1 | ui |
+| OBJ-4d | RED | 2 | ui |
+| OBJ-5 | GREEN | 2 | http, ui |
 | OBJ-5b | GREEN | 1 | http |
 | OBJ-6 | GREEN | 1 | http |
 | OBJ-7 | GREEN | 1 | http |
 | OBJ-8 | GREEN | 1 | http |
 | OBJ-9 | GREEN | 1 | http |
 | OBJ-9b | GREEN | 1 | http |
-| OBJ-9c | NOT RUN | 1 | ui |
-| OBJ-9d | NOT RUN | 2 | ui |
+| OBJ-9c | RED | 1 | ui |
+| OBJ-9d | RED | 2 | ui |
 | OBJ-10 | GREEN | 1 | http |
-| OBJ-10b | NOT RUN | 2 | http, ui |
+| OBJ-10b | RED | 2 | http, ui |
 | OBJ-11 | GREEN | 1 | http |
 | OBJ-11b | GREEN | 1 | http |
 | OBJ-12 | GREEN | 1 | http |
-| ROOM-1 | NOT RUN | 2 | http, ui |
-| ROOM-1b | NOT RUN | 2 | http, ui |
-| ROOM-2 | NOT RUN | 2 | ui |
-| ROOM-3 | NOT RUN | 3 | ui |
-| ROOM-3b | NOT RUN | 1 | ui |
-| ROOM-3c | NOT RUN | 1 | ui |
-| ROOM-3d | NOT RUN | 1 | ui |
-| ROOM-3e | NOT RUN | 1 | ui |
-| ROOM-4 | NOT RUN | 4 | http, ui |
-| ROOM-5 | NOT RUN | 3 | http, ui |
+| ROOM-1 | RED | 2 | http, ui |
+| ROOM-1b | RED | 2 | http, ui |
+| ROOM-2 | RED | 2 | ui |
+| ROOM-3 | RED | 3 | ui |
+| ROOM-3b | RED | 1 | ui |
+| ROOM-3c | RED | 1 | ui |
+| ROOM-3d | RED | 1 | ui |
+| ROOM-3e | RED | 1 | ui |
+| ROOM-4 | RED | 4 | http, ui |
+| ROOM-5 | GREEN | 3 | http, ui |
 | ROOM-6 | GREEN | 1 | http |
-| ROOM-6b | NOT RUN | 2 | http, ui |
+| ROOM-6b | GREEN | 2 | http, ui |
 | ROOM-7 | GREEN | 1 | http |
-| ROOM-8 | NOT RUN | 1 | ui |
-| ROOM-10 | NOT RUN | 5 | http, ui |
-| ROOM-10b | NOT RUN | 3 | http, ui |
-| ROOM-10c | NOT RUN | 4 | http, ui |
-| ROOM-10d | NOT RUN | 2 | http, ui |
-| ROOM-11b | NOT RUN | 3 | http, ui |
-| ROOM-11c | NOT RUN | 1 | ui |
-| ROOM-12 | NOT RUN | 1 | ui |
-| ROOM-12b | NOT RUN | 1 | ui |
+| ROOM-8 | RED | 1 | ui |
+| ROOM-10 | RED | 5 | http, ui |
+| ROOM-10b | RED | 3 | http, ui |
+| ROOM-10c | RED | 4 | http, ui |
+| ROOM-10d | RED | 2 | http, ui |
+| ROOM-11b | RED | 3 | http, ui |
+| ROOM-11c | RED | 1 | ui |
+| ROOM-12 | RED | 1 | ui |
+| ROOM-12b | RED | 1 | ui |
 | ROOM-13 | GREEN | 3 | http |
 | ROOM-14 | GREEN | 1 | http |
 | CORR-1 | GREEN | 1 | http |
-| CORR-2 | NOT RUN | 2 | ui |
+| CORR-2 | RED | 2 | ui |
 | CORR-3 | GREEN | 2 | http |
-| CORR-3b | NOT RUN | 3 | http, ui |
+| CORR-3b | RED | 3 | http, ui |
 | CORR-4 | GREEN | 5 | http |
-| CORR-4b | NOT RUN | 2 | http, ui |
-| CORR-5 | NOT RUN | 2 | ui |
-| CORR-5b | NOT RUN | 3 | ui |
-| CORR-5d | NOT RUN | 1 | ui |
-| CORR-5c | NOT RUN | 1 | ui |
+| CORR-4b | RED | 2 | http, ui |
+| CORR-5 | RED | 2 | ui |
+| CORR-5b | RED | 3 | ui |
+| CORR-5d | RED | 1 | ui |
+| CORR-5c | RED | 1 | ui |
 | CORR-6 | GREEN | 1 | http |
 | OPS-1 | GREEN | 4 | http |
 | OPS-2 | GREEN | 2 | http |
@@ -103,7 +97,7 @@ IDs green: 136/230. Scenarios passing: 207/335.
 | OPS-4 | GREEN | 1 | http |
 | OPS-5 | GREEN | 1 | http |
 | OPS-6 | GREEN | 1 | http |
-| OPS-6b | NOT RUN | 1 | ui |
+| OPS-6b | RED | 1 | ui |
 | OPS-7 | GREEN | 1 | http |
 | OPS-8 | GREEN | 2 | http |
 | OPS-8b | GREEN | 1 | http |
@@ -135,17 +129,17 @@ IDs green: 136/230. Scenarios passing: 207/335.
 | SYNC-2b | GREEN | 1 | http |
 | SYNC-3b | GREEN | 1 | http |
 | SYNC-3 | GREEN | 3 | http |
-| SYNC-4 | GREEN | 3 | http |
+| SYNC-4 | GREEN | 2 | http |
 | SYNC-5 | GREEN | 1 | http |
 | SYNC-6 | GREEN | 2 | http |
 | SYNC-6b | GREEN | 1 | http |
-| SYNC-7 | NOT RUN | 2 | ui |
-| SYNC-7b | NOT RUN | 2 | ui |
-| SYNC-8 | NOT RUN | 1 | ui |
-| SYNC-8b | NOT RUN | 1 | ui |
+| SYNC-7 | GREEN | 2 | ui |
+| SYNC-7b | RED | 2 | ui |
+| SYNC-8 | RED | 1 | ui |
+| SYNC-8b | RED | 1 | ui |
 | SYNC-9 | GREEN | 2 | http |
 | SYNC-9b | GREEN | 1 | http |
-| SYNC-10 | NOT RUN | 1 | ui |
+| SYNC-10 | RED | 1 | ui |
 | UNDO-1 | NOT RUN | 2 | ui |
 | UNDO-2 | NOT RUN | 2 | ui |
 | UNDO-3 | NOT RUN | 1 | ui |
@@ -186,7 +180,7 @@ IDs green: 136/230. Scenarios passing: 207/335.
 | MEM-1e | GREEN | 1 | http |
 | MEM-1f | GREEN | 1 | http |
 | MEM-1g | GREEN | 1 | http |
-| MEM-2 | NOT RUN | 2 | ui |
+| MEM-2 | RED | 2 | ui |
 | MEM-3 | GREEN | 2 | http |
 | MEM-3b | GREEN | 1 | http |
 | MEM-3c | GREEN | 3 | http |
@@ -203,37 +197,32 @@ IDs green: 136/230. Scenarios passing: 207/335.
 | API-4 | GREEN | 1 | http |
 | API-5 | GREEN | 3 | http |
 | API-6 | GREEN | 2 | http |
-| API-8 | GREEN | 3 | http |
+| API-8 | GREEN | 2 | http |
 | API-7 | GREEN | 2 | http |
-| UI-1 | NOT RUN | 1 | ui |
-| UI-1b | NOT RUN | 2 | ui |
-| UI-1c | NOT RUN | 1 | ui |
-| UI-2 | NOT RUN | 1 | ui |
-| UI-2b | NOT RUN | 3 | ui |
-| UI-3 | NOT RUN | 1 | ui |
-| UI-3b | NOT RUN | 1 | ui |
-| UI-4 | NOT RUN | 1 | ui |
-| UI-4b | NOT RUN | 2 | ui |
-| UI-4d | NOT RUN | 1 | ui |
-| UI-4c | NOT RUN | 1 | ui |
-| UI-5 | NOT RUN | 1 | ui |
-| UI-6 | NOT RUN | 1 | ui |
-| UI-6b | NOT RUN | 1 | ui |
-| UI-7 | NOT RUN | 2 | ui |
-| UI-7b | NOT RUN | 2 | ui |
-| UI-8 | NOT RUN | 2 | ui |
-| UI-8b | NOT RUN | 5 | ui |
-| UI-9 | NOT RUN | 2 | ui |
-| UI-10 | NOT RUN | 2 | ui |
-| UI-10b | NOT RUN | 1 | ui |
-| UI-10c | NOT RUN | 1 | ui |
-| UI-11 | NOT RUN | 4 | ui |
-| UI-12 | NOT RUN | 2 | http, ui |
-| UI-13 | NOT RUN | 1 | ui |
-| UI-14 | NOT RUN | 3 | ui |
-| UI-14b | NOT RUN | 2 | ui |
-| UI-14d | NOT RUN | 1 | ui |
-| UI-14c | NOT RUN | 1 | ui |
+| UI-1 | GREEN | 1 | ui |
+| UI-1b | RED | 2 | ui |
+| UI-1c | RED | 1 | ui |
+| UI-2 | RED | 1 | ui |
+| UI-2b | RED | 3 | ui |
+| UI-3 | RED | 1 | ui |
+| UI-3b | RED | 1 | ui |
+| UI-4 | RED | 1 | ui |
+| UI-4b | RED | 2 | ui |
+| UI-4d | RED | 1 | ui |
+| UI-4c | RED | 1 | ui |
+| UI-5 | RED | 1 | ui |
+| UI-6 | RED | 1 | ui |
+| UI-6b | RED | 1 | ui |
+| UI-7 | RED | 2 | ui |
+| UI-7b | RED | 2 | ui |
+| UI-8 | RED | 2 | ui |
+| UI-8b | RED | 5 | ui |
+| UI-9 | RED | 2 | ui |
+| UI-10 | RED | 2 | ui |
+| UI-10b | GREEN | 1 | ui |
+| UI-11 | RED | 4 | ui |
+| UI-12 | RED | 2 | http, ui |
+| UI-13 | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -256,18 +245,14 @@ IDs green: 136/230. Scenarios passing: 207/335.
 | cham.feature | Chamber ids use the unambiguous alphabet | PASS |
 | cham.feature | The share URL contains the chamber id | PASS |
 | cham.feature | A lowercase chamber link redirects to the canonical id | PASS |
-| cham.feature | Joining with a lowercase obol scopes the cookie to the canonical path | PASS |
-| cham.feature | An obol begins with its chamber id | PASS |
-| cham.feature | Obol secrets use the unambiguous alphabet | PASS |
+| cham.feature | Joining through a lowercase id scopes the cookie to the canonical path | PASS |
+| cham.feature | Obols use the unambiguous alphabet | PASS |
 | cham.feature | Obols differ between chambers | PASS |
 | cham.feature | The readable obol never reaches disk | PASS |
 | cham.feature | The obol appears only in the creation response | PASS |
 | cham.feature | The obol matches regardless of case | PASS |
-| cham.feature | Separators in the obol are ignored | PASS |
 | cham.feature | Joining with the correct obol succeeds | PASS |
-| cham.feature | Joining with a wrong secret is refused | PASS |
-| cham.feature | Joining with an obol of no chamber is refused | PASS |
-| cham.feature | Joining with a malformed obol is refused | PASS |
+| cham.feature | Joining with a wrong obol is refused | PASS |
 | cham.feature | The session cookie carries its protective attributes | PASS |
 | cham.feature | The session cookie is scoped to its chamber | PASS |
 | cham.feature | An HTTPS deployment marks the cookie Secure | PASS |
@@ -276,24 +261,13 @@ IDs green: 136/230. Scenarios passing: 207/335.
 | cham.feature | The session identifies its display name | PASS |
 | cham.feature | Visiting the chamber renews the session | PASS |
 | cham.feature | An out-of-range display name is refused | PASS |
-| cham.feature | A 40-character display name is accepted | PASS |
-| cham.feature | A newcomer is named a lost soul | PASS |
-| cham.feature | A rename answers with the new name | PASS |
-| cham.feature | A rename keeps the client id | PASS |
-| cham.feature | A rename re-issues the session cookie with the new name | PASS |
-| cham.feature | A rename re-issues a cookie with its protective attributes | PASS |
-| cham.feature | A rename to a connected member's name is refused | PASS |
-| cham.feature | Taken names compare ignoring case | PASS |
-| cham.feature | A member may recase their own name | PASS |
-| cham.feature | An absent member's name is free | PASS |
-| cham.feature | A returning member whose name was taken becomes a lost soul | PASS |
-| cham.feature | A returning member's lost-soul name is kept in the session | PASS |
+| cham.feature | Two members may share a display name | PASS |
 | cham.feature | A session-only route refuses a bad cookie | PASS |
 | cham.feature | An expired session is refused | PASS |
 | cham.feature | An unauthenticated visitor gets the join form | PASS |
 | cham.feature | A joined member gets the board shell | PASS |
 | cham.feature | The server-rendered page escapes the chamber name | PASS |
-| cham.feature | An expired session opens the rejoin overlay over the board | NOT RUN |
+| cham.feature | An expired session opens the rejoin overlay over the board | FAIL |
 | cham.feature | A chamber that does not exist responds not found | PASS |
 | cham.feature | Any member can rename the chamber | PASS |
 | conf.feature | The server starts with no configuration | PASS |
@@ -314,16 +288,16 @@ IDs green: 136/230. Scenarios passing: 207/335.
 | corr.feature | Deleting a room frees attached endpoints in the stored state | PASS |
 | corr.feature | The delete event carries the corridor conversion | PASS |
 | corr.feature | A middle point cannot attach | PASS |
-| corr.feature | An attached endpoint follows a moved room | NOT RUN |
-| corr.feature | An attached endpoint follows a resized room | NOT RUN |
-| corr.feature | The client applies the corridor conversion | NOT RUN |
-| corr.feature | Releasing an endpoint near a wall attaches it | NOT RUN |
-| corr.feature | An attaching endpoint ignores grid snapping | NOT RUN |
-| corr.feature | A freshly drawn endpoint attaches | NOT RUN |
-| corr.feature | An endpoint within one grid period attaches | NOT RUN |
-| corr.feature | An endpoint beyond one grid period stays free | NOT RUN |
-| corr.feature | Snap distance scales with the grid | NOT RUN |
-| corr.feature | Dragging an attached endpoint away detaches it | NOT RUN |
+| corr.feature | An attached endpoint follows a moved room | FAIL |
+| corr.feature | An attached endpoint follows a resized room | FAIL |
+| corr.feature | The client applies the corridor conversion | FAIL |
+| corr.feature | Releasing an endpoint near a wall attaches it | FAIL |
+| corr.feature | An attaching endpoint ignores grid snapping | FAIL |
+| corr.feature | A freshly drawn endpoint attaches | FAIL |
+| corr.feature | An endpoint within one grid period attaches | FAIL |
+| corr.feature | An endpoint beyond one grid period stays free | FAIL |
+| corr.feature | Snap distance scales with the grid | FAIL |
+| corr.feature | Dragging an attached endpoint away detaches it | FAIL |
 | mem.feature | The object quota rejects further objects | PASS |
 | mem.feature | Deleting an object frees quota | PASS |
 | mem.feature | An op body over the limit is rejected | PASS |
@@ -333,7 +307,7 @@ IDs green: 136/230. Scenarios passing: 207/335.
 | mem.feature | A repeated image counts once | PASS |
 | mem.feature | The subscriber quota refuses another connection | PASS |
 | mem.feature | The chamber quota refuses another chamber | PASS |
-| mem.feature | A quota rejection shows a notice | NOT RUN |
+| mem.feature | A quota rejection shows a notice | FAIL |
 | mem.feature | An idle chamber is unloaded | PASS |
 | mem.feature | A connected chamber stays loaded | PASS |
 | mem.feature | Reconnecting after an unload restores identical state | PASS |
@@ -341,7 +315,7 @@ IDs green: 136/230. Scenarios passing: 207/335.
 | mem.feature | The byte limit also triggers eviction | PASS |
 | mem.feature | A chamber with subscribers is never evicted | PASS |
 | obj.feature | An added object is broadcast with every field | PASS |
-| obj.feature | The anchor is the top-left corner | NOT RUN |
+| obj.feature | The anchor is the top-left corner | PASS |
 | obj.feature | Fractional coordinates survive a round trip | PASS |
 | obj.feature | A child keeps relative coordinates when its room moves | PASS |
 | obj.feature | A new chamber has a grid period of 10 | PASS |
@@ -351,22 +325,22 @@ IDs green: 136/230. Scenarios passing: 207/335.
 | obj.feature | The first object gets z of 1 | PASS |
 | obj.feature | A new object lands above the highest z | PASS |
 | obj.feature | A supplied z is kept | PASS |
-| obj.feature | Equal z ties draw in ascending id order | NOT RUN |
-| obj.feature | Bring to front places the object on top | NOT RUN |
-| obj.feature | Send to back places the object at the bottom | NOT RUN |
+| obj.feature | Equal z ties draw in ascending id order | PASS |
+| obj.feature | Bring to front places the object on top | FAIL |
+| obj.feature | Send to back places the object at the bottom | FAIL |
 | obj.feature | Non-structural kinds may rotate | PASS |
-| obj.feature | Rotation pivots clockwise on the center | NOT RUN |
+| obj.feature | Rotation pivots clockwise on the center | PASS |
 | obj.feature | Structural kinds cannot rotate | PASS |
 | obj.feature | Each kind can be added | PASS |
 | obj.feature | Rooms accept every shape | PASS |
 | obj.feature | A plain shape carries its props | PASS |
 | obj.feature | A note carries its props | PASS |
 | obj.feature | A note can be resized | PASS |
-| obj.feature | Long note text wraps inside the box | NOT RUN |
-| obj.feature | Overflowing note text is clipped | NOT RUN |
-| obj.feature | Fitting note text is not clipped | NOT RUN |
+| obj.feature | Long note text wraps inside the box | FAIL |
+| obj.feature | Overflowing note text is clipped | FAIL |
+| obj.feature | Fitting note text is not clipped | FAIL |
 | obj.feature | An image references its uploaded file | PASS |
-| obj.feature | A dropped image fits the default size | NOT RUN |
+| obj.feature | A dropped image fits the default size | FAIL |
 | obj.feature | An image can be stretched freely | PASS |
 | obj.feature | A corridor can mix point types | PASS |
 | obj.feature | A corridor with a size is rejected | PASS |
@@ -380,7 +354,7 @@ IDs green: 136/230. Scenarios passing: 207/335.
 | ops.feature | A patch cannot change an immutable field | PASS |
 | ops.feature | An op on an unknown id is a silent no-op | PASS |
 | ops.feature | Clear removes every object | PASS |
-| ops.feature | Clearing asks for confirmation first | NOT RUN |
+| ops.feature | Clearing asks for confirmation first | FAIL |
 | ops.feature | A meta op updates the stored chamber meta | PASS |
 | ops.feature | A retried op returns its original seq | PASS |
 | ops.feature | Op ids are scoped to the sending client | PASS |
@@ -426,29 +400,26 @@ IDs green: 136/230. Scenarios passing: 207/335.
 | per.feature | SIGTERM exits cleanly | PASS |
 | per.feature | Unwritable ops at SIGTERM fail the exit status | PASS |
 | pres.feature | Presence is empty after a restart | PASS |
-| pres.feature | The roster lists connected members | NOT RUN |
+| pres.feature | The roster lists connected members | FAIL |
 | pres.feature | A new connection announces a join | PASS |
 | pres.feature | A closed connection announces a leave | PASS |
 | pres.feature | A second connection announces nothing | PASS |
 | pres.feature | A member with two tabs counts once | PASS |
 | pres.feature | Closing one of two tabs announces nothing | PASS |
 | pres.feature | A vanished connection produces a leave within two keepalives | PASS |
-| pres.feature | A rename is announced to the chamber | PASS |
-| pres.feature | A rename is announced to the renaming member | PASS |
-| pres.feature | A later snapshot carries the new name | PASS |
-| room.feature | A note dropped in a room becomes its child | NOT RUN |
-| room.feature | A drop into a room keeps the object where it was dropped | NOT RUN |
-| room.feature | A drop out of a room keeps the object where it was dropped | NOT RUN |
-| room.feature | A child follows its moved room on screen | NOT RUN |
-| room.feature | Containment follows the room outline | NOT RUN |
-| room.feature | A center exactly on the wall counts as inside | NOT RUN |
-| room.feature | Passing over a room during a drag leaves no parent | NOT RUN |
-| room.feature | A note created inside a room is its child | NOT RUN |
-| room.feature | The smallest overlapping room wins | NOT RUN |
-| room.feature | An area tie goes to the topmost room | NOT RUN |
-| room.feature | Dragging a child out unparents it | NOT RUN |
-| room.feature | A room dropped in a larger room stays world-parented | NOT RUN |
-| room.feature | Children draw directly above their room | NOT RUN |
+| room.feature | A note dropped in a room becomes its child | FAIL |
+| room.feature | A drop into a room keeps the object where it was dropped | FAIL |
+| room.feature | A drop out of a room keeps the object where it was dropped | FAIL |
+| room.feature | A child follows its moved room on screen | PASS |
+| room.feature | Containment follows the room outline | FAIL |
+| room.feature | A center exactly on the wall counts as inside | FAIL |
+| room.feature | Passing over a room during a drag leaves no parent | FAIL |
+| room.feature | A note created inside a room is its child | FAIL |
+| room.feature | The smallest overlapping room wins | FAIL |
+| room.feature | An area tie goes to the topmost room | FAIL |
+| room.feature | Dragging a child out unparents it | FAIL |
+| room.feature | A room dropped in a larger room stays world-parented | FAIL |
+| room.feature | Children draw directly above their room | FAIL |
 | room.feature | A note cannot be the parent of an object | PASS |
 | room.feature | A room cannot have a parent | PASS |
 | room.feature | A reparent patch needs both coordinates | PASS |
@@ -456,24 +427,24 @@ IDs green: 136/230. Scenarios passing: 207/335.
 | room.feature | Moving a room is a single op | PASS |
 | room.feature | Deleting a room converts children to world coordinates | PASS |
 | room.feature | The delete event carries child conversions | PASS |
-| room.feature | The client applies delete effects | NOT RUN |
+| room.feature | The client applies delete effects | PASS |
 | room.feature | Shrinking a room strands children without changing them | PASS |
 | room.feature | Two doors cannot share a number | PASS |
 | room.feature | An ellipse allows one door per side | PASS |
 | room.feature | A rect allows several doors on one wall | PASS |
 | room.feature | Changing a room to an ellipse validates its doors | PASS |
 | room.feature | A door edit replaces the whole array | PASS |
-| room.feature | The first door is number 1 | NOT RUN |
-| room.feature | The next door takes the highest number plus one | NOT RUN |
-| room.feature | A door number is drawn beside the door | NOT RUN |
-| room.feature | Added doors spread evenly along a wall | NOT RUN |
-| room.feature | Dragging a door adjusts its position | NOT RUN |
-| room.feature | Clicking a door with the door tool removes it | NOT RUN |
+| room.feature | The first door is number 1 | FAIL |
+| room.feature | The next door takes the highest number plus one | FAIL |
+| room.feature | A door number is drawn beside the door | FAIL |
+| room.feature | Added doors spread evenly along a wall | FAIL |
+| room.feature | Dragging a door adjusts its position | FAIL |
+| room.feature | Clicking a door with the door tool removes it | FAIL |
 | room.feature | Rect walls resolve by side | PASS |
 | room.feature | Triangle walls resolve by side | PASS |
 | room.feature | Hex walls resolve by side | PASS |
 | room.feature | Ellipse sides resolve to fixed points | PASS |
-| room.feature | The client draws an attached endpoint on the addressed wall | NOT RUN |
+| room.feature | The client draws an attached endpoint on the addressed wall | FAIL |
 | sync.feature | The event stream is served as SSE | PASS |
 | sync.feature | One POST submits one op | PASS |
 | sync.feature | The first event is a snapshot | PASS |
@@ -487,63 +458,54 @@ IDs green: 136/230. Scenarios passing: 207/335.
 | sync.feature | A reconnect receives a fresh snapshot | PASS |
 | sync.feature | Last-Event-ID is ignored | PASS |
 | sync.feature | A reconnect keeps the client id | PASS |
-| sync.feature | A pending op leaves the model unchanged until its echo | NOT RUN |
-| sync.feature | The echo applies the op | NOT RUN |
-| sync.feature | A gesture shows a local preview | NOT RUN |
-| sync.feature | A rejected gesture discards its preview | NOT RUN |
-| sync.feature | A drag emits one op on release | NOT RUN |
-| sync.feature | A release in place emits no op | NOT RUN |
+| sync.feature | A pending op leaves the model unchanged until its echo | PASS |
+| sync.feature | The echo applies the op | PASS |
+| sync.feature | A gesture shows a local preview | FAIL |
+| sync.feature | A rejected gesture discards its preview | FAIL |
+| sync.feature | A drag emits one op on release | FAIL |
+| sync.feature | A release in place emits no op | FAIL |
 | sync.feature | A stalled subscriber is disconnected | PASS |
 | sync.feature | A stalled subscriber does not delay the others | PASS |
 | sync.feature | A dropped subscriber catches up on reconnect | PASS |
-| sync.feature | A client sends ops one at a time | NOT RUN |
-| ui.feature | Each tool can be selected | NOT RUN |
-| ui.feature | The wheel zooms the view | NOT RUN |
-| ui.feature | The reset control restores the zoom | NOT RUN |
-| ui.feature | The view pans | NOT RUN |
-| ui.feature | Dragging out a box creates one object | NOT RUN |
-| ui.feature | The popover edits a room size | NOT RUN |
-| ui.feature | The popover changes a room shape | NOT RUN |
-| ui.feature | The popover changes a fill color | NOT RUN |
-| ui.feature | Esc finishes a corridor with one op | NOT RUN |
-| ui.feature | A finishing double-click adds no point | NOT RUN |
-| ui.feature | The note tool places a note in edit mode | NOT RUN |
-| ui.feature | Double-clicking re-opens a note | NOT RUN |
-| ui.feature | Note text is sent when editing ends | NOT RUN |
-| ui.feature | Ending an unchanged edit sends nothing | NOT RUN |
-| ui.feature | A drag handle resizes a note | NOT RUN |
-| ui.feature | Dropping an image uploads it then adds it | NOT RUN |
-| ui.feature | A click selects an object | NOT RUN |
-| ui.feature | Shift-click extends the selection | NOT RUN |
-| ui.feature | The Del key deletes with one op per object | NOT RUN |
-| ui.feature | The popover deletes the selection | NOT RUN |
-| ui.feature | Snapping starts on | NOT RUN |
-| ui.feature | Toggling snapping stays local to one client | NOT RUN |
-| ui.feature | A created room snaps to the grid | NOT RUN |
-| ui.feature | A moved room snaps to the grid | NOT RUN |
-| ui.feature | A room resize snaps to the grid | NOT RUN |
-| ui.feature | A corridor endpoint snaps to the grid | NOT RUN |
-| ui.feature | Snapping off keeps exact positions | NOT RUN |
-| ui.feature | Renaming in the top bar reaches other members | NOT RUN |
-| ui.feature | Changing the grid in the top bar reaches other members | NOT RUN |
-| ui.feature | The share panel shows the link | NOT RUN |
-| ui.feature | The share panel withholds the obol | NOT RUN |
-| ui.feature | The obol is displayed once after creation | NOT RUN |
-| ui.feature | The shown obol can be copied | NOT RUN |
-| ui.feature | The landing page admits a visitor with the obol alone | NOT RUN |
-| ui.feature | A failed join shows a message | NOT RUN |
-| ui.feature | A lost connection shows the banner | NOT RUN |
-| ui.feature | A restored connection shows the resync indicator | NOT RUN |
-| ui.feature | A rejected op shows a transient notice | NOT RUN |
-| ui.feature | The client renders user text literally | NOT RUN |
-| ui.feature | The test seam is available | NOT RUN |
-| ui.feature | A lost soul is asked for a name | NOT RUN |
-| ui.feature | A name given in the prompt reaches the roster | NOT RUN |
-| ui.feature | A dismissed prompt keeps the lost-soul name | NOT RUN |
-| ui.feature | A remembered name is applied without a prompt | NOT RUN |
-| ui.feature | A taken remembered name falls back to the prompt | NOT RUN |
-| ui.feature | The name prompt refuses a taken name | NOT RUN |
-| ui.feature | A member renames from the board | NOT RUN |
+| sync.feature | A client sends ops one at a time | FAIL |
+| ui.feature | Each tool can be selected | PASS |
+| ui.feature | The wheel zooms the view | FAIL |
+| ui.feature | The reset control restores the zoom | FAIL |
+| ui.feature | The view pans | FAIL |
+| ui.feature | Dragging out a box creates one object | FAIL |
+| ui.feature | The popover edits a room size | FAIL |
+| ui.feature | The popover changes a room shape | FAIL |
+| ui.feature | The popover changes a fill color | FAIL |
+| ui.feature | Esc finishes a corridor with one op | FAIL |
+| ui.feature | A finishing double-click adds no point | FAIL |
+| ui.feature | The note tool places a note in edit mode | FAIL |
+| ui.feature | Double-clicking re-opens a note | FAIL |
+| ui.feature | Note text is sent when editing ends | FAIL |
+| ui.feature | Ending an unchanged edit sends nothing | FAIL |
+| ui.feature | A drag handle resizes a note | FAIL |
+| ui.feature | Dropping an image uploads it then adds it | FAIL |
+| ui.feature | A click selects an object | FAIL |
+| ui.feature | Shift-click extends the selection | FAIL |
+| ui.feature | The Del key deletes with one op per object | FAIL |
+| ui.feature | The popover deletes the selection | FAIL |
+| ui.feature | Snapping starts on | PASS |
+| ui.feature | Toggling snapping stays local to one client | FAIL |
+| ui.feature | A created room snaps to the grid | FAIL |
+| ui.feature | A moved room snaps to the grid | FAIL |
+| ui.feature | A room resize snaps to the grid | FAIL |
+| ui.feature | A corridor endpoint snaps to the grid | FAIL |
+| ui.feature | Snapping off keeps exact positions | FAIL |
+| ui.feature | Renaming in the top bar reaches other members | FAIL |
+| ui.feature | Changing the grid in the top bar reaches other members | FAIL |
+| ui.feature | The share panel shows the link | FAIL |
+| ui.feature | The share panel withholds the obol | FAIL |
+| ui.feature | The obol is displayed once after creation | PASS |
+| ui.feature | A failed join shows a message | PASS |
+| ui.feature | A lost connection shows the banner | FAIL |
+| ui.feature | A restored connection shows the resync indicator | FAIL |
+| ui.feature | A rejected op shows a transient notice | FAIL |
+| ui.feature | The client renders user text literally | FAIL |
+| ui.feature | The test seam is available | PASS |
 | undo.feature | A reload empties the history | NOT RUN |
 | undo.feature | A second tab has its own history | NOT RUN |
 | undo.feature | An echoed op enters the history | NOT RUN |

@@ -1,0 +1,134 @@
+// The wire: the event stream read through fetch, and the queue of ops awaiting their echo.
+
+const FRAME_END = "\n\n";
+
+export function newId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+// Resolves when the server ends the stream; rejects when it refuses or the connection fails.
+export async function readEventStream(url, handlers) {
+  const response = await fetch(url, { headers: { Accept: "text/event-stream" } });
+  if (!response.ok || !response.body) {
+    throw new Error(`event stream refused: ${response.status}`);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffered = "";
+
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) {
+      return;
+    }
+
+    buffered += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+
+    let end;
+    while ((end = buffered.indexOf(FRAME_END)) >= 0) {
+      dispatchFrame(buffered.slice(0, end), handlers);
+      buffered = buffered.slice(end + FRAME_END.length);
+    }
+  }
+}
+
+function dispatchFrame(frame, handlers) {
+  let name = "message";
+  const data = [];
+
+  for (const line of frame.split("\n")) {
+    if (line.startsWith("event:")) {
+      name = line.slice("event:".length).trim();
+    } else if (line.startsWith("data:")) {
+      data.push(line.slice("data:".length).replace(/^ /, ""));
+    }
+  }
+
+  if (data.length > 0 && Object.hasOwn(handlers, name)) {
+    handlers[name](JSON.parse(data.join("\n")));
+  }
+}
+
+// Ops are posted one at a time in the order issued ([SYNC-10]) and stay pending until their echo,
+// a snapshot that already holds them, or a refusal.
+export function createOpQueue(opsUrl) {
+  const pending = [];
+  let sending = false;
+  let snapshotSeq = 0;
+
+  function submit(op) {
+    const entry = { op: { op_id: newId(), ...op }, sent: false, seq: null };
+    pending.push(entry);
+    sendNext();
+
+    return entry.op.op_id;
+  }
+
+  async function sendNext() {
+    const entry = pending.find((candidate) => !candidate.sent);
+    if (sending || !entry) {
+      return;
+    }
+
+    sending = true;
+    entry.sent = true;
+
+    try {
+      entry.seq = await post(opsUrl, entry.op);
+      if (entry.seq === null || entry.seq <= snapshotSeq) {
+        discard(entry);
+      }
+    } catch {
+      discard(entry);
+    } finally {
+      sending = false;
+    }
+
+    sendNext();
+  }
+
+  function discard(entry) {
+    const index = pending.indexOf(entry);
+    if (index >= 0) {
+      pending.splice(index, 1);
+    }
+  }
+
+  function acknowledge(opId) {
+    const entry = pending.find((candidate) => candidate.op.op_id === opId);
+    if (entry) {
+      discard(entry);
+    }
+  }
+
+  function resync(seq) {
+    snapshotSeq = seq;
+    for (const entry of pending.filter((candidate) => candidate.seq !== null && candidate.seq <= seq)) {
+      discard(entry);
+    }
+  }
+
+  return { submit, acknowledge, resync, pendingOps: () => pending.map((entry) => entry.op) };
+}
+
+async function post(opsUrl, op) {
+  const response = await fetch(opsUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(op),
+  });
+
+  const reply = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(`op refused: ${reply.error ?? response.status}`);
+  }
+
+  return reply.seq ?? null;
+}

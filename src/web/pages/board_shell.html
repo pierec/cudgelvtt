@@ -2,6 +2,26 @@
 <html lang="en">
 <meta charset="utf-8">
 <title>{{name}}</title>
-<h1>{{name}}</h1>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; grid-template-rows: 40px 40px minmax(0, 1fr); font-family: system-ui, sans-serif; }
+  header, [role="toolbar"] { display: flex; align-items: center; gap: 4px; padding: 0 8px; overflow: hidden; }
+  h1 { margin: 0; font-size: 18px; }
+  button[aria-pressed="true"] { font-weight: bold; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+<header>
+  <h1>{{name}}</h1>
+</header>
+<div role="toolbar" aria-label="tools">
+  <button type="button" data-tool="select">select</button>
+  <button type="button" data-tool="pan">pan</button>
+  <button type="button" data-tool="room">room</button>
+  <button type="button" data-tool="shape">shape</button>
+  <button type="button" data-tool="corridor">corridor</button>
+  <button type="button" data-tool="note">note</button>
+  <button type="button" data-tool="door">door</button>
+  <button type="button" data-tool="image">image</button>
+</div>
 <canvas></canvas>
 <script type="module" src="/static/canvas.js"></script>

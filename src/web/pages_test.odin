@@ -57,3 +57,13 @@ the_landing_join_form_asks_for_the_obol_alone :: proc(t: ^testing.T) {
 	testing.expect(t, strings.contains(join_form, `name="obol"`))
 	testing.expect_value(t, strings.count(join_form, "<input"), 1)
 }
+
+@(test)
+every_module_the_canvas_client_imports_is_served :: proc(t: ^testing.T) {
+	for name in ([]string{"canvas.js", "model.js", "renderer.js", "sync.js"}) {
+		_, known := static_asset(name)
+
+		testing.expectf(t, known, "%s is not a static asset", name)
+		testing.expectf(t, name == "canvas.js" || strings.contains(CANVAS_SCRIPT, name), "canvas.js does not import %s", name)
+	}
+}
