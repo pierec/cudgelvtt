@@ -73,6 +73,32 @@ other_transfer_codings_are_refused :: proc(t: ^testing.T) {
 }
 
 @(test)
+header_names_must_be_tokens :: proc(t: ^testing.T) {
+	names := []string{"Content-Length ", "Transfer-Encoding\t", "X Note", "", "X-\x01", "X-\xc3\xa9", "X(", "X\"y", "X/y"}
+
+	for name in names {
+		_, read := parse_head(strings.concatenate({"POST / HTTP/1.1\r\n", name, ": 1"}, context.temp_allocator))
+		testing.expectf(t, read == .malformed, "%q read as %v", name, read)
+	}
+
+	request, read := parse_head("GET / HTTP/1.1\r\nX-Note: a\r\nSec-Fetch-Mode: cors\r\nx_y.z~1: b")
+
+	testing.expect_value(t, read, Head_Read.parsed)
+	testing.expect_value(t, request.headers["sec-fetch-mode"], "cors")
+	testing.expect_value(t, request.headers["x-note"], "a")
+}
+
+@(test)
+methods_and_targets_are_checked :: proc(t: ^testing.T) {
+	heads := []string{"G(T / HTTP/1.1", "GET /a\x01b HTTP/1.1", "GET /a\x7fb HTTP/1.1", "GET  HTTP/1.1", "\x00 / HTTP/1.1"}
+
+	for head in heads {
+		_, read := parse_head(head)
+		testing.expectf(t, read == .malformed, "%q read as %v", head, read)
+	}
+}
+
+@(test)
 a_transfer_encoding_beside_a_length_is_refused :: proc(t: ^testing.T) {
 	heads := []string {
 		"POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\nContent-Length: 5",

@@ -232,7 +232,11 @@ read_head :: proc(connection: ^Connection) -> (request: Request, read: Head_Read
 parse_head :: proc(head: string) -> (request: Request, read: Head_Read) {
 	lines := strings.split(head, "\r\n", context.temp_allocator)
 	request_line := strings.split(lines[0], " ", context.temp_allocator)
-	if len(request_line) != 3 || (request_line[2] != "HTTP/1.1" && request_line[2] != "HTTP/1.0") {
+	if len(request_line) != 3 || !is_token(request_line[0]) || !is_target(request_line[1]) {
+		return request, .malformed
+	}
+
+	if request_line[2] != "HTTP/1.1" && request_line[2] != "HTTP/1.0" {
 		return request, .malformed
 	}
 
@@ -245,7 +249,7 @@ parse_head :: proc(head: string) -> (request: Request, read: Head_Read) {
 
 	for line in lines[1:] {
 		separator := strings.index_byte(line, ':')
-		if separator <= 0 || line[0] == ' ' || line[0] == '\t' {
+		if separator <= 0 || !is_token(line[:separator]) {
 			return request, .malformed
 		}
 
@@ -296,6 +300,36 @@ parse_transfer_encoding :: proc(request: ^Request, coding: string, repeated: boo
 	return .parsed
 }
 
+// A header name or method: one or more of the characters RFC 9110 allows in a token.
+@(private)
+is_token :: proc(text: string) -> bool {
+	if len(text) == 0 {
+		return false
+	}
+
+	for character in transmute([]byte)text {
+		switch character {
+		case 'a' ..= 'z', 'A' ..= 'Z', '0' ..= '9', '!', '#', '$', '%', '&', '\'', '*', '+', '-', '.', '^', '_', '`', '|', '~':
+
+		case:
+			return false
+		}
+	}
+
+	return true
+}
+
+@(private = "file")
+is_target :: proc(text: string) -> bool {
+	for character in transmute([]byte)text {
+		if character <= ' ' || character == 0x7f {
+			return false
+		}
+	}
+
+	return len(text) > 0
+}
+
 @(private = "file")
 parse_content_length :: proc(text: string) -> (length: int, ok: bool) {
 	if len(text) == 0 || len(text) > 15 {
@@ -311,8 +345,9 @@ parse_content_length :: proc(text: string) -> (length: int, ok: bool) {
 	return strconv.parse_int(text, 10)
 }
 
-// The body lives in the request's temp allocator. A body over the limit is left unread, and the
-// connection closes after the response.
+// The body lives in the request's temp allocator. A body over the limit stops the read there, and the
+// connection closes after the response. Of a Content-Length body nothing is read; a chunked body is
+// read up to the limit.
 read_body :: proc(request: ^Request, limit: int) -> (body: []byte, err: Body_Error) {
 	connection := request.connection
 
