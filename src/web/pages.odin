@@ -13,6 +13,7 @@ BOARD_SHELL_PAGE :: #load("pages/board_shell.html", string)
 LANDING_SCRIPT :: #load("static/landing.js", string)
 JOIN_SCRIPT :: #load("static/join.js", string)
 CANVAS_SCRIPT :: #load("static/canvas.js", string)
+DOM_SCRIPT :: #load("static/dom.js", string)
 MODEL_SCRIPT :: #load("static/model.js", string)
 RENDERER_SCRIPT :: #load("static/renderer.js", string)
 SYNC_SCRIPT :: #load("static/sync.js", string)
@@ -65,6 +66,9 @@ static_asset :: proc(name: string) -> (content: string, known: bool) {
 
 	case "canvas.js":
 		return CANVAS_SCRIPT, true
+
+	case "dom.js":
+		return DOM_SCRIPT, true
 
 	case "model.js":
 		return MODEL_SCRIPT, true

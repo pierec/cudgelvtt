@@ -1,22 +1,26 @@
 // The view, the render list derived from the objects to show, and drawing.
 
-import { byZThenId, worldAnchor } from "./model.js";
+import { byZThenId, isResizable, worldAnchor } from "./model.js";
 
 const FULL_ZOOM = 1;
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 8;
 const ZOOM_PER_WHEEL_UNIT = 0.001;
-const SELECTION_COLOR = "#1f6feb";
+export const SELECTION_COLOR = "#1f6feb";
 const SELECTION_LINE_WIDTH = 3;
 const BOARD_COLOR = "#f4f1ea";
 const OUTLINE_COLOR = "#3a3a3a";
-const FALLBACK_FILL = "#ffffff";
+export const FALLBACK_FILL = "#ffffff";
 const TEXT_COLOR = "#1a1a1a";
 const CLIP_MARK_COLOR = "#c0392b";
 const NOTE_FONT = "sans-serif";
-const NOTE_PADDING = 4;
-const DEFAULT_NOTE_SIZE = 14;
-const LINE_HEIGHT_RATIO = 1.25;
+export const NOTE_PADDING = 4;
+export const DEFAULT_NOTE_SIZE = 14;
+export const LINE_HEIGHT_RATIO = 1.25;
+const HANDLE_SIZE = 8;
+
+// How close, in CSS pixels, a press must be to a corner to grab its resize handle.
+export const HANDLE_REACH = 8;
 const CLIP_MARK_SIZE = 6;
 
 export function noteMeasurer(context) {
@@ -70,6 +74,24 @@ export function entryAt(renderList, point) {
   }
 
   return undefined;
+}
+
+// The corner of an entry whose handle lies within `reach` of the point, nearest first; -1 for none.
+// The reach never exceeds half the distance from a corner to the center, so a small object keeps a body to grab.
+export function handleAt(entry, point, reach) {
+  const halfDiagonal = Math.hypot(entry.corners[0].x - entry.center.x, entry.corners[0].y - entry.center.y);
+  let best = -1;
+  let bestDistance = Math.min(reach, halfDiagonal / 2);
+
+  entry.corners.forEach((corner, index) => {
+    const distance = Math.hypot(corner.x - point.x, corner.y - point.y);
+    if (distance <= bestDistance) {
+      best = index;
+      bestDistance = distance;
+    }
+  });
+
+  return best;
 }
 
 function insidePolygon(point, polygon) {
@@ -198,6 +220,24 @@ export function draw(context, pixelRatio, view, renderList, objects, selection) 
 
   for (const entry of renderList.filter((candidate) => selection.includes(candidate.id))) {
     drawSelectionMark(context, entry, view.zoom);
+  }
+
+  const [only] = selection.length === 1 ? renderList.filter((entry) => entry.id === selection[0]) : [];
+  if (only && isResizable(objects.get(only.id))) {
+    drawHandles(context, only, view.zoom);
+  }
+}
+
+function drawHandles(context, entry, zoom) {
+  const size = HANDLE_SIZE / zoom;
+
+  context.fillStyle = FALLBACK_FILL;
+  context.strokeStyle = SELECTION_COLOR;
+  context.lineWidth = 1 / zoom;
+
+  for (const corner of entry.corners) {
+    context.fillRect(corner.x - size / 2, corner.y - size / 2, size, size);
+    context.strokeRect(corner.x - size / 2, corner.y - size / 2, size, size);
   }
 }
 

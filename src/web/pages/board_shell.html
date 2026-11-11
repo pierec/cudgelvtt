@@ -8,12 +8,17 @@
   header, [role="toolbar"] { display: flex; align-items: center; gap: 4px; padding: 0 8px; overflow: hidden; }
   h1 { margin: 0; font-size: 18px; }
   button[aria-pressed="true"] { font-weight: bold; }
+  #roster { display: flex; gap: 8px; margin: 0 0 0 auto; padding: 0; list-style: none; }
+  #popover { position: fixed; top: 88px; right: 8px; padding: 4px 8px; background: #fff; border: 1px solid #999; }
+  #popover[hidden] { display: none; }
   canvas { display: block; width: 100%; height: 100%; }
 </style>
 <header>
   <h1>{{name}}</h1>
   <button type="button" id="reset-zoom">reset zoom</button>
   <label><input type="checkbox" id="snap" checked> snap</label>
+  <ul id="roster" aria-label="roster"></ul>
+  <span id="roster-count"></span>
 </header>
 <div role="toolbar" aria-label="tools">
   <button type="button" data-tool="select">select</button>
@@ -25,5 +30,8 @@
   <button type="button" data-tool="door">door</button>
   <button type="button" data-tool="image">image</button>
 </div>
+<form id="popover" aria-label="properties" hidden>
+  <label>label <input id="popover-label" type="text"></label>
+</form>
 <canvas></canvas>
 <script type="module" src="/static/canvas.js"></script>

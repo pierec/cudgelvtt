@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 162/219. Scenarios passing: 230/308.
+IDs green: 168/219. Scenarios passing: 237/308.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -25,7 +25,7 @@ IDs green: 162/219. Scenarios passing: 230/308.
 | CHAM-6c | GREEN | 1 | http |
 | CHAM-7 | GREEN | 1 | http |
 | PRES-1 | GREEN | 1 | http |
-| PRES-2 | RED | 1 | ui |
+| PRES-2 | GREEN | 1 | ui |
 | PRES-3 | GREEN | 3 | http |
 | PRES-5 | GREEN | 3 | http |
 | PRES-6 | GREEN | 1 | http |
@@ -206,10 +206,10 @@ IDs green: 162/219. Scenarios passing: 230/308.
 | UI-2b | RED | 3 | ui |
 | UI-3 | RED | 1 | ui |
 | UI-3b | RED | 1 | ui |
-| UI-4 | RED | 1 | ui |
-| UI-4b | RED | 2 | ui |
-| UI-4d | RED | 1 | ui |
-| UI-4c | RED | 1 | ui |
+| UI-4 | GREEN | 1 | ui |
+| UI-4b | GREEN | 2 | ui |
+| UI-4d | GREEN | 1 | ui |
+| UI-4c | GREEN | 1 | ui |
 | UI-5 | RED | 1 | ui |
 | UI-6 | RED | 1 | ui |
 | UI-6b | RED | 1 | ui |
@@ -221,7 +221,7 @@ IDs green: 162/219. Scenarios passing: 230/308.
 | UI-10 | RED | 2 | ui |
 | UI-10b | GREEN | 1 | ui |
 | UI-11 | RED | 4 | ui |
-| UI-12 | RED | 2 | http, ui |
+| UI-12 | GREEN | 2 | http, ui |
 | UI-13 | GREEN | 1 | ui |
 
 ## Scenarios
@@ -400,7 +400,7 @@ IDs green: 162/219. Scenarios passing: 230/308.
 | per.feature | SIGTERM exits cleanly | PASS |
 | per.feature | Unwritable ops at SIGTERM fail the exit status | PASS |
 | pres.feature | Presence is empty after a restart | PASS |
-| pres.feature | The roster lists connected members | FAIL |
+| pres.feature | The roster lists connected members | PASS |
 | pres.feature | A new connection announces a join | PASS |
 | pres.feature | A closed connection announces a leave | PASS |
 | pres.feature | A second connection announces nothing | PASS |
@@ -478,11 +478,11 @@ IDs green: 162/219. Scenarios passing: 230/308.
 | ui.feature | The popover changes a fill color | FAIL |
 | ui.feature | Esc finishes a corridor with one op | FAIL |
 | ui.feature | A finishing double-click adds no point | FAIL |
-| ui.feature | The note tool places a note in edit mode | FAIL |
-| ui.feature | Double-clicking re-opens a note | FAIL |
-| ui.feature | Note text is sent when editing ends | FAIL |
-| ui.feature | Ending an unchanged edit sends nothing | FAIL |
-| ui.feature | A drag handle resizes a note | FAIL |
+| ui.feature | The note tool places a note in edit mode | PASS |
+| ui.feature | Double-clicking re-opens a note | PASS |
+| ui.feature | Note text is sent when editing ends | PASS |
+| ui.feature | Ending an unchanged edit sends nothing | PASS |
+| ui.feature | A drag handle resizes a note | PASS |
 | ui.feature | Dropping an image uploads it then adds it | FAIL |
 | ui.feature | A click selects an object | PASS |
 | ui.feature | Shift-click extends the selection | PASS |
@@ -504,7 +504,7 @@ IDs green: 162/219. Scenarios passing: 230/308.
 | ui.feature | A lost connection shows the banner | FAIL |
 | ui.feature | A restored connection shows the resync indicator | FAIL |
 | ui.feature | A rejected op shows a transient notice | FAIL |
-| ui.feature | The client renders user text literally | FAIL |
+| ui.feature | The client renders user text literally | PASS |
 | ui.feature | The test seam is available | PASS |
 | undo.feature | A reload empties the history | NOT RUN |
 | undo.feature | A second tab has its own history | NOT RUN |

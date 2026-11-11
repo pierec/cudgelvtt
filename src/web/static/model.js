@@ -19,6 +19,12 @@ export function applySnapshot(model, snapshot) {
   model.peers = [...snapshot.peers];
 }
 
+export function applyPresence(model, presence) {
+  const others = model.peers.filter((peer) => peer.client_id !== presence.client_id);
+
+  model.peers = presence.status === "join" ? [...others, { client_id: presence.client_id, name: presence.name }] : others;
+}
+
 export function applyOpEvent(model, event) {
   const { op, effects } = event;
 
@@ -74,6 +80,40 @@ export function newBox(kind, id, from, to) {
     rot: 0,
     props: BOX_PROPS[kind](),
   };
+}
+
+const RESIZABLE_KINDS = ["note"];
+
+// Corners in render-list order: top-left, top-right, bottom-right, bottom-left.
+const CORNER_SIGNS = [{ x: -1, y: -1 }, { x: 1, y: -1 }, { x: 1, y: 1 }, { x: -1, y: 1 }];
+
+export function isResizable(object) {
+  return RESIZABLE_KINDS.includes(object.kind);
+}
+
+// The patch that moves one corner of an object to `point` while the opposite corner stays where it is.
+// Works in the object's own rotated frame, so a rotated object keeps its angle and resizes along its edges.
+// A side stops at `smallest.w` or `smallest.h`; the spec asks only for a positive size ([OPS-10n]).
+export function resizePatch(object, objects, corner, point, smallest) {
+  const anchor = worldAnchor(object, objects);
+  const turn = ((object.rot || 0) * Math.PI) / 180;
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+  const sign = CORNER_SIGNS[corner];
+
+  const center = { x: anchor.x + object.w / 2, y: anchor.y + object.h / 2 };
+  const toFixed = { x: (-sign.x * object.w) / 2, y: (-sign.y * object.h) / 2 };
+  const fixed = { x: center.x + toFixed.x * cos - toFixed.y * sin, y: center.y + toFixed.x * sin + toFixed.y * cos };
+
+  const dx = point.x - fixed.x;
+  const dy = point.y - fixed.y;
+  const w = Math.max(smallest.w, sign.x * (dx * cos + dy * sin));
+  const h = Math.max(smallest.h, sign.y * (-dx * sin + dy * cos));
+
+  const toCenter = { x: (sign.x * w) / 2, y: (sign.y * h) / 2 };
+  const resizedCenter = { x: fixed.x + toCenter.x * cos - toCenter.y * sin, y: fixed.y + toCenter.x * sin + toCenter.y * cos };
+
+  return { x: resizedCenter.x - w / 2 - (anchor.x - object.x), y: resizedCenter.y - h / 2 - (anchor.y - object.y), w, h };
 }
 
 export function hasArea(object) {

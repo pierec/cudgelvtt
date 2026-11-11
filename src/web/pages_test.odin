@@ -60,7 +60,7 @@ the_landing_join_form_asks_for_the_obol_alone :: proc(t: ^testing.T) {
 
 @(test)
 every_module_the_canvas_client_imports_is_served :: proc(t: ^testing.T) {
-	for name in ([]string{"canvas.js", "model.js", "renderer.js", "sync.js"}) {
+	for name in ([]string{"canvas.js", "dom.js", "model.js", "renderer.js", "sync.js"}) {
 		_, known := static_asset(name)
 
 		testing.expectf(t, known, "%s is not a static asset", name)

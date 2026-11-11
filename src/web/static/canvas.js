@@ -1,5 +1,6 @@
-import { applyOpEvent, applySnapshot, createModel, createPreview, dropPatch, hasArea, newBox, newNote, previewedObjects, worldAnchor } from "./model.js";
-import { buildRenderList, createView, draw, entryAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
+import { createLabelPopover, createNoteEditor, showRoster } from "./dom.js";
+import { applyOpEvent, applyPresence, applySnapshot, createModel, createPreview, dropPatch, hasArea, isResizable, newBox, newNote, previewedObjects, resizePatch, worldAnchor } from "./model.js";
+import { HANDLE_REACH, buildRenderList, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, readEventStream } from "./sync.js";
 
 const TOOLS = ["select", "pan", "room", "shape", "corridor", "note", "door", "image"];
@@ -13,12 +14,17 @@ const context = canvas.getContext("2d");
 const resetZoomButton = document.getElementById("reset-zoom");
 const snapBox = document.getElementById("snap");
 const toolButtons = [...document.querySelectorAll("button[data-tool]")];
+const rosterList = document.getElementById("roster");
+const rosterCount = document.getElementById("roster-count");
 
 const measureNote = noteMeasurer(context);
 const model = createModel();
 const view = createView();
 const ops = createOpQueue(`${CHAMBER_PATH}/ops`, opSettled);
 const pendingDeletes = new Set();
+
+const editor = createNoteEditor({ canvas, view, shown: () => local.shown, commit: commitNoteText });
+const popover = createLabelPopover(document.getElementById("popover"), document.getElementById("popover-label"), commitRoomLabel);
 
 // What this client alone holds: none of it is board state.
 const local = {
@@ -43,6 +49,8 @@ function scheduleDraw() {
   requestAnimationFrame(() => {
     drawScheduled = false;
     draw(context, devicePixelRatio, view, local.renderList, local.shown, local.selection);
+    editor.follow();
+    popover.show(selectedRoom());
   });
 }
 
@@ -59,7 +67,15 @@ function fitCanvasToLayout() {
   scheduleDraw();
 }
 
+function selectedRoom() {
+  const [only] = local.selection.length === 1 ? local.selection : [];
+  const object = local.shown.get(only);
+
+  return object?.kind === "room" ? object : null;
+}
+
 function selectTool(tool) {
+  editor.finish();
   local.tool = tool;
 
   for (const button of toolButtons) {
@@ -154,6 +170,42 @@ function moveGesture(event) {
   };
 }
 
+// Dragging a corner of the one selected object resizes it; the opposite corner stays put.
+function resizeGesture(event) {
+  const entry = local.selection.length === 1 ? local.renderList.find((candidate) => candidate.id === local.selection[0]) : undefined;
+  const object = entry && local.shown.get(entry.id);
+  if (!object || !isResizable(object)) {
+    return null;
+  }
+
+  const grabbed = pointerWorldPosition(event);
+  const corner = handleAt(entry, grabbed, HANDLE_REACH / view.zoom);
+  if (corner < 0) {
+    return null;
+  }
+
+  const grip = { x: entry.corners[corner].x - grabbed.x, y: entry.corners[corner].y - grabbed.y };
+  const preview = createPreview();
+  const reach = (2 * HANDLE_REACH) / view.zoom;
+  const smallest = { w: Math.min(reach, object.w), h: Math.min(reach, object.h) };
+  let patch = null;
+
+  const resized = () => patch !== null && ["x", "y", "w", "h"].some((field) => patch[field] !== object[field]);
+
+  return {
+    preview,
+
+    move(moved) {
+      const at = pointerWorldPosition(moved);
+
+      patch = resizePatch(object, local.shown, corner, gesturePoint({ x: at.x + grip.x, y: at.y + grip.y }), smallest);
+      preview.patches.set(object.id, patch);
+    },
+
+    release: () => (resized() ? [{ type: "update", id: object.id, patch }] : []),
+  };
+}
+
 function boxGesture(kind) {
   return (event) => {
     const id = newId();
@@ -180,7 +232,7 @@ function boxGesture(kind) {
 }
 
 const toolGestures = {
-  select: moveGesture,
+  select: (event) => resizeGesture(event) ?? moveGesture(event),
   pan: panGesture,
   room: boxGesture("room"),
   shape: boxGesture("shape"),
@@ -200,6 +252,8 @@ function onPointerDown(event) {
   if (pointer.gesture) {
     return;
   }
+
+  editor.finish();
 
   pointer.moved = false;
   pointer.pressedAt = { x: event.clientX, y: event.clientY };
@@ -317,10 +371,40 @@ function onKeyUp(event) {
   }
 }
 
+// Sends an op and shows its effect until it is echoed or refused, as a gesture's preview does.
+function submitPreviewed(op, preview) {
+  preview.awaiting.add(ops.submit(op));
+  local.previews.push(preview);
+  boardChanged();
+}
+
 function placeNote(at) {
   const note = newNote(newId(), at.x, at.y);
+  const placed = { ...note, ...dropPatch(note, at, local.shown) };
+  const preview = createPreview();
 
-  ops.submit({ type: "add", object: { ...note, ...dropPatch(note, at, local.shown) } });
+  preview.adds.set(placed.id, placed);
+  submitPreviewed({ type: "add", object: placed }, preview);
+  editor.open(placed.id);
+}
+
+function commitProps(id, change) {
+  const object = local.shown.get(id);
+  const props = { ...object.props, ...change };
+  const preview = createPreview();
+
+  preview.patches.set(id, { props });
+  submitPreviewed({ type: "update", id, patch: { props } }, preview);
+}
+
+function commitNoteText(id, text) {
+  commitProps(id, { text });
+}
+
+function commitRoomLabel(id, label) {
+  if (local.shown.has(id)) {
+    commitProps(id, { label });
+  }
 }
 
 function deleteSelection() {
@@ -397,6 +481,14 @@ for (const control of [resetZoomButton, snapBox.closest("label"), ...toolButtons
   control.addEventListener("mousedown", (event) => event.preventDefault());
 }
 
+canvas.addEventListener("dblclick", (event) => {
+  const hit = local.tool === "select" ? entryAt(local.renderList, pointerWorldPosition(event)) : undefined;
+
+  if (hit?.kind === "note") {
+    editor.open(hit.id);
+  }
+});
+
 canvas.addEventListener("click", (event) => {
   if (event.button === 0 && !pointer.moved && !pointer.spaceHeld) {
     toolClicks[local.tool]?.(event);
@@ -432,7 +524,13 @@ readEventStream(`${CHAMBER_PATH}/events`, {
   snapshot(snapshot) {
     applySnapshot(model, snapshot);
     ops.resync(snapshot.seq);
+    showRoster(rosterList, rosterCount, model.peers);
     boardChanged();
+  },
+
+  presence(presence) {
+    applyPresence(model, presence);
+    showRoster(rosterList, rosterCount, model.peers);
   },
 
   op(event) {
