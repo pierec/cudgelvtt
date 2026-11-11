@@ -26,7 +26,7 @@ handle_image_upload :: proc(state: ^Web_State, chamber: core.Stored_Chamber, _: 
 		respond_error(response, "image_too_large", .Payload_Too_Large)
 		return
 
-	case .incomplete:
+	case .incomplete, .malformed:
 		respond_error(response, "invalid_payload", .Bad_Request)
 		return
 	}

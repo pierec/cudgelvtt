@@ -54,10 +54,167 @@ malformed_heads_are_refused :: proc(t: ^testing.T) {
 }
 
 @(test)
-a_transfer_encoding_is_not_supported :: proc(t: ^testing.T) {
-	_, read := parse_head("POST / HTTP/1.1\r\nTransfer-Encoding: chunked")
+chunked_is_accepted_in_any_case :: proc(t: ^testing.T) {
+	for coding in ([]string{"chunked", "Chunked", "CHUNKED", "chunked  "}) {
+		request, read := parse_head(strings.concatenate({"POST / HTTP/1.1\r\nTransfer-Encoding: ", coding}, context.temp_allocator))
 
-	testing.expect_value(t, read, Head_Read.unsupported_encoding)
+		testing.expectf(t, read == .parsed, "%q read as %v", coding, read)
+		testing.expect(t, request.is_chunked)
+	}
+}
+
+@(test)
+other_transfer_codings_are_refused :: proc(t: ^testing.T) {
+	for coding in ([]string{"gzip", "gzip, chunked", "chunked, gzip", "identity", "chunkedx"}) {
+		_, read := parse_head(strings.concatenate({"POST / HTTP/1.1\r\nTransfer-Encoding: ", coding}, context.temp_allocator))
+
+		testing.expectf(t, read == .unsupported_encoding, "%q read as %v", coding, read)
+	}
+}
+
+@(test)
+a_transfer_encoding_beside_a_length_is_refused :: proc(t: ^testing.T) {
+	heads := []string {
+		"POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\nContent-Length: 5",
+		"POST / HTTP/1.1\r\nContent-Length: 5\r\nTransfer-Encoding: chunked",
+		"POST / HTTP/1.1\r\nTransfer-Encoding: gzip\r\nTransfer-Encoding: chunked",
+		"POST / HTTP/1.0\r\nTransfer-Encoding: chunked",
+	}
+
+	for head in heads {
+		_, read := parse_head(head)
+		testing.expectf(t, read == .malformed, "%q read as %v", head, read)
+	}
+}
+
+decode_all :: proc(input: string, limit: int = 1024) -> (body: string, consumed: int, status: Chunk_Status) {
+	decoder: Chunk_Decoder
+	decoded := make([dynamic]byte, context.temp_allocator)
+
+	consumed, status = decode_chunks(&decoder, transmute([]byte)input, limit, &decoded)
+
+	return string(decoded[:]), consumed, status
+}
+
+@(test)
+a_single_chunk_is_decoded :: proc(t: ^testing.T) {
+	body, consumed, status := decode_all("5\r\nhello\r\n0\r\n\r\n")
+
+	testing.expect_value(t, status, Chunk_Status.done)
+	testing.expect_value(t, body, "hello")
+	testing.expect_value(t, consumed, 15)
+}
+
+@(test)
+several_chunks_are_joined :: proc(t: ^testing.T) {
+	body, _, status := decode_all("3\r\nabc\r\nA\r\n0123456789\r\nb\r\nhello world\r\n0\r\n\r\n")
+
+	testing.expect_value(t, status, Chunk_Status.done)
+	testing.expect_value(t, body, "abc0123456789hello world")
+}
+
+@(test)
+chunk_extensions_are_ignored :: proc(t: ^testing.T) {
+	body, _, status := decode_all("3;name=value\r\nabc\r\n0;last\r\n\r\n")
+
+	testing.expect_value(t, status, Chunk_Status.done)
+	testing.expect_value(t, body, "abc")
+}
+
+@(test)
+trailers_are_discarded :: proc(t: ^testing.T) {
+	body, consumed, status := decode_all("3\r\nabc\r\n0\r\nX-One: 1\r\nX-Two: 2\r\n\r\n")
+
+	testing.expect_value(t, status, Chunk_Status.done)
+	testing.expect_value(t, body, "abc")
+	testing.expect_value(t, consumed, 33)
+}
+
+@(test)
+bytes_after_the_terminator_are_left_for_the_next_request :: proc(t: ^testing.T) {
+	message := "2\r\nhi\r\n0\r\n\r\n"
+	body, consumed, status := decode_all(strings.concatenate({message, "GET / HTTP/1.1\r\n"}, context.temp_allocator))
+
+	testing.expect_value(t, status, Chunk_Status.done)
+	testing.expect_value(t, body, "hi")
+	testing.expect_value(t, consumed, len(message))
+}
+
+@(test)
+input_split_anywhere_decodes_the_same :: proc(t: ^testing.T) {
+	message := "3;x=1\r\nabc\r\n4\r\nwxyz\r\n0\r\nX-Note: a\r\n\r\nGET"
+	bytes := transmute([]byte)message
+
+	for split in 0 ..< len(bytes) - len("GET") {
+		decoder: Chunk_Decoder
+		decoded := make([dynamic]byte, context.temp_allocator)
+
+		first, first_status := decode_chunks(&decoder, bytes[:split], 1024, &decoded)
+		testing.expectf(t, first == split && first_status == .need_more, "split %d: first half gave %d, %v", split, first, first_status)
+
+		second, status := decode_chunks(&decoder, bytes[split:], 1024, &decoded)
+		testing.expectf(t, status == .done, "split %d ended %v", split, status)
+		testing.expectf(t, string(decoded[:]) == "abcwxyz", "split %d decoded %q", split, string(decoded[:]))
+		testing.expectf(t, split + second == len(bytes) - 3, "split %d consumed %d", split, split + second)
+	}
+}
+
+@(test)
+malformed_chunk_framing_is_refused :: proc(t: ^testing.T) {
+	inputs := []string {
+		"\r\nabc\r\n0\r\n\r\n",
+		"g\r\nabc\r\n0\r\n\r\n",
+		"-1\r\nabc\r\n0\r\n\r\n",
+		" 3\r\nabc\r\n0\r\n\r\n",
+		";ext\r\nabc\r\n0\r\n\r\n",
+		"3\nabc\r\n0\r\n\r\n",
+		"3;ext\nabc\r\n0\r\n\r\n",
+		"1\r\nxy\r\n0\r\n\r\n",
+		"1\r\nx\n0\r\n\r\n",
+		"1\r\nx\r0\r\n\r\n",
+		"0\r\nX-Note: a\nX-More: b\r\n\r\n",
+		"0\r\n\n",
+	}
+
+	for input in inputs {
+		_, _, status := decode_all(input)
+		testing.expectf(t, status == .malformed, "%q ended %v", input, status)
+	}
+}
+
+@(test)
+a_body_over_the_limit_is_refused_at_once :: proc(t: ^testing.T) {
+	_, _, status := decode_all("5\r\nhello\r\n0\r\n\r\n", 4)
+	testing.expect_value(t, status, Chunk_Status.too_large)
+
+	_, _, status = decode_all("3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n", 4)
+	testing.expect_value(t, status, Chunk_Status.too_large)
+
+	_, consumed, refused := decode_all("ffffffffffffffffffff\r\n", 1024)
+	testing.expect_value(t, refused, Chunk_Status.too_large)
+	testing.expect(t, consumed < 20)
+
+	_, _, status = decode_all("4\r\nabcd\r\n0\r\n\r\n", 4)
+	testing.expect_value(t, status, Chunk_Status.done)
+}
+
+@(test)
+a_long_size_line_is_refused :: proc(t: ^testing.T) {
+	long_extension, _ := strings.repeat("e", MAX_CHUNK_LINE_BYTES, context.temp_allocator)
+
+	_, _, status := decode_all(strings.concatenate({"1;", long_extension, "\r\nx\r\n0\r\n\r\n"}, context.temp_allocator))
+	testing.expect_value(t, status, Chunk_Status.malformed)
+
+	_, _, status = decode_all(strings.concatenate({"1;", long_extension[3:], "\r\nx\r\n0\r\n\r\n"}, context.temp_allocator))
+	testing.expect_value(t, status, Chunk_Status.done)
+}
+
+@(test)
+long_trailers_are_refused :: proc(t: ^testing.T) {
+	trailer, _ := strings.repeat("X-Note: t\r\n", MAX_HEAD_BYTES / 10, context.temp_allocator)
+
+	_, _, status := decode_all(strings.concatenate({"0\r\n", trailer, "\r\n"}, context.temp_allocator))
+	testing.expect_value(t, status, Chunk_Status.malformed)
 }
 
 @(test)

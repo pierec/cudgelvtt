@@ -18,7 +18,7 @@ read_json_object :: proc(request: ^httpd.Request, response: ^httpd.Response, max
 		respond_error(response, "payload_too_large", .Payload_Too_Large)
 		return nil, false
 
-	case .incomplete:
+	case .incomplete, .malformed:
 	}
 
 	if !ok {

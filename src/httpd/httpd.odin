@@ -57,6 +57,7 @@ Request :: struct {
 	is_http_1_1:    bool,
 	headers:        map[string]string,
 	content_length: int,
+	is_chunked:     bool,
 	body_was_read:  bool,
 	connection:     ^Connection,
 }
@@ -81,6 +82,7 @@ Body_Error :: enum {
 	none,
 	too_large,
 	incomplete,
+	malformed,
 }
 
 Handler :: #type proc(user_data: rawptr, request: ^Request, response: ^Response)
@@ -192,7 +194,8 @@ serve_connection :: proc(server: ^Server, socket: net.TCP_Socket) {
 
 @(private = "file")
 must_close :: proc(request: Request) -> bool {
-	body_left_unread := request.content_length > 0 && !request.body_was_read
+	has_body := request.content_length > 0 || request.is_chunked
+	body_left_unread := has_body && !request.body_was_read
 
 	return body_left_unread || !request.is_http_1_1 || strings.equal_fold(request.headers["connection"], "close")
 }
@@ -238,6 +241,7 @@ parse_head :: proc(head: string) -> (request: Request, read: Head_Read) {
 	request.path, _, _ = strings.partition(request_line[1], "?")
 	request.is_http_1_1 = request_line[2] == "HTTP/1.1"
 	request.headers = make(map[string]string, context.temp_allocator)
+	repeated_coding := false
 
 	for line in lines[1:] {
 		separator := strings.index_byte(line, ':')
@@ -248,6 +252,10 @@ parse_head :: proc(head: string) -> (request: Request, read: Head_Read) {
 		name := strings.to_lower(line[:separator], context.temp_allocator)
 		value := strings.trim(line[separator + 1:], " \t")
 
+		if _, repeated := request.headers[name]; repeated && name == "transfer-encoding" {
+			repeated_coding = true
+		}
+
 		if earlier, repeated := request.headers[name]; repeated && name == "content-length" && earlier != value {
 			return request, .malformed
 		}
@@ -255,8 +263,8 @@ parse_head :: proc(head: string) -> (request: Request, read: Head_Read) {
 		request.headers[name] = value
 	}
 
-	if "transfer-encoding" in request.headers {
-		return request, .unsupported_encoding
+	if coding, has_coding := request.headers["transfer-encoding"]; has_coding {
+		return request, parse_transfer_encoding(&request, coding, repeated_coding)
 	}
 
 	if length, has_length := request.headers["content-length"]; has_length {
@@ -269,6 +277,23 @@ parse_head :: proc(head: string) -> (request: Request, read: Head_Read) {
 	}
 
 	return request, .parsed
+}
+
+// Only `chunked` is supported. A request that names a length as well cannot be framed
+// unambiguously, so it is refused rather than guessed at.
+@(private = "file")
+parse_transfer_encoding :: proc(request: ^Request, coding: string, repeated: bool) -> Head_Read {
+	if repeated || "content-length" in request.headers || !request.is_http_1_1 {
+		return .malformed
+	}
+
+	if !strings.equal_fold(coding, "chunked") {
+		return .unsupported_encoding
+	}
+
+	request.is_chunked = true
+
+	return .parsed
 }
 
 @(private = "file")
@@ -291,13 +316,17 @@ parse_content_length :: proc(text: string) -> (length: int, ok: bool) {
 read_body :: proc(request: ^Request, limit: int) -> (body: []byte, err: Body_Error) {
 	connection := request.connection
 
-	if request.content_length > limit {
+	if !request.is_chunked && request.content_length > limit {
 		return nil, .too_large
 	}
 
 	expects_continue := strings.equal_fold(request.headers["expect"], "100-continue")
 	if expects_continue && request.is_http_1_1 && len(connection.received) == 0 {
 		net.send_tcp(connection.socket, transmute([]byte)string("HTTP/1.1 100 Continue\r\n\r\n"))
+	}
+
+	if request.is_chunked {
+		return read_chunked_body(request, limit)
 	}
 
 	for len(connection.received) < request.content_length {
@@ -312,6 +341,35 @@ read_body :: proc(request: ^Request, limit: int) -> (body: []byte, err: Body_Err
 	request.body_was_read = true
 
 	return body, .none
+}
+
+@(private = "file")
+read_chunked_body :: proc(request: ^Request, limit: int) -> (body: []byte, err: Body_Error) {
+	connection := request.connection
+	decoder: Chunk_Decoder
+	decoded := make([dynamic]byte, context.temp_allocator)
+
+	for {
+		consumed, status := decode_chunks(&decoder, connection.received[:], limit, &decoded)
+		remove_range(&connection.received, 0, consumed)
+
+		switch status {
+		case .need_more:
+			if !receive_more(connection) {
+				return nil, .incomplete
+			}
+
+		case .done:
+			request.body_was_read = true
+			return decoded[:], .none
+
+		case .malformed:
+			return nil, .malformed
+
+		case .too_large:
+			return nil, .too_large
+		}
+	}
 }
 
 @(private = "file")
