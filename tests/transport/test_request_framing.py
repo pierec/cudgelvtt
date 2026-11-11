@@ -3,6 +3,7 @@
 Not a scenario: the framing belongs to the transport library, so no feature file or spec ID covers it.
 """
 
+import select
 import socket
 from collections.abc import Iterator
 from io import BufferedReader
@@ -275,3 +276,134 @@ def test_transfer_encoding_with_content_length_is_a_bad_request(server: ServerPr
 
     assert response.startswith(b"HTTP/1.1 400 "), f"expected 400, got {response[:80]!r}"
     assert b"connection: close" in response.lower()
+
+
+def answered_count(response: bytes) -> int:
+    return response.count(b"HTTP/1.1 ")
+
+
+def exchange(server: ServerProcess, request: bytes) -> bytes:
+    with socket.create_connection((HOST, server.port), timeout=READ_TIMEOUT_SECONDS) as connection:
+        connection.sendall(request)
+        return receive_all(connection)
+
+
+def pipelined_get(server: ServerProcess) -> bytes:
+    return f"GET /smuggled HTTP/1.1\r\nHost: {HOST}:{server.port}\r\n\r\n".encode()
+
+
+@pytest.mark.parametrize("header", ["Content-Length : 34", "Content-Length\t: 34", "Transfer-Encoding : chunked", " Transfer-Encoding: chunked"])
+def test_whitespace_in_a_header_name_is_a_bad_request(server: ServerProcess, header: str) -> None:
+    """Server refuses a framing header whose name is not a token, so nothing pipelined behind it runs."""
+    head = f"POST /chambers HTTP/1.1\r\nHost: {HOST}:{server.port}\r\n{header}\r\n\r\n"
+
+    response = exchange(server, head.encode() + pipelined_get(server))
+
+    assert response.startswith(b"HTTP/1.1 400 "), f"expected 400, got {response[:80]!r}"
+    assert b"connection: close" in response.lower()
+    assert answered_count(response) == 1, f"a pipelined request was answered: {response!r}"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [b"zz\r\n", b"1\r\nxy\r\n"],
+    ids=["not hex", "chunk longer than its size"],
+)
+def test_nothing_pipelined_after_malformed_chunking_is_answered(server: ServerProcess, body: bytes) -> None:
+    """Server closes after broken chunk framing without answering what follows."""
+    response = exchange(server, chunked_request(server, body) + pipelined_get(server))
+
+    assert response.startswith(b"HTTP/1.1 400 "), f"expected 400, got {response[:80]!r}"
+    assert b"connection: close" in response.lower()
+    assert answered_count(response) == 1, f"a pipelined request was answered: {response!r}"
+
+
+def test_nothing_pipelined_after_an_oversized_chunked_body_is_answered(server: ServerProcess) -> None:
+    """Server closes after refusing a chunked body over the limit without answering what follows."""
+    chunk = b"x" * 1024
+    body = (f"{len(chunk):x}\r\n".encode() + chunk + b"\r\n") * 65 + b"0\r\n\r\n"
+
+    response = exchange(server, chunked_request(server, body) + pipelined_get(server))
+
+    assert response.startswith(b"HTTP/1.1 413 "), f"expected 413, got {response[:80]!r}"
+    assert b"connection: close" in response.lower()
+    assert answered_count(response) == 1, f"a pipelined request was answered: {response!r}"
+
+
+def test_chunked_on_http_1_0_is_a_bad_request(server: ServerProcess) -> None:
+    """Server refuses chunked framing on an HTTP/1.0 request."""
+    request = chunked_request(server, TWO_CHUNKS).replace(b"HTTP/1.1", b"HTTP/1.0", 1)
+
+    response = exchange(server, request)
+
+    assert response.startswith(b"HTTP/1.1 400 "), f"expected 400, got {response[:80]!r}"
+
+
+def test_repeated_transfer_encoding_is_a_bad_request(server: ServerProcess) -> None:
+    """Server refuses two Transfer-Encoding headers."""
+    response = exchange(server, chunked_request(server, TWO_CHUNKS, "Transfer-Encoding: chunked\r\n"))
+
+    assert response.startswith(b"HTTP/1.1 400 "), f"expected 400, got {response[:80]!r}"
+    assert b"connection: close" in response.lower()
+
+
+def test_overflowing_chunk_size_is_too_large(server: ServerProcess) -> None:
+    """Server answers 413 to a chunk size no integer holds."""
+    response = exchange(server, chunked_request(server, b"fffffffffffffffff\r\n"))
+
+    assert response.startswith(b"HTTP/1.1 413 "), f"expected 413, got {response[:80]!r}"
+    assert b"connection: close" in response.lower()
+
+
+def test_expect_continue_is_skipped_when_the_chunked_body_came_with_the_head(server: ServerProcess) -> None:
+    """Server sends no interim 100 when the chunked body has already arrived."""
+    response = exchange(server, chunked_request(server, TWO_CHUNKS, "Expect: 100-continue\r\nConnection: close\r\n"))
+
+    assert response.startswith(b"HTTP/1.1 201 "), f"expected only the handler's 201, got {response[:80]!r}"
+    assert b"100 Continue" not in response
+
+
+def test_unread_chunked_body_closes_before_a_pipelined_request(server: ServerProcess) -> None:
+    """Server answers a route that ignores a chunked body, then closes without running what follows."""
+    head = f"GET / HTTP/1.1\r\nHost: {HOST}:{server.port}\r\nTransfer-Encoding: chunked\r\n\r\n"
+
+    response = exchange(server, head.encode() + b"0\r\n\r\n" + pipelined_get(server))
+
+    assert response.startswith(b"HTTP/1.1 200 "), f"expected 200, got {response[:80]!r}"
+    assert b"connection: close" in response.lower()
+    assert answered_count(response) == 1, f"a pipelined request was answered: {response!r}"
+
+
+# prefix, repeated unit, and the status the server must give once it has seen enough
+DECODED_STREAMS: dict[str, tuple[bytes, bytes, int]] = {
+    "endless trailers": (b"0\r\n", b"X-Note: " + b"t" * 1000 + b"\r\n", 400),
+    "long size lines": (b"", b"1;" + b"e" * 60_000 + b"\r\nx\r\n", 400),
+    "endless small chunks": (b"", b"1\r\nx\r\n", 413),
+}
+
+
+@pytest.mark.parametrize("stream", DECODED_STREAMS)
+def test_decoded_body_memory_stays_bounded(server: ServerProcess, stream: str) -> None:
+    """Server refuses a chunked JSON body that never ends, in bounded memory."""
+    prefix, unit, expected = DECODED_STREAMS[stream]
+    block = unit * (STREAM_BLOCK_BYTES // len(unit))
+    response = b""
+    sent = 0
+
+    with socket.create_connection((HOST, server.port), timeout=READ_TIMEOUT_SECONDS) as connection:
+        try:
+            connection.sendall(chunked_request(server, prefix))
+            while sent < STREAMED_BYTES and not response:
+                connection.sendall(block)
+                sent += len(block)
+                if select.select([connection], [], [], 0)[0]:
+                    response = connection.recv(65536)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            pass
+
+    peak = peak_rss_bytes(server)
+
+    assert response.startswith(f"HTTP/1.1 {expected} ".encode()), f"expected {expected} for {stream}, got {response[:80]!r} after {sent >> 20} MiB"
+    assert peak < MAX_RSS_BYTES, f"server peaked at {peak >> 20} MiB after {sent >> 20} MiB of {stream}"
+    assert sent < STREAMED_BYTES, f"server read all {sent >> 20} MiB of {stream} without refusing it"
+    assert landing_status(server.port) == 200, f"server stopped answering after {stream}:\n{server.output}"
