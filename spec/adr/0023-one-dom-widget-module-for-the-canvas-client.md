@@ -1,6 +1,6 @@
 # 0023. One DOM widget module for the canvas client
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-11
 
 ## Context
