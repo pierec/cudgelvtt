@@ -7,7 +7,9 @@ import "core:os"
 import "core:path/filepath"
 import "core:slice"
 import "core:strings"
+import "core:sync"
 import "core:testing"
+import "core:thread"
 import "core:time"
 
 import "../core"
@@ -615,6 +617,52 @@ an_image_is_stored_once_and_read_back :: proc(t: ^testing.T) {
 	testing.expect_value(t, size, 4)
 	testing.expect(t, ok)
 	testing.expect_value(t, count, 4)
+}
+
+Racing_Upload :: struct {
+	store:   ^Store,
+	start:   ^sync.Barrier,
+	file:    string,
+	content: []byte,
+	outcome: core.Image_Write,
+}
+
+@(test)
+racing_uploads_stay_within_the_chamber_limit :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "image-quota-race")
+	defer os.remove_all(root)
+
+	files := [8]string{"a.png", "b.png", "c.png", "d.png", "e.png", "f.png", "g.png", "h.png"}
+	uploads: [len(files)]Racing_Upload
+	workers: [len(files)]^thread.Thread
+
+	content := make([]byte, 1 << 20, context.temp_allocator)
+
+	start: sync.Barrier
+	sync.barrier_init(&start, len(files))
+
+	for file, index in files {
+		uploads[index] = Racing_Upload{&store, &start, file, content, .failed}
+		workers[index] = thread.create_and_start_with_poly_data(&uploads[index], proc(upload: ^Racing_Upload) {
+			open_image(upload.store, "ABCDEFGH", "warm-up.png")
+			sync.barrier_wait(upload.start)
+			upload.outcome = write_image(upload.store, "ABCDEFGH", upload.file, upload.content, 2 * len(upload.content) + 1)
+		})
+	}
+
+	stored := 0
+	for worker, index in workers {
+		thread.join(worker)
+		thread.destroy(worker)
+
+		if uploads[index].outcome == .stored {
+			stored += 1
+		} else {
+			testing.expect_value(t, uploads[index].outcome, core.Image_Write.quota_exceeded)
+		}
+	}
+
+	testing.expect_value(t, stored, 2)
 }
 
 @(test)

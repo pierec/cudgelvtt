@@ -1,13 +1,16 @@
 package store
 
+import "core:hash"
 import "core:os"
 import "core:path/filepath"
 import "core:strings"
+import "core:sync"
 
 import "../core"
 
 IMAGES_DIRECTORY :: "images"
 IMAGE_STAGING_PREFIX :: ".staging-"
+IMAGE_WRITE_LOCKS :: 64
 
 @(private)
 write_image :: proc(user_data: rawptr, chamber_id: string, file: string, content: []byte, chamber_limit: int) -> core.Image_Write {
@@ -26,6 +29,10 @@ write_image :: proc(user_data: rawptr, chamber_id: string, file: string, content
 	if path_err != nil {
 		return .failed
 	}
+
+	writes := image_write_lock(store, chamber_id)
+	sync.lock(writes)
+	defer sync.unlock(writes)
 
 	if os.exists(path) {
 		return .stored
@@ -103,6 +110,14 @@ images_directory :: proc(store: ^Store, chamber_id: string) -> (directory: strin
 	path, err := filepath.join({store.chambers_path, chamber_id, IMAGES_DIRECTORY}, context.temp_allocator)
 
 	return path, err == nil
+}
+
+// Uploads to one chamber take turns, so two of them cannot both pass the limit check and together
+// exceed it, nor share a staging file. The locks are shared out by chamber id, so chambers only
+// rarely wait on each other.
+@(private = "file")
+image_write_lock :: proc(store: ^Store, chamber_id: string) -> ^sync.Mutex {
+	return &store.image_writes[hash.fnv32a(transmute([]byte)chamber_id) % IMAGE_WRITE_LOCKS]
 }
 
 @(private = "file")

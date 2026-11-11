@@ -5,6 +5,7 @@ package store
 
 import "base:runtime"
 import "core:c"
+import "core:sync"
 import "core:os"
 import "core:path/filepath"
 import "core:strings"
@@ -26,6 +27,7 @@ Store :: struct {
 	chambers_path:        string,
 	writer:               Writer,
 	read_busy_timeout_ms: c.int,
+	image_writes:         [IMAGE_WRITE_LOCKS]sync.Mutex,
 }
 
 store_init :: proc(store: ^Store, data_dir: string, allocator := context.allocator) {
