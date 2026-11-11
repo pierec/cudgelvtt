@@ -292,10 +292,13 @@ def pipelined_get(server: ServerProcess) -> bytes:
     return f"GET /smuggled HTTP/1.1\r\nHost: {HOST}:{server.port}\r\n\r\n".encode()
 
 
-@pytest.mark.parametrize("header", ["Content-Length : 34", "Content-Length\t: 34", "Transfer-Encoding : chunked", " Transfer-Encoding: chunked"])
+@pytest.mark.parametrize(
+    "header",
+    ["Content-Length : {length}", "Content-Length\t: {length}", "Transfer-Encoding : chunked", " Transfer-Encoding: chunked"],
+)
 def test_whitespace_in_a_header_name_is_a_bad_request(server: ServerProcess, header: str) -> None:
     """Server refuses a framing header whose name is not a token, so nothing pipelined behind it runs."""
-    head = f"POST /chambers HTTP/1.1\r\nHost: {HOST}:{server.port}\r\n{header}\r\n\r\n"
+    head = f"POST /chambers HTTP/1.1\r\nHost: {HOST}:{server.port}\r\n{header.format(length=len(pipelined_get(server)))}\r\n\r\n"
 
     response = exchange(server, head.encode() + pipelined_get(server))
 
@@ -399,7 +402,8 @@ def test_decoded_body_memory_stays_bounded(server: ServerProcess, stream: str) -
                 if select.select([connection], [], [], 0)[0]:
                     response = connection.recv(65536)
         except (BrokenPipeError, ConnectionResetError, TimeoutError):
-            pass
+            if not response:
+                response = last_chance_response(connection)
 
     peak = peak_rss_bytes(server)
 
@@ -407,3 +411,36 @@ def test_decoded_body_memory_stays_bounded(server: ServerProcess, stream: str) -
     assert peak < MAX_RSS_BYTES, f"server peaked at {peak >> 20} MiB after {sent >> 20} MiB of {stream}"
     assert sent < STREAMED_BYTES, f"server read all {sent >> 20} MiB of {stream} without refusing it"
     assert landing_status(server.port) == 200, f"server stopped answering after {stream}:\n{server.output}"
+
+
+def last_chance_response(connection: socket.socket) -> bytes:
+    try:
+        return connection.recv(65536)
+    except OSError:
+        return b""
+
+
+@pytest.mark.parametrize("separator", ["\n", "\r"])
+@pytest.mark.parametrize("framing", ["Content-Length: {length}", "Transfer-Encoding: chunked"])
+def test_bare_line_break_in_a_header_value_is_a_bad_request(server: ServerProcess, separator: str, framing: str) -> None:
+    """Server refuses a header value that hides a framing header behind a bare CR or LF."""
+    follow_up = pipelined_get(server)
+    hidden = framing.format(length=len(follow_up))
+    head = f"POST /chambers HTTP/1.1\r\nHost: {HOST}:{server.port}\r\nContent-Type: application/json\r\nX-A: b{separator}{hidden}\r\n\r\n"
+
+    response = exchange(server, head.encode() + follow_up)
+
+    assert response.startswith(b"HTTP/1.1 400 "), f"expected 400, got {response[:80]!r}"
+    assert b"connection: close" in response.lower()
+    assert answered_count(response) == 1, f"a pipelined request was answered: {response!r}"
+
+
+def test_look_alike_transfer_coding_is_not_implemented(server: ServerProcess) -> None:
+    """Server does not take a Kelvin sign for the k of chunked."""
+    head = f"POST /chambers HTTP/1.1\r\nHost: {HOST}:{server.port}\r\nTransfer-Encoding: chun\u212aed\r\n\r\n"
+
+    response = exchange(server, head.encode() + TWO_CHUNKS + pipelined_get(server))
+
+    assert response.startswith(b"HTTP/1.1 501 "), f"expected 501, got {response[:80]!r}"
+    assert b"connection: close" in response.lower()
+    assert answered_count(response) == 1, f"a pipelined request was answered: {response!r}"
