@@ -219,9 +219,9 @@ load_stored_state :: proc(chambers: ^Chambers, chamber: ^Chamber) -> (ok: bool) 
 	return true
 }
 
-// The caller holds the chamber. The snapshot's objects and peers borrow chamber memory and must
-// be rendered before the chamber is released; no event can reach the sink until then ([SYNC-2]).
-// The subscriber pins the chamber until it unsubscribes.
+// The caller holds the chamber. The snapshot is a copy in `allocator`, so the caller can release
+// the chamber and render it at leisure; every event after the snapshot's seq reaches the sink
+// ([SYNC-2]). The subscriber pins the chamber until it unsubscribes.
 subscribe :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, sink: Event_Sink, allocator := context.allocator) -> (snapshot: Snapshot, subscriber: ^Subscriber, rejection: Subscribe_Rejection) {
 	if len(chamber.subscribers) >= chambers.quotas.subscribers_per_chamber {
 		return {}, nil, .subscriber_limit
@@ -237,8 +237,8 @@ subscribe :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, sink: 
 	first_connection := connect_client(chamber, client, chambers.allocator)
 
 	snapshot = Snapshot {
-		client_id = client.client_id,
-		meta      = chamber.meta,
+		client_id = strings.clone(client.client_id, allocator),
+		meta      = Chamber_Meta{strings.clone(chamber.meta.name, allocator), chamber.meta.grid_period},
 		seq       = chamber.seq,
 		objects   = snapshot_objects(chamber, allocator),
 		peers     = snapshot_peers(chamber, allocator),
@@ -330,7 +330,7 @@ snapshot_peers :: proc(chamber: ^Chamber, allocator: runtime.Allocator) -> []Pee
 	peers := make([]Peer, len(chamber.connected), allocator)
 
 	for connected, index in chamber.connected {
-		peers[index] = connected.peer
+		peers[index] = Peer{strings.clone(connected.client_id, allocator), strings.clone(connected.name, allocator)}
 	}
 
 	return peers
@@ -341,7 +341,7 @@ snapshot_objects :: proc(chamber: ^Chamber, allocator: runtime.Allocator) -> []O
 	objects := make([dynamic]Object, 0, len(chamber.objects), allocator)
 
 	for _, object in chamber.objects {
-		append(&objects, object)
+		append(&objects, clone_object(object, allocator))
 	}
 
 	return objects[:]

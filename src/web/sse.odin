@@ -3,6 +3,7 @@ package web
 import "base:runtime"
 import "core:encoding/json"
 import "core:mem"
+import "core:mem/virtual"
 import "core:net"
 import "core:strings"
 import "core:sync"
@@ -13,6 +14,7 @@ import "core:time"
 import "../core"
 import "../httpd"
 import _ "../json_number"
+import _ "../json_text"
 
 SSE_MAX_QUEUED_BYTES :: 1 << 20
 SSE_KEEPALIVE_FRAME :: ":ka\n\n"
@@ -59,35 +61,60 @@ handle_events :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: co
 	stream := sse_stream_create(request.connection.socket)
 	defer sse_stream_destroy(stream)
 
-	chamber, loaded := core.hold_chamber(state.chambers, stored.id)
-	if !loaded {
+	snapshot_memory: virtual.Arena
+	if virtual.arena_init_growing(&snapshot_memory) != nil {
 		respond_failure(response)
 		return
 	}
 
-	snapshot, subscriber, rejection := core.subscribe(state.chambers, chamber, client, core.Event_Sink{stream, deliver_chamber_event}, context.temp_allocator)
+	chamber, loaded := core.hold_chamber(state.chambers, stored.id)
+	if !loaded {
+		virtual.arena_destroy(&snapshot_memory)
+		respond_failure(response)
+		return
+	}
+
+	snapshot, subscriber, rejection := core.subscribe(state.chambers, chamber, client, core.Event_Sink{stream, deliver_chamber_event}, virtual.arena_allocator(&snapshot_memory))
+	core.release_chamber(state.chambers, chamber)
+
 	if rejection != .none {
-		core.release_chamber(state.chambers, chamber)
+		virtual.arena_destroy(&snapshot_memory)
 		clear(&response.headers)
 		respond_error(response, "subscriber_limit", .Too_Many_Requests)
 		response.close = true
 		return
 	}
-
-	body := Snapshot_Body{snapshot.client_id, snapshot.meta, snapshot.seq, snapshot.objects, snapshot.peers}
-	append(&stream.queued, ..sse_render_frame(&stream.scratch, "snapshot", nil, body))
-
-	core.release_chamber(state.chambers, chamber)
 	defer core.unsubscribe(state.chambers, subscriber)
 
 	httpd.set_header(response, "cache-control", "no-cache")
-	if !httpd.begin_stream(request, response) {
-		return
+	end, ended := sse_stream_open(state, stream, snapshot, &snapshot_memory, request, response)
+	if !ended {
+		end = sse_stream_pump(state, stream)
 	}
 
-	if sse_stream_pump(state, stream) != .disconnected {
+	if end != .disconnected {
 		discard_unsent_on_close(stream.socket)
 	}
+}
+
+// The head goes out before the snapshot is rendered, and the chamber is not held meanwhile: a
+// large snapshot delays neither its own response head nor the chamber's other members. Events
+// applied in the meantime wait in the stream's queue, behind the snapshot.
+@(private = "file")
+sse_stream_open :: proc(state: ^Web_State, stream: ^Sse_Stream, snapshot: core.Snapshot, snapshot_memory: ^virtual.Arena, request: ^httpd.Request, response: ^httpd.Response) -> (end: Stream_End, ended: bool) {
+	if !httpd.begin_stream(request, response) {
+		virtual.arena_destroy(snapshot_memory)
+		return .disconnected, true
+	}
+
+	frame := strings.builder_make(runtime.heap_allocator())
+	defer strings.builder_destroy(&frame)
+
+	body := Snapshot_Body{snapshot.client_id, snapshot.meta, snapshot.seq, snapshot.objects, snapshot.peers}
+	sse_render_frame(&frame, "snapshot", nil, body)
+	virtual.arena_destroy(snapshot_memory)
+
+	return sse_stream_send(state, stream, frame.buf[:])
 }
 
 @(private = "file")
@@ -180,7 +207,6 @@ sse_stream_pump :: proc(state: ^Web_State, stream: ^Sse_Stream) -> Stream_End {
 	in_flight := make([dynamic]byte, runtime.heap_allocator())
 	defer delete(in_flight)
 
-	write_timeout := seconds_duration(state.config.sse_write_timeout_seconds)
 	keepalive := seconds_duration(state.config.keepalive_seconds)
 
 	for {
@@ -203,25 +229,32 @@ sse_stream_pump :: proc(state: ^Web_State, stream: ^Sse_Stream) -> Stream_End {
 			continue
 		}
 
-		sent := httpd.send_within(stream.socket, in_flight[:], write_timeout)
-		if sent == .sent {
-			continue
+		if end, ended := sse_stream_send(state, stream, in_flight[:]); ended {
+			return end
 		}
-
-		sync.lock(&stream.mutex)
-		doomed = stream.doomed
-		sync.unlock(&stream.mutex)
-
-		switch {
-		case doomed:
-			return .overflowed
-
-		case sent == .stalled:
-			return .stalled
-		}
-
-		return .disconnected
 	}
+}
+
+@(private = "file")
+sse_stream_send :: proc(state: ^Web_State, stream: ^Sse_Stream, bytes: []byte) -> (end: Stream_End, ended: bool) {
+	sent := httpd.send_within(stream.socket, bytes, seconds_duration(state.config.sse_write_timeout_seconds))
+	if sent == .sent {
+		return {}, false
+	}
+
+	sync.lock(&stream.mutex)
+	doomed := stream.doomed
+	sync.unlock(&stream.mutex)
+
+	switch {
+	case doomed:
+		return .overflowed, true
+
+	case sent == .stalled:
+		return .stalled, true
+	}
+
+	return .disconnected, true
 }
 
 // Waits for a frame, a quiet keepalive interval, or the peer hanging up, whichever is first.
