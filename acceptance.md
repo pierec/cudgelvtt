@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 141/219. Scenarios passing: 201/308.
+IDs green: 144/219. Scenarios passing: 205/308.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -47,8 +47,8 @@ IDs green: 141/219. Scenarios passing: 201/308.
 | OBJ-8 | GREEN | 1 | http |
 | OBJ-9 | GREEN | 1 | http |
 | OBJ-9b | GREEN | 1 | http |
-| OBJ-9c | RED | 1 | ui |
-| OBJ-9d | RED | 2 | ui |
+| OBJ-9c | GREEN | 1 | ui |
+| OBJ-9d | GREEN | 2 | ui |
 | OBJ-10 | GREEN | 1 | http |
 | OBJ-10b | RED | 2 | http, ui |
 | OBJ-11 | GREEN | 1 | http |
@@ -67,7 +67,7 @@ IDs green: 141/219. Scenarios passing: 201/308.
 | ROOM-6 | GREEN | 1 | http |
 | ROOM-6b | GREEN | 2 | http, ui |
 | ROOM-7 | GREEN | 1 | http |
-| ROOM-8 | RED | 1 | ui |
+| ROOM-8 | GREEN | 1 | ui |
 | ROOM-10 | RED | 5 | http, ui |
 | ROOM-10b | RED | 3 | http, ui |
 | ROOM-10c | RED | 4 | http, ui |
@@ -336,9 +336,9 @@ IDs green: 141/219. Scenarios passing: 201/308.
 | obj.feature | A plain shape carries its props | PASS |
 | obj.feature | A note carries its props | PASS |
 | obj.feature | A note can be resized | PASS |
-| obj.feature | Long note text wraps inside the box | FAIL |
-| obj.feature | Overflowing note text is clipped | FAIL |
-| obj.feature | Fitting note text is not clipped | FAIL |
+| obj.feature | Long note text wraps inside the box | PASS |
+| obj.feature | Overflowing note text is clipped | PASS |
+| obj.feature | Fitting note text is not clipped | PASS |
 | obj.feature | An image references its uploaded file | PASS |
 | obj.feature | A dropped image fits the default size | FAIL |
 | obj.feature | An image can be stretched freely | PASS |
@@ -419,7 +419,7 @@ IDs green: 141/219. Scenarios passing: 201/308.
 | room.feature | An area tie goes to the topmost room | FAIL |
 | room.feature | Dragging a child out unparents it | FAIL |
 | room.feature | A room dropped in a larger room stays world-parented | FAIL |
-| room.feature | Children draw directly above their room | FAIL |
+| room.feature | Children draw directly above their room | PASS |
 | room.feature | A note cannot be the parent of an object | PASS |
 | room.feature | A room cannot have a parent | PASS |
 | room.feature | A reparent patch needs both coordinates | PASS |

@@ -1,5 +1,5 @@
 import { applyOpEvent, applySnapshot, createModel, newNote } from "./model.js";
-import { buildRenderList, createView, draw, screenToWorld, worldToScreen } from "./renderer.js";
+import { buildRenderList, createView, draw, noteMeasurer, screenToWorld, worldToScreen } from "./renderer.js";
 import { createOpQueue, newId, readEventStream } from "./sync.js";
 
 const TOOLS = ["select", "pan", "room", "shape", "corridor", "note", "door", "image"];
@@ -9,6 +9,7 @@ const canvas = document.querySelector("canvas");
 const context = canvas.getContext("2d");
 const toolButtons = [...document.querySelectorAll("button[data-tool]")];
 
+const measureNote = noteMeasurer(context);
 const model = createModel();
 const view = createView();
 const ops = createOpQueue(`${CHAMBER_PATH}/ops`);
@@ -38,7 +39,7 @@ function scheduleDraw() {
 }
 
 function modelChanged() {
-  local.renderList = buildRenderList(model.objects);
+  local.renderList = buildRenderList(model.objects, measureNote);
   scheduleDraw();
 }
 

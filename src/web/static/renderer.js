@@ -4,6 +4,20 @@ const FULL_ZOOM = 1;
 const BOARD_COLOR = "#f4f1ea";
 const OUTLINE_COLOR = "#3a3a3a";
 const FALLBACK_FILL = "#ffffff";
+const TEXT_COLOR = "#1a1a1a";
+const CLIP_MARK_COLOR = "#c0392b";
+const NOTE_FONT = "sans-serif";
+const NOTE_PADDING = 4;
+const DEFAULT_NOTE_SIZE = 14;
+const LINE_HEIGHT_RATIO = 1.25;
+const CLIP_MARK_SIZE = 6;
+
+export function noteMeasurer(context) {
+  return (text, size) => {
+    context.font = `${size}px ${NOTE_FONT}`;
+    return context.measureText(text).width;
+  };
+}
 
 export function createView() {
   return { x: 0, y: 0, zoom: FULL_ZOOM };
@@ -17,11 +31,11 @@ export function screenToWorld(view, x, y) {
   return { x: (x - view.x) / view.zoom, y: (y - view.y) / view.zoom };
 }
 
-export function buildRenderList(objects) {
-  return [...objects.values()].sort(inDrawOrder).map((object) => renderEntry(object, objects));
+export function buildRenderList(objects, measure) {
+  return inDrawOrder(objects).map((object) => renderEntry(object, objects, measure));
 }
 
-function inDrawOrder(a, b) {
+function byZThenId(a, b) {
   if (a.z !== b.z) {
     return a.z - b.z;
   }
@@ -29,7 +43,19 @@ function inDrawOrder(a, b) {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-function renderEntry(object, objects) {
+function inDrawOrder(objects) {
+  const all = [...objects.values()];
+  const roots = all.filter((object) => !objects.has(object.parent)).sort(byZThenId);
+  const ordered = [];
+
+  for (const root of roots) {
+    ordered.push(root, ...all.filter((object) => object.parent === root.id).sort(byZThenId));
+  }
+
+  return ordered;
+}
+
+function renderEntry(object, objects, measure) {
   const anchor = worldAnchor(object, objects);
   const center = { x: anchor.x + object.w / 2, y: anchor.y + object.h / 2 };
 
@@ -40,7 +66,56 @@ function renderEntry(object, objects) {
     { x: anchor.x, y: anchor.y + object.h },
   ];
 
-  return { id: object.id, kind: object.kind, center, corners: unrotated.map((corner) => rotatedAround(center, corner, object.rot)) };
+  const entry = { id: object.id, kind: object.kind, center, corners: unrotated.map((corner) => rotatedAround(center, corner, object.rot)) };
+
+  return object.kind === "note" ? { ...entry, rot: object.rot || 0, ...layoutNote(object, measure) } : entry;
+}
+
+function layoutNote(object, measure) {
+  const size = object.props?.size || DEFAULT_NOTE_SIZE;
+  const lineHeight = size * LINE_HEIGHT_RATIO;
+  const textWidth = Math.max(0, object.w - 2 * NOTE_PADDING);
+  const lines = wrapText(String(object.props?.text ?? ""), textWidth, (text) => measure(text, size));
+  const textHeight = Math.max(0, object.h - 2 * NOTE_PADDING);
+  const clipped = lines.length * lineHeight > textHeight || lines.some((line) => line.width > textWidth);
+
+  return { size, lineHeight, textWidth, textHeight, lines, clipped };
+}
+
+function wrapText(text, maxWidth, measure) {
+  const lines = [];
+
+  if (!text.trim()) {
+    return lines;
+  }
+
+  for (const paragraph of text.split("\n")) {
+    let current = "";
+
+    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+      const candidate = current ? `${current} ${word}` : word;
+
+      if (current && measure(candidate) > maxWidth) {
+        lines.push(current);
+        current = "";
+      }
+
+      current = current ? `${current} ${word}` : word;
+
+      while (measure(current) > maxWidth && current.length > 1) {
+        let cut = current.length - 1;
+        while (cut > 1 && measure(current.slice(0, cut)) > maxWidth) {
+          cut -= 1;
+        }
+        lines.push(current.slice(0, cut));
+        current = current.slice(cut);
+      }
+    }
+
+    lines.push(current);
+  }
+
+  return lines.map((line) => ({ text: line, width: measure(line) }));
 }
 
 function worldAnchor(object, objects) {
@@ -93,4 +168,42 @@ function drawOutline(context, entry, object) {
   context.fillStyle = object?.props?.color || FALLBACK_FILL;
   context.fill();
   context.stroke();
+
+  if (entry.kind === "note") {
+    drawNoteText(context, entry, object);
+  }
+}
+
+function drawNoteText(context, entry, object) {
+  context.save();
+  context.translate(entry.center.x, entry.center.y);
+  context.rotate((entry.rot * Math.PI) / 180);
+
+  const halfW = object.w / 2;
+  const halfH = object.h / 2;
+
+  context.save();
+  context.beginPath();
+  context.rect(-halfW + NOTE_PADDING, -halfH + NOTE_PADDING, entry.textWidth, entry.textHeight);
+  context.clip();
+
+  context.fillStyle = TEXT_COLOR;
+  context.font = `${entry.size}px ${NOTE_FONT}`;
+  context.textBaseline = "top";
+  entry.lines.forEach((line, index) => {
+    context.fillText(line.text, -halfW + NOTE_PADDING, -halfH + NOTE_PADDING + index * entry.lineHeight);
+  });
+  context.restore();
+
+  if (entry.clipped) {
+    context.fillStyle = CLIP_MARK_COLOR;
+    context.beginPath();
+    context.moveTo(halfW, halfH);
+    context.lineTo(halfW - CLIP_MARK_SIZE, halfH);
+    context.lineTo(halfW, halfH - CLIP_MARK_SIZE);
+    context.closePath();
+    context.fill();
+  }
+
+  context.restore();
 }
