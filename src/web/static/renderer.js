@@ -1,6 +1,11 @@
 // The view, the render list derived from the model, and drawing.
 
 const FULL_ZOOM = 1;
+const MIN_ZOOM = 0.1;
+const MAX_ZOOM = 8;
+const ZOOM_PER_WHEEL_UNIT = 0.001;
+const SELECTION_COLOR = "#1f6feb";
+const SELECTION_LINE_WIDTH = 3;
 const BOARD_COLOR = "#f4f1ea";
 const OUTLINE_COLOR = "#3a3a3a";
 const FALLBACK_FILL = "#ffffff";
@@ -29,6 +34,49 @@ export function worldToScreen(view, x, y) {
 
 export function screenToWorld(view, x, y) {
   return { x: (x - view.x) / view.zoom, y: (y - view.y) / view.zoom };
+}
+
+export function zoomAt(view, screenX, screenY, wheelDelta) {
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.zoom * Math.exp(-wheelDelta * ZOOM_PER_WHEEL_UNIT)));
+  const world = screenToWorld(view, screenX, screenY);
+
+  view.zoom = zoom;
+  view.x = screenX - world.x * zoom;
+  view.y = screenY - world.y * zoom;
+}
+
+export function resetZoom(view) {
+  view.zoom = FULL_ZOOM;
+}
+
+export function panBy(view, dx, dy) {
+  view.x += dx;
+  view.y += dy;
+}
+
+export function entryAt(renderList, point) {
+  for (let index = renderList.length - 1; index >= 0; index -= 1) {
+    if (insidePolygon(point, renderList[index].corners)) {
+      return renderList[index];
+    }
+  }
+
+  return undefined;
+}
+
+function insidePolygon(point, polygon) {
+  let inside = false;
+
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
+    const a = polygon[i];
+    const b = polygon[j];
+
+    if (a.y > point.y !== b.y > point.y && point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x) {
+      inside = !inside;
+    }
+  }
+
+  return inside;
 }
 
 export function buildRenderList(objects, measure) {
@@ -138,7 +186,7 @@ function rotatedAround(center, point, degrees) {
   return { x: center.x + dx * cos - dy * sin, y: center.y + dx * sin + dy * cos };
 }
 
-export function draw(context, pixelRatio, view, renderList, objects) {
+export function draw(context, pixelRatio, view, renderList, objects, selection) {
   const canvas = context.canvas;
 
   context.setTransform(1, 0, 0, 1, 0, 0);
@@ -153,6 +201,25 @@ export function draw(context, pixelRatio, view, renderList, objects) {
   for (const entry of renderList) {
     drawOutline(context, entry, objects.get(entry.id));
   }
+
+  for (const entry of renderList.filter((candidate) => selection.includes(candidate.id))) {
+    drawSelectionMark(context, entry, view.zoom);
+  }
+}
+
+function drawSelectionMark(context, entry, zoom) {
+  const [first, ...rest] = entry.corners;
+
+  context.beginPath();
+  context.moveTo(first.x, first.y);
+  for (const corner of rest) {
+    context.lineTo(corner.x, corner.y);
+  }
+  context.closePath();
+
+  context.lineWidth = SELECTION_LINE_WIDTH / zoom;
+  context.strokeStyle = SELECTION_COLOR;
+  context.stroke();
 }
 
 function drawOutline(context, entry, object) {

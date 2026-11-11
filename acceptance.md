@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 144/219. Scenarios passing: 205/308.
+IDs green: 149/219. Scenarios passing: 212/308.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -136,7 +136,7 @@ IDs green: 144/219. Scenarios passing: 205/308.
 | SYNC-7 | GREEN | 2 | ui |
 | SYNC-7b | RED | 2 | ui |
 | SYNC-8 | RED | 1 | ui |
-| SYNC-8b | RED | 1 | ui |
+| SYNC-8b | GREEN | 1 | ui |
 | SYNC-9 | GREEN | 2 | http |
 | SYNC-9b | GREEN | 1 | http |
 | SYNC-10 | RED | 1 | ui |
@@ -200,8 +200,8 @@ IDs green: 144/219. Scenarios passing: 205/308.
 | API-8 | GREEN | 2 | http |
 | API-7 | GREEN | 2 | http |
 | UI-1 | GREEN | 1 | ui |
-| UI-1b | RED | 2 | ui |
-| UI-1c | RED | 1 | ui |
+| UI-1b | GREEN | 2 | ui |
+| UI-1c | GREEN | 1 | ui |
 | UI-2 | RED | 1 | ui |
 | UI-2b | RED | 3 | ui |
 | UI-3 | RED | 1 | ui |
@@ -213,9 +213,9 @@ IDs green: 144/219. Scenarios passing: 205/308.
 | UI-5 | RED | 1 | ui |
 | UI-6 | RED | 1 | ui |
 | UI-6b | RED | 1 | ui |
-| UI-7 | RED | 2 | ui |
+| UI-7 | GREEN | 2 | ui |
 | UI-7b | RED | 2 | ui |
-| UI-8 | RED | 2 | ui |
+| UI-8 | GREEN | 2 | ui |
 | UI-8b | RED | 5 | ui |
 | UI-9 | RED | 2 | ui |
 | UI-10 | RED | 2 | ui |
@@ -463,15 +463,15 @@ IDs green: 144/219. Scenarios passing: 205/308.
 | sync.feature | A gesture shows a local preview | FAIL |
 | sync.feature | A rejected gesture discards its preview | FAIL |
 | sync.feature | A drag emits one op on release | FAIL |
-| sync.feature | A release in place emits no op | FAIL |
+| sync.feature | A release in place emits no op | PASS |
 | sync.feature | A stalled subscriber is disconnected | PASS |
 | sync.feature | A stalled subscriber does not delay the others | PASS |
 | sync.feature | A dropped subscriber catches up on reconnect | PASS |
 | sync.feature | A client sends ops one at a time | FAIL |
 | ui.feature | Each tool can be selected | PASS |
-| ui.feature | The wheel zooms the view | FAIL |
-| ui.feature | The reset control restores the zoom | FAIL |
-| ui.feature | The view pans | FAIL |
+| ui.feature | The wheel zooms the view | PASS |
+| ui.feature | The reset control restores the zoom | PASS |
+| ui.feature | The view pans | PASS |
 | ui.feature | Dragging out a box creates one object | FAIL |
 | ui.feature | The popover edits a room size | FAIL |
 | ui.feature | The popover changes a room shape | FAIL |
@@ -484,12 +484,12 @@ IDs green: 144/219. Scenarios passing: 205/308.
 | ui.feature | Ending an unchanged edit sends nothing | FAIL |
 | ui.feature | A drag handle resizes a note | FAIL |
 | ui.feature | Dropping an image uploads it then adds it | FAIL |
-| ui.feature | A click selects an object | FAIL |
-| ui.feature | Shift-click extends the selection | FAIL |
+| ui.feature | A click selects an object | PASS |
+| ui.feature | Shift-click extends the selection | PASS |
 | ui.feature | The Del key deletes with one op per object | FAIL |
 | ui.feature | The popover deletes the selection | FAIL |
 | ui.feature | Snapping starts on | PASS |
-| ui.feature | Toggling snapping stays local to one client | FAIL |
+| ui.feature | Toggling snapping stays local to one client | PASS |
 | ui.feature | A created room snaps to the grid | FAIL |
 | ui.feature | A moved room snaps to the grid | FAIL |
 | ui.feature | A room resize snaps to the grid | FAIL |

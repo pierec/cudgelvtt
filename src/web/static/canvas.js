@@ -1,5 +1,5 @@
 import { applyOpEvent, applySnapshot, createModel, newNote } from "./model.js";
-import { buildRenderList, createView, draw, noteMeasurer, screenToWorld, worldToScreen } from "./renderer.js";
+import { buildRenderList, createView, draw, entryAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, readEventStream } from "./sync.js";
 
 const TOOLS = ["select", "pan", "room", "shape", "corridor", "note", "door", "image"];
@@ -7,6 +7,8 @@ const CHAMBER_PATH = location.pathname.match(/^\/c\/[^/]+/)[0];
 
 const canvas = document.querySelector("canvas");
 const context = canvas.getContext("2d");
+const resetZoomButton = document.getElementById("reset-zoom");
+const snapBox = document.getElementById("snap");
 const toolButtons = [...document.querySelectorAll("button[data-tool]")];
 
 const measureNote = noteMeasurer(context);
@@ -34,12 +36,13 @@ function scheduleDraw() {
   drawScheduled = true;
   requestAnimationFrame(() => {
     drawScheduled = false;
-    draw(context, devicePixelRatio, view, local.renderList, model.objects);
+    draw(context, devicePixelRatio, view, local.renderList, model.objects, local.selection);
   });
 }
 
 function modelChanged() {
   local.renderList = buildRenderList(model.objects, measureNote);
+  local.selection = local.selection.filter((id) => model.objects.has(id));
   scheduleDraw();
 }
 
@@ -61,6 +64,69 @@ function pointerWorldPosition(event) {
   const box = canvas.getBoundingClientRect();
 
   return screenToWorld(view, event.clientX - box.left, event.clientY - box.top);
+}
+
+function pointerCanvasPosition(event) {
+  const box = canvas.getBoundingClientRect();
+
+  return { x: event.clientX - box.left, y: event.clientY - box.top };
+}
+
+function selectAt(point, extend) {
+  const hit = entryAt(local.renderList, point);
+
+  if (!hit) {
+    local.selection = extend ? local.selection : [];
+  } else if (!extend) {
+    local.selection = [hit.id];
+  } else if (!local.selection.includes(hit.id)) {
+    local.selection = [...local.selection, hit.id];
+  }
+
+  scheduleDraw();
+}
+
+const toolClicks = {
+  select: (event) => selectAt(pointerWorldPosition(event), event.shiftKey),
+  note: (event) => placeNote(pointerWorldPosition(event)),
+};
+
+const gesture = { panning: null, spaceHeld: false, moved: false };
+
+function startsPan(event) {
+  return event.button === 1 || (event.button === 0 && (gesture.spaceHeld || local.tool === "pan"));
+}
+
+function onPointerDown(event) {
+  gesture.moved = false;
+
+  if (startsPan(event)) {
+    event.preventDefault();
+    canvas.setPointerCapture(event.pointerId);
+    gesture.panning = { x: event.clientX, y: event.clientY };
+  }
+}
+
+function onPointerMove(event) {
+  if (!gesture.panning) {
+    return;
+  }
+
+  panBy(view, event.clientX - gesture.panning.x, event.clientY - gesture.panning.y);
+  gesture.panning = { x: event.clientX, y: event.clientY };
+  gesture.moved = true;
+  scheduleDraw();
+}
+
+function onPointerUp() {
+  gesture.panning = null;
+}
+
+function onKeyChange(event, held) {
+  if (event.code === "Space" && !["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName)) {
+    gesture.spaceHeld = held;
+    event.preventDefault();
+  }
 }
 
 function placeNote(at) {
@@ -108,10 +174,37 @@ for (const button of toolButtons) {
   }
 }
 
+canvas.addEventListener("pointerdown", onPointerDown);
+canvas.addEventListener("pointermove", onPointerMove);
+canvas.addEventListener("pointerup", onPointerUp);
+canvas.addEventListener("pointercancel", onPointerUp);
+window.addEventListener("keydown", (event) => onKeyChange(event, true));
+window.addEventListener("keyup", (event) => onKeyChange(event, false));
+
 canvas.addEventListener("click", (event) => {
-  if (local.tool === "note") {
-    placeNote(pointerWorldPosition(event));
+  if (event.button === 0 && !gesture.moved && !gesture.spaceHeld) {
+    toolClicks[local.tool]?.(event);
   }
+});
+
+canvas.addEventListener(
+  "wheel",
+  (event) => {
+    event.preventDefault();
+    const at = pointerCanvasPosition(event);
+    zoomAt(view, at.x, at.y, event.deltaY);
+    scheduleDraw();
+  },
+  { passive: false },
+);
+
+resetZoomButton.addEventListener("click", () => {
+  resetZoom(view);
+  scheduleDraw();
+});
+
+snapBox.addEventListener("change", () => {
+  local.snapping = snapBox.checked;
 });
 
 new ResizeObserver(fitCanvasToLayout).observe(canvas);
