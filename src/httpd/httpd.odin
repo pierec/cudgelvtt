@@ -197,7 +197,7 @@ must_close :: proc(request: Request) -> bool {
 	has_body := request.content_length > 0 || request.is_chunked
 	body_left_unread := has_body && !request.body_was_read
 
-	return body_left_unread || !request.is_http_1_1 || strings.equal_fold(request.headers["connection"], "close")
+	return body_left_unread || !request.is_http_1_1 || equal_ascii_fold(request.headers["connection"], "close")
 }
 
 @(private = "file")
@@ -256,6 +256,10 @@ parse_head :: proc(head: string) -> (request: Request, read: Head_Read) {
 		name := strings.to_lower(line[:separator], context.temp_allocator)
 		value := strings.trim(line[separator + 1:], " \t")
 
+		if has_control_byte(value) {
+			return request, .malformed
+		}
+
 		if _, repeated := request.headers[name]; repeated && name == "transfer-encoding" {
 			repeated_coding = true
 		}
@@ -291,7 +295,7 @@ parse_transfer_encoding :: proc(request: ^Request, coding: string, repeated: boo
 		return .malformed
 	}
 
-	if !strings.equal_fold(coding, "chunked") {
+	if !equal_ascii_fold(coding, "chunked") {
 		return .unsupported_encoding
 	}
 
@@ -312,6 +316,39 @@ is_token :: proc(text: string) -> bool {
 		case 'a' ..= 'z', 'A' ..= 'Z', '0' ..= '9', '!', '#', '$', '%', '&', '\'', '*', '+', '-', '.', '^', '_', '`', '|', '~':
 
 		case:
+			return false
+		}
+	}
+
+	return true
+}
+
+// A bare CR or LF inside a value would hide the header after it from a peer that splits lines differently.
+@(private = "file")
+has_control_byte :: proc(text: string) -> bool {
+	for character in transmute([]byte)text {
+		if (character < ' ' && character != '\t') || character == 0x7f {
+			return true
+		}
+	}
+
+	return false
+}
+
+// Compares without folding Unicode, so no multi-byte letter can pass for an ASCII one.
+@(private = "file")
+equal_ascii_fold :: proc(text: string, lowercase_expected: string) -> bool {
+	if len(text) != len(lowercase_expected) {
+		return false
+	}
+
+	for index in 0 ..< len(text) {
+		character := text[index]
+		if character >= 'A' && character <= 'Z' {
+			character += 'a' - 'A'
+		}
+
+		if character != lowercase_expected[index] {
 			return false
 		}
 	}
@@ -355,7 +392,7 @@ read_body :: proc(request: ^Request, limit: int) -> (body: []byte, err: Body_Err
 		return nil, .too_large
 	}
 
-	expects_continue := strings.equal_fold(request.headers["expect"], "100-continue")
+	expects_continue := equal_ascii_fold(request.headers["expect"], "100-continue")
 	if expects_continue && request.is_http_1_1 && len(connection.received) == 0 {
 		net.send_tcp(connection.socket, transmute([]byte)string("HTTP/1.1 100 Continue\r\n\r\n"))
 	}

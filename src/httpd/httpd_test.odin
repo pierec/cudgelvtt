@@ -89,6 +89,59 @@ header_names_must_be_tokens :: proc(t: ^testing.T) {
 }
 
 @(test)
+control_bytes_in_a_header_value_are_refused :: proc(t: ^testing.T) {
+	values := []string{"b\nContent-Length: 3", "b\rContent-Length: 3", "b\x00", "b\x01", "b\x1f", "b\x7f"}
+
+	for value in values {
+		_, read := parse_head(strings.concatenate({"POST / HTTP/1.1\r\nX-A: ", value}, context.temp_allocator))
+		testing.expectf(t, read == .malformed, "%q read as %v", value, read)
+	}
+}
+
+@(test)
+tabs_and_utf8_are_allowed_in_a_header_value :: proc(t: ^testing.T) {
+	request, read := parse_head("GET / HTTP/1.1\r\nX-A: a\tb\r\nCookie: n=\xc3\xa9")
+
+	testing.expect_value(t, read, Head_Read.parsed)
+	testing.expect_value(t, request.headers["x-a"], "a\tb")
+	testing.expect_value(t, request.headers["cookie"], "n=\xc3\xa9")
+}
+
+@(test)
+a_transfer_coding_is_compared_as_ascii :: proc(t: ^testing.T) {
+	_, read := parse_head("POST / HTTP/1.1\r\nTransfer-Encoding: chun\xe2\x84\xaaed")
+	testing.expect_value(t, read, Head_Read.unsupported_encoding)
+
+	for coding in ([]string{"CHUNKED", "Chunked"}) {
+		_, read = parse_head(strings.concatenate({"POST / HTTP/1.1\r\nTransfer-Encoding: ", coding}, context.temp_allocator))
+		testing.expect_value(t, read, Head_Read.parsed)
+	}
+}
+
+@(test)
+every_token_punctuation_character_is_allowed :: proc(t: ^testing.T) {
+	testing.expect(t, is_token("!#$%&'*+-.^_`|~"))
+	testing.expect(t, is_token("aZ09"))
+	testing.expect(t, !is_token(""))
+}
+
+@(test)
+star_and_absolute_form_targets_are_accepted :: proc(t: ^testing.T) {
+	for head in ([]string{"OPTIONS * HTTP/1.1", "GET http://example.com/a?b=c HTTP/1.1"}) {
+		_, read := parse_head(head)
+		testing.expectf(t, read == .parsed, "%q read as %v", head, read)
+	}
+}
+
+@(test)
+a_bare_line_break_in_the_request_line_is_refused :: proc(t: ^testing.T) {
+	for head in ([]string{"GET /a\nb HTTP/1.1", "GET /a\rb HTTP/1.1", "GET / HTTP/1.1\n", "GE\nT / HTTP/1.1"}) {
+		_, read := parse_head(head)
+		testing.expectf(t, read == .malformed, "%q read as %v", head, read)
+	}
+}
+
+@(test)
 methods_and_targets_are_checked :: proc(t: ^testing.T) {
 	heads := []string{"G(T / HTTP/1.1", "GET /a\x01b HTTP/1.1", "GET /a\x7fb HTTP/1.1", "GET  HTTP/1.1", "\x00 / HTTP/1.1"}
 
