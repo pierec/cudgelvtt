@@ -187,6 +187,24 @@ Feature: User interface
     Then "Hall" has size 80 by 50 in Alice's model
 
   @UI-8b @ui
+  Scenario: A placed note snaps to the grid
+    When Alice clicks (103, 104) with the note tool
+    Then a note exists at (100, 100) in Alice's model
+
+  @UI-8b @ui
+  Scenario: A moved note snaps to the grid
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    When Alice drags "Scrap" so its anchor lands at (153, 207)
+    Then "Scrap" is at (150, 210) in Alice's model
+
+  @UI-8b @ui
+  Scenario: A note resize snaps to the grid
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    And Alice selected "Scrap"
+    When Alice drags the bottom-right handle of "Scrap" to (183, 147)
+    Then "Scrap" has size 80 by 50 in Alice's model
+
+  @UI-8b @ui
   Scenario: A corridor endpoint snaps to the grid
     When Alice clicks points (13, 12) and (57, 18) with the corridor tool
     And Alice finishes the corridor with the Esc key
