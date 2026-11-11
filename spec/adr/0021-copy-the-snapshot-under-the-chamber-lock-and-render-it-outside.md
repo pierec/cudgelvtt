@@ -1,6 +1,6 @@
 # 0021. Copy the snapshot under the chamber lock and render it outside
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-11
 
 ## Context
