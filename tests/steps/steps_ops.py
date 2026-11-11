@@ -117,7 +117,7 @@ def _(vtt: Vtt, nick: str, text: str, color: str, size: int):
     )
 )
 def _(vtt: Vtt, who: str, nick: str, text: str, color: str, size: int):
-    post_applied(vtt, who, objs.update_op(vtt.objects.id_of(nick), {"props": note_props(text, color, size)}))
+    vtt.post_op(who, objs.update_op(vtt.objects.id_of(nick), {"props": note_props(text, color, size)}))
 
 
 @when(rx("{who} patches the props of {nick} with only text {text}", who=WHO(), nick=QUOTED("nick"), text=QUOTED("text")))
@@ -294,6 +294,11 @@ def _(vtt: Vtt, who: str, subject: str, t: float):
 @when(rx("{who} adds a note sized {size}", who=WHO(), size=SIZE()))
 def _(vtt: Vtt, who: str, w: float, h: float):
     vtt.post_op(who, objs.add_op(objs.note(x=0, y=0, w=w, h=h)))
+
+
+@when(rx("{who} adds a {kind} with color {color}", who=WHO(), kind=ENUM("kind", "note", "room", "shape"), color=QUOTED("color")))
+def _(vtt: Vtt, who: str, kind: str, color: str):
+    vtt.post_op(who, objs.add_op(objs.build_object(kind, color=color)))
 
 
 @when(rx("{who} posts the op body {body}", who=WHO(), body=ENUM("body", *MALFORMED_BODIES)))
