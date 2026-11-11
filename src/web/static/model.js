@@ -80,6 +80,15 @@ export function hasArea(object) {
   return object.w > 0 && object.h > 0;
 }
 
+// Draw order among siblings: ascending `z`, equal `z` by ascending `id` ([OBJ-4c]); the greater is on top.
+export function byZThenId(a, b) {
+  if (a.z !== b.z) {
+    return a.z - b.z;
+  }
+
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
 export function worldAnchor(object, objects) {
   const room = object.parent ? objects.get(object.parent) : undefined;
 
@@ -117,4 +126,109 @@ export function previewedObjects(objects, previews) {
   }
 
   return shown;
+}
+
+const EPSILON = 1e-9;
+const CHILD_KINDS = ["note", "shape", "image"];
+
+// A room's outline within its w x h box, clockwise from the first vertex ([ROOM-10b]); null for an ellipse.
+export function outlinePolygon(shape, w, h) {
+  switch (shape) {
+    case "triangle":
+      return [{ x: w / 2, y: 0 }, { x: w, y: h }, { x: 0, y: h }];
+
+    case "hex":
+      return [{ x: w / 4, y: 0 }, { x: (3 * w) / 4, y: 0 }, { x: w, y: h / 2 }, { x: (3 * w) / 4, y: h }, { x: w / 4, y: h }, { x: 0, y: h / 2 }];
+
+    case "ellipse":
+      return null;
+
+    default:
+      return [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }];
+  }
+}
+
+function onSegment(point, a, b) {
+  const cross = (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x);
+  const scale = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+
+  return (
+    Math.abs(cross) <= EPSILON * scale &&
+    point.x >= Math.min(a.x, b.x) - EPSILON &&
+    point.x <= Math.max(a.x, b.x) + EPSILON &&
+    point.y >= Math.min(a.y, b.y) - EPSILON &&
+    point.y <= Math.max(a.y, b.y) + EPSILON
+  );
+}
+
+function insidePolygon(point, polygon) {
+  let inside = false;
+
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i];
+    const b = polygon[j];
+
+    if (onSegment(point, a, b)) {
+      return true;
+    }
+
+    if (a.y > point.y !== b.y > point.y && point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x) {
+      inside = !inside;
+    }
+  }
+
+  return inside;
+}
+
+// Whether a world point lies within a room's outline, its boundary included ([ROOM-2]).
+export function roomContains(room, point, objects) {
+  const anchor = worldAnchor(room, objects);
+  const local = { x: point.x - anchor.x, y: point.y - anchor.y };
+  const polygon = outlinePolygon(room.props?.shape, room.w, room.h);
+
+  if (polygon) {
+    return insidePolygon(local, polygon);
+  }
+
+  const dx = (local.x - room.w / 2) / (room.w / 2);
+  const dy = (local.y - room.h / 2) / (room.h / 2);
+
+  return dx * dx + dy * dy <= 1 + EPSILON;
+}
+
+// The room an object dropped with its anchor at `anchor` belongs to: the smallest room containing its
+// center, the topmost on a tie ([ROOM-3b], [ROOM-3c]). Rooms and corridors take no parent.
+export function dropParent(object, anchor, objects) {
+  if (!CHILD_KINDS.includes(object.kind)) {
+    return null;
+  }
+
+  const center = { x: anchor.x + object.w / 2, y: anchor.y + object.h / 2 };
+  let best = null;
+
+  for (const room of objects.values()) {
+    if (room.kind !== "room" || room.id === object.id || !roomContains(room, center, objects)) {
+      continue;
+    }
+
+    const smaller = best === null || room.w * room.h < best.w * best.h;
+    const tied = best !== null && room.w * room.h === best.w * best.h && byZThenId(room, best) > 0;
+
+    if (smaller || tied) {
+      best = room;
+    }
+  }
+
+  return best;
+}
+
+// The patch placing an object whose anchor is `anchor` in the world: coordinates against its drop-parent,
+// and the parent itself whenever that changes ([ROOM-4]).
+export function dropPatch(object, anchor, objects) {
+  const parent = dropParent(object, anchor, objects);
+  const parentId = parent ? parent.id : "";
+  const origin = parent ? worldAnchor(parent, objects) : { x: 0, y: 0 };
+  const position = { x: anchor.x - origin.x, y: anchor.y - origin.y };
+
+  return parentId === (object.parent ?? "") ? position : { parent: parentId, ...position };
 }

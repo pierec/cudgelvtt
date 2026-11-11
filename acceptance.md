@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 156/219. Scenarios passing: 223/308.
+IDs green: 162/219. Scenarios passing: 230/308.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -54,13 +54,13 @@ IDs green: 156/219. Scenarios passing: 223/308.
 | OBJ-11 | GREEN | 1 | http |
 | OBJ-11b | GREEN | 1 | http |
 | OBJ-12 | GREEN | 1 | http |
-| ROOM-1 | RED | 2 | http, ui |
+| ROOM-1 | GREEN | 2 | http, ui |
 | ROOM-1b | GREEN | 2 | http, ui |
-| ROOM-2 | RED | 2 | ui |
-| ROOM-3 | RED | 3 | ui |
-| ROOM-3b | RED | 1 | ui |
-| ROOM-3c | RED | 1 | ui |
-| ROOM-3d | RED | 1 | ui |
+| ROOM-2 | GREEN | 2 | ui |
+| ROOM-3 | GREEN | 3 | ui |
+| ROOM-3b | GREEN | 1 | ui |
+| ROOM-3c | GREEN | 1 | ui |
+| ROOM-3d | GREEN | 1 | ui |
 | ROOM-3e | GREEN | 1 | ui |
 | ROOM-4 | GREEN | 4 | http, ui |
 | ROOM-5 | GREEN | 3 | http, ui |
@@ -407,17 +407,17 @@ IDs green: 156/219. Scenarios passing: 223/308.
 | pres.feature | A member with two tabs counts once | PASS |
 | pres.feature | Closing one of two tabs announces nothing | PASS |
 | pres.feature | A vanished connection produces a leave within two keepalives | PASS |
-| room.feature | A note dropped in a room becomes its child | FAIL |
+| room.feature | A note dropped in a room becomes its child | PASS |
 | room.feature | A drop into a room keeps the object where it was dropped | PASS |
 | room.feature | A drop out of a room keeps the object where it was dropped | PASS |
 | room.feature | A child follows its moved room on screen | PASS |
-| room.feature | Containment follows the room outline | FAIL |
-| room.feature | A center exactly on the wall counts as inside | FAIL |
+| room.feature | Containment follows the room outline | PASS |
+| room.feature | A center exactly on the wall counts as inside | PASS |
 | room.feature | Passing over a room during a drag leaves no parent | PASS |
-| room.feature | A note created inside a room is its child | FAIL |
-| room.feature | The smallest overlapping room wins | FAIL |
-| room.feature | An area tie goes to the topmost room | FAIL |
-| room.feature | Dragging a child out unparents it | FAIL |
+| room.feature | A note created inside a room is its child | PASS |
+| room.feature | The smallest overlapping room wins | PASS |
+| room.feature | An area tie goes to the topmost room | PASS |
+| room.feature | Dragging a child out unparents it | PASS |
 | room.feature | A room dropped in a larger room stays world-parented | PASS |
 | room.feature | Children draw directly above their room | PASS |
 | room.feature | A note cannot be the parent of an object | PASS |

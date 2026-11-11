@@ -1,6 +1,6 @@
 // The view, the render list derived from the objects to show, and drawing.
 
-import { worldAnchor } from "./model.js";
+import { byZThenId, worldAnchor } from "./model.js";
 
 const FULL_ZOOM = 1;
 const MIN_ZOOM = 0.1;
@@ -89,14 +89,6 @@ function insidePolygon(point, polygon) {
 
 export function buildRenderList(objects, measure) {
   return inDrawOrder(objects).map((object) => renderEntry(object, objects, measure));
-}
-
-function byZThenId(a, b) {
-  if (a.z !== b.z) {
-    return a.z - b.z;
-  }
-
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
 function inDrawOrder(objects) {

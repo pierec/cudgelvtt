@@ -1,4 +1,4 @@
-import { applyOpEvent, applySnapshot, createModel, createPreview, hasArea, newBox, newNote, previewedObjects, worldAnchor } from "./model.js";
+import { applyOpEvent, applySnapshot, createModel, createPreview, dropPatch, hasArea, newBox, newNote, previewedObjects, worldAnchor } from "./model.js";
 import { buildRenderList, createView, draw, entryAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, readEventStream } from "./sync.js";
 
@@ -18,6 +18,7 @@ const measureNote = noteMeasurer(context);
 const model = createModel();
 const view = createView();
 const ops = createOpQueue(`${CHAMBER_PATH}/ops`, opSettled);
+const pendingDeletes = new Set();
 
 // What this client alone holds: none of it is board state.
 const local = {
@@ -48,7 +49,7 @@ function scheduleDraw() {
 function boardChanged() {
   local.shown = previewedObjects(model.objects, local.previews);
   local.renderList = buildRenderList(local.shown, measureNote);
-  local.selection = local.selection.filter((id) => model.objects.has(id));
+  local.selection = local.selection.filter((id) => local.shown.has(id));
   scheduleDraw();
 }
 
@@ -132,6 +133,8 @@ function moveGesture(event) {
 
   const displaced = () => patch.x !== object.x || patch.y !== object.y;
 
+  const dropped = () => dropPatch(object, { x: origin.x + patch.x - object.x, y: origin.y + patch.y - object.y }, local.shown);
+
   return {
     preview,
 
@@ -147,7 +150,7 @@ function moveGesture(event) {
       }
     },
 
-    release: () => (displaced() ? [{ type: "update", id: object.id, patch }] : []),
+    release: () => (displaced() ? [{ type: "update", id: object.id, patch: dropped() }] : []),
   };
 }
 
@@ -230,6 +233,12 @@ function onPointerMove(event) {
   }
 }
 
+function abandonGesture() {
+  if (pointer.gesture) {
+    endGesture([]);
+  }
+}
+
 function onPointerUp(event) {
   if (!pointer.gesture) {
     return;
@@ -309,10 +318,10 @@ function onKeyUp(event) {
 }
 
 function placeNote(at) {
-  ops.submit({ type: "add", object: newNote(newId(), at.x, at.y) });
-}
+  const note = newNote(newId(), at.x, at.y);
 
-const pendingDeletes = new Set();
+  ops.submit({ type: "add", object: { ...note, ...dropPatch(note, at, local.shown) } });
+}
 
 function deleteSelection() {
   for (const id of local.selection.filter((selected) => !pendingDeletes.has(selected))) {
@@ -373,12 +382,6 @@ for (const button of toolButtons) {
 canvas.addEventListener("pointerdown", onPointerDown);
 canvas.addEventListener("pointermove", onPointerMove);
 canvas.addEventListener("pointerup", onPointerUp);
-function abandonGesture() {
-  if (pointer.gesture) {
-    endGesture([]);
-  }
-}
-
 canvas.addEventListener("pointercancel", abandonGesture);
 canvas.addEventListener("lostpointercapture", abandonGesture);
 
