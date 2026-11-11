@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 168/219. Scenarios passing: 237/308.
+IDs green: 168/221. Scenarios passing: 238/311.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -54,6 +54,7 @@ IDs green: 168/219. Scenarios passing: 237/308.
 | OBJ-11 | GREEN | 1 | http |
 | OBJ-11b | GREEN | 1 | http |
 | OBJ-12 | GREEN | 1 | http |
+| OBJ-13 | RED | 3 | http |
 | ROOM-1 | GREEN | 2 | http, ui |
 | ROOM-1b | GREEN | 2 | http, ui |
 | ROOM-2 | GREEN | 2 | ui |
@@ -124,6 +125,7 @@ IDs green: 168/219. Scenarios passing: 237/308.
 | OPS-10q | GREEN | 1 | http |
 | OPS-10r | GREEN | 1 | http |
 | OPS-10s | GREEN | 2 | http |
+| OPS-10t | RED | 2 | http |
 | SYNC-1 | GREEN | 2 | http |
 | SYNC-2 | GREEN | 3 | http |
 | SYNC-2b | GREEN | 1 | http |
@@ -363,6 +365,9 @@ IDs green: 168/219. Scenarios passing: 237/308.
 | ops.feature | An op pending over a minute is rejected | PASS |
 | ops.feature | An out-of-range op id is rejected | PASS |
 | ops.feature | A 64-byte op id is accepted | PASS |
+| ops.feature | A color that is not six hex digits is rejected | FAIL |
+| ops.feature | A props patch with a malformed color is rejected | FAIL |
+| ops.feature | A six-digit hex color is accepted | PASS |
 | ops.feature | Seq numbers are contiguous from 1 | PASS |
 | ops.feature | Rejected ops consume no seq | PASS |
 | ops.feature | The later of two updates to a field wins | PASS |

@@ -1,5 +1,5 @@
 import { createLabelPopover, createNoteEditor, showRoster } from "./dom.js";
-import { applyOpEvent, applyPresence, applySnapshot, createModel, createPreview, dropPatch, hasArea, isResizable, newBox, newNote, previewedObjects, resizePatch, worldAnchor } from "./model.js";
+import { applyOpEvent, applyPresence, applySnapshot, createModel, createPreview, dropPatch, gesturePatch, hasArea, isResizable, newBox, newNote, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, worldAnchor } from "./model.js";
 import { HANDLE_REACH, buildRenderList, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, readEventStream } from "./sync.js";
 
@@ -54,11 +54,21 @@ function scheduleDraw() {
   });
 }
 
-function boardChanged() {
+function showBoard() {
   local.shown = previewedObjects(model.objects, local.previews);
   local.renderList = buildRenderList(local.shown, measureNote);
   local.selection = local.selection.filter((id) => local.shown.has(id));
   scheduleDraw();
+}
+
+// The board changed under whatever gesture is in progress, which may have to restate its preview.
+function boardChanged() {
+  showBoard();
+
+  if (pointer.gesture?.reshow) {
+    pointer.gesture.reshow();
+    showBoard();
+  }
 }
 
 function fitCanvasToLayout() {
@@ -109,8 +119,29 @@ function selectAt(point, extend) {
   scheduleDraw();
 }
 
+// The resize handle of the one selected object that lies under a point, if any.
+function handleUnder(point) {
+  const entry = local.selection.length === 1 ? local.renderList.find((candidate) => candidate.id === local.selection[0]) : undefined;
+  const object = entry && local.shown.get(entry.id);
+  if (!object || !isResizable(object)) {
+    return null;
+  }
+
+  const corner = handleAt(entry, point, HANDLE_REACH / view.zoom);
+
+  return corner < 0 ? null : { object, corner, at: entry.corners[corner] };
+}
+
+function clickToSelect(event) {
+  const point = pointerWorldPosition(event);
+
+  if (!handleUnder(point)) {
+    selectAt(point, event.shiftKey);
+  }
+}
+
 const toolClicks = {
-  select: (event) => selectAt(pointerWorldPosition(event), event.shiftKey),
+  select: clickToSelect,
   note: (event) => placeNote(pointerWorldPosition(event)),
 };
 
@@ -134,76 +165,95 @@ function panGesture(event) {
   };
 }
 
-// A gesture starts from what is shown, so one begun while an earlier op is pending builds on that
-// op's preview and its ops carry absolute values that hold whether the earlier op lands or not.
-function moveGesture(event) {
-  const grabbed = pointerWorldPosition(event);
-  const object = local.shown.get(entryAt(local.renderList, grabbed)?.id);
-  if (!object) {
-    return null;
+// The gesture that edits `object` by carrying one of its points as far as the pointer has travelled since
+// the press. `valuesAt` gives the object's values with the point carried somewhere; `releasedAt` those it is
+// left with there, when they differ. Every such gesture follows the same rules:
+// - It starts from what is shown, so one begun while an earlier op is pending builds on that op's preview.
+// - A point that ends where it started is no edit, whatever the values would be ([SYNC-8b]): nothing is
+//   previewed and nothing sent.
+// - Otherwise the preview is the patch a release would send ([gesturePatch]): what the gesture changed,
+//   and the placement its own pending ops had given the object at the press. What another member
+//   changes meanwhile shows through and is left alone, unless the gesture changes that field too.
+// - The carried point stays under the pointer: if the object is reparented or its parent moves meanwhile,
+//   the values are worked out against the frame it has by then ([reframed]).
+function editGesture(event, object, point, valuesAt, releasedAt = valuesAt) {
+  const pressed = pointerWorldPosition(event);
+  const held = pendingPlacement(object, model.objects.get(object.id));
+  const pressAnchor = worldAnchor({ parent: object.parent, x: 0, y: 0 }, local.shown);
+  const preview = createPreview();
+  let carried = point;
+
+  const travelled = () => carried.x !== point.x || carried.y !== point.y;
+
+  function patchFrom(valuesOf) {
+    if (!travelled()) {
+      return {};
+    }
+
+    const parent = held.includes("parent") ? object.parent : (local.shown.get(object.id)?.parent ?? object.parent);
+    const basis = reframed(object, pressAnchor, parent, local.shown);
+
+    return gesturePatch(basis, valuesOf(basis, carried), held);
   }
 
-  const origin = worldAnchor(object, local.shown);
-  const preview = createPreview();
-  let patch = { x: object.x, y: object.y };
-
-  const displaced = () => patch.x !== object.x || patch.y !== object.y;
-
-  const dropped = () => dropPatch(object, { x: origin.x + patch.x - object.x, y: origin.y + patch.y - object.y }, local.shown);
+  function show(patch) {
+    if (Object.keys(patch).length > 0) {
+      preview.patches.set(object.id, patch);
+    } else {
+      preview.patches.delete(object.id);
+    }
+  }
 
   return {
     preview,
 
+    reshow: () => show(patchFrom(valuesAt)),
+
     move(moved) {
       const at = pointerWorldPosition(moved);
-      const anchor = gesturePoint({ x: origin.x + at.x - grabbed.x, y: origin.y + at.y - grabbed.y });
 
-      patch = { x: object.x + anchor.x - origin.x, y: object.y + anchor.y - origin.y };
-      preview.patches.set(object.id, patch);
+      carried = gesturePoint({ x: point.x + (at.x - pressed.x), y: point.y + (at.y - pressed.y) });
+      show(patchFrom(valuesAt));
 
-      if (displaced()) {
+      if (travelled()) {
         local.selection = [object.id];
       }
     },
 
-    release: () => (displaced() ? [{ type: "update", id: object.id, patch: dropped() }] : []),
+    release() {
+      const patch = patchFrom(releasedAt);
+      show(patch);
+
+      return Object.keys(patch).length > 0 ? [{ type: "update", id: object.id, patch }] : [];
+    },
   };
+}
+
+function moveGesture(event) {
+  const object = local.shown.get(entryAt(local.renderList, pointerWorldPosition(event))?.id);
+  if (!object) {
+    return null;
+  }
+
+  const movedTo = (basis, anchor) => positionAt(basis, anchor, local.shown);
+  const droppedAt = (basis, anchor) => dropPatch(basis, anchor, local.shown);
+
+  return editGesture(event, object, worldAnchor(object, local.shown), movedTo, droppedAt);
 }
 
 // Dragging a corner of the one selected object resizes it; the opposite corner stays put.
 function resizeGesture(event) {
-  const entry = local.selection.length === 1 ? local.renderList.find((candidate) => candidate.id === local.selection[0]) : undefined;
-  const object = entry && local.shown.get(entry.id);
-  if (!object || !isResizable(object)) {
+  const handle = handleUnder(pointerWorldPosition(event));
+  if (!handle) {
     return null;
   }
 
-  const grabbed = pointerWorldPosition(event);
-  const corner = handleAt(entry, grabbed, HANDLE_REACH / view.zoom);
-  if (corner < 0) {
-    return null;
-  }
-
-  const grip = { x: entry.corners[corner].x - grabbed.x, y: entry.corners[corner].y - grabbed.y };
-  const preview = createPreview();
+  const { object, corner, at } = handle;
   const reach = (2 * HANDLE_REACH) / view.zoom;
   const smallest = { w: Math.min(reach, object.w), h: Math.min(reach, object.h) };
-  let patch = null;
+  const resizedTo = (basis, to) => resizePatch(basis, corner, { x: to.x - at.x, y: to.y - at.y }, smallest);
 
-  const resized = () => patch !== null && ["x", "y", "w", "h"].some((field) => patch[field] !== object[field]);
-
-  return {
-    preview,
-
-    move(moved) {
-      const at = pointerWorldPosition(moved);
-
-      patch = resizePatch(object, local.shown, corner, gesturePoint({ x: at.x + grip.x, y: at.y + grip.y }), smallest);
-      preview.patches.set(object.id, patch);
-    },
-
-    release: () => (resized() ? [{ type: "update", id: object.id, patch }] : []),
-  };
+  return editGesture(event, object, at, resizedTo);
 }
 
 function boxGesture(kind) {
@@ -281,7 +331,7 @@ function onPointerMove(event) {
   pointer.gesture.move(event);
 
   if (pointer.gesture.preview) {
-    boardChanged();
+    showBoard();
   } else {
     scheduleDraw();
   }
@@ -313,7 +363,7 @@ function endGesture(issued) {
     dropSettledPreviews();
   }
 
-  boardChanged();
+  showBoard();
 }
 
 // A preview outlives its gesture until every op the gesture issued is echoed or refused ([SYNC-7b]).

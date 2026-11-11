@@ -91,29 +91,86 @@ export function isResizable(object) {
   return RESIZABLE_KINDS.includes(object.kind);
 }
 
-// The patch that moves one corner of an object to `point` while the opposite corner stays where it is.
+// Cosine and sine of an object's rotation, exact on quarter turns so an upright drag stays on one axis.
+function turnOf(rot) {
+  const quarters = (rot || 0) / 90;
+
+  if (Number.isInteger(quarters)) {
+    return [{ cos: 1, sin: 0 }, { cos: 0, sin: 1 }, { cos: -1, sin: 0 }, { cos: 0, sin: -1 }][((quarters % 4) + 4) % 4];
+  }
+
+  const turn = (rot * Math.PI) / 180;
+
+  return { cos: Math.cos(turn), sin: Math.sin(turn) };
+}
+
+// The geometry of an object after one corner is dragged by `drag` while the opposite corner stays where it is.
 // Works in the object's own rotated frame, so a rotated object keeps its angle and resizes along its edges.
+// Every value is the object's own plus what the drag adds, so a drag of nothing along an axis leaves the values
+// on that axis exactly as they were ([SYNC-8b]).
 // A side stops at `smallest.w` or `smallest.h`; the spec asks only for a positive size ([OPS-10n]).
-export function resizePatch(object, objects, corner, point, smallest) {
-  const anchor = worldAnchor(object, objects);
-  const turn = ((object.rot || 0) * Math.PI) / 180;
-  const cos = Math.cos(turn);
-  const sin = Math.sin(turn);
+export function resizePatch(object, corner, drag, smallest) {
+  const { cos, sin } = turnOf(object.rot);
   const sign = CORNER_SIGNS[corner];
 
-  const center = { x: anchor.x + object.w / 2, y: anchor.y + object.h / 2 };
-  const toFixed = { x: (-sign.x * object.w) / 2, y: (-sign.y * object.h) / 2 };
-  const fixed = { x: center.x + toFixed.x * cos - toFixed.y * sin, y: center.y + toFixed.x * sin + toFixed.y * cos };
+  const grownW = Math.max(smallest.w - object.w, sign.x * (drag.x * cos + drag.y * sin));
+  const grownH = Math.max(smallest.h - object.h, sign.y * (-drag.x * sin + drag.y * cos));
 
-  const dx = point.x - fixed.x;
-  const dy = point.y - fixed.y;
-  const w = Math.max(smallest.w, sign.x * (dx * cos + dy * sin));
-  const h = Math.max(smallest.h, sign.y * (-dx * sin + dy * cos));
+  const along = { x: (sign.x * grownW) / 2, y: (sign.y * grownH) / 2 };
+  const centerShift = { x: along.x * cos - along.y * sin, y: along.x * sin + along.y * cos };
 
-  const toCenter = { x: (sign.x * w) / 2, y: (sign.y * h) / 2 };
-  const resizedCenter = { x: fixed.x + toCenter.x * cos - toCenter.y * sin, y: fixed.y + toCenter.x * sin + toCenter.y * cos };
+  return {
+    x: object.x + (centerShift.x - grownW / 2),
+    y: object.y + (centerShift.y - grownH / 2),
+    w: object.w + grownW,
+    h: object.h + grownH,
+  };
+}
 
-  return { x: resizedCenter.x - w / 2 - (anchor.x - object.x), y: resizedCenter.y - h / 2 - (anchor.y - object.y), w, h };
+// Where and how large an object is. `rot` must join once a gesture rotates.
+const PLACEMENT = ["parent", "x", "y", "w", "h"];
+
+// The placement fields an op still pending has given an object: those where the object as shown differs
+// from `committed`, the model's object. All of them while its add is pending and the model has none.
+export function pendingPlacement(object, committed) {
+  return PLACEMENT.filter((field) => object[field] !== committed?.[field]);
+}
+
+// The object a gesture pressed, restated against the parent it has by now, when another member has
+// reparented it or moved that parent since: the same place in the world, in the coordinates a patch must
+// use now. `pressAnchor` is where its parent stood at the press. Untouched, it is the object itself.
+export function reframed(object, pressAnchor, parent, objects) {
+  const anchor = worldAnchor({ parent, x: 0, y: 0 }, objects);
+  if (parent === object.parent && anchor.x === pressAnchor.x && anchor.y === pressAnchor.y) {
+    return object;
+  }
+
+  return { ...object, parent, x: object.x + (pressAnchor.x - anchor.x), y: object.y + (pressAnchor.y - anchor.y) };
+}
+
+// The patch for a gesture that brought `object` to `values`; empty when it changed nothing ([SYNC-8b]).
+// Gestures add the pointer's displacement to the values they started from, so a value the member left alone
+// is identical to the object's and needs no tolerance.
+// The patch carries the fields the gesture changed and no others, so it leaves alone what another member
+// changes meanwhile. The exceptions keep it whole:
+// - `held`, the placement an op still pending had given the object at the press ([pendingPlacement]), goes
+//   with it, so the gesture's outcome holds whether that earlier op lands or is refused;
+// - a position is one value, so `x` and `y` travel together, and with a new parent, whose frame they
+//   are in ([ROOM-4]).
+export function gesturePatch(object, values, held) {
+  const changed = Object.keys(values).filter((field) => values[field] !== object[field]);
+  if (changed.length === 0) {
+    return {};
+  }
+
+  const fields = new Set([...changed, ...held]);
+  if (["parent", "x", "y"].some((field) => fields.has(field))) {
+    fields.add("x").add("y");
+  }
+
+  const reached = { ...object, ...values };
+
+  return Object.fromEntries([...fields].map((field) => [field, reached[field]]));
 }
 
 export function hasArea(object) {
@@ -262,13 +319,25 @@ export function dropParent(object, anchor, objects) {
   return best;
 }
 
-// The patch placing an object whose anchor is `anchor` in the world: coordinates against its drop-parent,
-// and the parent itself whenever that changes ([ROOM-4]).
+// The coordinates of an object, under the parent it has, once its anchor is at `anchor` in the world:
+// its own, shifted by as much as the anchor is.
+export function positionAt(object, anchor, objects) {
+  const from = worldAnchor(object, objects);
+
+  return { x: object.x + (anchor.x - from.x), y: object.y + (anchor.y - from.y) };
+}
+
+// The patch placing an object whose anchor is `anchor` in the world: its position under the parent it has,
+// or under another drop-parent, against that parent's anchor and carrying it ([ROOM-4]).
 export function dropPatch(object, anchor, objects) {
   const parent = dropParent(object, anchor, objects);
   const parentId = parent ? parent.id : "";
-  const origin = parent ? worldAnchor(parent, objects) : { x: 0, y: 0 };
-  const position = { x: anchor.x - origin.x, y: anchor.y - origin.y };
 
-  return parentId === (object.parent ?? "") ? position : { parent: parentId, ...position };
+  if (parentId === (object.parent ?? "")) {
+    return positionAt(object, anchor, objects);
+  }
+
+  const origin = parent ? worldAnchor(parent, objects) : { x: 0, y: 0 };
+
+  return { parent: parentId, x: anchor.x - origin.x, y: anchor.y - origin.y };
 }
