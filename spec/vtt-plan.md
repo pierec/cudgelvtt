@@ -412,8 +412,9 @@ transport must not shape the core.
       (`make spike` fetches it).
 - [x] Uploads to one chamber take turns in `store.write_image`, so racing
       uploads cannot together exceed the image quota.
-- [ ] Before real use: a decision on chunked request bodies, now answered
-      501 (ADR 0020).
+- [x] Chunked request bodies are accepted (ADR 0022): `chunked` only, with
+      bounded size lines and trailers, and 400 for malformed framing or a
+      length beside the coding.
 
 ### M3 - Canvas client
 Rendering, tools, containment, corridors, doors, notices.
