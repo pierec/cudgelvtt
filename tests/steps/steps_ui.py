@@ -10,6 +10,7 @@ from pytest_bdd import given, then, when
 from steps import objects as objs
 from steps.chamber import Chamber
 from steps.harness import ECHO_TOLERANCE, approx, expect_eventually
+from steps.members import ChamberAccess
 from steps.rx import ENUM, INT, NUM, POINT, QUOTED, SIZE, WHO, rx
 from steps.steps_common import LOST_SOUL, RECEIVE_SECONDS, sole_page
 from steps.vtt import VISITOR, Vtt
@@ -411,6 +412,28 @@ def _(vtt: Vtt):
 def _(vtt: Vtt):
     assert vtt.current_chamber.obol != WRONG_OBOL
     vtt.chamber_page(VISITOR).submit_join(WRONG_OBOL)
+
+
+@when("the visitor enters the obol of another chamber")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    other = vtt.visitor.create_chamber(OTHER_CHAMBER_NAME)
+    assert other.status == 201, f"chamber creation failed: {other.status} {other.text}"
+    created = other.json
+    vtt.chambers.append(ChamberAccess(created["id"], created["obol"], created["url"], OTHER_CHAMBER_NAME))
+    page.submit_join(created["obol"])
+
+
+@then("the visitor has not joined the other chamber")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    others = [chamber for chamber in vtt.chambers if chamber != vtt.current_chamber]
+    assert len(others) == 1, f"expected one other chamber, found {len(others)}"
+    other_path = others[0].path
+    page.page.wait_for_timeout(QUIET_SECONDS * 1000)
+    assert page.path == vtt.current_chamber.path, f"the visitor's tab moved to {page.path}"
+    held = [c for c in page.context.cookies() if c["path"] == other_path]
+    assert not held, f"the visitor holds a session cookie for {other_path}: {held}"
 
 
 @then("a join failure message is visible")

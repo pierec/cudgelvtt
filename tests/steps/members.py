@@ -384,9 +384,9 @@ class Member:
         body = raw_body if raw_body is not None else ({} if name is None else {"name": name})
         return self.post("/chambers", json=body)
 
-    def join(self, chamber: ChamberAccess, name: str | None = None, obol: str | None = None, take_name: bool = True) -> Reply:
-        """POST /join with the obol, then, with `take_name`, POST /c/{id}/name; returns and records the join reply."""
-        joined = self.post("/join", json={"obol": chamber.obol if obol is None else obol})
+    def join(self, chamber: ChamberAccess, name: str | None = None, obol: str | None = None, take_name: bool = True, via_path: bool = False) -> Reply:
+        """POST /join, or with `via_path` POST /c/{id}/join, with the obol, then, with `take_name`, POST /c/{id}/name; returns and records the join reply."""
+        joined = self.post(f"{chamber.path}/join" if via_path else "/join", json={"obol": chamber.obol if obol is None else obol})
         if joined.status != 200:
             return joined
 

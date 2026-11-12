@@ -54,6 +54,12 @@ def session_cookie(reply: Reply) -> StoredCookie:
     return parse_set_cookie(reply.set_cookies[0], "/")
 
 
+def named_chamber(vtt: Vtt, name: str) -> ChamberAccess:
+    matches = [chamber for chamber in vtt.chambers if chamber.name == name]
+    assert len(matches) == 1, f"{len(matches)} chambers are named {name!r}, expected one"
+    return matches[0]
+
+
 def has_attribute(cookie: StoredCookie, attribute: str) -> bool:
     key, _, value = attribute.partition("=")
     present = key.lower() in cookie.attributes
@@ -142,6 +148,16 @@ def _(vtt: Vtt, who: str, written: str):
 def _(vtt: Vtt, who: str, secret: str):
     assert secret != vtt.current_chamber.secret, "the wrong secret is the chamber's own"
     vtt.join(who, obol=f"{vtt.current_chamber.id}-{secret}", take_name=False)
+
+
+@when(rx("{who} joins that chamber through its path", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.join(who, via_path=True)
+
+
+@when(rx("{who} joins {chamber} through its path with the obol of {obol_of}", who=WHO(), chamber=QUOTED("chamber"), obol_of=QUOTED("obol_of")))
+def _(vtt: Vtt, who: str, chamber: str, obol_of: str):
+    vtt.join(who, chamber=named_chamber(vtt, chamber), obol=named_chamber(vtt, obol_of).obol, via_path=True, take_name=False)
 
 
 @when("a newcomer joins the chamber")
@@ -282,6 +298,11 @@ def _(vtt: Vtt, attribute: str):
 def _(vtt: Vtt, attribute: str):
     cookie = session_cookie(vtt.reply)
     assert has_attribute(cookie, attribute), f"cookie lacks {attribute!r}: {vtt.reply.set_cookies[0]}"
+
+
+@then("the response issues no session cookie")
+def _(vtt: Vtt):
+    assert not vtt.reply.set_cookies, f"the response sets cookies: {vtt.reply.set_cookies}"
 
 
 @then(rx("all {n} obols are distinct", n=INT("n")))
