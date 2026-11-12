@@ -192,7 +192,7 @@ Join page: heading is the chamber name; label "Obol"; button "Enter"; same
 join error wording.
 
 Name prompt (board, [UI-14]): label "Thy name", prefilled with nothing; the
-member stays `Lost soul #N` until they answer. Error: "Enter a name of 1 to
+member stays a lost soul (`Lost soul #K7QM`) until they answer. Error: "Enter a name of 1 to
 40 characters."
 
 ### DOM contract
@@ -366,4 +366,4 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     the join page each hold one field, "Obol". The "Chamber ID" label of
     decision 13 is retired, and the error "No chamber has that id." with it.
 16. "Thy name" (decision 14) moves to the **board's name prompt**; a member
-    enters as `Lost soul #N` until they answer it.
+    enters as a lost soul (`Lost soul #K7QM`) until they answer it.
