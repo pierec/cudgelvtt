@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 206/232. Scenarios passing: 303/342.
+IDs green: 207/232. Scenarios passing: 304/342.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -228,7 +228,7 @@ IDs green: 206/232. Scenarios passing: 303/342.
 | UI-9 | GREEN | 2 | ui |
 | UI-10 | GREEN | 2 | ui |
 | UI-10b | GREEN | 1 | ui |
-| UI-10c | RED | 1 | ui |
+| UI-10c | GREEN | 1 | ui |
 | UI-11 | GREEN | 4 | ui |
 | UI-12 | GREEN | 2 | http, ui |
 | UI-13 | GREEN | 1 | ui |
@@ -538,7 +538,7 @@ IDs green: 206/232. Scenarios passing: 303/342.
 | ui.feature | The share panel shows the link | PASS |
 | ui.feature | The share panel withholds the obol | PASS |
 | ui.feature | The obol is displayed once after creation | PASS |
-| ui.feature | The shown obol can be copied | FAIL |
+| ui.feature | The shown obol can be copied | PASS |
 | ui.feature | The landing page admits a visitor with the obol alone | FAIL |
 | ui.feature | A failed join shows a message | PASS |
 | ui.feature | A lost connection shows the banner | PASS |

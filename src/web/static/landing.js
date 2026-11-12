@@ -22,6 +22,10 @@ function showCreated(created) {
   reveal.hidden = false;
 }
 
+reveal.querySelector("[data-copy]").addEventListener("click", () => {
+  navigator.clipboard.writeText(reveal.querySelector("[data-obol]").textContent);
+});
+
 async function create(fields) {
   const response = await fetch(createForm.action, {
     method: "POST",
