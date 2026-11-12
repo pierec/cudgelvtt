@@ -211,6 +211,11 @@ Feature: User interface
     Then the new corridor's endpoints are at (10, 10) and (60, 20)
 
   @UI-8b @ui
+  Scenario: A dropped image snaps to the grid
+    When Alice drops a 300 by 200 image on the canvas at (103, 104)
+    Then the new image is at (100, 100) in Alice's model
+
+  @UI-8b @ui
   Scenario: Snapping off keeps exact positions
     Given Alice turned snapping off
     When Alice drags a box with the room tool from (103, 104) to (198, 156)
