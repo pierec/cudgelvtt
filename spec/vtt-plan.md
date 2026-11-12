@@ -424,7 +424,34 @@ Rendering, tools, containment, corridors, doors, notices.
 ### M4 - Undo and playtest polish
 - **Selector:** `undo`, then the full suite.
 - [ ] README: build, run, Caddy snippet, backup procedure.
-- **Gate: run a real game session with players.** That's v1.
+- **Gate: run a real game session with players.** v1 once M5 is also done.
+
+### M5 - Look & feel (not BDD-driven)
+The visual identity from `spec/vtt-visual-design.md`, following mock variant
+A (`spec/design/mocks/mock-a-*.html`). Token-driven and CSS-mostly; no canvas
+rendering changes and no new scenarios. Phase A touches files disjoint from
+M3/M4 and may run any time; Phase B waits for M3's chrome.
+- **Selector:** the full suite. `make gate MILESTONE=M5` guards each commit
+  against regressions; `FINAL=1` needs M4 done. Design is verified by review,
+  not by scenarios, so `/milestone` does not drive this one.
+- [ ] Groundwork: `static_asset` serves `look.css` (`text/css`), woff2
+      (`font/woff2`) and WebP (`image/webp`) from `src/web/static/`;
+      `tools/shots.py` screenshots the surfaces into `spec/design/shots/`.
+- [ ] Phase A, threshold pages: `look.css` with the token block, grain,
+      vignette and double-rule motif; Pirata One and IM Fell English embedded
+      as woff2. Landing and join restyled to mock A with the verbatim copy
+      and DOM contract; capitalized labels and "Thy name"; no chamber-name
+      placeholder; `landing.js` hides both forms on the obol reveal; page
+      object locators in `tests/steps/chamber.py` follow the new names.
+- [ ] Phase B, board chrome (after M3): header, tool rail, popover, banner,
+      indicator and notices adopt the palette and motif through class hooks
+      and `look.css` only; no DOM restructuring, accessible names unchanged.
+- [ ] Phase C, decoration: an optimized WebP derivative of the vanitas
+      (`spec/design/605544slsdl.jpg`) as the hero on landing and join, a
+      favicon cropped from it, and a root `NOTICE` with its confirmed
+      attribution and source URL. Pages read fine with images disabled.
+- **Gate:** human screenshot review of landing (initial, error, reveal),
+  join (initial, error), and board, desktop plus one narrow width.
 
 ## Rough total: ~2-3 weeks part-time.
 
