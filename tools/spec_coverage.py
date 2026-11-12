@@ -16,7 +16,7 @@ SPEC = ROOT / "spec" / "vtt-spec.md"
 FEATURES = ROOT / "tests" / "features"
 RESULTS = ROOT / "out" / "bdd-results.json"
 
-ID_DEF_RE = re.compile(r"^\s*(?:- |\| )\[([A-Z]+-\d+[a-z]?)\]", re.M)
+ID_DEF_RE = re.compile(r"^\s*(?:- |\| )\[([A-Z]+-\d+[a-z]?)\](?! \(tombstone\))", re.M)
 ID_TAG_RE = re.compile(r"[A-Z]+-\d+[a-z]?")
 RFC_RE = re.compile(r"\b(MUST|SHOULD|MAY)\b")
 LAYERS = {"http", "ui"}
