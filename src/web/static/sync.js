@@ -1,7 +1,6 @@
 // The wire: the event stream read through fetch, and the queue of ops awaiting their echo.
 
 const FRAME_END = "\n\n";
-const UNSENT = "unsent";
 
 export function newId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -14,9 +13,9 @@ export function newId() {
 }
 
 // Resolves when the server ends the stream; rejects when it refuses, with the refusal's `status`, or when the
-// connection fails. `opened()` is told once the server accepts the stream, before any event arrives.
-export async function readEventStream(url, handlers, opened = () => {}) {
-  const response = await fetch(url, { headers: { Accept: "text/event-stream" } });
+// connection fails or `signal` aborts it. `opened()` is told once the server accepts the stream, before any event arrives.
+export async function readEventStream(url, handlers, opened = () => {}, signal = undefined) {
+  const response = await fetch(url, { headers: { Accept: "text/event-stream" }, signal });
   if (!response.ok || !response.body) {
     throw Object.assign(new Error(`event stream refused: ${response.status}`), { status: response.status });
   }
@@ -61,8 +60,9 @@ function dispatchFrame(frame, handlers) {
 }
 
 // Ops are posted one at a time in the order issued ([SYNC-10]) and stay pending until their echo,
-// a snapshot that already holds them, or a refusal. `onSettled(op, refusal)` is told once per op
-// when it stops pending; `refusal` is the error code, or null when the op was not refused.
+// a snapshot that already holds them, a refusal, or a failure to reach the server. `onSettled(op, outcome)` is
+// told once per op when it stops pending: `outcome.refusal` is the server's error code, or null when the op was
+// not refused, and `outcome.unsent` is true when the server never answered. An unsent op is not retried.
 export function createOpQueue(opsUrl, onSettled = () => {}) {
   const pending = [];
   let sending = false;
@@ -89,8 +89,10 @@ export function createOpQueue(opsUrl, onSettled = () => {}) {
     sending = false;
     entry.seq = reply.seq;
 
-    if (reply.refusal !== null) {
-      discard(entry, reply.refusal);
+    if (reply.unsent) {
+      discard(entry, { unsent: true });
+    } else if (reply.refusal !== null) {
+      discard(entry, { refusal: reply.refusal });
     } else if (entry.seq === null || entry.seq <= snapshotSeq) {
       discard(entry);
     }
@@ -98,14 +100,14 @@ export function createOpQueue(opsUrl, onSettled = () => {}) {
     sendNext();
   }
 
-  function discard(entry, refusal = null) {
+  function discard(entry, { refusal = null, unsent = false } = {}) {
     const index = pending.indexOf(entry);
     if (index < 0) {
       return;
     }
 
     pending.splice(index, 1);
-    onSettled(entry.op, refusal);
+    onSettled(entry.op, { refusal, unsent });
   }
 
   function acknowledge(opId) {
@@ -135,11 +137,11 @@ async function post(opsUrl, op) {
 
     const reply = await response.json().catch(() => ({}));
     if (!response.ok) {
-      return { seq: null, refusal: String(reply.error ?? response.status) };
+      return { seq: null, refusal: String(reply.error ?? response.status), unsent: false };
     }
 
-    return { seq: reply.seq ?? null, refusal: null };
+    return { seq: reply.seq ?? null, refusal: null, unsent: false };
   } catch {
-    return { seq: null, refusal: UNSENT };
+    return { seq: null, refusal: null, unsent: true };
   }
 }

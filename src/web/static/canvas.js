@@ -19,7 +19,6 @@ const REFUSAL_MESSAGES = {
   image_quota_exceeded: "The chamber holds as many images as it may.",
   image_too_large: "That image is too large.",
   payload_too_large: "That change is too large.",
-  unsent: "The change could not be sent.",
 };
 
 const canvas = document.querySelector("canvas");
@@ -599,9 +598,11 @@ function rejoin() {
   location.assign(CHAMBER_PATH);
 }
 
-function opSettled(op, refusal) {
+function opSettled(op, { refusal, unsent }) {
   if (refusal !== null) {
     refused(refusal);
+  } else if (unsent) {
+    connectionLost();
   }
 
   if (op.type === "delete") {
@@ -679,7 +680,7 @@ async function uploadImage(file) {
     const reply = await response.json().catch(() => ({}));
     refused(String(reply.error ?? response.status));
   } catch {
-    refused("unsent");
+    connectionLost();
   }
 
   return null;
@@ -927,19 +928,35 @@ function streamOpened() {
   }
 }
 
+let streamAbort = new AbortController();
+
+// A request the server never answered means the connection is lost even if the event stream looks open, so the
+// stream is dropped and reopened to resync from a fresh snapshot. Nothing is reopened once the session is refused.
+function connectionLost() {
+  if (streamAbort === null) {
+    return;
+  }
+
+  showConnectionState("disconnected");
+  streamAbort.abort();
+}
+
 // Keeps the event stream open: a stream that ends or fails is reopened with a fresh handshake ([SYNC-6],
 // [SYNC-9b]), and the board stays as last known meanwhile. A refused session stops it until the member rejoins.
 async function stayConnected() {
   for (let attempt = 0; ; attempt += 1) {
     let opened = false;
 
+    streamAbort = new AbortController();
+
     try {
       await readEventStream(`${CHAMBER_PATH}/events`, streamHandlers, () => {
         opened = true;
         streamOpened();
-      });
+      }, streamAbort.signal);
     } catch (error) {
       if (error.status === UNAUTHORIZED) {
+        streamAbort = null;
         rejoinOverlay.open();
         return;
       }
