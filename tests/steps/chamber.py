@@ -997,6 +997,8 @@ class Chamber:
 
     @property
     def path(self) -> str:
+        """The tab's current path. `page.url` only moves when Playwright dispatches events, so yield to it first."""
+        self.page.wait_for_timeout(1)
         return urlsplit(self.page.url).path
 
     def board_shown(self) -> bool:
