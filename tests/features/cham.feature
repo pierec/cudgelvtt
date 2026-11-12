@@ -123,6 +123,21 @@ Feature: Chamber lifecycle and sessions
     When Alice joins with the obol "WRONGWRNG"
     Then the request is rejected with status 403 and code "invalid_obol"
 
+  @CHAM-4h @API-8 @http
+  Scenario: Joining through a chamber's path with its obol succeeds
+    Given a visitor created a chamber named "Keep"
+    When Alice joins that chamber through its path
+    Then the response status is 200
+    And the response has fields "id, client_id, name, url"
+
+  @CHAM-4h @http
+  Scenario: Joining through a chamber's path with another chamber's obol is refused
+    Given a visitor created a chamber named "Keep"
+    And a visitor created a chamber named "Hall"
+    When Alice joins "Keep" through its path with the obol of "Hall"
+    Then the request is rejected with status 403 and code "invalid_obol"
+    And the response issues no session cookie
+
   @CHAM-4b @http
   Scenario Outline: The session cookie carries its protective attributes
     When Alice joins a new chamber

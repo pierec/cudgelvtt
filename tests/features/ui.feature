@@ -268,6 +268,13 @@ Feature: User interface
     When the visitor enters a wrong obol
     Then a join failure message is visible
 
+  @CHAM-4h @ui
+  Scenario: The join form refuses an obol for another chamber
+    Given a visitor on the join form of a chamber
+    When the visitor enters the obol of another chamber
+    Then a join failure message is visible
+    And the visitor has not joined the other chamber
+
   @UI-11 @ui
   Scenario: A lost connection shows the banner
     When Alice's connection is lost
