@@ -505,17 +505,29 @@ stops producing strays. Designed after M3 and implemented after M3b.
       corridor when none is being drawn (clicks on rooms, walls and doors
       still place and attach points). Shift-click extends the selection
       ([UI-7]). Worth doing first: it is the most frequent annoyance.
-- Spec IDs affected:
-  - New: door snapping and its priority, door-removal effects, route
-    styles, free placement, telling doors apart, door hover preview, door
-    and room label editing, color history, the paintbrush, and placement
-    selecting.
+- [ ] Size readout. While a room or shape is drawn with its tool or resized
+      with its handles, the client shows its current size next to it as
+      `<w> × <h>` in world units (the user chose world units, not grid
+      squares), snapped when snapping is on and rounded to whole units. It
+      disappears when the gesture ends and is client-only ([UI-25]).
+- Spec IDs affected (spec v0.20):
+  - New: door label [OBJ-12b]; ellipse side [ROOM-10e]; free placement and
+    snapping [ROOM-12c], [ROOM-12d]; door snapping and its priority
+    [CORR-7], [CORR-7b]; door-removal effects [CORR-8], [CORR-8b]; route
+    styles [OPS-10u], [UI-16], [UI-16b], [UI-17], [UI-17b], [UI-17c],
+    [UI-17d], [UI-18], [UI-18b]; unknown door [OPS-10v]; door hover
+    preview [UI-6c]; door and room label editing [UI-19], [UI-20]; telling
+    doors apart [UI-21], [UI-21b]; color history [UI-22], [UI-22b],
+    [UI-22c]; the paintbrush [UI-23], [UI-23b], [UI-23c]; placement
+    selecting [UI-24], [UI-24b], [UI-24c], [UI-24d], [UI-24e], [UI-24f];
+    size readout [UI-25], [UI-25b], [UI-25c], [UI-25d].
   - Rewritten: [OBJ-11], [OBJ-12], [ROOM-10d], [ROOM-11c], [ROOM-12b],
-    [ROOM-13], [UI-1], [UI-6], [UI-13].
+    [ROOM-13], [UI-1], [UI-6], [UI-13]; also [SYNC-3] (effects on an
+    `update`) and [API-4] (codes).
   - Withdrawn with a tombstone: [ROOM-12], [OPS-10e].
 - ADRs, `Proposed` when the milestone starts: door-attached corridor ends
-  with effects on `update`; ellipse doors addressed by angle; corridor
-  routes.
+  with effects on `update` (0027); ellipse doors addressed by angle (0028);
+  corridor routes (0029).
 
 ### M4 - Undo and playtest polish
 - **Selector:** `undo`, then the full suite.

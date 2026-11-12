@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.19, frozen for the v1 acceptance suite.
+Status: v0.20, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -161,9 +161,10 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-9d] Note text overflow MUST be clipped, with a visual indicator.
 - [OBJ-10] `image` props: `file` reference, `natural_w`, `natural_h`. (Umbrella ID over the prop set.)
 - [OBJ-10b] A dropped image's initial size preserves its aspect ratio and fits within 400 world units on its longer side; the user MAY resize it freely afterwards.
-- [OBJ-11] `corridor` props: `width` and an ordered list of at least 2 points. Each point is either `{"dx", "dy"}` (Free, relative to the corridor anchor) or `{"room", "side", "t"}` (Attached). (Umbrella ID over the prop set.)
+- [OBJ-11] `corridor` props: `width`, `route` (straight | elbow | manual), and `points`, an ordered list of at least 2 points. Each point is either `{"dx", "dy"}` (Free, relative to the corridor anchor), `{"room", "side", "t"}` (Attached to a wall), or `{"room", "door"}` (Attached to the door numbered `door`). (Umbrella ID over the prop set.)
 - [OBJ-11b] A corridor's `w` and `h` MUST be 0; its extent is defined by its points.
-- [OBJ-12] A door is `{side, t, n}`: a compass wall address, a 0..1 position along the wall, and a per-room number.
+- [OBJ-12] A door is `{side, t, n, label}`: a compass wall address, a 0..1 position along the wall ([ROOM-10c], [ROOM-10d]), a per-room number, and a text label. (Umbrella ID over the field set.)
+- [OBJ-12b] A door's `label` MAY be omitted; an omitted label is `""`.
 - [OBJ-13] A `color` prop is `#` followed by six hexadecimal digits, in either case ([OPS-10t]).
 
 ## ROOM — Room semantics
@@ -202,12 +203,15 @@ Doors & wall addressing:
 
 - [ROOM-10b] Outlines are defined within the room's `w × h` box, clockwise from the first listed vertex. Rect: its four corners from top-left. Triangle: apex `(w/2, 0)`, `(w, h)`, `(0, h)`. Flat-top hex: `(w/4, 0)`, `(3w/4, 0)`, `(w, h/2)`, `(3w/4, h)`, `(w/4, h)`, `(0, h/2)`.
 - [ROOM-10c] A wall point is `A + t·(B − A)` where `A → B` is the wall in clockwise order: rect N runs left to right, E top to bottom, S right to left, W bottom to top.
-- [ROOM-10d] On an ellipse a side is a fixed point at compass angle `θ` (N = 0°, clockwise in 45° steps): `(w/2 + (w/2)·sin θ, h/2 − (h/2)·cos θ)`. `t` is ignored.
+- [ROOM-10d] On an ellipse, `t` is the clockwise angle fraction from N, `θ = 360°·t`, and the wall point is `(w/2 + (w/2)·sin θ, h/2 − (h/2)·cos θ)`; `side` does not affect the position.
+- [ROOM-10e] On an ellipse, the client sets the `side` of a door or attachment it places to the compass point nearest its angle.
 - [ROOM-11b] Each door carries a per-room number `n`, unique among the room's doors, assigned by the client as `max(n)+1`, or 1 for the first.
-- [ROOM-11c] The door number is rendered next to the door.
-- [ROOM-12] The client spreads a wall's doors at `t = (i+1)/(count+1)` when a door is added.
-- [ROOM-12b] The user MAY drag a door along its wall to adjust `t`.
-- [ROOM-13] Ellipse rooms allow at most one door per side ([OPS-10e]); other shapes allow unlimited doors per wall.
+- [ROOM-11c] A door's `label` is rendered next to the door, or its number `n` when the label is empty.
+- [ROOM-12] (tombstone) withdrawn: a new door lands where it is clicked ([ROOM-12c]) instead of spreading the wall's doors.
+- [ROOM-12b] The user MAY drag a door anywhere along its room's outline; it follows the nearest wall, across corners, taking that wall's `side` and `t`.
+- [ROOM-12c] A door added with the door tool lands at the wall point nearest the click.
+- [ROOM-12d] With snapping on, a door placed or dragged on a wall that runs along an axis snaps to the grid along that wall.
+- [ROOM-13] A room allows any number of doors on any wall, ellipses included.
 - [ROOM-14] Door edits replace the whole `doors` array via a props patch ([OPS-3b]).
 
 ## CORR — Corridor anchoring
@@ -223,6 +227,10 @@ Doors & wall addressing:
 - [CORR-5d] Grid snapping does not apply to an endpoint that attaches; `t` derives from the unsnapped pointer position.
 - [CORR-5c] Dragging an attached endpoint away detaches it to Free at its dropped position.
 - [CORR-6] Only endpoints attach; middle points MUST be Free ([OPS-10p]).
+- [CORR-7] Releasing a dragged or freshly drawn endpoint within snap distance ([CORR-5b]) of a door attaches it to that door as `{room, door: n}`, in preference to any wall.
+- [CORR-7b] A door-attached point resolves to its door's current wall point, so it follows the door when the door moves.
+- [CORR-8] When a room `update` leaves no door with a number that corridor points are attached to, the server converts those points to wall attachments at that door's last `side` and `t`, as part of the update.
+- [CORR-8b] The room's `update` event carries each conversion in `effects` as `{id, patch: {props}}`; clients apply effects as given.
 
 ## OPS — Operations
 
@@ -246,7 +254,7 @@ Doors & wall addressing:
 - [OPS-10b] Reject `room_cannot_have_parent`: a room with a non-empty `parent`.
 - [OPS-10c] Reject `unknown_attachment_room`: an Attached point naming a room that is not live.
 - [OPS-10d] Reject `t_out_of_range`: a door or attachment `t` outside [0,1].
-- [OPS-10e] Reject `duplicate_ellipse_side`: two doors on the same side of an ellipse room.
+- [OPS-10e] (tombstone) withdrawn: ellipse doors sit at any angle, so one side may hold several doors ([ROOM-13]).
 - [OPS-10f] Reject `payload_too_large`: an op body over the [MEM-1b] limit.
 - [OPS-10g] Reject `unknown_kind`: a `kind` outside [OBJ-6].
 - [OPS-10h] Reject `immutable_field`: a patch naming `id` or `kind`.
@@ -262,6 +270,8 @@ Doors & wall addressing:
 - [OPS-10r] Reject `invalid_name`: a `meta` name failing [CHAM-1c].
 - [OPS-10s] Reject `invalid_payload`: an `op_id` that is empty or longer than 64 bytes.
 - [OPS-10t] Reject `invalid_payload`: a `color` failing [OBJ-13].
+- [OPS-10u] Reject `invalid_corridor`: a `straight` or `elbow` corridor with other than 2 points.
+- [OPS-10v] Reject `unknown_attachment_door`: a door attachment naming a door number that its room does not have.
 
 ## SYNC — Synchronization
 
@@ -269,7 +279,7 @@ Doors & wall addressing:
 - [SYNC-2] On connect the first event is `snapshot`: `{client_id, meta: {name, grid_period}, seq, objects[], peers[]}`. `seq` is 0 before any op has applied, and `peers` includes the connecting client.
 - [SYNC-2b] Each applied op appears in the snapshot or as a later event for a connecting subscriber, exactly one of the two.
 - [SYNC-3b] An `op` event's `op` is the op as applied, including any server-assigned `z`.
-- [SYNC-3] Subsequent `op` events arrive in seq order without gaps, each with SSE `id: <seq>` and data `{seq, client_id, op, effects}`; `effects` is an empty array unless the op is a room delete.
+- [SYNC-3] Subsequent `op` events arrive in seq order without gaps, each with SSE `id: <seq>` and data `{seq, client_id, op, effects}`; `effects` is an empty array unless the op is a room delete ([ROOM-6b], [CORR-4b]) or a room update that removes a door with attached corridor points ([CORR-8b]).
 - [SYNC-4] `presence` events carry `{status, client_id, name, count}`; `status` is `join`, `leave`, or `rename`.
 - [SYNC-5] The server emits an SSE comment line roughly every `keepalive_seconds`.
 - [SYNC-6] A reconnect performs a fresh full handshake with a new snapshot; `Last-Event-ID` is not consulted.
@@ -408,7 +418,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | 409 | `duplicate_id`, `stale_op`, `name_taken` |
   | 413 | `payload_too_large`, `image_too_large` |
   | 415 | `unsupported_image` |
-  | 422 | `invalid_name`, `invalid_display_name`, `parent_not_room`, `room_cannot_have_parent`, `corridor_cannot_have_parent`, `unknown_attachment_room`, `t_out_of_range`, `duplicate_ellipse_side`, `duplicate_door_number`, `unknown_kind`, `immutable_field`, `invalid_grid_period`, `rotation_not_allowed`, `parent_without_coordinates`, `invalid_size`, `invalid_corridor`, `unknown_image`, `object_quota_exceeded`, `image_quota_exceeded` |
+  | 422 | `invalid_name`, `invalid_display_name`, `parent_not_room`, `room_cannot_have_parent`, `corridor_cannot_have_parent`, `unknown_attachment_room`, `unknown_attachment_door`, `t_out_of_range`, `duplicate_door_number`, `unknown_kind`, `immutable_field`, `invalid_grid_period`, `rotation_not_allowed`, `parent_without_coordinates`, `invalid_size`, `invalid_corridor`, `unknown_image`, `object_quota_exceeded`, `image_quota_exceeded` |
   | 429 | `subscriber_limit`, `chamber_limit` |
 
 - [API-5] Image uploads accept PNG, JPEG, WebP, and GIF identified by magic bytes, whatever the declared type; anything else is rejected with `unsupported_image`.
@@ -438,7 +448,7 @@ Chamber shell:
 +----------------------------------------------------------------------+
 | The Sunken Vault ✎   Ann, Brego +2  [share] [grid: 10] [snap ✓]      |
 +----------------------------------------------------------------------+
-| [select][pan][room][shape][corr][note][door][img] [↶][↷]  zoom: 100% |
+| [select][pan][room][shape][corr][note][door][img][paint] [↶][↷] 100% |
 +----------------------------------------------------------------------+
 |                         (infinite canvas)                            |
 +----------------------------------------------------------------------+
@@ -447,6 +457,7 @@ Selected-room popover:
 
 +--------------------------------+
 | shape: [rect ▾]   color: [■]   |
+|   recent: [■][■][■][■]         |
 | w: [ 40 ]  h: [ 30 ]           |
 | label: [________________]      |
 | [front] [back] [delete]        |
@@ -455,7 +466,7 @@ Selected-room popover:
 
 ### Behaviors
 
-- [UI-1] Tools are select/move, pan, room, shape, corridor, note, door, image.
+- [UI-1] Tools are select/move, pan, room, shape, corridor, note, door, image, paintbrush.
 - [UI-1b] The wheel zooms and a control resets the zoom to 100%, where one world unit is one CSS pixel; a new view starts at 100% with integer screen offsets.
 - [UI-1c] Space-drag and middle-drag pan the view.
 - [UI-2] Dragging a rectangle with the room or shape tool emits one `add` on release.
@@ -467,8 +478,9 @@ Selected-room popover:
 - [UI-4d] Ending an edit with unchanged text emits no op.
 - [UI-4c] Drag handles resize a note ([OBJ-9b]).
 - [UI-5] Dropping an image file on the canvas uploads it, then emits one `add` referencing it.
-- [UI-6] With the door tool on a selected room, clicking a wall adds an auto-numbered door ([ROOM-11b]).
+- [UI-6] With the door tool, a click on a room, or within 16 px of one of its walls, adds an auto-numbered door ([ROOM-11b]) whether or not the room is selected.
 - [UI-6b] Clicking an existing door with the door tool removes it.
+- [UI-6c] With the door tool, a ghost door previews the door a click would add: at the nearest wall point of the room under the pointer, or of any wall within 16 px.
 - [UI-7] A click selects an object, and shift-click extends the selection.
 - [UI-7b] The Del key and the popover delete the selection, emitting one op per object.
 - [UI-8] Grid snapping is a per-client preference: on by default, toggleable, not synced.
@@ -479,7 +491,7 @@ Selected-room popover:
 - [UI-10c] A Copy button beside the shown obol puts exactly the obol on the clipboard.
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
 - [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as markup, in both server-rendered pages and the client.
-- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and shapes include `outline` as world `{x, y}` vertices clockwise per [ROOM-10b], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; rooms include `doors` as `{n, x, y}` and the drawn `label` text; corridors include resolved `points`; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices`, `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), and `snapping`.
+- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and shapes include `outline` as world `{x, y}` vertices clockwise per [ROOM-10b], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; rooms include `doors` as `{n, x, y, text}` with the drawn door `text`, and the drawn `label` text; corridors include resolved `points` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices`, `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `ghostDoor` (the previewed door as world `{room, x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
 - [UI-14] Entering the board under a lost-soul name ([CHAM-4f]) prompts for a display name unless the browser remembers one; dismissing the prompt keeps the current name.
 - [UI-14b] Entering the board under a lost-soul name applies the display name last chosen in the same browser, in any chamber, without a prompt; if that name is taken ([CHAM-5c]), the board prompts instead.
 - [UI-14d] A name refused as taken shows a message in the name prompt, which stays open.
@@ -487,6 +499,34 @@ Selected-room popover:
 - [UI-15] The client draws each room and shape with the outline of its `shape` prop ([ROOM-10b]), filled with its `color`; an ellipse is inscribed in its `w × h` box.
 - [UI-15b] The client draws a room's `label` as text centered in the room.
 - [UI-15c] The client draws an image object's file stretched to the object's box and rotated with it ([OBJ-5]).
+- [UI-16] With the corridor tool, dragging from one point to another emits one `add` of an `elbow` corridor between them.
+- [UI-16b] A corridor drawn by clicks ([UI-3]) has route `manual`.
+- [UI-17] The client draws an `elbow` corridor as an orthogonal path whose ends each leave for one grid period along their wall's outward normal, snapped to the nearest axis; the path is derived on every render and never stored.
+- [UI-17b] A Free end of an `elbow` corridor leaves along the axis on which the other end lies farther away, toward that end.
+- [UI-17c] Perpendicular stubs of an `elbow` corridor meet at one corner, as an L; parallel stubs are joined by a middle segment halfway between the stub ends, as a Z.
+- [UI-17d] The client draws a `straight` corridor as one segment between its ends.
+- [UI-18] The popover of a selected corridor offers a route picker, which changes the corridor's `route` with one `update`.
+- [UI-18b] Switching a `manual` corridor to `straight` or `elbow` drops its middle points.
+- [UI-19] Double-clicking a door with the select tool edits its label inline, and the label is sent as one `update` of its room when editing ends.
+- [UI-20] Double-clicking a room with the select tool edits its label inline, and the label is sent as one `update` when editing ends; the popover's label field remains.
+- [UI-21] Two doors of different rooms clash when they show the same text and stand at most 4 grid periods apart, measured in world units.
+- [UI-21b] A clashing door shows `<room label>·<text>`, or its text alone when its room has no label; this is decided at render time and never stored.
+- [UI-22] The client remembers the last 16 distinct colors committed through its color inputs, compared ignoring case, most recent first; committing a remembered color moves it to the front.
+- [UI-22b] A swatch row under every color input shows the remembered colors, and clicking a swatch commits its color as the input would.
+- [UI-22c] Remembered colors are kept per chamber in the browser's `localStorage`, keyed by chamber id, so they survive a reload and do not appear in other chambers.
+- [UI-23] With the paintbrush tool, the first click on an object picks up its style, and each later click on an object applies that style with one `update`.
+- [UI-23b] A style is `color` and `shape` for rooms and shapes, `color` and `size` for notes, and `width` and `route` for corridors; applying it sets only the fields both objects have, dropping middle points when a route leaves `manual` ([UI-18b]), and sends nothing when they share none.
+- [UI-23c] Esc or choosing another tool drops the picked-up style.
+- [UI-24] A tool stays active after placing an object.
+- [UI-24b] An object this tab placed becomes the only selection when its `add` event arrives; a placed note still opens for editing ([UI-4]).
+- [UI-24c] With the room or shape tool, a click on an object without a drag selects it and adds nothing.
+- [UI-24d] With the note tool, a click on a note selects it and adds nothing; a click anywhere else, including inside a room, still places a note.
+- [UI-24e] With the corridor tool, a click on a corridor while none is being drawn selects it and starts none; clicks on rooms, walls and doors still place points.
+- [UI-24f] With the room, shape, note or corridor tool, a shift-click on an object that a click would select extends the selection ([UI-7]).
+- [UI-25] While a room or shape is being drawn with the room or shape tool, the client shows a size readout next to it.
+- [UI-25b] While a room or shape is being resized with its handles, the client shows a size readout next to it.
+- [UI-25c] The size readout reads `<w> × <h>` in world units, each rounded to the nearest whole unit, after any grid snapping (`40 × 30`).
+- [UI-25d] The size readout disappears when the gesture ends; it is never stored or sent.
 
 ## TRACE — Traceability
 
@@ -508,6 +548,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.20: mapping gets faster and more abstract. Corridors gain a `route`: `straight` and `elbow` connectors hold only their two ends and the client derives the elbow path, while `manual` keeps hand-placed points (ADR 0029). A corridor end can attach to a door; removing the door turns those ends into wall attachments, carried as `effects` on the room's `update` (ADR 0027). Doors land where they are clicked, can be dragged around corners, carry an optional label, and sit at any angle on an ellipse, so an ellipse side may hold several doors (ADR 0028). Doors that look alike nearby show their room's label. The board gains inline label editing, a per-chamber color history, a paintbrush tool, placing tools that select instead of creating strays, and a size readout in world units while a room or shape is drawn or resized. Reworded [OBJ-11], [OBJ-12], [ROOM-10d], [ROOM-11c], [ROOM-12b], [ROOM-13], [SYNC-3], [API-4], [UI-1], [UI-6], [UI-13]; withdrew [ROOM-12], [OPS-10e]; added [OBJ-12b], [ROOM-10e], [ROOM-12c], [ROOM-12d], [CORR-7], [CORR-7b], [CORR-8], [CORR-8b], [OPS-10u], [OPS-10v], [UI-6c], [UI-16], [UI-16b], [UI-17], [UI-17b], [UI-17c], [UI-17d], [UI-18], [UI-18b], [UI-19], [UI-20], [UI-21], [UI-21b], [UI-22], [UI-22b], [UI-22c], [UI-23], [UI-23b], [UI-23c], [UI-24], [UI-24b], [UI-24c], [UI-24d], [UI-24e], [UI-24f], [UI-25], [UI-25b], [UI-25c], [UI-25d].
 - v0.19: rooms and shapes are drawn by their `shape` outline, room labels are drawn, and images are drawn from their files; the render list exposes outlines and labels so they can be checked. Reworded [UI-13]; added [UI-15], [UI-15b], [UI-15c].
 - v0.18: a visitor on one chamber's join form expects to enter that chamber, but `POST /join` admits to whichever chamber the obol names. The join form now posts to `POST /c/{id}/join`, which refuses an obol for any other chamber; `POST /join` stays for the landing page, which has only the obol (ADR 0026). Reworded [API-1], [API-8]; added [CHAM-4h].
 - v0.17: grid snapping covers every object, not only rooms and shapes, so notes and images also snap when created, moved or resized. Reworded [UI-8b].
