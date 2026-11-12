@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.14, frozen for the v1 acceptance suite.
+Status: v0.15, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -113,9 +113,12 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [CHAM-4c] Each successful join mints a new `client_id`; the cookie carries that `client_id` and the display name.
 - [CHAM-4d] `GET /c/{id}` with a valid session MUST re-issue the cookie with a fresh expiry.
 - [CHAM-4e] A display name MUST be 1 to 40 characters after trimming; otherwise the rename is rejected with `invalid_display_name`.
-- [CHAM-4f] A join gives the member the display name `Lost soul #N`, where N is the lowest positive integer such that no connected member of that chamber is named `Lost soul #N`.
+- [CHAM-4f] A join gives the member a lost-soul display name: `Lost soul #` followed by 4 random characters from the [CHAM-2] alphabet (`Lost soul #K7QM`), drawn again while a connected member of the chamber holds it.
 - [CHAM-4g] A member changes their display name via `POST /c/{id}/name`; the server re-issues the session cookie, with the same `client_id` and attributes, carrying the new name.
-- [CHAM-5] Duplicate display names are allowed; `client_id`s disambiguate.
+- [CHAM-5] (tombstone) withdrawn: display names are unique among connected members ([CHAM-5b]).
+- [CHAM-5b] No two connected members of a chamber share a display name; names compare ignoring case.
+- [CHAM-5c] A rename to a name that another connected member holds is rejected with `name_taken`; a member may change the case of their own name.
+- [CHAM-5d] A member connecting under a name that another connected member holds is connected under a fresh lost-soul name ([CHAM-4f]), and the event stream's response re-issues the session cookie with it.
 - [CHAM-6] A missing, expired, tampered, or other-chamber cookie yields 401 `invalid_session` on the `events`, `ops`, `img`, and `name` routes.
 - [CHAM-6b] On 401 the client MUST present a rejoin overlay and keep the last known board visible behind it.
 - [CHAM-6c] Every `/c/{id}` route naming a chamber that does not exist responds 404 `unknown_chamber`.
@@ -398,7 +401,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | 401 | `invalid_session` |
   | 403 | `invalid_obol` |
   | 404 | `unknown_chamber`, `not_found` |
-  | 409 | `duplicate_id`, `stale_op` |
+  | 409 | `duplicate_id`, `stale_op`, `name_taken` |
   | 413 | `payload_too_large`, `image_too_large` |
   | 415 | `unsupported_image` |
   | 422 | `invalid_name`, `invalid_display_name`, `parent_not_room`, `room_cannot_have_parent`, `corridor_cannot_have_parent`, `unknown_attachment_room`, `t_out_of_range`, `duplicate_ellipse_side`, `duplicate_door_number`, `unknown_kind`, `immutable_field`, `invalid_grid_period`, `rotation_not_allowed`, `parent_without_coordinates`, `invalid_size`, `invalid_corridor`, `unknown_image`, `object_quota_exceeded`, `image_quota_exceeded` |
@@ -473,8 +476,9 @@ Selected-room popover:
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
 - [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as markup, in both server-rendered pages and the client.
 - [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms include `doors` as `{n, x, y}`; corridors include resolved `points`; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices`, `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), and `snapping`.
-- [UI-14] Entering the board under a `Lost soul #N` name ([CHAM-4f]) prompts for a display name unless the browser remembers one; dismissing the prompt keeps the current name.
-- [UI-14b] Entering the board under a `Lost soul #N` name applies the display name last chosen in the same browser, in any chamber, without a prompt.
+- [UI-14] Entering the board under a lost-soul name ([CHAM-4f]) prompts for a display name unless the browser remembers one; dismissing the prompt keeps the current name.
+- [UI-14b] Entering the board under a lost-soul name applies the display name last chosen in the same browser, in any chamber, without a prompt; if that name is taken ([CHAM-5c]), the board prompts instead.
+- [UI-14d] A name refused as taken shows a message in the name prompt, which stays open.
 - [UI-14c] A member can change their display name from the board at any time.
 
 ## TRACE — Traceability
@@ -497,6 +501,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.15: display names are unique among connected members, ignoring case. Presence is the only place names meet, so a stored member list is not needed: a rename to a taken name is refused, and a member returning under a name taken meanwhile is connected as a fresh lost soul. A lost soul's suffix is 4 random characters, redrawn while taken, instead of the lowest free number, which two simultaneous joins could both take. Reworded [CHAM-4f], [UI-14], [UI-14b], [API-4]; withdrew [CHAM-5]; added [CHAM-5b], [CHAM-5c], [CHAM-5d], [UI-14d].
 - v0.14: the obol carries its chamber id (`ID-SECRET`), so joining takes the obol alone through `POST /join`; the secret keeps its 9 characters and its hash. The display name moves from the join form to the board: a join is named `Lost soul #N`, the board asks for a name or applies one remembered by the browser, and a rename re-issues the cookie and broadcasts a `rename` presence event. Reworded [CHAM-3], [CHAM-3b], [CHAM-4], [CHAM-4e], [CHAM-6], [SYNC-4], [API-1], [API-8]; withdrew [CHAM-2c]; added [CHAM-3f], [CHAM-4f], [CHAM-4g], [PRES-7], [PRES-7b], [UI-14], [UI-14b], [UI-14c].
 - v0.13: the obol shown after creation can be copied with one click, so it is not mistyped when shared. Added [UI-10c].
 - v0.12: op dedupe covers only a client's recent ops, at most 16 applied within 2 minutes, instead of the whole retained op log, so its memory no longer grows with `op_log_retain`. Ops carry an optional `age_ms` and are rejected as `stale_op` after a minute, without synchronized clocks. `op_id` is limited to 64 bytes. Reworded [OPS-8] and [PER-4]; added [OPS-8c] and [OPS-10s].
