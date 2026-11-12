@@ -19,7 +19,6 @@ PATCH_FIELD = ENUM("field", "x", "y", "w", "h", "rot", "z")
 UNKNOWN_KIND = "statue"
 NEVER_UPLOADED_FILE = "f" * 64 + ".png"
 NON_FINITE_MARKER = "__non_finite__"
-UNKNOWN_ROUTE = "zigzag"
 
 
 @pytest.fixture
@@ -47,9 +46,7 @@ def malformed_bodies() -> dict[str, str]:
     extra_field = {**valid, "bogus": 1}
     string_x = objs.add_op(objs.note(x="1", y=2))
     odd_shape = objs.add_op(objs.room(props={**objs.default_props("room"), "shape": "pentagon"}))
-    odd_side = objs.add_op(objs.room(props={**objs.default_props("room"), "doors": [objs.door("Q", 0.5, 1)]}))
-    door_with_kind = objs.add_op(objs.room(props={**objs.default_props("room"), "doors": [{**objs.door("N", 0.5, 1), "kind": "arch"}]}))
-    odd_route = objs.add_op(objs.corridor(route=UNKNOWN_ROUTE))
+    walled_end = objs.add_op(objs.line(points=[objs.free_end(0, 0), {"object": objs.new_id(), "side": "N"}]))
     non_finite = json.dumps(objs.add_op(objs.note(x=NON_FINITE_MARKER, y=2))).replace(f'"{NON_FINITE_MARKER}"', "1e999")
 
     return {
@@ -59,10 +56,8 @@ def malformed_bodies() -> dict[str, str]:
         "with an unknown field": json.dumps(extra_field),
         "with a string for x": json.dumps(string_x),
         "with an unknown shape": json.dumps(odd_shape),
-        "with an unknown side": json.dumps(odd_side),
         "with the non-finite number 1e999": non_finite,
-        "with a door carrying a kind": json.dumps(door_with_kind),
-        "with an unknown route": json.dumps(odd_route),
+        "with a line end carrying a side": json.dumps(walled_end),
     }
 
 
@@ -276,30 +271,12 @@ def _(vtt: Vtt, who: str, nick: str, parent: str):
     vtt.add_object(who, nick, objs.note(x=0, y=0, parent=vtt.objects.id_of(parent)))
 
 
-@when(rx("{who} adds a corridor attached to room {room}", who=WHO(), room=QUOTED("room")))
-def _(vtt: Vtt, who: str, room: str):
-    points = [objs.free_point(0, 0), objs.attached_point(vtt.objects.id_of(room), "N", 0.5)]
-    vtt.post_op(who, objs.add_op(objs.corridor(points=points)))
-
-
-@when(rx("{who} adds {subject} with t {t}", who=WHO(), subject=ENUM("subject", "a door", "a corridor attachment"), t=NUM("t")))
-def _(vtt: Vtt, who: str, subject: str, t: float):
-    if subject == "a door":
-        doors = [objs.door("N", t, 1)]
-        vtt.post_op(who, objs.add_op(objs.room(props={**objs.default_props("room"), "doors": doors})))
-        return
-
-    vtt.seed("Wall", objs.room(x=0, y=0, w=40, h=20))
-    points = [objs.free_point(0, 0), objs.attached_point(vtt.objects.id_of("Wall"), "N", t)]
-    vtt.post_op(who, objs.add_op(objs.corridor(points=points)))
-
-
 @when(rx("{who} adds a note sized {size}", who=WHO(), size=SIZE()))
 def _(vtt: Vtt, who: str, w: float, h: float):
     vtt.post_op(who, objs.add_op(objs.note(x=0, y=0, w=w, h=h)))
 
 
-@when(rx("{who} adds a {kind} with color {color}", who=WHO(), kind=ENUM("kind", "note", "room", "shape"), color=QUOTED("color")))
+@when(rx("{who} adds a {kind} with color {color}", who=WHO(), kind=ENUM("kind", "note", "room", "shape", "line", "feature"), color=QUOTED("color")))
 def _(vtt: Vtt, who: str, kind: str, color: str):
     vtt.post_op(who, objs.add_op(objs.build_object(kind, color=color)))
 
@@ -309,35 +286,10 @@ def _(vtt: Vtt, who: str, body: str):
     vtt.post_op(who, malformed_bodies()[body])
 
 
-@when(rx("{who} adds a corridor with {n} point{s}", who=WHO(), n=INT("n"), s=Fragment("s?")))
-def _(vtt: Vtt, who: str, n: int):
-    points = [objs.free_point(index * 10, 0) for index in range(n)]
-    vtt.post_op(who, objs.add_op(objs.corridor(points=points)))
-
-
-def corridor_with_route(route: str, n: int) -> dict:
-    return objs.corridor(route=route, points=[objs.free_point(index * 10, index % 2 * 10) for index in range(n)])
-
-
-@when(rx("{who} adds a corridor with route {route} and {n} points", who=WHO(), route=QUOTED("route"), n=INT("n")))
-def _(vtt: Vtt, who: str, route: str, n: int):
-    vtt.post_op(who, objs.add_op(corridor_with_route(route, n)))
-
-
-@given(rx("a corridor {nick} with route {route} and {n} points", nick=QUOTED("nick"), route=QUOTED("route"), n=INT("n")))
-def _(vtt: Vtt, nick: str, route: str, n: int):
-    vtt.seed(nick, corridor_with_route(route, n))
-
-
-@when(rx("{who} changes the route of {nick} to {route} keeping its points", who=WHO(), nick=QUOTED("nick"), route=QUOTED("route")))
-def _(vtt: Vtt, who: str, nick: str, route: str):
-    props = {**vtt.objects.object(nick)["props"], "route": route}
+@when(rx("{who} changes the shape of {nick} to {shape} keeping its points", who=WHO(), nick=QUOTED("nick"), shape=QUOTED("shape")))
+def _(vtt: Vtt, who: str, nick: str, shape: str):
+    props = {**vtt.objects.object(nick)["props"], "shape": shape}
     vtt.post_op(who, objs.update_op(vtt.objects.id_of(nick), {"props": props}))
-
-
-@when(rx("{who} adds a corridor of width {width}", who=WHO(), width=NUM("width")))
-def _(vtt: Vtt, who: str, width: float):
-    vtt.post_op(who, objs.add_op(objs.corridor(width=width)))
 
 
 @when(rx("{who} adds an image referencing a file that was never uploaded", who=WHO()))

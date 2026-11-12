@@ -10,10 +10,10 @@ from pytest_bdd import given, then, when
 from steps import images
 from steps import objects as objs
 from steps.chamber import Chamber
-from steps.harness import ECHO_TOLERANCE, approx, expect_eventually
+from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_eventually
 from steps.members import ChamberAccess
-from steps.rx import ENUM, INT, NUM, NUMBER, OPT, POINT, QUOTED, SIZE, WHO, Fragment, rx
-from steps.steps_common import DRAG_INTERMEDIATE, LOST_SOUL, RECEIVE_SECONDS, SHAPE, post_by_another_member, sole_page
+from steps.rx import CLICKED, ENUM, INT, NUM, POINT, QUOTED, SIZE, VERTICES, WHO, Fragment, parse_points, rx
+from steps.steps_common import DRAG_INTERMEDIATE, LOST_SOUL, RECEIVE_SECONDS, label_offset_of, points_match, post_by_another_member, sole_page
 from steps.vtt import VISITOR, Vtt
 
 JSON = dict[str, Any]
@@ -22,18 +22,17 @@ Point = tuple[float, float]
 FULL_ZOOM = 1.0
 ZOOM_TOLERANCE = 1e-6
 OBOL = re.compile(r"\b[2-9A-HJKMNP-Z]{8}-[2-9A-HJKMNP-Z]{9}\b")
-TOOLS = ("select", "pan", "room", "shape", "corridor", "note", "door", "image", "paintbrush")
+TOOLS = ("select", "pan", "room", "shape", "line", "note", "feature", "image", "paintbrush")
 TOOL = ENUM("tool", *TOOLS)
-KIND = ENUM("kind", "room", "shape")
+KIND = ENUM("kind", "room", "shape", "feature")
 ARTICLE = ENUM("article", "a", "an")
-NULLABLE_SEAM_MEMBERS = ("ghostDoor", "sizeReadout")
+NULLABLE_SEAM_MEMBERS = ("drawing", "sizeReadout")
 SEAM_MEMBER = ENUM("member", "model", "renderList", "worldToScreen", "notices", "undoDepth", "redoDepth", "selection", "tool", "view", "snapping", *NULLABLE_SEAM_MEMBERS)
 PAN_METHODS = {"space-drag": "space-drag", "a middle-drag": "middle-drag"}
 WRONG_OBOL = "WRONG0000"
 OTHER_CHAMBER_NAME = "Elsewhere"
 QUIET_SECONDS = 0.5
-COORDINATE = rf"\({NUMBER}, {NUMBER}\)"
-POINTS = Fragment(rf"(?P<points>{COORDINATE}(?: {COORDINATE})*)")
+POINTS = VERTICES("points")
 COLOR = ENUM("color", *images.COLORS)
 PIXEL_TOLERANCE = 8
 
@@ -67,6 +66,12 @@ def model_has(page: Chamber, kind: str, at: Point | None = None, size: tuple[flo
 def expect_model_has(vtt: Vtt, who: str, kind: str, at: Point | None = None, size: tuple[float, float] | None = None) -> None:
     page = page_of(vtt, who)
     expect_eventually(lambda: model_has(page, kind, at, size), RECEIVE_SECONDS, f"{who}'s model containing a {kind} at {at} sized {size}")
+
+
+def drawn_label(page: Chamber, object_id: str) -> JSON:
+    label = page.render_label(object_id)
+    assert isinstance(label, dict) and "text" in label, f"UI contract: the render list entry of {object_id} must carry a label {{text, x, y}}, found {label!r}"
+    return label
 
 
 def share_panel_content(page: Chamber) -> str:
@@ -175,11 +180,6 @@ def _(vtt: Vtt, who: str):
     page_of(vtt, who).popover_delete()
 
 
-@given(rx("{article} {shape} shape {nick} at {at} sized {size}{rot}", article=ARTICLE, shape=SHAPE, nick=QUOTED("nick"), at=POINT(), size=SIZE(), rot=OPT(" with rot ", NUM("rot"))))
-def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, rot: float | None):
-    vtt.seed(nick, objs.shape(x=x, y=y, w=w, h=h, rot=rot or 0, shape=shape))
-
-
 @then(rx("{nick} has size {size} in {who}'s model", nick=QUOTED("nick"), size=SIZE(), who=WHO()))
 def _(vtt: Vtt, nick: str, w: float, h: float, who: str):
     def sized(obj: JSON) -> bool:
@@ -199,38 +199,9 @@ def _(vtt: Vtt, ui_memo: JSON, nick: str, who: str):
     expect_model(page_of(vtt, who), vtt.objects.id_of(nick), lambda obj: str(obj["props"].get("color", "")).lower() == chosen.lower(), f"{nick!r} colored {chosen} in {who}'s model")
 
 
-@when(rx("{who} clicks points {a}, {b}, and {c} with the corridor tool", who=WHO(), a=POINT("ax", "ay"), b=POINT("bx", "by"), c=POINT("cx", "cy")))
-def _(vtt: Vtt, who: str, ax: float, ay: float, bx: float, by: float, cx: float, cy: float):
-    page_of(vtt, who).click_corridor_points([(ax, ay), (bx, by), (cx, cy)])
-
-
-@when(rx("{who} double-clicks the last placed point", who=WHO()))
-def _(vtt: Vtt, who: str):
-    page_of(vtt, who).double_click_last_corridor_point()
-
-
-@then(rx("the new corridor has {n} points", n=INT("n")))
-def _(vtt: Vtt, n: int):
-    page = sole_page(vtt)
-    object_id = page.new_object_id()
-    expect_model(page, object_id, lambda obj: obj["kind"] == "corridor" and len(obj["props"]["points"]) == n, f"the new corridor having {n} points")
-
-
-@then(rx("the new corridor's endpoints are at {first} and {last}", first=POINT("fx", "fy"), last=POINT("lx", "ly")))
-def _(vtt: Vtt, fx: float, fy: float, lx: float, ly: float):
-    page = sole_page(vtt)
-    object_id = page.new_object_id()
-
-    def at_endpoints() -> bool:
-        start, end = page.render_endpoint(object_id, 0), page.render_endpoint(object_id, -1)
-        return all(approx(a, b) for a, b in zip([*start, *end], [fx, fy, lx, ly]))
-
-    expect_eventually(at_endpoints, RECEIVE_SECONDS, f"the new corridor running from ({fx}, {fy}) to ({lx}, {ly})")
-
-
-@when(rx("{who} clicks {at} with the note tool", who=WHO(), at=POINT()))
-def _(vtt: Vtt, who: str, x: float, y: float):
-    page_of(vtt, who).click_with_tool("note", (x, y))
+@when(rx("{who} clicks {at} with the {tool} tool", who=WHO(), at=POINT(), tool=TOOL))
+def _(vtt: Vtt, who: str, x: float, y: float, tool: str):
+    page_of(vtt, who).click_with_tool(tool, (x, y))
 
 
 @then("the note editor is open")
@@ -254,9 +225,9 @@ def _(vtt: Vtt, who: str, nick: str, text: str):
 @when(rx("{who} finishes editing", who=WHO()))
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
-    editor = expect_eventually(page.open_editor, RECEIVE_SECONDS, f"{who}'s note or label editor being open to finish")
+    expect_eventually(page.note_editor_visible, RECEIVE_SECONDS, f"{who}'s note editor being open to finish")
     page.press_key("Escape")
-    expect_eventually(lambda: not page.loc(editor).is_visible(), RECEIVE_SECONDS, f"{who}'s {editor} closing")
+    expect_eventually(lambda: not page.note_editor_visible(), RECEIVE_SECONDS, f"{who}'s note editor closing")
     page.settle()
 
 
@@ -636,10 +607,6 @@ def _(vtt: Vtt, nick: str, label: str):
     post_by_another_member(vtt, objs.update_op(vtt.objects.id_of(nick), {"props": props}))
 
 
-def parse_points(text: str) -> list[Point]:
-    return [(float(x), float(y)) for x, y in re.findall(rf"\(({NUMBER}), ({NUMBER})\)", text)]
-
-
 def same_points(actual: list[Point], expected: list[Point]) -> bool:
     return len(actual) == len(expected) and all(approx(a[0], e[0]) and approx(a[1], e[1]) for a, e in zip(actual, expected))
 
@@ -681,11 +648,41 @@ def _(vtt: Vtt, who: str, nick: str, label: str):
     object_id = vtt.objects.id_of(nick)
 
     def labelled() -> bool:
-        actual = page.render_label(object_id)
-        assert actual == label, f"{nick!r} is labelled {actual!r} in {who}'s render list, expected {label!r}"
+        actual = drawn_label(page, object_id)
+        assert actual["text"] == label, f"{nick!r} is labelled {actual['text']!r} in {who}'s render list, expected {label!r}"
         return True
 
     expect_eventually(labelled, RECEIVE_SECONDS, f"{nick!r} labelled {label!r} in {who}'s render list")
+
+
+@then(rx("{who}'s render list labels {nick} with {label} at {at}", who=WHO(), nick=QUOTED("nick"), label=QUOTED("label"), at=POINT()))
+def _(vtt: Vtt, who: str, nick: str, label: str, x: float, y: float):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+
+    def placed() -> bool:
+        actual = drawn_label(page, object_id)
+        assert actual["text"] == label, f"{nick!r} is labelled {actual['text']!r} in {who}'s render list, expected {label!r}"
+        assert approx(actual["x"], x) and approx(actual["y"], y), f"{nick!r} is labelled at ({actual['x']}, {actual['y']}) in {who}'s render list, expected ({x}, {y})"
+        return True
+
+    expect_eventually(placed, RECEIVE_SECONDS, f"{nick!r} labelled {label!r} at ({x}, {y}) in {who}'s render list")
+
+
+@then(rx("{who}'s render list labels {nick} with {label} centered below its box", who=WHO(), nick=QUOTED("nick"), label=QUOTED("label")))
+def _(vtt: Vtt, who: str, nick: str, label: str):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+
+    def below() -> bool:
+        actual = drawn_label(page, object_id)
+        assert actual["text"] == label, f"{nick!r} is labelled {actual['text']!r} in {who}'s render list, expected {label!r}"
+        (center_x, _), bottom = page.render_center(object_id), max(y for _, y in page.render_corners(object_id))
+        assert approx(actual["x"], center_x), f"{nick!r} is labelled at x {actual['x']}, expected it centered on x {center_x}"
+        assert actual["y"] > bottom, f"{nick!r} is labelled at y {actual['y']}, expected it below its box bottom {bottom}"
+        return True
+
+    expect_eventually(below, RECEIVE_SECONDS, f"{nick!r} labelled {label!r} centered below its box in {who}'s render list")
 
 
 @when(rx("{who} drops a {width} by {height} {color} image on the canvas", who=WHO(), width=INT("width"), height=INT("height"), color=COLOR))
@@ -745,26 +742,10 @@ def expect_absent_seam(page: Chamber, read: Callable[[], tuple[bool, Any]], what
     assert exposed and value is None, f"{page.name} shows a {what}: {value!r}"
 
 
-def corridor_end(vtt: Vtt, x: float | None, y: float | None, side: str | None, room: str | None, t: float | None) -> JSON:
-    if side is None:
-        return objs.free_point(x, y)
-    return objs.attached_point(vtt.objects.id_of(room), side, t)
-
-
-def corridor_end_fragment(prefix: str) -> Fragment:
-    """A corridor end: a world point `(x, y)`, or `side "S" of "Room" at t T`."""
-    regex = rf'(?:\((?P<{prefix}x>{NUMBER}), (?P<{prefix}y>{NUMBER})\)|side "(?P<{prefix}side>[^"]*)" of "(?P<{prefix}room>[^"]*)" at t (?P<{prefix}t>{NUMBER}))'
-    return Fragment(regex, {f"{prefix}x": float, f"{prefix}y": float, f"{prefix}t": float})
-
-
 def new_object_of_kind(page: Chamber, kind: str) -> str:
     object_id = page.new_object_id()
     expect_model(page, object_id, lambda obj: obj["kind"] == kind, f"the newest object {page.name} added being a {kind}")
     return object_id
-
-
-def corridor_props(page: Chamber, object_id: str) -> JSON:
-    return (page.model_object(object_id) or {}).get("props", {})
 
 
 def distinct_colors(count: int) -> list[str]:
@@ -777,48 +758,9 @@ def pick_fill_color(page: Chamber, color: str) -> None:
 
 
 NICKS = Fragment(r'(?P<nicks>"[^"]*"(?: and "[^"]*")*)')
-ROUTE = ENUM("route", "straight", "elbow", "manual")
 HANDLE = ENUM("handle", "top-left", "top-right", "bottom-right", "bottom-left")
 OTHER_CHAMBER_HELPER = "Elsewhere helper"
 SWATCH_MEMORY = 16
-
-
-@then(rx("the new corridor has route {route}", route=QUOTED("route")))
-def _(vtt: Vtt, route: str):
-    page = sole_page(vtt)
-    object_id = new_object_of_kind(page, "corridor")
-    expect_model(page, object_id, lambda obj: obj["props"].get("route") == route, f"the new corridor having route {route!r}")
-
-
-@when(rx("{who} drags with the corridor tool from {start} to {end}", who=WHO(), start=POINT("sx", "sy"), end=POINT("ex", "ey")))
-def _(vtt: Vtt, who: str, sx: float, sy: float, ex: float, ey: float):
-    page_of(vtt, who).drag_box("corridor", (sx, sy), (ex, ey), intermediate=DRAG_INTERMEDIATE)
-
-
-@given(rx("{article} {route} corridor {nick} from {start} to {end}", article=ARTICLE, route=ROUTE, nick=QUOTED("nick"), start=corridor_end_fragment("s"), end=corridor_end_fragment("e")))
-def _(
-    vtt: Vtt,
-    route: str,
-    nick: str,
-    sx: float | None,
-    sy: float | None,
-    sside: str | None,
-    sroom: str | None,
-    st: float | None,
-    ex: float | None,
-    ey: float | None,
-    eside: str | None,
-    eroom: str | None,
-    et: float | None,
-):
-    points = [corridor_end(vtt, sx, sy, sside, sroom, st), corridor_end(vtt, ex, ey, eside, eroom, et)]
-    vtt.seed(nick, objs.corridor(x=0, y=0, route=route, points=points))
-
-
-@given(rx("a manual corridor {nick} through {a}, {b}, and {c}", nick=QUOTED("nick"), a=POINT("ax", "ay"), b=POINT("bx", "by"), c=POINT("cx", "cy")))
-def _(vtt: Vtt, nick: str, ax: float, ay: float, bx: float, by: float, cx: float, cy: float):
-    points = [objs.free_point(ax, ay), objs.free_point(bx, by), objs.free_point(cx, cy)]
-    vtt.seed(nick, objs.corridor(x=0, y=0, route="manual", points=points))
 
 
 @then(rx("{who}'s render list draws {nick} through {points}", who=WHO(), nick=QUOTED("nick"), points=POINTS))
@@ -846,47 +788,6 @@ def _(vtt: Vtt, who: str, route: str):
 def _(vtt: Vtt, nick: str, route: str, who: str):
     page = page_of(vtt, who)
     expect_model(page, vtt.objects.id_of(nick), lambda obj: obj["props"].get("route") == route, f"{nick!r} with route {route!r} in {who}'s model")
-
-
-@then(rx("{nick} has {n} points in {who}'s model", nick=QUOTED("nick"), n=INT("n"), who=WHO()))
-def _(vtt: Vtt, nick: str, n: int, who: str):
-    page = page_of(vtt, who)
-    expect_model(page, vtt.objects.id_of(nick), lambda obj: len(obj["props"].get("points", [])) == n, f"{nick!r} with {n} points in {who}'s model")
-
-
-@when(rx("{who} hovers {at} with the door tool", who=WHO(), at=POINT()))
-def _(vtt: Vtt, who: str, x: float, y: float):
-    page_of(vtt, who).hover("door", (x, y))
-
-
-@then(rx("{who}'s ghost door is on {nick} at {at}", who=WHO(), nick=QUOTED("nick"), at=POINT()))
-def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
-    page = page_of(vtt, who)
-    room = vtt.objects.id_of(nick)
-
-    def previewed() -> bool:
-        exposed, ghost = page.ghost_door()
-        assert exposed, "UI contract: window.__vtt.ghostDoor is not exposed"
-        return ghost is not None and ghost.get("room") == room and approx(ghost.get("x", float("nan")), x) and approx(ghost.get("y", float("nan")), y)
-
-    expect_eventually(previewed, RECEIVE_SECONDS, f"{who}'s ghost door on {nick!r} at ({x}, {y})")
-
-
-@then(rx("{who} shows no ghost door", who=WHO()))
-def _(vtt: Vtt, who: str):
-    page = page_of(vtt, who)
-    expect_absent_seam(page, page.ghost_door, "ghost door")
-
-
-@when(rx("{who} edits the label of that door typing {text}", who=WHO(), text=QUOTED("text")))
-def _(vtt: Vtt, door_target: dict, who: str, text: str):
-    assert door_target, "no door has been set up"
-    page_of(vtt, who).edit_door_label(vtt.objects.id_of(door_target["room"]), door_target["number"], text)
-
-
-@when(rx("{who} edits the label of {nick} typing {text}", who=WHO(), nick=QUOTED("nick"), text=QUOTED("text")))
-def _(vtt: Vtt, who: str, nick: str, text: str):
-    page_of(vtt, who).edit_room_label(vtt.objects.id_of(nick), text)
 
 
 @when(rx("{who} picks the fill color {color} in the popover", who=WHO(), color=QUOTED("color")))
@@ -1005,7 +906,7 @@ def _(vtt: Vtt, who: str, other: str, tool: str):
     expect_eventually(lambda: page.tool() == tool, RECEIVE_SECONDS, f"{who}'s {tool} tool becoming active again")
 
 
-@then(rx("the selection is the new {kind}", kind=ENUM("kind", "room", "shape", "corridor", "note")))
+@then(rx("the selection is the new {kind}", kind=ENUM("kind", "room", "shape", "line", "feature", "note")))
 def _(vtt: Vtt, kind: str):
     page = sole_page(vtt)
     object_id = new_object_of_kind(page, kind)
@@ -1046,3 +947,170 @@ def _(vtt: Vtt, who: str, text: str):
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
     expect_absent_seam(page, page.size_readout, "size readout")
+
+
+@then("nothing is selected")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    page.barrier()
+    expect_eventually(lambda: page.selection() == [], RECEIVE_SECONDS, "the selection being empty")
+
+
+@when(rx("{who} clicks points {clicked} with the {tool} tool", who=WHO(), clicked=CLICKED(), tool=ENUM("tool", "room", "shape")))
+def _(vtt: Vtt, who: str, clicked: str, tool: str):
+    page_of(vtt, who).click_points_with_tool(tool, parse_points(clicked))
+
+
+@when(rx("{who} double-clicks {at} with the {tool} tool", who=WHO(), at=POINT(), tool=ENUM("tool", "room", "shape")))
+def _(vtt: Vtt, who: str, x: float, y: float, tool: str):
+    page_of(vtt, who).double_click_with_tool(tool, (x, y))
+
+
+@when(rx("{who} presses {key}", who=WHO(), key=ENUM("key", "Enter", "Esc")))
+def _(vtt: Vtt, who: str, key: str):
+    page = page_of(vtt, who)
+    page.press_key("Escape" if key == "Esc" else key)
+    page.settle()
+
+
+@then(rx("{who} is drawing a polygon through {points}", who=WHO(), points=POINTS))
+def _(vtt: Vtt, who: str, points: str):
+    page = page_of(vtt, who)
+    expected = parse_points(points)
+
+    def drawing() -> bool:
+        exposed, vertices = page.drawing()
+        assert exposed, "UI contract: window.__vtt.drawing is not exposed"
+        assert vertices is not None, f"{who} is drawing no polygon, expected one through {expected}"
+        assert same_points(vertices, expected), f"{who} is drawing through {vertices}, expected {expected}"
+        return True
+
+    expect_eventually(drawing, RECEIVE_SECONDS, f"{who} drawing a polygon through {expected}")
+
+
+@then(rx("{who} is drawing no polygon", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    expect_absent_seam(page, page.drawing, "polygon being drawn")
+
+
+@then(rx("{who}'s render list outlines the new {kind} through {points}", who=WHO(), kind=ENUM("kind", "room", "shape"), points=POINTS))
+def _(vtt: Vtt, who: str, kind: str, points: str):
+    page = page_of(vtt, who)
+    expected = parse_points(points)
+    object_id = new_object_of_kind(page, kind)
+
+    def outlined() -> bool:
+        outline = page.render_outline(object_id)
+        assert outline is not None, f"the new {kind} has no outline in {who}'s render list: {page.render_entry(object_id)}"
+        assert same_points(outline, expected), f"the new {kind} is outlined through {outline} in {who}'s render list, expected {expected}"
+        return True
+
+    expect_eventually(outlined, RECEIVE_SECONDS, f"the new {kind} outlined through {expected} in {who}'s render list")
+
+
+@then(rx("the new {kind} has points {points} in {who}'s model", kind=ENUM("kind", "room", "shape"), points=POINTS, who=WHO()))
+def _(vtt: Vtt, kind: str, points: str, who: str):
+    page = page_of(vtt, who)
+    expected = parse_points(points)
+    expect_model(page, new_object_of_kind(page, kind), lambda obj: points_match(obj["props"].get("points"), expected, TOLERANCE), f"the new {kind} with points {expected} in {who}'s model")
+
+
+@then(rx("{nick} has points {points} in {who}'s model", nick=QUOTED("nick"), points=POINTS, who=WHO()))
+def _(vtt: Vtt, nick: str, points: str, who: str):
+    expected = parse_points(points)
+    expect_model(page_of(vtt, who), vtt.objects.id_of(nick), lambda obj: points_match(obj["props"].get("points"), expected, TOLERANCE), f"{nick!r} with points {expected} in {who}'s model")
+
+
+@then(rx("{nick} has no points in {who}'s model", nick=QUOTED("nick"), who=WHO()))
+def _(vtt: Vtt, nick: str, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    expect_model(page, vtt.objects.id_of(nick), lambda obj: "points" not in obj["props"], f"{nick!r} without points in {who}'s model")
+
+
+@when(rx("{who} drags the vertex of {nick} at {at} to {to}", who=WHO(), nick=QUOTED("nick"), at=POINT("ax", "ay"), to=POINT("tx", "ty")))
+def _(vtt: Vtt, who: str, nick: str, ax: float, ay: float, tx: float, ty: float):
+    page_of(vtt, who).drag_vertex(vtt.objects.id_of(nick), (ax, ay), (tx, ty), intermediate=DRAG_INTERMEDIATE)
+
+
+@when(rx("{who} drags the edge handle of {nick} at {at} to {to}", who=WHO(), nick=QUOTED("nick"), at=POINT("ax", "ay"), to=POINT("tx", "ty")))
+def _(vtt: Vtt, who: str, nick: str, ax: float, ay: float, tx: float, ty: float):
+    page_of(vtt, who).drag_edge_handle(vtt.objects.id_of(nick), (ax, ay), (tx, ty), intermediate=DRAG_INTERMEDIATE)
+
+
+@when(rx("{who} double-clicks the vertex of {nick} at {at}", who=WHO(), nick=QUOTED("nick"), at=POINT()))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
+    page = page_of(vtt, who)
+    page.double_click_vertex(vtt.objects.id_of(nick), (x, y))
+    page.settle()
+
+
+@when(rx("{who} types label {text} in the popover", who=WHO(), text=QUOTED("text")))
+def _(vtt: Vtt, who: str, text: str):
+    page = page_of(vtt, who)
+    page.set_popover_label(text)
+    page.settle()
+
+
+@when(rx("{who} drags the label of {nick} by {delta}", who=WHO(), nick=QUOTED("nick"), delta=POINT("dx", "dy")))
+def _(vtt: Vtt, who: str, nick: str, dx: float, dy: float):
+    page_of(vtt, who).drag_label(vtt.objects.id_of(nick), (dx, dy), intermediate=DRAG_INTERMEDIATE)
+
+
+@then(rx("{nick} has label {text} in {who}'s model", nick=QUOTED("nick"), text=QUOTED("text"), who=WHO()))
+def _(vtt: Vtt, nick: str, text: str, who: str):
+    expect_model(page_of(vtt, who), vtt.objects.id_of(nick), lambda obj: obj["props"].get("label") == text, f"{nick!r} labelled {text!r} in {who}'s model")
+
+
+@then(rx("{nick} has label offset {offset} in {who}'s model", nick=QUOTED("nick"), offset=POINT("dx", "dy"), who=WHO()))
+def _(vtt: Vtt, nick: str, dx: float, dy: float, who: str):
+    def offset_by(obj: JSON) -> bool:
+        found = label_offset_of(obj)
+        return found is not None and approx(found["dx"], dx) and approx(found["dy"], dy)
+
+    expect_model(page_of(vtt, who), vtt.objects.id_of(nick), offset_by, f"{nick!r} with label offset ({dx}, {dy}) in {who}'s model")
+
+
+@then(rx("{nick} has no label offset in {who}'s model", nick=QUOTED("nick"), who=WHO()))
+def _(vtt: Vtt, nick: str, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    expect_model(page, vtt.objects.id_of(nick), lambda obj: label_offset_of(obj) is None, f"{nick!r} without a label offset in {who}'s model")
+
+
+@then(rx("{nick} has width {width} in {who}'s model", nick=QUOTED("nick"), width=NUM("width"), who=WHO()))
+def _(vtt: Vtt, nick: str, width: float, who: str):
+    expect_model(page_of(vtt, who), vtt.objects.id_of(nick), lambda obj: approx(obj["props"].get("width", float("nan")), width), f"{nick!r} with width {width} in {who}'s model")
+
+
+@then(rx("the new line has route {route}", route=QUOTED("route")))
+def _(vtt: Vtt, route: str):
+    page = sole_page(vtt)
+    expect_model(page, new_object_of_kind(page, "line"), lambda obj: obj["props"].get("route") == route, f"the new line having route {route!r}")
+
+
+@then(rx("the new line's ends are at {first} and {last}", first=POINT("fx", "fy"), last=POINT("lx", "ly")))
+def _(vtt: Vtt, fx: float, fy: float, lx: float, ly: float):
+    page = sole_page(vtt)
+    object_id = new_object_of_kind(page, "line")
+
+    def at_ends() -> bool:
+        start, end = page.render_end(object_id, 0), page.render_end(object_id, -1)
+        return all(approx(a, b) for a, b in zip([*start, *end], [fx, fy, lx, ly]))
+
+    expect_eventually(at_ends, RECEIVE_SECONDS, f"the new line running from ({fx}, {fy}) to ({lx}, {ly})")
+
+
+@then(rx("the new feature is a child of {parent} in {who}'s model", parent=QUOTED("parent"), who=WHO()))
+def _(vtt: Vtt, parent: str, who: str):
+    page = page_of(vtt, who)
+    expected = vtt.objects.id_of(parent)
+    expect_model(page, new_object_of_kind(page, "feature"), lambda obj: obj.get("parent") == expected, f"the new feature a child of {parent!r} in {who}'s model")
+
+
+@then(rx("the {picker} picker offers {names}", picker=ENUM("picker", "shape", "route"), names=QUOTED("names")))
+def _(vtt: Vtt, picker: str, names: str):
+    page = sole_page(vtt)
+    expected = names.split(", ")
+    expect_eventually(lambda: page.popover_options(f"popover.{picker}") == expected, RECEIVE_SECONDS, f"the {picker} picker offering {expected}")

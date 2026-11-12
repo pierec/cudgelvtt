@@ -1,9 +1,9 @@
-"""Builders for objects and op envelopes ([OBJ-1], [OBJ-7..12], [API-2]).
+"""Builders for objects and op envelopes ([OBJ-1], [OBJ-7..17], [API-2]).
 
 Every builder returns a complete, valid object. Keyword arguments override the
 defaults: top-level fields (`x`, `y`, `w`, `h`, `z`, `parent`, `rot`, `id`) and the
 props of the kind. `omit=(...)` drops top-level fields to exercise the defaults of
-[OBJ-1c] and [OBJ-4].
+[OBJ-1c] and [OBJ-4]. `label_at` and `points` are props that a kind carries only when given.
 """
 
 import copy
@@ -16,10 +16,11 @@ TOP_LEVEL = ("id", "kind", "parent", "x", "y", "w", "h", "rot", "z")
 
 PROP_NAMES = {
     "note": ("text", "color", "size"),
-    "room": ("shape", "label", "color", "doors"),
-    "shape": ("shape", "color"),
+    "room": ("shape", "label", "color", "points", "label_at"),
+    "shape": ("shape", "label", "color", "points", "label_at"),
     "image": ("file", "natural_w", "natural_h"),
-    "corridor": ("width", "route", "points"),
+    "line": ("width", "route", "color", "label", "points", "label_at"),
+    "feature": ("label", "color", "label_at"),
 }
 
 
@@ -27,39 +28,37 @@ def new_id() -> str:
     return str(uuid.uuid4())
 
 
-def door(side: str = "N", t: float = 0.5, n: int = 1, label: str | None = None) -> JSON:
-    """A door; `label` is left out when None ([OBJ-12b])."""
-    built: JSON = {"side": side, "t": t, "n": n}
-    if label is not None:
-        built["label"] = label
-    return built
-
-
-def free_point(dx: float, dy: float) -> JSON:
+def free_end(dx: float, dy: float) -> JSON:
     return {"dx": dx, "dy": dy}
 
 
-def attached_point(room: str, side: str, t: float) -> JSON:
-    return {"room": room, "side": side, "t": t}
+def attached_end(object_id: str) -> JSON:
+    return {"object": object_id}
 
 
-def door_attachment(room: str, door: int) -> JSON:
-    return {"room": room, "door": door}
+def label_at(dx: float, dy: float) -> JSON:
+    return free_end(dx, dy)
+
+
+def poly_points(points: list[tuple[float, float]]) -> list[JSON]:
+    return [{"x": x, "y": y} for x, y in points]
 
 
 def default_props(kind: str) -> JSON:
     if kind == "note":
         return {"text": "", "color": "#ffd966", "size": 14}
     if kind == "room":
-        return {"shape": "rect", "label": "", "color": "#d9d2c3", "doors": []}
+        return {"shape": "rect", "label": "", "color": "#d9d2c3"}
     if kind == "shape":
-        return {"shape": "rect", "color": "#9fc5e8"}
-    if kind == "corridor":
-        return {"width": 10, "route": "manual", "points": [free_point(0, 0), free_point(50, 0)]}
+        return {"shape": "rect", "label": "", "color": "#9fc5e8"}
+    if kind == "line":
+        return {"width": 4, "route": "straight", "color": "#6b5b45", "label": "", "points": [free_end(0, 0), free_end(50, 0)]}
+    if kind == "feature":
+        return {"label": "", "color": "#c9a66b"}
     raise ValueError(f"no default props for kind {kind!r}")
 
 
-DEFAULT_SIZE = {"note": (100, 60), "room": (100, 80), "shape": (40, 40), "image": (100, 100), "corridor": (0, 0)}
+DEFAULT_SIZE = {"note": (100, 60), "room": (100, 80), "shape": (40, 40), "image": (100, 100), "line": (0, 0), "feature": (10, 10)}
 
 
 def build_object(kind: str, *, omit: tuple[str, ...] = (), props: JSON | None = None, **fields: Any) -> JSON:
@@ -111,8 +110,12 @@ def shape(**fields: Any) -> JSON:
     return build_object("shape", **fields)
 
 
-def corridor(**fields: Any) -> JSON:
-    return build_object("corridor", **fields)
+def line(**fields: Any) -> JSON:
+    return build_object("line", **fields)
+
+
+def feature(**fields: Any) -> JSON:
+    return build_object("feature", **fields)
 
 
 def image(*, file: str, natural_w: int = 100, natural_h: int = 100, **fields: Any) -> JSON:

@@ -18,6 +18,7 @@ from typing import Any
 from pytest_bdd import parsers
 
 NUMBER = r"-?\d+(?:\.\d+)?"
+COORDINATE = rf"\({NUMBER}, {NUMBER}\)"
 CAST = ("Alice", "Bob", "Carol", "Dave", "Erin")
 
 
@@ -73,6 +74,32 @@ def S() -> Fragment:
 def OPT(prefix: str, fragment: Fragment) -> Fragment:
     """An optional clause: `prefix` literal text followed by `fragment`."""
     return Fragment(rf"(?:{re.escape(prefix)}{fragment.regex})?", fragment.casts)
+
+
+def END(prefix: str) -> Fragment:
+    """A line end: a world point `(x, y)` (Free) or a quoted nickname (Attached)."""
+    regex = rf'(?:\((?P<{prefix}_x>{NUMBER}), (?P<{prefix}_y>{NUMBER})\)|"(?P<{prefix}_nick>[^"]*)")'
+    return Fragment(regex, {f"{prefix}_x": number, f"{prefix}_y": number})
+
+
+def VERTICES(group: str = "vertices") -> Fragment:
+    """Space-separated points: `(0, 0) (1, 0) (0.5, 1)`."""
+    return Fragment(rf"(?P<{group}>{COORDINATE}(?: {COORDINATE})*)")
+
+
+def CLICKED(group: str = "clicked") -> Fragment:
+    """A spoken list of points: `(1, 1) and (2, 2)`, `(1, 1), (2, 2), and (3, 3)`."""
+    return Fragment(rf"(?P<{group}>{COORDINATE}(?:(?:, and |, | and ){COORDINATE})*)")
+
+
+def parse_points(text: str) -> list[tuple[float, float]]:
+    return [(float(x), float(y)) for x, y in re.findall(rf"\(({NUMBER}), ({NUMBER})\)", text)]
+
+
+def COMPOSITE(group: str, template: str, build: Callable[[dict[str, Any]], Any], **fragments: Fragment) -> Fragment:
+    """A run of text captured whole as `group` and cast by `build` from the named groups of `template`."""
+    inner = rx(template, **fragments)
+    return Fragment(rf"(?P<{group}>{inner.regex.pattern})", {group: lambda text: build(inner.parse_arguments(text) or {})})
 
 
 def split_names(names: str) -> list[str]:

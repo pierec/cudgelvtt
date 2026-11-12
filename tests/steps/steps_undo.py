@@ -71,11 +71,11 @@ def consume_history_step(vtt: Vtt, page: Chamber, history: str, press: Callable[
     await_sent_ops_echoed(vtt, page)
 
 
-def free_last_point_patch(vtt: Vtt, nick: str, who: str, x: float, y: float) -> dict:
-    corridor = expect_model_object(vtt, who, nick)
-    points = [dict(point) for point in corridor["props"]["points"]]
-    points[-1] = objs.free_point(x - corridor["x"], y - corridor["y"])
-    return {"props": {**corridor["props"], "points": points}}
+def free_last_end_patch(vtt: Vtt, nick: str, who: str, x: float, y: float) -> dict:
+    line = expect_model_object(vtt, who, nick)
+    points = [dict(point) for point in line["props"]["points"]]
+    points[-1] = objs.free_end(x - line["x"], y - line["y"])
+    return {"props": {**line["props"], "points": points}}
 
 
 @given(rx("{who} placed a note {nick}", who=WHO(), nick=QUOTED("nick")))
@@ -134,9 +134,9 @@ def _(vtt: Vtt, nick: str, room: str):
     post_by_another_member(vtt, objs.update_op(vtt.objects.id_of(nick), patch))
 
 
-@given(rx("another member moved the last point of {nick} to {to}", nick=QUOTED("nick"), to=POINT()))
+@given(rx("another member moved the last end of {nick} to {to}", nick=QUOTED("nick"), to=POINT()))
 def _(vtt: Vtt, nick: str, x: float, y: float):
-    patch = free_last_point_patch(vtt, nick, "Alice", x, y)
+    patch = free_last_end_patch(vtt, nick, "Alice", x, y)
     post_by_another_member(vtt, objs.update_op(vtt.objects.id_of(nick), patch))
 
 

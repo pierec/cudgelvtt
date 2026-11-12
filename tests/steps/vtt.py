@@ -77,12 +77,9 @@ class Vtt:
         self.objects = ObjectRegistry()
         self.last_reply: Reply | None = None
         self.op_replies: list[Reply] = []
-        self.last_op: JSON | None = None
-        self.last_op_id: str | None = None
         self.last_upload: JSON | None = None
         self.last_page: Reply | None = None
         self.chamber_pages: dict[str, "Chamber"] = {}
-        self.corridor_anchor: tuple[float, float] = (0.0, 0.0)
         self._marked = False
         self._log_mark = 0
 
@@ -167,7 +164,6 @@ class Vtt:
         reply = self.member(who).post_op(op)
         self.op_replies.append(reply)
         if isinstance(op, dict):
-            self.last_op, self.last_op_id = op, op.get("op_id")
             if reply.status == 200 and reply.seq is not None:
                 self.objects.note_op(op)
         return reply

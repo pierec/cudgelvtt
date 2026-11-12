@@ -51,10 +51,9 @@ PROBE_SCRIPT = Path(__file__).with_name("fetch_probe.js").read_text()
 OPS_PATH = re.compile(r"/c/[^/]+/ops$")
 IMAGE_PATH = re.compile(r"/c/[^/]+/img/[^/]+$")
 
-LABEL_EDITORS = ("note_editor", "door_label_editor", "room_label_editor")
 SWATCH_BUTTON = re.compile(r'^\s*- button "([^"]*)"', re.M)
 HANDLE_CORNER: dict[str, int] = {"top-left": 0, "top-right": 1, "bottom-right": 2, "bottom-left": 3}
-WALL_CORNERS: dict[str, tuple[int, int]] = {"N": (0, 1), "E": (1, 2), "S": (2, 3), "W": (3, 0)}
+HANDLE_REACH = 0.5
 NOTE_LATTICE: list[Point] = [(60.0 + 160.0 * column, 60.0 + 100.0 * row) for row in range(7) for column in range(8)]
 NOTE_FOOTPRINT = (-60.0, -40.0, 110.0, 70.0)
 
@@ -65,7 +64,7 @@ def _name(role: Any, name: str) -> Callable[[Page], Locator]:
 
 LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "canvas": lambda page: page.locator("canvas").first,
-    **{f"tool.{tool}": _name("button", tool) for tool in ("select", "pan", "room", "shape", "corridor", "note", "door", "image", "paintbrush")},
+    **{f"tool.{tool}": _name("button", tool) for tool in ("select", "pan", "room", "shape", "line", "note", "feature", "image", "paintbrush")},
     "undo": _name("button", "undo"),
     "redo": _name("button", "redo"),
     "zoom_reset": _name("button", "reset zoom"),
@@ -86,8 +85,6 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "popover.color": lambda page: page.get_by_label("color", exact=True),
     "popover.route": _name("combobox", "route"),
     "recent_colors": _name("list", "recent colors"),
-    "door_label_editor": _name("textbox", "door label"),
-    "room_label_editor": _name("textbox", "room label"),
     "popover.front": _name("button", "front"),
     "popover.back": _name("button", "back"),
     "popover.delete": _name("button", "delete"),
@@ -208,6 +205,30 @@ def _inside(point: Point, polygon: list[Point]) -> bool:
     return inside
 
 
+def _hit(entry: JSON, point: Point) -> bool:
+    """Whether a click at `point` lands on the entry's drawn outline: polygon, ellipse, or box."""
+    outline = entry.get("outline")
+    if outline:
+        return _inside(point, [_point(v) for v in outline])
+    radii = entry.get("radii")
+    if radii:
+        (cx, cy), (rx, ry) = _point(entry["center"]), _point(radii)
+        return ((point[0] - cx) / rx) ** 2 + ((point[1] - cy) / ry) ** 2 <= 1
+    return _inside(point, [_point(c) for c in entry["corners"]])
+
+
+def _grid_over(polygon: list[Point], steps: int = 9) -> list[Point]:
+    """Points of a coarse grid over the polygon's bounds that lie inside it, nearest the bounds' center first."""
+    left, top, right, bottom = _bounds(polygon)
+    middle = ((left + right) / 2, (top + bottom) / 2)
+    grid = [(left + (right - left) * (i + 0.5) / steps, top + (bottom - top) * (j + 0.5) / steps) for i in range(steps) for j in range(steps)]
+    return sorted((p for p in grid if _inside(p, polygon)), key=lambda p: (p[0] - middle[0]) ** 2 + (p[1] - middle[1]) ** 2)
+
+
+def _near(a: Point, b: Point, reach: float) -> bool:
+    return abs(a[0] - b[0]) <= reach and abs(a[1] - b[1]) <= reach
+
+
 def _bounds(polygon: list[Point]) -> tuple[float, float, float, float]:
     xs, ys = [p[0] for p in polygon], [p[1] for p in polygon]
     return min(xs), min(ys), max(xs), max(ys)
@@ -232,7 +253,6 @@ class Chamber:
         self._note_slot = 0
         self._canvas_checked = False
         self._dialog: Dialog | None = None
-        self._last_corridor_point: Point | None = None
         self.chamber_path: str | None = None
         page.on("pageerror", lambda error: self._page_errors.append(str(error)))
         page.on("dialog", self._on_dialog)
@@ -463,8 +483,9 @@ class Chamber:
     def render_corners(self, object_id: str) -> list[Point]:
         return [_point(corner) for corner in self.render_entry(object_id)["corners"]]
 
-    def render_endpoint(self, object_id: str, index: int = -1) -> Point:
-        return _point(self.render_entry(object_id)["points"][index])
+    def render_end(self, object_id: str, index: int = -1) -> Point:
+        """A line's resolved end: the world point of its object's center, or its Free position."""
+        return _point(self.render_entry(object_id)["ends"][index])
 
     def render_outline(self, object_id: str) -> list[Point] | None:
         """The entry's outline vertices; None when the render list has no `outline`."""
@@ -475,15 +496,13 @@ class Chamber:
         radii = self.render_entry(object_id).get("radii")
         return None if radii is None else _point(radii)
 
-    def render_label(self, object_id: str) -> str | None:
+    def render_label(self, object_id: str) -> JSON | None:
+        """The drawn label `{text, x, y}`; None when the entry has none."""
         return self.render_entry(object_id).get("label")
 
     def canvas_pixel(self, point: Point) -> JSON:
         """The canvas pixel under a world point: `rgba`, or `error` when it cannot be read."""
         return self.loc("canvas").evaluate(_CANVAS_PIXEL, list(point))
-
-    def render_doors(self, object_id: str) -> list[JSON]:
-        return self.render_entry(object_id).get("doors", [])
 
     def notices(self) -> list[Any]:
         return self._seam("notices") or []
@@ -524,8 +543,10 @@ class Chamber:
         exposed = self.seam_member_exposed(member, nullable=True)
         return exposed, (self._seam(member) if exposed else None)
 
-    def ghost_door(self) -> tuple[bool, JSON | None]:
-        return self.nullable_seam("ghostDoor")
+    def drawing(self) -> tuple[bool, list[Point] | None]:
+        """Whether `window.__vtt` exposes `drawing`, and the vertices of the polygon being drawn, if any."""
+        exposed, value = self.nullable_seam("drawing")
+        return exposed, None if value is None else [_point(vertex) for vertex in value]
 
     def size_readout(self) -> tuple[bool, JSON | None]:
         return self.nullable_seam("sizeReadout")
@@ -784,23 +805,26 @@ class Chamber:
             return _lerp(point, center, min(1.0, PICK_INSET / zoom / distance)) if distance else point
 
         edges = [_lerp(corners[i], corners[(i + 1) % len(corners)], 0.5) for i in range(len(corners))]
-        path = [_point(p) for p in entry.get("path") or entry.get("points", [])]
+        path = [_point(p) for p in entry.get("path") or []]
         segments = [_lerp(path[i], path[i + 1], 0.5) for i in range(len(path) - 1)]
-        return [*((p, True) for p in segments), (center, False), *((inset(p), False) for p in edges), *((inset(p), False) for p in corners)]
+        outline = [_point(v) for v in entry.get("outline") or []]
+        candidates = [*((p, True) for p in segments), (center, False), *((inset(p), False) for p in edges), *((inset(p), False) for p in corners)]
+        if outline:
+            candidates += [*((inset(p), False) for p in outline), *((p, False) for p in _grid_over(outline))]
+        return candidates
 
     def pick_point(self, object_id: str) -> Point:
-        """A world point where a click lands on this object: on a corridor segment or inside the outline, on screen, under no later object."""
+        """A world point where a click lands on this object: on a line's path or inside its drawn outline, on screen, under no later object."""
         entries = self.render_list()
         index = next((i for i, e in enumerate(entries) if e["id"] == object_id), None)
         assert index is not None, f"{object_id} is not in {self.name}'s render list"
         entry = entries[index]
-        outline = [_point(c) for c in entry["corners"]]
-        above = [[_point(c) for c in e["corners"]] for e in entries[index + 1 :]]
+        above = entries[index + 1 :]
 
         for candidate, on_path in self._pick_candidates(entry):
-            if not (on_path or _inside(candidate, outline)):
+            if not (on_path or _hit(entry, candidate)):
                 continue
-            if any(_inside(candidate, polygon) for polygon in above) or not self._on_screen(candidate):
+            if any(_hit(other, candidate) for other in above) or not self._on_screen(candidate):
                 continue
             return candidate
         raise AssertionError(f"no point of {object_id} is clickable in {self.name}'s view (covered or off-screen)")
@@ -852,14 +876,57 @@ class Chamber:
         self.use_tool(tool)
         self.drag(start, end, intermediate=intermediate, hold=hold, settle=settle)
 
-    def hover(self, tool: str, point: Point) -> None:
-        """Move to the point with no button pressed."""
-        self.use_tool(tool)
-        self.move(point)
+    def _vertices_of(self, object_id: str) -> list[Point]:
+        outline = self.render_outline(object_id)
+        assert outline, f"{object_id} has no outline vertices in {self.name}'s render list"
+        return outline
+
+    def drag_vertex(self, object_id: str, at: Point, to: Point, intermediate: int = 0, settle: bool = True) -> None:
+        """Vertex handles sit at the outline's vertices in the render list."""
+        vertices = self._vertices_of(object_id)
+        assert any(_near(at, vertex, HANDLE_REACH) for vertex in vertices), f"{object_id} has no vertex at {at} in {self.name}'s render list: {vertices}"
+        self.drag(at, to, intermediate=intermediate, settle=settle)
+
+    def double_click_vertex(self, object_id: str, at: Point) -> None:
+        vertices = self._vertices_of(object_id)
+        assert any(_near(at, vertex, HANDLE_REACH) for vertex in vertices), f"{object_id} has no vertex at {at} in {self.name}'s render list: {vertices}"
+        self.double_click(at)
+
+    def drag_edge_handle(self, object_id: str, at: Point, to: Point, intermediate: int = 0, settle: bool = True) -> None:
+        """Edge handles sit at the middle of each outline edge in the render list."""
+        vertices = self._vertices_of(object_id)
+        middles = [_lerp(vertices[i], vertices[(i + 1) % len(vertices)], 0.5) for i in range(len(vertices))]
+        assert any(_near(at, middle, HANDLE_REACH) for middle in middles), f"{object_id} has no edge middle at {at} in {self.name}'s render list: {middles}"
+        self.drag(at, to, intermediate=intermediate, settle=settle)
+
+    def drag_label(self, object_id: str, delta: Point, intermediate: int = 0, settle: bool = True) -> None:
+        """A label is grabbed at its render-list position and dragged by a world offset."""
+        label = self.render_label(object_id)
+        assert isinstance(label, dict), f"UI contract: the render list entry of {object_id} must carry a label {{text, x, y}}, found {label!r}"
+        start = (float(label["x"]), float(label["y"]))
+        self.drag(start, (start[0] + delta[0], start[1] + delta[1]), intermediate=intermediate, settle=settle)
+
+    def drag_line_end(self, object_id: str, which: Literal["first", "last"], to: Point, intermediate: int = 0, settle: bool = True) -> None:
+        """Once the line is selected, an end is draggable at its resolved position in the render list."""
+        self.select([object_id])
+        self.drag(self.render_end(object_id, 0 if which == "first" else -1), to, intermediate=intermediate, settle=settle)
 
     def click_with_tool(self, tool: str, point: Point, settle: bool = True) -> None:
         self.use_tool(tool)
         self.click(point)
+        if settle:
+            self.settle()
+
+    def click_points_with_tool(self, tool: str, points: list[Point], settle: bool = True) -> None:
+        self.use_tool(tool)
+        for point in points:
+            self.click(point)
+        if settle:
+            self.settle()
+
+    def double_click_with_tool(self, tool: str, point: Point, settle: bool = True) -> None:
+        self.use_tool(tool)
+        self.double_click(point)
         if settle:
             self.settle()
 
@@ -868,45 +935,6 @@ class Chamber:
         self.click(self.pick_point(object_id), shift=shift)
         if settle:
             self.settle()
-
-    def _assert_rect(self, object_id: str) -> None:
-        shape = ((self.model_object(object_id) or {}).get("props") or {}).get("shape")
-        assert shape == "rect", f"wall helpers only support rect rooms, {object_id} is {shape!r}"
-
-    def wall_point(self, object_id: str, side: str, t: float = 0.5) -> Point:
-        """A point on a rect room wall; `t` runs clockwise, as in the wall table."""
-        self._assert_rect(object_id)
-        corners = self.render_corners(object_id)
-        start, end = WALL_CORNERS[side]
-        return _lerp(corners[start], corners[end], t)
-
-    def click_wall(self, object_id: str, side: str, t: float = 0.5, settle: bool = True) -> None:
-        self.click_with_tool("door", self.wall_point(object_id, side, t), settle=settle)
-
-    def door_point(self, object_id: str, number: int) -> Point:
-        door = next((d for d in self.render_doors(object_id) if d["n"] == number), None)
-        assert door is not None, f"{object_id} has no door {number} in {self.name}'s render list"
-        return _point(door)
-
-    def click_door(self, object_id: str, number: int, settle: bool = True) -> None:
-        self.click_with_tool("door", self.door_point(object_id, number), settle=settle)
-
-    def drag_door(self, object_id: str, number: int, side: str, t: float, settle: bool = True) -> None:
-        self.drag_door_to(object_id, number, self.wall_point(object_id, side, t), settle=settle)
-
-    def drag_door_to(self, object_id: str, number: int, to: Point, intermediate: int = 3, settle: bool = True) -> None:
-        self.use_tool("door")
-        self.drag(self.door_point(object_id, number), to, intermediate=intermediate, settle=settle)
-
-    def click_corridor_points(self, points: list[Point]) -> None:
-        self.use_tool("corridor")
-        for point in points:
-            self.click(point)
-        self._last_corridor_point = points[-1]
-
-    def double_click_last_corridor_point(self) -> None:
-        assert self._last_corridor_point is not None, "no corridor point has been placed"
-        self.double_click(self._last_corridor_point)
 
     def _free_note_point(self) -> Point:
         footprints = [_bounds([_point(c) for c in e["corners"]]) for e in self.render_list()]
@@ -937,25 +965,6 @@ class Chamber:
 
     def note_editor_visible(self) -> bool:
         return self.loc("note_editor").is_visible()
-
-    def open_editor(self) -> str | None:
-        """The locator key of the visible text editor (note text, door label or room label), if any."""
-        return next((key for key in LABEL_EDITORS if self.loc(key).is_visible()), None)
-
-    def edit_door_label(self, object_id: str, number: int, text: str) -> None:
-        self.use_tool("select")
-        self.double_click(self.door_point(object_id, number))
-        self._replace_text("door_label_editor", text)
-
-    def edit_room_label(self, object_id: str, text: str) -> None:
-        self.double_click_object(object_id)
-        self._replace_text("room_label_editor", text)
-
-    def _replace_text(self, editor: str, text: str) -> None:
-        box = self.loc(editor)
-        box.wait_for(state="visible")
-        box.fill("")
-        box.press_sequentially(text)
 
     def delete_selection(self) -> None:
         self.press_key("Delete")
@@ -1094,6 +1103,16 @@ class Chamber:
         box = self.loc("popover.label")
         box.fill(label)
         box.press("Enter")
+
+    def popover_options(self, key: str) -> list[str]:
+        """The names a `select` or custom combobox of the popover offers, in order."""
+        control = self.loc(key)
+        if control.evaluate("(element) => element.tagName") == "SELECT":
+            return control.evaluate("(element) => [...element.options].map((option) => option.value)")
+        control.click()
+        names = [text.strip() for text in self.page.get_by_role("option").all_inner_texts()]
+        control.click()
+        return names
 
     def popover_front(self) -> None:
         self.loc("popover.front").click()

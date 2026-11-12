@@ -3,19 +3,12 @@
 from pytest_bdd import given, then, when
 
 from steps import objects as objs
-from steps.harness import approx, expect_eventually
-from steps.rx import ENUM, INT, NUM, POINT, QUOTED, SIZE, WHO, rx
-from steps.steps_common import DRAG_INTERMEDIATE, RECEIVE_SECONDS, SHAPE, expect_model_object, model_of, object_fields, seed_room_with_doors
+from steps.harness import expect_eventually
+from steps.rx import POINT, QUOTED, SIZE, WHO, rx
+from steps.steps_common import DRAG_INTERMEDIATE, RECEIVE_SECONDS, SHAPE, expect_model_object, object_fields
 from steps.vtt import Vtt
 
 NEW_NOTE = "the new note"
-WALL = ENUM("wall", "north", "east", "south", "west")
-SIDE_OF = {"north": "N", "east": "E", "south": "S", "west": "W"}
-DOOR_CLICK_ORDER = [0.5, 0.1, 0.9, 0.3, 0.7]
-
-
-def room_doors(vtt: Vtt, who: str, nick: str) -> list[dict]:
-    return model_of(vtt, who, nick).get("props", {}).get("doors", [])
 
 
 def parent_of(vtt: Vtt, who: str, nick: str) -> str | None:
@@ -54,13 +47,6 @@ def _(vtt: Vtt, who: str, shape: str, nick: str, x: float, y: float, w: float, h
     vtt.seed(nick, objs.room(props={**objs.default_props("room"), "shape": shape}, **object_fields(vtt, x, y, w, h)))
 
 
-@given(rx("a rect room {nick} at {at} sized {size} with door numbers {numbers}", nick=QUOTED("nick"), at=POINT(), size=SIZE(), numbers=QUOTED("numbers")))
-def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, numbers: str):
-    listed = [int(n) for n in numbers.split(", ")]
-    doors = [objs.door("W", (index + 1) / (len(listed) + 1), n) for index, n in enumerate(listed)]
-    seed_room_with_doors(vtt, nick, x, y, w, h, doors)
-
-
 @when(rx("{who} drags {nick} so its center lands at {at}", who=WHO(), nick=QUOTED("nick"), at=POINT()))
 def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
     vtt.chamber_page(who).drag_object(vtt.objects.id_of(nick), center_to=(x, y), intermediate=DRAG_INTERMEDIATE)
@@ -95,76 +81,3 @@ def _(vtt: Vtt, nick: str, who: str):
 @then(rx("the new note is a child of {parent} in {who}'s model", parent=QUOTED("parent"), who=WHO()))
 def _(vtt: Vtt, parent: str, who: str):
     expect_parent(vtt, who, NEW_NOTE, parent)
-
-
-@when(rx("{who} clicks the {wall} wall of {nick} with the door tool", who=WHO(), wall=WALL, nick=QUOTED("nick")))
-def _(vtt: Vtt, who: str, wall: str, nick: str):
-    vtt.chamber_page(who).click_wall(vtt.objects.id_of(nick), SIDE_OF[wall])
-
-
-@when(rx("{who} adds {n} doors to the {wall} wall of {nick} with the door tool", who=WHO(), n=INT("n"), wall=WALL, nick=QUOTED("nick")))
-def _(vtt: Vtt, who: str, n: int, wall: str, nick: str):
-    assert n <= len(DOOR_CLICK_ORDER), f"at most {len(DOOR_CLICK_ORDER)} doors can be added with distinct clicks"
-    page = vtt.chamber_page(who)
-    for t in DOOR_CLICK_ORDER[:n]:
-        page.click_wall(vtt.objects.id_of(nick), SIDE_OF[wall], t)
-
-
-@when(rx("{who} drags that door to t {t} with the door tool", who=WHO(), t=NUM("t")))
-def _(vtt: Vtt, door_target: dict, who: str, t: float):
-    assert door_target, "no door has been set up"
-    vtt.chamber_page(who).drag_door(vtt.objects.id_of(door_target["room"]), door_target["number"], door_target["side"], t)
-
-
-@when(rx("{who} clicks that door with the door tool", who=WHO()))
-def _(vtt: Vtt, door_target: dict, who: str):
-    assert door_target, "no door has been set up"
-    vtt.chamber_page(who).click_door(vtt.objects.id_of(door_target["room"]), door_target["number"])
-
-
-@then(rx("{nick} has a door numbered {n} in {who}'s model", nick=QUOTED("nick"), n=INT("n"), who=WHO()))
-def _(vtt: Vtt, nick: str, n: int, who: str):
-    expect_eventually(lambda: n in [d["n"] for d in room_doors(vtt, who, nick)], RECEIVE_SECONDS, f"{nick!r} with a door numbered {n} in {who}'s model")
-
-
-@then(rx("{nick} has no doors in {who}'s model", nick=QUOTED("nick"), who=WHO()))
-def _(vtt: Vtt, nick: str, who: str):
-    vtt.chamber_page(who).barrier()
-    expect_model_object(vtt, who, nick)
-    doors = room_doors(vtt, who, nick)
-    assert doors == [], f"{nick!r} still has doors in {who}'s model: {doors}"
-
-
-@then(rx("the {wall} doors of {nick} are at t {ts} in {who}'s model", wall=WALL, nick=QUOTED("nick"), ts=QUOTED("ts"), who=WHO()))
-def _(vtt: Vtt, wall: str, nick: str, ts: str, who: str):
-    expected = sorted(float(t) for t in ts.split(", "))
-
-    def spread() -> bool:
-        actual = sorted(d["t"] for d in room_doors(vtt, who, nick) if d["side"] == SIDE_OF[wall])
-        return len(actual) == len(expected) and all(approx(a, e) for a, e in zip(actual, expected))
-
-    expect_eventually(spread, RECEIVE_SECONDS, f"the {wall} doors of {nick!r} at t {expected} in {who}'s model")
-
-
-@then(rx("the {wall} door of {nick} is at t {t} in {who}'s model", wall=WALL, nick=QUOTED("nick"), t=NUM("t"), who=WHO()))
-def _(vtt: Vtt, wall: str, nick: str, t: float, who: str):
-    def moved() -> bool:
-        ts = [d["t"] for d in room_doors(vtt, who, nick) if d["side"] == SIDE_OF[wall]]
-        return len(ts) == 1 and approx(ts[0], t)
-
-    expect_eventually(moved, RECEIVE_SECONDS, f"the only {wall} door of {nick!r} at t {t} in {who}'s model")
-
-
-@when(rx("{who} drags that door to {at} with the door tool", who=WHO(), at=POINT()))
-def _(vtt: Vtt, door_target: dict, who: str, x: float, y: float):
-    assert door_target, "no door has been set up"
-    vtt.chamber_page(who).drag_door_to(vtt.objects.id_of(door_target["room"]), door_target["number"], (x, y))
-
-
-@then(rx("the door of {nick} is at t {t} on side {side} in {who}'s model", nick=QUOTED("nick"), t=NUM("t"), side=QUOTED("side"), who=WHO()))
-def _(vtt: Vtt, nick: str, t: float, side: str, who: str):
-    def placed() -> bool:
-        doors = room_doors(vtt, who, nick)
-        return len(doors) == 1 and doors[0]["side"] == side and approx(doors[0]["t"], t)
-
-    expect_eventually(placed, RECEIVE_SECONDS, f"the only door of {nick!r} at t {t} on side {side!r} in {who}'s model")

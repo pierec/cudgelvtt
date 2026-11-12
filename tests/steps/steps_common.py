@@ -6,18 +6,20 @@ objects are always seeded over HTTP by the helper member and the browser model i
 (`Vtt.await_echo`).
 """
 
+import math
 import re
 import time
-from typing import TYPE_CHECKING, Any
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
-import pytest
 from pytest_bdd import given, then, when
 
 from steps import images
 from steps import objects as objs
-from steps.harness import ECHO_TOLERANCE, approx, expect_close, expect_eventually
+from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_close, expect_eventually
 from steps.members import Reply, StreamEvent
-from steps.rx import ENUM, INT, NAMES, NUM, OPT, POINT, QUOTED, S, SIZE, WHO, Fragment, rx, split_names
+from steps.rx import COMPOSITE, END, ENUM, INT, NAMES, NUM, OPT, POINT, QUOTED, S, SIZE, VERTICES, WHO, Fragment, parse_points, rx, split_names
 from steps.vtt import Vtt
 
 if TYPE_CHECKING:
@@ -29,8 +31,7 @@ DRAG_INTERMEDIATE = 3
 FORM_BLOCK = re.compile(r"<form\b.*?</form\s*>", re.IGNORECASE | re.DOTALL)
 OBOL_INPUT = re.compile(r"<input\b[^>]*obol", re.IGNORECASE | re.DOTALL)
 STATIC_SCRIPT = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["']/static/[^"']+["']""", re.IGNORECASE | re.DOTALL)
-SHAPE = ENUM("shape", "rect", "ellipse", "triangle", "hex")
-DOORS_CLAUSE = Fragment(r"(?P<with_doors> with doors:)?")
+SHAPE = ENUM("shape", "rect", "ellipse", "triangle", "hex", "poly")
 LOST_SOUL = re.compile(r"Lost soul #[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}")
 
 
@@ -54,39 +55,6 @@ def object_fields(
     if parent is not None:
         fields["parent"] = vtt.objects.id_of(parent)
     return fields
-
-
-def doors_from(datatable: list[list[str]] | None) -> list[dict]:
-    """Doors from a `side | t | n` table, with an optional `label` column."""
-    if not datatable:
-        return []
-    header, *rows = datatable
-    assert header in (["side", "t", "n"], ["side", "t", "n", "label"]), f"door table header is {header}"
-    return [objs.door(row[0], float(row[1]), int(row[2]), row[3] if len(row) > 3 else None) for row in rows]
-
-
-def room_props(shape: str, datatable: list[list[str]] | None) -> dict:
-    props: dict = {"shape": shape}
-    if datatable is not None:
-        props["doors"] = doors_from(datatable)
-    return props
-
-
-def seed_room_with_doors(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, doors: list[dict]) -> None:
-    fields = object_fields(vtt, x, y, w, h)
-    vtt.seed(nick, objs.room(props={**objs.default_props("room"), **room_props("rect", None), "doors": doors}, **fields))
-
-
-def seed_corridor(vtt: Vtt, nick: str, room: str, side: str, t: float, anchor: tuple[float, float] | None) -> int:
-    ax, ay = anchor or vtt.corridor_anchor
-    points = [objs.free_point(0, 0), objs.attached_point(vtt.objects.id_of(room), side, t)]
-    return vtt.seed(nick, objs.corridor(x=ax, y=ay, points=points))
-
-
-def last_point(vtt: Vtt, who: str, nick: str) -> dict:
-    """The last corridor point in `who`'s model; empty when the corridor is absent."""
-    points = model_of(vtt, who, nick).get("props", {}).get("points")
-    return points[-1] if points else {}
 
 
 def snapshot_object(vtt: Vtt, who: str, nick: str) -> dict | None:
@@ -223,10 +191,125 @@ def display(vtt: Vtt, object_id: str) -> str:
     return vtt.objects.nick_of(object_id) or object_id
 
 
-@pytest.fixture
-def door_target() -> dict[str, Any]:
-    """The room, door number, and side that "that door" refers to."""
-    return {}
+@dataclass(frozen=True)
+class Decor:
+    """The optional label, label offset and color clauses that follow an object's geometry."""
+
+    label: str | None = None
+    label_at: tuple[float, float] | None = None
+    color: str | None = None
+
+    def props(self) -> dict:
+        found: dict = {}
+        if self.label is not None:
+            found["label"] = self.label
+        if self.label_at is not None:
+            found["label_at"] = objs.label_at(*self.label_at)
+        if self.color is not None:
+            found["color"] = self.color
+        return found
+
+
+def build_decor(groups: dict) -> Decor:
+    offset = None if groups.get("ox") is None else (groups["ox"], groups["oy"])
+    return Decor(groups.get("label"), offset, groups.get("color"))
+
+
+DECOR = COMPOSITE(
+    "decor",
+    "{label}{offset}{color}",
+    build_decor,
+    label=OPT(" labelled ", QUOTED("label")),
+    offset=OPT(" with label offset ", POINT("ox", "oy")),
+    color=OPT(" with color ", QUOTED("color")),
+)
+ROUTE_WORD = Fragment(r"(?: (?P<route>straight|elbow))?")
+VALID_KINDS = ("room", "shape", "note", "image", "line", "feature")
+UPLOAD_SIZE = (300, 200)
+
+
+@dataclass(frozen=True)
+class LineClauses:
+    """What follows `line "Nick"`: a Free end is a world point, an Attached end a nickname."""
+
+    start: tuple[float, float] | str
+    end: tuple[float, float] | str
+    width: float | None = None
+    anchor: tuple[float, float] = (0.0, 0.0)
+    decor: Decor = Decor()
+
+
+def line_end_of(groups: dict, prefix: str) -> tuple[float, float] | str:
+    nick = groups.get(f"{prefix}_nick")
+    return nick if nick is not None else (groups[f"{prefix}_x"], groups[f"{prefix}_y"])
+
+
+def build_line_clauses(groups: dict) -> LineClauses:
+    anchor = (0.0, 0.0) if groups.get("ax") is None else (groups["ax"], groups["ay"])
+    return LineClauses(line_end_of(groups, "start"), line_end_of(groups, "end"), groups.get("width"), anchor, groups["decor"])
+
+
+LINE_CLAUSES = COMPOSITE(
+    "clauses",
+    "{width}{anchor} from {start} to {end}{decor}",
+    build_line_clauses,
+    width=OPT(" of width ", NUM("width")),
+    anchor=OPT(" anchored at ", POINT("ax", "ay")),
+    start=END("start"),
+    end=END("end"),
+    decor=DECOR,
+)
+
+
+def line_object(vtt: Vtt, route: str | None, clauses: LineClauses) -> dict:
+    """A line whose Free ends are stored relative to its anchor, whose Attached ends name registered objects."""
+    ax, ay = clauses.anchor
+
+    def stored(end: tuple[float, float] | str) -> dict:
+        if isinstance(end, str):
+            return objs.attached_end(vtt.objects.id_of(end))
+        return objs.free_end(end[0] - ax, end[1] - ay)
+
+    props: dict = {**clauses.decor.props(), "points": [stored(clauses.start), stored(clauses.end)]}
+    if route is not None:
+        props["route"] = route
+    if clauses.width is not None:
+        props["width"] = clauses.width
+    return objs.line(x=ax, y=ay, **props)
+
+
+def points_match(actual: list[dict] | None, expected: list[tuple[float, float]], tolerance: float) -> bool:
+    """Whether polygon `points` (fractions of the box) equal `expected`, in order."""
+    return actual is not None and len(actual) == len(expected) and all(approx(a["x"], e[0], tolerance) and approx(a["y"], e[1], tolerance) for a, e in zip(actual, expected))
+
+
+def label_offset_of(obj: dict) -> dict | None:
+    return obj.get("props", {}).get("label_at")
+
+
+def outlined_props(kind: str, shape: str, points: str | None, decor: Decor) -> dict:
+    props = {**objs.default_props(kind), "shape": shape, **decor.props()}
+    if points is not None:
+        props["points"] = objs.poly_points(parse_points(points))
+    return props
+
+
+def ring(n: int) -> list[tuple[float, float]]:
+    """`n` distinct points on a circle inscribed in the unit box."""
+    return [(round(0.5 + 0.5 * math.cos(2 * math.pi * index / n), 6), round(0.5 + 0.5 * math.sin(2 * math.pi * index / n), 6)) for index in range(n)]
+
+
+def uploaded_image_fields(vtt: Vtt, who: str) -> dict:
+    reply = upload_recorded(vtt, who, images.png(*UPLOAD_SIZE))
+    assert reply.status == 201, f"upload failed: {reply.status} {reply.text}"
+    uploaded = reply.json
+    return {"file": uploaded["file"], "natural_w": uploaded["natural_w"], "natural_h": uploaded["natural_h"]}
+
+
+def valid_object_of(vtt: Vtt, who: str, kind: str, **fields) -> dict:
+    if kind == "image":
+        return objs.image(**uploaded_image_fields(vtt, who), **fields)
+    return objs.valid_object(kind, **fields)
 
 
 NOTE_TAIL = dict(at=POINT(), size=OPT(" sized ", SIZE()), z=OPT(" with z ", INT("z")), rot=OPT(" with rot ", NUM("rot")), inside=OPT(" inside ", QUOTED("parent")))
@@ -402,46 +485,51 @@ def _(vtt: Vtt, nick: str, x: float, y: float, w: float | None, h: float | None,
 
 @given(
     rx(
-        "{article} {shape} room {nick} at {at} sized {size}{z}{label}{color}{doors}",
+        "{article} {shape} room {nick} at {at} sized {size}{z}{points}{decor}",
         article=ENUM("article", "a", "an"),
         shape=SHAPE,
         nick=QUOTED("nick"),
         at=POINT(),
         size=SIZE(),
         z=OPT(" with z ", INT("z")),
-        label=OPT(" labelled ", QUOTED("label")),
-        color=OPT(" with color ", QUOTED("color")),
-        doors=DOORS_CLAUSE,
+        points=OPT(" with points ", VERTICES("points")),
+        decor=DECOR,
     )
 )
-def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, z: int | None, label: str | None, color: str | None, datatable: list[list[str]] | None = None):
-    fields = object_fields(vtt, x, y, w, h, z)
-    props = {**objs.default_props("room"), **room_props(shape, datatable)}
-    if label is not None:
-        props["label"] = label
-    if color is not None:
-        props["color"] = color
-    vtt.seed(nick, objs.room(props=props, **fields))
-
-
-@given(rx("a rect room {nick} at {at} sized {size} with a north door at t {t}", nick=QUOTED("nick"), at=POINT(), size=SIZE(), t=NUM("t")))
-def _(vtt: Vtt, door_target: dict, nick: str, x: float, y: float, w: float, h: float, t: float):
-    seed_room_with_doors(vtt, nick, x, y, w, h, [objs.door("N", t, 1)])
-    door_target.update(room=nick, number=1, side="N")
+def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, z: int | None, points: str | None, decor: Decor):
+    vtt.seed(nick, objs.room(props=outlined_props("room", shape, points, decor), **object_fields(vtt, x, y, w, h, z)))
 
 
 @given(
     rx(
-        "a corridor {nick}{anchor} attached to side {side} of {room} at t {t}",
+        "{article} {shape} shape {nick} at {at} sized {size}{rot}{points}{decor}",
+        article=ENUM("article", "a", "an"),
+        shape=SHAPE,
         nick=QUOTED("nick"),
-        anchor=OPT(" anchored at ", POINT("ax", "ay")),
-        side=QUOTED("side"),
-        room=QUOTED("room"),
-        t=NUM("t"),
+        at=POINT(),
+        size=SIZE(),
+        rot=OPT(" with rot ", NUM("rot")),
+        points=OPT(" with points ", VERTICES("points")),
+        decor=DECOR,
     )
 )
-def _(vtt: Vtt, nick: str, ax: float | None, ay: float | None, side: str, room: str, t: float):
-    seed_corridor(vtt, nick, room, side, t, None if ax is None else (ax, ay))
+def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, rot: float | None, points: str | None, decor: Decor):
+    vtt.seed(nick, objs.shape(props=outlined_props("shape", shape, points, decor), **object_fields(vtt, x, y, w, h, rot=rot)))
+
+
+@given(rx("a feature {nick} at {at} sized {size}{decor}", nick=QUOTED("nick"), at=POINT(), size=SIZE(), decor=DECOR))
+def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, decor: Decor):
+    vtt.seed(nick, objs.feature(**object_fields(vtt, x, y, w, h), **decor.props()))
+
+
+@given(rx("{article}{route} line {nick}{clauses}", article=ENUM("article", "a", "an"), route=ROUTE_WORD, nick=QUOTED("nick"), clauses=LINE_CLAUSES))
+def _(vtt: Vtt, route: str | None, nick: str, clauses: LineClauses):
+    vtt.seed(nick, line_object(vtt, route, clauses))
+
+
+@given(rx("a valid {kind} {nick}", kind=ENUM("kind", *VALID_KINDS), nick=QUOTED("nick")))
+def _(vtt: Vtt, kind: str, nick: str):
+    vtt.seed(nick, valid_object_of(vtt, vtt.helper.name, kind))
 
 
 @given(rx("the grid period is {period}", period=NUM("period")))
@@ -467,20 +555,76 @@ def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float | None, h: flo
 
 @when(
     rx(
-        "{who} adds {article} {shape} room {nick}{at}{size}{doors}",
+        "{who} adds {article} {shape} room {nick}{at}{size}{points}",
         who=WHO(),
         article=ENUM("article", "a", "an"),
         shape=SHAPE,
         nick=QUOTED("nick"),
         at=OPT(" at ", POINT()),
         size=OPT(" sized ", SIZE()),
-        doors=DOORS_CLAUSE,
+        points=OPT(" with points ", VERTICES("points")),
     )
 )
-def _(vtt: Vtt, who: str, shape: str, nick: str, x: float | None, y: float | None, w: float | None, h: float | None, datatable: list[list[str]] | None = None):
+def _(vtt: Vtt, who: str, shape: str, nick: str, x: float | None, y: float | None, w: float | None, h: float | None, points: str | None):
     fields = object_fields(vtt, x or 0, y or 0, w, h)
-    vtt.add_object(who, nick, objs.room(props={**objs.default_props("room"), **room_props(shape, datatable)}, **fields))
+    vtt.add_object(who, nick, objs.room(props=outlined_props("room", shape, points, Decor()), **fields))
 
+
+@when(
+    rx(
+        "{who} adds {article} {shape} shape {nick} at {at} sized {size}{points}",
+        who=WHO(),
+        article=ENUM("article", "a", "an"),
+        shape=SHAPE,
+        nick=QUOTED("nick"),
+        at=POINT(),
+        size=SIZE(),
+        points=OPT(" with points ", VERTICES("points")),
+    )
+)
+def _(vtt: Vtt, who: str, shape: str, nick: str, x: float, y: float, w: float, h: float, points: str | None):
+    vtt.add_object(who, nick, objs.shape(props=outlined_props("shape", shape, points, Decor()), **object_fields(vtt, x, y, w, h)))
+
+
+@when(rx("{who} adds a feature {nick} at {at} sized {size}{parent}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE(), parent=OPT(" with parent ", QUOTED("parent"))))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float, h: float, parent: str | None):
+    vtt.add_object(who, nick, objs.feature(**object_fields(vtt, x, y, w, h, parent=parent)))
+
+
+@when(rx("{who} adds a poly {kind} with {n} points", who=WHO(), kind=ENUM("kind", "room", "shape"), n=INT("n")))
+def _(vtt: Vtt, who: str, kind: str, n: int):
+    props = {**objs.default_props(kind), "shape": "poly", "points": objs.poly_points(ring(n))}
+    vtt.post_op(who, objs.add_op(objs.build_object(kind, props=props)))
+
+
+@when(rx("{who} adds {article}{route} line {nick}{clauses}", who=WHO(), article=ENUM("article", "a", "an"), route=ROUTE_WORD, nick=QUOTED("nick"), clauses=LINE_CLAUSES))
+def _(vtt: Vtt, who: str, route: str | None, nick: str, clauses: LineClauses):
+    vtt.add_object(who, nick, line_object(vtt, route, clauses))
+
+
+@when(rx("{who} adds a line {nick} with parent {parent}", who=WHO(), nick=QUOTED("nick"), parent=QUOTED("parent")))
+def _(vtt: Vtt, who: str, nick: str, parent: str):
+    vtt.add_object(who, nick, objs.line(parent=vtt.objects.id_of(parent)))
+
+
+@when(rx("{who} adds a line {nick} with route {route}", who=WHO(), nick=QUOTED("nick"), route=QUOTED("route")))
+def _(vtt: Vtt, who: str, nick: str, route: str):
+    vtt.add_object(who, nick, objs.line(route=route))
+
+
+@when(rx("{who} adds a line {nick} sized {size}", who=WHO(), nick=QUOTED("nick"), size=SIZE()))
+def _(vtt: Vtt, who: str, nick: str, w: float, h: float):
+    vtt.add_object(who, nick, objs.line(w=w, h=h))
+
+
+@when(rx("{who} adds a line with {n} ends", who=WHO(), n=INT("n")))
+def _(vtt: Vtt, who: str, n: int):
+    vtt.post_op(who, objs.add_op(objs.line(points=[objs.free_end(index * 10, 0) for index in range(n)])))
+
+
+@when(rx("{who} adds a line of width {width}", who=WHO(), width=NUM("width")))
+def _(vtt: Vtt, who: str, width: float):
+    vtt.post_op(who, objs.add_op(objs.line(width=width)))
 
 
 @given(rx("{who} deleted {nick}", who=WHO(), nick=QUOTED("nick")))
@@ -492,15 +636,6 @@ def _(vtt: Vtt, who: str, nick: str):
     reply = vtt.post_op(who, objs.delete_op(object_id))
     expect_applied(reply)
     vtt.await_echo(reply.seq)
-
-
-@when(rx("{who} adds a corridor{nick} attached to door {n} of {room}", who=WHO(), nick=OPT(" ", QUOTED("nick")), n=INT("n"), room=QUOTED("room")))
-def _(vtt: Vtt, who: str, nick: str | None, n: int, room: str):
-    corridor = objs.corridor(points=[objs.free_point(0, 0), objs.door_attachment(vtt.objects.id_of(room), n)])
-    if nick is None:
-        vtt.post_op(who, objs.add_op(corridor))
-    else:
-        vtt.add_object(who, nick, corridor)
 
 
 @when(rx("{who} deletes {nick}", who=WHO(), nick=QUOTED("nick")))
@@ -537,6 +672,11 @@ def _(vtt: Vtt, nick: str, x: float, y: float):
     reply = vtt.post_op(vtt.helper.name, objs.update_op(vtt.objects.id_of(nick), {"x": x, "y": y}))
     expect_applied(reply)
     vtt.await_echo(reply.seq)
+
+
+@when(rx("another member resizes {nick} to {size}", nick=QUOTED("nick"), size=SIZE()))
+def _(vtt: Vtt, nick: str, w: float, h: float):
+    post_by_another_member(vtt, objs.update_op(vtt.objects.id_of(nick), {"w": w, "h": h}))
 
 
 @when(rx("{who} resizes {nick} to {size}", who=WHO(), nick=QUOTED("nick"), size=SIZE()))
@@ -587,19 +727,9 @@ def _(vtt: Vtt, who: str, name: str):
     page.settle()
 
 
-@when(rx("{who} clicks points {a} and {b} with the corridor tool", who=WHO(), a=POINT("ax", "ay"), b=POINT("bx", "by")))
-def _(vtt: Vtt, who: str, ax: float, ay: float, bx: float, by: float):
-    vtt.chamber_page(who).click_corridor_points([(ax, ay), (bx, by)])
-
-
-@when(rx("{who} finishes the corridor with the Esc key", who=WHO()))
-def _(vtt: Vtt, who: str):
-    vtt.chamber_page(who).press_key("Escape")
-
-
-@when(rx("{who} clicks {at} with the door tool", who=WHO(), at=POINT()))
-def _(vtt: Vtt, who: str, x: float, y: float):
-    vtt.chamber_page(who).click_with_tool("door", (x, y))
+@when(rx("{who} drags with the line tool from {start} to {end}", who=WHO(), start=POINT("sx", "sy"), end=POINT("ex", "ey")))
+def _(vtt: Vtt, who: str, sx: float, sy: float, ex: float, ey: float):
+    vtt.chamber_page(who).drag_box("line", (sx, sy), (ex, ey), intermediate=DRAG_INTERMEDIATE)
 
 
 @given(rx("the server will reject {who}'s next op", who=WHO()))
@@ -714,20 +844,6 @@ def _(vtt: Vtt, who: str, nick: str):
     expect_still_shown(vtt, who, nick)
 
 
-@then(rx("the last point of {nick} is Free in {who}'s model", nick=QUOTED("nick"), who=WHO()))
-def _(vtt: Vtt, nick: str, who: str):
-    expect_eventually(lambda: "dx" in last_point(vtt, who, nick) and "room" not in last_point(vtt, who, nick), RECEIVE_SECONDS, f"last point of {nick!r} Free in {who}'s model")
-
-
-@then(rx("the last point of {nick} references {room} side {side} in {who}'s model", nick=QUOTED("nick"), room=QUOTED("room"), side=QUOTED("side"), who=WHO()))
-def _(vtt: Vtt, nick: str, room: str, side: str, who: str):
-    def references() -> bool:
-        point = last_point(vtt, who, nick)
-        return point.get("room") == vtt.objects.id_of(room) and point.get("side") == side
-
-    expect_eventually(references, RECEIVE_SECONDS, f"last point of {nick!r} referencing {room!r} side {side!r} in {who}'s model")
-
-
 @then(rx("{who}'s draw order is {order}", who=WHO(), order=QUOTED("order")))
 def _(vtt: Vtt, who: str, order: str):
     expected = order.split(", ")
@@ -741,30 +857,6 @@ def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
         return approx(cx, x) and approx(cy, y)
 
     expect_eventually(centered, RECEIVE_SECONDS, f"center of {nick!r} at ({x}, {y}) in {who}'s render list")
-
-
-@then(rx("{who}'s render list labels the door of {nick} with {text}", who=WHO(), nick=QUOTED("nick"), text=QUOTED("text")))
-def _(vtt: Vtt, who: str, nick: str, text: str):
-    page = vtt.chamber_page(who)
-    object_id = vtt.objects.id_of(nick)
-    expect_eventually(lambda: text in [d.get("text") for d in page.render_doors(object_id)], RECEIVE_SECONDS, f"a door of {nick!r} drawn with the text {text!r} in {who}'s render list")
-
-
-def corridor_in_render_list(page: "Chamber") -> str:
-    ids = [entry["id"] for entry in page.render_list() if entry.get("points")]
-    assert len(ids) == 1, f"expected exactly one corridor in {page.name}'s render list, found {len(ids)}"
-    return ids[0]
-
-
-@then(rx("{who}'s render list places the endpoint at world {at}", who=WHO(), at=POINT()))
-def _(vtt: Vtt, who: str, x: float, y: float):
-    page = vtt.chamber_page(who)
-
-    def placed() -> bool:
-        ex, ey = page.render_endpoint(corridor_in_render_list(page))
-        return approx(ex, x) and approx(ey, y)
-
-    expect_eventually(placed, RECEIVE_SECONDS, f"the corridor endpoint at ({x}, {y}) in {who}'s render list")
 
 
 @then(rx("{who} has {n} notice{s}", who=WHO(), n=INT("n"), s=S()))
@@ -796,3 +888,101 @@ def _(vtt: Vtt, who: str, width: int, height: int, x: float, y: float):
     page = vtt.chamber_page(who)
     page.drop_image(width, height, (x, y))
     page.settle()
+
+
+END_WORD = ENUM("which", "first", "last")
+
+
+def end_of(obj: dict, which: str) -> dict:
+    points = obj.get("props", {}).get("points") or [{}]
+    return points[0] if which == "first" else points[-1]
+
+
+def is_free(end: dict) -> bool:
+    return "dx" in end and "dy" in end and "object" not in end
+
+
+def is_attached_to(end: dict, object_id: str) -> bool:
+    return end == objs.attached_end(object_id)
+
+
+def is_free_at(end: dict, dx: float, dy: float, tolerance: float) -> bool:
+    return is_free(end) and approx(end["dx"], dx, tolerance) and approx(end["dy"], dy, tolerance)
+
+
+def expect_line_end(page: "Chamber", object_id: str, which: str, check: Callable[[dict, dict], bool], what: str) -> None:
+    def holds() -> bool:
+        line = page.model_object(object_id)
+        return line is not None and check(end_of(line, which), line)
+
+    expect_eventually(holds, RECEIVE_SECONDS, what)
+
+
+@then(rx("{who} receives {nick} with its {which} end Free", who=WHO(), nick=QUOTED("nick"), which=END_WORD))
+def _(vtt: Vtt, who: str, nick: str, which: str):
+    vtt.expect_observed(who, nick, lambda line: is_free(end_of(line, which)))
+
+
+@then(rx("{who} receives {nick} with its {which} end attached to {target}", who=WHO(), nick=QUOTED("nick"), which=END_WORD, target=QUOTED("target")))
+def _(vtt: Vtt, who: str, nick: str, which: str, target: str):
+    vtt.expect_observed(who, nick, lambda line: is_attached_to(end_of(line, which), vtt.objects.id_of(target)))
+
+
+@then(rx("{who}'s snapshot has {nick} with its {which} end attached to {target}", who=WHO(), nick=QUOTED("nick"), which=END_WORD, target=QUOTED("target")))
+def _(vtt: Vtt, who: str, nick: str, which: str, target: str):
+    end = end_of(expect_snapshot_object(vtt, who, nick), which)
+    assert is_attached_to(end, vtt.objects.id_of(target)), f"the {which} end of {nick!r} is {end}, expected it attached to {target!r}"
+
+
+@then(rx("{who}'s snapshot has {nick} with a Free {which} end at dx {dx} and dy {dy}", who=WHO(), nick=QUOTED("nick"), which=END_WORD, dx=NUM("dx"), dy=NUM("dy")))
+def _(vtt: Vtt, who: str, nick: str, which: str, dx: float, dy: float):
+    end = end_of(expect_snapshot_object(vtt, who, nick), which)
+    assert is_free_at(end, dx, dy, TOLERANCE), f"the {which} end of {nick!r} is {end}, expected Free at dx {dx} and dy {dy}"
+
+
+@then(rx("{who}'s delete event for {target} has an effect on {nick} whose {which} end is Free at dx {dx} and dy {dy}", who=WHO(), target=QUOTED("target"), nick=QUOTED("nick"), which=END_WORD, dx=NUM("dx"), dy=NUM("dy")))
+def _(vtt: Vtt, who: str, target: str, nick: str, which: str, dx: float, dy: float):
+    line_id = vtt.objects.id_of(nick)
+    event = expect_op_event(vtt, who, "delete", target).data
+    effects = [e for e in event.get("effects", []) if e["id"] == line_id]
+    assert len(effects) == 1, f"expected one effect on {nick!r}, got {event.get('effects')}"
+    end = end_of({"props": effects[0]["patch"]["props"]}, which)
+    assert is_free_at(end, dx, dy, TOLERANCE), f"the effect leaves the {which} end of {nick!r} as {end}, expected Free at dx {dx} and dy {dy}"
+
+
+@then(rx("the {which} end of {nick} is attached to {target} in {who}'s model", which=END_WORD, nick=QUOTED("nick"), target=QUOTED("target"), who=WHO()))
+def _(vtt: Vtt, which: str, nick: str, target: str, who: str):
+    expected = vtt.objects.id_of(target)
+    expect_line_end(vtt.chamber_page(who), vtt.objects.id_of(nick), which, lambda end, line: is_attached_to(end, expected), f"the {which} end of {nick!r} attached to {target!r} in {who}'s model")
+
+
+@then(rx("the {which} end of {nick} is Free in {who}'s model", which=END_WORD, nick=QUOTED("nick"), who=WHO()))
+def _(vtt: Vtt, which: str, nick: str, who: str):
+    expect_line_end(vtt.chamber_page(who), vtt.objects.id_of(nick), which, lambda end, line: is_free(end), f"the {which} end of {nick!r} Free in {who}'s model")
+
+
+@then(rx("the {which} end of {nick} is Free at {at} in {who}'s model", which=END_WORD, nick=QUOTED("nick"), at=POINT(), who=WHO()))
+def _(vtt: Vtt, which: str, nick: str, x: float, y: float, who: str):
+    def at_world(end: dict, line: dict) -> bool:
+        return is_free(end) and approx(line["x"] + end["dx"], x) and approx(line["y"] + end["dy"], y)
+
+    expect_line_end(vtt.chamber_page(who), vtt.objects.id_of(nick), which, at_world, f"the {which} end of {nick!r} Free at ({x}, {y}) in {who}'s model")
+
+
+@then(rx("the {which} end of the new line is attached to {target} in {who}'s model", which=END_WORD, target=QUOTED("target"), who=WHO()))
+def _(vtt: Vtt, which: str, target: str, who: str):
+    page = vtt.chamber_page(who)
+    expected = vtt.objects.id_of(target)
+    expect_line_end(page, page.new_object_id(), which, lambda end, line: is_attached_to(end, expected), f"the {which} end of the new line attached to {target!r} in {who}'s model")
+
+
+@then(rx("{who}'s render list places the {which} end of {nick} at world {at}", who=WHO(), which=END_WORD, nick=QUOTED("nick"), at=POINT()))
+def _(vtt: Vtt, who: str, which: str, nick: str, x: float, y: float):
+    page = vtt.chamber_page(who)
+    object_id = vtt.objects.id_of(nick)
+
+    def placed() -> bool:
+        ex, ey = page.render_end(object_id, 0 if which == "first" else -1)
+        return approx(ex, x) and approx(ey, y)
+
+    expect_eventually(placed, RECEIVE_SECONDS, f"the {which} end of {nick!r} at world ({x}, {y}) in {who}'s render list")
