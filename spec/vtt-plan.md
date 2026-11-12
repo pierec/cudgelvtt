@@ -430,6 +430,9 @@ Draw images on the canvas. M3 uploads and adds dropped images but never paints
 them.
 - **Selector:** set once the spec ID and its scenarios exist.
 - [ ] Spec ID and scenarios for drawing an image.
+- [ ] Fix the parked shapes-and-labels defect: draw each room and shape
+      outline by its `shape` prop, and draw room labels as text ([UI-12]),
+      with spec IDs and `@ui` render-list scenarios. M3c builds on both.
 
 ### M3c - Mapping refinements
 Make mapping faster and more abstract: corridors behave like diagram
@@ -465,6 +468,8 @@ stops producing strays. Designed after M3 and implemented after M3b.
       angle fraction from N and `side` the nearest compass point. Any number
       of doors fit; [ROOM-10d] and [ROOM-13] are rewritten, [OPS-10e] is
       withdrawn, and `wall.odin` and `model.js` change together ([ARCH-8]).
+      Needs shape outlines drawn first (the parked shapes-and-labels defect,
+      fixed in M3b).
 - [ ] Easier door placing. The door tool works on any room without selecting
       it first. A ghost door previews the nearest wall point of the room under
       the pointer, or of any wall within 16 px. A click adds the door; a
@@ -478,9 +483,9 @@ stops producing strays. Designed after M3 and implemented after M3b.
       `<full room label>·<text>`; a room without a label gives no prefix.
       This is decided only at render time and nothing is stored;
       `renderList` doors expose the drawn text ([UI-13]).
-- [ ] Room labels drawn on the canvas, centered and clipped to the room's
-      width, at world scale. Double-clicking a room with the select tool
-      edits the label inline; the popover field stays.
+- [ ] Room label editing. Double-clicking a room with the select tool edits
+      its label inline; the popover field stays. Drawing the label on the
+      canvas comes from M3b's fix of the parked shapes-and-labels defect.
 - [ ] Color history. Each chamber keeps the last 16 distinct committed colors
       in this browser's `localStorage`, keyed by chamber id; a committed
       color moves to the front. A swatch row under every color input applies
