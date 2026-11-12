@@ -504,3 +504,51 @@ export function dropPatch(object, anchor, objects, grid = 0) {
 
   return { parent: parentId, x: landed.x - origin.x, y: landed.y - origin.y };
 }
+
+const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+
+// The outline vertices, by index into [outlinePolygon], that open and close the wall each side addresses,
+// clockwise ([ROOM-10], [ROOM-10b]).
+const WALL_ENDS = {
+  rect: { N: [0, 1], NE: [1, 2], E: [1, 2], SE: [2, 3], S: [2, 3], SW: [3, 0], W: [3, 0], NW: [0, 1] },
+  triangle: { N: [0, 1], NE: [0, 1], E: [0, 1], SE: [1, 2], S: [1, 2], SW: [1, 2], W: [2, 0], NW: [2, 0] },
+  hex: { N: [0, 1], NE: [1, 2], E: [2, 3], SE: [2, 3], S: [3, 4], SW: [4, 5], W: [5, 0], NW: [5, 0] },
+};
+
+// The point a side and `t` address on a room's outline, relative to the room's anchor ([ROOM-10c]).
+// On an ellipse a side is a fixed point at its compass angle, N = 0° clockwise, and `t` is ignored ([ROOM-10d]).
+export function wallPoint(shape, w, h, side, t) {
+  const polygon = outlinePolygon(shape, w, h);
+
+  if (!polygon) {
+    const theta = (COMPASS.indexOf(side) * Math.PI) / 4;
+    return { x: w / 2 + (w / 2) * Math.sin(theta), y: h / 2 - (h / 2) * Math.cos(theta) };
+  }
+
+  const [from, to] = (WALL_ENDS[shape] ?? WALL_ENDS.rect)[side];
+  const a = polygon[from];
+  const b = polygon[to];
+
+  return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+}
+
+// A corridor's points in the world: Free points against its anchor, Attached points on the addressed room's
+// current wall ([CORR-2]). An Attached point whose room is gone stays at the anchor until the delete's
+// effects free it ([CORR-4b]).
+export function corridorPoints(corridor, objects) {
+  return (corridor.props?.points ?? []).map((point) => {
+    if (!("room" in point)) {
+      return { x: corridor.x + point.dx, y: corridor.y + point.dy };
+    }
+
+    const room = objects.get(point.room);
+    if (!room) {
+      return { x: corridor.x, y: corridor.y };
+    }
+
+    const anchor = worldAnchor(room, objects);
+    const local = wallPoint(room.props?.shape, room.w, room.h, point.side, point.t);
+
+    return { x: anchor.x + local.x, y: anchor.y + local.y };
+  });
+}

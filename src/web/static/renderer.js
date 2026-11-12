@@ -1,6 +1,6 @@
 // The view, the render list derived from the objects to show, and drawing.
 
-import { byZThenId, isResizable, worldAnchor } from "./model.js";
+import { byZThenId, corridorPoints, isResizable, worldAnchor } from "./model.js";
 
 const FULL_ZOOM = 1;
 const MIN_ZOOM = 0.1;
@@ -18,6 +18,7 @@ export const NOTE_PADDING = 4;
 export const DEFAULT_NOTE_SIZE = 14;
 export const LINE_HEIGHT_RATIO = 1.25;
 const HANDLE_SIZE = 8;
+const CORRIDOR_COLOR = "#d9d2c3";
 
 // How close, in CSS pixels, a press must be to a corner to grab its resize handle.
 export const HANDLE_REACH = 8;
@@ -126,6 +127,10 @@ function inDrawOrder(objects) {
 }
 
 function renderEntry(object, objects, measure) {
+  if (object.kind === "corridor") {
+    return corridorEntry(object, objects);
+  }
+
   const anchor = worldAnchor(object, objects);
   const center = { x: anchor.x + object.w / 2, y: anchor.y + object.h / 2 };
 
@@ -139,6 +144,27 @@ function renderEntry(object, objects, measure) {
   const entry = { id: object.id, kind: object.kind, center, corners: unrotated.map((corner) => rotatedAround(center, corner, object.rot)) };
 
   return object.kind === "note" ? { ...entry, rot: object.rot || 0, ...layoutNote(object, measure) } : entry;
+}
+
+// A corridor's `corners` bound its resolved points, widened by half its width, so it can be hit and marked.
+function corridorEntry(corridor, objects) {
+  const points = corridorPoints(corridor, objects);
+  const reach = (corridor.props?.width ?? 0) / 2;
+  const xs = points.map((point) => point.x);
+  const ys = points.map((point) => point.y);
+  const left = Math.min(...xs) - reach;
+  const right = Math.max(...xs) + reach;
+  const top = Math.min(...ys) - reach;
+  const bottom = Math.max(...ys) + reach;
+
+  return {
+    id: corridor.id,
+    kind: corridor.kind,
+    center: { x: (left + right) / 2, y: (top + bottom) / 2 },
+    corners: [{ x: left, y: top }, { x: right, y: top }, { x: right, y: bottom }, { x: left, y: bottom }],
+    width: corridor.props?.width ?? 0,
+    points,
+  };
 }
 
 function layoutNote(object, measure) {
@@ -257,6 +283,11 @@ function drawSelectionMark(context, entry, zoom) {
 }
 
 function drawOutline(context, entry, object) {
+  if (entry.kind === "corridor") {
+    drawCorridor(context, entry);
+    return;
+  }
+
   const [first, ...rest] = entry.corners;
 
   context.beginPath();
@@ -273,6 +304,26 @@ function drawOutline(context, entry, object) {
   if (entry.kind === "note") {
     drawNoteText(context, entry, object);
   }
+}
+
+function drawCorridor(context, entry) {
+  const [first, ...rest] = entry.points;
+  const outline = context.lineWidth;
+
+  context.save();
+  context.beginPath();
+  context.moveTo(first.x, first.y);
+  for (const point of rest) {
+    context.lineTo(point.x, point.y);
+  }
+
+  context.lineJoin = "round";
+  context.lineWidth = entry.width + 2 * outline;
+  context.stroke();
+  context.lineWidth = entry.width;
+  context.strokeStyle = CORRIDOR_COLOR;
+  context.stroke();
+  context.restore();
 }
 
 function drawNoteText(context, entry, object) {

@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 173/221. Scenarios passing: 252/314.
+IDs green: 180/221. Scenarios passing: 257/314.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -69,10 +69,10 @@ IDs green: 173/221. Scenarios passing: 252/314.
 | ROOM-6b | GREEN | 2 | http, ui |
 | ROOM-7 | GREEN | 1 | http |
 | ROOM-8 | GREEN | 1 | ui |
-| ROOM-10 | RED | 5 | http, ui |
-| ROOM-10b | RED | 3 | http, ui |
-| ROOM-10c | RED | 4 | http, ui |
-| ROOM-10d | RED | 2 | http, ui |
+| ROOM-10 | GREEN | 5 | http, ui |
+| ROOM-10b | GREEN | 3 | http, ui |
+| ROOM-10c | GREEN | 4 | http, ui |
+| ROOM-10d | GREEN | 2 | http, ui |
 | ROOM-11b | RED | 3 | http, ui |
 | ROOM-11c | RED | 1 | ui |
 | ROOM-12 | RED | 1 | ui |
@@ -80,11 +80,11 @@ IDs green: 173/221. Scenarios passing: 252/314.
 | ROOM-13 | GREEN | 3 | http |
 | ROOM-14 | GREEN | 1 | http |
 | CORR-1 | GREEN | 1 | http |
-| CORR-2 | RED | 2 | ui |
+| CORR-2 | GREEN | 2 | ui |
 | CORR-3 | GREEN | 2 | http |
-| CORR-3b | RED | 3 | http, ui |
+| CORR-3b | GREEN | 3 | http, ui |
 | CORR-4 | GREEN | 5 | http |
-| CORR-4b | RED | 2 | http, ui |
+| CORR-4b | GREEN | 2 | http, ui |
 | CORR-5 | RED | 2 | ui |
 | CORR-5b | RED | 3 | ui |
 | CORR-5d | RED | 1 | ui |
@@ -290,14 +290,14 @@ IDs green: 173/221. Scenarios passing: 252/314.
 | corr.feature | Deleting a room frees attached endpoints in the stored state | PASS |
 | corr.feature | The delete event carries the corridor conversion | PASS |
 | corr.feature | A middle point cannot attach | PASS |
-| corr.feature | An attached endpoint follows a moved room | FAIL |
-| corr.feature | An attached endpoint follows a resized room | FAIL |
-| corr.feature | The client applies the corridor conversion | FAIL |
+| corr.feature | An attached endpoint follows a moved room | PASS |
+| corr.feature | An attached endpoint follows a resized room | PASS |
+| corr.feature | The client applies the corridor conversion | PASS |
 | corr.feature | Releasing an endpoint near a wall attaches it | FAIL |
 | corr.feature | An attaching endpoint ignores grid snapping | FAIL |
 | corr.feature | A freshly drawn endpoint attaches | FAIL |
 | corr.feature | An endpoint within one grid period attaches | FAIL |
-| corr.feature | An endpoint beyond one grid period stays free | FAIL |
+| corr.feature | An endpoint beyond one grid period stays free | PASS |
 | corr.feature | Snap distance scales with the grid | FAIL |
 | corr.feature | Dragging an attached endpoint away detaches it | FAIL |
 | mem.feature | The object quota rejects further objects | PASS |
@@ -449,7 +449,7 @@ IDs green: 173/221. Scenarios passing: 252/314.
 | room.feature | Triangle walls resolve by side | PASS |
 | room.feature | Hex walls resolve by side | PASS |
 | room.feature | Ellipse sides resolve to fixed points | PASS |
-| room.feature | The client draws an attached endpoint on the addressed wall | FAIL |
+| room.feature | The client draws an attached endpoint on the addressed wall | PASS |
 | sync.feature | The event stream is served as SSE | PASS |
 | sync.feature | One POST submits one op | PASS |
 | sync.feature | The first event is a snapshot | PASS |
