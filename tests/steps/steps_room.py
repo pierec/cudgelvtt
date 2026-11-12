@@ -5,7 +5,7 @@ from pytest_bdd import then, when
 from steps import objects as objs
 from steps.harness import ECHO_TOLERANCE, expect_close
 from steps.rx import ENUM, POINT, QUOTED, WHO, rx
-from steps.steps_common import SHAPE, expect_op_event, expect_position, expect_snapshot_object, post_applied
+from steps.steps_common import SHAPE, expect_op_event, expect_position, expect_snapshot_object
 from steps.vtt import Vtt
 
 
@@ -46,7 +46,7 @@ def _(vtt: Vtt, who: str, nick: str, parent: str, coordinates: str):
 
 @when(rx("{who} patches {nick} with parent {parent} at {at}", who=WHO(), nick=QUOTED("nick"), parent=QUOTED("parent"), at=POINT()))
 def _(vtt: Vtt, who: str, nick: str, parent: str, x: float, y: float):
-    post_applied(vtt, who, objs.update_op(vtt.objects.id_of(nick), {"parent": vtt.objects.id_of(parent), "x": x, "y": y}))
+    vtt.post_op(who, objs.update_op(vtt.objects.id_of(nick), {"parent": vtt.objects.id_of(parent), "x": x, "y": y}))
 
 
 @then(rx("{who} receives an update of {nick} with parent {parent} at {at}", who=WHO(), nick=QUOTED("nick"), parent=QUOTED("parent"), at=POINT()))
