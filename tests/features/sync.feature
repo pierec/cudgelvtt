@@ -100,6 +100,14 @@ Feature: Synchronization
     And the event stream resumes
     Then Alice's model contains "Scrap"
 
+  @SYNC-7 @ui
+  Scenario: A board settles its own ops after another tab of its browser rejoins
+    Given a board open for Alice
+    And Alice joins the chamber again in a second tab of the same browser
+    When Alice places a note "Scrap"
+    And another member deletes "Scrap"
+    Then Alice's board no longer shows "Scrap"
+
   @SYNC-7b @ui
   Scenario: A gesture shows a local preview
     Given a board open for Alice containing a note "Scrap" at (40, 40)
