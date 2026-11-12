@@ -521,7 +521,6 @@ stops producing strays. Designed after M3 and implemented after M3b.
 - **Selector:** `undo`, then the full suite.
 - [ ] README: build, run, Caddy snippet, backup procedure.
 - [ ] Make the network-failure path testable: an op or upload that never reaches the server shows the disconnected banner and resyncs, with no refusal notice (UI-11). Prefer a test proxy the steps can manipulate to induce real network failures over a fetch hook in the page; then add the scenario.
-- **Gate: run a real game session with players.** v1 once M5 is also done.
 
 ### M5 - Look & feel (not BDD-driven)
 The visual identity from `spec/vtt-visual-design.md`, following mock variant
@@ -558,6 +557,7 @@ M3/M4 and may run any time; Phase B waits for M3's chrome.
       attribution and source URL. Pages read fine with images disabled.
 - **Gate:** human screenshot review of landing (initial, error, reveal),
   join (initial, error), and board, desktop plus one narrow width.
+- **Gate: run a real game session with players.** Then v1.
 
 ## Rough total: ~2-3 weeks part-time.
 
