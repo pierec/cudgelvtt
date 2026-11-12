@@ -429,6 +429,7 @@ Rendering, tools, containment, corridors, doors, notices.
 ### M4 - Undo and playtest polish
 - **Selector:** `undo`, then the full suite.
 - [ ] README: build, run, Caddy snippet, backup procedure.
+- [ ] Draw images on the canvas; needs a spec ID and a scenario first.
 - **Gate: run a real game session with players.** v1 once M5 is also done.
 
 ### M5 - Look & feel (not BDD-driven)
