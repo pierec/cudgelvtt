@@ -994,9 +994,7 @@ const streamHandlers = {
 
   op(event) {
     applyOpEvent(model, event);
-    if (event.client_id === model.clientId) {
-      ops.acknowledge(event.op.op_id);
-    }
+    ops.acknowledge(event.op.op_id);
     boardChanged();
   },
 };
