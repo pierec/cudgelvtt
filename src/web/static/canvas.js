@@ -1,5 +1,5 @@
 import { createClearConfirmation, createNamePrompt, createNoteEditor, createPopover, createRejoinOverlay, createSharePanel, createTopBar, showConnection, showNotices, showRoster } from "./dom.js";
-import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, dropPatch, gesturePatch, gridPoint, gridResizePatch, hasArea, isResizable, lineEndAt, newBox, newImage, newLine, newNote, ownName, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, sameLineEnd, worldAnchor } from "./model.js";
+import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, dropPatch, gesturePatch, gridPoint, gridResizePatch, hasArea, isResizable, lineEndAt, newBox, newImage, newFeature, newLine, newNote, ownName, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, sameLineEnd, worldAnchor } from "./model.js";
 import { HANDLE_REACH, LINE_REACH, buildRenderList, createImageCache, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, postName, readEventStream } from "./sync.js";
 
@@ -80,6 +80,8 @@ const local = {
   handledLostSoul: "",
   naming: false,
 };
+
+const selectOnEcho = new Set();
 
 const images = createImageCache(`${CHAMBER_PATH}/img`, () => scheduleDraw());
 
@@ -191,6 +193,7 @@ const toolClicks = {
   select: clickToSelect,
   line: (event) => selectAt(pointerWorldPosition(event), event.shiftKey),
   note: (event) => placeNote(pointerWorldPosition(event)),
+  feature: (event) => placeFeatureOrSelect(event),
 };
 
 // The grid period that what this member creates, moves or resizes now snaps to ([UI-8b]), or 0 while they have
@@ -611,6 +614,10 @@ function opSettled(op, { refusal, unsent }) {
     pendingDeletes.delete(op.id);
   }
 
+  if (op.type === "add") {
+    selectOnEcho.delete(op.object.id);
+  }
+
   for (const preview of local.previews) {
     preview.awaiting.delete(op.op_id);
   }
@@ -667,6 +674,25 @@ function placeNote(clicked) {
   preview.adds.set(placed.id, placed);
   submitPreviewed({ type: "add", object: placed }, preview);
   editor.open(placed.id);
+}
+
+function placeFeatureOrSelect(event) {
+  const clicked = pointerWorldPosition(event);
+  const hit = entryUnder(clicked);
+
+  if (hit?.kind === "feature") {
+    selectAt(clicked, event.shiftKey);
+    return;
+  }
+
+  const center = gridPoint(clicked, gestureGrid());
+  const feature = newFeature(newId(), center, model.meta.grid_period);
+  const placed = { ...feature, ...dropPatch(feature, { x: feature.x, y: feature.y }, local.shown) };
+  const preview = createPreview();
+
+  preview.adds.set(placed.id, placed);
+  submitPreviewed({ type: "add", object: placed }, preview);
+  selectOnEcho.add(placed.id);
 }
 
 async function uploadImage(file) {
@@ -910,6 +936,10 @@ const streamHandlers = {
 
   op(event) {
     applyOpEvent(model, event);
+    if (event.op.type === "add" && selectOnEcho.delete(event.op.object.id)) {
+      local.selection = [event.op.object.id];
+    }
+
     ops.acknowledge(event.op.op_id);
     boardChanged();
   },

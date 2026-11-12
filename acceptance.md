@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 207/263. Scenarios passing: 372/461.
+IDs green: 211/263. Scenarios passing: 380/461.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -67,7 +67,7 @@ IDs green: 207/263. Scenarios passing: 372/461.
 | ROOM-1 | GREEN | 3 | http, ui |
 | ROOM-1b | GREEN | 2 | http, ui |
 | ROOM-2 | GREEN | 3 | ui |
-| ROOM-3 | RED | 4 | ui |
+| ROOM-3 | GREEN | 4 | ui |
 | ROOM-3b | GREEN | 1 | ui |
 | ROOM-3c | GREEN | 1 | ui |
 | ROOM-3d | GREEN | 1 | ui |
@@ -251,8 +251,8 @@ IDs green: 207/263. Scenarios passing: 372/461.
 | UI-25b | RED | 1 | ui |
 | UI-25c | RED | 2 | ui |
 | UI-25d | RED | 1 | ui |
-| UI-26 | RED | 5 | ui |
-| UI-26b | RED | 2 | ui |
+| UI-26 | GREEN | 5 | ui |
+| UI-26b | GREEN | 2 | ui |
 | UI-27 | RED | 1 | ui |
 | UI-27b | RED | 5 | ui |
 | UI-27c | RED | 1 | ui |
@@ -264,7 +264,7 @@ IDs green: 207/263. Scenarios passing: 372/461.
 | UI-30 | RED | 2 | ui |
 | UI-30b | RED | 1 | ui |
 | UI-30c | RED | 1 | ui |
-| UI-31 | RED | 2 | ui |
+| UI-31 | GREEN | 2 | ui |
 | UI-31b | GREEN | 2 | ui |
 | UI-31c | RED | 2 | ui |
 
@@ -665,18 +665,18 @@ IDs green: 207/263. Scenarios passing: 372/461.
 | ui.feature | A click on empty board with the line tool adds nothing | PASS |
 | ui.feature | Shift-click with a placing tool extends the selection | FAIL |
 | ui.feature | Shift-click with the line tool extends the selection | PASS |
-| ui.feature | Shift-click with the feature tool extends the selection | FAIL |
+| ui.feature | Shift-click with the feature tool extends the selection | PASS |
 | ui.feature | Drawing a room shows its size | FAIL |
 | ui.feature | Resizing a shape shows its size | FAIL |
 | ui.feature | The readout shows the snapped size | FAIL |
 | ui.feature | An unsnapped size is rounded to whole units | FAIL |
 | ui.feature | The readout clears on release | FAIL |
-| ui.feature | The feature tool places a feature centered on the click | FAIL |
-| ui.feature | A placed feature centers on the nearest grid intersection | FAIL |
-| ui.feature | A placed feature is one grid period square | FAIL |
-| ui.feature | A click inside a room places a feature in it | FAIL |
-| ui.feature | A click on a feature with the feature tool selects it | FAIL |
-| ui.feature | A placed feature becomes the selection | FAIL |
+| ui.feature | The feature tool places a feature centered on the click | PASS |
+| ui.feature | A placed feature centers on the nearest grid intersection | PASS |
+| ui.feature | A placed feature is one grid period square | PASS |
+| ui.feature | A click inside a room places a feature in it | PASS |
+| ui.feature | A click on a feature with the feature tool selects it | PASS |
+| ui.feature | A placed feature becomes the selection | PASS |
 | ui.feature | Clicks with the room tool draw a polygon | FAIL |
 | ui.feature | Enter finishes a polygon | FAIL |
 | ui.feature | Clicking the first vertex finishes a polygon | FAIL |
@@ -697,7 +697,7 @@ IDs green: 207/263. Scenarios passing: 372/461.
 | ui.feature | Dragging the label of an unselected feature moves the feature | FAIL |
 | ui.feature | A dragged label keeps its exact offset with snapping on | FAIL |
 | ui.feature | A feature is drawn as a box filled with its color | PASS |
-| ui.feature | A feature shows its label below its box | FAIL |
+| ui.feature | A feature shows its label below its box | PASS |
 | ui.feature | A line label sits at the middle of its path | PASS |
 | ui.feature | A line label sits at the middle of its drawn path | PASS |
 | ui.feature | A room label with an offset is drawn off its default position | FAIL |

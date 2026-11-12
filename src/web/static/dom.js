@@ -190,7 +190,7 @@ export function createPopover(form, actions) {
     form.hidden = selected.length === 0;
 
     const [only] = selected.length === 1 ? selected : [];
-    const boxed = only?.kind === "room" || only?.kind === "shape";
+    const boxed = only?.kind === "room" || only?.kind === "shape" || only?.kind === "feature";
     const line = only?.kind === "line";
     current = boxed || line ? only : null;
 

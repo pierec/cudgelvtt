@@ -157,7 +157,18 @@ function renderEntry(object, objects, measure) {
     return { ...entry, ...outlineOf(object, objects), ...labelOf(object, center) };
   }
 
+  if (object.kind === "feature") {
+    return { ...entry, ...labelBelow(object, center, anchor) };
+  }
+
   return object.kind === "note" ? { ...entry, rot: object.rot || 0, ...layoutNote(object, measure) } : entry;
+}
+
+// A feature's label, centered just below its box ([UI-31]).
+function labelBelow(object, center, anchor) {
+  const text = String(object.props?.label ?? "");
+
+  return text ? { label: { text, x: center.x, y: anchor.y + object.h + ROOM_LABEL_SIZE } } : {};
 }
 
 // The drawn label as `{text, x, y}`, centered on `center`; none for an empty label.

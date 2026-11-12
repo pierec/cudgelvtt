@@ -107,6 +107,15 @@ export function newBox(kind, id, from, to) {
   };
 }
 
+const FEATURE_DEFAULTS = { period: 10, props: { label: "", color: "#c9a66b" } };
+
+// A feature is one grid period square centered on `center` ([UI-26]); the default period stands in when the chamber has none.
+export function newFeature(id, center, period) {
+  const side = period > 0 ? period : FEATURE_DEFAULTS.period;
+
+  return { id, kind: "feature", parent: "", x: center.x - side / 2, y: center.y - side / 2, w: side, h: side, rot: 0, props: { ...FEATURE_DEFAULTS.props } };
+}
+
 const RESIZABLE_KINDS = ["note", "image", "room", "shape"];
 
 // Corners in render-list order: top-left, top-right, bottom-right, bottom-left.
@@ -412,7 +421,7 @@ export function previewedObjects(objects, previews) {
 }
 
 const EPSILON = 1e-9;
-const CHILD_KINDS = ["note", "shape", "image"];
+const CHILD_KINDS = ["note", "shape", "image", "feature"];
 
 // The outline of a `shape` within a w x h box, clockwise from the first vertex ([ROOM-10b]); a `poly` takes its
 // `points` as fractions of the box ([ROOM-10f]). Null for an ellipse.
