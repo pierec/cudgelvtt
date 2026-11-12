@@ -1,7 +1,7 @@
 # cudgelvtt — Look & feel
 
-Status: **draft**; direction decisions taken (2025-11-11). No code has changed
-for this yet.
+Status: **accepted** (2026-11-12): mock variant A chosen; scheduled as
+milestone M5 in `spec/vtt-plan.md`. No product code has changed for this yet.
 
 ## Intent
 
@@ -18,9 +18,10 @@ up. The design language leans into that: the landing and join pages are the
 functional, but its chrome picks up the same palette and texture so the whole
 product reads as one thing.
 
-The reference corpus lives in `spec/design/` (see *Art corpus* below). The
-taste cluster it implies: vanitas still lifes, mezzotint blacks with small
-luminous figures, Beardsley/Clarke decadent ink line, dark Italianate ruins.
+The reference art lives in `spec/design/` (see *Art corpus* below). The
+taste cluster the original corpus implied: vanitas still lifes, mezzotint
+blacks with small luminous figures, Beardsley/Clarke decadent ink line, dark
+Italianate ruins.
 Adjacent references for later hunting: Holbein's *Dance of Death* woodcuts,
 emblem books (Alciato), Mörk Borg's punk energy, Cairn's restraint, TSR-era
 module interiors.
@@ -29,11 +30,19 @@ module interiors.
 
 - **I can see images.** The loop is: build, run the server, screenshot with
   Playwright (already a test dependency — a small `tools/shots.py` helper when
-  the milestone starts), then I read the PNG and critique my own work. The
-  user opens the same files to check.
-- **Concrete references beat adjectives.** Screenshots, mockups, or art go in
-  `spec/design/` and I can look at them.
-- **Prototype in place.** The threshold pages are plain HTML+CSS, so we
+  the milestone starts) into `spec/design/shots/`, then I read the PNG and
+  critique my own work. The user opens the same files to check.
+- **Concrete references beat adjectives.** Reference art lives at the top
+  level of `spec/design/`; standalone mock pages go in `spec/design/mocks/`.
+  I can look at both.
+- **Mock first, then in place.** Before Phase A starts, standalone throwaway
+  mocks in `spec/design/mocks/` — one HTML file per surface, every state shown
+  (landing: initial, error, obol reveal; join: initial, error; board: the
+  chrome states) — explore the direction. **Variant A (`mock-a-*.html`) is
+  the chosen reference**; the rejected variants B and C were removed and
+  remain in git history. Mocks take fonts from Google Fonts
+  via `<link>`, reference art by relative path, and follow the same copy and
+  DOM contract as the real pages, so a good mock is convertible. After that we
   iterate on the real files and screenshot — no mockup tools.
 - Desktop-first (a VTT is a desktop tool), but spot-check a narrow width so
   nothing breaks.
@@ -44,11 +53,14 @@ module interiors.
 |---|---|---|
 | Landing (`GET /`) | `src/web/pages/landing.html` | bare forms: create, join, obol reveal |
 | Join (`GET /c/{id}`) | `src/web/pages/join.html` | bare form: name, obol |
-| Board shell | `src/web/pages/board_shell.html` | minimal inline `<style>`; **M3 churns this file in parallel** |
+| Board shell | `src/web/pages/board_shell.html` | no styling — `h1` + `canvas`; **M3 builds the chrome in parallel** |
 
 All pages are `#load`ed into the binary. `/static/` currently serves only
-JavaScript with a hardcoded content type; serving a stylesheet means a small
+JavaScript with a hardcoded content type; serving anything else means a small
 `static_asset` extension (a content-type switch). Reversible, no ADR needed.
+`look.css` lives at `src/web/static/look.css`, `#load`ed and served from a new
+case as `text/css`; woff2 and WebP assets live in the same directory with
+`font/woff2` and `image/webp` cases.
 
 ## Tokens
 
@@ -75,12 +87,11 @@ disambiguates; layout and wording do the work, not a second red.
 
 Type:
 
-- Display: **Pirata One** (OFL, blackletter) for the `cudgelvtt` wordmark,
+- Display: **Pirata One** (OFL, blackletter) for the `Cudgel VTT` wordmark,
   threshold headings, and the chamber name in the board header. Embed woff2
   via `#load`; fallback `Georgia, serif`.
-- Body/forms: a readable old-style serif at comfortable sizes — candidate IM
-  Fell (OFL) embedded alongside, or `Georgia, 'Iowan Old Style', serif` system
-  stack; decide against screenshots.
+- Body/forms: **IM Fell English** (OFL, roman and italic), embedded woff2
+  alongside Pirata One; fallback `Georgia, 'Iowan Old Style', serif`.
 - Obols, ids, codes: monospace, in `--flame`.
 - Board chrome controls favor **readability over style**: legible face,
   generous contrast, no texture inside inputs.
@@ -94,23 +105,79 @@ Texture and motif:
   `--ash` at low opacity. Panels, art mats, and dividers all use it — one
   motif everywhere, like module boxes.
 
+Draft numeric anchors, all iterate-able against screenshots — none of them
+load-bearing:
+
+- Body 1rem/1.5; wordmark ≈3rem.
+- Double rule (as in mock A, class `.dr`): `border: 1px solid` `--ash` at
+  ~0.38 alpha, plus `outline: 2px solid` `--ash` at ~0.22 alpha with
+  `outline-offset: -6px`, which draws the inner rule inside the box.
+- Focus ring: 2px solid `--flame`, 2px offset.
+- Corners square everywhere: the motif reads as a print box, not an app card.
+
 ## Phase A — threshold pages (centered design)
 
 No overlap with M3; can start any time once this doc is accepted.
 
-- Full-viewport layout, content centered as a single column (~24 rem max),
-  optically slightly above true center.
-- Wordless, for mystery: the Pirata One `cudgelvtt` wordmark alone at the top
-  — no tagline, no explanatory copy, no "or" between the forms. A double-rule
-  hairline divider separates create from join; the button labels carry the
-  meaning.
+- Full-viewport layout, content centered as a single column, optically
+  slightly above true center. Landing column ~40rem so the two panels fit
+  side by side; below ~36rem they stack and the column narrows to ~24rem.
+  Join column ~24rem.
+- Wordless, for mystery: the Pirata One `Cudgel VTT` wordmark alone at the top
+  — no tagline, no explanatory copy. Create and join live in **two separate
+  panels**, side-by-side when the viewport permits, stacked otherwise; the
+  button labels carry the meaning. Wordless means no *prose*: field labels, button labels, the reveal,
+  and error text all stay — the suite locates several of them by accessible
+  name.
 - The column sits on a double-rule panel over the textured, vignetted
   background. **Layout reserves a hero-art slot above the wordmark** (empty in
   phase A, filled in phase C) so decoration doesn't force a redesign.
-- The obol reveal ([UI-10b]) takes over the panel after creation: chamber
-  link, obol in monospace `--flame`, the one-time warning.
-- Join page: chamber name as the display heading, then the enter form.
+- The obol reveal ([UI-10b]) **replaces the panel's content** after creation —
+  both forms are hidden; the chamber link is the way in. Chamber link, obol in
+  monospace `--flame`, the one-time warning. Hiding the forms is a one-line
+  `landing.js` change, in scope for Phase A; [UI-10b] continues to cover the
+  reveal and warning.
+- Join page: the same hero art and `Cudgel VTT` wordmark as the landing page,
+  then the chamber name as the display heading, then the enter form. Here the
+  wordmark is smaller (~2rem, a `p`, slightly dimmed) and the chamber name is
+  the page's `h1` at ~3rem.
 - Errors ([UI-11]) appear in place under the offending form, in `--blood`.
+
+### Copy (verbatim — restyle, don't rewrite)
+
+From the current pages; several strings are load-bearing for the executable
+spec — the page object locates buttons, regions, and textboxes by accessible
+name.
+
+Landing:
+
+- Wordmark: `Cudgel VTT`
+- Create form: label "Chamber name" (no placeholder — empty until a name
+  generator ships in v2), button "Create chamber"
+- Join form: labels "Chamber ID", "Thy name", "Obol"; button "Join"
+- Obol reveal: "Your chamber is …" (chamber link), "obol: …", "This obol
+  cannot be shown again. Keep it to let others in."
+- Errors: "Enter a name of 1 to 120 characters." · "This server holds no more
+  chambers." · "No chamber has that id." · "That obol does not open this
+  chamber." · "Enter a name of 1 to 40 characters." · generic: "Could not
+  create the chamber. Try again." / "Could not join the chamber. Try again."
+
+Join page: heading is the chamber name; labels "Thy name", "Obol"; button
+"Enter"; same join error wording.
+
+### DOM contract
+
+These hooks are consumed by `landing.js` / `join.js` and the BDD page object;
+they survive any restyle, and mocks follow the same contract so a good mock is
+convertible into the real page.
+
+- Landing: `form#create` (action `/chambers`) and `form#join`; the join page
+  has a single unnamed form posting to `/c/{id}/join`
+- a `p[role="alert"][hidden]` inside every form
+- input `name` attributes `name` / `id` / `obol` (FormData serializes them)
+- the reveal: `section[aria-label="obol"][hidden]` containing
+  `a[data-chamber-link]` and `code[data-obol]`
+- the accessible names listed under *Copy*
 
 ## Phase B — board chrome (after M3 lands)
 
@@ -118,43 +185,49 @@ The board is a work surface: **readability first**. Canvas rendering (rooms,
 corridors, grid, colors) is untouched — a separate conversation, post-v1.
 
 The surrounding chrome gets the threshold's palette and grain: dark textured
-header and tool rail, chamber name in Pirata One, active tool marked by a
-blood treatment instead of bare bold, popover as a small double-rule panel.
+header and tool rail, a small `Cudgel VTT` wordmark and the chamber name in
+Pirata One, active tool marked by a blood treatment instead of bare bold,
+popover as a small double-rule panel.
 Controls themselves stay crisp and high-contrast. **No DOM restructuring** —
 class hooks and stylesheet only — so this never fights the canvas client work.
+The disconnected banner is blood with bone text; the resyncing indicator and
+op notices are small hairline-bordered chips (ash and flame text). Mock A
+abbreviates tool labels ("Sel", "Rm") for layout only; the real buttons keep
+their accessible names (`select`, `room`, …), which the suite locates.
+
+The chrome M3 builds: the header (chamber name, grid period, snap checkbox,
+undo/redo, reset zoom, clear, share → a dialog with the chamber URL — never
+the obol — and the roster), the tool rail (select, pan, room, shape, corridor,
+note, door, image), and the selection popover (width/height, label, shape,
+fill color, delete/back), plus the disconnected banner, the resyncing
+indicator, and transient op notices. Phase B styles all of these. Board-shell
+mocks lay this chrome out plausibly; only palette, texture, and motif fidelity
+are judged.
 
 ## Phase C — decoration
 
 ### Art corpus
 
-The user-provided corpus in `spec/design/` is the source; all pieces are
-public domain or PD-by-date (life+70). Attributions get confirmed and recorded
-with source URLs in a root-level `NOTICE` during implementation.
+One piece, committed at full size in `spec/design/` as the source;
+optimized derivatives (small WebP) are produced at embed time. Its
+attribution gets confirmed and recorded with a source URL in a root-level
+`NOTICE` during implementation.
 
 | File | Piece | Confidence |
 |---|---|---|
-| `soap-bubble-16.webp` | Pieter Schenk, *Vanitas* mezzotint ("Mors ultima linea rerum est") | high — captioned in plate |
-| `beardsley-illustration-00007.webp` | Aubrey Beardsley ink plate (d. 1898) | high — filename |
-| `flowers.png` | Harry Clarke, white-line plate with "SILENCE" monument (d. 1931) | high — style |
-| `48008593126_8c821a584a_b.webp` | Paradise Lost mezzotint, Eve and the serpent, attrib. John Martin (d. 1854) | medium |
-| `943632il.jpg` | Symbolist etching, despairing figure | low — TBD |
-| `Doodskop_Lucie_van_Dam_van_Isselt_2.jpg` | Skull and lantern, Lucie van Dam van Isselt (d. 1949; PD since 2020) | high — filename |
-| `525217ld.jpg` | Italianate landscape with tower-tomb, river and boat | low — TBD |
-| `603383sl.jpg` | Dutch vanitas: skull, candle, coins, tulips | low — TBD |
-| `606163sl.jpg` | Dutch vanitas: skull, book, roemer, roses | low — TBD |
+| `605544slsdl.jpg` | Vanitas with crowned skull, globe and hourglass; the book reads "HOMO EST SIMILIS BULLÆ" | medium — TBD |
 
-### Placement sketch
+The rest of the original corpus (other vanitas, the Daubigny pond, the Clarke
+plate, the Doodskop, the Romney mezzotint, the courtyard photograph, the
+eagle-crest engraving) was removed on 2026-11-12 as unused; it remains in
+git history if a later surface wants art.
 
-- **Landing hero:** the Schenk *Vanitas* — the Latin caption is itself
-  wordless mystery. Alternative: the Martin mezzotint as a wide banner.
-- **Obol reveal backdrop:** the tower-tomb landscape — river, boat, crossing.
-- **Join page:** the Doodskop and lantern — you carry light into the chamber.
-- **Error pages** (not found, chamber full): the despair etching.
-- **Borders and dividers:** derived from the Beardsley/Clarke rule work;
-  crops of the Clarke garden as occasional ornaments.
-- **Favicon:** skull crop from a vanitas.
-- Remaining vanitas pieces: rotation candidates; the corpus allows swapping
-  art without redesign.
+### Placement
+
+- **Landing and join hero:** the vanitas — the Latin caption is itself
+  wordless mystery.
+- **Favicon:** skull crop from the vanitas.
+- **Borders and dividers:** the CSS double rule only; no image ornaments.
 
 Art is seasoning, not the meal: pages must read fine with images disabled.
 Optimize and embed small WebP via `#load`.
@@ -167,18 +240,11 @@ parts). Milestone gate is a **human screenshot review** of the three surfaces
 plus the full BDD suite green. If a prettification change ever alters
 behavior, that behavior gets a scenario first.
 
-## Milestone framing (proposed, for `spec/vtt-plan.md` when accepted)
+## Milestone
 
-```
-### M5 - Look & feel
-Threshold pages, board chrome, decoration. Token-driven, CSS-mostly; no
-canvas-rendering changes.
-- **Selector:** full suite (no new scenarios; design is verified by review)
-- **Gate:** human screenshot review of landing, join, and board.
-```
-
-Phase A may proceed ahead of M4/M3 since it touches disjoint files; B waits
-for M3.
+Scheduled as **M5 - Look & feel** in `spec/vtt-plan.md`, which holds the task
+list. Phase A may proceed ahead of M3/M4 since it touches disjoint files
+(modulo the `static_asset` extension in `pages.odin`); B waits for M3.
 
 ## Decisions taken (2025-11-11)
 
@@ -187,3 +253,49 @@ for M3.
 3. Threshold pages stay **wordless** — no tagline, more mystery.
 4. The board values **readability over style**; the surrounding chrome may be
    stylish. Canvas rendering untouched pre-v1.
+
+## Decisions taken (2026-11-11, iteration)
+
+9. Wordmark reads **`Cudgel VTT`** (two words) on every surface.
+10. Landing create and join are **two separate panels**, side-by-side when
+    width permits, stacked otherwise.
+11. Landing and join share the **same hero art** (the vanitas) and the same
+    wordmark treatment.
+12. Chamber name input has **no placeholder** (empty); a name generator is a
+    v2 feature.
+13. Field and button labels are **capitalized** ("Chamber name", "Chamber ID",
+    "Thy name", "Obol", "Create chamber", "Join", "Enter").
+14. The member name field reads **"Thy name"** — archaic, evocative,
+    fits the threshold register. (Alternatives considered: "Moniker", "Alias",
+    "Handle", "Nickname", "Your name".)
+
+Note: changing these labels means the BDD page-object locators in
+`tests/steps/chamber.py` (`chamber_name`, `join.name`, `join.obol`,
+`landing.create`, `join.enter`) must be updated to the new accessible names
+during Phase A — Playwright's `exact=True` is case-sensitive. The current
+`placeholder="Untitled chamber"` is removed; the server-side default name
+"Untitled chamber" ([CHAM] scenarios) is unaffected.
+
+## Decisions taken (2026-11-11)
+
+5. The obol reveal replaces **both forms** after creation; hiding them is a
+   one-line `landing.js` change, in scope for Phase A.
+6. Before Phase A, standalone mocks in `spec/design/mocks/` explore the
+   direction; screenshots live in `spec/design/shots/`.
+7. Corpus re-indexed to the committed files; full-size sources, optimized
+   derivatives at embed time.
+8. `look.css` and the woff2/WebP assets live in `src/web/static/`, served via
+   new `static_asset` content-type cases.
+
+## Decisions taken (2026-11-12)
+
+15. **Mock variant A** (mezzotint/vanitas register) is the direction; its
+    mocks are the reference for Phase A and B.
+16. Body face is **IM Fell English**, embedded (resolves the open body-type
+    choice).
+17. The landing column widens to ~40rem for the side-by-side panels; the
+    join page keeps a ~24rem column with a small wordmark above the chamber
+    name heading.
+18. Look & feel is **in v1**: milestone M5 in `spec/vtt-plan.md`.
+19. The art corpus is cut to the **one piece in use**, the vanitas hero;
+    mocks B and C and the unused art were removed (kept in git history).
