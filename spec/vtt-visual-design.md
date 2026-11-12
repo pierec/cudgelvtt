@@ -354,7 +354,9 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     Native controls are themed (`accent-color`, color swatch).
 26. Tools get hairline inline-SVG icons; abbreviations are not built.
 27. The canvas background and grid colors (`--void`, `--ash` at low alpha) are
-    settled now for M3; the rest of canvas rendering stays post-v1.
+    settled; the rest of canvas rendering stays post-v1. They land in M5, not
+    M3: the board stays light until then, because objects drawn for it lose
+    their outlines and door labels on void.
 28. Obols use an embedded monospace with character (Courier Prime or IBM
     Plex Mono, decided against screenshots).
 29. Grain is committed to visibly (≈0.25) or dropped; the hero may get a light

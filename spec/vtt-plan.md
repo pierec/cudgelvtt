@@ -420,9 +420,6 @@ transport must not shape the core.
 Rendering, tools, containment, corridors, doors, notices.
 - **Selector:** `ui and not undo`
 - **Gate:** two browsers see each other's edits <200ms.
-- [ ] Canvas background `--void` and grid `--ash` at low alpha, read from CSS
-      custom properties, so M5's chrome fits around it
-      (`spec/vtt-visual-design.md`, decision 27).
 - [ ] [UI-10c] (copy the obol) is a `ui` scenario, so it falls under this
       selector; M5 Phase A styles the button.
 
@@ -458,6 +455,10 @@ M3/M4 and may run any time; Phase B waits for M3's chrome.
       Includes the review decisions: `--wound` error text, split wordmark,
       wide hero band, top-aligned panels, and the obol reveal with its own
       box and Copy button.
+- [ ] Canvas background `--void` and a grid in `--ash` at low alpha, read
+      from CSS custom properties, drawn at the chamber's `grid_period`.
+      Moved from M3: on void, objects drawn for the light board lose their
+      outlines and door labels, so this lands with object contrast.
 - [ ] Phase B, board chrome (after M3): header, tool rail, popover, banner,
       indicator and notices adopt the palette and motif through class hooks
       and `look.css` only; no DOM restructuring, accessible names unchanged.
