@@ -1,6 +1,6 @@
 # 0026. A chamber-scoped join beside the obol-only join
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-12
 
 ## Context
