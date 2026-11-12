@@ -1,6 +1,6 @@
 @cham
 Feature: Chamber lifecycle and sessions
-  A chamber is created without an account and entered with a display name and its obol.
+  A chamber is created without an account and entered with its obol alone. Members name themselves once inside.
 
   @CHAM-1 @API-1 @API-8 @http
   Scenario: Creating a chamber needs no credentials
@@ -48,17 +48,22 @@ Feature: Chamber lifecycle and sessions
     Then the response status is 308
     And the response redirects to the canonical chamber page
 
-  @CHAM-2c @http
-  Scenario: Joining through a lowercase id scopes the cookie to the canonical path
+  @CHAM-3e @CHAM-4b @http
+  Scenario: Joining with a lowercase obol scopes the cookie to the canonical path
     Given a visitor created a chamber named "Keep"
-    When Alice joins using the lowercase chamber id
+    When Alice joins with the obol in lowercase
     Then the response status is 200
     And the session cookie path is the canonical chamber path
 
   @CHAM-3 @http
-  Scenario: Obols use the unambiguous alphabet
+  Scenario: An obol begins with its chamber id
     When a visitor creates a chamber named "Keep"
-    Then the obol has 9 characters from "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+    Then the obol is the chamber id, a hyphen, and a secret
+
+  @CHAM-3 @http
+  Scenario: Obol secrets use the unambiguous alphabet
+    When a visitor creates a chamber named "Keep"
+    Then the obol secret has 9 characters from "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 
   @CHAM-3 @http
   Scenario: Obols differ between chambers
@@ -69,7 +74,7 @@ Feature: Chamber lifecycle and sessions
   Scenario: The readable obol never reaches disk
     Given a chamber joined by Alice
     When the server is stopped
-    Then no file in the data directory contains the obol
+    Then no file in the data directory contains the obol secret
 
   @CHAM-3c @http
   Scenario: The obol appears only in the creation response
@@ -84,16 +89,37 @@ Feature: Chamber lifecycle and sessions
     When Alice joins with the obol in lowercase
     Then the response status is 200
 
+  @CHAM-3f @http
+  Scenario Outline: Separators in the obol are ignored
+    Given a visitor created a chamber named "Keep"
+    When Alice joins with the obol <written>
+    Then the response status is 200
+
+    Examples:
+      | written                    |
+      | without its hyphen         |
+      | in groups split by spaces  |
+
   @CHAM-4 @API-8 @http
   Scenario: Joining with the correct obol succeeds
     Given a visitor created a chamber named "Keep"
     When Alice joins that chamber
     Then the response status is 200
-    And the response has fields "client_id, name"
+    And the response has fields "id, client_id, name, url"
 
   @CHAM-4 @http
-  Scenario: Joining with a wrong obol is refused
+  Scenario: Joining with a wrong secret is refused
     Given a visitor created a chamber named "Keep"
+    When Alice joins with that chamber's id and the secret "WRONGWRNG"
+    Then the request is rejected with status 403 and code "invalid_obol"
+
+  @CHAM-4 @http
+  Scenario: Joining with an obol of no chamber is refused
+    When Alice joins with the obol "22222222-WRONGWRNG"
+    Then the request is rejected with status 403 and code "invalid_obol"
+
+  @CHAM-4 @http
+  Scenario: Joining with a malformed obol is refused
     When Alice joins with the obol "WRONGWRNG"
     Then the request is rejected with status 403 and code "invalid_obol"
 
@@ -147,8 +173,8 @@ Feature: Chamber lifecycle and sessions
 
   @CHAM-4e @http
   Scenario Outline: An out-of-range display name is refused
-    Given a visitor created a chamber named "Keep"
-    When someone joins with <name>
+    Given a chamber joined by Alice
+    When Alice changes the display name to <name>
     Then the request is rejected with status 422 and code "invalid_display_name"
 
     Examples:
@@ -156,6 +182,53 @@ Feature: Chamber lifecycle and sessions
       | an empty name       |
       | a whitespace name   |
       | a 41-character name |
+
+  @CHAM-4e @http
+  Scenario: A 40-character display name is accepted
+    Given a chamber joined by Alice
+    When Alice changes the display name to a 40-character name
+    Then the response status is 200
+
+  @CHAM-4f @http
+  Scenario: A newcomer is named the first lost soul
+    Given a chamber with Alice connected
+    When a newcomer joins the chamber
+    Then the newcomer is named "Lost soul #1"
+
+  @CHAM-4f @http
+  Scenario: A newcomer takes the lowest free lost-soul number
+    Given a chamber with connected members named "Lost soul #1" and "Lost soul #3"
+    When a newcomer joins the chamber
+    Then the newcomer is named "Lost soul #2"
+
+  @CHAM-4g @API-8 @http
+  Scenario: A rename answers with the new name
+    Given a chamber joined by Alice
+    When Alice changes the display name to "Ann"
+    Then the response status is 200
+    And the response has fields "client_id, name"
+    And the response names "Ann"
+
+  @CHAM-4g @http
+  Scenario: A rename keeps the client id
+    Given a chamber joined by Alice
+    When Alice changes the display name to "Ann"
+    Then the response carries Alice's client id
+
+  @CHAM-4g @http
+  Scenario: A rename re-issues the session cookie with the new name
+    Given a chamber with Alice connected
+    When Alice changes the display name to "Ann"
+    And Alice disconnects
+    And Alice connects
+    Then Alice's snapshot lists "Ann" once
+
+  @CHAM-4g @CHAM-4b @http
+  Scenario: A rename re-issues a cookie with its protective attributes
+    Given a chamber joined by Alice
+    When Alice changes the display name to "Ann"
+    Then the session cookie has attribute "HttpOnly"
+    And the session cookie path is the canonical chamber path
 
   @CHAM-5 @http
   Scenario: Two members may share a display name
@@ -177,12 +250,15 @@ Feature: Chamber lifecycle and sessions
       | missing                    | events |
       | missing                    | ops    |
       | missing                    | img    |
+      | missing                    | name   |
       | tampered                   | events |
       | tampered                   | ops    |
       | tampered                   | img    |
+      | tampered                   | name   |
       | issued for another chamber | events |
       | issued for another chamber | ops    |
       | issued for another chamber | img    |
+      | issued for another chamber | name   |
 
   @CHAM-6 @http @slow
   Scenario: An expired session is refused
@@ -229,7 +305,7 @@ Feature: Chamber lifecycle and sessions
     Examples:
       | route  |
       | page   |
-      | join   |
+      | name   |
       | events |
       | ops    |
       | img    |

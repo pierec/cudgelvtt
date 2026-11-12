@@ -233,6 +233,12 @@ Feature: User interface
     When the visitor copies the obol
     Then the clipboard holds the shown obol
 
+  @CHAM-4 @ui
+  Scenario: The landing page admits a visitor with the obol alone
+    Given a visitor on the landing page
+    When the visitor joins with the obol of Alice's chamber
+    Then the visitor is on the board of Alice's chamber
+
   @UI-11 @ui
   Scenario: A failed join shows a message
     Given a visitor on the join form of a chamber
@@ -278,3 +284,37 @@ Feature: User interface
       | tool          |
       | view          |
       | snapping      |
+
+  @UI-14 @ui
+  Scenario: A lost soul is asked for a name
+    Given a visitor on the join form of a chamber
+    When the visitor enters the obol
+    Then the name prompt is visible
+
+  @UI-14 @ui
+  Scenario: A name given in the prompt reaches the roster
+    Given a visitor on the join form of a chamber
+    And the visitor entered the obol
+    When the visitor answers the name prompt with "Ann"
+    Then Alice's roster shows "Alice, Ann"
+
+  @UI-14 @ui
+  Scenario: A dismissed prompt keeps the lost-soul name
+    Given a visitor on the join form of a chamber
+    And the visitor entered the obol
+    When the visitor dismisses the name prompt
+    Then Alice's roster shows "Alice, Lost soul #1"
+
+  @UI-14b @ui
+  Scenario: A remembered name is applied without a prompt
+    Given a visitor who took the name "Ann" in another chamber
+    And the visitor is on the join form of Alice's chamber
+    When the visitor enters the obol
+    Then Alice's roster shows "Alice, Ann"
+    And the visitor sees no name prompt
+
+  @UI-14c @ui
+  Scenario: A member renames from the board
+    Given a board open for Bob in the same chamber
+    When Alice renames on the board to "Ann"
+    Then Bob's roster shows "Ann, Bob"

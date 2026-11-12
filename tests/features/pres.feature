@@ -65,3 +65,26 @@ Feature: Presence
     And a chamber with Alice and Bob connected
     When Bob's connection is reset
     Then Alice receives a presence "leave" naming "Bob" within 1.5 seconds
+
+  @PRES-7 @SYNC-4 @http
+  Scenario: A rename is announced to the chamber
+    Given a chamber with Alice and Bob connected
+    When Alice changes the display name to "Ann"
+    Then Bob receives a presence event with:
+      | status | rename |
+      | name   | Ann    |
+      | count  | 2      |
+
+  @PRES-7 @http
+  Scenario: A rename is announced to the renaming member
+    Given a chamber with Alice and Bob connected
+    When Alice changes the display name to "Ann"
+    Then Alice receives a presence "rename" naming "Ann"
+
+  @PRES-7b @http
+  Scenario: A later snapshot carries the new name
+    Given a chamber with Alice and Bob connected
+    When Alice changes the display name to "Ann"
+    And Carol joins the chamber
+    And Carol connects
+    Then Carol's snapshot lists "Ann" once
