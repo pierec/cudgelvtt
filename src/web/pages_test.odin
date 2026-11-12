@@ -39,8 +39,21 @@ non_ascii_names_pass_through :: proc(t: ^testing.T) {
 }
 
 @(test)
-the_join_page_posts_to_its_chamber :: proc(t: ^testing.T) {
+the_join_page_asks_for_the_obol_alone :: proc(t: ^testing.T) {
 	page := render_page(JOIN_PAGE, chamber_named("Keep"), context.temp_allocator)
 
-	testing.expect(t, strings.contains(page, `action="/c/ABCDEFGH/join"`))
+	testing.expect(t, strings.contains(page, `action="/join"`))
+	testing.expect(t, strings.contains(page, `name="obol"`))
+	testing.expect_value(t, strings.count(page, "<input"), 1)
+}
+
+@(test)
+the_landing_join_form_asks_for_the_obol_alone :: proc(t: ^testing.T) {
+	page := LANDING_PAGE
+	join_form := page[strings.index(page, `<form id="join"`):]
+	join_form = join_form[:strings.index(join_form, "</form>")]
+
+	testing.expect(t, strings.contains(join_form, `action="/join"`))
+	testing.expect(t, strings.contains(join_form, `name="obol"`))
+	testing.expect_value(t, strings.count(join_form, "<input"), 1)
 }

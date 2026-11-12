@@ -49,8 +49,6 @@ createForm.addEventListener("submit", (event) => {
 const joinFailure = joinForm.querySelector('[role="alert"]');
 const JOIN_FAILURE_MESSAGES = {
   invalid_obol: "That obol does not open this chamber.",
-  invalid_display_name: "Enter a name of 1 to 40 characters.",
-  unknown_chamber: "No chamber has that id.",
 };
 const GENERIC_JOIN_FAILURE = "Could not join the chamber. Try again.";
 
@@ -59,16 +57,15 @@ function showJoinFailure(message) {
   joinFailure.hidden = false;
 }
 
-async function join(fields) {
-  const id = encodeURIComponent(fields.id.trim());
-  const response = await fetch(`/c/${id}/join`, {
+async function join(obol) {
+  const response = await fetch(joinForm.action, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: fields.name, obol: fields.obol }),
+    body: JSON.stringify({ obol }),
   });
 
   if (response.ok) {
-    location.assign(`/c/${id}`);
+    location.assign((await response.json()).url);
     return;
   }
 
@@ -80,6 +77,5 @@ joinForm.addEventListener("submit", (event) => {
   event.preventDefault();
   joinFailure.hidden = true;
 
-  const fields = new FormData(joinForm);
-  join({ id: fields.get("id"), name: fields.get("name"), obol: fields.get("obol") }).catch(() => showJoinFailure(GENERIC_JOIN_FAILURE));
+  join(new FormData(joinForm).get("obol")).catch(() => showJoinFailure(GENERIC_JOIN_FAILURE));
 });

@@ -3,6 +3,7 @@ package core
 import "base:runtime"
 import "core:crypto"
 import "core:crypto/sha2"
+import "core:fmt"
 import "core:strings"
 import "core:sync"
 import "core:time"
@@ -10,13 +11,16 @@ import "core:unicode/utf8"
 
 CODE_ALPHABET :: "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 CHAMBER_ID_LENGTH :: 8
-OBOL_LENGTH :: 9
+OBOL_SECRET_LENGTH :: 9
+OBOL_LENGTH :: CHAMBER_ID_LENGTH + OBOL_SECRET_LENGTH
+OBOL_SEPARATOR :: "-"
 OBOL_SALT_LENGTH :: 16
 MAX_ID_ATTEMPTS :: 8
 DEFAULT_CHAMBER_NAME :: "Untitled chamber"
 MAX_CHAMBER_NAME_LENGTH :: 120
 MAX_DISPLAY_NAME_LENGTH :: 40
 CLIENT_ID_LENGTH :: 24
+LOST_SOUL_NAME :: "Lost soul #%d"
 DEFAULT_GRID_PERIOD :: 10.0
 
 Quotas :: struct {
@@ -110,7 +114,18 @@ Rejection :: enum {
 Join_Rejection :: enum {
 	none,
 	invalid_obol,
+	storage_failed,
+}
+
+Rename_Rejection :: enum {
+	none,
 	invalid_display_name,
+}
+
+// A submitted obol in canonical form: the chamber id it names and the secret that opens it.
+Obol :: struct {
+	chamber_id: string,
+	secret:     string,
 }
 
 chambers_init :: proc(chambers: ^Chambers, storage: Storage_Port, quotas: Quotas, random_bytes: Random_Bytes, residency: Residency, allocator := context.allocator) -> (ok: bool) {
@@ -138,32 +153,30 @@ create_chamber :: proc(chambers: ^Chambers, name: Maybe(string) = nil, allocator
 		return {}, .chamber_limit
 	}
 
-	obol := random_code(chambers.random_bytes, OBOL_LENGTH, allocator)
+	secret := random_code(chambers.random_bytes, OBOL_SECRET_LENGTH, context.temp_allocator)
 	chamber := Stored_Chamber {
 		meta = Chamber_Meta{name = resolved_name, grid_period = DEFAULT_GRID_PERIOD},
 	}
 	chambers.random_bytes(chamber.salt[:])
-	chamber.obol_hash = hash_obol(obol, chamber.salt)
+	chamber.obol_hash = hash_obol(secret, chamber.salt)
 
 	for _ in 0 ..< MAX_ID_ATTEMPTS {
 		chamber.id = random_code(chambers.random_bytes, CHAMBER_ID_LENGTH, allocator)
 
 		switch chambers.storage.create_chamber(chambers.storage.user_data, chamber) {
 		case .created:
-			return {chamber.id, obol}, .none
+			return {chamber.id, strings.concatenate({chamber.id, OBOL_SEPARATOR, secret}, allocator)}, .none
 
 		case .id_taken:
 			delete(chamber.id, allocator)
 
 		case .failed:
 			delete(chamber.id, allocator)
-			delete(obol, allocator)
 			give_back_chamber(chambers)
 			return {}, .storage_failed
 		}
 	}
 
-	delete(obol, allocator)
 	give_back_chamber(chambers)
 
 	return {}, .storage_failed
@@ -217,25 +230,121 @@ find_chamber :: proc(chambers: ^Chambers, id: string, allocator := context.alloc
 	return chambers.storage.load_chamber(chambers.storage.user_data, canonical, allocator)
 }
 
-authenticate :: proc(chamber: Stored_Chamber, obol: string) -> (ok: bool) {
-	canonical := canonical_code(obol, OBOL_LENGTH, context.temp_allocator) or_return
+// Case, hyphens and whitespace are ignored, so an obol read aloud or regrouped still parses.
+parse_obol :: proc(written: string, allocator := context.allocator) -> (obol: Obol, ok: bool) {
+	compact := strings.builder_make(context.temp_allocator)
+
+	for character in written {
+		if character != '-' && !strings.is_space(character) {
+			strings.write_rune(&compact, character)
+		}
+	}
+
+	canonical := canonical_code(strings.to_string(compact), OBOL_LENGTH, allocator) or_return
+
+	return Obol{canonical[:CHAMBER_ID_LENGTH], canonical[CHAMBER_ID_LENGTH:]}, true
+}
+
+authenticate :: proc(chamber: Stored_Chamber, secret: string) -> (ok: bool) {
+	canonical := canonical_code(secret, OBOL_SECRET_LENGTH, context.temp_allocator) or_return
 
 	presented, stored := hash_obol(canonical, chamber.salt), chamber.obol_hash
 
 	return crypto.compare_constant_time(presented[:], stored[:]) == 1
 }
 
-join_chamber :: proc(chambers: ^Chambers, chamber: Stored_Chamber, name: string, obol: string, allocator := context.allocator) -> (client: Client, rejection: Join_Rejection) {
-	if !authenticate(chamber, obol) {
+// A malformed obol, one naming no chamber, and one with a wrong secret are refused alike.
+join_chamber :: proc(chambers: ^Chambers, written_obol: string, allocator := context.allocator) -> (client: Client, rejection: Join_Rejection) {
+	obol, parsed := parse_obol(written_obol, context.temp_allocator)
+	if !parsed {
 		return {}, .invalid_obol
 	}
 
+	chamber, outcome := find_chamber(chambers, obol.chamber_id, context.temp_allocator)
+
+	switch outcome {
+	case .loaded:
+
+	case .unknown:
+		return {}, .invalid_obol
+
+	case .failed:
+		return {}, .storage_failed
+	}
+
+	if !authenticate(chamber, obol.secret) {
+		return {}, .invalid_obol
+	}
+
+	client = Client {
+		chamber_id = strings.clone(chamber.id, allocator),
+		client_id  = random_code(chambers.random_bytes, CLIENT_ID_LENGTH, allocator),
+		name       = lost_soul_name(chambers, chamber.id, allocator),
+	}
+
+	return client, .none
+}
+
+// Updates the name a connected member is listed under and announces it to every connection;
+// the caller re-issues the session that carries it.
+rename_member :: proc(chambers: ^Chambers, client: Client, name: string, allocator := context.allocator) -> (renamed: Client, rejection: Rename_Rejection) {
 	display_name, name_ok := trimmed_within(name, MAX_DISPLAY_NAME_LENGTH)
 	if !name_ok {
 		return {}, .invalid_display_name
 	}
 
-	return Client{chamber.id, random_code(chambers.random_bytes, CLIENT_ID_LENGTH, allocator), display_name}, .none
+	renamed = Client{client.chamber_id, client.client_id, strings.clone(display_name, allocator)}
+
+	if loaded, hit := pin_loaded(chambers, client.chamber_id); hit {
+		sync.lock(&loaded.mutex)
+		if loaded.load_state == .live {
+			rename_connected(chambers, loaded, renamed)
+		}
+		sync.unlock(&loaded.mutex)
+		unpin(chambers, loaded)
+	}
+
+	return renamed, .none
+}
+
+lowest_free_lost_soul :: proc(names: []string) -> int {
+	number := 1
+
+	for is_lost_soul_taken(names, number) {
+		number += 1
+	}
+
+	return number
+}
+
+@(private = "file")
+is_lost_soul_taken :: proc(names: []string, number: int) -> bool {
+	candidate := fmt.tprintf(LOST_SOUL_NAME, number)
+
+	for name in names {
+		if name == candidate {
+			return true
+		}
+	}
+
+	return false
+}
+
+// Only connected members hold a number, and a chamber that is not in memory has none.
+@(private = "file")
+lost_soul_name :: proc(chambers: ^Chambers, chamber_id: string, allocator: runtime.Allocator) -> string {
+	names: []string
+
+	if loaded, hit := pin_loaded(chambers, chamber_id); hit {
+		sync.lock(&loaded.mutex)
+		if loaded.load_state == .live {
+			names = connected_names(loaded, context.temp_allocator)
+		}
+		sync.unlock(&loaded.mutex)
+		unpin(chambers, loaded)
+	}
+
+	return fmt.aprintf(LOST_SOUL_NAME, lowest_free_lost_soul(names), allocator = allocator)
 }
 
 hash_obol :: proc(obol: string, salt: Obol_Salt) -> (hash: Obol_Hash) {

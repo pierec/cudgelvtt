@@ -139,9 +139,14 @@ creation_returns_id_and_obol_from_the_alphabet :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, rejection, Rejection.none)
 	testing.expect_value(t, len(created.id), CHAMBER_ID_LENGTH)
-	testing.expect_value(t, len(created.obol), OBOL_LENGTH)
+	testing.expect_value(t, created.obol[:CHAMBER_ID_LENGTH + 1], strings.concatenate({created.id, OBOL_SEPARATOR}, context.temp_allocator))
+	testing.expect_value(t, len(created.obol), OBOL_LENGTH + len(OBOL_SEPARATOR))
 
 	for character in created.id {
+		testing.expect(t, strings.contains_rune(CODE_ALPHABET, character))
+	}
+
+	for character in created.obol[CHAMBER_ID_LENGTH + 1:] {
 		testing.expect(t, strings.contains_rune(CODE_ALPHABET, character))
 	}
 }
@@ -223,10 +228,11 @@ storage_receives_a_salted_hash_of_the_obol :: proc(t: ^testing.T) {
 
 	created, _ := create_chamber(&chambers, nil, context.temp_allocator)
 	stored := double.created[0]
+	secret := created.obol[CHAMBER_ID_LENGTH + 1:]
 
-	testing.expect_value(t, stored.obol_hash, hash_obol(created.obol, stored.salt))
+	testing.expect_value(t, stored.obol_hash, hash_obol(secret, stored.salt))
 	testing.expect(t, stored.salt != Obol_Salt{})
-	testing.expect(t, stored.obol_hash != hash_obol(created.obol, Obol_Salt{}))
+	testing.expect(t, stored.obol_hash != hash_obol(secret, Obol_Salt{}))
 }
 
 created_chamber :: proc(t: ^testing.T, double: ^Storage_Double, chambers: ^Chambers) -> (Created_Chamber, Stored_Chamber) {
@@ -264,49 +270,118 @@ a_malformed_id_never_reaches_storage :: proc(t: ^testing.T) {
 }
 
 @(test)
-the_obol_matches_in_any_case :: proc(t: ^testing.T) {
-	double: Storage_Double
-	chambers := test_chambers(&double, 10)
-	created, stored := created_chamber(t, &double, &chambers)
+an_obol_parses_into_its_chamber_id_and_secret :: proc(t: ^testing.T) {
+	written := []string{"7K3Q9Z2W-QF4M8XR2T", "7k3q9z2w-qf4m8xr2t", "7K3Q9Z2WQF4M8XR2T", " 7K3Q 9Z2W\tQF4M-8XR2T\n", "7K3-Q9Z2W-QF4-M8X-R2T"}
 
-	testing.expect(t, authenticate(stored, created.obol))
-	testing.expect(t, authenticate(stored, strings.to_lower(created.obol, context.temp_allocator)))
+	for obol in written {
+		parsed, ok := parse_obol(obol, context.temp_allocator)
+
+		testing.expect(t, ok)
+		testing.expect_value(t, parsed.chamber_id, "7K3Q9Z2W")
+		testing.expect_value(t, parsed.secret, "QF4M8XR2T")
+	}
 }
 
 @(test)
-a_wrong_obol_is_refused :: proc(t: ^testing.T) {
+a_malformed_obol_does_not_parse :: proc(t: ^testing.T) {
+	written := []string{"", "WRONGWRNG", "7K3Q9Z2W-QF4M8XR2", "7K3Q9Z2W-QF4M8XR2TT", "7K3Q9Z2W-QF4M8XR20", "7K3Q9Z2W_QF4M8XR2T", "7K3Q9Z2W-QF4M8XRéT"}
+
+	for obol in written {
+		_, ok := parse_obol(obol, context.temp_allocator)
+
+		testing.expect(t, !ok)
+	}
+}
+
+@(test)
+the_secret_matches_in_any_case :: proc(t: ^testing.T) {
 	double: Storage_Double
 	chambers := test_chambers(&double, 10)
 	created, stored := created_chamber(t, &double, &chambers)
+	secret := created.obol[CHAMBER_ID_LENGTH + 1:]
 
-	flipped := transmute([]byte)strings.clone(created.obol, context.temp_allocator)
+	testing.expect(t, authenticate(stored, secret))
+	testing.expect(t, authenticate(stored, strings.to_lower(secret, context.temp_allocator)))
+}
+
+@(test)
+a_wrong_secret_is_refused :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	created, stored := created_chamber(t, &double, &chambers)
+	secret := created.obol[CHAMBER_ID_LENGTH + 1:]
+
+	flipped := transmute([]byte)strings.clone(secret, context.temp_allocator)
 	flipped[0] = '2' if flipped[0] != '2' else '3'
 
 	testing.expect(t, !authenticate(stored, string(flipped)))
 	testing.expect(t, !authenticate(stored, ""))
-	testing.expect(t, !authenticate(stored, created.obol[:OBOL_LENGTH - 1]))
-	testing.expect(t, !authenticate(stored, strings.concatenate({created.obol, "2"}, context.temp_allocator)))
+	testing.expect(t, !authenticate(stored, secret[:OBOL_SECRET_LENGTH - 1]))
+	testing.expect(t, !authenticate(stored, strings.concatenate({secret, "2"}, context.temp_allocator)))
 }
 
 @(test)
-a_join_trims_the_display_name :: proc(t: ^testing.T) {
+a_join_mints_a_lost_soul_of_the_obols_chamber :: proc(t: ^testing.T) {
 	double: Storage_Double
 	chambers := test_chambers(&double, 10)
-	created, stored := created_chamber(t, &double, &chambers)
+	created, _ := created_chamber(t, &double, &chambers)
 
-	client, rejection := join_chamber(&chambers, stored, "  Alice  ", created.obol, context.temp_allocator)
+	client, rejection := join_chamber(&chambers, strings.to_lower(created.obol, context.temp_allocator), context.temp_allocator)
 
 	testing.expect_value(t, rejection, Join_Rejection.none)
 	testing.expect_value(t, client.chamber_id, created.id)
-	testing.expect_value(t, client.name, "Alice")
+	testing.expect_value(t, client.name, "Lost soul #1")
 	testing.expect_value(t, len(client.client_id), CLIENT_ID_LENGTH)
+}
+
+@(test)
+a_join_with_a_bad_obol_is_refused :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	created, _ := created_chamber(t, &double, &chambers)
+
+	written := []string{"WRONGWRNG", "22222222-WRONGWRNG", strings.concatenate({created.id, "-WRONGWRNG"}, context.temp_allocator)}
+
+	for obol in written {
+		_, rejection := join_chamber(&chambers, obol, context.temp_allocator)
+
+		testing.expect_value(t, rejection, Join_Rejection.invalid_obol)
+	}
+}
+
+@(test)
+the_lowest_free_lost_soul_number_is_taken :: proc(t: ^testing.T) {
+	testing.expect_value(t, lowest_free_lost_soul(nil), 1)
+	testing.expect_value(t, lowest_free_lost_soul([]string{"Alice"}), 1)
+	testing.expect_value(t, lowest_free_lost_soul([]string{"Lost soul #1", "Lost soul #3"}), 2)
+	testing.expect_value(t, lowest_free_lost_soul([]string{"Lost soul #2", "Lost soul #1"}), 3)
+	testing.expect_value(t, lowest_free_lost_soul([]string{"Lost soul #01", "lost soul #1", "Lost soul #1 "}), 1)
+}
+
+@(test)
+a_join_skips_the_numbers_of_connected_lost_souls :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	created, _ := created_chamber(t, &double, &chambers)
+
+	chamber, held := hold_chamber(&chambers, created.id)
+	testing.expect(t, held)
+	_, subscriber, _ := subscribe(&chambers, chamber, Client{created.id, "first", "Lost soul #1"}, Event_Sink{}, context.temp_allocator)
+	release_chamber(&chambers, chamber)
+
+	client, rejection := join_chamber(&chambers, created.obol, context.temp_allocator)
+
+	testing.expect_value(t, rejection, Join_Rejection.none)
+	testing.expect_value(t, client.name, "Lost soul #2")
+
+	unsubscribe(&chambers, subscriber)
 }
 
 @(test)
 display_name_length_is_counted_in_characters_after_trimming :: proc(t: ^testing.T) {
 	cases := []struct {
 		name:     string,
-		expected: Join_Rejection,
+		expected: Rename_Rejection,
 	} {
 		{"", .invalid_display_name},
 		{"   ", .invalid_display_name},
@@ -318,23 +393,12 @@ display_name_length_is_counted_in_characters_after_trimming :: proc(t: ^testing.
 	for test_case in cases {
 		double: Storage_Double
 		chambers := test_chambers(&double, 10)
-		created, stored := created_chamber(t, &double, &chambers)
+		created, _ := created_chamber(t, &double, &chambers)
 
-		_, rejection := join_chamber(&chambers, stored, test_case.name, created.obol, context.temp_allocator)
+		_, rejection := rename_member(&chambers, Client{created.id, "client", "Lost soul #1"}, test_case.name, context.temp_allocator)
 
 		testing.expect_value(t, rejection, test_case.expected)
 	}
-}
-
-@(test)
-a_wrong_obol_outranks_an_invalid_display_name :: proc(t: ^testing.T) {
-	double: Storage_Double
-	chambers := test_chambers(&double, 10)
-	_, stored := created_chamber(t, &double, &chambers)
-
-	_, rejection := join_chamber(&chambers, stored, "", "WRONGWRNG", context.temp_allocator)
-
-	testing.expect_value(t, rejection, Join_Rejection.invalid_obol)
 }
 
 Sink_Log :: struct {
@@ -515,4 +579,57 @@ submit_op_rejects_a_name_out_of_range :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, chamber.seq, i64(0))
 	testing.expect_value(t, len(double.appended), 0)
+}
+
+@(test)
+a_rename_reaches_every_connection_and_later_snapshots :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber := joined_chamber(t, &double, &chambers)
+
+	alice_log, bob_log: Sink_Log
+	alice_log.presence = make([dynamic]Presence_Update, context.temp_allocator)
+	bob_log.presence = make([dynamic]Presence_Update, context.temp_allocator)
+	alice := Client{chamber.id, "client-a", "Alice"}
+	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{&alice_log, record_event}, context.temp_allocator)
+	_, bob_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-b", "Bob"}, Event_Sink{&bob_log, record_event}, context.temp_allocator)
+
+	renamed, rejection := rename_member(&chambers, alice, "  Ann ", context.temp_allocator)
+
+	testing.expect_value(t, rejection, Rename_Rejection.none)
+	testing.expect_value(t, renamed.client_id, "client-a")
+	testing.expect_value(t, renamed.name, "Ann")
+
+	for log in ([]^Sink_Log{&alice_log, &bob_log}) {
+		last := log.presence[len(log.presence) - 1]
+		testing.expect_value(t, last.status, Presence_Status.rename)
+		testing.expect_value(t, last.client_id, "client-a")
+		testing.expect_value(t, last.name, "Ann")
+		testing.expect_value(t, last.count, 2)
+	}
+
+	unsubscribe(&chambers, bob_sub)
+	snapshot, carol_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-c", "Carol"}, Event_Sink{&bob_log, record_event}, context.temp_allocator)
+
+	names := [dynamic]string{}
+	defer delete(names)
+	for peer in snapshot.peers {
+		append(&names, peer.name)
+	}
+	testing.expect(t, slice_contains(names[:], "Ann"))
+	testing.expect(t, !slice_contains(names[:], "Alice"))
+
+	unsubscribe(&chambers, carol_sub)
+	unsubscribe(&chambers, alice_sub)
+}
+
+@(private = "file")
+slice_contains :: proc(names: []string, wanted: string) -> bool {
+	for name in names {
+		if name == wanted {
+			return true
+		}
+	}
+
+	return false
 }

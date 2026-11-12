@@ -42,6 +42,13 @@ Chamber_Created_Body :: struct {
 }
 
 Joined_Body :: struct {
+	id:        string,
+	client_id: string,
+	name:      string,
+	url:       string,
+}
+
+Renamed_Body :: struct {
 	client_id: string,
 	name:      string,
 }
@@ -99,6 +106,9 @@ handle_request :: proc(user_data: rawptr, request: ^httpd.Request, response: ^ht
 	case posts && request.path == "/chambers":
 		handle_create_chamber(state, request, response)
 
+	case posts && request.path == "/join":
+		handle_join(state, request, response)
+
 	case reads && len(segments) == 2 && segments[0] == "static":
 		handle_static_asset(segments[1], response)
 
@@ -119,8 +129,8 @@ handle_chamber_route :: proc(state: ^Web_State, id: string, route: []string, req
 	case reads && len(route) == 0:
 		handle_chamber_page(state, id, request, response)
 
-	case posts && len(route) == 1 && route[0] == "join":
-		handle_join(state, id, request, response)
+	case posts && len(route) == 1 && route[0] == "name":
+		handle_session_route(state, id, handle_rename, request, response)
 
 	case reads && len(route) == 1 && route[0] == "events":
 		handle_session_route(state, id, handle_events, request, response)
@@ -161,8 +171,7 @@ handle_create_chamber :: proc(state: ^Web_State, request: ^httpd.Request, respon
 
 	switch rejection {
 	case .none:
-		url := fmt.tprintf("%s/c/%s", state.config.public_base_url, created.id)
-		respond_json(response, Chamber_Created_Body{created.id, created.obol, url}, .Created)
+		respond_json(response, Chamber_Created_Body{created.id, created.obol, chamber_url(state.config, created.id)}, .Created)
 
 	case .invalid_name:
 		respond_error(response, "invalid_name", .Unprocessable_Content)
@@ -176,37 +185,61 @@ handle_create_chamber :: proc(state: ^Web_State, request: ^httpd.Request, respon
 }
 
 @(private = "file")
-handle_join :: proc(state: ^Web_State, id: string, request: ^httpd.Request, response: ^httpd.Response) {
-	chamber, found := resolve_chamber(state, id, response)
-	if !found {
+handle_join :: proc(state: ^Web_State, request: ^httpd.Request, response: ^httpd.Response) {
+	fields, read := read_json_object(request, response, JSON_BODY_LIMIT)
+	if !read {
 		return
 	}
 
+	obol, obol_ok := fields["obol"].(json.String)
+	if !obol_ok {
+		respond_error(response, "invalid_payload", .Bad_Request)
+		return
+	}
+
+	client, rejection := core.join_chamber(state.chambers, obol, context.temp_allocator)
+
+	switch rejection {
+	case .none:
+		issue_session_cookie(state.config, response, client, time.now())
+		respond_json(response, Joined_Body{client.chamber_id, client.client_id, client.name, chamber_url(state.config, client.chamber_id)})
+
+	case .invalid_obol:
+		respond_error(response, "invalid_obol", .Forbidden)
+
+	case .storage_failed:
+		respond_failure(response)
+	}
+}
+
+@(private = "file")
+handle_rename :: proc(state: ^Web_State, _: core.Stored_Chamber, client: core.Client, request: ^httpd.Request, response: ^httpd.Response) {
 	fields, read := read_json_object(request, response, JSON_BODY_LIMIT)
 	if !read {
 		return
 	}
 
 	name, name_ok := fields["name"].(json.String)
-	obol, obol_ok := fields["obol"].(json.String)
-	if !name_ok || !obol_ok {
+	if !name_ok {
 		respond_error(response, "invalid_payload", .Bad_Request)
 		return
 	}
 
-	client, rejection := core.join_chamber(state.chambers, chamber, name, obol, context.temp_allocator)
+	renamed, rejection := core.rename_member(state.chambers, client, name, context.temp_allocator)
 
 	switch rejection {
 	case .none:
-		issue_session_cookie(state.config, response, client, time.now())
-		respond_json(response, Joined_Body{client.client_id, client.name})
-
-	case .invalid_obol:
-		respond_error(response, "invalid_obol", .Forbidden)
+		issue_session_cookie(state.config, response, renamed, time.now())
+		respond_json(response, Renamed_Body{renamed.client_id, renamed.name})
 
 	case .invalid_display_name:
 		respond_error(response, "invalid_display_name", .Unprocessable_Content)
 	}
+}
+
+@(private = "file")
+chamber_url :: proc(config: Web_Config, chamber_id: string) -> string {
+	return fmt.tprintf("%s/c/%s", config.public_base_url, chamber_id)
 }
 
 respond_json :: proc(response: ^httpd.Response, body: any, status := httpd.Status.OK) {

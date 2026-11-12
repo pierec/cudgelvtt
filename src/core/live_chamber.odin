@@ -13,6 +13,7 @@ Peer :: struct {
 Presence_Status :: enum {
 	join,
 	leave,
+	rename,
 }
 
 Presence_Update :: struct {
@@ -323,6 +324,30 @@ disconnect_client :: proc(chamber: ^Chamber, client_id: string) -> (leaving: Pee
 	}
 
 	return {}, false
+}
+
+// The caller holds the chamber; a member connected on several streams is renamed on all of them.
+@(private)
+rename_connected :: proc(chambers: ^Chambers, chamber: ^Chamber, renamed: Client) {
+	for &connected in chamber.connected {
+		if connected.client_id == renamed.client_id {
+			delete(connected.name, chambers.allocator)
+			connected.name = strings.clone(renamed.name, chambers.allocator)
+			broadcast_except(chamber, nil, presence_update(.rename, renamed.client_id, renamed.name, chamber))
+			return
+		}
+	}
+}
+
+@(private)
+connected_names :: proc(chamber: ^Chamber, allocator: runtime.Allocator) -> []string {
+	names := make([]string, len(chamber.connected), allocator)
+
+	for connected, index in chamber.connected {
+		names[index] = strings.clone(connected.name, allocator)
+	}
+
+	return names
 }
 
 @(private = "file")

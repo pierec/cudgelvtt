@@ -13,9 +13,7 @@
   <p>obol: <code data-obol></code></p>
   <p>This obol cannot be shown again. Keep it to let others in.</p>
 </section>
-<form id="join" method="post">
-  <label>chamber id <input name="id" required autocomplete="off" spellcheck="false"></label>
-  <label>name <input name="name" required autocomplete="off"></label>
+<form id="join" action="/join" method="post">
   <label>obol <input name="obol" required autocomplete="off" spellcheck="false"></label>
   <button>join</button>
   <p role="alert" hidden></p>

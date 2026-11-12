@@ -137,9 +137,14 @@ def subscribe(running: Server, chamber: Chamber, jar: http.cookiejar.CookieJar) 
         pass
 
 
+def join(running: Server, client: urllib.request.OpenerDirector, chamber: Chamber, name: str) -> None:
+    post(client, running.url("/join"), {"obol": chamber.obol})
+    post(client, running.url(f"/c/{chamber.id}/name"), {"name": name})
+
+
 def snapshot_seq(running: Server, chamber: Chamber) -> int:
     client, _ = member()
-    post(client, running.url(f"/c/{chamber.id}/join"), {"name": "Bob", "obol": chamber.obol})
+    join(running, client, chamber, "Bob")
     with client.open(running.url(f"/c/{chamber.id}/events"), timeout=5) as response:
         for raw in response:
             line = raw.decode().strip()
@@ -182,7 +187,7 @@ def run(ports: Ports, scratch: Path, flush: float, seconds: float) -> Outcome:
     with server(workdir, ports.take(), flush) as running:
         created = post(client, running.url("/chambers"), {"name": "Crash"})
         chamber = Chamber(created["id"], created["obol"])
-        post(client, running.url(f"/c/{chamber.id}/join"), {"name": "Alice", "obol": chamber.obol})
+        join(running, client, chamber, "Alice")
         threading.Thread(target=subscribe, args=(running, chamber, jar), daemon=True).start()
         acked, killed_at = post_until_killed(running, chamber, client, seconds)
 
