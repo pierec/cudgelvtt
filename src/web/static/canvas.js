@@ -484,7 +484,7 @@ function doorGesture(event) {
     const slide = doorSlide(basis, local.shown, carried, grid);
     const doors = basis.props.doors ?? [];
     const current = doors.find((candidate) => candidate.n === door.n);
-    if (slide === null || (slide.side === current?.side && slide.t === current?.t)) {
+    if (slide.side === current?.side && slide.t === current?.t) {
       return { props: basis.props };
     }
 

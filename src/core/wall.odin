@@ -9,7 +9,7 @@ Point :: struct {
 // The point a side and `t` address on a room's outline, relative to the room's anchor ([ROOM-10]).
 wall_point :: proc(shape: Shape, w, h: f64, side: Compass, t: f64) -> Point {
 	if shape == .ellipse {
-		return ellipse_side_point(w, h, side)
+		return ellipse_point(w, h, t)
 	}
 
 	a, b := wall_ends(shape, w, h, side)
@@ -79,10 +79,10 @@ wall_ends :: proc(shape: Shape, w, h: f64, side: Compass) -> (a, b: Point) {
 	return {}, {}
 }
 
-// On an ellipse a side is a fixed point at its compass angle, N = 0° clockwise ([ROOM-10d]).
+// On an ellipse `t` is the clockwise angle fraction from N and the side plays no part ([ROOM-10d]).
 @(private = "file")
-ellipse_side_point :: proc(w, h: f64, side: Compass) -> Point {
-	theta := f64(side) * math.PI / 4
+ellipse_point :: proc(w, h, t: f64) -> Point {
+	theta := 2 * math.PI * t
 
 	return Point{w / 2 + (w / 2) * math.sin(theta), h / 2 - (h / 2) * math.cos(theta)}
 }

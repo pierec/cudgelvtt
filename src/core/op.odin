@@ -69,7 +69,6 @@ Op_Rejection :: enum {
 	rotation_not_allowed,
 	parent_without_coordinates,
 	duplicate_door_number,
-	duplicate_ellipse_side,
 	unknown_image,
 	object_quota_exceeded,
 	storage_failed,
@@ -206,7 +205,6 @@ validate_structural_placement :: proc(object: Object) -> Op_Rejection {
 
 @(private = "file")
 validate_doors :: proc(room: Room_Props) -> Op_Rejection {
-	sides_taken: bit_set[Compass]
 	numbers_taken := make(map[int]struct{}, context.temp_allocator)
 
 	for door in room.doors {
@@ -218,13 +216,6 @@ validate_doors :: proc(room: Room_Props) -> Op_Rejection {
 			return .duplicate_door_number
 		}
 		numbers_taken[door.n] = {}
-
-		if room.shape == .ellipse {
-			if door.side in sides_taken {
-				return .duplicate_ellipse_side
-			}
-			sides_taken += {door.side}
-		}
 	}
 
 	return .none

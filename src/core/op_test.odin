@@ -493,7 +493,7 @@ a_reparent_patch_needs_both_coordinates :: proc(t: ^testing.T) {
 }
 
 @(test)
-doors_need_unique_numbers_and_ellipses_one_per_side :: proc(t: ^testing.T) {
+doors_need_unique_numbers_but_share_walls_freely :: proc(t: ^testing.T) {
 	double: Storage_Double
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
@@ -504,13 +504,13 @@ doors_need_unique_numbers_and_ellipses_one_per_side :: proc(t: ^testing.T) {
 
 	same_side := []Door{{.N, 0.2, 1}, {.N, 0.8, 2}}
 	_, rejection = submit_op(&chambers, chamber, client, add_op("op-2", Object{id = "b", kind = .room, w = 4, h = 4, props = Room_Props{color = "#d9d2c3", shape = .ellipse, doors = same_side}}))
-	testing.expect_value(t, rejection, Op_Rejection.duplicate_ellipse_side)
+	testing.expect_value(t, rejection, Op_Rejection.none)
 
-	_, accepted := submit_op(&chambers, chamber, client, add_op("op-3", Object{id = "c", kind = .room, w = 4, h = 4, props = Room_Props{color = "#d9d2c3", shape = .rect, doors = same_side}}))
-	testing.expect_value(t, accepted, Op_Rejection.none)
+	_, rejection = submit_op(&chambers, chamber, client, add_op("op-3", Object{id = "c", kind = .room, w = 4, h = 4, props = Room_Props{color = "#d9d2c3", shape = .rect, doors = same_side}}))
+	testing.expect_value(t, rejection, Op_Rejection.none)
 
 	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "c", patch = Object_Patch{props = Room_Props{color = "#d9d2c3", shape = .ellipse, doors = same_side}}})
-	testing.expect_value(t, rejection, Op_Rejection.duplicate_ellipse_side)
+	testing.expect_value(t, rejection, Op_Rejection.none)
 }
 
 @(test)

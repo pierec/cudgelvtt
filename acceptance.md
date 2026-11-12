@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 209/273. Scenarios passing: 336/423.
+IDs green: 214/273. Scenarios passing: 341/423.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -77,20 +77,20 @@ IDs green: 209/273. Scenarios passing: 336/423.
 | ROOM-6b | GREEN | 2 | http, ui |
 | ROOM-7 | GREEN | 1 | http |
 | ROOM-8 | GREEN | 1 | ui |
-| ROOM-10 | RED | 6 | http, ui |
+| ROOM-10 | GREEN | 6 | http, ui |
 | ROOM-10b | GREEN | 3 | http, ui |
 | ROOM-10c | GREEN | 4 | http, ui |
-| ROOM-10d | RED | 3 | http, ui |
-| ROOM-10e | RED | 1 | ui |
+| ROOM-10d | GREEN | 3 | http, ui |
+| ROOM-10e | GREEN | 1 | ui |
 | ROOM-11b | GREEN | 3 | http, ui |
 | ROOM-11c | RED | 2 | ui |
 | ROOM-12b | GREEN | 2 | ui |
 | ROOM-12c | GREEN | 1 | ui |
 | ROOM-12d | GREEN | 1 | ui |
-| ROOM-13 | RED | 3 | http |
+| ROOM-13 | GREEN | 3 | http |
 | ROOM-14 | GREEN | 1 | http |
 | CORR-1 | GREEN | 1 | http |
-| CORR-2 | RED | 3 | ui |
+| CORR-2 | GREEN | 3 | ui |
 | CORR-3 | GREEN | 2 | http |
 | CORR-3b | GREEN | 3 | http, ui |
 | CORR-4 | RED | 6 | http |
@@ -524,9 +524,9 @@ IDs green: 209/273. Scenarios passing: 336/423.
 | room.feature | The client applies delete effects | PASS |
 | room.feature | Shrinking a room strands children without changing them | PASS |
 | room.feature | Two doors cannot share a number | PASS |
-| room.feature | An ellipse takes several doors on one side | FAIL |
+| room.feature | An ellipse takes several doors on one side | PASS |
 | room.feature | A rect allows several doors on one wall | PASS |
-| room.feature | A room with doors sharing a wall can become an ellipse | FAIL |
+| room.feature | A room with doors sharing a wall can become an ellipse | PASS |
 | room.feature | A door edit replaces the whole array | PASS |
 | room.feature | The first door is number 1 | PASS |
 | room.feature | The next door takes the highest number plus one | PASS |
@@ -536,14 +536,14 @@ IDs green: 209/273. Scenarios passing: 336/423.
 | room.feature | A dragged door follows the outline around a corner | PASS |
 | room.feature | A door lands at the clicked point | PASS |
 | room.feature | A door snaps to the grid along a straight wall | PASS |
-| room.feature | An ellipse door sits at the clicked angle | FAIL |
+| room.feature | An ellipse door sits at the clicked angle | PASS |
 | room.feature | Clicking a door with the door tool removes it | PASS |
 | room.feature | Rect walls resolve by side | PASS |
 | room.feature | Triangle walls resolve by side | PASS |
 | room.feature | Hex walls resolve by side | PASS |
-| room.feature | Ellipse wall points resolve by angle | FAIL |
+| room.feature | Ellipse wall points resolve by angle | PASS |
 | room.feature | The client draws an attached endpoint on the addressed wall | PASS |
-| room.feature | The client draws an ellipse attachment at its angle | FAIL |
+| room.feature | The client draws an ellipse attachment at its angle | PASS |
 | sync.feature | The event stream is served as SSE | PASS |
 | sync.feature | One POST submits one op | PASS |
 | sync.feature | The first event is a snapshot | PASS |

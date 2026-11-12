@@ -543,13 +543,12 @@ const WALL_ENDS = {
 };
 
 // The point a side and `t` address on a room's outline, relative to the room's anchor ([ROOM-10c]).
-// On an ellipse a side is a fixed point at its compass angle, N = 0° clockwise, and `t` is ignored ([ROOM-10d]).
+// On an ellipse `t` is the clockwise angle fraction from N and the side plays no part ([ROOM-10d]).
 export function wallPoint(shape, w, h, side, t) {
   const polygon = outlinePolygon(shape, w, h);
 
   if (!polygon) {
-    const theta = (COMPASS.indexOf(side) * Math.PI) / 4;
-    return { x: w / 2 + (w / 2) * Math.sin(theta), y: h / 2 - (h / 2) * Math.cos(theta) };
+    return ellipsePoint(w, h, t);
   }
 
   const [from, to] = (WALL_ENDS[shape] ?? WALL_ENDS.rect)[side];
@@ -557,6 +556,12 @@ export function wallPoint(shape, w, h, side, t) {
   const b = polygon[to];
 
   return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+}
+
+function ellipsePoint(w, h, t) {
+  const theta = 2 * Math.PI * t;
+
+  return { x: w / 2 + (w / 2) * Math.sin(theta), y: h / 2 - (h / 2) * Math.cos(theta) };
 }
 
 // A corridor's points in the world: Free points against its anchor, Attached points on the addressed room's
@@ -635,40 +640,53 @@ function localTo(room, objects, point) {
   return { x: point.x - anchor.x, y: point.y - anchor.y };
 }
 
-// How far a point is from an ellipse's wall, measured along the ray from its center.
-function ellipseWallDistance(room, local) {
-  const dx = local.x - room.w / 2;
-  const dy = local.y - room.h / 2;
-  const radii = Math.hypot(dx / (room.w / 2), dy / (room.h / 2));
+const ELLIPSE_SAMPLES = 64;
 
-  return radii === 0 ? Math.min(room.w, room.h) / 2 : Math.abs(1 - 1 / radii) * Math.hypot(dx, dy);
+// The compass point nearest an angle fraction ([ROOM-10e]).
+function nearestCompass(t) {
+  return COMPASS[Math.round(t * COMPASS.length) % COMPASS.length];
 }
 
-// A click on an ellipse's wall takes the nearest side without a door: each has a fixed point and room for one
-// door ([ROOM-13], [ROOM-10d]).
-function freeEllipseSide(room, local, reach) {
-  const taken = new Set((room.props?.doors ?? []).map((door) => door.side));
-  const distance = ellipseWallDistance(room, local);
+// The point of an ellipse's wall nearest a local point, as an angle `t` with its side and distance ([ROOM-10d]):
+// the nearest of evenly spaced angles, refined between its neighbours.
+function nearestEllipsePoint(room, local) {
+  const apart = (t) => {
+    const at = ellipsePoint(room.w, room.h, t);
+    return Math.hypot(at.x - local.x, at.y - local.y);
+  };
 
-  const free = COMPASS.filter((side) => !taken.has(side))
-    .map((side) => {
-      const at = wallPoint("ellipse", room.w, room.h, side, 0.5);
+  const step = 1 / ELLIPSE_SAMPLES;
+  let best = 0;
+  for (let index = 1; index < ELLIPSE_SAMPLES; index++) {
+    if (apart(index * step) < apart(best)) best = index * step;
+  }
 
-      return { side, t: 0.5, distance, apart: Math.hypot(at.x - local.x, at.y - local.y) };
-    })
-    .sort((a, b) => a.apart - b.apart);
+  let low = best - step;
+  let high = best + step;
+  while (high - low > 1e-9) {
+    const left = low + (high - low) / 3;
+    const right = high - (high - low) / 3;
+    if (apart(left) < apart(right)) high = right;
+    else low = left;
+  }
 
-  return distance <= reach && free.length > 0 ? [free[0]] : [];
+  const t = (((low + high) / 2) % 1 + 1) % 1;
+
+  return { side: nearestCompass(t), t, distance: apart(t) };
 }
 
 function runsAlongAxis(edge) {
   return edge.a.x === edge.b.x || edge.a.y === edge.b.y;
 }
 
-// The wall point of a straight-walled room nearest a world point, as a side, `t` and distance. With a `grid`, a
-// wall running along an axis takes the `t` of the grid intersection nearest the point ([ROOM-12d]).
+// The wall point of a room nearest a world point, as a side, `t` and distance. With a `grid`, a wall running along
+// an axis takes the `t` of the grid intersection nearest the point ([ROOM-12d]); an ellipse has no such wall.
 function nearestWallPoint(room, objects, point, grid) {
   const local = localTo(room, objects, point);
+  if (!outlinePolygon(room.props?.shape, 1, 1)) {
+    return nearestEllipsePoint(room, local);
+  }
+
   const [nearest] = wallEdges(room)
     .map((edge) => ({ edge, ...alongEdge(edge, local) }))
     .sort((a, b) => a.distance - b.distance);
@@ -688,9 +706,14 @@ function doorSpotOf(room, objects, spot) {
 }
 
 function isUnder(room, objects, point) {
+  const local = localTo(room, objects, point);
   const polygon = outlinePolygon(room.props?.shape, room.w, room.h);
 
-  return polygon !== null && insidePolygon(localTo(room, objects, point), polygon);
+  if (polygon) {
+    return insidePolygon(local, polygon);
+  }
+
+  return Math.hypot((local.x - room.w / 2) / (room.w / 2), (local.y - room.h / 2) / (room.h / 2)) <= 1;
 }
 
 // Where a door added at a world point would stand ([ROOM-12c], [UI-6]): on the wall nearest the point of the
@@ -707,9 +730,9 @@ export function doorSpotAt(objects, point, reach, grid) {
   let best = null;
 
   for (const room of rooms) {
-    const near = outlinePolygon(room.props?.shape, 1, 1) ? nearestWallPoint(room, objects, point, grid) : freeEllipseSide(room, localTo(room, objects, point), reach)[0];
+    const near = nearestWallPoint(room, objects, point, grid);
 
-    if (near && near.distance <= reach && (best === null || near.distance < best.spot.distance)) {
+    if (near.distance <= reach && (best === null || near.distance < best.spot.distance)) {
       best = { room, spot: near };
     }
   }
@@ -718,33 +741,11 @@ export function doorSpotAt(objects, point, reach, grid) {
 }
 
 // The side and `t` a door dragged to a world point takes on its room's outline, following the nearest wall
-// ([ROOM-12b]); null on an ellipse, whose doors are not dragged.
+// ([ROOM-12b]).
 export function doorSlide(room, objects, point, grid) {
-  if (!outlinePolygon(room.props?.shape, 1, 1)) {
-    return null;
-  }
-
   const { side, t } = nearestWallPoint(room, objects, point, grid);
 
   return { side, t };
-}
-
-// The wall of a room nearest a world point, as a side and `t` with its distance. On an ellipse a side is a fixed
-// point, so the nearest one is taken and `t` means nothing ([ROOM-10d]).
-function nearestWall(room, objects, point) {
-  const local = localTo(room, objects, point);
-
-  if (outlinePolygon(room.props?.shape, 1, 1)) {
-    return wallEdges(room).map((edge) => alongEdge(edge, local)).sort((a, b) => a.distance - b.distance)[0];
-  }
-
-  const apart = (side) => {
-    const at = wallPoint("ellipse", room.w, room.h, side, 0.5);
-    return Math.hypot(at.x - local.x, at.y - local.y);
-  };
-  const side = [...COMPASS].sort((a, b) => apart(a) - apart(b))[0];
-
-  return { side, t: 0.5, distance: ellipseWallDistance(room, local) };
 }
 
 // The Attached point for a corridor endpoint at a world point: on the nearest room wall within `reach`
@@ -757,7 +758,7 @@ export function attachmentAt(objects, point, reach) {
       continue;
     }
 
-    const wall = nearestWall(room, objects, point);
+    const wall = nearestWallPoint(room, objects, point);
     const closer = best === null || wall.distance < best.distance;
     const tied = best !== null && wall.distance === best.distance && byZThenId(room, best.room) > 0;
 
