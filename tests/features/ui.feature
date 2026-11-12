@@ -303,7 +303,7 @@ Feature: User interface
     Given a visitor on the join form of a chamber
     And the visitor entered the obol
     When the visitor dismisses the name prompt
-    Then Alice's roster shows "Alice, Lost soul #1"
+    Then Alice's roster shows "Alice" and the visitor's lost-soul name
 
   @UI-14b @ui
   Scenario: A remembered name is applied without a prompt
@@ -312,6 +312,20 @@ Feature: User interface
     When the visitor enters the obol
     Then Alice's roster shows "Alice, Ann"
     And the visitor sees no name prompt
+
+  @UI-14b @ui
+  Scenario: A taken remembered name falls back to the prompt
+    Given a visitor who took the name "Alice" in another chamber
+    And the visitor is on the join form of Alice's chamber
+    When the visitor enters the obol
+    Then the name prompt is visible
+
+  @UI-14d @ui
+  Scenario: The name prompt refuses a taken name
+    Given a visitor on the join form of a chamber
+    And the visitor entered the obol
+    When the visitor answers the name prompt with "Alice"
+    Then the name prompt shows a refusal
 
   @UI-14c @ui
   Scenario: A member renames from the board

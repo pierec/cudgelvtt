@@ -190,16 +190,10 @@ Feature: Chamber lifecycle and sessions
     Then the response status is 200
 
   @CHAM-4f @http
-  Scenario: A newcomer is named the first lost soul
+  Scenario: A newcomer is named a lost soul
     Given a chamber with Alice connected
     When a newcomer joins the chamber
-    Then the newcomer is named "Lost soul #1"
-
-  @CHAM-4f @http
-  Scenario: A newcomer takes the lowest free lost-soul number
-    Given a chamber with connected members named "Lost soul #1" and "Lost soul #3"
-    When a newcomer joins the chamber
-    Then the newcomer is named "Lost soul #2"
+    Then the newcomer is named "Lost soul #" and 4 characters from "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 
   @CHAM-4g @API-8 @http
   Scenario: A rename answers with the new name
@@ -230,13 +224,43 @@ Feature: Chamber lifecycle and sessions
     Then the session cookie has attribute "HttpOnly"
     And the session cookie path is the canonical chamber path
 
-  @CHAM-5 @http
-  Scenario: Two members may share a display name
+  @CHAM-5b @CHAM-5c @http
+  Scenario: A rename to a connected member's name is refused
+    Given a chamber with Alice and Bob connected
+    When Bob changes the display name to "Alice"
+    Then the request is rejected with status 409 and code "name_taken"
+
+  @CHAM-5b @http
+  Scenario: Taken names compare ignoring case
+    Given a chamber with Alice and Bob connected
+    When Bob changes the display name to "aLICE"
+    Then the request is rejected with status 409 and code "name_taken"
+
+  @CHAM-5c @http
+  Scenario: A member may recase their own name
     Given a chamber with Alice connected
-    When a second member joins as "Alice"
-    And that member connects
-    Then the second snapshot lists 2 peers named "Alice"
-    And those peers have different client ids
+    When Alice changes the display name to "ALICE"
+    Then the response status is 200
+
+  @CHAM-5c @http
+  Scenario: An absent member's name is free
+    Given a chamber with Bob connected and Alice away
+    When Bob changes the display name to "Alice"
+    Then the response status is 200
+
+  @CHAM-5d @http
+  Scenario: A returning member whose name was taken becomes a lost soul
+    Given a chamber with Bob connected and Alice away
+    And Bob took the name "Alice"
+    When Alice connects
+    Then Alice's snapshot names Alice a lost soul
+
+  @CHAM-5d @http
+  Scenario: A returning member's lost-soul name is kept in the session
+    Given a chamber with Bob connected and Alice away
+    And Bob took the name "Alice"
+    When Alice connects
+    Then Alice's event stream response issues a session cookie with that lost-soul name
 
   @CHAM-6 @API-3 @http
   Scenario Outline: A session-only route refuses a bad cookie
