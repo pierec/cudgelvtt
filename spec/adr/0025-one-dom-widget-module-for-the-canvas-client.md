@@ -1,4 +1,4 @@
-# 0023. One DOM widget module for the canvas client
+# 0025. One DOM widget module for the canvas client
 
 - **Status:** Accepted
 - **Date:** 2026-11-11
