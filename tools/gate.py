@@ -176,8 +176,9 @@ def record_flake(key: ScenarioKey) -> None:
             queue.write(f"\n- {date.today()} | flake | {label} | failed, then passed on retry | open\n")
 
 
-def require_no_regressions() -> None:
-    baseline = baseline_statuses()
+def require_no_regressions(selector: str | None) -> None:
+    selected = set(selected_scenarios(selector))
+    baseline = {key: status for key, status in baseline_statuses().items() if key in selected}
     current = parse_statuses(ACCEPTANCE.read_text())
     lost = regressions(baseline, current)
 
@@ -225,7 +226,7 @@ def full_gate(milestone: str, final: bool) -> None:
     selector = CUMULATIVE_SELECTORS[milestone]
     run_selector(selector)
     require_make("spec-coverage")
-    require_no_regressions()
+    require_no_regressions(selector)
 
     if final:
         require_all_green(selector)
