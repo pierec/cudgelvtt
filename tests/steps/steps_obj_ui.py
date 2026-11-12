@@ -5,7 +5,7 @@ from typing import Any
 from pytest_bdd import given, then, when
 
 from steps import objects as objs
-from steps.harness import approx, expect_eventually
+from steps.harness import ECHO_TOLERANCE, approx, expect_eventually
 from steps.rx import INT, POINT, QUOTED, SIZE, WHO, rx
 from steps.steps_common import RECEIVE_SECONDS, object_fields, sole_page
 from steps.vtt import Vtt
@@ -129,3 +129,15 @@ def _(vtt: Vtt, w: float, h: float, who: str):
         return approx(found.get("w", float("nan")), w, FIT_TOLERANCE) and approx(found.get("h", float("nan")), h, FIT_TOLERANCE)
 
     expect_eventually(sized, RECEIVE_SECONDS, f"the new image at {w} by {h} in {who}'s model")
+
+
+@then(rx("the new image is at {at} in {who}'s model", at=POINT(), who=WHO()))
+def _(vtt: Vtt, x: float, y: float, who: str):
+    page = vtt.chamber_page(who)
+    image = page.new_object_id()
+
+    def placed() -> bool:
+        found = page.model_object(image) or {}
+        return approx(found.get("x", float("nan")), x, ECHO_TOLERANCE) and approx(found.get("y", float("nan")), y, ECHO_TOLERANCE)
+
+    expect_eventually(placed, RECEIVE_SECONDS, f"the new image at ({x}, {y}) in {who}'s model")

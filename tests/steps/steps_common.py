@@ -726,3 +726,10 @@ def _(vtt: Vtt, who: str, width: int, height: int):
     page = vtt.chamber_page(who)
     page.drop_image(width, height)
     page.settle()
+
+
+@when(rx("{who} drops a {width} by {height} image on the canvas at {at}", who=WHO(), width=INT("width"), height=INT("height"), at=POINT()))
+def _(vtt: Vtt, who: str, width: int, height: int, x: float, y: float):
+    page = vtt.chamber_page(who)
+    page.drop_image(width, height, (x, y))
+    page.settle()
