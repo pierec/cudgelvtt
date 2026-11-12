@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.16, frozen for the v1 acceptance suite.
+Status: v0.17, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -470,7 +470,7 @@ Selected-room popover:
 - [UI-7] A click selects an object, and shift-click extends the selection.
 - [UI-7b] The Del key and the popover delete the selection, emitting one op per object.
 - [UI-8] Grid snapping is a per-client preference: on by default, toggleable, not synced.
-- [UI-8b] With snapping on, room/shape create, move and resize, and corridor endpoints, snap to grid intersections.
+- [UI-8b] With snapping on, creating, moving and resizing any object, and corridor endpoints, snap to grid intersections.
 - [UI-9] The chamber name and grid period are editable in the top bar, emitting a `meta` op.
 - [UI-10] The share panel shows the chamber URL and does not show the obol.
 - [UI-10b] After creating a chamber, the obol is shown once, with a warning that it cannot be shown again.
@@ -503,6 +503,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.17: grid snapping covers every object, not only rooms and shapes, so notes and images also snap when created, moved or resized. Reworded [UI-8b].
 - v0.16: a `color` prop is limited to `#rrggbb`. The server accepted any string, and a client that passed it to a style could be made to fetch a URL; clients still treat the value as untrusted. Added [OBJ-13] and [OPS-10t].
 - v0.15: display names are unique among connected members, ignoring case. Presence is the only place names meet, so a stored member list is not needed: a rename to a taken name is refused, and a member returning under a name taken meanwhile is connected as a fresh lost soul. A lost soul's suffix is 4 random characters, redrawn while taken, instead of the lowest free number, which two simultaneous joins could both take. Reworded [CHAM-4f], [UI-14], [UI-14b], [API-4]; withdrew [CHAM-5]; added [CHAM-5b], [CHAM-5c], [CHAM-5d], [UI-14d].
 - v0.14: the obol carries its chamber id (`ID-SECRET`), so joining takes the obol alone through `POST /join`; the secret keeps its 9 characters and its hash. The display name moves from the join form to the board: a join is named `Lost soul #N`, the board asks for a name or applies one remembered by the browser, and a rename re-issues the cookie and broadcasts a `rename` presence event. Reworded [CHAM-3], [CHAM-3b], [CHAM-4], [CHAM-4e], [CHAM-6], [SYNC-4], [API-1], [API-8]; withdrew [CHAM-2c]; added [CHAM-3f], [CHAM-4f], [CHAM-4g], [PRES-7], [PRES-7b], [UI-14], [UI-14b], [UI-14c].
