@@ -1,6 +1,6 @@
 import { createClearConfirmation, createNamePrompt, createNoteEditor, createPopover, createRejoinOverlay, createSharePanel, createTopBar, showConnection, showNotices, showRoster } from "./dom.js";
-import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, doorsWithAdded, doorsWithMoved, doorPoint, dropPatch, endpointAt, gesturePatch, gridPoint, gridResizePatch, hasArea, isResizable, newBox, newCorridor, newImage, newNote, ownName, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, sameCorridorPoint, wallAt, wallParameter, worldAnchor } from "./model.js";
-import { DOOR_REACH, HANDLE_REACH, doorAt, buildRenderList, createImageCache, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
+import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, doorPoint, doorSlide, doorSpotAt, doorsWithAdded, doorsWithMoved, dropPatch, endpointAt, gesturePatch, gridPoint, gridResizePatch, hasArea, isResizable, newBox, newCorridor, newImage, newNote, ownName, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, sameCorridorPoint, worldAnchor } from "./model.js";
+import { DOOR_REACH, HANDLE_REACH, WALL_REACH, doorAt, buildRenderList, createImageCache, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, postName, readEventStream } from "./sync.js";
 
 const TOOLS = ["select", "pan", "room", "shape", "corridor", "note", "door", "image"];
@@ -75,6 +75,7 @@ const local = {
   history: { undo: [], redo: [] },
   previews: [],
   drawing: null,
+  ghost: null,
   shown: model.objects,
   renderList: [],
   connection: "connecting",
@@ -94,7 +95,7 @@ function scheduleDraw() {
   drawScheduled = true;
   requestAnimationFrame(() => {
     drawScheduled = false;
-    draw(context, devicePixelRatio, view, local.renderList, local.shown, local.selection, images);
+    draw(context, devicePixelRatio, view, local.renderList, local.shown, local.selection, local.ghost, images);
     editor.follow();
     popover.show(selectedObjects());
   });
@@ -133,6 +134,7 @@ function selectTool(tool) {
   editor.finish();
   finishCorridor();
   local.tool = tool;
+  local.ghost = null;
 
   for (const button of toolButtons) {
     button.setAttribute("aria-pressed", String(button.dataset.tool === tool));
@@ -186,37 +188,60 @@ function clickToSelect(event) {
   }
 }
 
-// The one selected room, which the door tool works on.
-function selectedRoom() {
-  const [only] = local.selection.length === 1 ? selectedObjects() : [];
+// The room and door of the topmost room with a door under a world point.
+function doorUnder(point) {
+  const reach = DOOR_REACH / view.zoom;
 
-  return only?.kind === "room" ? only : undefined;
+  for (const entry of [...local.renderList].reverse()) {
+    const door = entry.kind === "room" ? doorAt(entry, point, reach) : undefined;
+
+    if (door) {
+      return { room: local.shown.get(entry.id), door };
+    }
+  }
+
+  return undefined;
 }
 
-function renderEntryOf(object) {
-  return local.renderList.find((entry) => entry.id === object.id);
+function doorSpotUnder(point) {
+  return doorSpotAt(local.shown, point, WALL_REACH / view.zoom, gestureGrid());
 }
 
 function clickDoorTool(event) {
-  const room = selectedRoom();
-  if (!room) {
-    return;
-  }
-
   const point = pointerWorldPosition(event);
-  const reach = DOOR_REACH / view.zoom;
-  const doors = room.props.doors ?? [];
-  const door = doorAt(renderEntryOf(room), point, reach);
+  const hit = doorUnder(point);
 
-  if (door) {
-    commitProps(room.id, { doors: doors.filter((candidate) => candidate.n !== door.n) });
+  if (hit) {
+    const doors = hit.room.props.doors ?? [];
+    commitProps(hit.room.id, { doors: doors.filter((candidate) => candidate.n !== hit.door.n) });
     return;
   }
 
-  const wall = wallAt(room, local.shown, point, reach);
-  if (wall) {
-    commitProps(room.id, { doors: doorsWithAdded(doors, room.props.shape, wall.side, wall.t) });
+  const spot = doorSpotUnder(point);
+  if (spot) {
+    const room = local.shown.get(spot.room);
+    commitProps(room.id, { doors: doorsWithAdded(room.props.doors ?? [], spot.side, spot.t) });
   }
+}
+
+// The door a click would add shows as a ghost while the door tool is hovering ([UI-6c]).
+function hoverGhost(event) {
+  const ghost = ghostDoorAt(pointerWorldPosition(event));
+  if (sameGhost(local.ghost, ghost)) return;
+
+  local.ghost = ghost;
+  scheduleDraw();
+}
+
+function ghostDoorAt(point) {
+  if (local.tool !== "door" || pointer.gesture || doorUnder(point)) return null;
+
+  const spot = doorSpotUnder(point);
+  return spot && { room: spot.room, x: spot.x, y: spot.y };
+}
+
+function sameGhost(a, b) {
+  return a === b || (a && b && a.room === b.room && a.x === b.x && a.y === b.y);
 }
 
 // The corridor being drawn, one point per click ([UI-3]), shows as it would be added until it is finished.
@@ -445,23 +470,25 @@ function resizeGesture(event) {
   return editGesture(event, object, at, ["x", "y", "w", "h"], resizedTo);
 }
 
-// Dragging a door of the selected room slides it along its wall ([ROOM-12b]).
+// Dragging a door slides it along its room's outline, across corners ([ROOM-12b]).
 function doorGesture(event) {
-  const room = selectedRoom();
-  const door = room && doorAt(renderEntryOf(room), pointerWorldPosition(event), DOOR_REACH / view.zoom);
-  if (!door) {
+  const hit = doorUnder(pointerWorldPosition(event));
+  if (!hit) {
     return null;
   }
 
+  const { room, door } = hit;
+  const grid = gestureGrid();
+
   function slidTo(basis, carried) {
-    const t = wallParameter(basis, local.shown, door.side, carried);
+    const slide = doorSlide(basis, local.shown, carried, grid);
     const doors = basis.props.doors ?? [];
     const current = doors.find((candidate) => candidate.n === door.n);
-    if (t === null || t === current?.t) {
+    if (slide === null || (slide.side === current?.side && slide.t === current?.t)) {
       return { props: basis.props };
     }
 
-    return { props: { ...basis.props, doors: doorsWithMoved(doors, door.n, t) } };
+    return { props: { ...basis.props, doors: doorsWithMoved(doors, door.n, slide.side, slide.t) } };
   }
 
   return editGesture(event, room, doorPoint(room, local.shown, door), ["props"], slidTo);
@@ -536,6 +563,8 @@ function onPointerDown(event) {
 }
 
 function onPointerMove(event) {
+  hoverGhost(event);
+
   if (!pointer.gesture || (event.clientX === pointer.pressedAt.x && event.clientY === pointer.pressedAt.y && !pointer.moved)) {
     return;
   }
@@ -893,6 +922,9 @@ function installSeam() {
     get view() {
       return { ...view };
     },
+    get ghostDoor() {
+      return local.ghost && { ...local.ghost };
+    },
     get snapping() {
       return local.snapping;
     },
@@ -911,6 +943,10 @@ for (const button of toolButtons) {
 canvas.addEventListener("pointerdown", onPointerDown);
 canvas.addEventListener("pointermove", onPointerMove);
 canvas.addEventListener("pointerup", onPointerUp);
+canvas.addEventListener("pointerleave", () => {
+  local.ghost = null;
+  scheduleDraw();
+});
 canvas.addEventListener("pointercancel", abandonGesture);
 canvas.addEventListener("dragover", onDragOver);
 canvas.addEventListener("drop", onDrop);

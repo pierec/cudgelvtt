@@ -661,21 +661,72 @@ function freeEllipseSide(room, local, reach) {
   return distance <= reach && free.length > 0 ? [free[0]] : [];
 }
 
-// The wall nearest a world point, within `reach`, as the side and `t` a door there would take.
-export function wallAt(room, objects, point, reach) {
-  const local = localTo(room, objects, point);
-  const candidates = outlinePolygon(room.props?.shape, 1, 1) ? wallEdges(room).map((edge) => alongEdge(edge, local)) : freeEllipseSide(room, local, reach);
-  const nearest = candidates.sort((a, b) => a.distance - b.distance)[0];
-
-  return nearest && nearest.distance <= reach ? nearest : null;
+function runsAlongAxis(edge) {
+  return edge.a.x === edge.b.x || edge.a.y === edge.b.y;
 }
 
-// The `t` on the wall a door's side addresses that is nearest a world point; null where `t` means nothing.
-export function wallParameter(room, objects, side, point) {
-  const shape = room.props?.shape;
-  const edge = wallEdges(room).find((candidate) => candidate.key === wallKey(shape, side));
+// The wall point of a straight-walled room nearest a world point, as a side, `t` and distance. With a `grid`, a
+// wall running along an axis takes the `t` of the grid intersection nearest the point ([ROOM-12d]).
+function nearestWallPoint(room, objects, point, grid) {
+  const local = localTo(room, objects, point);
+  const [nearest] = wallEdges(room)
+    .map((edge) => ({ edge, ...alongEdge(edge, local) }))
+    .sort((a, b) => a.distance - b.distance);
 
-  return edge ? alongEdge(edge, localTo(room, objects, point)).t : null;
+  if (!(grid > 0) || !runsAlongAxis(nearest.edge)) {
+    return nearest;
+  }
+
+  const anchor = worldAnchor(room, objects);
+  const snapped = gridPoint(point, grid);
+
+  return { ...nearest, t: alongEdge(nearest.edge, { x: snapped.x - anchor.x, y: snapped.y - anchor.y }).t };
+}
+
+function doorSpotOf(room, objects, spot) {
+  return { room: room.id, side: spot.side, t: spot.t, distance: spot.distance, ...doorPoint(room, objects, spot) };
+}
+
+function isUnder(room, objects, point) {
+  const polygon = outlinePolygon(room.props?.shape, room.w, room.h);
+
+  return polygon !== null && insidePolygon(localTo(room, objects, point), polygon);
+}
+
+// Where a door added at a world point would stand ([ROOM-12c], [UI-6]): on the wall nearest the point of the
+// topmost room under it, else of the room whose wall is nearest within `reach`; null for none. `grid` snaps it
+// along an axis-aligned wall ([ROOM-12d]).
+export function doorSpotAt(objects, point, reach, grid) {
+  const rooms = [...objects.values()].filter((object) => object.kind === "room").sort(byZThenId).reverse();
+  const under = rooms.find((room) => isUnder(room, objects, point));
+
+  if (under) {
+    return doorSpotOf(under, objects, nearestWallPoint(under, objects, point, grid));
+  }
+
+  let best = null;
+
+  for (const room of rooms) {
+    const near = outlinePolygon(room.props?.shape, 1, 1) ? nearestWallPoint(room, objects, point, grid) : freeEllipseSide(room, localTo(room, objects, point), reach)[0];
+
+    if (near && near.distance <= reach && (best === null || near.distance < best.spot.distance)) {
+      best = { room, spot: near };
+    }
+  }
+
+  return best && doorSpotOf(best.room, objects, best.spot);
+}
+
+// The side and `t` a door dragged to a world point takes on its room's outline, following the nearest wall
+// ([ROOM-12b]); null on an ellipse, whose doors are not dragged.
+export function doorSlide(room, objects, point, grid) {
+  if (!outlinePolygon(room.props?.shape, 1, 1)) {
+    return null;
+  }
+
+  const { side, t } = nearestWallPoint(room, objects, point, grid);
+
+  return { side, t };
 }
 
 // The wall of a room nearest a world point, as a side and `t` with its distance. On an ellipse a side is a fixed
@@ -744,19 +795,13 @@ export function newCorridor(id, clicks, objects, reach, grid) {
   return { id, kind: "corridor", parent: "", x: anchor.x, y: anchor.y, w: 0, h: 0, rot: 0, props: { width: CORRIDOR_WIDTH, route: "manual", points } };
 }
 
-// The doors with one more on `side` near `t`, numbered after the highest ([ROOM-11b]), the doors of that wall
-// spread evenly in the order they stand along it ([ROOM-12]).
-export function doorsWithAdded(doors, shape, side, t) {
+// The doors with one more on `side` at `t`, numbered after the highest ([ROOM-11b]).
+export function doorsWithAdded(doors, side, t) {
   const number = Math.max(0, ...doors.map((door) => door.n)) + 1;
-  const wall = wallKey(shape, side);
-  const onWall = (door) => wallKey(shape, door.side) === wall;
-  const added = { side, t, n: number };
-  const along = [...doors.filter(onWall), added].sort((a, b) => a.t - b.t);
-  const spread = new Map(along.map((door, index) => [door.n, (index + 1) / (along.length + 1)]));
 
-  return [...doors, added].map((door) => (onWall(door) ? { ...door, t: spread.get(door.n) } : door));
+  return [...doors, { side, t, n: number }];
 }
 
-export function doorsWithMoved(doors, number, t) {
-  return doors.map((door) => (door.n === number ? { ...door, t } : door));
+export function doorsWithMoved(doors, number, side, t) {
+  return doors.map((door) => (door.n === number ? { ...door, side, t } : door));
 }

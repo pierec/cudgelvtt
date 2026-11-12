@@ -27,8 +27,11 @@ const CORRIDOR_COLOR = "#d9d2c3";
 // How close, in CSS pixels, a press must be to a corner to grab its resize handle.
 export const HANDLE_REACH = 8;
 
-// How close, in CSS pixels, a press must be to a wall or a door to address it with the door tool.
+// How close, in CSS pixels, a press must be to a door to address it with the door tool.
 export const DOOR_REACH = 8;
+
+// How close, in CSS pixels, a click must be to a wall to add a door to it.
+export const WALL_REACH = 16;
 const CLIP_MARK_SIZE = 6;
 
 export function noteMeasurer(context) {
@@ -291,7 +294,7 @@ export function createImageCache(directory, onLoad) {
   };
 }
 
-export function draw(context, pixelRatio, view, renderList, objects, selection, images) {
+export function draw(context, pixelRatio, view, renderList, objects, selection, ghost, images) {
   const canvas = context.canvas;
 
   context.setTransform(1, 0, 0, 1, 0, 0);
@@ -311,6 +314,10 @@ export function draw(context, pixelRatio, view, renderList, objects, selection, 
     drawDoors(context, entry, view.zoom);
   }
 
+  if (ghost) {
+    drawGhostDoor(context, ghost, view.zoom);
+  }
+
   for (const entry of renderList.filter((candidate) => selection.includes(candidate.id))) {
     drawSelectionMark(context, entry, view.zoom);
   }
@@ -321,6 +328,16 @@ export function draw(context, pixelRatio, view, renderList, objects, selection, 
   } else if (only?.kind === "corridor") {
     drawHandles(context, [only.points[0], only.points[only.points.length - 1]], view.zoom);
   }
+}
+
+function drawGhostDoor(context, ghost, zoom) {
+  context.save();
+  context.globalAlpha = 0.5;
+  context.fillStyle = DOOR_COLOR;
+  context.beginPath();
+  context.arc(ghost.x, ghost.y, DOOR_RADIUS / zoom, 0, 2 * Math.PI);
+  context.fill();
+  context.restore();
 }
 
 function drawDoors(context, entry, zoom) {
