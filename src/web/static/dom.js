@@ -206,3 +206,57 @@ export function createPopover(form, actions) {
 
   return { show };
 }
+
+const MAX_CHAMBER_NAME_LENGTH = 120;
+
+// The chamber name and grid period fields of the top bar. `commit(patch)` is told the `meta` patch of an edit that
+// changed one; an invalid or unchanged edit snaps back to the committed value. A field being typed in is left alone.
+export function createTopBar(nameField, gridField, commit) {
+  let current = { name: "", grid_period: 0 };
+
+  function show(meta) {
+    current = meta;
+
+    if (document.activeElement !== nameField) {
+      nameField.value = String(meta.name);
+    }
+
+    if (document.activeElement !== gridField) {
+      gridField.value = String(meta.grid_period);
+    }
+  }
+
+  function commitName() {
+    const name = nameField.value.trim();
+
+    if (name === "" || [...name].length > MAX_CHAMBER_NAME_LENGTH || name === current.name) {
+      nameField.value = current.name;
+    } else {
+      commit({ name });
+    }
+  }
+
+  function commitGrid() {
+    const period = Number(gridField.value.trim() === "" ? Number.NaN : gridField.value);
+
+    if (!Number.isFinite(period) || period <= 0 || period === current.grid_period) {
+      gridField.value = String(current.grid_period);
+    } else {
+      commit({ grid_period: period });
+    }
+  }
+
+  for (const [field, commitField] of [[nameField, commitName], [gridField, commitGrid]]) {
+    field.addEventListener("change", commitField);
+    field.addEventListener("blur", () => show(current));
+  }
+
+  return { show };
+}
+
+// The share panel: the chamber URL, never the obol.
+export function createSharePanel(panel, button, url) {
+  panel.querySelector("input").value = url;
+  button.addEventListener("click", () => (panel.open ? panel.close() : panel.show()));
+  panel.querySelector('[data-part="close"]').addEventListener("click", () => panel.close());
+}

@@ -1,4 +1,4 @@
-import { createNoteEditor, createPopover, showRoster } from "./dom.js";
+import { createNoteEditor, createPopover, createSharePanel, createTopBar, showRoster } from "./dom.js";
 import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, doorsWithAdded, doorsWithMoved, doorPoint, dropPatch, endpointAt, gesturePatch, gridPoint, gridResizePatch, hasArea, isResizable, newBox, newCorridor, newImage, newNote, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, sameCorridorPoint, wallAt, wallParameter, worldAnchor } from "./model.js";
 import { DOOR_REACH, HANDLE_REACH, doorAt, buildRenderList, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, readEventStream } from "./sync.js";
@@ -16,6 +16,10 @@ const snapBox = document.getElementById("snap");
 const toolButtons = [...document.querySelectorAll("button[data-tool]")];
 const rosterList = document.getElementById("roster");
 const rosterCount = document.getElementById("roster-count");
+
+const topBar = createTopBar(document.getElementById("chamber-name"), document.getElementById("grid-period"), (patch) => ops.submit({ type: "meta", patch }));
+
+createSharePanel(document.getElementById("share-panel"), document.getElementById("share"), `${location.origin}${CHAMBER_PATH}`);
 
 const measureNote = noteMeasurer(context);
 const model = createModel();
@@ -62,6 +66,7 @@ function scheduleDraw() {
 }
 
 function showBoard() {
+  topBar.show(model.meta);
   local.shown = previewedObjects(model.objects, local.previews);
   local.renderList = buildRenderList(local.shown, measureNote);
   local.selection = local.selection.filter((id) => local.shown.has(id));

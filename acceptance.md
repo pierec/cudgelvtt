@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 195/221. Scenarios passing: 275/315.
+IDs green: 197/221. Scenarios passing: 279/315.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -219,8 +219,8 @@ IDs green: 195/221. Scenarios passing: 275/315.
 | UI-7b | GREEN | 2 | ui |
 | UI-8 | GREEN | 2 | ui |
 | UI-8b | GREEN | 9 | ui |
-| UI-9 | RED | 2 | ui |
-| UI-10 | RED | 2 | ui |
+| UI-9 | GREEN | 2 | ui |
+| UI-10 | GREEN | 2 | ui |
 | UI-10b | GREEN | 1 | ui |
 | UI-11 | RED | 4 | ui |
 | UI-12 | GREEN | 2 | http, ui |
@@ -504,10 +504,10 @@ IDs green: 195/221. Scenarios passing: 275/315.
 | ui.feature | A corridor endpoint snaps to the grid | PASS |
 | ui.feature | A dropped image snaps to the grid | PASS |
 | ui.feature | Snapping off keeps exact positions | PASS |
-| ui.feature | Renaming in the top bar reaches other members | FAIL |
-| ui.feature | Changing the grid in the top bar reaches other members | FAIL |
-| ui.feature | The share panel shows the link | FAIL |
-| ui.feature | The share panel withholds the obol | FAIL |
+| ui.feature | Renaming in the top bar reaches other members | PASS |
+| ui.feature | Changing the grid in the top bar reaches other members | PASS |
+| ui.feature | The share panel shows the link | PASS |
+| ui.feature | The share panel withholds the obol | PASS |
 | ui.feature | The obol is displayed once after creation | PASS |
 | ui.feature | A failed join shows a message | PASS |
 | ui.feature | A lost connection shows the banner | FAIL |
