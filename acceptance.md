@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 215/236. Scenarios passing: 322/355.
+IDs green: 216/236. Scenarios passing: 325/355.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -239,7 +239,7 @@ IDs green: 215/236. Scenarios passing: 322/355.
 | UI-14c | GREEN | 1 | ui |
 | UI-15 | GREEN | 4 | ui |
 | UI-15b | GREEN | 2 | ui |
-| UI-15c | RED | 3 | ui |
+| UI-15c | GREEN | 3 | ui |
 
 ## Scenarios
 
@@ -567,9 +567,9 @@ IDs green: 215/236. Scenarios passing: 322/355.
 | ui.feature | A changed shape is redrawn | PASS |
 | ui.feature | A room shows its label | PASS |
 | ui.feature | A relabelled room shows its new label | PASS |
-| ui.feature | A dropped image is drawn | FAIL |
-| ui.feature | Another member sees a dropped image | FAIL |
-| ui.feature | A stretched image fills its box | FAIL |
+| ui.feature | A dropped image is drawn | PASS |
+| ui.feature | Another member sees a dropped image | PASS |
+| ui.feature | A stretched image fills its box | PASS |
 | undo.feature | A reload empties the history | NOT RUN |
 | undo.feature | A second tab has its own history | NOT RUN |
 | undo.feature | An echoed op enters the history | NOT RUN |

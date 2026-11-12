@@ -270,7 +270,28 @@ function rotatedAround(center, point, degrees) {
   return { x: center.x + dx * cos - dy * sin, y: center.y + dx * sin + dy * cos };
 }
 
-export function draw(context, pixelRatio, view, renderList, objects, selection) {
+// Image files loaded once each, by `file`; `get` is undefined until a file has loaded, and for good if it fails.
+export function createImageCache(directory, onLoad) {
+  const loaded = new Map();
+
+  return {
+    get(file) {
+      if (!loaded.has(file)) {
+        const image = new Image();
+        loaded.set(file, undefined);
+        image.onload = () => {
+          loaded.set(file, image);
+          onLoad();
+        };
+        image.src = `${directory}/${file}`;
+      }
+
+      return loaded.get(file);
+    },
+  };
+}
+
+export function draw(context, pixelRatio, view, renderList, objects, selection, images) {
   const canvas = context.canvas;
 
   context.setTransform(1, 0, 0, 1, 0, 0);
@@ -283,7 +304,7 @@ export function draw(context, pixelRatio, view, renderList, objects, selection) 
   context.strokeStyle = OUTLINE_COLOR;
 
   for (const entry of renderList) {
-    drawOutline(context, entry, objects.get(entry.id));
+    drawOutline(context, entry, objects.get(entry.id), images);
   }
 
   for (const entry of renderList) {
@@ -345,7 +366,7 @@ function drawSelectionMark(context, entry, zoom) {
   context.stroke();
 }
 
-function drawOutline(context, entry, object) {
+function drawOutline(context, entry, object, images) {
   if (entry.kind === "corridor") {
     drawCorridor(context, entry);
     return;
@@ -362,6 +383,10 @@ function drawOutline(context, entry, object) {
   context.fill();
   context.stroke();
 
+  if (entry.kind === "image") {
+    drawImage(context, entry, object, images.get(object.props?.file));
+  }
+
   if (entry.kind === "note") {
     drawNoteText(context, entry, object);
   }
@@ -369,6 +394,18 @@ function drawOutline(context, entry, object) {
   if (entry.label) {
     drawRoomLabel(context, entry);
   }
+}
+
+function drawImage(context, entry, object, image) {
+  if (!image) {
+    return;
+  }
+
+  context.save();
+  context.translate(entry.center.x, entry.center.y);
+  context.rotate(((object.rot || 0) * Math.PI) / 180);
+  context.drawImage(image, -object.w / 2, -object.h / 2, object.w, object.h);
+  context.restore();
 }
 
 function tracePolygon(context, vertices) {

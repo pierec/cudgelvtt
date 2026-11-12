@@ -1,6 +1,6 @@
 import { createClearConfirmation, createNamePrompt, createNoteEditor, createPopover, createRejoinOverlay, createSharePanel, createTopBar, showConnection, showNotices, showRoster } from "./dom.js";
 import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, doorsWithAdded, doorsWithMoved, doorPoint, dropPatch, endpointAt, gesturePatch, gridPoint, gridResizePatch, hasArea, isResizable, newBox, newCorridor, newImage, newNote, ownName, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, sameCorridorPoint, wallAt, wallParameter, worldAnchor } from "./model.js";
-import { DOOR_REACH, HANDLE_REACH, doorAt, buildRenderList, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
+import { DOOR_REACH, HANDLE_REACH, doorAt, buildRenderList, createImageCache, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, postName, readEventStream } from "./sync.js";
 
 const TOOLS = ["select", "pan", "room", "shape", "corridor", "note", "door", "image"];
@@ -82,6 +82,8 @@ const local = {
   naming: false,
 };
 
+const images = createImageCache(`${CHAMBER_PATH}/img`, () => scheduleDraw());
+
 let drawScheduled = false;
 
 function scheduleDraw() {
@@ -92,7 +94,7 @@ function scheduleDraw() {
   drawScheduled = true;
   requestAnimationFrame(() => {
     drawScheduled = false;
-    draw(context, devicePixelRatio, view, local.renderList, local.shown, local.selection);
+    draw(context, devicePixelRatio, view, local.renderList, local.shown, local.selection, images);
     editor.follow();
     popover.show(selectedObjects());
   });
