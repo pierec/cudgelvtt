@@ -1,6 +1,6 @@
 // The view, the render list derived from the objects to show, and drawing.
 
-import { drawOrder, isResizable, linePath, lineEnds, pathLength, pointAlong, rotatedAround, worldAnchor, worldOutline } from "./model.js";
+import { drawOrder, isResizable, linePath, lineEnds, outlineContains, pathLength, pointAlong, rotatedAround, worldAnchor, worldOutline } from "./model.js";
 
 const FULL_ZOOM = 1;
 const MIN_ZOOM = 0.1;
@@ -75,14 +75,22 @@ export function panBy(view, dx, dy) {
 export function entryAt(renderList, point, lineReach = 0) {
   for (let index = renderList.length - 1; index >= 0; index -= 1) {
     const entry = renderList[index];
-    const hit = entry.kind === "line" ? pathDistance(entry.path, point) <= entry.width / 2 + lineReach : insidePolygon(point, entry.corners);
-
-    if (hit) {
+    if (entryHit(entry, point, lineReach)) {
       return entry;
     }
   }
 
   return undefined;
+}
+
+function entryHit(entry, point, lineReach) {
+  if (entry.kind === "line") {
+    return pathDistance(entry.path, point) <= entry.width / 2 + lineReach;
+  }
+
+  const outline = entry.radii ? { center: entry.center, rot: entry.rot, radii: entry.radii } : { polygon: entry.outline ?? entry.corners };
+
+  return outlineContains(outline, point);
 }
 
 function pathDistance(path, point) {
@@ -118,21 +126,6 @@ export function handleAt(entry, point, reach) {
   });
 
   return best;
-}
-
-function insidePolygon(point, polygon) {
-  let inside = false;
-
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
-    const a = polygon[i];
-    const b = polygon[j];
-
-    if (a.y > point.y !== b.y > point.y && point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x) {
-      inside = !inside;
-    }
-  }
-
-  return inside;
 }
 
 export function buildRenderList(objects, measure) {

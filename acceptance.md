@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 206/263. Scenarios passing: 369/461.
+IDs green: 207/263. Scenarios passing: 372/461.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -210,7 +210,7 @@ IDs green: 206/263. Scenarios passing: 369/461.
 | UI-4c | GREEN | 1 | ui |
 | UI-5 | GREEN | 1 | ui |
 | UI-7 | GREEN | 2 | ui |
-| UI-7c | RED | 4 | ui |
+| UI-7c | GREEN | 4 | ui |
 | UI-7b | GREEN | 2 | ui |
 | UI-8 | GREEN | 2 | ui |
 | UI-8b | RED | 14 | ui |
@@ -571,10 +571,10 @@ IDs green: 206/263. Scenarios passing: 369/461.
 | ui.feature | Dropping an image uploads it then adds it | PASS |
 | ui.feature | A click selects an object | PASS |
 | ui.feature | Shift-click extends the selection | PASS |
-| ui.feature | A click in an ellipse's box corner selects nothing | FAIL |
-| ui.feature | A click outside a shape's outline hits the object below | FAIL |
+| ui.feature | A click in an ellipse's box corner selects nothing | PASS |
+| ui.feature | A click outside a shape's outline hits the object below | PASS |
 | ui.feature | A click inside a polygon's outline selects it | PASS |
-| ui.feature | A click inside a polygon's box but outside its outline selects nothing | FAIL |
+| ui.feature | A click inside a polygon's box but outside its outline selects nothing | PASS |
 | ui.feature | The Del key deletes with one op per object | PASS |
 | ui.feature | The popover deletes the selection | PASS |
 | ui.feature | Snapping starts on | PASS |
