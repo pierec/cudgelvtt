@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 201/221. Scenarios passing: 285/315.
+IDs green: 206/232. Scenarios passing: 303/342.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -9,17 +9,21 @@ IDs green: 201/221. Scenarios passing: 285/315.
 | CHAM-1c | GREEN | 2 | http |
 | CHAM-2 | GREEN | 2 | http |
 | CHAM-2b | GREEN | 1 | http |
-| CHAM-2c | GREEN | 1 | http |
-| CHAM-3 | GREEN | 2 | http |
+| CHAM-3 | GREEN | 3 | http |
 | CHAM-3b | GREEN | 1 | http |
 | CHAM-3c | GREEN | 1 | http |
-| CHAM-3e | GREEN | 1 | http |
-| CHAM-4 | GREEN | 2 | http |
-| CHAM-4b | GREEN | 4 | http |
+| CHAM-3e | GREEN | 2 | http |
+| CHAM-3f | GREEN | 1 | http |
+| CHAM-4 | RED | 5 | http, ui |
+| CHAM-4b | GREEN | 6 | http |
 | CHAM-4c | GREEN | 2 | http |
 | CHAM-4d | GREEN | 1 | http |
-| CHAM-4e | GREEN | 1 | http |
-| CHAM-5 | GREEN | 1 | http |
+| CHAM-4e | GREEN | 2 | http |
+| CHAM-4f | GREEN | 1 | http |
+| CHAM-4g | GREEN | 4 | http |
+| CHAM-5b | GREEN | 2 | http |
+| CHAM-5c | GREEN | 3 | http |
+| CHAM-5d | GREEN | 2 | http |
 | CHAM-6 | GREEN | 2 | http |
 | CHAM-6b | GREEN | 1 | ui |
 | CHAM-6c | GREEN | 1 | http |
@@ -29,6 +33,8 @@ IDs green: 201/221. Scenarios passing: 285/315.
 | PRES-3 | GREEN | 3 | http |
 | PRES-5 | GREEN | 3 | http |
 | PRES-6 | GREEN | 1 | http |
+| PRES-7 | GREEN | 2 | http |
+| PRES-7b | GREEN | 1 | http |
 | OBJ-1 | GREEN | 1 | http |
 | OBJ-1c | GREEN | 1 | http |
 | OBJ-1b | GREEN | 1 | ui |
@@ -131,7 +137,7 @@ IDs green: 201/221. Scenarios passing: 285/315.
 | SYNC-2b | GREEN | 1 | http |
 | SYNC-3b | GREEN | 1 | http |
 | SYNC-3 | GREEN | 3 | http |
-| SYNC-4 | GREEN | 2 | http |
+| SYNC-4 | GREEN | 3 | http |
 | SYNC-5 | GREEN | 1 | http |
 | SYNC-6 | GREEN | 2 | http |
 | SYNC-6b | GREEN | 1 | http |
@@ -199,7 +205,7 @@ IDs green: 201/221. Scenarios passing: 285/315.
 | API-4 | GREEN | 1 | http |
 | API-5 | GREEN | 3 | http |
 | API-6 | GREEN | 2 | http |
-| API-8 | GREEN | 2 | http |
+| API-8 | GREEN | 3 | http |
 | API-7 | GREEN | 2 | http |
 | UI-1 | GREEN | 1 | ui |
 | UI-1b | GREEN | 2 | ui |
@@ -222,9 +228,14 @@ IDs green: 201/221. Scenarios passing: 285/315.
 | UI-9 | GREEN | 2 | ui |
 | UI-10 | GREEN | 2 | ui |
 | UI-10b | GREEN | 1 | ui |
+| UI-10c | RED | 1 | ui |
 | UI-11 | GREEN | 4 | ui |
 | UI-12 | GREEN | 2 | http, ui |
 | UI-13 | GREEN | 1 | ui |
+| UI-14 | RED | 3 | ui |
+| UI-14b | RED | 2 | ui |
+| UI-14d | RED | 1 | ui |
+| UI-14c | RED | 1 | ui |
 
 ## Scenarios
 
@@ -247,14 +258,18 @@ IDs green: 201/221. Scenarios passing: 285/315.
 | cham.feature | Chamber ids use the unambiguous alphabet | PASS |
 | cham.feature | The share URL contains the chamber id | PASS |
 | cham.feature | A lowercase chamber link redirects to the canonical id | PASS |
-| cham.feature | Joining through a lowercase id scopes the cookie to the canonical path | PASS |
-| cham.feature | Obols use the unambiguous alphabet | PASS |
+| cham.feature | Joining with a lowercase obol scopes the cookie to the canonical path | PASS |
+| cham.feature | An obol begins with its chamber id | PASS |
+| cham.feature | Obol secrets use the unambiguous alphabet | PASS |
 | cham.feature | Obols differ between chambers | PASS |
 | cham.feature | The readable obol never reaches disk | PASS |
 | cham.feature | The obol appears only in the creation response | PASS |
 | cham.feature | The obol matches regardless of case | PASS |
+| cham.feature | Separators in the obol are ignored | PASS |
 | cham.feature | Joining with the correct obol succeeds | PASS |
-| cham.feature | Joining with a wrong obol is refused | PASS |
+| cham.feature | Joining with a wrong secret is refused | PASS |
+| cham.feature | Joining with an obol of no chamber is refused | PASS |
+| cham.feature | Joining with a malformed obol is refused | PASS |
 | cham.feature | The session cookie carries its protective attributes | PASS |
 | cham.feature | The session cookie is scoped to its chamber | PASS |
 | cham.feature | An HTTPS deployment marks the cookie Secure | PASS |
@@ -263,7 +278,18 @@ IDs green: 201/221. Scenarios passing: 285/315.
 | cham.feature | The session identifies its display name | PASS |
 | cham.feature | Visiting the chamber renews the session | PASS |
 | cham.feature | An out-of-range display name is refused | PASS |
-| cham.feature | Two members may share a display name | PASS |
+| cham.feature | A 40-character display name is accepted | PASS |
+| cham.feature | A newcomer is named a lost soul | PASS |
+| cham.feature | A rename answers with the new name | PASS |
+| cham.feature | A rename keeps the client id | PASS |
+| cham.feature | A rename re-issues the session cookie with the new name | PASS |
+| cham.feature | A rename re-issues a cookie with its protective attributes | PASS |
+| cham.feature | A rename to a connected member's name is refused | PASS |
+| cham.feature | Taken names compare ignoring case | PASS |
+| cham.feature | A member may recase their own name | PASS |
+| cham.feature | An absent member's name is free | PASS |
+| cham.feature | A returning member whose name was taken becomes a lost soul | PASS |
+| cham.feature | A returning member's lost-soul name is kept in the session | PASS |
 | cham.feature | A session-only route refuses a bad cookie | PASS |
 | cham.feature | An expired session is refused | PASS |
 | cham.feature | An unauthenticated visitor gets the join form | PASS |
@@ -412,6 +438,9 @@ IDs green: 201/221. Scenarios passing: 285/315.
 | pres.feature | A member with two tabs counts once | PASS |
 | pres.feature | Closing one of two tabs announces nothing | PASS |
 | pres.feature | A vanished connection produces a leave within two keepalives | PASS |
+| pres.feature | A rename is announced to the chamber | PASS |
+| pres.feature | A rename is announced to the renaming member | PASS |
+| pres.feature | A later snapshot carries the new name | PASS |
 | room.feature | A note dropped in a room becomes its child | PASS |
 | room.feature | A drop into a room keeps the object where it was dropped | PASS |
 | room.feature | A drop out of a room keeps the object where it was dropped | PASS |
@@ -509,12 +538,21 @@ IDs green: 201/221. Scenarios passing: 285/315.
 | ui.feature | The share panel shows the link | PASS |
 | ui.feature | The share panel withholds the obol | PASS |
 | ui.feature | The obol is displayed once after creation | PASS |
+| ui.feature | The shown obol can be copied | FAIL |
+| ui.feature | The landing page admits a visitor with the obol alone | FAIL |
 | ui.feature | A failed join shows a message | PASS |
 | ui.feature | A lost connection shows the banner | PASS |
 | ui.feature | A restored connection shows the resync indicator | PASS |
 | ui.feature | A rejected op shows a transient notice | PASS |
 | ui.feature | The client renders user text literally | PASS |
 | ui.feature | The test seam is available | PASS |
+| ui.feature | A lost soul is asked for a name | FAIL |
+| ui.feature | A name given in the prompt reaches the roster | FAIL |
+| ui.feature | A dismissed prompt keeps the lost-soul name | FAIL |
+| ui.feature | A remembered name is applied without a prompt | FAIL |
+| ui.feature | A taken remembered name falls back to the prompt | FAIL |
+| ui.feature | The name prompt refuses a taken name | FAIL |
+| ui.feature | A member renames from the board | FAIL |
 | undo.feature | A reload empties the history | NOT RUN |
 | undo.feature | A second tab has its own history | NOT RUN |
 | undo.feature | An echoed op enters the history | NOT RUN |

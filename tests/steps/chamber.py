@@ -217,14 +217,15 @@ class Chamber:
 
     @classmethod
     def open(cls, vtt: Any, who: str, display_name: str | None = None) -> "Chamber":
-        """Join and take a name over the context's own request API, so the real cookie lands in the context, then load the page."""
+        """Load the page as `who`: the member `who` already joined here if any, else a fresh join with its name taken."""
         access = vtt.current_chamber
         context = host.new_context()
         try:
-            joined = context.request.post(f"{vtt.server.base}/join", data={"obol": access.obol})
-            assert joined.status == 200, f"{who} could not join: {joined.status} {joined.text()}"
-            renamed = context.request.post(f"{vtt.server.base}{access.path}/name", data={"name": display_name or who})
-            assert renamed.status == 200, f"{who} could not take a name: {renamed.status} {renamed.text()}"
+            member = vtt.members.get(who)
+            if display_name is None and member is not None and member.chamber == access:
+                cls._share_session(context, vtt.server.base, member, access)
+            else:
+                cls._join(context, vtt.server.base, who, display_name or who, access)
             tab = cls(vtt, who, context, context.new_page())
             tab.joined = True
             tab.load_chamber_page()
@@ -232,6 +233,35 @@ class Chamber:
         except BaseException:
             context.close()
             raise
+
+    @staticmethod
+    def _join(context: BrowserContext, base: str, who: str, name: str, access: Any) -> None:
+        """Join and take a name over the context's own request API, so the real cookie lands in the context."""
+        joined = context.request.post(f"{base}/join", data={"obol": access.obol})
+        assert joined.status == 200, f"{who} could not join: {joined.status} {joined.text()}"
+        renamed = context.request.post(f"{base}{access.path}/name", data={"name": name})
+        assert renamed.status == 200, f"{who} could not take a name: {renamed.status} {renamed.text()}"
+
+    @staticmethod
+    def _share_session(context: BrowserContext, base: str, member: Any, access: Any) -> None:
+        """One person is one member: the browser carries the session cookie `member` already holds."""
+        cookies = member.cookies.for_path(access.path)
+        assert cookies, f"{member.name} holds no session cookie for {access.path}"
+        domain = urlsplit(base).hostname
+        context.add_cookies(
+            [
+                {
+                    "name": c.name,
+                    "value": c.value,
+                    "domain": domain,
+                    "path": c.path,
+                    "httpOnly": "httponly" in c.attributes,
+                    "secure": "secure" in c.attributes,
+                    "sameSite": c.attributes.get("samesite", "Lax").capitalize(),
+                }
+                for c in cookies
+            ]
+        )
 
     @classmethod
     def open_join_form(cls, vtt: Any, who: str, path: str | None = None) -> "Chamber":
