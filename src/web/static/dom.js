@@ -290,6 +290,40 @@ export function createClearConfirmation(dialog, button, confirmed) {
   });
 }
 
+// The name prompt: Enter tells `take(name)` the name typed, which is trimmed and may be empty; Esc dismisses it.
+// It stays open until `close()`, so a refusal passed to `refuse(message)` is shown in it.
+export function createNamePrompt(dialog, take) {
+  const form = dialog.querySelector("form");
+  const field = form.querySelector("input");
+  const refusal = form.querySelector('[role="alert"]');
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    take(field.value.trim());
+  });
+
+  return {
+    open(name = "") {
+      refusal.hidden = true;
+      refusal.textContent = "";
+
+      if (!dialog.open) {
+        field.value = name;
+        dialog.showModal();
+      }
+
+      field.focus();
+    },
+    refuse(message) {
+      refusal.textContent = message;
+      refusal.hidden = false;
+    },
+    close() {
+      dialog.close();
+    },
+  };
+}
+
 // The rejoin overlay, laid over the board when the session is no longer accepted; `rejoin()` is told when the
 // member chooses to rejoin.
 export function createRejoinOverlay(dialog, rejoin) {

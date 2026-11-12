@@ -1,7 +1,7 @@
-import { createClearConfirmation, createNoteEditor, createPopover, createRejoinOverlay, createSharePanel, createTopBar, showConnection, showNotices, showRoster } from "./dom.js";
-import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, doorsWithAdded, doorsWithMoved, doorPoint, dropPatch, endpointAt, gesturePatch, gridPoint, gridResizePatch, hasArea, isResizable, newBox, newCorridor, newImage, newNote, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, sameCorridorPoint, wallAt, wallParameter, worldAnchor } from "./model.js";
+import { createClearConfirmation, createNamePrompt, createNoteEditor, createPopover, createRejoinOverlay, createSharePanel, createTopBar, showConnection, showNotices, showRoster } from "./dom.js";
+import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, doorsWithAdded, doorsWithMoved, doorPoint, dropPatch, endpointAt, gesturePatch, gridPoint, gridResizePatch, hasArea, isResizable, newBox, newCorridor, newImage, newNote, ownName, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, sameCorridorPoint, wallAt, wallParameter, worldAnchor } from "./model.js";
 import { DOOR_REACH, HANDLE_REACH, doorAt, buildRenderList, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
-import { createOpQueue, newId, readEventStream } from "./sync.js";
+import { createOpQueue, newId, postName, readEventStream } from "./sync.js";
 
 const TOOLS = ["select", "pan", "room", "shape", "corridor", "note", "door", "image"];
 const WHEEL_LINE_PIXELS = 40;
@@ -12,6 +12,9 @@ const NOTICE_MS = 6000;
 const RECONNECT_DELAYS_MS = [250, 500, 1000, 2000, 4000];
 const SESSION_REFUSAL = "invalid_session";
 const UNAUTHORIZED = 401;
+const LOST_SOUL = /^Lost soul #[0-9A-Z]{4}$/;
+const REMEMBERED_NAME_KEY = "cudgelvtt.name";
+const MAX_DISPLAY_NAME_LENGTH = 40;
 
 const REFUSAL_MESSAGES = {
   invalid_session: "Your session has ended; rejoin to keep editing.",
@@ -20,6 +23,12 @@ const REFUSAL_MESSAGES = {
   image_too_large: "That image is too large.",
   payload_too_large: "That change is too large.",
 };
+
+const NAME_REFUSAL_MESSAGES = {
+  name_taken: "Someone here already goes by that name.",
+  invalid_display_name: "Enter a name of 1 to 40 characters.",
+};
+const GENERIC_NAME_REFUSAL = "Could not take that name. Try again.";
 
 const canvas = document.querySelector("canvas");
 const context = canvas.getContext("2d");
@@ -38,6 +47,9 @@ createSharePanel(document.getElementById("share-panel"), document.getElementById
 createClearConfirmation(document.getElementById("clear-confirmation"), document.getElementById("clear"), () => ops.submit({ type: "clear" }));
 
 const rejoinOverlay = createRejoinOverlay(document.getElementById("rejoin"), rejoin);
+const namePrompt = createNamePrompt(document.getElementById("name-prompt"), (name) => takeName(name, { prompted: true }));
+
+document.getElementById("rename").addEventListener("click", () => namePrompt.open(ownName(model)));
 
 const measureNote = noteMeasurer(context);
 const model = createModel();
@@ -66,6 +78,8 @@ const local = {
   shown: model.objects,
   renderList: [],
   connection: "connecting",
+  handledLostSoul: "",
+  naming: false,
 };
 
 let drawScheduled = false;
@@ -593,6 +607,70 @@ function refused(code) {
   }
 }
 
+// The display name last taken in this browser, in any chamber ([UI-14b]).
+function rememberedName() {
+  try {
+    return localStorage.getItem(REMEMBERED_NAME_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function rememberName(name) {
+  try {
+    localStorage.setItem(REMEMBERED_NAME_KEY, name);
+  } catch {}
+}
+
+// A member entering under a lost-soul name takes the remembered name, or is asked for one ([UI-14]); each
+// lost-soul name is handled once, so a dismissed prompt does not come back when the stream reconnects.
+function nameOnEntry() {
+  const name = ownName(model);
+  if (!LOST_SOUL.test(name) || name === local.handledLostSoul) {
+    return;
+  }
+
+  local.handledLostSoul = name;
+
+  const remembered = rememberedName();
+  if (remembered === "") {
+    namePrompt.open();
+  } else {
+    takeName(remembered, { prompted: false });
+  }
+}
+
+// A name answered in the prompt is refused inside it ([UI-14d]); a refused remembered name opens the prompt.
+async function takeName(name, { prompted }) {
+  if (local.naming) {
+    return;
+  }
+
+  const refusal = name === "" || [...name].length > MAX_DISPLAY_NAME_LENGTH ? "invalid_display_name" : await requestName(name);
+
+  if (refusal === null) {
+    rememberName(name);
+    namePrompt.close();
+  } else if (refusal === SESSION_REFUSAL) {
+    namePrompt.close();
+    refused(refusal);
+  } else {
+    if (!prompted) {
+      namePrompt.open();
+    }
+    namePrompt.refuse(NAME_REFUSAL_MESSAGES[refusal] ?? GENERIC_NAME_REFUSAL);
+  }
+}
+
+async function requestName(name) {
+  local.naming = true;
+  try {
+    return await postName(`${CHAMBER_PATH}/name`, name);
+  } finally {
+    local.naming = false;
+  }
+}
+
 // Without a valid session the chamber page is the join form, which leads back to the board once joined.
 function rejoin() {
   location.assign(CHAMBER_PATH);
@@ -906,6 +984,7 @@ const streamHandlers = {
     showRoster(rosterList, rosterCount, model.peers);
     showConnectionState("connected");
     boardChanged();
+    nameOnEntry();
   },
 
   presence(presence) {

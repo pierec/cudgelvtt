@@ -21,6 +21,7 @@
   <input id="chamber-name" type="text" aria-label="chamber name" size="20">
   <input id="grid-period" type="text" inputmode="decimal" aria-label="grid" size="4">
   <button type="button" id="share">share</button>
+  <button type="button" id="rename">rename</button>
   <button type="button" id="reset-zoom">reset zoom</button>
   <button type="button" id="clear">clear</button>
   <label><input type="checkbox" id="snap" checked> snap</label>
@@ -60,6 +61,12 @@
   <p>Remove every object from the board for everyone?</p>
   <button type="button" data-part="cancel">cancel</button>
   <button type="button" data-part="confirm">confirm</button>
+</dialog>
+<dialog id="name-prompt" aria-label="name">
+  <form>
+    <label>Thy name <input type="text" aria-label="name" autocomplete="off" size="20"></label>
+    <p role="alert" hidden></p>
+  </form>
 </dialog>
 <dialog id="rejoin" aria-label="rejoin">
   <p>Your session has ended. Rejoin with the obol to keep editing.</p>

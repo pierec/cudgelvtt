@@ -22,9 +22,24 @@ export function applySnapshot(model, snapshot) {
 }
 
 export function applyPresence(model, presence) {
-  const others = model.peers.filter((peer) => peer.client_id !== presence.client_id);
+  const peer = { client_id: presence.client_id, name: presence.name };
+  const others = model.peers.filter((known) => known.client_id !== presence.client_id);
 
-  model.peers = presence.status === "join" ? [...others, { client_id: presence.client_id, name: presence.name }] : others;
+  switch (presence.status) {
+    case "join":
+      model.peers = [...others, peer];
+      break;
+    case "rename":
+      model.peers = model.peers.map((known) => (known.client_id === presence.client_id ? peer : known));
+      break;
+    case "leave":
+      model.peers = others;
+      break;
+  }
+}
+
+export function ownName(model) {
+  return model.peers.find((peer) => peer.client_id === model.clientId)?.name ?? "";
 }
 
 export function applyOpEvent(model, event) {

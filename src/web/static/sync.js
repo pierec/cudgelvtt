@@ -145,3 +145,24 @@ async function post(opsUrl, op) {
     return { seq: null, refusal: null, unsent: true };
   }
 }
+
+// Asks the server for a new display name ([CHAM-4g]). Resolves to null once taken, or to the refusal's error code,
+// `unreachable` when the server never answered.
+export async function postName(url, name) {
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+
+    if (response.ok) {
+      return null;
+    }
+
+    const reply = await response.json().catch(() => ({}));
+    return String(reply.error ?? response.status);
+  } catch {
+    return "unreachable";
+  }
+}
