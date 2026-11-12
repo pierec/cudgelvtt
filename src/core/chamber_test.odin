@@ -326,7 +326,7 @@ a_join_mints_a_lost_soul_of_the_obols_chamber :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	created, _ := created_chamber(t, &double, &chambers)
 
-	client, rejection := join_chamber(&chambers, strings.to_lower(created.obol, context.temp_allocator), context.temp_allocator)
+	client, rejection := join_chamber(&chambers, strings.to_lower(created.obol, context.temp_allocator), allocator = context.temp_allocator)
 
 	testing.expect_value(t, rejection, Join_Rejection.none)
 	testing.expect_value(t, client.chamber_id, created.id)
@@ -343,9 +343,54 @@ a_join_with_a_bad_obol_is_refused :: proc(t: ^testing.T) {
 	written := []string{"WRONGWRNG", "22222222-WRONGWRNG", strings.concatenate({created.id, "-WRONGWRNG"}, context.temp_allocator)}
 
 	for obol in written {
-		_, rejection := join_chamber(&chambers, obol, context.temp_allocator)
+		_, rejection := join_chamber(&chambers, obol, allocator = context.temp_allocator)
 
 		testing.expect_value(t, rejection, Join_Rejection.invalid_obol)
+	}
+}
+
+@(test)
+a_scoped_join_admits_its_own_chamber :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	created, _ := created_chamber(t, &double, &chambers)
+
+	client, rejection := join_chamber(&chambers, created.obol, strings.to_lower(created.id, context.temp_allocator), context.temp_allocator)
+
+	testing.expect_value(t, rejection, Join_Rejection.none)
+	testing.expect_value(t, client.chamber_id, created.id)
+}
+
+@(test)
+a_scoped_join_refuses_an_obol_that_does_not_open_its_chamber :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	keep, _ := created_chamber(t, &double, &chambers)
+
+	secret := keep.obol[len(keep.obol) - OBOL_SECRET_LENGTH:]
+	written := []string{strings.concatenate({"22222222-", secret}, context.temp_allocator), "WRONGWRNG", strings.concatenate({keep.id, "-WRONGWRNG"}, context.temp_allocator)}
+
+	for obol in written {
+		_, rejection := join_chamber(&chambers, obol, keep.id, context.temp_allocator)
+
+		testing.expect_value(t, rejection, Join_Rejection.invalid_obol)
+	}
+}
+
+@(test)
+a_scoped_join_into_an_unknown_chamber_is_told_so :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	keep, _ := created_chamber(t, &double, &chambers)
+
+	expected_ids := []string{"22222222", "not-an-id", ""}
+
+	for expected in expected_ids {
+		testing.expect(t, expected != keep.id)
+
+		_, rejection := join_chamber(&chambers, keep.obol, expected, context.temp_allocator)
+
+		testing.expect_value(t, rejection, Join_Rejection.unknown_chamber)
 	}
 }
 

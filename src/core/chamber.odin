@@ -114,6 +114,7 @@ Rejection :: enum {
 Join_Rejection :: enum {
 	none,
 	invalid_obol,
+	unknown_chamber,
 	storage_failed,
 }
 
@@ -254,23 +255,29 @@ authenticate :: proc(chamber: Stored_Chamber, secret: string) -> (ok: bool) {
 	return crypto.compare_constant_time(presented[:], stored[:]) == 1
 }
 
-// A malformed obol, one naming no chamber, and one with a wrong secret are refused alike.
-join_chamber :: proc(chambers: ^Chambers, written_obol: string, allocator := context.allocator) -> (client: Client, rejection: Join_Rejection) {
+// A malformed obol, one naming no chamber, one with a wrong secret, and one for a chamber
+// other than the expected one are refused alike. Only an expected chamber that does not
+// exist is told apart, since it names a chamber of its own rather than the obol's.
+join_chamber :: proc(chambers: ^Chambers, written_obol: string, expected_chamber_id: Maybe(string) = nil, allocator := context.allocator) -> (client: Client, rejection: Join_Rejection) {
+	expected: Maybe(Stored_Chamber)
+	if id, scoped := expected_chamber_id.?; scoped {
+		expected = find_join_chamber(chambers, id, .unknown_chamber) or_return
+	}
+
 	obol, parsed := parse_obol(written_obol, context.temp_allocator)
 	if !parsed {
 		return {}, .invalid_obol
 	}
 
-	chamber, outcome := find_chamber(chambers, obol.chamber_id, context.temp_allocator)
+	chamber: Stored_Chamber
+	if scoped_chamber, scoped := expected.?; scoped {
+		if scoped_chamber.id != obol.chamber_id {
+			return {}, .invalid_obol
+		}
 
-	switch outcome {
-	case .loaded:
-
-	case .unknown:
-		return {}, .invalid_obol
-
-	case .failed:
-		return {}, .storage_failed
+		chamber = scoped_chamber
+	} else {
+		chamber = find_join_chamber(chambers, obol.chamber_id, .invalid_obol) or_return
 	}
 
 	if !authenticate(chamber, obol.secret) {
@@ -284,6 +291,24 @@ join_chamber :: proc(chambers: ^Chambers, written_obol: string, allocator := con
 	}
 
 	return client, .none
+}
+
+@(private = "file")
+find_join_chamber :: proc(chambers: ^Chambers, id: string, when_unknown: Join_Rejection) -> (chamber: Stored_Chamber, rejection: Join_Rejection) {
+	found, outcome := find_chamber(chambers, id, context.temp_allocator)
+
+	switch outcome {
+	case .loaded:
+		return found, .none
+
+	case .unknown:
+		return {}, when_unknown
+
+	case .failed:
+		return {}, .storage_failed
+	}
+
+	return {}, .storage_failed
 }
 
 // Updates the name a connected member is listed under and announces it to every connection;

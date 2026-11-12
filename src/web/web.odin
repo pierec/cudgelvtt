@@ -107,7 +107,7 @@ handle_request :: proc(user_data: rawptr, request: ^httpd.Request, response: ^ht
 		handle_create_chamber(state, request, response)
 
 	case posts && request.path == "/join":
-		handle_join(state, request, response)
+		handle_join(state, nil, request, response)
 
 	case reads && len(segments) == 2 && segments[0] == "static":
 		handle_static_asset(segments[1], response)
@@ -128,6 +128,9 @@ handle_chamber_route :: proc(state: ^Web_State, id: string, route: []string, req
 	switch {
 	case reads && len(route) == 0:
 		handle_chamber_page(state, id, request, response)
+
+	case posts && len(route) == 1 && route[0] == "join":
+		handle_join(state, id, request, response)
 
 	case posts && len(route) == 1 && route[0] == "name":
 		handle_session_route(state, id, handle_rename, request, response)
@@ -185,7 +188,7 @@ handle_create_chamber :: proc(state: ^Web_State, request: ^httpd.Request, respon
 }
 
 @(private = "file")
-handle_join :: proc(state: ^Web_State, request: ^httpd.Request, response: ^httpd.Response) {
+handle_join :: proc(state: ^Web_State, expected_chamber_id: Maybe(string), request: ^httpd.Request, response: ^httpd.Response) {
 	fields, read := read_json_object(request, response, JSON_BODY_LIMIT)
 	if !read {
 		return
@@ -197,7 +200,7 @@ handle_join :: proc(state: ^Web_State, request: ^httpd.Request, response: ^httpd
 		return
 	}
 
-	client, rejection := core.join_chamber(state.chambers, obol, context.temp_allocator)
+	client, rejection := core.join_chamber(state.chambers, obol, expected_chamber_id, context.temp_allocator)
 
 	switch rejection {
 	case .none:
@@ -206,6 +209,10 @@ handle_join :: proc(state: ^Web_State, request: ^httpd.Request, response: ^httpd
 
 	case .invalid_obol:
 		respond_error(response, "invalid_obol", .Forbidden)
+
+	case .unknown_chamber:
+		respond_error(response, "unknown_chamber", .Not_Found)
+		response.close = true
 
 	case .storage_failed:
 		respond_failure(response)

@@ -42,7 +42,7 @@ non_ascii_names_pass_through :: proc(t: ^testing.T) {
 the_join_page_asks_for_the_obol_alone :: proc(t: ^testing.T) {
 	page := render_page(JOIN_PAGE, chamber_named("Keep"), context.temp_allocator)
 
-	testing.expect(t, strings.contains(page, `action="/join"`))
+	testing.expect(t, strings.contains(page, `action="/c/ABCDEFGH/join"`))
 	testing.expect(t, strings.contains(page, `name="obol"`))
 	testing.expect_value(t, strings.count(page, "<input"), 1)
 }
