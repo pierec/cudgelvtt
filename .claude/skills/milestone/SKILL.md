@@ -30,13 +30,19 @@ Work on a branch, never on `main`; if you are on `main`, create `milestone/<Mn>`
 
 4. **Verify it yourself.** Run the slice with `make build && make test-bdd ARGS='-m "<selector>"'`. Agents can be wrong about their own results, so the report is a claim until this confirms it.
 
-5. **Review.** Dispatch the `reviewer` agent with the output of `git diff`, the list of new files, the scenario text, and the IDs. Leave out the implementer's report, because independence is the point of this step.
+5. **Review.** Dispatch the `reviewer` agent with the output of `git diff`, the list of new files, the scenario text, and the IDs. Leave out the implementer's report, because independence is the point of this step. Tell it not to run the full suite.
 
 6. **Fix.** On `VERDICT: CHANGES`, send the findings to the implementer and repeat steps 4 and 5, at most twice. If a finding is wrong, record why in the commit message and move on.
 
-7. **Gate and commit.** Run `make gate MILESTONE=<Mn>`. On pass, commit the slice, the regenerated `acceptance.md`, and any flake the gate logged in `spec/vtt-defects.md`, using a `feat` or `fix` message, one logical change per commit. On a regression, treat it as a failed attempt at this slice.
+7. **Gate and commit.** Check that no subagent test run is still alive (see below), then run `make gate MILESTONE=<Mn>`. On pass, commit the slice, the regenerated `acceptance.md`, and any flake the gate logged in `spec/vtt-defects.md`, using a `feat` or `fix` message, one logical change per commit. On a regression, treat it as a failed attempt at this slice.
 
 8. **Continue** with the next slice.
+
+## Waiting and stray runs
+
+A subagent can leave a pytest run behind, and it clashes with the gate over `out/bdd-results.json`. Before gating, list what is actually running by PID with `ps -o pid,etime,args`, and kill or wait for any leftover run.
+
+Wait on a specific PID (`while kill -0 <pid>; do sleep 5; done`) or use Monitor with an explicit condition. Never loop on `pgrep -f "<pattern>"`: the pattern is in the loop's own command line, so it matches itself and never ends. If nothing relevant is running, run the next step directly. When the user asks for status during a wait, first check that the wait still means something.
 
 ## When a slice cannot pass
 

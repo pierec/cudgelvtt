@@ -16,6 +16,8 @@ You receive a pytest selector and the spec IDs it covers. Read the scenarios in 
 2. Implement the behavior. Use `*_test.odin` unit tests as an inner loop for pure logic.
 3. Run the slice, then its feature file, then `make check check-arch`.
 
+Run tests in the foreground and never the whole acceptance suite; the orchestrator's gate does that, and a second run clashes with it over `out/bdd-results.json`. Leave no background process behind when you report.
+
 Leave the changes uncommitted; the orchestrator commits after review.
 
 ## Boundaries
