@@ -119,8 +119,8 @@ export function showRoster(list, count, peers) {
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const DEFAULT_PICKER_COLOR = "#000000";
 
-// The popover of the selection: sizes, shape, fill color and label for a lone room or shape, and the
-// reordering and delete buttons for any selection. `actions` is told what the member changed:
+// The popover of the selection: sizes, shape, fill color and label for a lone room or shape, the route picker
+// for a lone line ([UI-18]), and the reordering and delete buttons for any selection. `actions` is told what the member changed:
 // `size(id, field, value)`, `prop(id, name, value)`, `front()`, `back()` and `remove()`.
 export function createPopover(form, actions) {
   const part = (name) => form.querySelector(`[data-part="${name}"]`);
@@ -130,6 +130,7 @@ export function createPopover(form, actions) {
     shape: part("shape"),
     color: part("color"),
     label: part("label"),
+    route: part("route"),
   };
   let current = null;
 
@@ -158,6 +159,7 @@ export function createPopover(form, actions) {
   fields.h.addEventListener("change", () => commitSize("h"));
   fields.shape.addEventListener("change", () => commitProp("shape", fields.shape.value));
   fields.label.addEventListener("change", () => commitProp("label", fields.label.value));
+  fields.route.addEventListener("change", () => commitProp("route", fields.route.value));
   fields.color.addEventListener("change", () => {
     const object = current;
     const stored = String(object?.props?.color ?? "").toLowerCase();
@@ -189,10 +191,15 @@ export function createPopover(form, actions) {
 
     const [only] = selected.length === 1 ? selected : [];
     const boxed = only?.kind === "room" || only?.kind === "shape";
-    current = boxed ? only : null;
+    const line = only?.kind === "line";
+    current = boxed || line ? only : null;
 
     for (const row of form.querySelectorAll("[data-for]")) {
-      row.hidden = !(boxed && row.dataset.for.split(" ").includes(only.kind));
+      row.hidden = !(current && row.dataset.for.split(" ").includes(current.kind));
+    }
+
+    if (line) {
+      fill(fields.route, String(only.props?.route ?? ""));
     }
 
     if (boxed) {

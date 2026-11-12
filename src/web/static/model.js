@@ -2,8 +2,6 @@
 
 const NOTE_DEFAULTS = { w: 100, h: 60, props: { text: "", color: "#ffd966", size: 14 } };
 
-const CORRIDOR_WIDTH = 10;
-
 const BOX_PROPS = {
   room: () => ({ shape: "rect", label: "", color: "#d9d2c3" }),
   shape: () => ({ shape: "rect", label: "", color: "#9fc5e8" }),
@@ -361,6 +359,19 @@ export function byZThenId(a, b) {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
+// Every object in draw order: roots by [byZThenId], each followed by its children in the same order.
+export function drawOrder(objects) {
+  const all = [...objects.values()];
+  const roots = all.filter((object) => !objects.has(object.parent)).sort(byZThenId);
+  const ordered = [];
+
+  for (const root of roots) {
+    ordered.push(root, ...all.filter((object) => object.parent === root.id).sort(byZThenId));
+  }
+
+  return ordered;
+}
+
 export function worldAnchor(object, objects) {
   const room = object.parent ? objects.get(object.parent) : undefined;
 
@@ -403,9 +414,13 @@ export function previewedObjects(objects, previews) {
 const EPSILON = 1e-9;
 const CHILD_KINDS = ["note", "shape", "image"];
 
-// A room's outline within its w x h box, clockwise from the first vertex ([ROOM-10b]); null for an ellipse.
-export function outlinePolygon(shape, w, h) {
+// The outline of a `shape` within a w x h box, clockwise from the first vertex ([ROOM-10b]); a `poly` takes its
+// `points` as fractions of the box ([ROOM-10f]). Null for an ellipse.
+export function outlinePolygon(shape, w, h, points = []) {
   switch (shape) {
+    case "poly":
+      return points.map((point) => ({ x: point.x * w, y: point.y * h }));
+
     case "triangle":
       return [{ x: w / 2, y: 0 }, { x: w, y: h }, { x: 0, y: h }];
 
@@ -454,22 +469,11 @@ function insidePolygon(point, polygon) {
 
 // Whether a world point lies within a room's outline, its boundary included ([ROOM-2]).
 export function roomContains(room, point, objects) {
-  const anchor = worldAnchor(room, objects);
-  const local = { x: point.x - anchor.x, y: point.y - anchor.y };
-  const polygon = outlinePolygon(room.props?.shape, room.w, room.h);
-
-  if (polygon) {
-    return insidePolygon(local, polygon);
-  }
-
-  const dx = (local.x - room.w / 2) / (room.w / 2);
-  const dy = (local.y - room.h / 2) / (room.h / 2);
-
-  return dx * dx + dy * dy <= 1 + EPSILON;
+  return outlineContains(worldOutline(room, objects), point);
 }
 
 // The room an object dropped with its anchor at `anchor` belongs to: the smallest room containing its
-// center, the topmost on a tie ([ROOM-3b], [ROOM-3c]). Rooms and corridors take no parent.
+// center, the topmost on a tie ([ROOM-3b], [ROOM-3c]). Rooms and lines take no parent.
 export function dropParent(object, anchor, objects) {
   if (!CHILD_KINDS.includes(object.kind)) {
     return null;
@@ -532,131 +536,91 @@ export function dropPatch(object, anchor, objects, grid = 0) {
   return { parent: parentId, x: landed.x - origin.x, y: landed.y - origin.y };
 }
 
-const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 
-// The outline vertices, by index into [outlinePolygon], that open and close the wall each side addresses,
-// clockwise ([ROOM-10], [ROOM-10b]).
-const WALL_ENDS = {
-  rect: { N: [0, 1], NE: [1, 2], E: [1, 2], SE: [2, 3], S: [2, 3], SW: [3, 0], W: [3, 0], NW: [0, 1] },
-  triangle: { N: [0, 1], NE: [0, 1], E: [0, 1], SE: [1, 2], S: [1, 2], SW: [1, 2], W: [2, 0], NW: [2, 0] },
-  hex: { N: [0, 1], NE: [1, 2], E: [2, 3], SE: [2, 3], S: [3, 4], SW: [4, 5], W: [5, 0], NW: [5, 0] },
-};
+// Where an object's box is centered in the world; a line end Attached to it resolves there ([UI-17]).
+export function objectCenter(object, objects) {
+  const anchor = worldAnchor(object, objects);
 
-// The point a side and `t` address on a room's outline, relative to the room's anchor ([ROOM-10c]).
-// On an ellipse `t` is the clockwise angle fraction from N and the side plays no part ([ROOM-10d]).
-export function wallPoint(shape, w, h, side, t) {
-  const polygon = outlinePolygon(shape, w, h);
+  return { x: anchor.x + object.w / 2, y: anchor.y + object.h / 2 };
+}
+
+export function rotatedAround(center, point, degrees) {
+  if (!degrees) {
+    return point;
+  }
+
+  const radians = (degrees * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const dx = point.x - center.x;
+  const dy = point.y - center.y;
+
+  return { x: center.x + dx * cos - dy * sin, y: center.y + dx * sin + dy * cos };
+}
+
+// An object's drawn outline in the world, turned with it: `polygon` vertices for rooms and shapes by their `shape`
+// ([ROOM-10b], [ROOM-10f]) and for every other kind by its box, or `radii` and `rot` around `center` for an ellipse.
+export function worldOutline(object, objects) {
+  const anchor = worldAnchor(object, objects);
+  const center = objectCenter(object, objects);
+  const rot = object.rot || 0;
+  const outlined = object.kind === "room" || object.kind === "shape";
+  const polygon = outlined ? outlinePolygon(object.props?.shape, object.w, object.h, object.props?.points) : outlinePolygon("rect", object.w, object.h);
 
   if (!polygon) {
-    return ellipsePoint(w, h, t);
+    return { center, rot, radii: { x: object.w / 2, y: object.h / 2 } };
   }
 
-  const [from, to] = (WALL_ENDS[shape] ?? WALL_ENDS.rect)[side];
-  const a = polygon[from];
-  const b = polygon[to];
-
-  return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+  return { center, rot, polygon: polygon.map((vertex) => rotatedAround(center, { x: anchor.x + vertex.x, y: anchor.y + vertex.y }, rot)) };
 }
 
-function ellipsePoint(w, h, t) {
-  const theta = 2 * Math.PI * t;
+// A world point in an ellipse outline's own frame, scaled so that its boundary is the unit circle.
+function onUnitCircle(outline, point) {
+  const local = rotatedAround(outline.center, point, -outline.rot);
 
-  return { x: w / 2 + (w / 2) * Math.sin(theta), y: h / 2 - (h / 2) * Math.cos(theta) };
+  return { x: (local.x - outline.center.x) / outline.radii.x, y: (local.y - outline.center.y) / outline.radii.y };
 }
 
-// A corridor's points in the world: Free points against its anchor, Attached points on the addressed room's
-// current wall ([CORR-2]) or at its door's current wall point ([CORR-7b]). An Attached point whose room or door
-// is gone stays at the anchor until the delete's or update's effects convert it ([CORR-4b], [CORR-8b]).
-export function corridorPoints(corridor, objects) {
-  return (corridor.props?.points ?? []).map((point) => {
-    if (!("room" in point)) {
-      return { x: corridor.x + point.dx, y: corridor.y + point.dy };
-    }
-
-    const room = objects.get(point.room);
-    const wall = "door" in point ? room?.props?.doors?.find((door) => door.n === point.door) : point;
-    if (!room || !wall) {
-      return { x: corridor.x, y: corridor.y };
-    }
-
-    return doorPoint(room, objects, wall);
-  });
-}
-
-// Where a door, or any side and `t`, stands in the world: its wall point against the room's anchor.
-export function doorPoint(room, objects, door) {
-  const anchor = worldAnchor(room, objects);
-  const local = wallPoint(room.props?.shape, room.w, room.h, door.side, door.t);
-
-  return { x: anchor.x + local.x, y: anchor.y + local.y };
-}
-
-// The wall edges a door can sit on, one side naming each, cardinal sides before diagonal ones; none for an ellipse.
-const DOOR_SIDES = ["N", "E", "S", "W", "NE", "SE", "SW", "NW"];
-
-// What identifies the wall a side addresses ([ROOM-10]): sides sharing it are the same wall.
-function wallKey(shape, side) {
-  const ends = (WALL_ENDS[shape] ?? WALL_ENDS.rect)[side];
-
-  return outlinePolygon(shape, 1, 1) ? ends.join("-") : side;
-}
-
-function wallEdges(room) {
-  const shape = room.props?.shape;
-  const polygon = outlinePolygon(shape, room.w, room.h);
-  if (!polygon) {
-    return [];
+// Whether a world point lies within a drawn outline, its boundary included.
+export function outlineContains(outline, point) {
+  if (outline.polygon) {
+    return insidePolygon(point, outline.polygon);
   }
 
-  const seen = new Set();
-  const edges = [];
+  const unit = onUnitCircle(outline, point);
 
-  for (const side of DOOR_SIDES) {
-    const key = wallKey(shape, side);
-
-    if (!seen.has(key)) {
-      seen.add(key);
-      const [from, to] = WALL_ENDS[shape][side];
-      edges.push({ side, key, a: polygon[from], b: polygon[to] });
-    }
-  }
-
-  return edges;
+  return unit.x * unit.x + unit.y * unit.y <= 1 + EPSILON;
 }
 
-function alongEdge(edge, local) {
-  const dx = edge.b.x - edge.a.x;
-  const dy = edge.b.y - edge.a.y;
-  const t = Math.min(1, Math.max(0, ((local.x - edge.a.x) * dx + (local.y - edge.a.y) * dy) / (dx * dx + dy * dy)));
+function segmentDistance(point, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = dx * dx + dy * dy;
+  const t = length === 0 ? 0 : Math.min(1, Math.max(0, ((point.x - a.x) * dx + (point.y - a.y) * dy) / length));
 
-  return { side: edge.side, t, distance: Math.hypot(edge.a.x + t * dx - local.x, edge.a.y + t * dy - local.y) };
+  return Math.hypot(a.x + t * dx - point.x, a.y + t * dy - point.y);
 }
 
-function localTo(room, objects, point) {
-  const anchor = worldAnchor(room, objects);
-
-  return { x: point.x - anchor.x, y: point.y - anchor.y };
+// The distance between a world point, inside or out, and a polygon's boundary.
+function polygonDistance(polygon, point) {
+  return Math.min(...polygon.map((vertex, index) => segmentDistance(point, vertex, polygon[(index + 1) % polygon.length])));
 }
 
 const ELLIPSE_SAMPLES = 64;
 
-// The compass point nearest an angle fraction ([ROOM-10e]).
-function nearestCompass(t) {
-  return COMPASS[Math.round(t * COMPASS.length) % COMPASS.length];
-}
+// The distance between a world point and an ellipse's boundary: the nearest of evenly spaced boundary points,
+// refined between its neighbours.
+function ellipseDistance(outline, point) {
+  const local = rotatedAround(outline.center, point, -outline.rot);
+  const { x: rx, y: ry } = outline.radii;
+  const apart = (theta) => Math.hypot(outline.center.x + rx * Math.cos(theta) - local.x, outline.center.y + ry * Math.sin(theta) - local.y);
 
-// The point of an ellipse's wall nearest a local point, as an angle `t` with its side and distance ([ROOM-10d]):
-// the nearest of evenly spaced angles, refined between its neighbours.
-function nearestEllipsePoint(room, local) {
-  const apart = (t) => {
-    const at = ellipsePoint(room.w, room.h, t);
-    return Math.hypot(at.x - local.x, at.y - local.y);
-  };
-
-  const step = 1 / ELLIPSE_SAMPLES;
+  const step = (2 * Math.PI) / ELLIPSE_SAMPLES;
   let best = 0;
   for (let index = 1; index < ELLIPSE_SAMPLES; index++) {
-    if (apart(index * step) < apart(best)) best = index * step;
+    if (apart(index * step) < apart(best)) {
+      best = index * step;
+    }
   }
 
   let low = best - step;
@@ -664,174 +628,246 @@ function nearestEllipsePoint(room, local) {
   while (high - low > 1e-9) {
     const left = low + (high - low) / 3;
     const right = high - (high - low) / 3;
-    if (apart(left) < apart(right)) high = right;
-    else low = left;
+    if (apart(left) < apart(right)) {
+      high = right;
+    } else {
+      low = left;
+    }
   }
 
-  const t = (((low + high) / 2) % 1 + 1) % 1;
-
-  return { side: nearestCompass(t), t, distance: apart(t) };
+  return apart((low + high) / 2);
 }
 
-function runsAlongAxis(edge) {
-  return edge.a.x === edge.b.x || edge.a.y === edge.b.y;
+// The distance between a world point, inside or out, and a drawn outline.
+export function outlineDistance(outline, point) {
+  return outline.polygon ? polygonDistance(outline.polygon, point) : ellipseDistance(outline, point);
 }
 
-// The wall point of a room nearest a world point, as a side, `t` and distance. With a `grid`, a wall running along
-// an axis takes the `t` of the grid intersection nearest the point ([ROOM-12d]); an ellipse has no such wall.
-function nearestWallPoint(room, objects, point, grid) {
-  const local = localTo(room, objects, point);
-  if (!outlinePolygon(room.props?.shape, 1, 1)) {
-    return nearestEllipsePoint(room, local);
+// Where the segment from `a` to `b` crosses a drawn outline, as fractions of the way from `a`, in ascending order.
+export function outlineCrossings(outline, a, b) {
+  return (outline.polygon ? polygonCrossings(outline.polygon, a, b) : ellipseCrossings(outline, a, b)).sort((first, second) => first - second);
+}
+
+function polygonCrossings(polygon, a, b) {
+  const crossings = [];
+  const ray = { x: b.x - a.x, y: b.y - a.y };
+
+  polygon.forEach((p, index) => {
+    const q = polygon[(index + 1) % polygon.length];
+    const edge = { x: q.x - p.x, y: q.y - p.y };
+    const denominator = ray.x * edge.y - ray.y * edge.x;
+    if (Math.abs(denominator) <= EPSILON) {
+      return;
+    }
+
+    const t = ((p.x - a.x) * edge.y - (p.y - a.y) * edge.x) / denominator;
+    const u = ((p.x - a.x) * ray.y - (p.y - a.y) * ray.x) / denominator;
+
+    if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+      crossings.push(t);
+    }
+  });
+
+  return crossings;
+}
+
+function ellipseCrossings(outline, a, b) {
+  const from = onUnitCircle(outline, a);
+  const to = onUnitCircle(outline, b);
+  const d = { x: to.x - from.x, y: to.y - from.y };
+  const quadratic = d.x * d.x + d.y * d.y;
+  const linear = 2 * (from.x * d.x + from.y * d.y);
+  const constant = from.x * from.x + from.y * from.y - 1;
+  const discriminant = linear * linear - 4 * quadratic * constant;
+
+  if (quadratic === 0 || discriminant < 0) {
+    return [];
   }
 
-  const [nearest] = wallEdges(room)
-    .map((edge) => ({ edge, ...alongEdge(edge, local) }))
-    .sort((a, b) => a.distance - b.distance);
+  const root = Math.sqrt(discriminant);
 
-  if (!(grid > 0) || !runsAlongAxis(nearest.edge)) {
-    return nearest;
+  return [(-linear - root) / (2 * quadratic), (-linear + root) / (2 * quadratic)].filter((t) => t >= 0 && t <= 1);
+}
+
+// The world points a line's ends resolve to: a Free end against the line's anchor, an Attached end at its object's
+// center wherever that object is now ([LINE-3b], [UI-17]). An end whose object is gone stays at the anchor until
+// the delete's effects free it ([LINE-4b]).
+export function lineEnds(line, objects) {
+  return (line.props?.points ?? []).map((end) => {
+    if (!("object" in end)) {
+      return { x: line.x + end.dx, y: line.y + end.dy };
+    }
+
+    const object = objects.get(end.object);
+
+    return object ? objectCenter(object, objects) : { x: line.x, y: line.y };
+  });
+}
+
+// The path between two resolved ends: one segment for a `straight` line ([UI-17d]); for an `elbow`, runs leaving
+// each end along the axis on which the ends lie farther apart, horizontally on a tie ([UI-17b]), joined halfway as
+// a Z, or one segment between level ends ([UI-17c]).
+function routeBetween(route, from, to) {
+  if (route !== "elbow" || from.x === to.x || from.y === to.y) {
+    return [from, to];
   }
 
-  const anchor = worldAnchor(room, objects);
-  const snapped = gridPoint(point, grid);
-
-  return { ...nearest, t: alongEdge(nearest.edge, { x: snapped.x - anchor.x, y: snapped.y - anchor.y }).t };
-}
-
-function doorSpotOf(room, objects, spot) {
-  return { room: room.id, side: spot.side, t: spot.t, distance: spot.distance, ...doorPoint(room, objects, spot) };
-}
-
-function isUnder(room, objects, point) {
-  const local = localTo(room, objects, point);
-  const polygon = outlinePolygon(room.props?.shape, room.w, room.h);
-
-  if (polygon) {
-    return insidePolygon(local, polygon);
+  if (Math.abs(to.x - from.x) >= Math.abs(to.y - from.y)) {
+    const middle = (from.x + to.x) / 2;
+    return [from, { x: middle, y: from.y }, { x: middle, y: to.y }, to];
   }
 
-  return Math.hypot((local.x - room.w / 2) / (room.w / 2), (local.y - room.h / 2) / (room.h / 2)) <= 1;
+  const middle = (from.y + to.y) / 2;
+
+  return [from, { x: from.x, y: middle }, { x: to.x, y: middle }, to];
 }
 
-// Where a door added at a world point would stand ([ROOM-12c], [UI-6]): on the wall nearest the point of the
-// topmost room under it, else of the room whose wall is nearest within `reach`; null for none. `grid` snaps it
-// along an axis-aligned wall ([ROOM-12d]).
-export function doorSpotAt(objects, point, reach, grid) {
-  const rooms = [...objects.values()].filter((object) => object.kind === "room").sort(byZThenId).reverse();
-  const under = rooms.find((room) => isUnder(room, objects, point));
+function lengthsAlong(path) {
+  const lengths = [0];
+
+  for (let index = 1; index < path.length; index++) {
+    lengths.push(lengths[index - 1] + Math.hypot(path[index].x - path[index - 1].x, path[index].y - path[index - 1].y));
+  }
+
+  return lengths;
+}
+
+// The point a distance along a path.
+export function pointAlong(path, distance) {
+  const lengths = lengthsAlong(path);
+
+  for (let index = 1; index < path.length; index++) {
+    if (distance <= lengths[index] || index === path.length - 1) {
+      const span = lengths[index] - lengths[index - 1];
+      const t = span === 0 ? 0 : Math.min(1, Math.max(0, (distance - lengths[index - 1]) / span));
+      const a = path[index - 1];
+      const b = path[index];
+
+      return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+    }
+  }
+
+  return path[0];
+}
+
+export function pathLength(path) {
+  return lengthsAlong(path).at(-1);
+}
+
+// The distances along a path at which it crosses a drawn outline, in ascending order.
+function crossingsAlong(path, outline) {
+  const lengths = lengthsAlong(path);
+  const crossings = [];
+
+  for (let index = 1; index < path.length; index++) {
+    const span = lengths[index] - lengths[index - 1];
+
+    for (const t of outlineCrossings(outline, path[index - 1], path[index])) {
+      crossings.push(lengths[index - 1] + t * span);
+    }
+  }
+
+  return crossings;
+}
+
+// The part of a path between two distances along it.
+function subPath(path, from, to) {
+  const lengths = lengthsAlong(path);
+  const inner = path.filter((_, index) => lengths[index] > from && lengths[index] < to);
+
+  return [pointAlong(path, from), ...inner, pointAlong(path, to)];
+}
+
+// How far along a path, walking forward (`direction` 1) or back from its far end (-1), it first goes from inside a
+// drawn outline to outside it; undefined if it never does.
+function firstExit(path, outline, direction) {
+  const step = 1e-6 * Math.max(1, pathLength(path));
+  const crossings = crossingsAlong(path, outline);
+  const walked = direction > 0 ? crossings : crossings.reverse();
+  const inside = (distance) => outlineContains(outline, pointAlong(path, distance));
+
+  return walked.find((distance) => inside(distance - direction * step) && !inside(distance + direction * step));
+}
+
+function attachedOutline(end, objects) {
+  const object = "object" in end ? objects.get(end.object) : undefined;
+
+  return object && worldOutline(object, objects);
+}
+
+// A line's drawn path in the world: its route between its resolved ends, stopping where it first leaves the drawn
+// outline of each object an end is attached to ([UI-17e]). Ends whose outlines leave nothing between them are not
+// clipped.
+export function linePath(line, objects) {
+  const ends = lineEnds(line, objects);
+  const path = routeBetween(line.props?.route, ends[0], ends[ends.length - 1]);
+  const [first, last] = [line.props.points[0], line.props.points[line.props.points.length - 1]];
+  const startOutline = attachedOutline(first, objects);
+  const endOutline = attachedOutline(last, objects);
+
+  const total = pathLength(path);
+  const from = startOutline ? (firstExit(path, startOutline, 1) ?? 0) : 0;
+  const to = endOutline ? (firstExit(path, endOutline, -1) ?? total) : total;
+
+  return from < to ? subPath(path, from, to) : path;
+}
+
+// Every object but lines, topmost first: roots by `z`, each room's children drawn right above it.
+function attachableTopmostFirst(objects) {
+  return drawOrder(objects)
+    .filter((object) => object.kind !== "line")
+    .reverse();
+}
+
+// The object a line end released at a world point attaches to ([LINE-5]): the topmost one other than a line whose
+// drawn outline contains the point, else the one whose drawn outline is nearest within `reach`, the topmost on a
+// tie ([LINE-5b]); null for none.
+export function attachmentAt(objects, point, reach) {
+  const candidates = attachableTopmostFirst(objects).map((object) => ({ object, outline: worldOutline(object, objects) }));
+  const under = candidates.find((candidate) => outlineContains(candidate.outline, point));
 
   if (under) {
-    return doorSpotOf(under, objects, nearestWallPoint(under, objects, point, grid));
+    return under.object;
   }
 
   let best = null;
 
-  for (const room of rooms) {
-    const near = nearestWallPoint(room, objects, point, grid);
+  for (const candidate of candidates) {
+    const distance = outlineDistance(candidate.outline, point);
 
-    if (near.distance <= reach && (best === null || near.distance < best.spot.distance)) {
-      best = { room, spot: near };
+    if (distance <= reach && (best === null || distance < best.distance)) {
+      best = { object: candidate.object, distance };
     }
   }
 
-  return best && doorSpotOf(best.room, objects, best.spot);
+  return best?.object ?? null;
 }
 
-// The side and `t` a door dragged to a world point takes on its room's outline, following the nearest wall
-// ([ROOM-12b]).
-export function doorSlide(room, objects, point, grid) {
-  const { side, t } = nearestWallPoint(room, objects, point, grid);
-
-  return { side, t };
-}
-
-// The door attachment for a corridor endpoint at a world point: to the nearest door within `reach` ([CORR-7]),
-// of the topmost room on a tie; null when no door is that close.
-function doorAttachmentAt(objects, point, reach) {
-  let best = null;
-
-  for (const room of objects.values()) {
-    if (room.kind !== "room") {
-      continue;
-    }
-
-    for (const door of room.props?.doors ?? []) {
-      const at = doorPoint(room, objects, door);
-      const distance = Math.hypot(at.x - point.x, at.y - point.y);
-      const closer = best === null || distance < best.distance;
-      const tied = best !== null && distance === best.distance && byZThenId(room, best.room) > 0;
-
-      if (distance <= reach && (closer || tied)) {
-        best = { room, door: door.n, distance };
-      }
-    }
+// The end a line end released with the unsnapped pointer at `pointer` takes: Attached per [attachmentAt], or Free
+// against the line's anchor at `dropped`, where the end was carried to, snapped to `grid` ([LINE-5c]).
+export function lineEndAt(line, pointer, dropped, objects, reach, grid) {
+  const object = attachmentAt(objects, pointer, reach);
+  if (object) {
+    return { object: object.id };
   }
 
-  return best && { room: best.room.id, door: best.door };
+  const at = gridPoint(dropped, grid);
+
+  return { dx: at.x - line.x, dy: at.y - line.y };
 }
 
-// The Attached point for a corridor endpoint at a world point: to a door within `reach` in preference to any wall
-// ([CORR-7]), else on the nearest room wall within `reach` ([CORR-5]), the topmost room on a tie; null when
-// neither is that close.
-export function attachmentAt(objects, point, reach) {
-  const door = doorAttachmentAt(objects, point, reach);
-  if (door) {
-    return door;
-  }
-
-  let best = null;
-
-  for (const room of objects.values()) {
-    if (room.kind !== "room") {
-      continue;
-    }
-
-    const wall = nearestWallPoint(room, objects, point);
-    const closer = best === null || wall.distance < best.distance;
-    const tied = best !== null && wall.distance === best.distance && byZThenId(room, best.room) > 0;
-
-    if (wall.distance <= reach && (closer || tied)) {
-      best = { room, ...wall };
-    }
-  }
-
-  return best && { room: best.room.id, side: best.side, t: best.t };
+export function sameLineEnd(a, b) {
+  return a?.object === b?.object && a?.dx === b?.dx && a?.dy === b?.dy;
 }
 
-// A Free corridor point at a world point, against the corridor's anchor.
-function freePoint(anchor, at) {
-  return { dx: at.x - anchor.x, dy: at.y - anchor.y };
-}
+const LINE_PROPS = { width: 4, route: "elbow", color: "#6b5b45", label: "" };
 
-// The point a corridor endpoint released with the pointer at `pointer` takes: Attached to a door, or else a wall,
-// within `reach` of the unsnapped pointer ([CORR-7]), the period of the grid ([CORR-5b], [CORR-5d]), or Free at the intersection nearest it
-// on `grid` ([UI-8b]). `corridor` gives the anchor.
-export function endpointAt(corridor, pointer, objects, reach, grid) {
-  return attachmentAt(objects, pointer, reach) ?? freePoint(corridor, gridPoint(pointer, grid));
-}
+// The `elbow` line drawn by dragging from one world point to another ([UI-16]), anchored at the first, snapped;
+// null when both ends come to the same.
+export function newLine(id, from, to, objects, reach, grid) {
+  const anchor = gridPoint(from, grid);
+  const line = { id, kind: "line", parent: "", x: anchor.x, y: anchor.y, w: 0, h: 0, rot: 0, props: { ...LINE_PROPS } };
+  const ends = [lineEndAt(line, from, from, objects, reach, grid), lineEndAt(line, to, to, objects, reach, grid)];
 
-export function sameCorridorPoint(a, b) {
-  return a?.dx === b?.dx && a?.dy === b?.dy && a?.room === b?.room && a?.side === b?.side && a?.t === b?.t && a?.door === b?.door;
-}
-
-// The corridor drawn by clicking the world points `clicks` ([UI-3]), anchored at the first. Every point snaps to
-// `grid`, but an endpoint near a door or room wall attaches to it instead ([CORR-5], [CORR-7]).
-export function newCorridor(id, clicks, objects, reach, grid) {
-  const anchor = gridPoint(clicks[0], grid);
-  const last = clicks.length - 1;
-  const points = clicks.map((click, index) => (index === 0 || index === last ? endpointAt(anchor, click, objects, reach, grid) : freePoint(anchor, gridPoint(click, grid))));
-
-  return { id, kind: "corridor", parent: "", x: anchor.x, y: anchor.y, w: 0, h: 0, rot: 0, props: { width: CORRIDOR_WIDTH, route: "manual", points } };
-}
-
-// The doors with one more on `side` at `t`, numbered after the highest ([ROOM-11b]).
-export function doorsWithAdded(doors, side, t) {
-  const number = Math.max(0, ...doors.map((door) => door.n)) + 1;
-
-  return [...doors, { side, t, n: number }];
-}
-
-export function doorsWithMoved(doors, number, side, t) {
-  return doors.map((door) => (door.n === number ? { ...door, side, t } : door));
+  return sameLineEnd(ends[0], ends[1]) ? null : { ...line, props: { ...line.props, points: ends } };
 }

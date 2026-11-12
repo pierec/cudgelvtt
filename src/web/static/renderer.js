@@ -1,6 +1,6 @@
 // The view, the render list derived from the objects to show, and drawing.
 
-import { byZThenId, corridorPoints, doorPoint, isResizable, outlinePolygon, worldAnchor } from "./model.js";
+import { drawOrder, isResizable, linePath, lineEnds, pathLength, pointAlong, rotatedAround, worldAnchor, worldOutline } from "./model.js";
 
 const FULL_ZOOM = 1;
 const MIN_ZOOM = 0.1;
@@ -18,20 +18,14 @@ export const NOTE_PADDING = 4;
 export const DEFAULT_NOTE_SIZE = 14;
 export const LINE_HEIGHT_RATIO = 1.25;
 const HANDLE_SIZE = 8;
-const DOOR_COLOR = "#8a5a2b";
-const DOOR_RADIUS = 4;
-const DOOR_LABEL_SIZE = 12;
 const ROOM_LABEL_SIZE = 16;
-const CORRIDOR_COLOR = "#d9d2c3";
+const LINE_LABEL_SIZE = 12;
 
 // How close, in CSS pixels, a press must be to a corner to grab its resize handle.
 export const HANDLE_REACH = 8;
 
-// How close, in CSS pixels, a press must be to a door to address it with the door tool.
-export const DOOR_REACH = 8;
-
-// How close, in CSS pixels, a click must be to a wall to add a door to it.
-export const WALL_REACH = 16;
+// How far, in CSS pixels, beyond a line's drawn width a click still hits it.
+export const LINE_REACH = 4;
 const CLIP_MARK_SIZE = 6;
 
 export function noteMeasurer(context) {
@@ -77,22 +71,35 @@ export function panBy(view, dx, dy) {
   view.y += dy;
 }
 
-export function entryAt(renderList, point) {
+// The topmost entry under a world point. A line is hit within `lineReach` of its drawn width.
+export function entryAt(renderList, point, lineReach = 0) {
   for (let index = renderList.length - 1; index >= 0; index -= 1) {
-    if (insidePolygon(point, renderList[index].corners)) {
-      return renderList[index];
+    const entry = renderList[index];
+    const hit = entry.kind === "line" ? pathDistance(entry.path, point) <= entry.width / 2 + lineReach : insidePolygon(point, entry.corners);
+
+    if (hit) {
+      return entry;
     }
   }
 
   return undefined;
 }
 
-// The door of a room's entry nearest a point, within `reach`; undefined for none.
-export function doorAt(entry, point, reach) {
-  const near = (entry.doors ?? []).map((door) => ({ door, distance: Math.hypot(door.x - point.x, door.y - point.y) }));
-  const nearest = near.sort((a, b) => a.distance - b.distance)[0];
+function pathDistance(path, point) {
+  let nearest = Infinity;
 
-  return nearest && nearest.distance <= reach ? nearest.door : undefined;
+  for (let index = 1; index < path.length; index += 1) {
+    const a = path[index - 1];
+    const b = path[index];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const length = dx * dx + dy * dy;
+    const t = length === 0 ? 0 : Math.min(1, Math.max(0, ((point.x - a.x) * dx + (point.y - a.y) * dy) / length));
+
+    nearest = Math.min(nearest, Math.hypot(a.x + t * dx - point.x, a.y + t * dy - point.y));
+  }
+
+  return nearest;
 }
 
 // The corner of an entry whose handle lies within `reach` of the point, nearest first; -1 for none.
@@ -128,54 +135,13 @@ function insidePolygon(point, polygon) {
   return inside;
 }
 
-export function buildRenderList(objects, measure, gridPeriod = 0) {
-  const entries = inDrawOrder(objects).map((object) => renderEntry(object, objects, measure));
-
-  return withDoorText(entries, gridPeriod);
-}
-
-// How many grid periods apart two doors showing the same text may stand and still clash ([UI-21]).
-const CLASH_PERIODS = 4;
-
-// Gives each door the `text` it is drawn with: its label or number, qualified by its room label when it clashes ([UI-21b]).
-function withDoorText(entries, gridPeriod) {
-  const plain = entries.map((entry) => ({ ...entry, doors: entry.doors?.map((door) => ({ ...door, text: door.label ? door.label : String(door.n) })) }));
-  const reach = CLASH_PERIODS * gridPeriod;
-
-  const clashes = (door, room) =>
-    plain.some((other) => other !== room && other.doors?.some((candidate) => candidate.text === door.text && Math.hypot(candidate.x - door.x, candidate.y - door.y) <= reach));
-
-  for (const entry of plain) {
-    for (const door of entry.doors ?? []) {
-      door.clash = clashes(door, entry);
-    }
-  }
-
-  for (const entry of plain) {
-    for (const door of entry.doors ?? []) {
-      door.text = door.clash && entry.label ? `${entry.label.text}\u00b7${door.text}` : door.text;
-      delete door.clash;
-    }
-  }
-
-  return plain;
-}
-
-function inDrawOrder(objects) {
-  const all = [...objects.values()];
-  const roots = all.filter((object) => !objects.has(object.parent)).sort(byZThenId);
-  const ordered = [];
-
-  for (const root of roots) {
-    ordered.push(root, ...all.filter((object) => object.parent === root.id).sort(byZThenId));
-  }
-
-  return ordered;
+export function buildRenderList(objects, measure) {
+  return drawOrder(objects).map((object) => renderEntry(object, objects, measure));
 }
 
 function renderEntry(object, objects, measure) {
-  if (object.kind === "corridor") {
-    return corridorEntry(object, objects);
+  if (object.kind === "line") {
+    return lineEntry(object, objects);
   }
 
   const anchor = worldAnchor(object, objects);
@@ -191,60 +157,53 @@ function renderEntry(object, objects, measure) {
   const entry = { id: object.id, kind: object.kind, center, corners: unrotated.map((corner) => rotatedAround(center, corner, object.rot)) };
 
   if (object.kind === "room") {
-    return {
-      ...entry,
-      ...outlineOf(object, anchor, center),
-      doors: (object.props?.doors ?? []).map((door) => ({ ...door, ...doorPoint(object, objects, door) })),
-      ...labelOf(object, center),
-    };
+    return { ...entry, ...outlineOf(object, objects), ...labelOf(object, center) };
   }
 
   if (object.kind === "shape") {
-    return { ...entry, ...outlineOf(object, anchor, center), ...labelOf(object, center) };
+    return { ...entry, ...outlineOf(object, objects), ...labelOf(object, center) };
   }
 
   return object.kind === "note" ? { ...entry, rot: object.rot || 0, ...layoutNote(object, measure) } : entry;
 }
 
-// The drawn label as `{text, x, y}`, centered on the object's box; none for an empty label.
+// The drawn label as `{text, x, y}`, centered on `center`; none for an empty label.
 function labelOf(object, center) {
   const text = String(object.props?.label ?? "");
 
   return text ? { label: { text, x: center.x, y: center.y } } : {};
 }
 
-// The world vertices of an object's `shape` outline ([ROOM-10b]) turned with it; an ellipse has none, only radii.
-function outlineOf(object, anchor, center) {
-  const rot = object.rot || 0;
-  const polygon = outlinePolygon(object.props?.shape, object.w, object.h);
+// The world vertices of an object's `shape` outline ([ROOM-10b], [ROOM-10f]) turned with it; an ellipse has none,
+// only radii.
+function outlineOf(object, objects) {
+  const outline = worldOutline(object, objects);
 
-  if (!polygon) {
-    return { rot, outline: [], radii: { x: object.w / 2, y: object.h / 2 } };
-  }
-
-  const outline = polygon.map((vertex) => rotatedAround(center, { x: anchor.x + vertex.x, y: anchor.y + vertex.y }, rot));
-
-  return { rot, outline };
+  return outline.polygon ? { rot: outline.rot, outline: outline.polygon } : { rot: outline.rot, outline: [], radii: outline.radii };
 }
 
-// A corridor's `corners` bound its resolved points, widened by half its width, so it can be hit and marked.
-function corridorEntry(corridor, objects) {
-  const points = corridorPoints(corridor, objects);
-  const reach = (corridor.props?.width ?? 0) / 2;
-  const xs = points.map((point) => point.x);
-  const ys = points.map((point) => point.y);
-  const left = Math.min(...xs) - reach;
-  const right = Math.max(...xs) + reach;
-  const top = Math.min(...ys) - reach;
-  const bottom = Math.max(...ys) + reach;
+// A line's resolved `ends` and drawn `path` ([UI-17], [UI-17e]); its `center` is the middle of the path, where its
+// label sits ([UI-31b]), and its `corners` bound the path widened by half its width.
+function lineEntry(line, objects) {
+  const path = linePath(line, objects);
+  const width = line.props?.width ?? 0;
+  const middle = pointAlong(path, pathLength(path) / 2);
+  const xs = path.map((point) => point.x);
+  const ys = path.map((point) => point.y);
+  const left = Math.min(...xs) - width / 2;
+  const right = Math.max(...xs) + width / 2;
+  const top = Math.min(...ys) - width / 2;
+  const bottom = Math.max(...ys) + width / 2;
 
   return {
-    id: corridor.id,
-    kind: corridor.kind,
-    center: { x: (left + right) / 2, y: (top + bottom) / 2 },
+    id: line.id,
+    kind: line.kind,
+    center: middle,
     corners: [{ x: left, y: top }, { x: right, y: top }, { x: right, y: bottom }, { x: left, y: bottom }],
-    width: corridor.props?.width ?? 0,
-    points,
+    ends: lineEnds(line, objects),
+    path,
+    width,
+    ...labelOf(line, middle),
   };
 }
 
@@ -295,20 +254,6 @@ function wrapText(text, maxWidth, measure) {
   return lines.map((line) => ({ text: line, width: measure(line) }));
 }
 
-function rotatedAround(center, point, degrees) {
-  if (!degrees) {
-    return point;
-  }
-
-  const radians = (degrees * Math.PI) / 180;
-  const cos = Math.cos(radians);
-  const sin = Math.sin(radians);
-  const dx = point.x - center.x;
-  const dy = point.y - center.y;
-
-  return { x: center.x + dx * cos - dy * sin, y: center.y + dx * sin + dy * cos };
-}
-
 // Image files loaded once each, by `file`; `get` is undefined until a file has loaded, and for good if it fails.
 export function createImageCache(directory, onLoad) {
   const loaded = new Map();
@@ -330,7 +275,7 @@ export function createImageCache(directory, onLoad) {
   };
 }
 
-export function draw(context, pixelRatio, view, renderList, objects, selection, ghost, images) {
+export function draw(context, pixelRatio, view, renderList, objects, selection, images) {
   const canvas = context.canvas;
 
   context.setTransform(1, 0, 0, 1, 0, 0);
@@ -346,14 +291,6 @@ export function draw(context, pixelRatio, view, renderList, objects, selection, 
     drawOutline(context, entry, objects.get(entry.id), images);
   }
 
-  for (const entry of renderList) {
-    drawDoors(context, entry, view.zoom);
-  }
-
-  if (ghost) {
-    drawGhostDoor(context, ghost, view.zoom);
-  }
-
   for (const entry of renderList.filter((candidate) => selection.includes(candidate.id))) {
     drawSelectionMark(context, entry, view.zoom);
   }
@@ -361,40 +298,9 @@ export function draw(context, pixelRatio, view, renderList, objects, selection, 
   const [only] = selection.length === 1 ? renderList.filter((entry) => entry.id === selection[0]) : [];
   if (only && isResizable(objects.get(only.id))) {
     drawHandles(context, only.corners, view.zoom);
-  } else if (only?.kind === "corridor") {
-    drawHandles(context, [only.points[0], only.points[only.points.length - 1]], view.zoom);
+  } else if (only?.kind === "line") {
+    drawHandles(context, only.ends, view.zoom);
   }
-}
-
-function drawGhostDoor(context, ghost, zoom) {
-  context.save();
-  context.globalAlpha = 0.5;
-  context.fillStyle = DOOR_COLOR;
-  context.beginPath();
-  context.arc(ghost.x, ghost.y, DOOR_RADIUS / zoom, 0, 2 * Math.PI);
-  context.fill();
-  context.restore();
-}
-
-function drawDoors(context, entry, zoom) {
-  const radius = DOOR_RADIUS / zoom;
-
-  context.save();
-  context.font = `${DOOR_LABEL_SIZE / zoom}px ${NOTE_FONT}`;
-  context.textBaseline = "middle";
-
-  for (const door of entry.doors ?? []) {
-    context.fillStyle = DOOR_COLOR;
-    context.beginPath();
-    context.arc(door.x, door.y, radius, 0, 2 * Math.PI);
-    context.fill();
-    context.stroke();
-
-    context.fillStyle = TEXT_COLOR;
-    context.fillText(door.text, door.x + 2 * radius, door.y);
-  }
-
-  context.restore();
 }
 
 function drawHandles(context, points, zoom) {
@@ -412,7 +318,11 @@ function drawHandles(context, points, zoom) {
 
 function drawSelectionMark(context, entry, zoom) {
   context.beginPath();
-  tracePolygon(context, entry.corners);
+  if (entry.kind === "line") {
+    tracePath(context, entry.path);
+  } else {
+    tracePolygon(context, entry.corners);
+  }
 
   context.lineWidth = SELECTION_LINE_WIDTH / zoom;
   context.strokeStyle = SELECTION_COLOR;
@@ -420,8 +330,8 @@ function drawSelectionMark(context, entry, zoom) {
 }
 
 function drawOutline(context, entry, object, images) {
-  if (entry.kind === "corridor") {
-    drawCorridor(context, entry);
+  if (entry.kind === "line") {
+    drawLine(context, entry, object);
     return;
   }
 
@@ -445,7 +355,7 @@ function drawOutline(context, entry, object, images) {
   }
 
   if (entry.label) {
-    drawRoomLabel(context, entry);
+    drawLabel(context, entry);
   }
 }
 
@@ -461,44 +371,43 @@ function drawImage(context, entry, object, image) {
   context.restore();
 }
 
-function tracePolygon(context, vertices) {
-  const [first, ...rest] = vertices;
+function tracePath(context, points) {
+  const [first, ...rest] = points;
 
   context.moveTo(first.x, first.y);
-  for (const vertex of rest) {
-    context.lineTo(vertex.x, vertex.y);
+  for (const point of rest) {
+    context.lineTo(point.x, point.y);
   }
+}
+
+function tracePolygon(context, vertices) {
+  tracePath(context, vertices);
   context.closePath();
 }
 
-function drawRoomLabel(context, entry) {
+function drawLabel(context, entry, size = ROOM_LABEL_SIZE) {
   context.save();
   context.fillStyle = TEXT_COLOR;
-  context.font = `${ROOM_LABEL_SIZE}px ${NOTE_FONT}`;
+  context.font = `${size}px ${NOTE_FONT}`;
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillText(entry.label.text, entry.label.x, entry.label.y);
   context.restore();
 }
 
-function drawCorridor(context, entry) {
-  const [first, ...rest] = entry.points;
-  const outline = context.lineWidth;
-
+function drawLine(context, entry, object) {
   context.save();
   context.beginPath();
-  context.moveTo(first.x, first.y);
-  for (const point of rest) {
-    context.lineTo(point.x, point.y);
-  }
-
+  tracePath(context, entry.path);
   context.lineJoin = "round";
-  context.lineWidth = entry.width + 2 * outline;
-  context.stroke();
   context.lineWidth = entry.width;
-  context.strokeStyle = CORRIDOR_COLOR;
+  context.strokeStyle = object?.props?.color || OUTLINE_COLOR;
   context.stroke();
   context.restore();
+
+  if (entry.label) {
+    drawLabel(context, entry, LINE_LABEL_SIZE);
+  }
 }
 
 function drawNoteText(context, entry, object) {

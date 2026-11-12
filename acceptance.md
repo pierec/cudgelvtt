@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 189/263. Scenarios passing: 328/461.
+IDs green: 206/263. Scenarios passing: 369/461.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -66,29 +66,29 @@ IDs green: 189/263. Scenarios passing: 328/461.
 | OBJ-17 | GREEN | 1 | http |
 | ROOM-1 | GREEN | 3 | http, ui |
 | ROOM-1b | GREEN | 2 | http, ui |
-| ROOM-2 | RED | 3 | ui |
+| ROOM-2 | GREEN | 3 | ui |
 | ROOM-3 | RED | 4 | ui |
 | ROOM-3b | GREEN | 1 | ui |
 | ROOM-3c | GREEN | 1 | ui |
 | ROOM-3d | GREEN | 1 | ui |
 | ROOM-3e | GREEN | 1 | ui |
 | ROOM-4 | GREEN | 4 | http, ui |
-| ROOM-5 | RED | 4 | http, ui |
+| ROOM-5 | GREEN | 4 | http, ui |
 | ROOM-6 | GREEN | 1 | http |
 | ROOM-6b | GREEN | 2 | http, ui |
 | ROOM-7 | GREEN | 1 | http |
 | ROOM-8 | GREEN | 1 | ui |
 | ROOM-10b | GREEN | 1 | ui |
-| ROOM-10f | RED | 4 | ui |
+| ROOM-10f | GREEN | 4 | ui |
 | LINE-1 | GREEN | 2 | http |
 | LINE-2 | GREEN | 2 | http |
 | LINE-3 | GREEN | 2 | http |
-| LINE-3b | RED | 6 | http, ui |
+| LINE-3b | GREEN | 6 | http, ui |
 | LINE-4 | GREEN | 2 | http |
 | LINE-4b | GREEN | 3 | http, ui |
-| LINE-5 | RED | 9 | ui |
-| LINE-5b | RED | 4 | ui |
-| LINE-5c | RED | 4 | ui |
+| LINE-5 | GREEN | 9 | ui |
+| LINE-5b | GREEN | 4 | ui |
+| LINE-5c | GREEN | 4 | ui |
 | OPS-1 | GREEN | 4 | http |
 | OPS-2 | GREEN | 2 | http |
 | OPS-2b | GREEN | 1 | http |
@@ -225,16 +225,16 @@ IDs green: 189/263. Scenarios passing: 328/461.
 | UI-14b | GREEN | 2 | ui |
 | UI-14d | GREEN | 1 | ui |
 | UI-14c | GREEN | 1 | ui |
-| UI-15 | RED | 6 | ui |
+| UI-15 | GREEN | 6 | ui |
 | UI-15b | RED | 5 | ui |
 | UI-15c | GREEN | 3 | ui |
-| UI-16 | RED | 3 | ui |
-| UI-17 | RED | 5 | ui |
-| UI-17b | RED | 4 | ui |
-| UI-17c | RED | 3 | ui |
-| UI-17d | RED | 2 | ui |
-| UI-17e | RED | 5 | ui |
-| UI-18 | RED | 2 | ui |
+| UI-16 | GREEN | 3 | ui |
+| UI-17 | GREEN | 5 | ui |
+| UI-17b | GREEN | 4 | ui |
+| UI-17c | GREEN | 3 | ui |
+| UI-17d | GREEN | 2 | ui |
+| UI-17e | GREEN | 5 | ui |
+| UI-18 | GREEN | 2 | ui |
 | UI-22 | RED | 3 | ui |
 | UI-22b | RED | 1 | ui |
 | UI-22c | RED | 2 | ui |
@@ -245,7 +245,7 @@ IDs green: 189/263. Scenarios passing: 328/461.
 | UI-24b | RED | 3 | ui |
 | UI-24c | RED | 2 | ui |
 | UI-24d | RED | 1 | ui |
-| UI-24e | RED | 3 | ui |
+| UI-24e | GREEN | 3 | ui |
 | UI-24f | RED | 3 | ui |
 | UI-25 | RED | 1 | ui |
 | UI-25b | RED | 1 | ui |
@@ -265,7 +265,7 @@ IDs green: 189/263. Scenarios passing: 328/461.
 | UI-30b | RED | 1 | ui |
 | UI-30c | RED | 1 | ui |
 | UI-31 | RED | 2 | ui |
-| UI-31b | RED | 2 | ui |
+| UI-31b | GREEN | 2 | ui |
 | UI-31c | RED | 2 | ui |
 
 ## Scenarios
@@ -353,24 +353,24 @@ IDs green: 189/263. Scenarios passing: 328/461.
 | line.feature | Deleting an object frees attached ends in the stored state | PASS |
 | line.feature | The delete event carries the line conversion | PASS |
 | line.feature | A deleted child frees ends at its world center | PASS |
-| line.feature | An attached end follows a moved room | FAIL |
-| line.feature | An attached end follows a resized room | FAIL |
-| line.feature | An end attached to a child follows its room | FAIL |
+| line.feature | An attached end follows a moved room | PASS |
+| line.feature | An attached end follows a resized room | PASS |
+| line.feature | An end attached to a child follows its room | PASS |
 | line.feature | The client applies the line conversion | PASS |
-| line.feature | Releasing an end over an object attaches it | FAIL |
-| line.feature | A freshly drawn line attaches its last end | FAIL |
-| line.feature | A freshly drawn line attaches its first end | FAIL |
-| line.feature | The topmost object under the end wins | FAIL |
-| line.feature | An object under the end wins over a nearer one | FAIL |
-| line.feature | The nearest outline wins near several objects | FAIL |
-| line.feature | A line end never attaches to another line | FAIL |
-| line.feature | An end within one grid period attaches | FAIL |
-| line.feature | An end beyond one grid period stays free | FAIL |
-| line.feature | Snap distance scales with the grid | FAIL |
-| line.feature | Snap distance is measured to the drawn outline | FAIL |
-| line.feature | An end released away from every object is free on the grid | FAIL |
-| line.feature | A free end keeps its exact position with snapping off | FAIL |
-| line.feature | Dragging an attached end away detaches it | FAIL |
+| line.feature | Releasing an end over an object attaches it | PASS |
+| line.feature | A freshly drawn line attaches its last end | PASS |
+| line.feature | A freshly drawn line attaches its first end | PASS |
+| line.feature | The topmost object under the end wins | PASS |
+| line.feature | An object under the end wins over a nearer one | PASS |
+| line.feature | The nearest outline wins near several objects | PASS |
+| line.feature | A line end never attaches to another line | PASS |
+| line.feature | An end within one grid period attaches | PASS |
+| line.feature | An end beyond one grid period stays free | PASS |
+| line.feature | Snap distance scales with the grid | PASS |
+| line.feature | Snap distance is measured to the drawn outline | PASS |
+| line.feature | An end released away from every object is free on the grid | PASS |
+| line.feature | A free end keeps its exact position with snapping off | PASS |
+| line.feature | Dragging an attached end away detaches it | PASS |
 | mem.feature | The object quota rejects further objects | PASS |
 | mem.feature | Deleting an object frees quota | PASS |
 | mem.feature | An op body over the limit is rejected | PASS |
@@ -505,7 +505,7 @@ IDs green: 189/263. Scenarios passing: 328/461.
 | room.feature | A child follows its moved room on screen | PASS |
 | room.feature | Containment follows the room outline | PASS |
 | room.feature | A center exactly on the wall counts as inside | PASS |
-| room.feature | Containment follows a polygon outline | FAIL |
+| room.feature | Containment follows a polygon outline | PASS |
 | room.feature | Passing over a room during a drag leaves no parent | PASS |
 | room.feature | A note created inside a room is its child | PASS |
 | room.feature | The smallest overlapping room wins | PASS |
@@ -524,9 +524,9 @@ IDs green: 189/263. Scenarios passing: 328/461.
 | room.feature | The client applies delete effects | PASS |
 | room.feature | Shrinking a room strands children without changing them | PASS |
 | room.feature | A shape is drawn by its outline | PASS |
-| room.feature | A polygon room is drawn through its points | FAIL |
-| room.feature | A resized polygon scales its outline | FAIL |
-| room.feature | A polygon shape is drawn through its points | FAIL |
+| room.feature | A polygon room is drawn through its points | PASS |
+| room.feature | A resized polygon scales its outline | PASS |
+| room.feature | A polygon shape is drawn through its points | PASS |
 | sync.feature | The event stream is served as SSE | PASS |
 | sync.feature | One POST submits one op | PASS |
 | sync.feature | The first event is a snapshot | PASS |
@@ -585,7 +585,7 @@ IDs green: 189/263. Scenarios passing: 328/461.
 | ui.feature | A placed note snaps to the grid | PASS |
 | ui.feature | A moved note snaps to the grid | PASS |
 | ui.feature | A note resize snaps to the grid | PASS |
-| ui.feature | A drawn line's free ends snap to the grid | FAIL |
+| ui.feature | A drawn line's free ends snap to the grid | PASS |
 | ui.feature | Polygon vertices snap to the grid | FAIL |
 | ui.feature | A dragged vertex snaps to the grid | FAIL |
 | ui.feature | A moved feature snaps to the grid | PASS |
@@ -626,19 +626,19 @@ IDs green: 189/263. Scenarios passing: 328/461.
 | ui.feature | A stretched image fills its box | PASS |
 | ui.feature | The paintbrush tool can be selected | FAIL |
 | ui.feature | The test seam exposes the mapping hooks | FAIL |
-| ui.feature | Dragging with the line tool draws an elbow line | FAIL |
-| ui.feature | An elbow between free ends turns as a Z | FAIL |
-| ui.feature | An elbow leaves along the axis on which its ends lie farther apart | FAIL |
-| ui.feature | An elbow between level ends is one segment | FAIL |
-| ui.feature | An elbow between rooms runs from outline to outline | FAIL |
-| ui.feature | An attached elbow leaves its room along the longer axis | FAIL |
-| ui.feature | An elbow is redrawn when its room moves | FAIL |
-| ui.feature | An elbow between ends equally far apart on both axes leaves horizontally | FAIL |
-| ui.feature | A straight line is one segment | FAIL |
-| ui.feature | A straight line stops at its room's outline | FAIL |
-| ui.feature | A line stops at an ellipse's drawn outline | FAIL |
-| ui.feature | The route picker changes a line's route | FAIL |
-| ui.feature | The route picker offers the two routes | FAIL |
+| ui.feature | Dragging with the line tool draws an elbow line | PASS |
+| ui.feature | An elbow between free ends turns as a Z | PASS |
+| ui.feature | An elbow leaves along the axis on which its ends lie farther apart | PASS |
+| ui.feature | An elbow between level ends is one segment | PASS |
+| ui.feature | An elbow between rooms runs from outline to outline | PASS |
+| ui.feature | An attached elbow leaves its room along the longer axis | PASS |
+| ui.feature | An elbow is redrawn when its room moves | PASS |
+| ui.feature | An elbow between ends equally far apart on both axes leaves horizontally | PASS |
+| ui.feature | A straight line is one segment | PASS |
+| ui.feature | A straight line stops at its room's outline | PASS |
+| ui.feature | A line stops at an ellipse's drawn outline | PASS |
+| ui.feature | The route picker changes a line's route | PASS |
+| ui.feature | The route picker offers the two routes | PASS |
 | ui.feature | A committed color joins the recent colors | FAIL |
 | ui.feature | A recommitted color moves to the front | FAIL |
 | ui.feature | Recent colors keep the latest 16 | FAIL |
@@ -660,11 +660,11 @@ IDs green: 189/263. Scenarios passing: 328/461.
 | ui.feature | A plain click with the room or shape tool selects an object | FAIL |
 | ui.feature | A click on an object while drawing a polygon adds a vertex | FAIL |
 | ui.feature | A click on a note with the note tool selects it | FAIL |
-| ui.feature | A click on a line with the line tool selects it | FAIL |
-| ui.feature | A click on a room with the line tool selects it | FAIL |
+| ui.feature | A click on a line with the line tool selects it | PASS |
+| ui.feature | A click on a room with the line tool selects it | PASS |
 | ui.feature | A click on empty board with the line tool adds nothing | PASS |
 | ui.feature | Shift-click with a placing tool extends the selection | FAIL |
-| ui.feature | Shift-click with the line tool extends the selection | FAIL |
+| ui.feature | Shift-click with the line tool extends the selection | PASS |
 | ui.feature | Shift-click with the feature tool extends the selection | FAIL |
 | ui.feature | Drawing a room shows its size | FAIL |
 | ui.feature | Resizing a shape shows its size | FAIL |
@@ -689,7 +689,7 @@ IDs green: 189/263. Scenarios passing: 328/461.
 | ui.feature | A vertex dragged past the box refits it | FAIL |
 | ui.feature | Dragging an edge handle inserts a vertex | FAIL |
 | ui.feature | Double-clicking a vertex handle removes the vertex | FAIL |
-| ui.feature | A polygon keeps its last three vertices | FAIL |
+| ui.feature | A polygon keeps its last three vertices | PASS |
 | ui.feature | The popover edits a label | FAIL |
 | ui.feature | An unchanged label sends nothing | PASS |
 | ui.feature | Dragging a selected room's label moves only the label | FAIL |
@@ -698,8 +698,8 @@ IDs green: 189/263. Scenarios passing: 328/461.
 | ui.feature | A dragged label keeps its exact offset with snapping on | FAIL |
 | ui.feature | A feature is drawn as a box filled with its color | PASS |
 | ui.feature | A feature shows its label below its box | FAIL |
-| ui.feature | A line label sits at the middle of its path | FAIL |
-| ui.feature | A line label sits at the middle of its drawn path | FAIL |
+| ui.feature | A line label sits at the middle of its path | PASS |
+| ui.feature | A line label sits at the middle of its drawn path | PASS |
 | ui.feature | A room label with an offset is drawn off its default position | FAIL |
 | ui.feature | A line label with an offset is drawn off the middle of its path | FAIL |
 | undo.feature | A reload empties the history | NOT RUN |
