@@ -1,5 +1,5 @@
 import { createNoteEditor, createPopover, showRoster } from "./dom.js";
-import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, dropPatch, gesturePatch, hasArea, isResizable, newBox, newNote, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, worldAnchor } from "./model.js";
+import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, dropPatch, gesturePatch, gridPoint, gridResizePatch, hasArea, isResizable, newBox, newNote, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, worldAnchor } from "./model.js";
 import { HANDLE_REACH, buildRenderList, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, readEventStream } from "./sync.js";
 
@@ -148,9 +148,11 @@ const toolClicks = {
   note: (event) => placeNote(pointerWorldPosition(event)),
 };
 
-// Where a gesture puts a point of the board. Grid snapping ([UI-8b]) belongs here and nowhere else.
-function gesturePoint(point) {
-  return point;
+// The grid period that what this member creates, moves or resizes now snaps to ([UI-8b]), or 0 while they have
+// snapping off ([UI-8]). A gesture asks once at its press, so a period changed meanwhile applies from the next
+// gesture and moves nothing already placed ([OBJ-3b]).
+function gestureGrid() {
+  return local.snapping ? model.meta.grid_period : 0;
 }
 
 // A gesture runs from a press to its release. `move` follows the pointer and may fill `preview`;
@@ -169,17 +171,21 @@ function panGesture(event) {
 }
 
 // The gesture that edits `object` by carrying one of its points as far as the pointer has travelled since
-// the press. `valuesAt` gives the object's values with the point carried somewhere; `releasedAt` those it is
-// left with there, when they differ. Every such gesture follows the same rules:
+// the press. `valuesAt` gives the object's values with the point carried somewhere, snapping it if it snaps;
+// `releasedAt` those it is left with there, when they differ. `carries` are the fields it changes. Every such
+// gesture follows the same rules:
 // - It starts from what is shown, so one begun while an earlier op is pending builds on that op's preview.
-// - A point that ends where it started is no edit, whatever the values would be ([SYNC-8b]): nothing is
-//   previewed and nothing sent.
+// - A point the pointer brings back to where it started is no edit, whatever the values would be, snapped or
+//   not ([SYNC-8b]): nothing is previewed and nothing sent. A point that travelled and snaps back to where it
+//   was gives values identical to the object's, so that is none either.
 // - Otherwise the preview is the patch a release would send ([gesturePatch]): what the gesture changed,
 //   and the placement its own pending ops had given the object at the press. What another member
 //   changes meanwhile shows through and is left alone, unless the gesture changes that field too.
 // - The carried point stays under the pointer: if the object is reparented or its parent moves meanwhile,
 //   the values are worked out against the frame it has by then ([reframed]).
-function editGesture(event, object, point, valuesAt, releasedAt = valuesAt) {
+// - What it reads but neither carries nor holds, such as the size a move picks the drop-parent by, is the
+//   object as shown by then.
+function editGesture(event, object, point, carries, valuesAt, releasedAt = valuesAt) {
   const pressed = pointerWorldPosition(event);
   const held = pendingPlacement(object, model.objects.get(object.id));
   const pressAnchor = worldAnchor({ parent: object.parent, x: 0, y: 0 }, local.shown);
@@ -193,8 +199,10 @@ function editGesture(event, object, point, valuesAt, releasedAt = valuesAt) {
       return {};
     }
 
-    const parent = held.includes("parent") ? object.parent : (local.shown.get(object.id)?.parent ?? object.parent);
-    const basis = reframed(object, pressAnchor, parent, local.shown);
+    const shown = local.shown.get(object.id) ?? object;
+    const parent = held.includes("parent") ? object.parent : shown.parent;
+    const ownFields = Object.fromEntries(["parent", ...carries, ...held].map((field) => [field, object[field]]));
+    const basis = reframed({ ...shown, ...ownFields }, pressAnchor, parent, local.shown);
 
     return gesturePatch(basis, valuesOf(basis, carried), held);
   }
@@ -215,7 +223,7 @@ function editGesture(event, object, point, valuesAt, releasedAt = valuesAt) {
     move(moved) {
       const at = pointerWorldPosition(moved);
 
-      carried = gesturePoint({ x: point.x + (at.x - pressed.x), y: point.y + (at.y - pressed.y) });
+      carried = { x: point.x + (at.x - pressed.x), y: point.y + (at.y - pressed.y) };
       show(patchFrom(valuesAt));
 
       if (travelled()) {
@@ -238,10 +246,11 @@ function moveGesture(event) {
     return null;
   }
 
-  const movedTo = (basis, anchor) => positionAt(basis, anchor, local.shown);
-  const droppedAt = (basis, anchor) => dropPatch(basis, anchor, local.shown);
+  const grid = gestureGrid();
+  const movedTo = (basis, anchor) => positionAt(basis, anchor, local.shown, grid);
+  const droppedAt = (basis, anchor) => dropPatch(basis, anchor, local.shown, grid);
 
-  return editGesture(event, object, worldAnchor(object, local.shown), movedTo, droppedAt);
+  return editGesture(event, object, worldAnchor(object, local.shown), ["x", "y"], movedTo, droppedAt);
 }
 
 // Dragging a corner of the one selected object resizes it; the opposite corner stays put.
@@ -254,15 +263,24 @@ function resizeGesture(event) {
   const { object, corner, at } = handle;
   const reach = (2 * HANDLE_REACH) / view.zoom;
   const smallest = { w: Math.min(reach, object.w), h: Math.min(reach, object.h) };
-  const resizedTo = (basis, to) => resizePatch(basis, corner, { x: to.x - at.x, y: to.y - at.y }, smallest);
+  const grid = gestureGrid();
 
-  return editGesture(event, object, at, resizedTo);
+  function resizedTo(basis, to) {
+    if (grid > 0) {
+      return gridResizePatch(basis, corner, at, to, smallest, grid, worldAnchor({ parent: basis.parent, x: 0, y: 0 }, local.shown));
+    }
+
+    return resizePatch(basis, corner, { x: to.x - at.x, y: to.y - at.y }, smallest);
+  }
+
+  return editGesture(event, object, at, ["x", "y", "w", "h"], resizedTo);
 }
 
 function boxGesture(kind) {
   return (event) => {
     const id = newId();
-    const corner = gesturePoint(pointerWorldPosition(event));
+    const grid = gestureGrid();
+    const corner = gridPoint(pointerWorldPosition(event), grid);
     const preview = createPreview();
     let box = newBox(kind, id, corner, corner);
 
@@ -270,7 +288,7 @@ function boxGesture(kind) {
       preview,
 
       move(moved) {
-        box = newBox(kind, id, corner, gesturePoint(pointerWorldPosition(moved)));
+        box = newBox(kind, id, corner, gridPoint(pointerWorldPosition(moved), grid));
 
         if (hasArea(box)) {
           preview.adds.set(id, box);
@@ -431,7 +449,8 @@ function submitPreviewed(op, preview) {
   boardChanged();
 }
 
-function placeNote(at) {
+function placeNote(clicked) {
+  const at = gridPoint(clicked, gestureGrid());
   const note = newNote(newId(), at.x, at.y);
   const placed = { ...note, ...dropPatch(note, at, local.shown) };
   const preview = createPreview();

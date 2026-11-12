@@ -82,13 +82,23 @@ export function newBox(kind, id, from, to) {
   };
 }
 
-const RESIZABLE_KINDS = ["note"];
+const RESIZABLE_KINDS = ["note", "image", "room", "shape"];
 
 // Corners in render-list order: top-left, top-right, bottom-right, bottom-left.
 const CORNER_SIGNS = [{ x: -1, y: -1 }, { x: 1, y: -1 }, { x: 1, y: 1 }, { x: -1, y: 1 }];
 
 export function isResizable(object) {
   return RESIZABLE_KINDS.includes(object.kind);
+}
+
+// The grid intersection nearest a world point ([UI-8b]); the point itself without a grid (`period` 0).
+// On a whole-numbered period the result is an exact multiple of it.
+export function gridPoint(point, period) {
+  if (!(period > 0)) {
+    return point;
+  }
+
+  return { x: Math.round(point.x / period) * period, y: Math.round(point.y / period) * period };
 }
 
 // Cosine and sine of an object's rotation, exact on quarter turns so an upright drag stays on one axis.
@@ -125,6 +135,144 @@ export function resizePatch(object, corner, drag, smallest) {
     w: object.w + grownW,
     h: object.h + grownH,
   };
+}
+
+// The grid line nearest `edge` along one axis of an upright resize, short of `limit`: not below it when the edge
+// is on the side that grows with the pointer (`sign` 1), not above it otherwise.
+function gridEdge(edge, limit, sign, period) {
+  const nearest = Math.round(edge / period) * period;
+
+  if (sign > 0) {
+    return nearest >= limit ? nearest : Math.ceil(limit / period) * period;
+  }
+
+  return nearest <= limit ? nearest : Math.floor(limit / period) * period;
+}
+
+// How much each side of an object grows when its `corner` is dragged by `drag`, in its own rotated frame.
+function growth(object, corner, drag) {
+  const { cos, sin } = turnOf(object.rot);
+  const sign = CORNER_SIGNS[corner];
+
+  return { w: sign.x * (drag.x * cos + drag.y * sin), h: sign.y * (-drag.x * sin + drag.y * cos) };
+}
+
+// The world displacement that grows the sides of an object by `grown`, the inverse of [growth].
+function dragFor(object, corner, grown) {
+  const { cos, sin } = turnOf(object.rot);
+  const sign = CORNER_SIGNS[corner];
+  const along = { x: sign.x * grown.w, y: sign.y * grown.h };
+
+  return { x: along.x * cos - along.y * sin, y: along.x * sin + along.y * cos };
+}
+
+// The grid intersection nearest `to` where the dragged `corner`, at `at`, leaves each side at least `smallest`;
+// null if there is none. Those places form a quadrant of the object's own rotated frame, and the nearest point of
+// it is `to` with each side's growth held to its minimum. An intersection lies within two periods of that point,
+// so only grid rows that close to `to` can hold the answer; on each row the quadrant is one interval of x.
+function nearestFittingIntersection(object, corner, at, to, smallest, period) {
+  const { cos, sin } = turnOf(object.rot);
+  const sign = CORNER_SIGNS[corner];
+  const least = { w: smallest.w - object.w, h: smallest.h - object.h };
+  const reached = growth(object, corner, { x: to.x - at.x, y: to.y - at.y });
+  const held = dragFor(object, corner, { w: Math.max(reached.w, least.w), h: Math.max(reached.h, least.h) });
+  const reach = Math.hypot(at.x + held.x - to.x, at.y + held.y - to.y) + 2 * period;
+
+  // Each side's growth is `along.x * (x - at.x) + along.y * (y - at.y)`, and must be at least `least`.
+  const sides = [
+    { along: { x: sign.x * cos, y: sign.x * sin }, least: least.w },
+    { along: { x: -sign.y * sin, y: sign.y * cos }, least: least.h },
+  ];
+
+  let best = null;
+  let bestDistance = reach;
+
+  for (let row = Math.ceil((to.y - reach) / period); row <= Math.floor((to.y + reach) / period); row++) {
+    const y = row * period;
+    if (Math.abs(y - to.y) > bestDistance) {
+      continue;
+    }
+
+    let low = -Infinity;
+    let high = Infinity;
+
+    for (const side of sides) {
+      const rest = side.least - side.along.y * (y - at.y);
+
+      if (side.along.x > 0) {
+        low = Math.max(low, at.x + rest / side.along.x);
+      } else if (side.along.x < 0) {
+        high = Math.min(high, at.x + rest / side.along.x);
+      } else if (rest > 0) {
+        low = Infinity;
+      }
+    }
+
+    let column = Math.round(Math.min(Math.max(to.x, low), high) / period);
+    if (column * period < low) {
+      column += 1;
+    } else if (column * period > high) {
+      column -= 1;
+    }
+
+    const x = column * period;
+    const distance = Math.hypot(x - to.x, y - to.y);
+
+    if (x >= low && x <= high && distance < bestDistance) {
+      best = { x, y };
+      bestDistance = distance;
+    }
+  }
+
+  return best;
+}
+
+// The geometry of an object after its `corner`, at `at` in the world, is dragged towards `to` and snapped to the
+// grid ([UI-8b]); the opposite corner stays where it is. The corner goes to the intersection nearest `to` among
+// those that leave each side at least `smallest`, so a grid coarser than the object never collapses it.
+// `origin` is the world anchor of the object's parent.
+// Upright, the snapped values are assigned rather than added, so a moved edge lies exactly on its grid line
+// and the stored coordinate of a child of an on-grid room is an exact multiple too; an edge already on the line
+// it snaps to keeps its values, so a drag that snaps back changes nothing ([SYNC-8b]).
+// Rotated, quarter turns included, the stored values are not corners, so the corner lands on the intersection up
+// to rounding.
+export function gridResizePatch(object, corner, at, to, smallest, period, origin) {
+  const { cos, sin } = turnOf(object.rot);
+
+  if (cos === 1 && sin === 0) {
+    return uprightGridResize(object, corner, to, smallest, period, origin);
+  }
+
+  const target = nearestFittingIntersection(object, corner, at, to, smallest, period) ?? to;
+
+  return resizePatch(object, corner, { x: target.x - at.x, y: target.y - at.y }, smallest);
+}
+
+function uprightGridResize(object, corner, to, smallest, period, origin) {
+  const sign = CORNER_SIGNS[corner];
+  const left = origin.x + object.x;
+  const top = origin.y + object.y;
+  const patch = { x: object.x, y: object.y, w: object.w, h: object.h };
+
+  if (sign.x > 0) {
+    const edge = gridEdge(to.x, left + smallest.w, 1, period);
+    patch.w = edge === left + object.w ? object.w : edge - origin.x - object.x;
+  } else {
+    const edge = gridEdge(to.x, left + object.w - smallest.w, -1, period);
+    patch.x = edge === left ? object.x : edge - origin.x;
+    patch.w = edge === left ? object.w : object.w + (object.x - patch.x);
+  }
+
+  if (sign.y > 0) {
+    const edge = gridEdge(to.y, top + smallest.h, 1, period);
+    patch.h = edge === top + object.h ? object.h : edge - origin.y - object.y;
+  } else {
+    const edge = gridEdge(to.y, top + object.h - smallest.h, -1, period);
+    patch.y = edge === top ? object.y : edge - origin.y;
+    patch.h = edge === top ? object.h : object.h + (object.y - patch.y);
+  }
+
+  return patch;
 }
 
 // Where and how large an object is. `rot` must join once a gesture rotates.
@@ -321,23 +469,38 @@ export function dropParent(object, anchor, objects) {
 
 // The coordinates of an object, under the parent it has, once its anchor is at `anchor` in the world:
 // its own, shifted by as much as the anchor is.
-export function positionAt(object, anchor, objects) {
+// With a grid the anchor goes to the nearest intersection ([UI-8b]), and the coordinates are that intersection
+// against the parent's anchor, so they are exact multiples of the period while the parent is on the grid. An
+// anchor that snaps back to where it was keeps the object's own values ([SYNC-8b]).
+export function positionAt(object, anchor, objects, grid = 0) {
   const from = worldAnchor(object, objects);
+
+  if (grid > 0) {
+    const snapped = gridPoint(anchor, grid);
+    const origin = worldAnchor({ parent: object.parent, x: 0, y: 0 }, objects);
+
+    return {
+      x: snapped.x === from.x ? object.x : snapped.x - origin.x,
+      y: snapped.y === from.y ? object.y : snapped.y - origin.y,
+    };
+  }
 
   return { x: object.x + (anchor.x - from.x), y: object.y + (anchor.y - from.y) };
 }
 
-// The patch placing an object whose anchor is `anchor` in the world: its position under the parent it has,
-// or under another drop-parent, against that parent's anchor and carrying it ([ROOM-4]).
-export function dropPatch(object, anchor, objects) {
-  const parent = dropParent(object, anchor, objects);
+// The patch placing an object whose anchor is `anchor` in the world, snapped to `grid` if there is one: its
+// position under the parent it has, or under another drop-parent, against that parent's anchor and carrying
+// it ([ROOM-4]). The drop-parent is the one for where the object lands.
+export function dropPatch(object, anchor, objects, grid = 0) {
+  const landed = gridPoint(anchor, grid);
+  const parent = dropParent(object, landed, objects);
   const parentId = parent ? parent.id : "";
 
   if (parentId === (object.parent ?? "")) {
-    return positionAt(object, anchor, objects);
+    return positionAt(object, anchor, objects, grid);
   }
 
   const origin = parent ? worldAnchor(parent, objects) : { x: 0, y: 0 };
 
-  return { parent: parentId, x: anchor.x - origin.x, y: anchor.y - origin.y };
+  return { parent: parentId, x: landed.x - origin.x, y: landed.y - origin.y };
 }

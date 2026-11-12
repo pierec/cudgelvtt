@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 173/221. Scenarios passing: 246/311.
+IDs green: 173/221. Scenarios passing: 252/314.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -218,7 +218,7 @@ IDs green: 173/221. Scenarios passing: 246/311.
 | UI-7 | GREEN | 2 | ui |
 | UI-7b | GREEN | 2 | ui |
 | UI-8 | GREEN | 2 | ui |
-| UI-8b | RED | 5 | ui |
+| UI-8b | RED | 8 | ui |
 | UI-9 | RED | 2 | ui |
 | UI-10 | RED | 2 | ui |
 | UI-10b | GREEN | 1 | ui |
@@ -495,9 +495,12 @@ IDs green: 173/221. Scenarios passing: 246/311.
 | ui.feature | The popover deletes the selection | PASS |
 | ui.feature | Snapping starts on | PASS |
 | ui.feature | Toggling snapping stays local to one client | PASS |
-| ui.feature | A created room snaps to the grid | FAIL |
-| ui.feature | A moved room snaps to the grid | FAIL |
-| ui.feature | A room resize snaps to the grid | FAIL |
+| ui.feature | A created room snaps to the grid | PASS |
+| ui.feature | A moved room snaps to the grid | PASS |
+| ui.feature | A room resize snaps to the grid | PASS |
+| ui.feature | A placed note snaps to the grid | PASS |
+| ui.feature | A moved note snaps to the grid | PASS |
+| ui.feature | A note resize snaps to the grid | PASS |
 | ui.feature | A corridor endpoint snaps to the grid | FAIL |
 | ui.feature | Snapping off keeps exact positions | PASS |
 | ui.feature | Renaming in the top bar reaches other members | FAIL |
