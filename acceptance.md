@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 213/233. Scenarios passing: 316/346.
+IDs green: 215/236. Scenarios passing: 322/355.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -237,6 +237,9 @@ IDs green: 213/233. Scenarios passing: 316/346.
 | UI-14b | GREEN | 2 | ui |
 | UI-14d | GREEN | 1 | ui |
 | UI-14c | GREEN | 1 | ui |
+| UI-15 | GREEN | 4 | ui |
+| UI-15b | GREEN | 2 | ui |
+| UI-15c | RED | 3 | ui |
 
 ## Scenarios
 
@@ -558,6 +561,15 @@ IDs green: 213/233. Scenarios passing: 316/346.
 | ui.feature | A taken remembered name falls back to the prompt | PASS |
 | ui.feature | The name prompt refuses a taken name | PASS |
 | ui.feature | A member renames from the board | PASS |
+| ui.feature | A room is drawn by its shape | PASS |
+| ui.feature | An ellipse room is inscribed in its box | PASS |
+| ui.feature | A rotated shape turns its outline | PASS |
+| ui.feature | A changed shape is redrawn | PASS |
+| ui.feature | A room shows its label | PASS |
+| ui.feature | A relabelled room shows its new label | PASS |
+| ui.feature | A dropped image is drawn | FAIL |
+| ui.feature | Another member sees a dropped image | FAIL |
+| ui.feature | A stretched image fills its box | FAIL |
 | undo.feature | A reload empties the history | NOT RUN |
 | undo.feature | A second tab has its own history | NOT RUN |
 | undo.feature | An echoed op enters the history | NOT RUN |

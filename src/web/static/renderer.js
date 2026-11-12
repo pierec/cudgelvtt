@@ -1,6 +1,6 @@
 // The view, the render list derived from the objects to show, and drawing.
 
-import { byZThenId, corridorPoints, doorPoint, isResizable, worldAnchor } from "./model.js";
+import { byZThenId, corridorPoints, doorPoint, isResizable, outlinePolygon, worldAnchor } from "./model.js";
 
 const FULL_ZOOM = 1;
 const MIN_ZOOM = 0.1;
@@ -21,6 +21,7 @@ const HANDLE_SIZE = 8;
 const DOOR_COLOR = "#8a5a2b";
 const DOOR_RADIUS = 4;
 const DOOR_LABEL_SIZE = 12;
+const ROOM_LABEL_SIZE = 16;
 const CORRIDOR_COLOR = "#d9d2c3";
 
 // How close, in CSS pixels, a press must be to a corner to grab its resize handle.
@@ -158,10 +159,33 @@ function renderEntry(object, objects, measure) {
   const entry = { id: object.id, kind: object.kind, center, corners: unrotated.map((corner) => rotatedAround(center, corner, object.rot)) };
 
   if (object.kind === "room") {
-    return { ...entry, doors: (object.props?.doors ?? []).map((door) => ({ ...door, ...doorPoint(object, objects, door) })) };
+    return {
+      ...entry,
+      ...outlineOf(object, anchor, center),
+      doors: (object.props?.doors ?? []).map((door) => ({ ...door, ...doorPoint(object, objects, door) })),
+      label: String(object.props?.label ?? ""),
+    };
+  }
+
+  if (object.kind === "shape") {
+    return { ...entry, ...outlineOf(object, anchor, center) };
   }
 
   return object.kind === "note" ? { ...entry, rot: object.rot || 0, ...layoutNote(object, measure) } : entry;
+}
+
+// The world vertices of an object's `shape` outline ([ROOM-10b]) turned with it; an ellipse has none, only radii.
+function outlineOf(object, anchor, center) {
+  const rot = object.rot || 0;
+  const polygon = outlinePolygon(object.props?.shape, object.w, object.h);
+
+  if (!polygon) {
+    return { rot, outline: [], radii: { x: object.w / 2, y: object.h / 2 } };
+  }
+
+  const outline = polygon.map((vertex) => rotatedAround(center, { x: anchor.x + vertex.x, y: anchor.y + vertex.y }, rot));
+
+  return { rot, outline };
 }
 
 // A corridor's `corners` bound its resolved points, widened by half its width, so it can be hit and marked.
@@ -313,14 +337,8 @@ function drawHandles(context, points, zoom) {
 }
 
 function drawSelectionMark(context, entry, zoom) {
-  const [first, ...rest] = entry.corners;
-
   context.beginPath();
-  context.moveTo(first.x, first.y);
-  for (const corner of rest) {
-    context.lineTo(corner.x, corner.y);
-  }
-  context.closePath();
+  tracePolygon(context, entry.corners);
 
   context.lineWidth = SELECTION_LINE_WIDTH / zoom;
   context.strokeStyle = SELECTION_COLOR;
@@ -333,14 +351,12 @@ function drawOutline(context, entry, object) {
     return;
   }
 
-  const [first, ...rest] = entry.corners;
-
   context.beginPath();
-  context.moveTo(first.x, first.y);
-  for (const corner of rest) {
-    context.lineTo(corner.x, corner.y);
+  if (entry.radii) {
+    context.ellipse(entry.center.x, entry.center.y, entry.radii.x, entry.radii.y, (entry.rot * Math.PI) / 180, 0, 2 * Math.PI);
+  } else {
+    tracePolygon(context, entry.outline ?? entry.corners);
   }
-  context.closePath();
 
   context.fillStyle = object?.props?.color || FALLBACK_FILL;
   context.fill();
@@ -349,6 +365,30 @@ function drawOutline(context, entry, object) {
   if (entry.kind === "note") {
     drawNoteText(context, entry, object);
   }
+
+  if (entry.label) {
+    drawRoomLabel(context, entry);
+  }
+}
+
+function tracePolygon(context, vertices) {
+  const [first, ...rest] = vertices;
+
+  context.moveTo(first.x, first.y);
+  for (const vertex of rest) {
+    context.lineTo(vertex.x, vertex.y);
+  }
+  context.closePath();
+}
+
+function drawRoomLabel(context, entry) {
+  context.save();
+  context.fillStyle = TEXT_COLOR;
+  context.font = `${ROOM_LABEL_SIZE}px ${NOTE_FONT}`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(entry.label, entry.center.x, entry.center.y);
+  context.restore();
 }
 
 function drawCorridor(context, entry) {
