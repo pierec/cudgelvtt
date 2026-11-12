@@ -583,6 +583,82 @@ export function worldOutline(object, objects) {
   return { center, rot, polygon: polygon.map((vertex) => rotatedAround(center, { x: anchor.x + vertex.x, y: anchor.y + vertex.y }, rot)) };
 }
 
+export const MIN_POLYGON_POINTS = 3;
+export const MAX_POLYGON_POINTS = 64;
+
+export function isPolygon(object) {
+  return (object?.kind === "room" || object?.kind === "shape") && object.props?.shape === "poly";
+}
+
+// A `poly` room's or shape's vertices in the world, in drawing order, as they stand before any turn ([OBJ-16]).
+export function polygonVertices(object, objects) {
+  const anchor = worldAnchor(object, objects);
+
+  return outlinePolygon("poly", object.w, object.h, object.props?.points).map((vertex) => ({ x: anchor.x + vertex.x, y: anchor.y + vertex.y }));
+}
+
+// The middle of each edge of a closed polygon, the edge from each vertex to the next.
+export function edgeMiddles(vertices) {
+  return vertices.map((vertex, index) => {
+    const next = vertices[(index + 1) % vertices.length];
+
+    return { x: (vertex.x + next.x) / 2, y: (vertex.y + next.y) / 2 };
+  });
+}
+
+// The box that fits world `vertices`, positioned against `origin`, its parent's anchor, with the vertices as
+// fractions of it ([OBJ-16]); null when they enclose no area.
+export function fittedPolygon(vertices, origin = { x: 0, y: 0 }) {
+  const xs = vertices.map((vertex) => vertex.x);
+  const ys = vertices.map((vertex) => vertex.y);
+  const left = Math.min(...xs);
+  const top = Math.min(...ys);
+  const w = Math.max(...xs) - left;
+  const h = Math.max(...ys) - top;
+
+  if (!(w > 0 && h > 0)) {
+    return null;
+  }
+
+  return { x: left - origin.x, y: top - origin.y, w, h, points: vertices.map((vertex) => ({ x: (vertex.x - left) / w, y: (vertex.y - top) / h })) };
+}
+
+// The `poly` room or shape whose box fits world `vertices` ([UI-27b]); null for fewer than three or no area.
+export function newPolygon(kind, id, vertices) {
+  const fitted = vertices.length >= MIN_POLYGON_POINTS ? fittedPolygon(vertices) : null;
+  if (!fitted) {
+    return null;
+  }
+
+  const { points, ...box } = fitted;
+
+  return { id, kind, parent: "", ...box, rot: 0, props: { ...BOX_PROPS[kind](), shape: "poly", points } };
+}
+
+// The values of a `poly` room or shape whose vertices become world `vertices`: the box refitted to them and the
+// points re-expressed against it ([UI-28]); null when they enclose no area.
+export function reshapedPolygon(object, vertices, objects) {
+  const fitted = fittedPolygon(vertices, worldAnchor({ parent: object.parent, x: 0, y: 0 }, objects));
+  if (!fitted) {
+    return null;
+  }
+
+  const { points, ...box } = fitted;
+
+  return { ...box, props: { ...object.props, points } };
+}
+
+// Props after `change`; a shape other than `poly` carries no points ([UI-2c]).
+export function changedProps(props, change) {
+  const changed = { ...props, ...change };
+
+  if ("shape" in changed && changed.shape !== "poly") {
+    delete changed.points;
+  }
+
+  return changed;
+}
+
 // A world point in an ellipse outline's own frame, scaled so that its boundary is the unit circle.
 function onUnitCircle(outline, point) {
   const local = rotatedAround(outline.center, point, -outline.rot);

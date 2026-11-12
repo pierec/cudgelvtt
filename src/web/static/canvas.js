@@ -1,5 +1,5 @@
 import { createClearConfirmation, createNamePrompt, createNoteEditor, createPopover, createRejoinOverlay, createSharePanel, createTopBar, showConnection, showNotices, showRoster } from "./dom.js";
-import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, dropPatch, gesturePatch, gridPoint, gridResizePatch, hasArea, isResizable, lineEndAt, newBox, newImage, newFeature, newLine, newNote, ownName, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, sameLineEnd, worldAnchor } from "./model.js";
+import { MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, applyOpEvent, applyPresence, applySnapshot, byZThenId, changedProps, createModel, createPreview, dropPatch, edgeMiddles, gesturePatch, gridPoint, gridResizePatch, hasArea, isPolygon, isResizable, lineEndAt, newBox, newImage, newFeature, newLine, newNote, newPolygon, ownName, polygonVertices, pendingPlacement, positionAt, previewedObjects, reframed, reshapedPolygon, resizePatch, sameLineEnd, worldAnchor } from "./model.js";
 import { HANDLE_REACH, LINE_REACH, buildRenderList, createImageCache, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, postName, readEventStream } from "./sync.js";
 
@@ -79,6 +79,7 @@ const local = {
   connection: "connecting",
   handledLostSoul: "",
   naming: false,
+  drawing: null,
 };
 
 const selectOnEcho = new Set();
@@ -95,7 +96,7 @@ function scheduleDraw() {
   drawScheduled = true;
   requestAnimationFrame(() => {
     drawScheduled = false;
-    draw(context, devicePixelRatio, view, local.renderList, local.shown, local.selection, images);
+    draw(context, devicePixelRatio, view, local.renderList, local.shown, local.selection, images, local.drawing?.vertices ?? null);
     editor.follow();
     popover.show(selectedObjects());
   });
@@ -131,6 +132,7 @@ function selectedObjects() {
 
 function selectTool(tool) {
   editor.finish();
+  abandonPolygon();
   local.tool = tool;
 
   for (const button of toolButtons) {
@@ -172,7 +174,7 @@ function selectAt(point, extend) {
 function handleUnder(point) {
   const entry = local.selection.length === 1 ? local.renderList.find((candidate) => candidate.id === local.selection[0]) : undefined;
   const object = entry && local.shown.get(entry.id);
-  if (!object || !isResizable(object)) {
+  if (!object || !isResizable(object) || isPolygon(object)) {
     return null;
   }
 
@@ -181,16 +183,111 @@ function handleUnder(point) {
   return corner < 0 ? null : { object, corner, at: entry.corners[corner] };
 }
 
+// The vertex or edge handle of the one selected `poly` room or shape that lies under a point, if any: `index` is
+// the vertex, or for an edge handle the vertex the edge starts at. A turned polygon offers none.
+function polygonHandleUnder(point) {
+  const entry = local.selection.length === 1 ? local.renderList.find((candidate) => candidate.id === local.selection[0]) : undefined;
+  const object = entry && local.shown.get(entry.id);
+  if (!isPolygon(object) || object.rot) {
+    return null;
+  }
+
+  const reach = HANDLE_REACH / view.zoom;
+  const near = (at) => Math.hypot(at.x - point.x, at.y - point.y) <= reach;
+  const vertices = polygonVertices(object, local.shown);
+  const vertex = vertices.findIndex(near);
+
+  if (vertex >= 0) {
+    return { object, index: vertex, at: vertices[vertex], edge: false };
+  }
+
+  if (vertices.length >= MAX_POLYGON_POINTS) {
+    return null;
+  }
+
+  const middles = edgeMiddles(vertices);
+  const edge = middles.findIndex(near);
+
+  return edge < 0 ? null : { object, index: edge, at: middles[edge], edge: true };
+}
+
 function clickToSelect(event) {
   const point = pointerWorldPosition(event);
 
-  if (!handleUnder(point)) {
+  if (!handleUnder(point) && !polygonHandleUnder(point)) {
     selectAt(point, event.shiftKey);
+  }
+}
+
+// With the room or shape tool, a click on empty board starts a polygon and each later click adds a vertex,
+// snapped, wherever it lands ([UI-27], [UI-27c]); a click on the first vertex finishes it ([UI-27b]). A click
+// on an object while none is being drawn selects it ([UI-24c]).
+function clickPolygonTool(event) {
+  const clicked = pointerWorldPosition(event);
+
+  if (!local.drawing) {
+    if (entryUnder(clicked)) {
+      selectAt(clicked, event.shiftKey);
+      return;
+    }
+
+    local.drawing = { kind: local.tool, vertices: [] };
+  }
+
+  const vertices = local.drawing.vertices;
+  const reach = HANDLE_REACH / view.zoom;
+  const near = (vertex) => vertex && Math.hypot(clicked.x - vertex.x, clicked.y - vertex.y) <= reach;
+
+  if (near(vertices[0]) && vertices.length >= MIN_POLYGON_POINTS) {
+    finishPolygon();
+    return;
+  }
+
+  const vertex = gridPoint(clicked, gestureGrid());
+  const last = vertices[vertices.length - 1];
+  const repeated = near(vertices[0]) || near(last) || (last && last.x === vertex.x && last.y === vertex.y);
+
+  if (!repeated && vertices.length < MAX_POLYGON_POINTS) {
+    vertices.push(vertex);
+  }
+
+  scheduleDraw();
+}
+
+// The polygon being drawn becomes one `add`, parented like any room or shape; fewer than three vertices add
+// nothing ([UI-27b]).
+function finishPolygon() {
+  const drawing = local.drawing;
+  if (!drawing) {
+    return;
+  }
+
+  local.drawing = null;
+
+  const polygon = newPolygon(drawing.kind, newId(), drawing.vertices);
+  if (!polygon) {
+    scheduleDraw();
+    return;
+  }
+
+  const placed = { ...polygon, ...dropPatch(polygon, { x: polygon.x, y: polygon.y }, local.shown) };
+  const preview = createPreview();
+
+  preview.adds.set(placed.id, placed);
+  submitPreviewed({ type: "add", object: placed }, preview);
+}
+
+function abandonPolygon() {
+  if (local.drawing) {
+    local.drawing = null;
+    scheduleDraw();
   }
 }
 
 const toolClicks = {
   select: clickToSelect,
+  room: clickPolygonTool,
+  shape: clickPolygonTool,
   line: (event) => selectAt(pointerWorldPosition(event), event.shiftKey),
   note: (event) => placeNote(pointerWorldPosition(event)),
   feature: (event) => placeFeatureOrSelect(event),
@@ -330,6 +427,51 @@ function lineEndGesture(event) {
   return editGesture(event, end.line, end.at, ["props"], draggedTo);
 }
 
+// Dragging a vertex handle of the selected polygon moves that vertex, and dragging an edge handle inserts one
+// there and moves it, snapped; the box is refitted to the vertices ([UI-28], [UI-28b]).
+function polygonGesture(event) {
+  const handle = polygonHandleUnder(pointerWorldPosition(event));
+  if (!handle) {
+    return null;
+  }
+
+  const grid = gestureGrid();
+  const { index, edge } = handle;
+
+  function reshaped(basis, carried) {
+    const vertices = polygonVertices(basis, local.shown);
+    const at = gridPoint(carried, grid);
+    const unchanged = { props: basis.props };
+
+    if (index >= vertices.length || (!edge && at.x === vertices[index].x && at.y === vertices[index].y)) {
+      return unchanged;
+    }
+
+    const moved = edge ? vertices.toSpliced(index + 1, 0, at) : vertices.with(index, at);
+
+    return reshapedPolygon(basis, moved, local.shown) ?? unchanged;
+  }
+
+  return editGesture(event, handle.object, handle.at, ["x", "y", "w", "h", "props"], reshaped);
+}
+
+// Double-clicking a vertex handle of the selected polygon removes that vertex, keeping at least three ([UI-28c]).
+function removePolygonVertex(point) {
+  const handle = polygonHandleUnder(point);
+  if (!handle || handle.edge) {
+    return false;
+  }
+
+  const vertices = polygonVertices(handle.object, local.shown);
+  const values = vertices.length > MIN_POLYGON_POINTS ? reshapedPolygon(handle.object, vertices.toSpliced(handle.index, 1), local.shown) : null;
+
+  if (values) {
+    submitPatch(handle.object.id, values);
+  }
+
+  return true;
+}
+
 function moveGesture(event) {
   const object = local.shown.get(entryUnder(pointerWorldPosition(event))?.id);
   if (!object) {
@@ -420,7 +562,7 @@ function lineGesture(event) {
 }
 
 const toolGestures = {
-  select: (event) => resizeGesture(event) ?? lineEndGesture(event) ?? moveGesture(event),
+  select: (event) => polygonGesture(event) ?? resizeGesture(event) ?? lineEndGesture(event) ?? moveGesture(event),
   pan: panGesture,
   line: lineGesture,
   room: boxGesture("room"),
@@ -647,6 +789,13 @@ function onSpace(event, held) {
 function onKeyDown(event) {
   if (event.code === "Space") {
     onSpace(event, true);
+  } else if (local.drawing && (event.key === "Enter" || event.key === "Escape") && !matches(event.target, TEXT_ENTRY)) {
+    event.preventDefault();
+    if (event.key === "Enter") {
+      finishPolygon();
+    } else {
+      abandonPolygon();
+    }
   } else if (event.key === "Delete" && !event.repeat && !matches(event.target, TEXT_ENTRY)) {
     deleteSelection();
   }
@@ -741,7 +890,7 @@ function onDrop(event) {
 
 function commitProps(id, change) {
   const object = local.shown.get(id);
-  const props = { ...object.props, ...change };
+  const props = changedProps(object.props, change);
   const preview = createPreview();
 
   preview.patches.set(id, { props });
@@ -841,6 +990,9 @@ function installSeam() {
     get snapping() {
       return local.snapping;
     },
+    get drawing() {
+      return local.drawing ? structuredClone(local.drawing.vertices) : null;
+    },
     worldToScreen: (x, y) => worldToScreen(view, x, y),
   };
 
@@ -876,6 +1028,15 @@ for (const control of [resetZoomButton, snapBox.closest("label"), ...toolButtons
 }
 
 canvas.addEventListener("dblclick", (event) => {
+  if (local.drawing) {
+    finishPolygon();
+    return;
+  }
+
+  if (local.tool === "select" && removePolygonVertex(pointerWorldPosition(event))) {
+    return;
+  }
+
   const hit = local.tool === "select" ? entryUnder(pointerWorldPosition(event)) : undefined;
 
   if (hit?.kind === "note") {

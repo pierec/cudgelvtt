@@ -1,6 +1,6 @@
 // The view, the render list derived from the objects to show, and drawing.
 
-import { drawOrder, isResizable, linePath, lineEnds, outlineContains, pathLength, pointAlong, rotatedAround, worldAnchor, worldOutline } from "./model.js";
+import { drawOrder, edgeMiddles, isPolygon, isResizable, linePath, lineEnds, outlineContains, pathLength, pointAlong, rotatedAround, worldAnchor, worldOutline } from "./model.js";
 
 const FULL_ZOOM = 1;
 const MIN_ZOOM = 0.1;
@@ -18,6 +18,7 @@ export const NOTE_PADDING = 4;
 export const DEFAULT_NOTE_SIZE = 14;
 export const LINE_HEIGHT_RATIO = 1.25;
 const HANDLE_SIZE = 8;
+const EDGE_HANDLE_SIZE = 6;
 const ROOM_LABEL_SIZE = 16;
 const LINE_LABEL_SIZE = 12;
 
@@ -279,7 +280,8 @@ export function createImageCache(directory, onLoad) {
   };
 }
 
-export function draw(context, pixelRatio, view, renderList, objects, selection, images) {
+// `drawing` is the vertices of the polygon being drawn, if any.
+export function draw(context, pixelRatio, view, renderList, objects, selection, images, drawing) {
   const canvas = context.canvas;
 
   context.setTransform(1, 0, 0, 1, 0, 0);
@@ -300,15 +302,35 @@ export function draw(context, pixelRatio, view, renderList, objects, selection, 
   }
 
   const [only] = selection.length === 1 ? renderList.filter((entry) => entry.id === selection[0]) : [];
-  if (only && isResizable(objects.get(only.id))) {
+  const onlyObject = only && objects.get(only.id);
+  if (isPolygon(onlyObject)) {
+    if (!onlyObject.rot) {
+      drawHandles(context, only.outline, view.zoom);
+      drawHandles(context, edgeMiddles(only.outline), view.zoom, EDGE_HANDLE_SIZE);
+    }
+  } else if (only && isResizable(onlyObject)) {
     drawHandles(context, only.corners, view.zoom);
   } else if (only?.kind === "line") {
     drawHandles(context, only.ends, view.zoom);
   }
+
+  if (drawing?.length > 0) {
+    drawPolygonInProgress(context, drawing, view.zoom);
+  }
 }
 
-function drawHandles(context, points, zoom) {
-  const size = HANDLE_SIZE / zoom;
+function drawPolygonInProgress(context, vertices, zoom) {
+  context.beginPath();
+  tracePath(context, vertices);
+  context.lineWidth = SELECTION_LINE_WIDTH / zoom;
+  context.strokeStyle = SELECTION_COLOR;
+  context.stroke();
+
+  drawHandles(context, vertices, zoom);
+}
+
+function drawHandles(context, points, zoom, handleSize = HANDLE_SIZE) {
+  const size = handleSize / zoom;
 
   context.fillStyle = FALLBACK_FILL;
   context.strokeStyle = SELECTION_COLOR;

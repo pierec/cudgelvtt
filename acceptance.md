@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 211/263. Scenarios passing: 380/461.
+IDs green: 223/263. Scenarios passing: 397/461.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -62,7 +62,7 @@ IDs green: 211/263. Scenarios passing: 380/461.
 | OBJ-14 | GREEN | 3 | http |
 | OBJ-14b | GREEN | 1 | http |
 | OBJ-15 | GREEN | 2 | http |
-| OBJ-16 | RED | 3 | http, ui |
+| OBJ-16 | GREEN | 3 | http, ui |
 | OBJ-17 | GREEN | 1 | http |
 | ROOM-1 | GREEN | 3 | http, ui |
 | ROOM-1b | GREEN | 2 | http, ui |
@@ -203,7 +203,7 @@ IDs green: 211/263. Scenarios passing: 380/461.
 | UI-1c | GREEN | 1 | ui |
 | UI-2 | GREEN | 1 | ui |
 | UI-2b | GREEN | 3 | ui |
-| UI-2c | RED | 2 | ui |
+| UI-2c | GREEN | 2 | ui |
 | UI-4 | GREEN | 1 | ui |
 | UI-4b | GREEN | 2 | ui |
 | UI-4d | GREEN | 1 | ui |
@@ -213,7 +213,7 @@ IDs green: 211/263. Scenarios passing: 380/461.
 | UI-7c | GREEN | 4 | ui |
 | UI-7b | GREEN | 2 | ui |
 | UI-8 | GREEN | 2 | ui |
-| UI-8b | RED | 14 | ui |
+| UI-8b | GREEN | 14 | ui |
 | UI-9 | GREEN | 2 | ui |
 | UI-10 | GREEN | 2 | ui |
 | UI-10b | GREEN | 1 | ui |
@@ -243,23 +243,23 @@ IDs green: 211/263. Scenarios passing: 380/461.
 | UI-23c | RED | 2 | ui |
 | UI-24 | GREEN | 1 | ui |
 | UI-24b | RED | 3 | ui |
-| UI-24c | RED | 2 | ui |
+| UI-24c | GREEN | 2 | ui |
 | UI-24d | RED | 1 | ui |
 | UI-24e | GREEN | 3 | ui |
-| UI-24f | RED | 3 | ui |
+| UI-24f | GREEN | 3 | ui |
 | UI-25 | RED | 1 | ui |
 | UI-25b | RED | 1 | ui |
 | UI-25c | RED | 2 | ui |
 | UI-25d | RED | 1 | ui |
 | UI-26 | GREEN | 5 | ui |
 | UI-26b | GREEN | 2 | ui |
-| UI-27 | RED | 1 | ui |
-| UI-27b | RED | 5 | ui |
-| UI-27c | RED | 1 | ui |
-| UI-27d | RED | 2 | ui |
-| UI-28 | RED | 3 | ui |
-| UI-28b | RED | 1 | ui |
-| UI-28c | RED | 2 | ui |
+| UI-27 | GREEN | 1 | ui |
+| UI-27b | GREEN | 5 | ui |
+| UI-27c | GREEN | 1 | ui |
+| UI-27d | GREEN | 2 | ui |
+| UI-28 | GREEN | 3 | ui |
+| UI-28b | GREEN | 1 | ui |
+| UI-28c | GREEN | 2 | ui |
 | UI-29 | RED | 2 | ui |
 | UI-30 | RED | 2 | ui |
 | UI-30b | RED | 1 | ui |
@@ -562,7 +562,7 @@ IDs green: 211/263. Scenarios passing: 380/461.
 | ui.feature | The popover changes a room shape | PASS |
 | ui.feature | The popover changes a fill color | PASS |
 | ui.feature | The shape picker offers only the preset shapes | PASS |
-| ui.feature | Picking a preset shape drops a polygon's points | FAIL |
+| ui.feature | Picking a preset shape drops a polygon's points | PASS |
 | ui.feature | The note tool places a note in edit mode | PASS |
 | ui.feature | Double-clicking re-opens a note | PASS |
 | ui.feature | Note text is sent when editing ends | PASS |
@@ -586,8 +586,8 @@ IDs green: 211/263. Scenarios passing: 380/461.
 | ui.feature | A moved note snaps to the grid | PASS |
 | ui.feature | A note resize snaps to the grid | PASS |
 | ui.feature | A drawn line's free ends snap to the grid | PASS |
-| ui.feature | Polygon vertices snap to the grid | FAIL |
-| ui.feature | A dragged vertex snaps to the grid | FAIL |
+| ui.feature | Polygon vertices snap to the grid | PASS |
+| ui.feature | A dragged vertex snaps to the grid | PASS |
 | ui.feature | A moved feature snaps to the grid | PASS |
 | ui.feature | A dropped image snaps to the grid | PASS |
 | ui.feature | Snapping off keeps exact positions | PASS |
@@ -657,13 +657,13 @@ IDs green: 211/263. Scenarios passing: 380/461.
 | ui.feature | The room tool stays active after placing a room | PASS |
 | ui.feature | A placed room becomes the selection | FAIL |
 | ui.feature | A drawn line becomes the selection | FAIL |
-| ui.feature | A plain click with the room or shape tool selects an object | FAIL |
-| ui.feature | A click on an object while drawing a polygon adds a vertex | FAIL |
+| ui.feature | A plain click with the room or shape tool selects an object | PASS |
+| ui.feature | A click on an object while drawing a polygon adds a vertex | PASS |
 | ui.feature | A click on a note with the note tool selects it | FAIL |
 | ui.feature | A click on a line with the line tool selects it | PASS |
 | ui.feature | A click on a room with the line tool selects it | PASS |
 | ui.feature | A click on empty board with the line tool adds nothing | PASS |
-| ui.feature | Shift-click with a placing tool extends the selection | FAIL |
+| ui.feature | Shift-click with a placing tool extends the selection | PASS |
 | ui.feature | Shift-click with the line tool extends the selection | PASS |
 | ui.feature | Shift-click with the feature tool extends the selection | PASS |
 | ui.feature | Drawing a room shows its size | FAIL |
@@ -677,18 +677,18 @@ IDs green: 211/263. Scenarios passing: 380/461.
 | ui.feature | A click inside a room places a feature in it | PASS |
 | ui.feature | A click on a feature with the feature tool selects it | PASS |
 | ui.feature | A placed feature becomes the selection | PASS |
-| ui.feature | Clicks with the room tool draw a polygon | FAIL |
-| ui.feature | Enter finishes a polygon | FAIL |
-| ui.feature | Clicking the first vertex finishes a polygon | FAIL |
-| ui.feature | A double-click finishes a polygon | FAIL |
-| ui.feature | A finished polygon's box fits its vertices | FAIL |
+| ui.feature | Clicks with the room tool draw a polygon | PASS |
+| ui.feature | Enter finishes a polygon | PASS |
+| ui.feature | Clicking the first vertex finishes a polygon | PASS |
+| ui.feature | A double-click finishes a polygon | PASS |
+| ui.feature | A finished polygon's box fits its vertices | PASS |
 | ui.feature | A polygon of two vertices adds nothing | PASS |
-| ui.feature | Esc abandons a polygon | FAIL |
-| ui.feature | Choosing another tool abandons a polygon | FAIL |
-| ui.feature | Dragging a vertex handle moves the vertex | FAIL |
-| ui.feature | A vertex dragged past the box refits it | FAIL |
-| ui.feature | Dragging an edge handle inserts a vertex | FAIL |
-| ui.feature | Double-clicking a vertex handle removes the vertex | FAIL |
+| ui.feature | Esc abandons a polygon | PASS |
+| ui.feature | Choosing another tool abandons a polygon | PASS |
+| ui.feature | Dragging a vertex handle moves the vertex | PASS |
+| ui.feature | A vertex dragged past the box refits it | PASS |
+| ui.feature | Dragging an edge handle inserts a vertex | PASS |
+| ui.feature | Double-clicking a vertex handle removes the vertex | PASS |
 | ui.feature | A polygon keeps its last three vertices | PASS |
 | ui.feature | The popover edits a label | FAIL |
 | ui.feature | An unchanged label sends nothing | PASS |
