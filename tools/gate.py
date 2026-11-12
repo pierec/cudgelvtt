@@ -29,6 +29,7 @@ CUMULATIVE_SELECTORS: dict[str, str | None] = {
     "M2": "http",
     "M3": "http or (ui and not undo)",
     "M3b": "http or (ui and not undo)",
+    "M3c": "http or (ui and not undo)",
     "M4": ALL_SCENARIOS,
     "M5": ALL_SCENARIOS,
 }
