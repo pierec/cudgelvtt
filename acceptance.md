@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 193/221. Scenarios passing: 272/314.
+IDs green: 195/221. Scenarios passing: 275/315.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -50,7 +50,7 @@ IDs green: 193/221. Scenarios passing: 272/314.
 | OBJ-9c | GREEN | 1 | ui |
 | OBJ-9d | GREEN | 2 | ui |
 | OBJ-10 | GREEN | 1 | http |
-| OBJ-10b | RED | 2 | http, ui |
+| OBJ-10b | GREEN | 2 | http, ui |
 | OBJ-11 | GREEN | 1 | http |
 | OBJ-11b | GREEN | 1 | http |
 | OBJ-12 | GREEN | 1 | http |
@@ -212,13 +212,13 @@ IDs green: 193/221. Scenarios passing: 272/314.
 | UI-4b | GREEN | 2 | ui |
 | UI-4d | GREEN | 1 | ui |
 | UI-4c | GREEN | 1 | ui |
-| UI-5 | RED | 1 | ui |
+| UI-5 | GREEN | 1 | ui |
 | UI-6 | GREEN | 1 | ui |
 | UI-6b | GREEN | 1 | ui |
 | UI-7 | GREEN | 2 | ui |
 | UI-7b | GREEN | 2 | ui |
 | UI-8 | GREEN | 2 | ui |
-| UI-8b | GREEN | 8 | ui |
+| UI-8b | GREEN | 9 | ui |
 | UI-9 | RED | 2 | ui |
 | UI-10 | RED | 2 | ui |
 | UI-10b | GREEN | 1 | ui |
@@ -342,7 +342,7 @@ IDs green: 193/221. Scenarios passing: 272/314.
 | obj.feature | Overflowing note text is clipped | PASS |
 | obj.feature | Fitting note text is not clipped | PASS |
 | obj.feature | An image references its uploaded file | PASS |
-| obj.feature | A dropped image fits the default size | FAIL |
+| obj.feature | A dropped image fits the default size | PASS |
 | obj.feature | An image can be stretched freely | PASS |
 | obj.feature | A corridor can mix point types | PASS |
 | obj.feature | A corridor with a size is rejected | PASS |
@@ -488,7 +488,7 @@ IDs green: 193/221. Scenarios passing: 272/314.
 | ui.feature | Note text is sent when editing ends | PASS |
 | ui.feature | Ending an unchanged edit sends nothing | PASS |
 | ui.feature | A drag handle resizes a note | PASS |
-| ui.feature | Dropping an image uploads it then adds it | FAIL |
+| ui.feature | Dropping an image uploads it then adds it | PASS |
 | ui.feature | A click selects an object | PASS |
 | ui.feature | Shift-click extends the selection | PASS |
 | ui.feature | The Del key deletes with one op per object | PASS |
@@ -502,6 +502,7 @@ IDs green: 193/221. Scenarios passing: 272/314.
 | ui.feature | A moved note snaps to the grid | PASS |
 | ui.feature | A note resize snaps to the grid | PASS |
 | ui.feature | A corridor endpoint snaps to the grid | PASS |
+| ui.feature | A dropped image snaps to the grid | PASS |
 | ui.feature | Snapping off keeps exact positions | PASS |
 | ui.feature | Renaming in the top bar reaches other members | FAIL |
 | ui.feature | Changing the grid in the top bar reaches other members | FAIL |

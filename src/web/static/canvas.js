@@ -1,5 +1,5 @@
 import { createNoteEditor, createPopover, showRoster } from "./dom.js";
-import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, doorsWithAdded, doorsWithMoved, doorPoint, dropPatch, endpointAt, gesturePatch, gridPoint, gridResizePatch, hasArea, isResizable, newBox, newCorridor, newNote, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, sameCorridorPoint, wallAt, wallParameter, worldAnchor } from "./model.js";
+import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, doorsWithAdded, doorsWithMoved, doorPoint, dropPatch, endpointAt, gesturePatch, gridPoint, gridResizePatch, hasArea, isResizable, newBox, newCorridor, newImage, newNote, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, sameCorridorPoint, wallAt, wallParameter, worldAnchor } from "./model.js";
 import { DOOR_REACH, HANDLE_REACH, doorAt, buildRenderList, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, readEventStream } from "./sync.js";
 
@@ -617,6 +617,44 @@ function placeNote(clicked) {
   editor.open(placed.id);
 }
 
+async function uploadImage(file) {
+  try {
+    const response = await fetch(`${CHAMBER_PATH}/img`, { method: "POST", headers: { "Content-Type": file.type }, body: file });
+
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function placeImage(file, dropped) {
+  const at = gridPoint(dropped, gestureGrid());
+  const uploaded = await uploadImage(file);
+  if (!uploaded) {
+    return;
+  }
+
+  const image = newImage(newId(), at.x, at.y, uploaded);
+  const placed = { ...image, ...dropPatch(image, at, local.shown) };
+  const preview = createPreview();
+
+  preview.adds.set(placed.id, placed);
+  submitPreviewed({ type: "add", object: placed }, preview);
+}
+
+function onDragOver(event) {
+  event.preventDefault();
+}
+
+function onDrop(event) {
+  event.preventDefault();
+
+  const file = [...(event.dataTransfer?.files ?? [])].find((candidate) => candidate.type.startsWith("image/"));
+  if (file) {
+    placeImage(file, pointerWorldPosition(event));
+  }
+}
+
 function commitProps(id, change) {
   const object = local.shown.get(id);
   const props = { ...object.props, ...change };
@@ -735,6 +773,8 @@ canvas.addEventListener("pointerdown", onPointerDown);
 canvas.addEventListener("pointermove", onPointerMove);
 canvas.addEventListener("pointerup", onPointerUp);
 canvas.addEventListener("pointercancel", abandonGesture);
+canvas.addEventListener("dragover", onDragOver);
+canvas.addEventListener("drop", onDrop);
 canvas.addEventListener("lostpointercapture", abandonGesture);
 
 window.addEventListener("keydown", onKeyDown);

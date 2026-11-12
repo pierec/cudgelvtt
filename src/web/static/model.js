@@ -70,6 +70,16 @@ export function newNote(id, x, y) {
   return { id, kind: "note", parent: "", x, y, w: NOTE_DEFAULTS.w, h: NOTE_DEFAULTS.h, rot: 0, props: { ...NOTE_DEFAULTS.props } };
 }
 
+const IMAGE_LONGER_SIDE = 400;
+
+// A dropped image keeps its aspect ratio and never exceeds the default longer side ([OBJ-10b]).
+export function newImage(id, x, y, uploaded) {
+  const scale = Math.min(1, IMAGE_LONGER_SIDE / Math.max(uploaded.natural_w, uploaded.natural_h));
+  const props = { file: uploaded.file, natural_w: uploaded.natural_w, natural_h: uploaded.natural_h };
+
+  return { id, kind: "image", parent: "", x, y, w: uploaded.natural_w * scale, h: uploaded.natural_h * scale, rot: 0, props };
+}
+
 export function newBox(kind, id, from, to) {
   return {
     id,
