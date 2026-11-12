@@ -19,7 +19,7 @@ PROP_NAMES = {
     "room": ("shape", "label", "color", "doors"),
     "shape": ("shape", "color"),
     "image": ("file", "natural_w", "natural_h"),
-    "corridor": ("width", "points"),
+    "corridor": ("width", "route", "points"),
 }
 
 
@@ -27,8 +27,12 @@ def new_id() -> str:
     return str(uuid.uuid4())
 
 
-def door(side: str = "N", t: float = 0.5, n: int = 1) -> JSON:
-    return {"side": side, "t": t, "n": n}
+def door(side: str = "N", t: float = 0.5, n: int = 1, label: str | None = None) -> JSON:
+    """A door; `label` is left out when None ([OBJ-12b])."""
+    built: JSON = {"side": side, "t": t, "n": n}
+    if label is not None:
+        built["label"] = label
+    return built
 
 
 def free_point(dx: float, dy: float) -> JSON:
@@ -39,6 +43,10 @@ def attached_point(room: str, side: str, t: float) -> JSON:
     return {"room": room, "side": side, "t": t}
 
 
+def door_attachment(room: str, door: int) -> JSON:
+    return {"room": room, "door": door}
+
+
 def default_props(kind: str) -> JSON:
     if kind == "note":
         return {"text": "", "color": "#ffd966", "size": 14}
@@ -47,7 +55,7 @@ def default_props(kind: str) -> JSON:
     if kind == "shape":
         return {"shape": "rect", "color": "#9fc5e8"}
     if kind == "corridor":
-        return {"width": 10, "points": [free_point(0, 0), free_point(50, 0)]}
+        return {"width": 10, "route": "manual", "points": [free_point(0, 0), free_point(50, 0)]}
     raise ValueError(f"no default props for kind {kind!r}")
 
 

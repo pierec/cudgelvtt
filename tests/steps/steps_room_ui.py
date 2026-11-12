@@ -1,26 +1,17 @@
 """Step definitions: room_ui."""
 
-from typing import Any
-
-import pytest
 from pytest_bdd import given, then, when
 
 from steps import objects as objs
 from steps.harness import approx, expect_eventually
 from steps.rx import ENUM, INT, NUM, POINT, QUOTED, SIZE, WHO, rx
-from steps.steps_common import DRAG_INTERMEDIATE, RECEIVE_SECONDS, SHAPE, expect_model_object, model_of, object_fields, room_props
+from steps.steps_common import DRAG_INTERMEDIATE, RECEIVE_SECONDS, SHAPE, expect_model_object, model_of, object_fields, seed_room_with_doors
 from steps.vtt import Vtt
 
 NEW_NOTE = "the new note"
 WALL = ENUM("wall", "north", "east", "south", "west")
 SIDE_OF = {"north": "N", "east": "E", "south": "S", "west": "W"}
 DOOR_CLICK_ORDER = [0.5, 0.1, 0.9, 0.3, 0.7]
-
-
-@pytest.fixture
-def door_target() -> dict[str, Any]:
-    """The room, door number, and side that "that door" refers to."""
-    return {}
 
 
 def room_doors(vtt: Vtt, who: str, nick: str) -> list[dict]:
@@ -48,11 +39,6 @@ def expect_update_sent(vtt: Vtt, who: str, nick: str) -> None:
     )
 
 
-def seed_room_with_doors(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, doors: list[dict]) -> None:
-    fields = object_fields(vtt, x, y, w, h)
-    vtt.seed(nick, objs.room(props={**objs.default_props("room"), **room_props("rect", None), "doors": doors}, **fields))
-
-
 @given(
     rx(
         "a board open for {who} containing a {shape} room {nick} at {at} sized {size}",
@@ -73,12 +59,6 @@ def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, numbers: str)
     listed = [int(n) for n in numbers.split(", ")]
     doors = [objs.door("W", (index + 1) / (len(listed) + 1), n) for index, n in enumerate(listed)]
     seed_room_with_doors(vtt, nick, x, y, w, h, doors)
-
-
-@given(rx("a rect room {nick} at {at} sized {size} with a north door at t {t}", nick=QUOTED("nick"), at=POINT(), size=SIZE(), t=NUM("t")))
-def _(vtt: Vtt, door_target: dict, nick: str, x: float, y: float, w: float, h: float, t: float):
-    seed_room_with_doors(vtt, nick, x, y, w, h, [objs.door("N", t, 1)])
-    door_target.update(room=nick, number=1, side="N")
 
 
 @when(rx("{who} drags {nick} so its center lands at {at}", who=WHO(), nick=QUOTED("nick"), at=POINT()))
@@ -155,13 +135,6 @@ def _(vtt: Vtt, nick: str, who: str):
     assert doors == [], f"{nick!r} still has doors in {who}'s model: {doors}"
 
 
-@then(rx("{who}'s render list labels the door of {nick} with {label}", who=WHO(), nick=QUOTED("nick"), label=QUOTED("label")))
-def _(vtt: Vtt, who: str, nick: str, label: str):
-    page = vtt.chamber_page(who)
-    object_id = vtt.objects.id_of(nick)
-    expect_eventually(lambda: label in [str(d["n"]) for d in page.render_doors(object_id)], RECEIVE_SECONDS, f"a door of {nick!r} labelled {label!r} in {who}'s render list")
-
-
 @then(rx("the {wall} doors of {nick} are at t {ts} in {who}'s model", wall=WALL, nick=QUOTED("nick"), ts=QUOTED("ts"), who=WHO()))
 def _(vtt: Vtt, wall: str, nick: str, ts: str, who: str):
     expected = sorted(float(t) for t in ts.split(", "))
@@ -180,3 +153,18 @@ def _(vtt: Vtt, wall: str, nick: str, t: float, who: str):
         return len(ts) == 1 and approx(ts[0], t)
 
     expect_eventually(moved, RECEIVE_SECONDS, f"the only {wall} door of {nick!r} at t {t} in {who}'s model")
+
+
+@when(rx("{who} drags that door to {at} with the door tool", who=WHO(), at=POINT()))
+def _(vtt: Vtt, door_target: dict, who: str, x: float, y: float):
+    assert door_target, "no door has been set up"
+    vtt.chamber_page(who).drag_door_to(vtt.objects.id_of(door_target["room"]), door_target["number"], (x, y))
+
+
+@then(rx("the door of {nick} is at t {t} on side {side} in {who}'s model", nick=QUOTED("nick"), t=NUM("t"), side=QUOTED("side"), who=WHO()))
+def _(vtt: Vtt, nick: str, t: float, side: str, who: str):
+    def placed() -> bool:
+        doors = room_doors(vtt, who, nick)
+        return len(doors) == 1 and doors[0]["side"] == side and approx(doors[0]["t"], t)
+
+    expect_eventually(placed, RECEIVE_SECONDS, f"the only door of {nick!r} at t {t} on side {side!r} in {who}'s model")

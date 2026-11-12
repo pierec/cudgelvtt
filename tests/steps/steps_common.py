@@ -8,8 +8,9 @@ objects are always seeded over HTTP by the helper member and the browser model i
 
 import re
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+import pytest
 from pytest_bdd import given, then, when
 
 from steps import images
@@ -56,11 +57,12 @@ def object_fields(
 
 
 def doors_from(datatable: list[list[str]] | None) -> list[dict]:
+    """Doors from a `side | t | n` table, with an optional `label` column."""
     if not datatable:
         return []
     header, *rows = datatable
-    assert header == ["side", "t", "n"], f"door table header is {header}"
-    return [objs.door(side, float(t), int(n)) for side, t, n in rows]
+    assert header in (["side", "t", "n"], ["side", "t", "n", "label"]), f"door table header is {header}"
+    return [objs.door(row[0], float(row[1]), int(row[2]), row[3] if len(row) > 3 else None) for row in rows]
 
 
 def room_props(shape: str, datatable: list[list[str]] | None) -> dict:
@@ -68,6 +70,11 @@ def room_props(shape: str, datatable: list[list[str]] | None) -> dict:
     if datatable is not None:
         props["doors"] = doors_from(datatable)
     return props
+
+
+def seed_room_with_doors(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, doors: list[dict]) -> None:
+    fields = object_fields(vtt, x, y, w, h)
+    vtt.seed(nick, objs.room(props={**objs.default_props("room"), **room_props("rect", None), "doors": doors}, **fields))
 
 
 def seed_corridor(vtt: Vtt, nick: str, room: str, side: str, t: float, anchor: tuple[float, float] | None) -> int:
@@ -214,6 +221,12 @@ def expect_still_shown(vtt: Vtt, who: str, nick: str) -> None:
 
 def display(vtt: Vtt, object_id: str) -> str:
     return vtt.objects.nick_of(object_id) or object_id
+
+
+@pytest.fixture
+def door_target() -> dict[str, Any]:
+    """The room, door number, and side that "that door" refers to."""
+    return {}
 
 
 NOTE_TAIL = dict(at=POINT(), size=OPT(" sized ", SIZE()), z=OPT(" with z ", INT("z")), rot=OPT(" with rot ", NUM("rot")), inside=OPT(" inside ", QUOTED("parent")))
@@ -389,7 +402,7 @@ def _(vtt: Vtt, nick: str, x: float, y: float, w: float | None, h: float | None,
 
 @given(
     rx(
-        "{article} {shape} room {nick} at {at} sized {size}{z}{label}{doors}",
+        "{article} {shape} room {nick} at {at} sized {size}{z}{label}{color}{doors}",
         article=ENUM("article", "a", "an"),
         shape=SHAPE,
         nick=QUOTED("nick"),
@@ -397,15 +410,24 @@ def _(vtt: Vtt, nick: str, x: float, y: float, w: float | None, h: float | None,
         size=SIZE(),
         z=OPT(" with z ", INT("z")),
         label=OPT(" labelled ", QUOTED("label")),
+        color=OPT(" with color ", QUOTED("color")),
         doors=DOORS_CLAUSE,
     )
 )
-def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, z: int | None, label: str | None, datatable: list[list[str]] | None = None):
+def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, z: int | None, label: str | None, color: str | None, datatable: list[list[str]] | None = None):
     fields = object_fields(vtt, x, y, w, h, z)
     props = {**objs.default_props("room"), **room_props(shape, datatable)}
     if label is not None:
         props["label"] = label
+    if color is not None:
+        props["color"] = color
     vtt.seed(nick, objs.room(props=props, **fields))
+
+
+@given(rx("a rect room {nick} at {at} sized {size} with a north door at t {t}", nick=QUOTED("nick"), at=POINT(), size=SIZE(), t=NUM("t")))
+def _(vtt: Vtt, door_target: dict, nick: str, x: float, y: float, w: float, h: float, t: float):
+    seed_room_with_doors(vtt, nick, x, y, w, h, [objs.door("N", t, 1)])
+    door_target.update(room=nick, number=1, side="N")
 
 
 @given(
@@ -420,6 +442,11 @@ def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, z
 )
 def _(vtt: Vtt, nick: str, ax: float | None, ay: float | None, side: str, room: str, t: float):
     seed_corridor(vtt, nick, room, side, t, None if ax is None else (ax, ay))
+
+
+@given(rx("the grid period is {period}", period=NUM("period")))
+def _(vtt: Vtt, period: float):
+    post_by_another_member(vtt, objs.meta_op(grid_period=period))
 
 
 @given(rx("{who} added {n} notes", who=WHO(), n=INT("n")))
@@ -465,6 +492,15 @@ def _(vtt: Vtt, who: str, nick: str):
     reply = vtt.post_op(who, objs.delete_op(object_id))
     expect_applied(reply)
     vtt.await_echo(reply.seq)
+
+
+@when(rx("{who} adds a corridor{nick} attached to door {n} of {room}", who=WHO(), nick=OPT(" ", QUOTED("nick")), n=INT("n"), room=QUOTED("room")))
+def _(vtt: Vtt, who: str, nick: str | None, n: int, room: str):
+    corridor = objs.corridor(points=[objs.free_point(0, 0), objs.door_attachment(vtt.objects.id_of(room), n)])
+    if nick is None:
+        vtt.post_op(who, objs.add_op(corridor))
+    else:
+        vtt.add_object(who, nick, corridor)
 
 
 @when(rx("{who} deletes {nick}", who=WHO(), nick=QUOTED("nick")))
@@ -559,6 +595,11 @@ def _(vtt: Vtt, who: str, ax: float, ay: float, bx: float, by: float):
 @when(rx("{who} finishes the corridor with the Esc key", who=WHO()))
 def _(vtt: Vtt, who: str):
     vtt.chamber_page(who).press_key("Escape")
+
+
+@when(rx("{who} clicks {at} with the door tool", who=WHO(), at=POINT()))
+def _(vtt: Vtt, who: str, x: float, y: float):
+    vtt.chamber_page(who).click_with_tool("door", (x, y))
 
 
 @given(rx("the server will reject {who}'s next op", who=WHO()))
@@ -700,6 +741,13 @@ def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
         return approx(cx, x) and approx(cy, y)
 
     expect_eventually(centered, RECEIVE_SECONDS, f"center of {nick!r} at ({x}, {y}) in {who}'s render list")
+
+
+@then(rx("{who}'s render list labels the door of {nick} with {text}", who=WHO(), nick=QUOTED("nick"), text=QUOTED("text")))
+def _(vtt: Vtt, who: str, nick: str, text: str):
+    page = vtt.chamber_page(who)
+    object_id = vtt.objects.id_of(nick)
+    expect_eventually(lambda: text in [d.get("text") for d in page.render_doors(object_id)], RECEIVE_SECONDS, f"a door of {nick!r} drawn with the text {text!r} in {who}'s render list")
 
 
 def corridor_in_render_list(page: "Chamber") -> str:

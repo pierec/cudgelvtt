@@ -51,6 +51,8 @@ PROBE_SCRIPT = Path(__file__).with_name("fetch_probe.js").read_text()
 OPS_PATH = re.compile(r"/c/[^/]+/ops$")
 IMAGE_PATH = re.compile(r"/c/[^/]+/img/[^/]+$")
 
+LABEL_EDITORS = ("note_editor", "door_label_editor", "room_label_editor")
+SWATCH_BUTTON = re.compile(r'^\s*- button "([^"]*)"', re.M)
 HANDLE_CORNER: dict[str, int] = {"top-left": 0, "top-right": 1, "bottom-right": 2, "bottom-left": 3}
 WALL_CORNERS: dict[str, tuple[int, int]] = {"N": (0, 1), "E": (1, 2), "S": (2, 3), "W": (3, 0)}
 NOTE_LATTICE: list[Point] = [(60.0 + 160.0 * column, 60.0 + 100.0 * row) for row in range(7) for column in range(8)]
@@ -63,7 +65,7 @@ def _name(role: Any, name: str) -> Callable[[Page], Locator]:
 
 LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "canvas": lambda page: page.locator("canvas").first,
-    **{f"tool.{tool}": _name("button", tool) for tool in ("select", "pan", "room", "shape", "corridor", "note", "door", "image")},
+    **{f"tool.{tool}": _name("button", tool) for tool in ("select", "pan", "room", "shape", "corridor", "note", "door", "image", "paintbrush")},
     "undo": _name("button", "undo"),
     "redo": _name("button", "redo"),
     "zoom_reset": _name("button", "reset zoom"),
@@ -82,6 +84,10 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "popover.label": lambda page: page.get_by_label("label", exact=True),
     "popover.shape": _name("combobox", "shape"),
     "popover.color": lambda page: page.get_by_label("color", exact=True),
+    "popover.route": _name("combobox", "route"),
+    "recent_colors": _name("list", "recent colors"),
+    "door_label_editor": _name("textbox", "door label"),
+    "room_label_editor": _name("textbox", "room label"),
     "popover.front": _name("button", "front"),
     "popover.back": _name("button", "back"),
     "popover.delete": _name("button", "delete"),
@@ -227,6 +233,7 @@ class Chamber:
         self._canvas_checked = False
         self._dialog: Dialog | None = None
         self._last_corridor_point: Point | None = None
+        self.chamber_path: str | None = None
         page.on("pageerror", lambda error: self._page_errors.append(str(error)))
         page.on("dialog", self._on_dialog)
         page.on("response", self._on_response)
@@ -306,6 +313,18 @@ class Chamber:
             context.close()
             raise
 
+    def join_chamber(self, access: Any) -> None:
+        """Join another chamber in this tab's context, taking this member's name there too."""
+        self._join(self.context, self.vtt.server.base, self.name, self.name, access)
+
+    def tab_in_chamber(self, path: str) -> "Chamber":
+        """Another tab in the same context, on the board of the chamber at `path`, which this context has joined."""
+        tab = Chamber(self.vtt, self.name, self.context, self.context.new_page(), owns_context=False)
+        tab.joined = True
+        tab.chamber_path = path
+        tab.load_chamber_page()
+        return tab
+
     def new_tab(self) -> "Chamber":
         """Another tab in the same context, so the same session; it has its own history and probe."""
         tab = Chamber(self.vtt, self.name, self.context, self.context.new_page(), owns_context=False)
@@ -349,7 +368,7 @@ class Chamber:
 
     @property
     def url(self) -> str:
-        return f"{self.vtt.server.base}{self.vtt.current_chamber.path}"
+        return f"{self.vtt.server.base}{self.chamber_path or self.vtt.current_chamber.path}"
 
     def loc(self, key: str) -> Locator:
         return LOCATORS[key](self.page)
@@ -491,8 +510,25 @@ class Chamber:
     def snapping(self) -> bool:
         return bool(self._seam("snapping"))
 
-    def seam_member_exposed(self, member: str) -> bool:
-        return bool(self._eval("(m) => Boolean(window.__vtt) && m in window.__vtt && window.__vtt[m] !== undefined && window.__vtt[m] !== null", member))
+    def seam_member_exposed(self, member: str, nullable: bool = False) -> bool:
+        """The member is on `window.__vtt`; a `nullable` member may hold null, any other must hold a value."""
+        return bool(
+            self._eval(
+                "([m, nullable]) => Boolean(window.__vtt) && m in window.__vtt && window.__vtt[m] !== undefined && (nullable || window.__vtt[m] !== null)",
+                [member, nullable],
+            )
+        )
+
+    def nullable_seam(self, member: str) -> tuple[bool, Any]:
+        """Whether `window.__vtt` exposes `member` at all, and its value; null is a legitimate value."""
+        exposed = self.seam_member_exposed(member, nullable=True)
+        return exposed, (self._seam(member) if exposed else None)
+
+    def ghost_door(self) -> tuple[bool, JSON | None]:
+        return self.nullable_seam("ghostDoor")
+
+    def size_readout(self) -> tuple[bool, JSON | None]:
+        return self.nullable_seam("sizeReadout")
 
     def world_to_screen(self, point: Point) -> Point:
         return _point(self._eval("([x, y]) => window.__vtt.worldToScreen(x, y)", list(point)))
@@ -748,7 +784,7 @@ class Chamber:
             return _lerp(point, center, min(1.0, PICK_INSET / zoom / distance)) if distance else point
 
         edges = [_lerp(corners[i], corners[(i + 1) % len(corners)], 0.5) for i in range(len(corners))]
-        path = [_point(p) for p in entry.get("points", [])]
+        path = [_point(p) for p in entry.get("path") or entry.get("points", [])]
         segments = [_lerp(path[i], path[i + 1], 0.5) for i in range(len(path) - 1)]
         return [*((p, True) for p in segments), (center, False), *((inset(p), False) for p in edges), *((inset(p), False) for p in corners)]
 
@@ -808,17 +844,28 @@ class Chamber:
         waypoints = [(x + offset[0], y + offset[1]) for x, y in via or []]
         self.drag(grab, end, via=waypoints, intermediate=intermediate, hold=hold, settle=settle)
 
-    def drag_handle(self, object_id: str, handle: str, to: Point, settle: bool = True) -> None:
+    def drag_handle(self, object_id: str, handle: str, to: Point, intermediate: int = 0, hold: bool = False, settle: bool = True) -> None:
         """Resize handles are hit-tested at the object's corners from the render list."""
-        self.drag(self.render_corners(object_id)[HANDLE_CORNER[handle]], to, settle=settle)
+        self.drag(self.render_corners(object_id)[HANDLE_CORNER[handle]], to, intermediate=intermediate, hold=hold, settle=settle)
 
-    def drag_box(self, tool: str, start: Point, end: Point, intermediate: int = 0, settle: bool = True) -> None:
+    def drag_box(self, tool: str, start: Point, end: Point, intermediate: int = 0, hold: bool = False, settle: bool = True) -> None:
         self.use_tool(tool)
-        self.drag(start, end, intermediate=intermediate, settle=settle)
+        self.drag(start, end, intermediate=intermediate, hold=hold, settle=settle)
+
+    def hover(self, tool: str, point: Point) -> None:
+        """Move to the point with no button pressed."""
+        self.use_tool(tool)
+        self.move(point)
 
     def click_with_tool(self, tool: str, point: Point, settle: bool = True) -> None:
         self.use_tool(tool)
         self.click(point)
+        if settle:
+            self.settle()
+
+    def click_object_with_tool(self, tool: str, object_id: str, shift: bool = False, settle: bool = True) -> None:
+        self.use_tool(tool)
+        self.click(self.pick_point(object_id), shift=shift)
         if settle:
             self.settle()
 
@@ -845,8 +892,11 @@ class Chamber:
         self.click_with_tool("door", self.door_point(object_id, number), settle=settle)
 
     def drag_door(self, object_id: str, number: int, side: str, t: float, settle: bool = True) -> None:
+        self.drag_door_to(object_id, number, self.wall_point(object_id, side, t), settle=settle)
+
+    def drag_door_to(self, object_id: str, number: int, to: Point, intermediate: int = 3, settle: bool = True) -> None:
         self.use_tool("door")
-        self.drag(self.door_point(object_id, number), self.wall_point(object_id, side, t), settle=settle)
+        self.drag(self.door_point(object_id, number), to, intermediate=intermediate, settle=settle)
 
     def click_corridor_points(self, points: list[Point]) -> None:
         self.use_tool("corridor")
@@ -887,6 +937,25 @@ class Chamber:
 
     def note_editor_visible(self) -> bool:
         return self.loc("note_editor").is_visible()
+
+    def open_editor(self) -> str | None:
+        """The locator key of the visible text editor (note text, door label or room label), if any."""
+        return next((key for key in LABEL_EDITORS if self.loc(key).is_visible()), None)
+
+    def edit_door_label(self, object_id: str, number: int, text: str) -> None:
+        self.use_tool("select")
+        self.double_click(self.door_point(object_id, number))
+        self._replace_text("door_label_editor", text)
+
+    def edit_room_label(self, object_id: str, text: str) -> None:
+        self.double_click_object(object_id)
+        self._replace_text("room_label_editor", text)
+
+    def _replace_text(self, editor: str, text: str) -> None:
+        box = self.loc(editor)
+        box.wait_for(state="visible")
+        box.fill("")
+        box.press_sequentially(text)
 
     def delete_selection(self) -> None:
         self.press_key("Delete")
@@ -1001,6 +1070,25 @@ class Chamber:
     def pick_popover_color(self, color: str = "#aa3366") -> str:
         self.loc("popover.color").fill(color)
         return color
+
+    def pick_popover_route(self, route: str) -> None:
+        """Works with a native `<select>`, or with a custom combobox whose options are clicked."""
+        control = self.loc("popover.route")
+        if control.evaluate("(element) => element.tagName") == "SELECT":
+            control.select_option(route)
+        else:
+            control.click()
+            self.page.get_by_role("option", name=route, exact=True).click()
+
+    def recent_colors_present(self) -> bool:
+        return self.loc("recent_colors").count() > 0
+
+    def recent_colors(self) -> list[str]:
+        """The accessible names of the swatch buttons of the first `recent colors` list, in order."""
+        return SWATCH_BUTTON.findall(self.loc("recent_colors").first.aria_snapshot())
+
+    def click_swatch(self, color: str) -> None:
+        self.loc("recent_colors").first.get_by_role("button", name=color, exact=True).click()
 
     def set_popover_label(self, label: str) -> None:
         box = self.loc("popover.label")

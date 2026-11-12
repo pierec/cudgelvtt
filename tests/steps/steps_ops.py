@@ -19,6 +19,7 @@ PATCH_FIELD = ENUM("field", "x", "y", "w", "h", "rot", "z")
 UNKNOWN_KIND = "statue"
 NEVER_UPLOADED_FILE = "f" * 64 + ".png"
 NON_FINITE_MARKER = "__non_finite__"
+UNKNOWN_ROUTE = "zigzag"
 
 
 @pytest.fixture
@@ -48,6 +49,7 @@ def malformed_bodies() -> dict[str, str]:
     odd_shape = objs.add_op(objs.room(props={**objs.default_props("room"), "shape": "pentagon"}))
     odd_side = objs.add_op(objs.room(props={**objs.default_props("room"), "doors": [objs.door("Q", 0.5, 1)]}))
     door_with_kind = objs.add_op(objs.room(props={**objs.default_props("room"), "doors": [{**objs.door("N", 0.5, 1), "kind": "arch"}]}))
+    odd_route = objs.add_op(objs.corridor(route=UNKNOWN_ROUTE))
     non_finite = json.dumps(objs.add_op(objs.note(x=NON_FINITE_MARKER, y=2))).replace(f'"{NON_FINITE_MARKER}"', "1e999")
 
     return {
@@ -60,6 +62,7 @@ def malformed_bodies() -> dict[str, str]:
         "with an unknown side": json.dumps(odd_side),
         "with the non-finite number 1e999": non_finite,
         "with a door carrying a kind": json.dumps(door_with_kind),
+        "with an unknown route": json.dumps(odd_route),
     }
 
 
@@ -310,6 +313,26 @@ def _(vtt: Vtt, who: str, body: str):
 def _(vtt: Vtt, who: str, n: int):
     points = [objs.free_point(index * 10, 0) for index in range(n)]
     vtt.post_op(who, objs.add_op(objs.corridor(points=points)))
+
+
+def corridor_with_route(route: str, n: int) -> dict:
+    return objs.corridor(route=route, points=[objs.free_point(index * 10, index % 2 * 10) for index in range(n)])
+
+
+@when(rx("{who} adds a corridor with route {route} and {n} points", who=WHO(), route=QUOTED("route"), n=INT("n")))
+def _(vtt: Vtt, who: str, route: str, n: int):
+    vtt.post_op(who, objs.add_op(corridor_with_route(route, n)))
+
+
+@given(rx("a corridor {nick} with route {route} and {n} points", nick=QUOTED("nick"), route=QUOTED("route"), n=INT("n")))
+def _(vtt: Vtt, nick: str, route: str, n: int):
+    vtt.seed(nick, corridor_with_route(route, n))
+
+
+@when(rx("{who} changes the route of {nick} to {route} keeping its points", who=WHO(), nick=QUOTED("nick"), route=QUOTED("route")))
+def _(vtt: Vtt, who: str, nick: str, route: str):
+    props = {**vtt.objects.object(nick)["props"], "route": route}
+    vtt.post_op(who, objs.update_op(vtt.objects.id_of(nick), {"props": props}))
 
 
 @when(rx("{who} adds a corridor of width {width}", who=WHO(), width=NUM("width")))
