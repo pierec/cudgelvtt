@@ -1,6 +1,6 @@
 # 0029. Corridor routes
 
-- **Status:** Accepted
+- **Status:** Superseded by 0030
 - **Date:** 2026-11-12
 
 ## Context

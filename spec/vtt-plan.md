@@ -435,99 +435,60 @@ them.
       with spec IDs and `@ui` render-list scenarios. M3c builds on both.
 
 ### M3c - Mapping refinements
-Make mapping faster and more abstract: corridors behave like diagram
-connectors between doors, doors go anywhere on a wall and carry labels, rooms
-show their labels, and color and style are quick to reuse. Placing objects
-stops producing strays. Designed after M3 and implemented after M3b.
+Make mapping faster and more abstract, and remove the special cases. Doors
+become features: ordinary objects with a color and a label. Corridors become
+two-ended lines between objects, as in a diagram tool. Rooms and shapes can be
+drawn as polygons, so a passage is just a room. Labels are edited in the
+popover and can be dragged. Color and style are quick to reuse, and placing
+objects stops producing strays. Redesigned mid-milestone in spec v0.21
+(ADR 0030), which supersedes the v0.20 door and corridor work (ADRs 0027 to
+0029).
 - **Selector:** `mapping` (every new scenario carries `@mapping`).
-- [ ] First task: spec IDs and scenarios for the items below, approved by the
-      user (protected files), then step definitions.
-- [ ] Corridors as connectors. Corridor props gain `route`:
-      `straight | elbow | manual`. `straight` and `elbow` hold exactly the two
-      ends; `manual` keeps today's hand-placed middle points; other point
-      counts are `invalid_corridor`. The elbow path is client-only and never
-      stored: each end leaves along its wall's outward normal, snapped to the
-      nearest axis, for one grid period, and the stubs join as an L or a Z; a
-      Free end takes the dominant axis toward the other end. Dragging from
-      one point to another with the corridor tool creates an `elbow`
-      connector, and click-to-Esc still draws `manual` ([UI-3]). A route
-      picker in the popover switches styles; leaving `manual` drops the
-      middle points.
-- [ ] Corridor ends attach to doors. A new Attached form `{room, door: n}`
-      sits beside `{room, side, t}`; `n` already identifies a door stably.
-      On drop, a door within snap distance wins over a wall. Removing a door
-      converts the ends attached to it into wall attachments at the door's
-      last `side` and `t`, sent as `effects` on the room's `update` (today
-      only `delete` carries effects). An unknown door is rejected with
-      `unknown_attachment_door`. On room delete, door attachments become Free
-      like wall ones ([CORR-4]).
-- [ ] Free door placement. A door lands at the clicked `t`, which snaps along
-      walls that run along an axis when snapping is on. The [ROOM-12] spread
-      is withdrawn. Dragging a door follows the nearest wall, across corners
-      too ([ROOM-12b]). Ellipse doors sit at any angle: `t` is the clockwise
-      angle fraction from N and `side` the nearest compass point. Any number
-      of doors fit; [ROOM-10d] and [ROOM-13] are rewritten, [OPS-10e] is
-      withdrawn, and `wall.odin` and `model.js` change together ([ARCH-8]).
-      Needs shape outlines drawn first (the parked shapes-and-labels defect,
-      fixed in M3b).
-- [ ] Easier door placing. The door tool works on any room without selecting
-      it first. A ghost door previews the nearest wall point of the room under
-      the pointer, or of any wall within 16 px. A click adds the door; a
-      click on an existing door still removes it ([UI-6b]).
-- [ ] Door labels. A door gains an optional `label` (absent = `""`) and shows
-      `label || n`. Double-clicking a door with the select tool edits the
-      label inline, through the note-editor widget, as one `update`.
-- [ ] Telling doors apart. Two doors in different rooms clash when they show
-      the same text and stand within 4 grid periods of each other, in world
-      units so every client agrees. A clashing door is drawn as
-      `<full room label>·<text>`; a room without a label gives no prefix.
-      This is decided only at render time and nothing is stored;
-      `renderList` doors expose the drawn text ([UI-13]).
-- [ ] Room label editing. Double-clicking a room with the select tool edits
-      its label inline; the popover field stays. Drawing the label on the
-      canvas comes from M3b's fix of the parked shapes-and-labels defect.
+- [x] v0.20 spec IDs, scenarios and step definitions; corridor routes, free
+      door placement, door-attached corridor ends, ellipse doors and door
+      labels implemented, then superseded by v0.21.
+- [ ] v0.21 spec IDs and scenarios approved by the user (protected files),
+      then step definitions.
+- [ ] Lines, server side. The `corridor` kind becomes `line`, with exactly
+      two ends that are Free or `{object}`, plus `color` and `label`, and no
+      `manual` route. The server validates attachments as a live object
+      other than a line, and an object `delete` converts the ends attached
+      to it to Free at its world center. Door props, door validation,
+      `effects` on `update`, and `wall.odin` are removed.
+- [ ] Lines, client side. A line is drawn between centers and clipped at
+      the drawn outlines; an elbow is a Z along the axis on which its ends
+      lie farther apart. A line is drawn by dragging, and an end attaches
+      when released over an object or within one grid period of it. The
+      door tool, ghost door and door gestures are removed.
+- [ ] Hit-testing and containment by drawn outline, for every shape
+      ([UI-7c], [ROOM-2]).
+- [ ] Features: the kind, the feature tool, drawing, and color in the
+      popover.
+- [ ] Polygon rooms and shapes: validation, drawing by clicks (reusing the
+      old corridor click-drawing), and dragging, inserting and removing
+      vertices.
+- [ ] Labels: a popover label field for rooms, shapes, features and lines;
+      default positions; and dragging a selected object's label (`label_at`).
 - [ ] Color history. Each chamber keeps the last 16 distinct committed colors
       in this browser's `localStorage`, keyed by chamber id; a committed
       color moves to the front. A swatch row under every color input applies
       a color in one click.
 - [ ] Paintbrush tool ([UI-1]). The first click picks up the source object's
       style; each later click applies it, one `update` per object; Esc or
-      another tool drops it. Style is color and shape for rooms and shapes,
-      color and size for notes, and width and route for corridors. Only the
-      fields both kinds share apply, so a click on an object that shares none
-      does nothing.
-- [ ] Fewer accidental placements. Tools stay active after placing. Each new
-      object becomes the only selection when its `add` event arrives (a note
-      still opens for editing). Clicks that create nothing new select
-      instead: with the room or shape tool, a plain click without a drag on
-      any object; with the note tool, a click on a note (a click inside a
-      room still places a note there); with the corridor tool, a click on a
-      corridor when none is being drawn (clicks on rooms, walls and doors
-      still place and attach points). Shift-click extends the selection
-      ([UI-7]). Worth doing first: it is the most frequent annoyance.
-- [ ] Size readout. While a room or shape is drawn with its tool or resized
-      with its handles, the client shows its current size next to it as
-      `<w> × <h>` in world units (the user chose world units, not grid
-      squares), snapped when snapping is on and rounded to whole units. It
-      disappears when the gesture ends and is client-only ([UI-25]).
-- Spec IDs affected (spec v0.20):
-  - New: door label [OBJ-12b]; ellipse side [ROOM-10e]; free placement and
-    snapping [ROOM-12c], [ROOM-12d]; door snapping and its priority
-    [CORR-7], [CORR-7b]; door-removal effects [CORR-8], [CORR-8b]; route
-    styles [OPS-10u], [UI-16], [UI-16b], [UI-17], [UI-17b], [UI-17c],
-    [UI-17d], [UI-18], [UI-18b]; unknown door [OPS-10v]; door hover
-    preview [UI-6c]; door and room label editing [UI-19], [UI-20]; telling
-    doors apart [UI-21], [UI-21b]; color history [UI-22], [UI-22b],
-    [UI-22c]; the paintbrush [UI-23], [UI-23b], [UI-23c]; placement
-    selecting [UI-24], [UI-24b], [UI-24c], [UI-24d], [UI-24e], [UI-24f];
-    size readout [UI-25], [UI-25b], [UI-25c], [UI-25d].
-  - Rewritten: [OBJ-11], [OBJ-12], [ROOM-10d], [ROOM-11c], [ROOM-12b],
-    [ROOM-13], [UI-1], [UI-6], [UI-13]; also [SYNC-3] (effects on an
-    `update`) and [API-4] (codes).
-  - Withdrawn with a tombstone: [ROOM-12], [OPS-10e].
-- ADRs, `Proposed` when the milestone starts: door-attached corridor ends
-  with effects on `update` (0027); ellipse doors addressed by angle (0028);
-  corridor routes (0029).
+      another tool drops it. Only the fields both kinds share apply ([UI-23b]).
+- [ ] Fewer accidental placements. Tools stay active after placing, and each
+      new object becomes the only selection when its `add` event arrives.
+      Clicks that create nothing new select instead ([UI-24c] to [UI-24f],
+      [UI-26b]). Worth doing first among these: it is the most frequent
+      annoyance.
+- [ ] Size readout. While a room or shape is drawn or resized, the client
+      shows `<w> × <h>` in world units next to it ([UI-25]).
+- Spec IDs affected (spec v0.21): see its decision log entry. New:
+  [ARCH-10], [OBJ-14], [OBJ-14b], [OBJ-15], [OBJ-16], [OBJ-17],
+  [ROOM-10f], [LINE-*], [OPS-10w] to [OPS-10z], [UI-2c], [UI-7c],
+  [UI-17e], [UI-26] to [UI-31c]. Withdrawn: wall addressing, doors and
+  every [CORR] ID. Still from v0.20: [UI-22] to [UI-25d].
+- ADRs: 0030 `Proposed`, superseding 0027, 0028 and 0029.
 
 ### M4 - Undo and playtest polish
 - **Selector:** `undo`, then the full suite.

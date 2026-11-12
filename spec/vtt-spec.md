@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.20, frozen for the v1 acceptance suite.
+Status: v0.21, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -29,7 +29,7 @@ Lingo: a **chamber** is one shared board. An **obol** is the server-generated jo
 
 Goals:
 
-- A collaborative whiteboard for improvisational / sandbox / theatre-of-the-mind RPG play. The GM lays down dungeon rooms, corridors, notes and images live, in front of the players. Closer to Miro than to Foundry/Forge.
+- A collaborative whiteboard for improvisational / sandbox / theatre-of-the-mind RPG play. The GM lays down dungeon rooms, features, lines, notes and images live, in front of the players. Closer to Miro than to Foundry/Forge.
 - Fuss-free joining: the obol alone, no accounts, no registration. A name is picked on the board, not at the door.
 - Trivial self-hosting: one deployable unit, embedded storage, small footprint on a modest VPS.
 - About 5 good-faith collaborators. No permissions, no roles: anyone in a chamber can do anything to it.
@@ -44,7 +44,7 @@ Non-goals for v1 (the explicit cut line):
 - Obol display after creation, obol recovery, obol rotation. A lost obol means no new member can join that chamber.
 - Chamber deletion in the app (the operator removes the chamber's data directory). Admin API (administration is config file + filesystem).
 - In-app TLS (a reverse proxy handles it). Op rate limiting (a reverse proxy handles it).
-- Door kinds or door open/closed state. Room nesting. Room or corridor rotation. Shape flip/variant fields. Marquee selection.
+- Feature open/closed state. Room nesting. Room, line or feature rotation. Line arrowheads and line styles. Shape flip/variant fields. Marquee selection.
 - Undo of `clear` or `meta` ops. Undo history that survives a page reload.
 - Unit conversion: "1 square = 5 ft" is a display annotation at most.
 
@@ -58,8 +58,10 @@ Non-goals for v1 (the explicit cut line):
 |------------|-------------------------------------------------------------------|
 | chamber    | One shared board; the aggregate root of all state                 |
 | obol       | Server-generated token granting entry to one chamber; names it    |
-| object     | Anything placed on the board (room, corridor, image, note, shape) |
-| room       | Container object with doors                                       |
+| object     | Anything placed on the board (room, line, image, note, shape, feature) |
+| room       | Container object, outlined by a preset shape or a drawn polygon   |
+| feature    | Small labelled marker, such as a door, statue or point of interest |
+| line       | Two-ended connector whose ends are free or attached to objects    |
 | op         | Client → server change request                                    |
 | event      | Server → client message (snapshot, op, presence)                  |
 | effects    | Server-computed patches to other objects, carried on an op event  |
@@ -90,7 +92,8 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [ARCH-6] Persistence is a port: a small struct of procedures owned by the core, implemented by the storage adapter, and wired in `main`. One production implementation exists; a test double MAY exist.
 - [ARCH-6b] Storage concepts (files, pages, SQL) MUST NOT appear in the core or the web adapter, including in the fields of domain types.
 - [ARCH-7] The domain model is canonical; wire JSON is a derived mapping defined at the adapter boundary.
-- [ARCH-8] Wall geometry (§ROOM-10) has exactly two implementations, server and client, and they MUST agree. Containment rules ([ROOM-2], [ROOM-3b], [ROOM-3c]) exist only in the client.
+- [ARCH-8] (tombstone) withdrawn: the server holds no wall or outline geometry, so nothing needs a second implementation ([ARCH-10]).
+- [ARCH-10] Outline geometry ([ROOM-10b], [ROOM-10f]), containment rules ([ROOM-2], [ROOM-3b], [ROOM-3c]) and line paths exist only in the client.
 - [ARCH-9] Config values, the clock, and id/random generation are supplied to the core from outside.
 
 ---
@@ -151,21 +154,26 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-4c] Objects with equal `z` order by ascending `id`, identically on all clients.
 - [OBJ-4d] Reordering is a `z` patch; the UI offers exactly bring-to-front (`max(z)+1`) and send-to-back (`min(z)-1`).
 - [OBJ-5] Notes, images and shapes MAY have a non-zero `rot`, clockwise on screen, around the object's center.
-- [OBJ-5b] Rooms and corridors MUST have `rot == 0`.
-- [OBJ-6] Kinds are `room`, `corridor`, `image`, `note`, `shape`.
-- [OBJ-7] `room` props: `shape` (rect | ellipse | triangle | hex), `label`, fill `color`, `doors[]`. (Umbrella ID over the prop set.)
-- [OBJ-8] `shape` props: `shape` (same enum), fill `color`. (Umbrella ID over the prop set.)
+- [OBJ-5b] Rooms, lines and features MUST have `rot == 0`.
+- [OBJ-6] Kinds are `room`, `line`, `image`, `note`, `shape`, `feature`.
+- [OBJ-7] `room` props: `shape` (rect | ellipse | triangle | hex | poly), `label`, fill `color`, and `points` when `shape` is `poly` ([OBJ-16]). (Umbrella ID over the prop set.)
+- [OBJ-8] `shape` props: `shape` (same enum), `label`, fill `color`, and `points` when `shape` is `poly` ([OBJ-16]). (Umbrella ID over the prop set.)
 - [OBJ-9] `note` props: `text`, `color`, font `size`. (Umbrella ID over the prop set.)
 - [OBJ-9b] A note's `w,h` are explicit and user-resizable.
 - [OBJ-9c] Note text MUST wrap within the box.
 - [OBJ-9d] Note text overflow MUST be clipped, with a visual indicator.
 - [OBJ-10] `image` props: `file` reference, `natural_w`, `natural_h`. (Umbrella ID over the prop set.)
 - [OBJ-10b] A dropped image's initial size preserves its aspect ratio and fits within 400 world units on its longer side; the user MAY resize it freely afterwards.
-- [OBJ-11] `corridor` props: `width`, `route` (straight | elbow | manual), and `points`, an ordered list of at least 2 points. Each point is either `{"dx", "dy"}` (Free, relative to the corridor anchor), `{"room", "side", "t"}` (Attached to a wall), or `{"room", "door"}` (Attached to the door numbered `door`). (Umbrella ID over the prop set.)
-- [OBJ-11b] A corridor's `w` and `h` MUST be 0; its extent is defined by its points.
-- [OBJ-12] A door is `{side, t, n, label}`: a compass wall address, a 0..1 position along the wall ([ROOM-10c], [ROOM-10d]), a per-room number, and a text label. (Umbrella ID over the field set.)
-- [OBJ-12b] A door's `label` MAY be omitted; an omitted label is `""`.
+- [OBJ-11] (tombstone) withdrawn: corridors are replaced by lines ([OBJ-14]).
+- [OBJ-11b] (tombstone) withdrawn: corridors are replaced by lines ([OBJ-14b]).
+- [OBJ-12] (tombstone) withdrawn: doors are replaced by features ([OBJ-15]).
+- [OBJ-12b] (tombstone) withdrawn: doors are replaced by features ([OBJ-15]).
 - [OBJ-13] A `color` prop is `#` followed by six hexadecimal digits, in either case ([OPS-10t]).
+- [OBJ-14] `line` props: `width`, `route` (straight | elbow), `color`, `label`, and `points`, exactly two ends. Each end is either `{"dx", "dy"}` (Free, relative to the line anchor) or `{"object"}` (Attached to the object with that id). (Umbrella ID over the prop set.)
+- [OBJ-14b] A line's `w` and `h` MUST be 0; its extent is defined by its ends.
+- [OBJ-15] `feature` props: `label`, fill `color`. (Umbrella ID over the prop set.)
+- [OBJ-16] A polygon's `points` are its vertices in drawing order, each `{"x", "y"}` a fraction in [0,1] of the object's `w × h` box: 3 to 64 of them ([OPS-10z]).
+- [OBJ-17] Rooms, shapes, features and lines MAY carry `label_at` `{"dx", "dy"}`, the offset in world units of their drawn label from its default position; omitted means no offset.
 
 ## ROOM — Room semantics
 
@@ -186,9 +194,9 @@ Containment:
 - [ROOM-7] Shrinking a room leaves children outside its walls parented, with unchanged relative coordinates.
 - [ROOM-8] A room's children render immediately above their room: `z` orders rooms and world-parented objects, and orders children only within their room.
 
-Doors & wall addressing:
+Outlines:
 
-- [ROOM-10] Wall addressing maps a compass `side` to a wall by shape, per the table below, for doors and corridor attachments alike. (Umbrella ID over the table.)
+- [ROOM-10] (tombstone) withdrawn: walls are no longer addressed; lines attach to whole objects ([LINE-2]). The table is kept for the record:
 
   | side | rect | triangle | hex | ellipse |
   |------|------|----------|-----|---------|
@@ -201,36 +209,51 @@ Doors & wall addressing:
   | W    | W    | NW       | NW  | W       |
   | NW   | N    | NW       | NW  | NW      |
 
-- [ROOM-10b] Outlines are defined within the room's `w × h` box, clockwise from the first listed vertex. Rect: its four corners from top-left. Triangle: apex `(w/2, 0)`, `(w, h)`, `(0, h)`. Flat-top hex: `(w/4, 0)`, `(3w/4, 0)`, `(w, h/2)`, `(3w/4, h)`, `(w/4, h)`, `(0, h/2)`.
-- [ROOM-10c] A wall point is `A + t·(B − A)` where `A → B` is the wall in clockwise order: rect N runs left to right, E top to bottom, S right to left, W bottom to top.
-- [ROOM-10d] On an ellipse, `t` is the clockwise angle fraction from N, `θ = 360°·t`, and the wall point is `(w/2 + (w/2)·sin θ, h/2 − (h/2)·cos θ)`; `side` does not affect the position.
-- [ROOM-10e] On an ellipse, the client sets the `side` of a door or attachment it places to the compass point nearest its angle.
-- [ROOM-11b] Each door carries a per-room number `n`, unique among the room's doors, assigned by the client as `max(n)+1`, or 1 for the first.
-- [ROOM-11c] A door's `label` is rendered next to the door, or its number `n` when the label is empty.
+- [ROOM-10b] Outlines of rooms and shapes are defined within the object's `w × h` box, clockwise from the first listed vertex. Rect: its four corners from top-left. Triangle: apex `(w/2, 0)`, `(w, h)`, `(0, h)`. Flat-top hex: `(w/4, 0)`, `(3w/4, 0)`, `(w, h/2)`, `(3w/4, h)`, `(w/4, h)`, `(0, h/2)`.
+- [ROOM-10c] (tombstone) withdrawn: walls are no longer addressed ([ROOM-10]).
+- [ROOM-10d] (tombstone) withdrawn: walls are no longer addressed ([ROOM-10]).
+- [ROOM-10e] (tombstone) withdrawn: walls are no longer addressed ([ROOM-10]).
+- [ROOM-10f] A `poly` outline joins its `points` ([OBJ-16]) in order, scaled to the object's `w × h` box, and closes back to the first.
+- [ROOM-11b] (tombstone) withdrawn: doors are replaced by features, which carry no number ([OBJ-15]).
+- [ROOM-11c] (tombstone) withdrawn: doors are replaced by features ([UI-31]).
 - [ROOM-12] (tombstone) withdrawn: a new door lands where it is clicked ([ROOM-12c]) instead of spreading the wall's doors.
-- [ROOM-12b] The user MAY drag a door anywhere along its room's outline; it follows the nearest wall, across corners, taking that wall's `side` and `t`.
-- [ROOM-12c] A door added with the door tool lands at the wall point nearest the click.
-- [ROOM-12d] With snapping on, a door placed or dragged on a wall that runs along an axis snaps to the grid along that wall.
-- [ROOM-13] A room allows any number of doors on any wall, ellipses included.
-- [ROOM-14] Door edits replace the whole `doors` array via a props patch ([OPS-3b]).
+- [ROOM-12b] (tombstone) withdrawn: doors are replaced by features, which move like any object.
+- [ROOM-12c] (tombstone) withdrawn: doors are replaced by features ([UI-26]).
+- [ROOM-12d] (tombstone) withdrawn: doors are replaced by features, which snap like any object ([UI-8b]).
+- [ROOM-13] (tombstone) withdrawn: doors are replaced by features.
+- [ROOM-14] (tombstone) withdrawn: doors are replaced by features.
 
 ## CORR — Corridor anchoring
 
-- [CORR-1] Corridors are always world-parented ([OPS-10k]).
-- [CORR-2] An Attached point's position resolves against the addressed room's current wall geometry ([ROOM-10]).
-- [CORR-3] The projection stores attachment references, never resolved coordinates.
-- [CORR-3b] Moving or resizing a room requires no corridor op: attached geometry follows on every client.
-- [CORR-4] When a room is deleted, the server converts its Attached points to Free at their last resolved positions, relative to the corridor anchor, as part of the delete.
-- [CORR-4b] The room's `delete` event carries each conversion in `effects` as `{id, patch: {props}}`; clients apply effects as given.
-- [CORR-5] Releasing a dragged or freshly drawn endpoint within snap distance of a room wall attaches it, with `side` and `t` derived from the drop position.
-- [CORR-5b] Snap distance is one grid period, measured from the unsnapped pointer position.
-- [CORR-5d] Grid snapping does not apply to an endpoint that attaches; `t` derives from the unsnapped pointer position.
-- [CORR-5c] Dragging an attached endpoint away detaches it to Free at its dropped position.
-- [CORR-6] Only endpoints attach; middle points MUST be Free ([OPS-10p]).
-- [CORR-7] Releasing a dragged or freshly drawn endpoint within snap distance ([CORR-5b]) of a door attaches it to that door as `{room, door: n}`, in preference to any wall.
-- [CORR-7b] A door-attached point resolves to its door's current wall point, so it follows the door when the door moves.
-- [CORR-8] When a room `update` leaves no door with a number that corridor points are attached to, the server converts those points to wall attachments at that door's last `side` and `t`, as part of the update.
-- [CORR-8b] The room's `update` event carries each conversion in `effects` as `{id, patch: {props}}`; clients apply effects as given.
+Corridors are replaced by lines (§LINE); a passage is drawn as a room.
+
+- [CORR-1] (tombstone) withdrawn: replaced by [LINE-1].
+- [CORR-2] (tombstone) withdrawn: replaced by [LINE-2].
+- [CORR-3] (tombstone) withdrawn: replaced by [LINE-3].
+- [CORR-3b] (tombstone) withdrawn: replaced by [LINE-3b].
+- [CORR-4] (tombstone) withdrawn: replaced by [LINE-4].
+- [CORR-4b] (tombstone) withdrawn: replaced by [LINE-4b].
+- [CORR-5] (tombstone) withdrawn: replaced by [LINE-5].
+- [CORR-5b] (tombstone) withdrawn: replaced by [LINE-5b].
+- [CORR-5d] (tombstone) withdrawn: an attached end stores no position, so nothing is snapped.
+- [CORR-5c] (tombstone) withdrawn: replaced by [LINE-5c].
+- [CORR-6] (tombstone) withdrawn: a line has only its two ends ([OBJ-14]).
+- [CORR-7] (tombstone) withdrawn: doors are replaced by features, which lines attach to as objects ([LINE-5]).
+- [CORR-7b] (tombstone) withdrawn: doors are replaced by features ([LINE-3b]).
+- [CORR-8] (tombstone) withdrawn: no `update` converts line ends; only a `delete` does ([LINE-4]).
+- [CORR-8b] (tombstone) withdrawn: no `update` carries `effects` ([SYNC-3]).
+
+## LINE — Lines
+
+- [LINE-1] Lines are always world-parented ([OPS-10w]).
+- [LINE-2] An Attached end may name any live object except a line ([OPS-10y]).
+- [LINE-3] The projection stores attachment references, never resolved coordinates.
+- [LINE-3b] Moving, resizing or reparenting an object requires no line op: the ends attached to it follow on every client.
+- [LINE-4] When an object is deleted, the server converts each line end attached to it to Free at that object's last world center, relative to the line anchor, as part of the delete.
+- [LINE-4b] The object's `delete` event carries each conversion in `effects` as `{id, patch: {props}}`; clients apply effects as given.
+- [LINE-5] Releasing a dragged or freshly drawn line end attaches it to the topmost object other than a line whose drawn outline contains the pointer, or else to the object whose drawn outline is nearest within snap distance.
+- [LINE-5b] Snap distance is one grid period, measured from the unsnapped pointer position.
+- [LINE-5c] A line end released away from every object is Free at its dropped position, snapped per [UI-8b].
 
 ## OPS — Operations
 
@@ -252,26 +275,30 @@ Doors & wall addressing:
 - [OPS-10] Validation rejects with the codes in §API, persisting and broadcasting nothing, and is evaluated against the object as it would be after the op. Umbrella over:
 - [OPS-10a] Reject `parent_not_room`: a `parent` that does not name a live room.
 - [OPS-10b] Reject `room_cannot_have_parent`: a room with a non-empty `parent`.
-- [OPS-10c] Reject `unknown_attachment_room`: an Attached point naming a room that is not live.
-- [OPS-10d] Reject `t_out_of_range`: a door or attachment `t` outside [0,1].
+- [OPS-10c] (tombstone) withdrawn: ends attach to objects ([OPS-10y]).
+- [OPS-10d] (tombstone) withdrawn: walls are no longer addressed.
 - [OPS-10e] (tombstone) withdrawn: ellipse doors sit at any angle, so one side may hold several doors ([ROOM-13]).
 - [OPS-10f] Reject `payload_too_large`: an op body over the [MEM-1b] limit.
 - [OPS-10g] Reject `unknown_kind`: a `kind` outside [OBJ-6].
 - [OPS-10h] Reject `immutable_field`: a patch naming `id` or `kind`.
 - [OPS-10i] Reject `invalid_grid_period`: a non-positive `grid_period`.
-- [OPS-10j] Reject `rotation_not_allowed`: non-zero `rot` on a room or corridor.
-- [OPS-10k] Reject `corridor_cannot_have_parent`: a corridor with a non-empty `parent`.
+- [OPS-10j] Reject `rotation_not_allowed`: non-zero `rot` on a room, line or feature.
+- [OPS-10k] (tombstone) withdrawn: replaced by [OPS-10w].
 - [OPS-10l] Reject `parent_without_coordinates`: a patch with `parent` lacking `x` or `y`.
-- [OPS-10m] Reject `duplicate_door_number`: two doors in a room with the same `n`.
-- [OPS-10n] Reject `invalid_size`: `w` or `h` not positive on a non-corridor, or not zero on a corridor.
+- [OPS-10m] (tombstone) withdrawn: doors are replaced by features, which carry no number.
+- [OPS-10n] Reject `invalid_size`: `w` or `h` not positive on an object other than a line, or not zero on a line.
 - [OPS-10o] Reject `invalid_payload`: malformed JSON, a missing required field, a wrong type, an unknown field, an unknown enum value, a non-finite number, or an unknown op type.
-- [OPS-10p] Reject `invalid_corridor`: fewer than 2 points, an Attached middle point, or non-positive `width`.
+- [OPS-10p] (tombstone) withdrawn: replaced by [OPS-10x].
 - [OPS-10q] Reject `unknown_image`: an image `file` that is not an upload stored in this chamber.
 - [OPS-10r] Reject `invalid_name`: a `meta` name failing [CHAM-1c].
 - [OPS-10s] Reject `invalid_payload`: an `op_id` that is empty or longer than 64 bytes.
 - [OPS-10t] Reject `invalid_payload`: a `color` failing [OBJ-13].
-- [OPS-10u] Reject `invalid_corridor`: a `straight` or `elbow` corridor with other than 2 points.
-- [OPS-10v] Reject `unknown_attachment_door`: a door attachment naming a door number that its room does not have.
+- [OPS-10u] (tombstone) withdrawn: replaced by [OPS-10x].
+- [OPS-10v] (tombstone) withdrawn: doors are replaced by features, which lines attach to as objects ([OPS-10y]).
+- [OPS-10w] Reject `line_cannot_have_parent`: a line with a non-empty `parent`.
+- [OPS-10x] Reject `invalid_line`: a line with other than 2 ends, or a non-positive `width`.
+- [OPS-10y] Reject `invalid_attachment`: an Attached end naming an object that is not live, or a line.
+- [OPS-10z] Reject `invalid_polygon`: a `poly` room or shape with fewer than 3 or more than 64 `points`, a point coordinate outside [0,1], or `points` on any other shape.
 
 ## SYNC — Synchronization
 
@@ -279,7 +306,7 @@ Doors & wall addressing:
 - [SYNC-2] On connect the first event is `snapshot`: `{client_id, meta: {name, grid_period}, seq, objects[], peers[]}`. `seq` is 0 before any op has applied, and `peers` includes the connecting client.
 - [SYNC-2b] Each applied op appears in the snapshot or as a later event for a connecting subscriber, exactly one of the two.
 - [SYNC-3b] An `op` event's `op` is the op as applied, including any server-assigned `z`.
-- [SYNC-3] Subsequent `op` events arrive in seq order without gaps, each with SSE `id: <seq>` and data `{seq, client_id, op, effects}`; `effects` is an empty array unless the op is a room delete ([ROOM-6b], [CORR-4b]) or a room update that removes a door with attached corridor points ([CORR-8b]).
+- [SYNC-3] Subsequent `op` events arrive in seq order without gaps, each with SSE `id: <seq>` and data `{seq, client_id, op, effects}`; `effects` is an empty array unless the op is a delete of a room with children ([ROOM-6b]) or of an object with attached line ends ([LINE-4b]).
 - [SYNC-4] `presence` events carry `{status, client_id, name, count}`; `status` is `join`, `leave`, or `rename`.
 - [SYNC-5] The server emits an SSE comment line roughly every `keepalive_seconds`.
 - [SYNC-6] A reconnect performs a fresh full handshake with a new snapshot; `Last-Event-ID` is not consulted.
@@ -305,7 +332,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [UNDO-6] Undoing an `update` restores the patched fields to their values just before that update applied, overwriting any later edits to those fields.
 - [UNDO-7] Undoing a `delete` re-adds the object with its original `id`, `z`, `props`, and position.
 - [UNDO-7b] Undoing a room `delete` re-parents each child from that delete's `effects` that still exists and is still world-parented, keeping its world position.
-- [UNDO-7c] Undoing a room `delete` re-attaches each corridor point from that delete's `effects` that is still Free at its converted position.
+- [UNDO-7c] Undoing a `delete` re-attaches each line end from that delete's `effects` that is still Free at its converted position.
 - [UNDO-8] Redo re-applies the most recently undone step.
 - [UNDO-8b] A new user action empties the redo list.
 - [UNDO-9] The history holds the latest 100 steps; older steps are dropped.
@@ -418,7 +445,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | 409 | `duplicate_id`, `stale_op`, `name_taken` |
   | 413 | `payload_too_large`, `image_too_large` |
   | 415 | `unsupported_image` |
-  | 422 | `invalid_name`, `invalid_display_name`, `parent_not_room`, `room_cannot_have_parent`, `corridor_cannot_have_parent`, `unknown_attachment_room`, `unknown_attachment_door`, `t_out_of_range`, `duplicate_door_number`, `unknown_kind`, `immutable_field`, `invalid_grid_period`, `rotation_not_allowed`, `parent_without_coordinates`, `invalid_size`, `invalid_corridor`, `unknown_image`, `object_quota_exceeded`, `image_quota_exceeded` |
+  | 422 | `invalid_name`, `invalid_display_name`, `parent_not_room`, `room_cannot_have_parent`, `line_cannot_have_parent`, `invalid_attachment`, `unknown_kind`, `immutable_field`, `invalid_grid_period`, `rotation_not_allowed`, `parent_without_coordinates`, `invalid_size`, `invalid_line`, `invalid_polygon`, `unknown_image`, `object_quota_exceeded`, `image_quota_exceeded` |
   | 429 | `subscriber_limit`, `chamber_limit` |
 
 - [API-5] Image uploads accept PNG, JPEG, WebP, and GIF identified by magic bytes, whatever the declared type; anything else is rejected with `unsupported_image`.
@@ -448,7 +475,7 @@ Chamber shell:
 +----------------------------------------------------------------------+
 | The Sunken Vault ✎   Ann, Brego +2  [share] [grid: 10] [snap ✓]      |
 +----------------------------------------------------------------------+
-| [select][pan][room][shape][corr][note][door][img][paint] [↶][↷] 100% |
+| [select][pan][room][shape][line][note][feat][img][paint] [↶][↷] 100% |
 +----------------------------------------------------------------------+
 |                         (infinite canvas)                            |
 +----------------------------------------------------------------------+
@@ -466,67 +493,85 @@ Selected-room popover:
 
 ### Behaviors
 
-- [UI-1] Tools are select/move, pan, room, shape, corridor, note, door, image, paintbrush.
+- [UI-1] Tools are select/move, pan, room, shape, line, note, feature, image, paintbrush.
 - [UI-1b] The wheel zooms and a control resets the zoom to 100%, where one world unit is one CSS pixel; a new view starts at 100% with integer screen offsets.
 - [UI-1c] Space-drag and middle-drag pan the view.
 - [UI-2] Dragging a rectangle with the room or shape tool emits one `add` on release.
 - [UI-2b] The selected room or shape exposes typed `w/h` inputs, a shape picker and a fill color in its popover.
-- [UI-3] With the corridor tool, clicks place points and Esc finishes, emitting one `add`.
-- [UI-3b] A double-click on the last placed point also finishes the corridor, adding no further point.
+- [UI-2c] The shape picker offers only the preset shapes; picking one for a `poly` room or shape drops its `points`.
+- [UI-3] (tombstone) withdrawn: a line is drawn by dragging ([UI-16]); clicks draw polygons instead ([UI-27]).
+- [UI-3b] (tombstone) withdrawn: a line is drawn by dragging ([UI-16]).
 - [UI-4] With the note tool, a click places a note and opens editing.
 - [UI-4b] Double-clicking a note re-opens editing, and its text is sent as one `update` when editing ends.
 - [UI-4d] Ending an edit with unchanged text emits no op.
 - [UI-4c] Drag handles resize a note ([OBJ-9b]).
 - [UI-5] Dropping an image file on the canvas uploads it, then emits one `add` referencing it.
-- [UI-6] With the door tool, a click on a room, or within 16 px of one of its walls, adds an auto-numbered door ([ROOM-11b]) whether or not the room is selected.
-- [UI-6b] Clicking an existing door with the door tool removes it.
-- [UI-6c] With the door tool, a ghost door previews the door a click would add: at the nearest wall point of the room under the pointer, or of any wall within 16 px.
+- [UI-6] (tombstone) withdrawn: doors are replaced by features ([UI-26]).
+- [UI-6b] (tombstone) withdrawn: a feature is deleted like any object ([UI-7b]).
+- [UI-6c] (tombstone) withdrawn: doors are replaced by features, which need no preview.
 - [UI-7] A click selects an object, and shift-click extends the selection.
+- [UI-7c] A click hits the topmost object whose drawn outline contains the point; a point inside an object's box but outside its outline does not hit it.
 - [UI-7b] The Del key and the popover delete the selection, emitting one op per object.
 - [UI-8] Grid snapping is a per-client preference: on by default, toggleable, not synced.
-- [UI-8b] With snapping on, creating, moving and resizing any object, and corridor endpoints, snap to grid intersections.
+- [UI-8b] With snapping on, creating, moving and resizing any object, Free line ends, and polygon vertices snap to grid intersections.
 - [UI-9] The chamber name and grid period are editable in the top bar, emitting a `meta` op.
 - [UI-10] The share panel shows the chamber URL and does not show the obol.
 - [UI-10b] After creating a chamber, the obol is shown once, with a warning that it cannot be shown again.
 - [UI-10c] A Copy button beside the shown obol puts exactly the obol on the clipboard.
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
 - [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as markup, in both server-rendered pages and the client.
-- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and shapes include `outline` as world `{x, y}` vertices clockwise per [ROOM-10b], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; rooms include `doors` as `{n, x, y, text}` with the drawn door `text`, and the drawn `label` text; corridors include resolved `points` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices`, `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `ghostDoor` (the previewed door as world `{room, x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
+- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and shapes include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; rooms, shapes, features and lines with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices`, `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
 - [UI-14] Entering the board under a lost-soul name ([CHAM-4f]) prompts for a display name unless the browser remembers one; dismissing the prompt keeps the current name.
 - [UI-14b] Entering the board under a lost-soul name applies the display name last chosen in the same browser, in any chamber, without a prompt; if that name is taken ([CHAM-5c]), the board prompts instead.
 - [UI-14d] A name refused as taken shows a message in the name prompt, which stays open.
 - [UI-14c] A member can change their display name from the board at any time.
 - [UI-15] The client draws each room and shape with the outline of its `shape` prop ([ROOM-10b]), filled with its `color`; an ellipse is inscribed in its `w × h` box.
-- [UI-15b] The client draws a room's `label` as text centered in the room.
+- [UI-15b] The client draws the `label` of a room or shape as text centered on the centroid of its outline's area, or on the center of its box when that centroid lies outside the outline.
 - [UI-15c] The client draws an image object's file stretched to the object's box and rotated with it ([OBJ-5]).
-- [UI-16] With the corridor tool, dragging from one point to another emits one `add` of an `elbow` corridor between them.
-- [UI-16b] A corridor drawn by clicks ([UI-3]) has route `manual`.
-- [UI-17] The client draws an `elbow` corridor as an orthogonal path whose ends each leave for one grid period along their wall's outward normal, snapped to the nearest axis; the path is derived on every render and never stored.
-- [UI-17b] A Free end of an `elbow` corridor leaves along the axis on which the other end lies farther away, toward that end.
-- [UI-17c] Perpendicular stubs of an `elbow` corridor meet at one corner, as an L; parallel stubs are joined by a middle segment halfway between the stub ends, as a Z.
-- [UI-17d] The client draws a `straight` corridor as one segment between its ends.
-- [UI-18] The popover of a selected corridor offers a route picker, which changes the corridor's `route` with one `update`.
-- [UI-18b] Switching a `manual` corridor to `straight` or `elbow` drops its middle points.
-- [UI-19] Double-clicking a door with the select tool edits its label inline, and the label is sent as one `update` of its room when editing ends.
-- [UI-20] Double-clicking a room with the select tool edits its label inline, and the label is sent as one `update` when editing ends; the popover's label field remains.
-- [UI-21] Two doors of different rooms clash when they show the same text and stand at most 4 grid periods apart, measured in world units.
-- [UI-21b] A clashing door shows `<room label>·<text>`, or its text alone when its room has no label; this is decided at render time and never stored.
+- [UI-16] With the line tool, dragging from one point to another emits one `add` of an `elbow` line between them, each end attached or Free per [LINE-5].
+- [UI-16b] (tombstone) withdrawn: lines have no `manual` route.
+- [UI-17] The client draws an `elbow` line as an orthogonal path between its ends' resolved points, derived on every render and never stored; an Attached end resolves to its object's center.
+- [UI-17b] An `elbow` line leaves each end along the axis on which its ends lie farther apart.
+- [UI-17c] The two runs of an `elbow` line are joined by one segment halfway between its ends, as a Z; ends level on that axis give one straight segment.
+- [UI-17d] The client draws a `straight` line as one segment between its ends.
+- [UI-17e] The drawn path of a line stops where it first leaves each attached object's drawn outline, so it touches the outline rather than reaching the center.
+- [UI-18] The popover of a selected line offers a route picker, which changes the line's `route` with one `update`.
+- [UI-18b] (tombstone) withdrawn: lines have no `manual` route.
+- [UI-19] (tombstone) withdrawn: labels are edited in the popover ([UI-29]).
+- [UI-20] (tombstone) withdrawn: labels are edited in the popover ([UI-29]).
+- [UI-21] (tombstone) withdrawn: features carry free-text labels and no numbers, so nearby features are not told apart automatically.
+- [UI-21b] (tombstone) withdrawn: see [UI-21].
 - [UI-22] The client remembers the last 16 distinct colors committed through its color inputs, compared ignoring case, most recent first; committing a remembered color moves it to the front.
 - [UI-22b] A swatch row under every color input shows the remembered colors, and clicking a swatch commits its color as the input would.
 - [UI-22c] Remembered colors are kept per chamber in the browser's `localStorage`, keyed by chamber id, so they survive a reload and do not appear in other chambers.
 - [UI-23] With the paintbrush tool, the first click on an object picks up its style, and each later click on an object applies that style with one `update`.
-- [UI-23b] A style is `color` and `shape` for rooms and shapes, `color` and `size` for notes, and `width` and `route` for corridors; applying it sets only the fields both objects have, dropping middle points when a route leaves `manual` ([UI-18b]), and sends nothing when they share none.
+- [UI-23b] A style is `color` and `shape` for rooms and shapes, `color` and `size` for notes, `color`, `width` and `route` for lines, and `color` for features; applying it sets only the fields both objects have, and sends nothing when they share none. A `poly` shape is not applied: a room or shape picked up as `poly` gives only its `color`.
 - [UI-23c] Esc or choosing another tool drops the picked-up style.
 - [UI-24] A tool stays active after placing an object.
 - [UI-24b] An object this tab placed becomes the only selection when its `add` event arrives; a placed note still opens for editing ([UI-4]).
-- [UI-24c] With the room or shape tool, a click on an object without a drag selects it and adds nothing.
+- [UI-24c] With the room or shape tool, a click on an object without a drag selects it and adds nothing, unless a polygon is being drawn ([UI-27c]).
 - [UI-24d] With the note tool, a click on a note selects it and adds nothing; a click anywhere else, including inside a room, still places a note.
-- [UI-24e] With the corridor tool, a click on a corridor while none is being drawn selects it and starts none; clicks on rooms, walls and doors still place points.
-- [UI-24f] With the room, shape, note or corridor tool, a shift-click on an object that a click would select extends the selection ([UI-7]).
+- [UI-24e] With the line tool, a click on a line without a drag selects it and adds nothing.
+- [UI-24f] With the room, shape, note, line or feature tool, a shift-click on an object that a click would select extends the selection ([UI-7]).
 - [UI-25] While a room or shape is being drawn with the room or shape tool, the client shows a size readout next to it.
 - [UI-25b] While a room or shape is being resized with its handles, the client shows a size readout next to it.
 - [UI-25c] The size readout reads `<w> × <h>` in world units, each rounded to the nearest whole unit, after any grid snapping (`40 × 30`).
 - [UI-25d] The size readout disappears when the gesture ends; it is never stored or sent.
+- [UI-26] With the feature tool, a click places a feature one grid period square, centered on the click, or on the nearest grid intersection with snapping on, and parented per [ROOM-3].
+- [UI-26b] With the feature tool, a click on a feature selects it and adds nothing; a click anywhere else, including inside a room, still places a feature.
+- [UI-27] With the room or shape tool, a click on empty board starts a polygon: that click and each later one add a vertex.
+- [UI-27b] Clicking the first vertex, double-clicking, or pressing Enter finishes the polygon as one `add` of a `poly` room or shape whose box fits its vertices; a polygon with fewer than 3 vertices adds nothing.
+- [UI-27c] While a polygon is being drawn, a click on an object adds a vertex there instead of selecting it.
+- [UI-27d] Esc or choosing another tool abandons the polygon being drawn, adding nothing.
+- [UI-28] Dragging a vertex handle of the one selected `poly` room or shape moves that vertex, emitting one `update` of its `x`, `y`, `w`, `h` and `props` with the box refitted to its vertices.
+- [UI-28b] Dragging the handle at the middle of an edge of the one selected `poly` room or shape inserts a vertex there and moves it, emitting one `update`.
+- [UI-28c] Double-clicking a vertex handle removes that vertex, emitting one `update`; a polygon with 3 vertices keeps them all.
+- [UI-29] The popover of one selected room, shape, feature or line offers a label field; a changed label is sent as one `update`.
+- [UI-30] Dragging the drawn label of the one selected object moves only the label, emitting one `update` that sets `label_at` ([OBJ-17]).
+- [UI-30b] A drag that starts on the label of an object that is not selected moves the object.
+- [UI-31] The client draws a feature as its box filled with its `color`, and its `label` as text centered just below the box.
+- [UI-31b] The client draws a line's `label` as text centered on the middle of its drawn path, by length.
+- [UI-31c] A label with `label_at` is drawn offset by `(dx, dy)` world units from its default position.
 
 ## TRACE — Traceability
 
@@ -548,6 +593,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.21: doors and corridors stop being special. A door becomes a feature: an ordinary object, a small colored square with a label, that can stand in a room or outside one, and is selected, moved and deleted like any object. A corridor becomes a line: two ends, each Free or attached to a whole object, drawn `straight` or `elbow` between the objects' centers and clipped at their outlines, with a label. A passage is drawn as a room, and rooms and shapes can be drawn as polygons whose vertices are moved, added and removed. The server no longer holds wall geometry, an object delete is the only op that converts line ends, and no `update` carries `effects` (ADR 0030, superseding 0027, 0028 and 0029). Clicks hit and contain by the drawn outline. Labels are edited in the popover and can be dragged off their default position. Reworded [OBJ-5b], [OBJ-6], [OBJ-7], [OBJ-8], [ROOM-10b], [OPS-10j], [OPS-10n], [SYNC-3], [UNDO-7c], [API-4], [UI-1], [UI-8b], [UI-13], [UI-15b], [UI-16], [UI-17], [UI-17b], [UI-17c], [UI-18], [UI-23b], [UI-24c], [UI-24e], [UI-24f]; withdrew [ARCH-8], [OBJ-11], [OBJ-11b], [OBJ-12], [OBJ-12b], [ROOM-10], [ROOM-10c], [ROOM-10d], [ROOM-10e], [ROOM-11b], [ROOM-11c], [ROOM-12b], [ROOM-12c], [ROOM-12d], [ROOM-13], [ROOM-14], every [CORR] ID, [OPS-10c], [OPS-10d], [OPS-10k], [OPS-10m], [OPS-10p], [OPS-10u], [OPS-10v], [UI-3], [UI-3b], [UI-6], [UI-6b], [UI-6c], [UI-16b], [UI-18b], [UI-19], [UI-20], [UI-21], [UI-21b]; added [ARCH-10], [OBJ-14], [OBJ-14b], [OBJ-15], [OBJ-16], [OBJ-17], [ROOM-10f], [LINE-1], [LINE-2], [LINE-3], [LINE-3b], [LINE-4], [LINE-4b], [LINE-5], [LINE-5b], [LINE-5c], [OPS-10w], [OPS-10x], [OPS-10y], [OPS-10z], [UI-2c], [UI-7c], [UI-17e], [UI-26], [UI-26b], [UI-27], [UI-27b], [UI-27c], [UI-27d], [UI-28], [UI-28b], [UI-28c], [UI-29], [UI-30], [UI-30b], [UI-31], [UI-31b], [UI-31c].
 - v0.20: mapping gets faster and more abstract. Corridors gain a `route`: `straight` and `elbow` connectors hold only their two ends and the client derives the elbow path, while `manual` keeps hand-placed points (ADR 0029). A corridor end can attach to a door; removing the door turns those ends into wall attachments, carried as `effects` on the room's `update` (ADR 0027). Doors land where they are clicked, can be dragged around corners, carry an optional label, and sit at any angle on an ellipse, so an ellipse side may hold several doors (ADR 0028). Doors that look alike nearby show their room's label. The board gains inline label editing, a per-chamber color history, a paintbrush tool, placing tools that select instead of creating strays, and a size readout in world units while a room or shape is drawn or resized. Reworded [OBJ-11], [OBJ-12], [ROOM-10d], [ROOM-11c], [ROOM-12b], [ROOM-13], [SYNC-3], [API-4], [UI-1], [UI-6], [UI-13]; withdrew [ROOM-12], [OPS-10e]; added [OBJ-12b], [ROOM-10e], [ROOM-12c], [ROOM-12d], [CORR-7], [CORR-7b], [CORR-8], [CORR-8b], [OPS-10u], [OPS-10v], [UI-6c], [UI-16], [UI-16b], [UI-17], [UI-17b], [UI-17c], [UI-17d], [UI-18], [UI-18b], [UI-19], [UI-20], [UI-21], [UI-21b], [UI-22], [UI-22b], [UI-22c], [UI-23], [UI-23b], [UI-23c], [UI-24], [UI-24b], [UI-24c], [UI-24d], [UI-24e], [UI-24f], [UI-25], [UI-25b], [UI-25c], [UI-25d].
 - v0.19: rooms and shapes are drawn by their `shape` outline, room labels are drawn, and images are drawn from their files; the render list exposes outlines and labels so they can be checked. Reworded [UI-13]; added [UI-15], [UI-15b], [UI-15c].
 - v0.18: a visitor on one chamber's join form expects to enter that chamber, but `POST /join` admits to whichever chamber the obol names. The join form now posts to `POST /c/{id}/join`, which refuses an obol for any other chamber; `POST /join` stays for the landing page, which has only the obol (ADR 0026). Reworded [API-1], [API-8]; added [CHAM-4h].

@@ -1,6 +1,6 @@
 # 0028. Address ellipse doors by angle
 
-- **Status:** Accepted
+- **Status:** Superseded by 0030
 - **Date:** 2026-11-12
 
 ## Context

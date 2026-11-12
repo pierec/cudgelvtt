@@ -1,6 +1,6 @@
 # 0027. Attach corridor ends to doors, with effects on `update`
 
-- **Status:** Accepted
+- **Status:** Superseded by 0030
 - **Date:** 2026-11-12
 
 ## Context
