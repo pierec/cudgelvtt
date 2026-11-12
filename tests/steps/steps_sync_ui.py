@@ -9,6 +9,7 @@ from steps.rx import INT, OPT, POINT, QUOTED, WHO, Fragment, rx
 from steps.steps_common import RECEIVE_SECONDS
 from steps.vtt import Vtt
 
+SECOND_TAB = "Alice's rejoined tab"
 NOTE_ROW = (100, 100)
 NOTE_SPACING = 200
 SELECTED_NOTES = 3
@@ -112,3 +113,26 @@ def _(vtt: Vtt, who: str, n: int):
     page.barrier()
     in_flight = page.max_ops_in_flight()
     assert in_flight <= n, f"{who} had {in_flight} op requests in flight at once, expected at most {n}"
+
+
+@given(rx("{who} joins the chamber again in a second tab of the same browser", who=WHO()))
+def _(vtt: Vtt, who: str):
+    first = vtt.chamber_page(who)
+    path = vtt.current_chamber.path
+
+    def session() -> list[str]:
+        return [cookie["value"] for cookie in first.context.cookies() if cookie["path"] == path]
+
+    before = session()
+    joined = first.context.request.post(f"{vtt.server.base}/join", data={"obol": vtt.current_chamber.obol})
+    assert joined.status == 200, f"{who} could not join again: {joined.status} {joined.text()}"
+    after = session()
+    assert len(before) == 1 and len(after) == 1 and before != after, f"joining again did not replace {who}'s session cookie: {before} -> {after}"
+    vtt.chamber_pages[SECOND_TAB] = first.new_tab()
+
+
+@then(rx("{who}'s board no longer shows {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = vtt.chamber_page(who)
+    object_id = vtt.objects.id_of(nick)
+    expect_eventually(lambda: object_id not in page.draw_order(), RECEIVE_SECONDS, f"{nick!r} leaving {who}'s render list")
