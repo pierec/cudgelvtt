@@ -55,7 +55,7 @@ pytest-bdd resolves step definitions only from the test module, conftests, and p
 ## Step conventions
 
 - Reuse an existing step phrasing before inventing one, and let parameters carry the variation.
-- Actors are named people (Alice, Bob, Carol). Objects have quoted nicknames that the step layer maps to generated ids.
+- Actors are named people (Alice, Bob, Carol). "Alice joins" means joining with the obol and then taking the name Alice ([CHAM-4g]); a step about the name given at join ([CHAM-4f]) says so, as in "a newcomer joins". Objects have quoted nicknames that the step layer maps to generated ids.
 - Coordinates are world units written `(x, y)`. Floating-point comparisons use a tolerance of 0.01 for values the server computes (effects) and for client geometry and render lists. A value the server merely echoes (snapshot, op event, model coordinates) is compared at 1e-9, so a lossy round trip such as 10.125 becoming 10.12 fails [OBJ-2].
 - `Given a server configured with:` must precede any step that needs the server, so features using it have no Background that starts one.
 - A `Then` step must assert. A step that only records or passes is a defect.
@@ -65,7 +65,7 @@ pytest-bdd resolves step definitions only from the test module, conftests, and p
 
 ## Browser harness
 
-- One Chromium (the system binary, `VTT_CHROMIUM` to override; `VTT_HEADED=1` and `VTT_SLOWMO=<ms>` for debugging) per test session, one browser context per member, closed with the scenario even after a failure. Members join by posting to the join endpoint through the context's own request API, so the real HttpOnly cookie lands in the context.
+- One Chromium (the system binary, `VTT_CHROMIUM` to override; `VTT_HEADED=1` and `VTT_SLOWMO=<ms>` for debugging) per test session, one browser context per member, closed with the scenario even after a failure. Members join by posting to the join endpoint, then to the rename endpoint, through the context's own request API, so the real HttpOnly cookie lands in the context with the member's name.
 - `window.__probe` is installed before any page script. It records every op and upload POST (body, order, start and end time, response `seq`), gates or drops the `/events` stream reader, delays op responses, and answers the next op with a synthetic `422 {error}` without reaching the server. The product never sees or depends on it.
 - "During the gesture" means since `Vtt.begin_when`, which marks every open page. `await_seq(n)` returns when the event stream has delivered `seq` n to the page, because [UI-13] does not expose the applied `seq`.
 - Gestures that end in a release settle by default; the others are raw. `settle()` waits until the tab's ops and uploads are answered and echoed; `barrier()` additionally waits for the model to stop changing and backs every negative or zero-count assertion.
@@ -86,6 +86,7 @@ The spec fixes screens and behaviors but no DOM ids, so the product must expose 
 - **Corridor endpoints.** Once selected, an endpoint is draggable at its `points` entry in the render list.
 - **Images.** An image's file is fetched from `/c/{id}/img/{file}`; the harness records those responses.
 - **Note editing.** A `textbox` named `note text` is visible while a note is edited; Esc ends the edit and keeps the text.
-- **Join form** (also inside the rejoin overlay, a `dialog` named `rejoin`): textboxes `name` and `obol`, button `enter`, and a `role=alert` element (other than the disconnected banner) that appears on failure.
+- **Join form** (also inside the rejoin overlay, a `dialog` named `rejoin`): a textbox `obol`, button `enter`, and a `role=alert` element (other than the disconnected banner) that appears on failure. The landing page's join form has the same textbox and a button `join`.
+- **Name prompt.** A `dialog` named `name` with a textbox `name` that commits on Enter; Esc dismisses it. A top-bar button `rename` opens it at any time. A browser's remembered display name is per browser context.
 - **Connection states.** A `role=alert` containing "disconnected"; a `role=status` containing "resyncing".
 - **Landing page.** Button `create chamber`; afterwards a `region` named `obol` holding the obol, text containing "cannot be shown again", and a button `Copy` that writes exactly the obol through `navigator.clipboard` (the harness grants clipboard permissions and reads it back; the clipboard is shared across contexts, so tests compare against the obol the scenario created).

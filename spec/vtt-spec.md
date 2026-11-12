@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.13, frozen for the v1 acceptance suite.
+Status: v0.14, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -30,7 +30,7 @@ Lingo: a **chamber** is one shared board. An **obol** is the server-generated jo
 Goals:
 
 - A collaborative whiteboard for improvisational / sandbox / theatre-of-the-mind RPG play. The GM lays down dungeon rooms, corridors, notes and images live, in front of the players. Closer to Miro than to Foundry/Forge.
-- Fuss-free joining: a chamber id + obol, no accounts, no registration.
+- Fuss-free joining: the obol alone, no accounts, no registration. A name is picked on the board, not at the door.
 - Trivial self-hosting: one deployable unit, embedded storage, small footprint on a modest VPS.
 - About 5 good-faith collaborators. No permissions, no roles: anyone in a chamber can do anything to it.
 - Zero-config runnable; configuration only to override defaults.
@@ -57,7 +57,7 @@ Non-goals for v1 (the explicit cut line):
 | Term       | Meaning                                                           |
 |------------|-------------------------------------------------------------------|
 | chamber    | One shared board; the aggregate root of all state                 |
-| obol       | Server-generated secret token granting entry to one chamber       |
+| obol       | Server-generated token granting entry to one chamber; names it    |
 | object     | Anything placed on the board (room, corridor, image, note, shape) |
 | room       | Container object with doors                                       |
 | op         | Client → server change request                                    |
@@ -102,18 +102,21 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [CHAM-1c] A chamber name MUST be 1 to 120 characters after trimming; otherwise the request is rejected with `invalid_name`.
 - [CHAM-2] Chamber ids are server-generated 8-character codes from the alphabet `23456789ABCDEFGHJKMNPQRSTUVWXYZ`. The share URL is `/c/{id}`.
 - [CHAM-2b] `GET /c/{id}` with a non-canonical case MUST respond 308 redirecting to the canonical uppercase id, so a code read aloud and typed in lowercase works.
-- [CHAM-2c] `POST /c/{id}/join` accepts any case of the id and issues a cookie scoped to the canonical path.
-- [CHAM-3] The obol is generated at chamber creation from a cryptographic random source as 9 characters of the same alphabet.
-- [CHAM-3b] The obol is persisted only as a salted hash; its readable form MUST NOT appear anywhere in the data directory.
+- [CHAM-2c] (tombstone) withdrawn: joining no longer names the chamber in its path; the obol carries the id ([CHAM-3]) and the cookie path is canonical per [CHAM-4b].
+- [CHAM-3] The obol is the chamber id, a hyphen, and a secret generated at chamber creation from a cryptographic random source as 9 characters of the same alphabet (`7K3Q9Z2W-QF4M8XR2T`).
+- [CHAM-3b] The obol's secret is persisted only as a salted hash; its readable form MUST NOT appear anywhere in the data directory.
 - [CHAM-3c] The readable obol is returned exactly once, in the `POST /chambers` response; no other response ever contains it.
 - [CHAM-3e] Obol comparison is case-insensitive.
-- [CHAM-4] Joining requires a display name and the obol via `POST /c/{id}/join`. A wrong obol is rejected with `invalid_obol`.
+- [CHAM-3f] Hyphens and whitespace in a submitted obol are ignored, so an obol read aloud or regrouped still opens its chamber.
+- [CHAM-4] Joining requires only the obol, via `POST /join`. An obol that is malformed, names no chamber, or carries a wrong secret is rejected with `invalid_obol`.
 - [CHAM-4b] On join success the server issues a signed session cookie that is `HttpOnly`, `SameSite=Lax`, path-scoped to `/c/{canonical id}`, with `Max-Age` equal to `session_ttl_seconds`, and `Secure` when `public_base_url` starts with `https://`.
 - [CHAM-4c] Each successful join mints a new `client_id`; the cookie carries that `client_id` and the display name.
 - [CHAM-4d] `GET /c/{id}` with a valid session MUST re-issue the cookie with a fresh expiry.
-- [CHAM-4e] A display name MUST be 1 to 40 characters after trimming; otherwise the join is rejected with `invalid_display_name`.
+- [CHAM-4e] A display name MUST be 1 to 40 characters after trimming; otherwise the rename is rejected with `invalid_display_name`.
+- [CHAM-4f] A join gives the member the display name `Lost soul #N`, where N is the lowest positive integer such that no connected member of that chamber is named `Lost soul #N`.
+- [CHAM-4g] A member changes their display name via `POST /c/{id}/name`; the server re-issues the session cookie, with the same `client_id` and attributes, carrying the new name.
 - [CHAM-5] Duplicate display names are allowed; `client_id`s disambiguate.
-- [CHAM-6] A missing, expired, tampered, or other-chamber cookie yields 401 `invalid_session` on the `events`, `ops`, and `img` routes.
+- [CHAM-6] A missing, expired, tampered, or other-chamber cookie yields 401 `invalid_session` on the `events`, `ops`, `img`, and `name` routes.
 - [CHAM-6b] On 401 the client MUST present a rejoin overlay and keep the last known board visible behind it.
 - [CHAM-6c] Every `/c/{id}` route naming a chamber that does not exist responds 404 `unknown_chamber`.
 - [CHAM-7] The chamber name is editable by any member at any time, via a `meta` op ([OPS-7]).
@@ -125,6 +128,8 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [PRES-3] A client's first connection broadcasts a `join` presence event and its last connection's end broadcasts a `leave` presence event, to all other connections.
 - [PRES-5] A client with several simultaneous connections appears once in `peers` and counts once in `count`.
 - [PRES-6] A connection reset by the peer produces its `leave` within two keepalive intervals.
+- [PRES-7] A display name change broadcasts a `rename` presence event, carrying the new name, to every connection of the chamber, including the renaming member's own.
+- [PRES-7b] After a display name change, `peers` in later snapshots carry the new name.
 
 ---
 
@@ -259,7 +264,7 @@ Doors & wall addressing:
 - [SYNC-2b] Each applied op appears in the snapshot or as a later event for a connecting subscriber, exactly one of the two.
 - [SYNC-3b] An `op` event's `op` is the op as applied, including any server-assigned `z`.
 - [SYNC-3] Subsequent `op` events arrive in seq order without gaps, each with SSE `id: <seq>` and data `{seq, client_id, op, effects}`; `effects` is an empty array unless the op is a room delete.
-- [SYNC-4] `presence` events carry `{status, client_id, name, count}`.
+- [SYNC-4] `presence` events carry `{status, client_id, name, count}`; `status` is `join`, `leave`, or `rename`.
 - [SYNC-5] The server emits an SSE comment line roughly every `keepalive_seconds`.
 - [SYNC-6] A reconnect performs a fresh full handshake with a new snapshot; `Last-Event-ID` is not consulted.
 - [SYNC-6b] A reconnecting client keeps its `client_id`.
@@ -366,8 +371,9 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 | `GET /`                  | no      | 200 landing page: create-chamber + join forms                |
 | `GET /static/{path}`     | no      | 200 embedded asset                                           |
 | `POST /chambers`         | no      | 201 `{id, obol, url}`                                        |
+| `POST /join`             | no      | 200 `{id, client_id, name, url}` + session cookie            |
 | `GET /c/{id}`            | no      | 200 board shell with a valid session, else 200 join form     |
-| `POST /c/{id}/join`      | no      | 200 `{client_id, name}` + session cookie                     |
+| `POST /c/{id}/name`      | yes     | 200 `{client_id, name}` + session cookie                     |
 | `GET /c/{id}/events`     | yes     | 200 SSE stream                                               |
 | `POST /c/{id}/ops`       | yes     | 200 `{seq}`; `{seq: null}` for a no-op                       |
 | `POST /c/{id}/img`       | yes     | 201 `{file, natural_w, natural_h}`; raw image bytes as body  |
@@ -400,7 +406,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 
 - [API-5] Image uploads accept PNG, JPEG, WebP, and GIF identified by magic bytes, whatever the declared type; anything else is rejected with `unsupported_image`.
 - [API-6] Image responses carry the sniffed `Content-Type` and `X-Content-Type-Options: nosniff`.
-- [API-8] `POST /chambers` takes a JSON body `{name?}` and `POST /c/{id}/join` takes a JSON body `{name, obol}`.
+- [API-8] `POST /chambers` takes a JSON body `{name?}`, `POST /join` takes `{obol}`, and `POST /c/{id}/name` takes `{name}`.
 - [API-7] An image path that is not a stored file of this chamber, including any traversal attempt, responds 404 `not_found`.
 
 ## UI — User interface
@@ -416,7 +422,6 @@ Join screen (also the "session expired" rejoin overlay):
 
 +------------------------------------------+
 |   Chamber: 7K3Q9Z2W                      |
-|   Name:  [________________]              |
 |   Obol:  [________________]              |
 |              [ Enter ]                   |
 +------------------------------------------+
@@ -468,6 +473,9 @@ Selected-room popover:
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
 - [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as markup, in both server-rendered pages and the client.
 - [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms include `doors` as `{n, x, y}`; corridors include resolved `points`; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices`, `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), and `snapping`.
+- [UI-14] Entering the board under a `Lost soul #N` name ([CHAM-4f]) prompts for a display name unless the browser remembers one; dismissing the prompt keeps the current name.
+- [UI-14b] Entering the board under a `Lost soul #N` name applies the display name last chosen in the same browser, in any chamber, without a prompt.
+- [UI-14c] A member can change their display name from the board at any time.
 
 ## TRACE — Traceability
 
@@ -489,6 +497,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.14: the obol carries its chamber id (`ID-SECRET`), so joining takes the obol alone through `POST /join`; the secret keeps its 9 characters and its hash. The display name moves from the join form to the board: a join is named `Lost soul #N`, the board asks for a name or applies one remembered by the browser, and a rename re-issues the cookie and broadcasts a `rename` presence event. Reworded [CHAM-3], [CHAM-3b], [CHAM-4], [CHAM-4e], [CHAM-6], [SYNC-4], [API-1], [API-8]; withdrew [CHAM-2c]; added [CHAM-3f], [CHAM-4f], [CHAM-4g], [PRES-7], [PRES-7b], [UI-14], [UI-14b], [UI-14c].
 - v0.13: the obol shown after creation can be copied with one click, so it is not mistyped when shared. Added [UI-10c].
 - v0.12: op dedupe covers only a client's recent ops, at most 16 applied within 2 minutes, instead of the whole retained op log, so its memory no longer grows with `op_log_retain`. Ops carry an optional `age_ms` and are rejected as `stale_op` after a minute, without synchronized clocks. `op_id` is limited to 64 bytes. Reworded [OPS-8] and [PER-4]; added [OPS-8c] and [OPS-10s].
 - v0.11: a permanent write failure no longer leaves storage behind memory: the chamber's full state is written from memory, and the op log may keep a gap (ADR 0012). Reworded [PER-2c].
