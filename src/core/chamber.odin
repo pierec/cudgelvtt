@@ -3,7 +3,6 @@ package core
 import "base:runtime"
 import "core:crypto"
 import "core:crypto/sha2"
-import "core:fmt"
 import "core:strings"
 import "core:sync"
 import "core:time"
@@ -20,7 +19,8 @@ DEFAULT_CHAMBER_NAME :: "Untitled chamber"
 MAX_CHAMBER_NAME_LENGTH :: 120
 MAX_DISPLAY_NAME_LENGTH :: 40
 CLIENT_ID_LENGTH :: 24
-LOST_SOUL_NAME :: "Lost soul #%d"
+LOST_SOUL_PREFIX :: "Lost soul #"
+LOST_SOUL_SUFFIX_LENGTH :: 4
 DEFAULT_GRID_PERIOD :: 10.0
 
 Quotas :: struct {
@@ -120,6 +120,7 @@ Join_Rejection :: enum {
 Rename_Rejection :: enum {
 	none,
 	invalid_display_name,
+	name_taken,
 }
 
 // A submitted obol in canonical form: the chamber id it names and the secret that opens it.
@@ -286,65 +287,78 @@ join_chamber :: proc(chambers: ^Chambers, written_obol: string, allocator := con
 }
 
 // Updates the name a connected member is listed under and announces it to every connection;
-// the caller re-issues the session that carries it.
+// the caller re-issues the session that carries it. Only connected members hold a name, so a
+// chamber that is not in memory has none taken.
 rename_member :: proc(chambers: ^Chambers, client: Client, name: string, allocator := context.allocator) -> (renamed: Client, rejection: Rename_Rejection) {
 	display_name, name_ok := trimmed_within(name, MAX_DISPLAY_NAME_LENGTH)
 	if !name_ok {
 		return {}, .invalid_display_name
 	}
 
-	renamed = Client{client.chamber_id, client.client_id, strings.clone(display_name, allocator)}
+	renamed = Client{client.chamber_id, client.client_id, display_name}
 
 	if loaded, hit := pin_loaded(chambers, client.chamber_id); hit {
 		sync.lock(&loaded.mutex)
 		if loaded.load_state == .live {
-			rename_connected(chambers, loaded, renamed)
+			if is_name_held_by_another(loaded, display_name, client.client_id) {
+				rejection = .name_taken
+			} else {
+				rename_connected(chambers, loaded, renamed)
+			}
 		}
 		sync.unlock(&loaded.mutex)
 		unpin(chambers, loaded)
 	}
 
+	if rejection != .none {
+		return {}, rejection
+	}
+
+	renamed.name = strings.clone(display_name, allocator)
+
 	return renamed, .none
 }
 
-lowest_free_lost_soul :: proc(names: []string) -> int {
-	number := 1
+@(private = "file")
+lost_soul_name :: proc(chambers: ^Chambers, chamber_id: string, allocator: runtime.Allocator) -> string {
+	if loaded, hit := pin_loaded(chambers, chamber_id); hit {
+		sync.lock(&loaded.mutex)
+		defer {
+			sync.unlock(&loaded.mutex)
+			unpin(chambers, loaded)
+		}
 
-	for is_lost_soul_taken(names, number) {
-		number += 1
+		if loaded.load_state == .live {
+			return draw_lost_soul(chambers.random_bytes, loaded, allocator)
+		}
 	}
 
-	return number
+	return draw_lost_soul(chambers.random_bytes, nil, allocator)
 }
 
-@(private = "file")
-is_lost_soul_taken :: proc(names: []string, number: int) -> bool {
-	candidate := fmt.tprintf(LOST_SOUL_NAME, number)
+// The caller holds the chamber, if any; a draw is repeated while a connected member holds it.
+@(private)
+draw_lost_soul :: proc(random_bytes: Random_Bytes, chamber: ^Chamber, allocator: runtime.Allocator) -> string {
+	for {
+		suffix := random_code(random_bytes, LOST_SOUL_SUFFIX_LENGTH, context.temp_allocator)
+		candidate := strings.concatenate({LOST_SOUL_PREFIX, suffix}, context.temp_allocator)
 
-	for name in names {
-		if name == candidate {
+		if chamber == nil || !is_name_held_by_another(chamber, candidate, "") {
+			return strings.clone(candidate, allocator)
+		}
+	}
+}
+
+// Names compare ignoring case ([CHAM-5b]); the member's own entry does not count.
+@(private)
+is_name_held_by_another :: proc(chamber: ^Chamber, name: string, client_id: string) -> bool {
+	for connected in chamber.connected {
+		if connected.client_id != client_id && strings.equal_fold(connected.name, name) {
 			return true
 		}
 	}
 
 	return false
-}
-
-// Only connected members hold a number, and a chamber that is not in memory has none.
-@(private = "file")
-lost_soul_name :: proc(chambers: ^Chambers, chamber_id: string, allocator: runtime.Allocator) -> string {
-	names: []string
-
-	if loaded, hit := pin_loaded(chambers, chamber_id); hit {
-		sync.lock(&loaded.mutex)
-		if loaded.load_state == .live {
-			names = connected_names(loaded, context.temp_allocator)
-		}
-		sync.unlock(&loaded.mutex)
-		unpin(chambers, loaded)
-	}
-
-	return fmt.aprintf(LOST_SOUL_NAME, lowest_free_lost_soul(names), allocator = allocator)
 }
 
 hash_obol :: proc(obol: string, salt: Obol_Salt) -> (hash: Obol_Hash) {

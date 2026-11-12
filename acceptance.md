@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 134/227. Scenarios passing: 203/329.
+IDs green: 136/230. Scenarios passing: 207/335.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -19,9 +19,11 @@ IDs green: 134/227. Scenarios passing: 203/329.
 | CHAM-4c | GREEN | 2 | http |
 | CHAM-4d | GREEN | 1 | http |
 | CHAM-4e | GREEN | 2 | http |
-| CHAM-4f | GREEN | 2 | http |
+| CHAM-4f | GREEN | 1 | http |
 | CHAM-4g | GREEN | 4 | http |
-| CHAM-5 | GREEN | 1 | http |
+| CHAM-5b | GREEN | 2 | http |
+| CHAM-5c | GREEN | 3 | http |
+| CHAM-5d | GREEN | 2 | http |
 | CHAM-6 | GREEN | 2 | http |
 | CHAM-6b | NOT RUN | 1 | ui |
 | CHAM-6c | GREEN | 1 | http |
@@ -229,7 +231,8 @@ IDs green: 134/227. Scenarios passing: 203/329.
 | UI-12 | NOT RUN | 2 | http, ui |
 | UI-13 | NOT RUN | 1 | ui |
 | UI-14 | NOT RUN | 3 | ui |
-| UI-14b | NOT RUN | 1 | ui |
+| UI-14b | NOT RUN | 2 | ui |
+| UI-14d | NOT RUN | 1 | ui |
 | UI-14c | NOT RUN | 1 | ui |
 
 ## Scenarios
@@ -274,13 +277,17 @@ IDs green: 134/227. Scenarios passing: 203/329.
 | cham.feature | Visiting the chamber renews the session | PASS |
 | cham.feature | An out-of-range display name is refused | PASS |
 | cham.feature | A 40-character display name is accepted | PASS |
-| cham.feature | A newcomer is named the first lost soul | PASS |
-| cham.feature | A newcomer takes the lowest free lost-soul number | PASS |
+| cham.feature | A newcomer is named a lost soul | PASS |
 | cham.feature | A rename answers with the new name | PASS |
 | cham.feature | A rename keeps the client id | PASS |
 | cham.feature | A rename re-issues the session cookie with the new name | PASS |
 | cham.feature | A rename re-issues a cookie with its protective attributes | PASS |
-| cham.feature | Two members may share a display name | PASS |
+| cham.feature | A rename to a connected member's name is refused | PASS |
+| cham.feature | Taken names compare ignoring case | PASS |
+| cham.feature | A member may recase their own name | PASS |
+| cham.feature | An absent member's name is free | PASS |
+| cham.feature | A returning member whose name was taken becomes a lost soul | PASS |
+| cham.feature | A returning member's lost-soul name is kept in the session | PASS |
 | cham.feature | A session-only route refuses a bad cookie | PASS |
 | cham.feature | An expired session is refused | PASS |
 | cham.feature | An unauthenticated visitor gets the join form | PASS |
@@ -534,6 +541,8 @@ IDs green: 134/227. Scenarios passing: 203/329.
 | ui.feature | A name given in the prompt reaches the roster | NOT RUN |
 | ui.feature | A dismissed prompt keeps the lost-soul name | NOT RUN |
 | ui.feature | A remembered name is applied without a prompt | NOT RUN |
+| ui.feature | A taken remembered name falls back to the prompt | NOT RUN |
+| ui.feature | The name prompt refuses a taken name | NOT RUN |
 | ui.feature | A member renames from the board | NOT RUN |
 | undo.feature | A reload empties the history | NOT RUN |
 | undo.feature | A second tab has its own history | NOT RUN |

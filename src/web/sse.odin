@@ -86,6 +86,10 @@ handle_events :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: co
 	}
 	defer core.unsubscribe(state.chambers, subscriber)
 
+	if snapshot.name != client.name {
+		issue_session_cookie(state.config, response, core.Client{client.chamber_id, client.client_id, snapshot.name}, time.now())
+	}
+
 	httpd.set_header(response, "cache-control", "no-cache")
 	end, ended := sse_stream_open(state, stream, snapshot, &snapshot_memory, request, response)
 	if !ended {

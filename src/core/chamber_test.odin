@@ -330,7 +330,7 @@ a_join_mints_a_lost_soul_of_the_obols_chamber :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, rejection, Join_Rejection.none)
 	testing.expect_value(t, client.chamber_id, created.id)
-	testing.expect_value(t, client.name, "Lost soul #1")
+	testing.expect(t, is_lost_soul(client.name))
 	testing.expect_value(t, len(client.client_id), CLIENT_ID_LENGTH)
 }
 
@@ -349,32 +349,113 @@ a_join_with_a_bad_obol_is_refused :: proc(t: ^testing.T) {
 	}
 }
 
-@(test)
-the_lowest_free_lost_soul_number_is_taken :: proc(t: ^testing.T) {
-	testing.expect_value(t, lowest_free_lost_soul(nil), 1)
-	testing.expect_value(t, lowest_free_lost_soul([]string{"Alice"}), 1)
-	testing.expect_value(t, lowest_free_lost_soul([]string{"Lost soul #1", "Lost soul #3"}), 2)
-	testing.expect_value(t, lowest_free_lost_soul([]string{"Lost soul #2", "Lost soul #1"}), 3)
-	testing.expect_value(t, lowest_free_lost_soul([]string{"Lost soul #01", "lost soul #1", "Lost soul #1 "}), 1)
+is_lost_soul :: proc(name: string) -> bool {
+	if !strings.has_prefix(name, LOST_SOUL_PREFIX) || len(name) != len(LOST_SOUL_PREFIX) + LOST_SOUL_SUFFIX_LENGTH {
+		return false
+	}
+
+	suffix := name[len(LOST_SOUL_PREFIX):]
+
+	for character in transmute([]byte)suffix {
+		if strings.index_byte(CODE_ALPHABET, character) < 0 {
+			return false
+		}
+	}
+
+	return true
+}
+
+// Each draw fills the buffer with one byte value, the next draw with the next.
+@(thread_local)
+counted_draws: int
+
+counting_random :: proc(buffer: []byte) {
+	for &value in buffer {
+		value = byte(counted_draws)
+	}
+
+	counted_draws += 1
 }
 
 @(test)
-a_join_skips_the_numbers_of_connected_lost_souls :: proc(t: ^testing.T) {
+a_lost_soul_is_drawn_again_while_a_connected_member_holds_it :: proc(t: ^testing.T) {
 	double: Storage_Double
 	chambers := test_chambers(&double, 10)
-	created, _ := created_chamber(t, &double, &chambers)
+	chamber := joined_chamber(t, &double, &chambers)
 
-	chamber, held := hold_chamber(&chambers, created.id)
-	testing.expect(t, held)
-	_, subscriber, _ := subscribe(&chambers, chamber, Client{created.id, "first", "Lost soul #1"}, Event_Sink{}, context.temp_allocator)
-	release_chamber(&chambers, chamber)
+	_, subscriber, _ := subscribe(&chambers, chamber, Client{chamber.id, "first", "lost soul #2222"}, Event_Sink{}, context.temp_allocator)
 
-	client, rejection := join_chamber(&chambers, created.obol, context.temp_allocator)
+	counted_draws = 0
+	testing.expect_value(t, draw_lost_soul(counting_random, chamber, context.temp_allocator), "Lost soul #3333")
 
-	testing.expect_value(t, rejection, Join_Rejection.none)
-	testing.expect_value(t, client.name, "Lost soul #2")
+	counted_draws = 1
+	testing.expect_value(t, draw_lost_soul(counting_random, chamber, context.temp_allocator), "Lost soul #3333")
 
 	unsubscribe(&chambers, subscriber)
+}
+
+@(test)
+taken_names_compare_ignoring_case :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber := joined_chamber(t, &double, &chambers)
+
+	log: Sink_Log
+	log.presence = make([dynamic]Presence_Update, context.temp_allocator)
+	alice := Client{chamber.id, "client-a", "Alice"}
+	bob := Client{chamber.id, "client-b", "Bob"}
+	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{&log, record_event}, context.temp_allocator)
+	_, bob_sub, _ := subscribe(&chambers, chamber, bob, Event_Sink{&log, record_event}, context.temp_allocator)
+
+	for name in ([]string{"Alice", "aLICE", " ALICE "}) {
+		_, rejection := rename_member(&chambers, bob, name, context.temp_allocator)
+		testing.expect_value(t, rejection, Rename_Rejection.name_taken)
+	}
+
+	_, invalid := rename_member(&chambers, bob, "", context.temp_allocator)
+	testing.expect_value(t, invalid, Rename_Rejection.invalid_display_name)
+
+	renamed, own := rename_member(&chambers, alice, "ALICE", context.temp_allocator)
+	testing.expect_value(t, own, Rename_Rejection.none)
+	testing.expect_value(t, renamed.name, "ALICE")
+
+	unsubscribe(&chambers, bob_sub)
+
+	_, freed := rename_member(&chambers, Client{chamber.id, "client-c", "Carol"}, "Bob", context.temp_allocator)
+	testing.expect_value(t, freed, Rename_Rejection.none)
+
+	unsubscribe(&chambers, alice_sub)
+}
+
+@(test)
+connecting_under_a_taken_name_enters_as_a_lost_soul :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber := joined_chamber(t, &double, &chambers)
+
+	log: Sink_Log
+	log.presence = make([dynamic]Presence_Update, context.temp_allocator)
+	alice := Client{chamber.id, "client-a", "Alice"}
+	first, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{&log, record_event}, context.temp_allocator)
+	testing.expect_value(t, first.name, "Alice")
+
+	snapshot, other_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-b", "ALICE"}, Event_Sink{}, context.temp_allocator)
+
+	testing.expect(t, is_lost_soul(snapshot.name))
+	testing.expect_value(t, log.presence[len(log.presence) - 1].name, snapshot.name)
+	for peer in snapshot.peers {
+		if peer.client_id == "client-b" {
+			testing.expect_value(t, peer.name, snapshot.name)
+		}
+	}
+
+	unsubscribe(&chambers, other_sub)
+
+	again, again_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{}, context.temp_allocator)
+	testing.expect_value(t, again.name, "Alice")
+
+	unsubscribe(&chambers, again_sub)
+	unsubscribe(&chambers, alice_sub)
 }
 
 @(test)

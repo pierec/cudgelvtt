@@ -23,8 +23,11 @@ Presence_Update :: struct {
 	count:     int,
 }
 
+// `name` is the one the member is connected under, which differs from their session's when
+// another connected member holds that ([CHAM-5d]).
 Snapshot :: struct {
 	client_id: string,
+	name:      string,
 	meta:      Chamber_Meta,
 	seq:       i64,
 	objects:   []Object,
@@ -235,10 +238,11 @@ subscribe :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, sink: 
 	subscriber^ = Subscriber{chamber, strings.clone(client.client_id, chambers.allocator), sink}
 	append(&chamber.subscribers, subscriber)
 
-	first_connection := connect_client(chamber, client, chambers.allocator)
+	name, first_connection := connect_client(chambers, chamber, client)
 
 	snapshot = Snapshot {
 		client_id = strings.clone(client.client_id, allocator),
+		name      = strings.clone(name, allocator),
 		meta      = Chamber_Meta{strings.clone(chamber.meta.name, allocator), chamber.meta.grid_period},
 		seq       = chamber.seq,
 		objects   = snapshot_objects(chamber, allocator),
@@ -246,7 +250,7 @@ subscribe :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, sink: 
 	}
 
 	if first_connection {
-		broadcast_except(chamber, subscriber, presence_update(.join, client.client_id, client.name, chamber))
+		broadcast_except(chamber, subscriber, presence_update(.join, client.client_id, name, chamber))
 	}
 
 	return snapshot, subscriber, .none
@@ -293,18 +297,26 @@ copy_stored :: proc(stored: Stored_Chamber, allocator: runtime.Allocator) -> Sto
 	return copied
 }
 
+// A member whose name another connected member holds enters under a fresh lost soul ([CHAM-5d]);
+// the same member's other connections keep the name they hold.
 @(private = "file")
-connect_client :: proc(chamber: ^Chamber, client: Client, allocator: runtime.Allocator) -> (first_connection: bool) {
+connect_client :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client) -> (name: string, first_connection: bool) {
 	for &connected in chamber.connected {
 		if connected.client_id == client.client_id {
 			connected.connections += 1
-			return false
+			return connected.name, false
 		}
 	}
 
-	append(&chamber.connected, Connected_Client{Peer{strings.clone(client.client_id, allocator), strings.clone(client.name, allocator)}, 1})
+	if is_name_held_by_another(chamber, client.name, client.client_id) {
+		name = draw_lost_soul(chambers.random_bytes, chamber, chambers.allocator)
+	} else {
+		name = strings.clone(client.name, chambers.allocator)
+	}
 
-	return true
+	append(&chamber.connected, Connected_Client{Peer{strings.clone(client.client_id, chambers.allocator), name}, 1})
+
+	return name, true
 }
 
 @(private = "file")
@@ -337,17 +349,6 @@ rename_connected :: proc(chambers: ^Chambers, chamber: ^Chamber, renamed: Client
 			return
 		}
 	}
-}
-
-@(private)
-connected_names :: proc(chamber: ^Chamber, allocator: runtime.Allocator) -> []string {
-	names := make([]string, len(chamber.connected), allocator)
-
-	for connected, index in chamber.connected {
-		names[index] = strings.clone(connected.name, allocator)
-	}
-
-	return names
 }
 
 @(private = "file")

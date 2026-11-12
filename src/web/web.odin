@@ -234,6 +234,9 @@ handle_rename :: proc(state: ^Web_State, _: core.Stored_Chamber, client: core.Cl
 
 	case .invalid_display_name:
 		respond_error(response, "invalid_display_name", .Unprocessable_Content)
+
+	case .name_taken:
+		respond_error(response, "name_taken", .Conflict)
 	}
 }
 
