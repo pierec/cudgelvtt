@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.12, frozen for the v1 acceptance suite.
+Status: v0.13, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -464,6 +464,7 @@ Selected-room popover:
 - [UI-9] The chamber name and grid period are editable in the top bar, emitting a `meta` op.
 - [UI-10] The share panel shows the chamber URL and does not show the obol.
 - [UI-10b] After creating a chamber, the obol is shown once, with a warning that it cannot be shown again.
+- [UI-10c] A Copy button beside the shown obol puts exactly the obol on the clipboard.
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
 - [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as markup, in both server-rendered pages and the client.
 - [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms include `doors` as `{n, x, y}`; corridors include resolved `points`; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices`, `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), and `snapping`.
@@ -488,6 +489,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.13: the obol shown after creation can be copied with one click, so it is not mistyped when shared. Added [UI-10c].
 - v0.12: op dedupe covers only a client's recent ops, at most 16 applied within 2 minutes, instead of the whole retained op log, so its memory no longer grows with `op_log_retain`. Ops carry an optional `age_ms` and are rejected as `stale_op` after a minute, without synchronized clocks. `op_id` is limited to 64 bytes. Reworded [OPS-8] and [PER-4]; added [OPS-8c] and [OPS-10s].
 - v0.11: a permanent write failure no longer leaves storage behind memory: the chamber's full state is written from memory, and the op log may keep a gap (ADR 0012). Reworded [PER-2c].
 - v0.10: images stream through the core in chunks instead of loading whole, so a fetch costs one chunk of memory (ADR 0010). Reworded [ARCH-3].
