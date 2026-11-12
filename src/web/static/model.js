@@ -5,8 +5,8 @@ const NOTE_DEFAULTS = { w: 100, h: 60, props: { text: "", color: "#ffd966", size
 const CORRIDOR_WIDTH = 10;
 
 const BOX_PROPS = {
-  room: () => ({ shape: "rect", label: "", color: "#d9d2c3", doors: [] }),
-  shape: () => ({ shape: "rect", color: "#9fc5e8" }),
+  room: () => ({ shape: "rect", label: "", color: "#d9d2c3" }),
+  shape: () => ({ shape: "rect", label: "", color: "#9fc5e8" }),
 };
 
 export function createModel() {

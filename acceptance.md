@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 227/273. Scenarios passing: 359/423.
+IDs green: 189/263. Scenarios passing: 328/461.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -50,60 +50,45 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | OBJ-5 | GREEN | 2 | http, ui |
 | OBJ-5b | GREEN | 1 | http |
 | OBJ-6 | GREEN | 1 | http |
-| OBJ-7 | GREEN | 1 | http |
-| OBJ-8 | GREEN | 1 | http |
+| OBJ-7 | GREEN | 2 | http |
+| OBJ-8 | GREEN | 2 | http |
 | OBJ-9 | GREEN | 1 | http |
 | OBJ-9b | GREEN | 1 | http |
 | OBJ-9c | GREEN | 1 | ui |
 | OBJ-9d | GREEN | 2 | ui |
 | OBJ-10 | GREEN | 1 | http |
 | OBJ-10b | GREEN | 2 | http, ui |
-| OBJ-11 | GREEN | 3 | http |
-| OBJ-11b | GREEN | 1 | http |
-| OBJ-12 | GREEN | 1 | http |
-| OBJ-12b | GREEN | 1 | http |
-| OBJ-13 | GREEN | 3 | http |
-| ROOM-1 | GREEN | 2 | http, ui |
+| OBJ-13 | GREEN | 4 | http |
+| OBJ-14 | GREEN | 3 | http |
+| OBJ-14b | GREEN | 1 | http |
+| OBJ-15 | GREEN | 2 | http |
+| OBJ-16 | RED | 3 | http, ui |
+| OBJ-17 | GREEN | 1 | http |
+| ROOM-1 | GREEN | 3 | http, ui |
 | ROOM-1b | GREEN | 2 | http, ui |
-| ROOM-2 | GREEN | 2 | ui |
-| ROOM-3 | GREEN | 3 | ui |
+| ROOM-2 | RED | 3 | ui |
+| ROOM-3 | RED | 4 | ui |
 | ROOM-3b | GREEN | 1 | ui |
 | ROOM-3c | GREEN | 1 | ui |
 | ROOM-3d | GREEN | 1 | ui |
 | ROOM-3e | GREEN | 1 | ui |
 | ROOM-4 | GREEN | 4 | http, ui |
-| ROOM-5 | GREEN | 3 | http, ui |
+| ROOM-5 | RED | 4 | http, ui |
 | ROOM-6 | GREEN | 1 | http |
 | ROOM-6b | GREEN | 2 | http, ui |
 | ROOM-7 | GREEN | 1 | http |
 | ROOM-8 | GREEN | 1 | ui |
-| ROOM-10 | GREEN | 6 | http, ui |
-| ROOM-10b | GREEN | 3 | http, ui |
-| ROOM-10c | GREEN | 4 | http, ui |
-| ROOM-10d | GREEN | 3 | http, ui |
-| ROOM-10e | GREEN | 1 | ui |
-| ROOM-11b | GREEN | 3 | http, ui |
-| ROOM-11c | GREEN | 2 | ui |
-| ROOM-12b | GREEN | 2 | ui |
-| ROOM-12c | GREEN | 1 | ui |
-| ROOM-12d | GREEN | 1 | ui |
-| ROOM-13 | GREEN | 3 | http |
-| ROOM-14 | GREEN | 1 | http |
-| CORR-1 | GREEN | 1 | http |
-| CORR-2 | GREEN | 3 | ui |
-| CORR-3 | GREEN | 2 | http |
-| CORR-3b | GREEN | 3 | http, ui |
-| CORR-4 | GREEN | 6 | http |
-| CORR-4b | GREEN | 2 | http, ui |
-| CORR-5 | GREEN | 2 | ui |
-| CORR-5b | GREEN | 3 | ui |
-| CORR-5d | GREEN | 1 | ui |
-| CORR-5c | GREEN | 1 | ui |
-| CORR-6 | GREEN | 1 | http |
-| CORR-7 | GREEN | 2 | ui |
-| CORR-7b | GREEN | 1 | ui |
-| CORR-8 | GREEN | 2 | http |
-| CORR-8b | GREEN | 2 | http, ui |
+| ROOM-10b | GREEN | 1 | ui |
+| ROOM-10f | RED | 4 | ui |
+| LINE-1 | GREEN | 2 | http |
+| LINE-2 | GREEN | 2 | http |
+| LINE-3 | GREEN | 2 | http |
+| LINE-3b | RED | 6 | http, ui |
+| LINE-4 | GREEN | 2 | http |
+| LINE-4b | GREEN | 3 | http, ui |
+| LINE-5 | RED | 9 | ui |
+| LINE-5b | RED | 4 | ui |
+| LINE-5c | RED | 4 | ui |
 | OPS-1 | GREEN | 4 | http |
 | OPS-2 | GREEN | 2 | http |
 | OPS-2b | GREEN | 1 | http |
@@ -122,30 +107,27 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | OPS-10 | GREEN | 1 | http |
 | OPS-10a | GREEN | 2 | http |
 | OPS-10b | GREEN | 1 | http |
-| OPS-10c | GREEN | 2 | http |
-| OPS-10d | GREEN | 1 | http |
 | OPS-10f | GREEN | 1 | http |
 | OPS-10g | GREEN | 1 | http |
 | OPS-10h | GREEN | 1 | http |
 | OPS-10i | GREEN | 1 | http |
 | OPS-10j | GREEN | 1 | http |
-| OPS-10k | GREEN | 1 | http |
 | OPS-10l | GREEN | 1 | http |
-| OPS-10m | GREEN | 1 | http |
 | OPS-10n | GREEN | 2 | http |
-| OPS-10o | GREEN | 3 | http |
-| OPS-10p | GREEN | 3 | http |
+| OPS-10o | GREEN | 4 | http |
 | OPS-10q | GREEN | 1 | http |
 | OPS-10r | GREEN | 1 | http |
 | OPS-10s | GREEN | 2 | http |
-| OPS-10t | GREEN | 2 | http |
-| OPS-10u | GREEN | 3 | http |
-| OPS-10v | GREEN | 1 | http |
+| OPS-10t | GREEN | 3 | http |
+| OPS-10w | GREEN | 2 | http |
+| OPS-10x | GREEN | 2 | http |
+| OPS-10y | GREEN | 3 | http |
+| OPS-10z | GREEN | 5 | http |
 | SYNC-1 | GREEN | 2 | http |
 | SYNC-2 | GREEN | 3 | http |
 | SYNC-2b | GREEN | 1 | http |
 | SYNC-3b | GREEN | 1 | http |
-| SYNC-3 | GREEN | 4 | http |
+| SYNC-3 | GREEN | 5 | http |
 | SYNC-4 | GREEN | 3 | http |
 | SYNC-5 | GREEN | 1 | http |
 | SYNC-6 | GREEN | 2 | http |
@@ -166,7 +148,7 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | UNDO-6 | NOT RUN | 2 | ui |
 | UNDO-7 | NOT RUN | 2 | ui |
 | UNDO-7b | NOT RUN | 2 | ui |
-| UNDO-7c | NOT RUN | 2 | ui |
+| UNDO-7c | NOT RUN | 3 | ui |
 | UNDO-8 | NOT RUN | 1 | ui |
 | UNDO-8b | NOT RUN | 1 | ui |
 | UNDO-9 | NOT RUN | 1 | ui |
@@ -221,20 +203,17 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | UI-1c | GREEN | 1 | ui |
 | UI-2 | GREEN | 1 | ui |
 | UI-2b | GREEN | 3 | ui |
-| UI-3 | GREEN | 1 | ui |
-| UI-3b | GREEN | 1 | ui |
+| UI-2c | RED | 2 | ui |
 | UI-4 | GREEN | 1 | ui |
 | UI-4b | GREEN | 2 | ui |
 | UI-4d | GREEN | 1 | ui |
 | UI-4c | GREEN | 1 | ui |
 | UI-5 | GREEN | 1 | ui |
-| UI-6 | GREEN | 4 | ui |
-| UI-6b | GREEN | 1 | ui |
-| UI-6c | GREEN | 2 | ui |
 | UI-7 | GREEN | 2 | ui |
+| UI-7c | RED | 4 | ui |
 | UI-7b | GREEN | 2 | ui |
 | UI-8 | GREEN | 2 | ui |
-| UI-8b | GREEN | 9 | ui |
+| UI-8b | RED | 14 | ui |
 | UI-9 | GREEN | 2 | ui |
 | UI-10 | GREEN | 2 | ui |
 | UI-10b | GREEN | 1 | ui |
@@ -246,37 +225,48 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | UI-14b | GREEN | 2 | ui |
 | UI-14d | GREEN | 1 | ui |
 | UI-14c | GREEN | 1 | ui |
-| UI-15 | GREEN | 4 | ui |
-| UI-15b | GREEN | 2 | ui |
+| UI-15 | RED | 6 | ui |
+| UI-15b | RED | 5 | ui |
 | UI-15c | GREEN | 3 | ui |
-| UI-16 | RED | 1 | ui |
-| UI-16b | GREEN | 1 | ui |
-| UI-17 | RED | 2 | ui |
-| UI-17b | RED | 1 | ui |
-| UI-17c | RED | 2 | ui |
-| UI-17d | RED | 1 | ui |
-| UI-18 | RED | 1 | ui |
-| UI-18b | RED | 1 | ui |
-| UI-19 | RED | 1 | ui |
-| UI-20 | RED | 1 | ui |
-| UI-21 | GREEN | 4 | ui |
-| UI-21b | GREEN | 2 | ui |
+| UI-16 | RED | 3 | ui |
+| UI-17 | RED | 5 | ui |
+| UI-17b | RED | 4 | ui |
+| UI-17c | RED | 3 | ui |
+| UI-17d | RED | 2 | ui |
+| UI-17e | RED | 5 | ui |
+| UI-18 | RED | 2 | ui |
 | UI-22 | RED | 3 | ui |
 | UI-22b | RED | 1 | ui |
 | UI-22c | RED | 2 | ui |
-| UI-23 | RED | 2 | ui |
-| UI-23b | RED | 3 | ui |
+| UI-23 | RED | 3 | ui |
+| UI-23b | RED | 6 | ui |
 | UI-23c | RED | 2 | ui |
 | UI-24 | GREEN | 1 | ui |
-| UI-24b | RED | 2 | ui |
-| UI-24c | RED | 1 | ui |
+| UI-24b | RED | 3 | ui |
+| UI-24c | RED | 2 | ui |
 | UI-24d | RED | 1 | ui |
-| UI-24e | RED | 1 | ui |
-| UI-24f | RED | 1 | ui |
+| UI-24e | RED | 3 | ui |
+| UI-24f | RED | 3 | ui |
 | UI-25 | RED | 1 | ui |
 | UI-25b | RED | 1 | ui |
 | UI-25c | RED | 2 | ui |
 | UI-25d | RED | 1 | ui |
+| UI-26 | RED | 5 | ui |
+| UI-26b | RED | 2 | ui |
+| UI-27 | RED | 1 | ui |
+| UI-27b | RED | 5 | ui |
+| UI-27c | RED | 1 | ui |
+| UI-27d | RED | 2 | ui |
+| UI-28 | RED | 3 | ui |
+| UI-28b | RED | 1 | ui |
+| UI-28c | RED | 2 | ui |
+| UI-29 | RED | 2 | ui |
+| UI-30 | RED | 2 | ui |
+| UI-30b | RED | 1 | ui |
+| UI-30c | RED | 1 | ui |
+| UI-31 | RED | 2 | ui |
+| UI-31b | RED | 2 | ui |
+| UI-31c | RED | 2 | ui |
 
 ## Scenarios
 
@@ -352,31 +342,35 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | conf.feature | An invalid value stops startup | PASS |
 | conf.feature | The listen port comes from configuration | PASS |
 | conf.feature | An unsupported log level stops startup | PASS |
-| corr.feature | A corridor cannot have a parent | PASS |
-| corr.feature | The snapshot keeps the attachment reference | PASS |
-| corr.feature | A room move leaves the attachment reference untouched | PASS |
-| corr.feature | A room move sends no corridor op | PASS |
-| corr.feature | Deleting a room frees attached endpoints in the stored state | PASS |
-| corr.feature | The delete event carries the corridor conversion | PASS |
-| corr.feature | A middle point cannot attach | PASS |
-| corr.feature | Deleting a room frees door-attached endpoints | PASS |
-| corr.feature | Removing a door moves its corridor ends onto the wall | PASS |
-| corr.feature | A door kept by an update keeps its corridor ends | PASS |
-| corr.feature | The update event carries the door conversion | PASS |
-| corr.feature | An attached endpoint follows a moved room | PASS |
-| corr.feature | An attached endpoint follows a resized room | PASS |
-| corr.feature | The client applies the corridor conversion | PASS |
-| corr.feature | Releasing an endpoint near a wall attaches it | PASS |
-| corr.feature | An attaching endpoint ignores grid snapping | PASS |
-| corr.feature | A freshly drawn endpoint attaches | PASS |
-| corr.feature | An endpoint within one grid period attaches | PASS |
-| corr.feature | An endpoint beyond one grid period stays free | PASS |
-| corr.feature | Snap distance scales with the grid | PASS |
-| corr.feature | Dragging an attached endpoint away detaches it | PASS |
-| corr.feature | Releasing an endpoint near a door attaches it to the door | PASS |
-| corr.feature | An endpoint beyond a door's reach attaches to the wall | PASS |
-| corr.feature | A door-attached endpoint follows its door | PASS |
-| corr.feature | The client applies the door conversion | PASS |
+| line.feature | A line cannot be added with a parent | PASS |
+| line.feature | A line cannot be moved into a room | PASS |
+| line.feature | A line end can attach to any other kind of object | PASS |
+| line.feature | A line end cannot attach to another line | PASS |
+| line.feature | The snapshot keeps the attachment reference | PASS |
+| line.feature | A room move leaves the attachment reference untouched | PASS |
+| line.feature | A room move sends no line op | PASS |
+| line.feature | Moving an attached note into a room sends no line op | PASS |
+| line.feature | Deleting an object frees attached ends in the stored state | PASS |
+| line.feature | The delete event carries the line conversion | PASS |
+| line.feature | A deleted child frees ends at its world center | PASS |
+| line.feature | An attached end follows a moved room | FAIL |
+| line.feature | An attached end follows a resized room | FAIL |
+| line.feature | An end attached to a child follows its room | FAIL |
+| line.feature | The client applies the line conversion | PASS |
+| line.feature | Releasing an end over an object attaches it | FAIL |
+| line.feature | A freshly drawn line attaches its last end | FAIL |
+| line.feature | A freshly drawn line attaches its first end | FAIL |
+| line.feature | The topmost object under the end wins | FAIL |
+| line.feature | An object under the end wins over a nearer one | FAIL |
+| line.feature | The nearest outline wins near several objects | FAIL |
+| line.feature | A line end never attaches to another line | FAIL |
+| line.feature | An end within one grid period attaches | FAIL |
+| line.feature | An end beyond one grid period stays free | FAIL |
+| line.feature | Snap distance scales with the grid | FAIL |
+| line.feature | Snap distance is measured to the drawn outline | FAIL |
+| line.feature | An end released away from every object is free on the grid | FAIL |
+| line.feature | A free end keeps its exact position with snapping off | FAIL |
+| line.feature | Dragging an attached end away detaches it | FAIL |
 | mem.feature | The object quota rejects further objects | PASS |
 | mem.feature | Deleting an object frees quota | PASS |
 | mem.feature | An op body over the limit is rejected | PASS |
@@ -411,8 +405,10 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | obj.feature | Rotation pivots clockwise on the center | PASS |
 | obj.feature | Structural kinds cannot rotate | PASS |
 | obj.feature | Each kind can be added | PASS |
-| obj.feature | Rooms accept every shape | PASS |
-| obj.feature | A plain shape carries its props | PASS |
+| obj.feature | Rooms accept every preset shape | PASS |
+| obj.feature | A polygon room carries its points | PASS |
+| obj.feature | A preset shape carries its props | PASS |
+| obj.feature | A polygon shape carries its points | PASS |
 | obj.feature | A note carries its props | PASS |
 | obj.feature | A note can be resized | PASS |
 | obj.feature | Long note text wraps inside the box | PASS |
@@ -421,12 +417,12 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | obj.feature | An image references its uploaded file | PASS |
 | obj.feature | A dropped image fits the default size | PASS |
 | obj.feature | An image can be stretched freely | PASS |
-| obj.feature | A corridor can mix point types | PASS |
-| obj.feature | A corridor end can attach to a door | PASS |
-| obj.feature | A corridor keeps its route | PASS |
-| obj.feature | A corridor with a size is rejected | PASS |
-| obj.feature | A door records its wall address and label | PASS |
-| obj.feature | A door label may be omitted | PASS |
+| obj.feature | A line carries its props | PASS |
+| obj.feature | A line can mix a free end and an attached end | PASS |
+| obj.feature | A line keeps its route | PASS |
+| obj.feature | A line with a size is rejected | PASS |
+| obj.feature | A feature carries its props | PASS |
+| obj.feature | A labelled object keeps its label offset | PASS |
 | ops.feature | An add op applies | PASS |
 | ops.feature | A duplicate live id is rejected | PASS |
 | ops.feature | A deleted id can be added again | PASS |
@@ -446,6 +442,7 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | ops.feature | An out-of-range op id is rejected | PASS |
 | ops.feature | A 64-byte op id is accepted | PASS |
 | ops.feature | A color that is not six hex digits is rejected | PASS |
+| ops.feature | A line or feature color that is not six hex digits is rejected | PASS |
 | ops.feature | A props patch with a malformed color is rejected | PASS |
 | ops.feature | A six-digit hex color is accepted | PASS |
 | ops.feature | Seq numbers are contiguous from 1 | PASS |
@@ -454,20 +451,21 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | ops.feature | Updates to different fields both survive | PASS |
 | ops.feature | A rejected op leaves no trace | PASS |
 | ops.feature | A parent naming no object is rejected | PASS |
-| ops.feature | Attaching to an unknown room is rejected | PASS |
-| ops.feature | Attaching to a door of an unknown room is rejected | PASS |
-| ops.feature | Attaching to an unknown door is rejected | PASS |
-| ops.feature | A wall position outside the unit range is rejected | PASS |
+| ops.feature | Attaching to an unknown object is rejected | PASS |
+| ops.feature | Attaching to a deleted object is rejected | PASS |
 | ops.feature | An unknown kind is rejected | PASS |
 | ops.feature | A non-positive grid period is rejected | PASS |
 | ops.feature | A non-positive size is rejected | PASS |
 | ops.feature | A malformed op is rejected | PASS |
-| ops.feature | An unknown corridor route is rejected | PASS |
-| ops.feature | A corridor needs two points | PASS |
-| ops.feature | A corridor needs positive width | PASS |
-| ops.feature | A connector holds exactly its two ends | PASS |
-| ops.feature | A manual corridor keeps its middle points | PASS |
-| ops.feature | Leaving the manual route needs the middle points dropped | PASS |
+| ops.feature | An unknown line route is rejected | PASS |
+| ops.feature | A line end addressing a wall is rejected | PASS |
+| ops.feature | A line holds exactly two ends | PASS |
+| ops.feature | A line needs positive width | PASS |
+| ops.feature | A polygon needs 3 to 64 points | PASS |
+| ops.feature | A polygon may have 3 to 64 points | PASS |
+| ops.feature | A polygon point lies within the box | PASS |
+| ops.feature | Only a polygon carries points | PASS |
+| ops.feature | A shape changed away from a polygon must drop its points | PASS |
 | ops.feature | An image must reference a stored upload | PASS |
 | ops.feature | A meta rename obeys the name limits | PASS |
 | per.feature | Each chamber has its own directory | PASS |
@@ -507,6 +505,7 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | room.feature | A child follows its moved room on screen | PASS |
 | room.feature | Containment follows the room outline | PASS |
 | room.feature | A center exactly on the wall counts as inside | PASS |
+| room.feature | Containment follows a polygon outline | FAIL |
 | room.feature | Passing over a room during a drag leaves no parent | PASS |
 | room.feature | A note created inside a room is its child | PASS |
 | room.feature | The smallest overlapping room wins | PASS |
@@ -516,6 +515,7 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | room.feature | Children draw directly above their room | PASS |
 | room.feature | A note cannot be the parent of an object | PASS |
 | room.feature | A room cannot have a parent | PASS |
+| room.feature | A feature can stand in a room | PASS |
 | room.feature | A reparent patch needs both coordinates | PASS |
 | room.feature | A complete reparent patch applies | PASS |
 | room.feature | Moving a room is a single op | PASS |
@@ -523,27 +523,10 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | room.feature | The delete event carries child conversions | PASS |
 | room.feature | The client applies delete effects | PASS |
 | room.feature | Shrinking a room strands children without changing them | PASS |
-| room.feature | Two doors cannot share a number | PASS |
-| room.feature | An ellipse takes several doors on one side | PASS |
-| room.feature | A rect allows several doors on one wall | PASS |
-| room.feature | A room with doors sharing a wall can become an ellipse | PASS |
-| room.feature | A door edit replaces the whole array | PASS |
-| room.feature | The first door is number 1 | PASS |
-| room.feature | The next door takes the highest number plus one | PASS |
-| room.feature | An unlabelled door shows its number | PASS |
-| room.feature | A labelled door shows its label | PASS |
-| room.feature | Dragging a door adjusts its position | PASS |
-| room.feature | A dragged door follows the outline around a corner | PASS |
-| room.feature | A door lands at the clicked point | PASS |
-| room.feature | A door snaps to the grid along a straight wall | PASS |
-| room.feature | An ellipse door sits at the clicked angle | PASS |
-| room.feature | Clicking a door with the door tool removes it | PASS |
-| room.feature | Rect walls resolve by side | PASS |
-| room.feature | Triangle walls resolve by side | PASS |
-| room.feature | Hex walls resolve by side | PASS |
-| room.feature | Ellipse wall points resolve by angle | PASS |
-| room.feature | The client draws an attached endpoint on the addressed wall | PASS |
-| room.feature | The client draws an ellipse attachment at its angle | PASS |
+| room.feature | A shape is drawn by its outline | PASS |
+| room.feature | A polygon room is drawn through its points | FAIL |
+| room.feature | A resized polygon scales its outline | FAIL |
+| room.feature | A polygon shape is drawn through its points | FAIL |
 | sync.feature | The event stream is served as SSE | PASS |
 | sync.feature | One POST submits one op | PASS |
 | sync.feature | The first event is a snapshot | PASS |
@@ -553,6 +536,8 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | sync.feature | Op events carry their seq as the SSE id | PASS |
 | sync.feature | Op events arrive in order without gaps | PASS |
 | sync.feature | An ordinary op event has empty effects | PASS |
+| sync.feature | Moving an object with attached lines carries no effects | PASS |
+| sync.feature | Deleting an object with nothing attached carries no effects | PASS |
 | sync.feature | Keepalive comments arrive at the configured interval | PASS |
 | sync.feature | A reconnect receives a fresh snapshot | PASS |
 | sync.feature | Last-Event-ID is ignored | PASS |
@@ -576,8 +561,8 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | ui.feature | The popover edits a room size | PASS |
 | ui.feature | The popover changes a room shape | PASS |
 | ui.feature | The popover changes a fill color | PASS |
-| ui.feature | Esc finishes a corridor with one op | PASS |
-| ui.feature | A finishing double-click adds no point | PASS |
+| ui.feature | The shape picker offers only the preset shapes | PASS |
+| ui.feature | Picking a preset shape drops a polygon's points | FAIL |
 | ui.feature | The note tool places a note in edit mode | PASS |
 | ui.feature | Double-clicking re-opens a note | PASS |
 | ui.feature | Note text is sent when editing ends | PASS |
@@ -586,6 +571,10 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | ui.feature | Dropping an image uploads it then adds it | PASS |
 | ui.feature | A click selects an object | PASS |
 | ui.feature | Shift-click extends the selection | PASS |
+| ui.feature | A click in an ellipse's box corner selects nothing | FAIL |
+| ui.feature | A click outside a shape's outline hits the object below | FAIL |
+| ui.feature | A click inside a polygon's outline selects it | PASS |
+| ui.feature | A click inside a polygon's box but outside its outline selects nothing | FAIL |
 | ui.feature | The Del key deletes with one op per object | PASS |
 | ui.feature | The popover deletes the selection | PASS |
 | ui.feature | Snapping starts on | PASS |
@@ -596,7 +585,10 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | ui.feature | A placed note snaps to the grid | PASS |
 | ui.feature | A moved note snaps to the grid | PASS |
 | ui.feature | A note resize snaps to the grid | PASS |
-| ui.feature | A corridor endpoint snaps to the grid | PASS |
+| ui.feature | A drawn line's free ends snap to the grid | FAIL |
+| ui.feature | Polygon vertices snap to the grid | FAIL |
+| ui.feature | A dragged vertex snaps to the grid | FAIL |
+| ui.feature | A moved feature snaps to the grid | PASS |
 | ui.feature | A dropped image snaps to the grid | PASS |
 | ui.feature | Snapping off keeps exact positions | PASS |
 | ui.feature | Renaming in the top bar reaches other members | PASS |
@@ -626,31 +618,27 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | ui.feature | A changed shape is redrawn | PASS |
 | ui.feature | A room shows its label | PASS |
 | ui.feature | A relabelled room shows its new label | PASS |
+| ui.feature | A triangle's label sits on its centroid | FAIL |
+| ui.feature | A label whose centroid falls outside the outline sits on the box center | PASS |
+| ui.feature | A shape shows its label | PASS |
 | ui.feature | A dropped image is drawn | PASS |
 | ui.feature | Another member sees a dropped image | PASS |
 | ui.feature | A stretched image fills its box | PASS |
 | ui.feature | The paintbrush tool can be selected | FAIL |
 | ui.feature | The test seam exposes the mapping hooks | FAIL |
-| ui.feature | The door tool adds a door to an unselected room | PASS |
-| ui.feature | A click just outside a wall adds a door | PASS |
-| ui.feature | A click far from any wall adds no door | PASS |
-| ui.feature | A ghost door previews the nearest wall point | PASS |
-| ui.feature | No ghost door appears away from walls | PASS |
-| ui.feature | Dragging with the corridor tool draws a connector | FAIL |
-| ui.feature | A corridor drawn by clicks is manual | PASS |
-| ui.feature | An elbow joins facing walls with a Z | FAIL |
-| ui.feature | An elbow joins perpendicular walls with an L | FAIL |
-| ui.feature | A free elbow end leaves along the longer axis | FAIL |
-| ui.feature | A straight corridor is one segment | FAIL |
-| ui.feature | The route picker changes a corridor's route | FAIL |
-| ui.feature | Leaving the manual route drops the middle points | FAIL |
-| ui.feature | A door label is edited in place | FAIL |
-| ui.feature | A room label is edited in place | FAIL |
-| ui.feature | Nearby doors with the same number show their room labels | PASS |
-| ui.feature | Nearby doors with the same label show their room labels | PASS |
-| ui.feature | Distant doors with the same number show only their number | PASS |
-| ui.feature | The clash distance follows the grid period | PASS |
-| ui.feature | A clashing door of an unlabelled room shows its text alone | PASS |
+| ui.feature | Dragging with the line tool draws an elbow line | FAIL |
+| ui.feature | An elbow between free ends turns as a Z | FAIL |
+| ui.feature | An elbow leaves along the axis on which its ends lie farther apart | FAIL |
+| ui.feature | An elbow between level ends is one segment | FAIL |
+| ui.feature | An elbow between rooms runs from outline to outline | FAIL |
+| ui.feature | An attached elbow leaves its room along the longer axis | FAIL |
+| ui.feature | An elbow is redrawn when its room moves | FAIL |
+| ui.feature | An elbow between ends equally far apart on both axes leaves horizontally | FAIL |
+| ui.feature | A straight line is one segment | FAIL |
+| ui.feature | A straight line stops at its room's outline | FAIL |
+| ui.feature | A line stops at an ellipse's drawn outline | FAIL |
+| ui.feature | The route picker changes a line's route | FAIL |
+| ui.feature | The route picker offers the two routes | FAIL |
 | ui.feature | A committed color joins the recent colors | FAIL |
 | ui.feature | A recommitted color moves to the front | FAIL |
 | ui.feature | Recent colors keep the latest 16 | FAIL |
@@ -661,20 +649,59 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | ui.feature | Each later click paints one more object | FAIL |
 | ui.feature | Only the shared style fields apply | FAIL |
 | ui.feature | An object sharing no style is left alone | FAIL |
+| ui.feature | The paintbrush copies a line's style to another line | FAIL |
+| ui.feature | A feature takes only the color of a room's style | FAIL |
+| ui.feature | A polygon passes on only its color | FAIL |
 | ui.feature | Esc drops the picked-up style | FAIL |
 | ui.feature | Another tool drops the picked-up style | FAIL |
 | ui.feature | The room tool stays active after placing a room | PASS |
 | ui.feature | A placed room becomes the selection | FAIL |
-| ui.feature | A drawn corridor becomes the selection | FAIL |
+| ui.feature | A drawn line becomes the selection | FAIL |
 | ui.feature | A plain click with the room or shape tool selects an object | FAIL |
+| ui.feature | A click on an object while drawing a polygon adds a vertex | FAIL |
 | ui.feature | A click on a note with the note tool selects it | FAIL |
-| ui.feature | A click on a corridor with the corridor tool selects it | FAIL |
+| ui.feature | A click on a line with the line tool selects it | FAIL |
+| ui.feature | A click on a room with the line tool selects it | FAIL |
+| ui.feature | A click on empty board with the line tool adds nothing | PASS |
 | ui.feature | Shift-click with a placing tool extends the selection | FAIL |
+| ui.feature | Shift-click with the line tool extends the selection | FAIL |
+| ui.feature | Shift-click with the feature tool extends the selection | FAIL |
 | ui.feature | Drawing a room shows its size | FAIL |
 | ui.feature | Resizing a shape shows its size | FAIL |
 | ui.feature | The readout shows the snapped size | FAIL |
 | ui.feature | An unsnapped size is rounded to whole units | FAIL |
 | ui.feature | The readout clears on release | FAIL |
+| ui.feature | The feature tool places a feature centered on the click | FAIL |
+| ui.feature | A placed feature centers on the nearest grid intersection | FAIL |
+| ui.feature | A placed feature is one grid period square | FAIL |
+| ui.feature | A click inside a room places a feature in it | FAIL |
+| ui.feature | A click on a feature with the feature tool selects it | FAIL |
+| ui.feature | A placed feature becomes the selection | FAIL |
+| ui.feature | Clicks with the room tool draw a polygon | FAIL |
+| ui.feature | Enter finishes a polygon | FAIL |
+| ui.feature | Clicking the first vertex finishes a polygon | FAIL |
+| ui.feature | A double-click finishes a polygon | FAIL |
+| ui.feature | A finished polygon's box fits its vertices | FAIL |
+| ui.feature | A polygon of two vertices adds nothing | PASS |
+| ui.feature | Esc abandons a polygon | FAIL |
+| ui.feature | Choosing another tool abandons a polygon | FAIL |
+| ui.feature | Dragging a vertex handle moves the vertex | FAIL |
+| ui.feature | A vertex dragged past the box refits it | FAIL |
+| ui.feature | Dragging an edge handle inserts a vertex | FAIL |
+| ui.feature | Double-clicking a vertex handle removes the vertex | FAIL |
+| ui.feature | A polygon keeps its last three vertices | FAIL |
+| ui.feature | The popover edits a label | FAIL |
+| ui.feature | An unchanged label sends nothing | PASS |
+| ui.feature | Dragging a selected room's label moves only the label | FAIL |
+| ui.feature | A second label drag adds to the offset | FAIL |
+| ui.feature | Dragging the label of an unselected feature moves the feature | FAIL |
+| ui.feature | A dragged label keeps its exact offset with snapping on | FAIL |
+| ui.feature | A feature is drawn as a box filled with its color | PASS |
+| ui.feature | A feature shows its label below its box | FAIL |
+| ui.feature | A line label sits at the middle of its path | FAIL |
+| ui.feature | A line label sits at the middle of its drawn path | FAIL |
+| ui.feature | A room label with an offset is drawn off its default position | FAIL |
+| ui.feature | A line label with an offset is drawn off the middle of its path | FAIL |
 | undo.feature | A reload empties the history | NOT RUN |
 | undo.feature | A second tab has its own history | NOT RUN |
 | undo.feature | An echoed op enters the history | NOT RUN |
@@ -689,8 +716,9 @@ IDs green: 227/273. Scenarios passing: 359/423.
 | undo.feature | Undoing an image delete restores the picture | NOT RUN |
 | undo.feature | Undoing a room delete restores its children | NOT RUN |
 | undo.feature | A child reparented elsewhere stays there | NOT RUN |
-| undo.feature | Undoing a room delete re-attaches corridors | NOT RUN |
-| undo.feature | A moved endpoint stays free | NOT RUN |
+| undo.feature | Undoing a room delete re-attaches lines | NOT RUN |
+| undo.feature | Undoing a feature delete re-attaches lines | NOT RUN |
+| undo.feature | A moved line end stays free | NOT RUN |
 | undo.feature | Redo re-applies an undone move | NOT RUN |
 | undo.feature | A new action empties the redo list | NOT RUN |
 | undo.feature | History keeps the latest 100 steps | NOT RUN |

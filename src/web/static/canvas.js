@@ -3,7 +3,7 @@ import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, cre
 import { DOOR_REACH, HANDLE_REACH, WALL_REACH, doorAt, buildRenderList, createImageCache, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, postName, readEventStream } from "./sync.js";
 
-const TOOLS = ["select", "pan", "room", "shape", "corridor", "note", "door", "image"];
+const TOOLS = ["select", "pan", "room", "shape", "line", "note", "feature", "image"];
 const WHEEL_LINE_PIXELS = 40;
 const TEXT_ENTRY = "input, textarea, select, [contenteditable]";
 const SPACE_ACTIVATED = `${TEXT_ENTRY}, button, a[href], summary`;
@@ -293,8 +293,6 @@ function finishCorridor() {
 
 const toolClicks = {
   select: clickToSelect,
-  door: clickDoorTool,
-  corridor: clickCorridorTool,
   note: (event) => placeNote(pointerWorldPosition(event)),
 };
 

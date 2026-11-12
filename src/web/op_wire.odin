@@ -59,7 +59,7 @@ Object_Patch_Wire :: struct {
 	props:  core.Props `json:",omitempty"`,
 }
 
-// A server-computed change to another object, carried on the op event ([ROOM-6b], [CORR-4b]).
+// A server-computed change to another object, carried on a delete event ([ROOM-6b], [LINE-4b]).
 Effect_Wire :: struct {
 	id:    string,
 	patch: Object_Patch_Wire,

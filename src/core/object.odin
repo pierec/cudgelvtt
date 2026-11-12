@@ -5,10 +5,11 @@ import "core:strings"
 
 Object_Kind :: enum {
 	room,
-	corridor,
+	line,
 	image,
 	note,
 	shape,
+	feature,
 }
 
 Shape :: enum {
@@ -16,66 +17,65 @@ Shape :: enum {
 	ellipse,
 	triangle,
 	hex,
+	poly,
 }
 
-Compass :: enum {
-	N,
-	NE,
-	E,
-	SE,
-	S,
-	SW,
-	W,
-	NW,
+MIN_POLYGON_POINTS :: 3
+MAX_POLYGON_POINTS :: 64
+
+// A polygon vertex as fractions of the object's `w × h` box ([OBJ-16]).
+Vertex :: struct {
+	x, y: f64,
 }
 
-Door :: struct {
-	side:  Compass,
-	t:     f64,
-	n:     int,
-	label: string,
-}
-
-Room_Props :: struct {
-	shape: Shape,
-	label: string,
-	color: string,
-	doors: []Door,
-}
-
-Free_Point :: struct {
+// How far a drawn label sits from its default position, in world units ([OBJ-17]).
+Label_Offset :: struct {
 	dx, dy: f64,
 }
 
-Attached_Point :: struct {
-	room: string,
-	side: Compass,
-	t:    f64,
+// Rooms and shapes share one prop set ([OBJ-7], [OBJ-8]); only a polygon carries `points`. Absent
+// `points` is nil, so even an empty list counts as carried ([OPS-10z]).
+Outline_Props :: struct {
+	shape:    Shape,
+	label:    string,
+	color:    string,
+	points:   Maybe([]Vertex) `json:",omitempty"`,
+	label_at: Maybe(Label_Offset) `json:",omitempty"`,
 }
 
-Door_Attached_Point :: struct {
-	room: string,
-	door: int,
+// A Free end, relative to the line's anchor ([OBJ-14]).
+Free_End :: struct {
+	dx, dy: f64,
 }
 
-Corridor_Point :: union {
-	Free_Point,
-	Attached_Point,
-	Door_Attached_Point,
+// An end attached to a whole object, which it follows ([LINE-3b]).
+Attached_End :: struct {
+	object: string,
 }
 
-// How a corridor runs between its ends ([OBJ-11]): a connector holds only its two ends, a manual corridor
-// keeps its hand-placed middle points ([OPS-10u]).
-Corridor_Route :: enum {
+Line_End :: union {
+	Free_End,
+	Attached_End,
+}
+
+Line_Route :: enum {
 	straight,
 	elbow,
-	manual,
 }
 
-Corridor_Props :: struct {
-	width:  f64,
-	route:  Corridor_Route,
-	points: []Corridor_Point,
+Line_Props :: struct {
+	width:    f64,
+	route:    Line_Route,
+	color:    string,
+	label:    string,
+	points:   []Line_End,
+	label_at: Maybe(Label_Offset) `json:",omitempty"`,
+}
+
+Feature_Props :: struct {
+	label:    string,
+	color:    string,
+	label_at: Maybe(Label_Offset) `json:",omitempty"`,
 }
 
 Image_Props :: struct {
@@ -90,17 +90,12 @@ Note_Props :: struct {
 	size:  int,
 }
 
-Shape_Props :: struct {
-	shape: Shape,
-	color: string,
-}
-
 Props :: union {
-	Room_Props,
-	Corridor_Props,
+	Outline_Props,
+	Line_Props,
 	Image_Props,
 	Note_Props,
-	Shape_Props,
+	Feature_Props,
 }
 
 Object :: struct {
@@ -134,37 +129,26 @@ Object_Patch :: struct {
 	named_immutable: bit_set[Immutable_Field],
 }
 
-props_kind :: proc(props: Props) -> (kind: Object_Kind, ok: bool) {
+// Whether `props` are the prop set of `kind`.
+props_fit_kind :: proc(props: Props, kind: Object_Kind) -> bool {
 	switch _ in props {
-	case Room_Props:
-		return .room, true
+	case Outline_Props:
+		return kind == .room || kind == .shape
 
-	case Corridor_Props:
-		return .corridor, true
+	case Line_Props:
+		return kind == .line
 
 	case Image_Props:
-		return .image, true
+		return kind == .image
 
 	case Note_Props:
-		return .note, true
+		return kind == .note
 
-	case Shape_Props:
-		return .shape, true
+	case Feature_Props:
+		return kind == .feature
 	}
 
-	return {}, false
-}
-
-attached_room :: proc(point: Corridor_Point) -> (room: string, is_attached: bool) {
-	#partial switch attached in point {
-	case Attached_Point:
-		return attached.room, true
-
-	case Door_Attached_Point:
-		return attached.room, true
-	}
-
-	return "", false
+	return false
 }
 
 patched_object :: proc(object: Object, patch: Object_Patch) -> Object {
@@ -223,26 +207,23 @@ free_object :: proc(object: Object, allocator: runtime.Allocator) {
 @(private = "file")
 clone_props :: proc(props: Props, allocator: runtime.Allocator) -> Props {
 	switch typed in props {
-	case Room_Props:
+	case Outline_Props:
 		cloned := typed
 		cloned.label = strings.clone(typed.label, allocator)
 		cloned.color = strings.clone(typed.color, allocator)
-		cloned.doors = clone_slice(typed.doors, allocator)
-		for &door in cloned.doors {
-			door.label = strings.clone(door.label, allocator)
+		if points, carried := typed.points.?; carried {
+			cloned.points = clone_slice(points, allocator)
 		}
 		return cloned
 
-	case Corridor_Props:
+	case Line_Props:
 		cloned := typed
+		cloned.color = strings.clone(typed.color, allocator)
+		cloned.label = strings.clone(typed.label, allocator)
 		cloned.points = clone_slice(typed.points, allocator)
-		for &point in cloned.points {
-			#partial switch &attached in point {
-			case Attached_Point:
-				attached.room = strings.clone(attached.room, allocator)
-
-			case Door_Attached_Point:
-				attached.room = strings.clone(attached.room, allocator)
+		for &end in cloned.points {
+			if attached, is_attached := &end.(Attached_End); is_attached {
+				attached.object = strings.clone(attached.object, allocator)
 			}
 		}
 		return cloned
@@ -258,8 +239,9 @@ clone_props :: proc(props: Props, allocator: runtime.Allocator) -> Props {
 		cloned.color = strings.clone(typed.color, allocator)
 		return cloned
 
-	case Shape_Props:
+	case Feature_Props:
 		cloned := typed
+		cloned.label = strings.clone(typed.label, allocator)
 		cloned.color = strings.clone(typed.color, allocator)
 		return cloned
 	}
@@ -270,18 +252,19 @@ clone_props :: proc(props: Props, allocator: runtime.Allocator) -> Props {
 @(private = "file")
 free_props :: proc(props: Props, allocator: runtime.Allocator) {
 	switch typed in props {
-	case Room_Props:
+	case Outline_Props:
 		delete(typed.label, allocator)
 		delete(typed.color, allocator)
-		for door in typed.doors {
-			delete(door.label, allocator)
+		if points, carried := typed.points.?; carried {
+			delete(points, allocator)
 		}
-		delete(typed.doors, allocator)
 
-	case Corridor_Props:
-		for point in typed.points {
-			if room, is_attached := attached_room(point); is_attached {
-				delete(room, allocator)
+	case Line_Props:
+		delete(typed.color, allocator)
+		delete(typed.label, allocator)
+		for end in typed.points {
+			if attached, is_attached := end.(Attached_End); is_attached {
+				delete(attached.object, allocator)
 			}
 		}
 		delete(typed.points, allocator)
@@ -293,7 +276,8 @@ free_props :: proc(props: Props, allocator: runtime.Allocator) {
 		delete(typed.text, allocator)
 		delete(typed.color, allocator)
 
-	case Shape_Props:
+	case Feature_Props:
+		delete(typed.label, allocator)
 		delete(typed.color, allocator)
 	}
 }

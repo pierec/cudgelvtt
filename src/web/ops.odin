@@ -61,7 +61,7 @@ handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.
 	case .storage_failed:
 		respond_failure(response)
 
-	case .invalid_name, .immutable_field, .invalid_size, .parent_not_room, .unknown_attachment_room, .unknown_attachment_door, .t_out_of_range, .invalid_grid_period, .invalid_corridor, .room_cannot_have_parent, .corridor_cannot_have_parent, .rotation_not_allowed, .parent_without_coordinates, .duplicate_door_number, .unknown_image, .object_quota_exceeded:
+	case .invalid_name, .immutable_field, .invalid_size, .parent_not_room, .invalid_attachment, .invalid_grid_period, .invalid_line, .invalid_polygon, .room_cannot_have_parent, .line_cannot_have_parent, .rotation_not_allowed, .parent_without_coordinates, .unknown_image, .object_quota_exceeded:
 		code, _ := reflect.enum_name_from_value(rejection)
 		respond_error(response, code, .Unprocessable_Content)
 	}
@@ -248,46 +248,51 @@ parse_object_patch :: proc(fields: json.Object) -> (patch: core.Object_Patch, ok
 	return patch, ok
 }
 
-// Each kind's props have a distinct set of names ([OBJ-7..11]), so props parse without knowing the
-// object's kind; the core rejects props that do not match it.
+// Each kind's props have a distinct set of names ([OBJ-7..17]), rooms and shapes sharing theirs, so
+// props parse without knowing the object's kind; the core rejects props that do not fit it.
 @(private = "file")
 parse_props :: proc(fields: json.Object) -> (props: core.Props, ok: bool) {
 	ok = true
 
 	switch {
-	case has_exactly(fields, "text", "color", "size"):
+	case has_names(fields, {"text", "color", "size"}):
 		props = core.Note_Props {
 			text  = required_string(fields, "text", &ok),
 			color = required_string(fields, "color", &ok),
 			size  = required_integer(fields, "size", &ok),
 		}
 
-	case has_exactly(fields, "shape", "label", "color", "doors"):
-		props = core.Room_Props {
-			shape = required_enum(core.Shape, fields, "shape", &ok),
-			label = required_string(fields, "label", &ok),
-			color = required_string(fields, "color", &ok),
-			doors = parse_doors(fields["doors"], &ok),
+	case has_names(fields, {"shape", "label", "color"}, {"points", "label_at"}):
+		props = core.Outline_Props {
+			shape    = required_enum(core.Shape, fields, "shape", &ok),
+			label    = required_string(fields, "label", &ok),
+			color    = required_string(fields, "color", &ok),
+			points   = parse_vertices(fields, &ok),
+			label_at = parse_label_offset(fields, &ok),
 		}
 
-	case has_exactly(fields, "shape", "color"):
-		props = core.Shape_Props {
-			shape = required_enum(core.Shape, fields, "shape", &ok),
-			color = required_string(fields, "color", &ok),
-		}
-
-	case has_exactly(fields, "file", "natural_w", "natural_h"):
+	case has_names(fields, {"file", "natural_w", "natural_h"}):
 		props = core.Image_Props {
 			file      = required_string(fields, "file", &ok),
 			natural_w = required_integer(fields, "natural_w", &ok),
 			natural_h = required_integer(fields, "natural_h", &ok),
 		}
 
-	case has_exactly(fields, "width", "route", "points"):
-		props = core.Corridor_Props {
-			width  = required_number(fields, "width", &ok),
-			route  = required_enum(core.Corridor_Route, fields, "route", &ok),
-			points = parse_corridor_points(fields["points"], &ok),
+	case has_names(fields, {"width", "route", "color", "label", "points"}, {"label_at"}):
+		props = core.Line_Props {
+			width    = required_number(fields, "width", &ok),
+			route    = required_enum(core.Line_Route, fields, "route", &ok),
+			color    = required_string(fields, "color", &ok),
+			label    = required_string(fields, "label", &ok),
+			points   = parse_line_ends(fields["points"], &ok),
+			label_at = parse_label_offset(fields, &ok),
+		}
+
+	case has_names(fields, {"label", "color"}, {"label_at"}):
+		props = core.Feature_Props {
+			label    = required_string(fields, "label", &ok),
+			color    = required_string(fields, "color", &ok),
+			label_at = parse_label_offset(fields, &ok),
 		}
 
 	case:
@@ -297,60 +302,69 @@ parse_props :: proc(fields: json.Object) -> (props: core.Props, ok: bool) {
 	return props, ok
 }
 
+// An absent `points` is nil and an empty list is carried; the core decides whether the shape may
+// carry them ([OPS-10z]).
 @(private = "file")
-parse_doors :: proc(value: json.Value, ok: ^bool) -> []core.Door {
-	entries, is_array := value.(json.Array)
+parse_vertices :: proc(fields: json.Object, ok: ^bool) -> Maybe([]core.Vertex) {
+	if "points" not_in fields {
+		return nil
+	}
+
+	entries, is_array := fields["points"].(json.Array)
 	if !is_array {
 		ok^ = false
 		return nil
 	}
 
-	doors := make([]core.Door, len(entries), context.temp_allocator)
+	vertices := make([]core.Vertex, len(entries), context.temp_allocator)
 
 	for entry, index in entries {
-		fields, is_object := entry.(json.Object)
-		if !is_object || !(has_exactly(fields, "side", "t", "n") || has_exactly(fields, "side", "t", "n", "label")) {
+		vertex, is_object := entry.(json.Object)
+		if !is_object || !has_names(vertex, {"x", "y"}) {
 			ok^ = false
 			return nil
 		}
 
-		doors[index] = core.Door {
-			side  = required_enum(core.Compass, fields, "side", ok),
-			t     = required_number(fields, "t", ok),
-			n     = required_integer(fields, "n", ok),
-			label = optional_string(fields, "label", ok),
-		}
+		vertices[index] = core.Vertex{required_number(vertex, "x", ok), required_number(vertex, "y", ok)}
 	}
 
-	return doors
+	return vertices
 }
 
 @(private = "file")
-parse_corridor_points :: proc(value: json.Value, ok: ^bool) -> []core.Corridor_Point {
+parse_label_offset :: proc(fields: json.Object, ok: ^bool) -> Maybe(core.Label_Offset) {
+	if "label_at" not_in fields {
+		return nil
+	}
+
+	offset, is_object := fields["label_at"].(json.Object)
+	if !is_object || !has_names(offset, {"dx", "dy"}) {
+		ok^ = false
+		return nil
+	}
+
+	return core.Label_Offset{required_number(offset, "dx", ok), required_number(offset, "dy", ok)}
+}
+
+@(private = "file")
+parse_line_ends :: proc(value: json.Value, ok: ^bool) -> []core.Line_End {
 	entries, is_array := value.(json.Array)
 	if !is_array {
 		ok^ = false
 		return nil
 	}
 
-	points := make([]core.Corridor_Point, len(entries), context.temp_allocator)
+	ends := make([]core.Line_End, len(entries), context.temp_allocator)
 
 	for entry, index in entries {
 		fields, is_object := entry.(json.Object)
 
 		switch {
-		case is_object && has_exactly(fields, "dx", "dy"):
-			points[index] = core.Free_Point{required_number(fields, "dx", ok), required_number(fields, "dy", ok)}
+		case is_object && has_names(fields, {"dx", "dy"}):
+			ends[index] = core.Free_End{required_number(fields, "dx", ok), required_number(fields, "dy", ok)}
 
-		case is_object && has_exactly(fields, "room", "side", "t"):
-			points[index] = core.Attached_Point {
-				room = required_string(fields, "room", ok),
-				side = required_enum(core.Compass, fields, "side", ok),
-				t    = required_number(fields, "t", ok),
-			}
-
-		case is_object && has_exactly(fields, "room", "door"):
-			points[index] = core.Door_Attached_Point{required_string(fields, "room", ok), required_integer(fields, "door", ok)}
+		case is_object && has_names(fields, {"object"}):
+			ends[index] = core.Attached_End{required_string(fields, "object", ok)}
 
 		case:
 			ok^ = false
@@ -358,22 +372,26 @@ parse_corridor_points :: proc(value: json.Value, ok: ^bool) -> []core.Corridor_P
 		}
 	}
 
-	return points
+	return ends
 }
 
+// Whether `fields` names every `required` name and nothing outside `required` and `optional`.
 @(private = "file")
-has_exactly :: proc(fields: json.Object, names: ..string) -> bool {
-	if len(fields) != len(names) {
-		return false
-	}
-
-	for name in names {
+has_names :: proc(fields: json.Object, required: []string, optional: []string = nil) -> bool {
+	for name in required {
 		if name not_in fields {
 			return false
 		}
 	}
 
-	return true
+	present := len(required)
+	for name in optional {
+		if name in fields {
+			present += 1
+		}
+	}
+
+	return len(fields) == present
 }
 
 @(private = "file")

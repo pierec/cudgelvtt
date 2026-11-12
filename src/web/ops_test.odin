@@ -47,7 +47,10 @@ malformed_ops_are_invalid_payloads :: proc(t: ^testing.T) {
 		`{"op_id":"o","type":"delete","id":"a","extra":1}`,
 		`{"op_id":"o","type":"explode"}`,
 		`{"type":"clear"}`,
-		`{"op_id":"o","type":"add","object":{"id":"a","kind":"room","x":1,"y":2,"w":30,"h":40,"props":{"shape":"pentagon","label":"","color":"red","doors":[]}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"room","x":1,"y":2,"w":30,"h":40,"props":{"shape":"pentagon","label":"","color":"red"}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"width":2,"route":"manual","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"dx":1,"dy":1}]}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"width":2,"route":"straight","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"object":"b","side":"N"}]}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"feature","x":0,"y":0,"w":10,"h":10,"props":{"label":"","color":"#000000","points":[]}}}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"note","x":1,"y":2,"w":30,"props":{"text":"t","color":"red","size":12}}}`,
 	}
 
@@ -55,6 +58,21 @@ malformed_ops_are_invalid_payloads :: proc(t: ^testing.T) {
 		_, failure := parsed_op(t, body)
 		testing.expectf(t, failure == .invalid_payload, "%s parsed as %v", body, failure)
 	}
+}
+
+@(test)
+outline_points_are_told_apart_from_no_points :: proc(t: ^testing.T) {
+	absent, _ := parsed_op(t, `{"op_id":"o","type":"update","id":"a","patch":{"props":{"shape":"rect","label":"","color":"#000000"}}}`)
+	empty, _ := parsed_op(t, `{"op_id":"o","type":"update","id":"a","patch":{"props":{"shape":"rect","label":"","color":"#000000","points":[]}}}`)
+
+	_, absent_carried := absent.patch.?.props.(core.Outline_Props).points.?
+	empty_points, empty_carried := empty.patch.?.props.(core.Outline_Props).points.?
+
+	testing.expect(t, !absent_carried)
+	testing.expect(t, empty_carried)
+	testing.expect_value(t, len(empty_points), 0)
+	testing.expect(t, strings.contains(marshalled_op(empty), `"points":[]`))
+	testing.expect(t, !strings.contains(marshalled_op(absent), `"points"`))
 }
 
 @(test)
@@ -72,7 +90,7 @@ each_op_marshals_as_its_own_envelope :: proc(t: ^testing.T) {
 		{`{"op_id":"o","type":"delete","id":"a"}`, "id op_id type"},
 		{`{"op_id":"o","type":"clear"}`, "op_id type"},
 		{`{"op_id":"o","type":"meta","patch":{"name":"Hall"}}`, "op_id patch type"},
-		{`{"op_id":"o","type":"add","object":{"id":"a","kind":"room","x":0,"y":0,"w":40,"h":20,"props":{"shape":"rect","label":"","color":"red","doors":[]}}}`, "object op_id type"},
+		{`{"op_id":"o","type":"add","object":{"id":"a","kind":"room","x":0,"y":0,"w":40,"h":20,"props":{"shape":"rect","label":"","color":"red"}}}`, "object op_id type"},
 	}
 
 	for entry in cases {
@@ -86,7 +104,7 @@ each_op_marshals_as_its_own_envelope :: proc(t: ^testing.T) {
 	add, _ := parsed_op(t, cases[4][0])
 	(&add.object.?).z = 3
 	testing.expect_value(t, marshalled_keys(add, "object"), "h id kind parent props rot w x y z")
-	testing.expect(t, strings.contains(marshalled_op(add), `"props":{"shape":"rect","label":"","color":"red","doors":[]}`))
+	testing.expect(t, strings.contains(marshalled_op(add), `"props":{"shape":"rect","label":"","color":"red"}`))
 }
 
 marshalled_keys :: proc(op: core.Op, nested: Maybe(string)) -> string {

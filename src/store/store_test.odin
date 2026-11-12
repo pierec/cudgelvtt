@@ -926,14 +926,15 @@ projected_objects_load_back_with_their_props :: proc(t: ^testing.T) {
 
 	created_chamber_db(t, &store, "AAAAAAAA")
 
-	points := []core.Corridor_Point{core.Free_Point{3, -4}, core.Attached_Point{"hall", .SE, 0.25}, core.Door_Attached_Point{"hall", 1}}
-	doors := []core.Door{{.N, 0.5, 1, ""}}
+	ends := []core.Line_End{core.Free_End{3, -4}, core.Attached_End{"hall"}}
+	vertices := []core.Vertex{{0, 0}, {1, 0.5}, {0, 1}}
 	written := []core.Object {
-		{id = "hall", kind = .room, x = 10, y = 20, w = 30, h = 40, z = 1, props = core.Room_Props{.hex, "Hall", "grey", doors}},
-		{id = "path", kind = .corridor, w = 1, h = 1, z = 2, props = core.Corridor_Props{2, .manual, points}},
+		{id = "hall", kind = .room, x = 10, y = 20, w = 30, h = 40, z = 1, props = core.Outline_Props{.hex, "Hall", "#d9d2c3", nil, core.Label_Offset{5, -3}}},
+		{id = "path", kind = .line, z = 2, props = core.Line_Props{2, .elbow, "#6b5b45", "Path", ends, nil}},
 		{id = "map", kind = .image, parent = "hall", x = 1, y = 2, w = 300, h = 200, rot = 90, z = 3, props = core.Image_Props{"abc.png", 300, 200}},
 		{id = "scrap", kind = .note, x = 1, y = 2, w = 30, h = 40, z = 4, props = core.Note_Props{"Scrap", "red", 12}},
-		{id = "blob", kind = .shape, x = 5, y = 6, w = 7, h = 8, z = 5, props = core.Shape_Props{.ellipse, ""}},
+		{id = "blob", kind = .shape, x = 5, y = 6, w = 7, h = 8, z = 5, props = core.Outline_Props{.poly, "", "#9fc5e8", vertices, nil}},
+		{id = "gate", kind = .feature, parent = "hall", x = 5, y = 5, w = 10, h = 10, z = 6, props = core.Feature_Props{"Gate", "#c9a66b", core.Label_Offset{0, 8}}},
 	}
 	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(1, {upserted = written}))
 
@@ -963,24 +964,27 @@ expect_same_object :: proc(t: ^testing.T, loaded: core.Object, expected: core.Ob
 	testing.expect_value(t, [6]f64{loaded.x, loaded.y, loaded.w, loaded.h, loaded.rot, f64(loaded.z)}, [6]f64{expected.x, expected.y, expected.w, expected.h, expected.rot, f64(expected.z)})
 
 	switch props in expected.props {
-	case core.Room_Props:
-		room := loaded.props.(core.Room_Props)
-		testing.expect_value(t, room.shape, props.shape)
-		testing.expect_value(t, room.label, props.label)
-		testing.expect_value(t, room.color, props.color)
-		testing.expect(t, slice.equal(room.doors, props.doors))
+	case core.Outline_Props:
+		outline := loaded.props.(core.Outline_Props)
+		testing.expect_value(t, outline.shape, props.shape)
+		testing.expect_value(t, outline.label, props.label)
+		testing.expect_value(t, outline.color, props.color)
+		loaded_points, loaded_carried := outline.points.?
+		expected_points, expected_carried := props.points.?
+		testing.expect_value(t, loaded_carried, expected_carried)
+		testing.expect(t, slice.equal(loaded_points, expected_points))
+		testing.expect_value(t, outline.label_at, props.label_at)
 
-	case core.Corridor_Props:
-		corridor := loaded.props.(core.Corridor_Props)
-		testing.expect_value(t, corridor.width, props.width)
-		testing.expect_value(t, corridor.route, props.route)
-		testing.expect_value(t, len(corridor.points), len(props.points))
-		testing.expect_value(t, corridor.points[0].(core.Free_Point), props.points[0].(core.Free_Point))
-		testing.expect_value(t, corridor.points[1].(core.Attached_Point), props.points[1].(core.Attached_Point))
-
-		if len(props.points) > 2 {
-			testing.expect_value(t, corridor.points[2].(core.Door_Attached_Point), props.points[2].(core.Door_Attached_Point))
-		}
+	case core.Line_Props:
+		line := loaded.props.(core.Line_Props)
+		testing.expect_value(t, line.width, props.width)
+		testing.expect_value(t, line.route, props.route)
+		testing.expect_value(t, line.color, props.color)
+		testing.expect_value(t, line.label, props.label)
+		testing.expect_value(t, line.label_at, props.label_at)
+		testing.expect_value(t, len(line.points), len(props.points))
+		testing.expect_value(t, line.points[0].(core.Free_End), props.points[0].(core.Free_End))
+		testing.expect_value(t, line.points[1].(core.Attached_End).object, props.points[1].(core.Attached_End).object)
 
 	case core.Image_Props:
 		testing.expect_value(t, loaded.props.(core.Image_Props), props)
@@ -988,8 +992,8 @@ expect_same_object :: proc(t: ^testing.T, loaded: core.Object, expected: core.Ob
 	case core.Note_Props:
 		testing.expect_value(t, loaded.props.(core.Note_Props), props)
 
-	case core.Shape_Props:
-		testing.expect_value(t, loaded.props.(core.Shape_Props), props)
+	case core.Feature_Props:
+		testing.expect_value(t, loaded.props.(core.Feature_Props), props)
 	}
 }
 

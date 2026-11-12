@@ -153,7 +153,7 @@ function withDoorText(entries, gridPeriod) {
 
   for (const entry of plain) {
     for (const door of entry.doors ?? []) {
-      door.text = door.clash && entry.label ? `${entry.label}\u00b7${door.text}` : door.text;
+      door.text = door.clash && entry.label ? `${entry.label.text}\u00b7${door.text}` : door.text;
       delete door.clash;
     }
   }
@@ -195,15 +195,22 @@ function renderEntry(object, objects, measure) {
       ...entry,
       ...outlineOf(object, anchor, center),
       doors: (object.props?.doors ?? []).map((door) => ({ ...door, ...doorPoint(object, objects, door) })),
-      label: String(object.props?.label ?? ""),
+      ...labelOf(object, center),
     };
   }
 
   if (object.kind === "shape") {
-    return { ...entry, ...outlineOf(object, anchor, center) };
+    return { ...entry, ...outlineOf(object, anchor, center), ...labelOf(object, center) };
   }
 
   return object.kind === "note" ? { ...entry, rot: object.rot || 0, ...layoutNote(object, measure) } : entry;
+}
+
+// The drawn label as `{text, x, y}`, centered on the object's box; none for an empty label.
+function labelOf(object, center) {
+  const text = String(object.props?.label ?? "");
+
+  return text ? { label: { text, x: center.x, y: center.y } } : {};
 }
 
 // The world vertices of an object's `shape` outline ([ROOM-10b]) turned with it; an ellipse has none, only radii.
@@ -470,7 +477,7 @@ function drawRoomLabel(context, entry) {
   context.font = `${ROOM_LABEL_SIZE}px ${NOTE_FONT}`;
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.fillText(entry.label, entry.center.x, entry.center.y);
+  context.fillText(entry.label.text, entry.label.x, entry.label.y);
   context.restore();
 }
 

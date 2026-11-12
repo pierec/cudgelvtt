@@ -166,17 +166,14 @@ object_bytes :: proc(object: Object) -> int {
 	bytes := OBJECT_BASE_BYTES + len(object.id) + len(object.parent)
 
 	switch props in object.props {
-	case Room_Props:
-		bytes += len(props.label) + len(props.color) + len(props.doors) * size_of(Door)
-		for door in props.doors {
-			bytes += len(door.label)
-		}
+	case Outline_Props:
+		bytes += len(props.label) + len(props.color) + len(props.points.? or_else nil) * size_of(Vertex)
 
-	case Corridor_Props:
-		bytes += len(props.points) * size_of(Corridor_Point)
-		for point in props.points {
-			if room, is_attached := attached_room(point); is_attached {
-				bytes += len(room)
+	case Line_Props:
+		bytes += len(props.color) + len(props.label) + len(props.points) * size_of(Line_End)
+		for end in props.points {
+			if attached, is_attached := end.(Attached_End); is_attached {
+				bytes += len(attached.object)
 			}
 		}
 
@@ -186,8 +183,8 @@ object_bytes :: proc(object: Object) -> int {
 	case Note_Props:
 		bytes += len(props.text) + len(props.color)
 
-	case Shape_Props:
-		bytes += len(props.color)
+	case Feature_Props:
+		bytes += len(props.label) + len(props.color)
 	}
 
 	return bytes

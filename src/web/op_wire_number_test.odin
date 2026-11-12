@@ -30,19 +30,19 @@ an_op_event_carries_every_float_exactly :: proc(t: ^testing.T) {
 	for entry in WIRE_NUMBER_CASES {
 		scratch := strings.builder_make(context.temp_allocator)
 
-		doors := []core.Door{{.N, entry.value, 1, ""}}
-		room := core.Object{id = "r1", kind = .room, x = entry.value, props = core.Room_Props{doors = doors}}
+		points := []core.Vertex{{entry.value, 0}}
+		room := core.Object{id = "r1", kind = .room, x = entry.value, props = core.Outline_Props{shape = .poly, points = points}}
 		body := Op_Event_Body{1, "c1", op_wire(core.Op{op_id = "o1", type = .add, object = room}), nil}
 		frame := string(sse_render_frame(&scratch, "op", 1, body))
 
 		testing.expect(t, strings.contains(frame, fmt.tprintf(`"x":%s,`, entry.text)), frame)
-		testing.expect(t, strings.contains(frame, fmt.tprintf(`"t":%s,`, entry.text)), frame)
+		testing.expect(t, strings.contains(frame, strings.concatenate({`"points":[{"x":`, entry.text, ","}, context.temp_allocator)), frame)
 
 		fields := frame_data(t, frame)
 		object := fields["op"].(json.Object)["object"].(json.Object)
-		door := object["props"].(json.Object)["doors"].(json.Array)[0].(json.Object)
+		vertex := object["props"].(json.Object)["points"].(json.Array)[0].(json.Object)
 		testing.expect_value(t, wire_f64(object["x"]), entry.value)
-		testing.expect_value(t, wire_f64(door["t"]), entry.value)
+		testing.expect_value(t, wire_f64(vertex["x"]), entry.value)
 	}
 }
 
