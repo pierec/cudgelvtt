@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 207/232. Scenarios passing: 304/342.
+IDs green: 213/233. Scenarios passing: 315/345.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -14,13 +14,14 @@ IDs green: 207/232. Scenarios passing: 304/342.
 | CHAM-3c | GREEN | 1 | http |
 | CHAM-3e | GREEN | 2 | http |
 | CHAM-3f | GREEN | 1 | http |
-| CHAM-4 | RED | 5 | http, ui |
+| CHAM-4 | GREEN | 5 | http, ui |
 | CHAM-4b | GREEN | 6 | http |
 | CHAM-4c | GREEN | 2 | http |
 | CHAM-4d | GREEN | 1 | http |
 | CHAM-4e | GREEN | 2 | http |
 | CHAM-4f | GREEN | 1 | http |
 | CHAM-4g | GREEN | 4 | http |
+| CHAM-4h | GREEN | 3 | http, ui |
 | CHAM-5b | GREEN | 2 | http |
 | CHAM-5c | GREEN | 3 | http |
 | CHAM-5d | GREEN | 2 | http |
@@ -205,7 +206,7 @@ IDs green: 207/232. Scenarios passing: 304/342.
 | API-4 | GREEN | 1 | http |
 | API-5 | GREEN | 3 | http |
 | API-6 | GREEN | 2 | http |
-| API-8 | GREEN | 3 | http |
+| API-8 | GREEN | 4 | http |
 | API-7 | GREEN | 2 | http |
 | UI-1 | GREEN | 1 | ui |
 | UI-1b | GREEN | 2 | ui |
@@ -232,10 +233,10 @@ IDs green: 207/232. Scenarios passing: 304/342.
 | UI-11 | GREEN | 4 | ui |
 | UI-12 | GREEN | 2 | http, ui |
 | UI-13 | GREEN | 1 | ui |
-| UI-14 | RED | 3 | ui |
-| UI-14b | RED | 2 | ui |
-| UI-14d | RED | 1 | ui |
-| UI-14c | RED | 1 | ui |
+| UI-14 | GREEN | 3 | ui |
+| UI-14b | GREEN | 2 | ui |
+| UI-14d | GREEN | 1 | ui |
+| UI-14c | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -270,6 +271,8 @@ IDs green: 207/232. Scenarios passing: 304/342.
 | cham.feature | Joining with a wrong secret is refused | PASS |
 | cham.feature | Joining with an obol of no chamber is refused | PASS |
 | cham.feature | Joining with a malformed obol is refused | PASS |
+| cham.feature | Joining through a chamber's path with its obol succeeds | PASS |
+| cham.feature | Joining through a chamber's path with another chamber's obol is refused | PASS |
 | cham.feature | The session cookie carries its protective attributes | PASS |
 | cham.feature | The session cookie is scoped to its chamber | PASS |
 | cham.feature | An HTTPS deployment marks the cookie Secure | PASS |
@@ -539,20 +542,21 @@ IDs green: 207/232. Scenarios passing: 304/342.
 | ui.feature | The share panel withholds the obol | PASS |
 | ui.feature | The obol is displayed once after creation | PASS |
 | ui.feature | The shown obol can be copied | PASS |
-| ui.feature | The landing page admits a visitor with the obol alone | FAIL |
+| ui.feature | The landing page admits a visitor with the obol alone | PASS |
 | ui.feature | A failed join shows a message | PASS |
+| ui.feature | The join form refuses an obol for another chamber | PASS |
 | ui.feature | A lost connection shows the banner | PASS |
 | ui.feature | A restored connection shows the resync indicator | PASS |
 | ui.feature | A rejected op shows a transient notice | PASS |
 | ui.feature | The client renders user text literally | PASS |
 | ui.feature | The test seam is available | PASS |
-| ui.feature | A lost soul is asked for a name | FAIL |
-| ui.feature | A name given in the prompt reaches the roster | FAIL |
-| ui.feature | A dismissed prompt keeps the lost-soul name | FAIL |
-| ui.feature | A remembered name is applied without a prompt | FAIL |
-| ui.feature | A taken remembered name falls back to the prompt | FAIL |
-| ui.feature | The name prompt refuses a taken name | FAIL |
-| ui.feature | A member renames from the board | FAIL |
+| ui.feature | A lost soul is asked for a name | PASS |
+| ui.feature | A name given in the prompt reaches the roster | PASS |
+| ui.feature | A dismissed prompt keeps the lost-soul name | PASS |
+| ui.feature | A remembered name is applied without a prompt | PASS |
+| ui.feature | A taken remembered name falls back to the prompt | PASS |
+| ui.feature | The name prompt refuses a taken name | PASS |
+| ui.feature | A member renames from the board | PASS |
 | undo.feature | A reload empties the history | NOT RUN |
 | undo.feature | A second tab has its own history | NOT RUN |
 | undo.feature | An echoed op enters the history | NOT RUN |
