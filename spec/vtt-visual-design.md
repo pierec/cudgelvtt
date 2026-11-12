@@ -52,7 +52,7 @@ module interiors.
 | Surface | File | Current state |
 |---|---|---|
 | Landing (`GET /`) | `src/web/pages/landing.html` | bare forms: create, join, obol reveal |
-| Join (`GET /c/{id}`) | `src/web/pages/join.html` | bare form: name, obol |
+| Join (`GET /c/{id}`) | `src/web/pages/join.html` | bare form: obol |
 | Board shell | `src/web/pages/board_shell.html` | no styling — `h1` + `canvas`; **M3 builds the chrome in parallel** |
 
 All pages are `#load`ed into the binary. `/static/` currently serves only
@@ -181,16 +181,19 @@ Landing:
 - Wordmark: `Cudgel VTT`
 - Create form: label "Chamber name" (no placeholder — empty until a name
   generator ships in v2), button "Create chamber"
-- Join form: labels "Chamber ID", "Thy name", "Obol"; button "Join"
+- Join form: label "Obol"; button "Join"
 - Obol reveal: "Your chamber is …" (chamber link), "obol: …", button "Copy",
   "This obol cannot be shown again. Keep it to let others in."
 - Errors: "Enter a name of 1 to 120 characters." · "This server holds no more
-  chambers." · "No chamber has that id." · "That obol does not open this
-  chamber." · "Enter a name of 1 to 40 characters." · generic: "Could not
+  chambers." · "That obol does not open this chamber." · generic: "Could not
   create the chamber. Try again." / "Could not join the chamber. Try again."
 
-Join page: heading is the chamber name; labels "Thy name", "Obol"; button
-"Enter"; same join error wording.
+Join page: heading is the chamber name; label "Obol"; button "Enter"; same
+join error wording.
+
+Name prompt (board, [UI-14]): label "Thy name", prefilled with nothing; the
+member stays `Lost soul #N` until they answer. Error: "Enter a name of 1 to
+40 characters."
 
 ### DOM contract
 
@@ -198,10 +201,10 @@ These hooks are consumed by `landing.js` / `join.js` and the BDD page object;
 they survive any restyle, and mocks follow the same contract so a good mock is
 convertible into the real page.
 
-- Landing: `form#create` (action `/chambers`) and `form#join`; the join page
-  has a single unnamed form posting to `/c/{id}/join`
+- Landing: `form#create` (action `/chambers`) and `form#join` (action
+  `/join`); the join page has a single unnamed form posting to `/join`
 - a `p[role="alert"][hidden]` inside every form
-- input `name` attributes `name` / `id` / `obol` (FormData serializes them)
+- input `name` attributes `name` (create) / `obol` (FormData serializes them)
 - the reveal: `section[aria-label="obol"][hidden]` containing
   `a[data-chamber-link]`, `code[data-obol]` and a `button` named "Copy"
 - the accessible names listed under *Copy*
@@ -356,3 +359,11 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     Plex Mono, decided against screenshots).
 29. Grain is committed to visibly (≈0.25) or dropped; the hero may get a light
     sepia/desaturate treatment. Both are judged in Phase C screenshots.
+
+## Decisions taken (2026-11-12)
+
+15. Joining takes the **obol alone** (spec v0.14): the landing join panel and
+    the join page each hold one field, "Obol". The "Chamber ID" label of
+    decision 13 is retired, and the error "No chamber has that id." with it.
+16. "Thy name" (decision 14) moves to the **board's name prompt**; a member
+    enters as `Lost soul #N` until they answer it.
