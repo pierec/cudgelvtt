@@ -78,28 +78,43 @@ Draft palette (iterate against screenshots):
 | `--bone` | `#e6dcc8` | primary text, parchment-bone |
 | `--ash` | `#9a8f80` | secondary text, placeholders, hairline frames |
 | `--flame` | `#d9a441` | interactive affordances: links, focus rings, hover, code/obol text |
-| `--blood` | `#a62b1f` | **primary actions and emphasis** (see below), errors |
+| `--blood` | `#a62b1f` | **primary actions and emphasis** (see below); fills only, never text |
+| `--wound` | `#d0574a` | error text: blood lifted to readable contrast |
 
 Blood is present, not just an alarm color: primary buttons are blood with bone
-text; the wordmark and active-tool treatments get blood accents. Errors also
-use blood — they appear in place where the user just acted, so context
-disambiguates; layout and wording do the work, not a second red.
+text; the wordmark and active-tool treatments get blood accents. Blood is a
+*fill* color: as text on `--panel` it measures 2.45:1, below WCAG AA's 4.5:1,
+so error text uses `--wound` (iterate the exact value against screenshots, but
+keep ≥4.5:1 on `--panel`). Errors appear in place where the user just acted,
+so context disambiguates them from primary actions.
 
 Type:
 
 - Display: **Pirata One** (OFL, blackletter) for the `Cudgel VTT` wordmark,
   threshold headings, and the chamber name in the board header. Embed woff2
-  via `#load`; fallback `Georgia, serif`.
+  via `#load`; fallback `Georgia, serif`. Pirata One's capital V reads as U
+  ("Cudgel UTT", "The Iron Uault"), so the wordmark sets "Cudgel" in Pirata One
+  and "VTT" in IM Fell small caps, letterspaced and a step smaller. Chamber
+  names are user text: blackletter there is accepted as flavour, with the
+  same V/U ambiguity.
 - Body/forms: **IM Fell English** (OFL, roman and italic), embedded woff2
   alongside Pirata One; fallback `Georgia, 'Iowan Old Style', serif`.
-- Obols, ids, codes: monospace, in `--flame`.
+- Obols, ids, codes: a monospace with character (candidate **Courier Prime**
+  or **IBM Plex Mono**, both OFL, embedded), in `--flame`; the system mono
+  looks out of place next to IM Fell.
 - Board chrome controls favor **readability over style**: legible face,
-  generous contrast, no texture inside inputs.
+  generous contrast, no texture inside inputs. IM Fell is for labels only;
+  inputs and numbers use lining figures (the monospace), because IM Fell's
+  old-style figures make values like "4" and "3" tiny.
+- Native controls are themed: `accent-color: var(--flame)` for checkboxes,
+  and a styled swatch for `<input type=color>`.
 
 Texture and motif:
 
-- Subtle grain via an inline SVG `feTurbulence` data-URI (a few hundred bytes,
-  no asset file), plus a soft `--void` vignette on threshold pages.
+- Grain via an inline SVG `feTurbulence` data-URI (a few hundred bytes, no
+  asset file), plus a soft `--void` vignette on threshold pages. At mock A's
+  opacity the grain is nearly invisible in screenshots: commit to it
+  (≈0.25) or drop it.
 - The unifying motif is the **double-rule print border** from the Beardsley
   and Clarke plates: a hairline outer rule with a heavier inner rule, in
   `--ash` at low opacity. Panels, art mats, and dividers all use it — one
@@ -131,17 +146,29 @@ No overlap with M3; can start any time once this doc is accepted.
   name.
 - The column sits on a double-rule panel over the textured, vignetted
   background. **Layout reserves a hero-art slot above the wordmark** (empty in
-  phase A, filled in phase C) so decoration doesn't force a redesign.
+  phase A, filled in phase C) so decoration doesn't force a redesign. The slot
+  is a wide band (~2.5:1), not mock A's 4:3, so both panels and their buttons
+  sit above the fold at 1440×900.
+- The two landing panels align to the top (`align-items: start`) rather than
+  stretching: the create panel is one field and must not become an empty
+  box.
 - The obol reveal ([UI-10b]) **replaces the panel's content** after creation —
-  both forms are hidden; the chamber link is the way in. Chamber link, obol in
-  monospace `--flame`, the one-time warning. Hiding the forms is a one-line
-  `landing.js` change, in scope for Phase A; [UI-10b] continues to cover the
-  reveal and warning.
+  both forms are hidden; the chamber link is the way in. Hiding the forms is a
+  one-line `landing.js` change, in scope for Phase A; [UI-10b] continues to
+  cover the reveal and warning.
+- The reveal is the product's signature moment — the coin for the ferryman —
+  and gets the most presence on the page: the obol in its own small
+  double-rule box, larger and letterspaced in `--flame` monospace, with a
+  **Copy** button beside it ([UI-10c]); the one-time warning in `--bone`,
+  not dimmed ash italic.
 - Join page: the same hero art and `Cudgel VTT` wordmark as the landing page,
   then the chamber name as the display heading, then the enter form. Here the
   wordmark is smaller (~2rem, a `p`, slightly dimmed) and the chamber name is
   the page's `h1` at ~3rem.
-- Errors ([UI-11]) appear in place under the offending form, in `--blood`.
+- Errors ([UI-11]) appear in place under the offending form, in `--wound`.
+- The hero is an oil painting in a language of ink and mezzotint; an optional
+  light treatment (`sepia(.3) saturate(.7)`, or an `--ink` multiply overlay)
+  ties it to the palette.
 
 ### Copy (verbatim — restyle, don't rewrite)
 
@@ -155,8 +182,8 @@ Landing:
 - Create form: label "Chamber name" (no placeholder — empty until a name
   generator ships in v2), button "Create chamber"
 - Join form: labels "Chamber ID", "Thy name", "Obol"; button "Join"
-- Obol reveal: "Your chamber is …" (chamber link), "obol: …", "This obol
-  cannot be shown again. Keep it to let others in."
+- Obol reveal: "Your chamber is …" (chamber link), "obol: …", button "Copy",
+  "This obol cannot be shown again. Keep it to let others in."
 - Errors: "Enter a name of 1 to 120 characters." · "This server holds no more
   chambers." · "No chamber has that id." · "That obol does not open this
   chamber." · "Enter a name of 1 to 40 characters." · generic: "Could not
@@ -176,13 +203,17 @@ convertible into the real page.
 - a `p[role="alert"][hidden]` inside every form
 - input `name` attributes `name` / `id` / `obol` (FormData serializes them)
 - the reveal: `section[aria-label="obol"][hidden]` containing
-  `a[data-chamber-link]` and `code[data-obol]`
+  `a[data-chamber-link]`, `code[data-obol]` and a `button` named "Copy"
 - the accessible names listed under *Copy*
 
 ## Phase B — board chrome (after M3 lands)
 
 The board is a work surface: **readability first**. Canvas rendering (rooms,
-corridors, grid, colors) is untouched — a separate conversation, post-v1.
+corridors, object colors) is untouched — a separate conversation, post-v1 —
+with one exception settled now, while M3 is still writing `canvas.js`: the
+canvas **background is `--void` and the grid is `--ash` at low alpha**, as in
+mock A, so the chrome never frames a white rectangle. M3 reads both from the
+CSS custom properties rather than hardcoding them.
 
 The surrounding chrome gets the threshold's palette and grain: dark textured
 header and tool rail, a small `Cudgel VTT` wordmark and the chamber name in
@@ -190,10 +221,13 @@ Pirata One, active tool marked by a blood treatment instead of bare bold,
 popover as a small double-rule panel.
 Controls themselves stay crisp and high-contrast. **No DOM restructuring** —
 class hooks and stylesheet only — so this never fights the canvas client work.
-The disconnected banner is blood with bone text; the resyncing indicator and
-op notices are small hairline-bordered chips (ash and flame text). Mock A
-abbreviates tool labels ("Sel", "Rm") for layout only; the real buttons keep
-their accessible names (`select`, `room`, …), which the suite locates.
+On the board, blood has one meaning: **the active tool** (solid blood). The
+disconnected banner is a state, not a choice, so it is `--void` with a blood
+rule and bone text rather than a second blood block. The resyncing indicator
+and op notices are small hairline-bordered chips (ash and flame text).
+Tools get **icons**: a small inline-SVG set drawn in the hairline style, the
+accessible names (`select`, `room`, …) kept as labels the suite locates.
+Mock A's abbreviations ("Sel", "Rm") are a placeholder and not to be built.
 
 The chrome M3 builds: the header (chamber name, grid period, snap checkbox,
 undo/redo, reset zoom, clear, share → a dialog with the chamber URL — never
@@ -299,3 +333,26 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
 18. Look & feel is **in v1**: milestone M5 in `spec/vtt-plan.md`.
 19. The art corpus is cut to the **one piece in use**, the vanitas hero;
     mocks B and C and the unused art were removed (kept in git history).
+
+## Decisions taken (2026-11-12, design review)
+
+20. `--blood` is a fill color only; error text uses a lighter `--wound`
+    (≥4.5:1 on `--panel`).
+21. The wordmark sets "VTT" in IM Fell small caps beside a Pirata One
+    "Cudgel", because Pirata One's V reads as U.
+22. The landing hero is a wide band (~2.5:1) so both panels sit above the fold
+    at 1440×900; the panels align to the top instead of stretching.
+23. The obol reveal gets the most presence on the page: obol in its own
+    double-rule box, larger and letterspaced, warning in bone, and a **Copy**
+    button, specified as [UI-10c].
+24. On the board, solid blood marks only the active tool; the disconnected
+    banner is void with a blood rule.
+25. Board inputs and numbers use lining figures; IM Fell is for labels.
+    Native controls are themed (`accent-color`, color swatch).
+26. Tools get hairline inline-SVG icons; abbreviations are not built.
+27. The canvas background and grid colors (`--void`, `--ash` at low alpha) are
+    settled now for M3; the rest of canvas rendering stays post-v1.
+28. Obols use an embedded monospace with character (Courier Prime or IBM
+    Plex Mono, decided against screenshots).
+29. Grain is committed to visibly (≈0.25) or dropped; the hero may get a light
+    sepia/desaturate treatment. Both are judged in Phase C screenshots.

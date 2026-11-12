@@ -420,6 +420,11 @@ transport must not shape the core.
 Rendering, tools, containment, corridors, doors, notices.
 - **Selector:** `ui and not undo`
 - **Gate:** two browsers see each other's edits <200ms.
+- [ ] Canvas background `--void` and grid `--ash` at low alpha, read from CSS
+      custom properties, so M5's chrome fits around it
+      (`spec/vtt-visual-design.md`, decision 27).
+- [ ] [UI-10c] (copy the obol) is a `ui` scenario, so it falls under this
+      selector; M5 Phase A styles the button.
 
 ### M4 - Undo and playtest polish
 - **Selector:** `undo`, then the full suite.
@@ -443,9 +448,14 @@ M3/M4 and may run any time; Phase B waits for M3's chrome.
       and DOM contract; capitalized labels and "Thy name"; no chamber-name
       placeholder; `landing.js` hides both forms on the obol reveal; page
       object locators in `tests/steps/chamber.py` follow the new names.
+      Includes the review decisions: `--wound` error text, split wordmark,
+      wide hero band, top-aligned panels, and the obol reveal with its own
+      box and Copy button.
 - [ ] Phase B, board chrome (after M3): header, tool rail, popover, banner,
       indicator and notices adopt the palette and motif through class hooks
       and `look.css` only; no DOM restructuring, accessible names unchanged.
+      Tool icons, a void disconnected banner, lining figures in inputs,
+      themed native controls.
 - [ ] Phase C, decoration: an optimized WebP derivative of the vanitas
       (`spec/design/605544slsdl.jpg`) as the hero on landing and join, a
       favicon cropped from it, and a root `NOTICE` with its confirmed
