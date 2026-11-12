@@ -13,7 +13,7 @@ Chambers created before v0.14 store a salted SHA-256 hash of a 9-character obol 
 
 The obol is `{chamber id}-{secret}` ([CHAM-3]), for example `7K3Q9Z2W-QF4M8XR2T`. The secret is the same 9 characters from the code alphabet as the old obol. Only the secret is hashed and persisted, exactly as ADR 0005 describes, so the storage format does not change. The obol of a pre-v0.14 chamber is its id, a hyphen, and the old obol.
 
-The server normalizes a submitted obol by uppercasing it and removing hyphens and whitespace ([CHAM-3e], [CHAM-3f]). It must then be 17 characters from the alphabet: the first 8 are the chamber id and the last 9 are the secret. The core parses the obol, loads the chamber through the usual residency path, and checks the secret against the stored hash. A malformed obol, an unknown chamber, and a wrong secret all get 403 `invalid_obol`, never 404, so `POST /join` does not reveal which chambers exist.
+The server normalizes a submitted obol by uppercasing it and removing hyphens and whitespace ([CHAM-3e], [CHAM-3f]). It must then be 17 characters from the alphabet: the first 8 are the chamber id and the last 9 are the secret. The core parses the obol, loads the chamber through the usual residency path, and checks the secret against the stored hash. A malformed obol, an unknown chamber, and a wrong secret all get 403 `invalid_obol`, never 404: to the visitor each is the same mistake, a bad obol. This hides nothing, since `GET /c/{id}` already answers 404 for an unknown chamber ([CHAM-6c]).
 
 Joining moves to `POST /join` with `{obol}` and answers `{id, client_id, name, url}`. `POST /c/{id}/join` is removed. How the joined member is named is ADR 0024.
 
