@@ -417,3 +417,360 @@ Feature: User interface
     Given Alice uploaded a 300 by 200 red PNG
     And an image "Map" referencing that upload at (100, 100) sized 600 by 100
     Then Alice's canvas shows red 5 units inside each corner of "Map"
+
+  @UI-1 @mapping @ui
+  Scenario: The paintbrush tool can be selected
+    When Alice selects the paintbrush tool
+    Then the paintbrush tool is active
+
+  @UI-13 @mapping @ui
+  Scenario Outline: The test seam exposes the mapping hooks
+    Then window.__vtt exposes <member>
+
+    Examples:
+      | member      |
+      | ghostDoor   |
+      | sizeReadout |
+
+  @UI-6 @mapping @ui
+  Scenario: The door tool adds a door to an unselected room
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    When Alice clicks the north wall of "Hall" with the door tool
+    Then "Hall" has a door numbered 1 in Alice's model
+
+  @UI-6 @mapping @ui
+  Scenario: A click just outside a wall adds a door
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    When Alice clicks (130, 92) with the door tool
+    Then the north door of "Hall" is at t 0.3 in Alice's model
+
+  @UI-6 @mapping @ui
+  Scenario: A click far from any wall adds no door
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    When Alice clicks (130, 70) with the door tool
+    Then Alice sent no op during the gesture
+
+  @UI-6c @mapping @ui
+  Scenario Outline: A ghost door previews the nearest wall point
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    When Alice hovers (<x>, <y>) with the door tool
+    Then Alice's ghost door is on "Hall" at (<gx>, <gy>)
+
+    Examples:
+      | x   | y   | gx  | gy  |
+      | 130 | 108 | 130 | 100 |
+      | 130 | 90  | 130 | 100 |
+      | 192 | 150 | 200 | 150 |
+
+  @UI-6c @mapping @ui
+  Scenario: No ghost door appears away from walls
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    When Alice hovers (130, 70) with the door tool
+    Then Alice shows no ghost door
+
+  @UI-16 @mapping @ui
+  Scenario: Dragging with the corridor tool draws a connector
+    When Alice drags with the corridor tool from (10, 10) to (100, 60)
+    Then Alice sent exactly 1 op during the gesture
+    And the new corridor has route "elbow"
+    And the new corridor has 2 points
+
+  @UI-16b @mapping @ui
+  Scenario: A corridor drawn by clicks is manual
+    When Alice clicks points (10, 10), (50, 10), and (50, 60) with the corridor tool
+    And Alice finishes the corridor with the Esc key
+    Then the new corridor has route "manual"
+
+  @UI-17 @UI-17c @mapping @ui
+  Scenario: An elbow joins facing walls with a Z
+    Given a rect room "A" at (100, 100) sized 40 by 20
+    And a rect room "B" at (300, 200) sized 40 by 20
+    And an elbow corridor "Tunnel" from side "E" of "A" at t 0.5 to side "W" of "B" at t 0.5
+    Then Alice's render list draws "Tunnel" through (140, 110) (220, 110) (220, 210) (300, 210)
+
+  @UI-17 @UI-17c @mapping @ui
+  Scenario: An elbow joins perpendicular walls with an L
+    Given a rect room "A" at (100, 100) sized 40 by 20
+    And a rect room "B" at (200, 200) sized 40 by 20
+    And an elbow corridor "Tunnel" from side "E" of "A" at t 0.5 to side "N" of "B" at t 0.5
+    Then Alice's render list draws "Tunnel" through (140, 110) (220, 110) (220, 200)
+
+  @UI-17b @mapping @ui
+  Scenario: A free elbow end leaves along the longer axis
+    Given a rect room "A" at (100, 100) sized 40 by 20
+    And an elbow corridor "Tunnel" from (300, 400) to side "S" of "A" at t 0.5
+    Then Alice's render list draws "Tunnel" through (300, 400) (300, 260) (120, 260) (120, 120)
+
+  @UI-17d @mapping @ui
+  Scenario: A straight corridor is one segment
+    Given a rect room "A" at (100, 100) sized 40 by 20
+    And a straight corridor "Tunnel" from (300, 400) to side "S" of "A" at t 0.5
+    Then Alice's render list draws "Tunnel" through (300, 400) (120, 120)
+
+  @UI-18 @mapping @ui
+  Scenario: The route picker changes a corridor's route
+    Given a straight corridor "Tunnel" from (10, 10) to (100, 60)
+    And Alice selected "Tunnel"
+    When Alice picks route "elbow" in the popover
+    Then Alice sent exactly 1 op during the gesture
+    And "Tunnel" has route "elbow" in Alice's model
+
+  @UI-18b @mapping @ui
+  Scenario: Leaving the manual route drops the middle points
+    Given a manual corridor "Tunnel" through (10, 10), (50, 10), and (50, 60)
+    And Alice selected "Tunnel"
+    When Alice picks route "elbow" in the popover
+    Then "Tunnel" has 2 points in Alice's model
+
+  @UI-19 @mapping @ui
+  Scenario: A door label is edited in place
+    Given a rect room "Hall" at (100, 100) sized 100 by 100 with a north door at t 0.5
+    When Alice edits the label of that door typing "Gate"
+    And Alice finishes editing
+    Then Alice sent exactly 1 op during the gesture
+    And Alice's render list labels the door of "Hall" with "Gate"
+
+  @UI-20 @mapping @ui
+  Scenario: A room label is edited in place
+    Given a rect room "Hall" at (100, 100) sized 200 by 120 labelled "Great Hall"
+    When Alice edits the label of "Hall" typing "Crypt"
+    And Alice finishes editing
+    Then Alice sent exactly 1 op during the gesture
+    And Alice's render list labels "Hall" with "Crypt"
+
+  @UI-21 @UI-21b @mapping @ui
+  Scenario: Nearby doors with the same number show their room labels
+    Given a rect room "Hall" at (100, 100) sized 100 by 100 labelled "Great Hall" with doors:
+      | side | t   | n |
+      | E    | 0.5 | 1 |
+    And a rect room "Crypt" at (230, 100) sized 100 by 100 labelled "Crypt" with doors:
+      | side | t   | n |
+      | W    | 0.5 | 1 |
+    Then Alice's render list labels the door of "Hall" with "Great Hall·1"
+    And Alice's render list labels the door of "Crypt" with "Crypt·1"
+
+  @UI-21 @mapping @ui
+  Scenario: Nearby doors with the same label show their room labels
+    Given a rect room "Hall" at (100, 100) sized 100 by 100 labelled "Great Hall" with doors:
+      | side | t   | n | label |
+      | E    | 0.5 | 1 | Gate  |
+    And a rect room "Crypt" at (230, 100) sized 100 by 100 labelled "Crypt" with doors:
+      | side | t   | n | label |
+      | W    | 0.5 | 2 | Gate  |
+    Then Alice's render list labels the door of "Hall" with "Great Hall·Gate"
+    And Alice's render list labels the door of "Crypt" with "Crypt·Gate"
+
+  @UI-21 @mapping @ui
+  Scenario: Distant doors with the same number show only their number
+    Given a rect room "Hall" at (100, 100) sized 100 by 100 labelled "Great Hall" with doors:
+      | side | t   | n |
+      | E    | 0.5 | 1 |
+    And a rect room "Crypt" at (260, 100) sized 100 by 100 labelled "Crypt" with doors:
+      | side | t   | n |
+      | W    | 0.5 | 1 |
+    Then Alice's render list labels the door of "Hall" with "1"
+    And Alice's render list labels the door of "Crypt" with "1"
+
+  @UI-21 @mapping @ui
+  Scenario: The clash distance follows the grid period
+    Given the grid period is 20
+    And a rect room "Hall" at (100, 100) sized 100 by 100 labelled "Great Hall" with doors:
+      | side | t   | n |
+      | E    | 0.5 | 1 |
+    And a rect room "Crypt" at (260, 100) sized 100 by 100 labelled "Crypt" with doors:
+      | side | t   | n |
+      | W    | 0.5 | 1 |
+    Then Alice's render list labels the door of "Hall" with "Great Hall·1"
+
+  @UI-21b @mapping @ui
+  Scenario: A clashing door of an unlabelled room shows its text alone
+    Given a rect room "Hall" at (100, 100) sized 100 by 100 labelled "Great Hall" with doors:
+      | side | t   | n |
+      | E    | 0.5 | 1 |
+    And a rect room "Crypt" at (230, 100) sized 100 by 100 with doors:
+      | side | t   | n |
+      | W    | 0.5 | 1 |
+    Then Alice's render list labels the door of "Crypt" with "1"
+    And Alice's render list labels the door of "Hall" with "Great Hall·1"
+
+  @UI-22 @mapping @ui
+  Scenario: A committed color joins the recent colors
+    Given a hex shape "Altar" at (100, 100) sized 20 by 20
+    And Alice selected "Altar"
+    When Alice picks the fill color "#aa0000" in the popover
+    Then Alice's recent colors are "#aa0000"
+
+  @UI-22 @mapping @ui
+  Scenario: A recommitted color moves to the front
+    Given a hex shape "Altar" at (100, 100) sized 20 by 20
+    And Alice selected "Altar"
+    And Alice picked the fill colors "#111111, #222222, #333333" in the popover
+    When Alice picks the fill color "#111111" in the popover
+    Then Alice's recent colors are "#111111, #333333, #222222"
+
+  @UI-22 @mapping @ui
+  Scenario: Recent colors keep the latest 16
+    Given a hex shape "Altar" at (100, 100) sized 20 by 20
+    And Alice selected "Altar"
+    When Alice picks 17 distinct fill colors in the popover
+    Then Alice's recent colors are the last 16 picked, newest first
+
+  @UI-22b @mapping @ui
+  Scenario: A swatch applies its color in one click
+    Given a hex shape "Altar" at (100, 100) sized 20 by 20
+    And a hex shape "Stone" at (200, 100) sized 20 by 20
+    And Alice selected "Altar"
+    And Alice picked the fill color "#aa0000" in the popover
+    And Alice selected "Stone"
+    When Alice clicks the swatch "#aa0000"
+    Then Alice sent exactly 1 op during the gesture
+    And "Stone" has color "#aa0000" in Alice's model
+
+  @UI-22c @mapping @ui
+  Scenario: Recent colors survive a reload
+    Given a hex shape "Altar" at (100, 100) sized 20 by 20
+    And Alice selected "Altar"
+    And Alice picked the fill color "#aa0000" in the popover
+    When Alice reloads the page
+    And Alice clicks "Altar"
+    Then Alice's recent colors are "#aa0000"
+
+  @UI-22c @mapping @ui
+  Scenario: Another chamber keeps its own recent colors
+    Given Alice picked the fill color "#aa0000" in another chamber
+    And a hex shape "Altar" at (100, 100) sized 20 by 20
+    When Alice clicks "Altar"
+    Then Alice has no recent colors
+
+  @UI-23 @UI-23b @mapping @ui
+  Scenario: The paintbrush copies a room's style to another room
+    Given a hex room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
+    And a rect room "Cell" at (300, 100) sized 60 by 60
+    And Alice picked up the style of "Vault" with the paintbrush tool
+    When Alice clicks "Cell" with the paintbrush tool
+    Then Alice sent exactly 1 op during the gesture
+    And "Cell" has shape "hex" in Alice's model
+    And "Cell" has color "#aa0000" in Alice's model
+
+  @UI-23 @mapping @ui
+  Scenario: Each later click paints one more object
+    Given a hex room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
+    And a rect room "Cell" at (300, 100) sized 60 by 60
+    And a rect room "Den" at (500, 100) sized 60 by 60
+    And Alice picked up the style of "Vault" with the paintbrush tool
+    When Alice clicks "Cell" and "Den" with the paintbrush tool
+    Then Alice sent exactly 2 ops during the gesture
+
+  @UI-23b @mapping @ui
+  Scenario: Only the shared style fields apply
+    Given a hex room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
+    And a note "Scrap" at (300, 100) sized 80 by 40
+    And Alice picked up the style of "Vault" with the paintbrush tool
+    When Alice clicks "Scrap" with the paintbrush tool
+    Then "Scrap" has color "#aa0000" in Alice's model
+
+  @UI-23b @mapping @ui
+  Scenario: An object sharing no style is left alone
+    Given a hex room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
+    And a corridor "Tunnel" with a free last point at (300, 300)
+    And Alice picked up the style of "Vault" with the paintbrush tool
+    When Alice clicks "Tunnel" with the paintbrush tool
+    Then Alice sent no op during the gesture
+
+  @UI-23c @mapping @ui
+  Scenario: Esc drops the picked-up style
+    Given a hex room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
+    And a rect room "Cell" at (300, 100) sized 60 by 60
+    And Alice picked up the style of "Vault" with the paintbrush tool
+    And Alice pressed Esc
+    When Alice clicks "Cell" with the paintbrush tool
+    Then Alice sent no op during the gesture
+
+  @UI-23c @mapping @ui
+  Scenario: Another tool drops the picked-up style
+    Given a hex room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
+    And a rect room "Cell" at (300, 100) sized 60 by 60
+    And Alice picked up the style of "Vault" with the paintbrush tool
+    And Alice switched to the select tool and back to the paintbrush tool
+    When Alice clicks "Cell" with the paintbrush tool
+    Then Alice sent no op during the gesture
+
+  @UI-24 @mapping @ui
+  Scenario: The room tool stays active after placing a room
+    When Alice drags a box with the room tool from (100, 100) to (200, 160)
+    Then the room tool is active
+
+  @UI-24b @mapping @ui
+  Scenario: A placed room becomes the selection
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    When Alice drags a box with the room tool from (100, 100) to (200, 160)
+    Then the selection is the new room
+
+  @UI-24b @mapping @ui
+  Scenario: A drawn corridor becomes the selection
+    When Alice clicks points (10, 10) and (50, 60) with the corridor tool
+    And Alice finishes the corridor with the Esc key
+    Then the selection is the new corridor
+
+  @UI-24c @mapping @ui
+  Scenario Outline: A plain click with the room or shape tool selects an object
+    Given a note "A" at (10, 10) sized 40 by 40
+    When Alice clicks "A" with the <tool> tool
+    Then the selection is "A"
+    And Alice sent no op during the gesture
+
+    Examples:
+      | tool  |
+      | room  |
+      | shape |
+
+  @UI-24d @mapping @ui
+  Scenario: A click on a note with the note tool selects it
+    Given a note "A" at (10, 10) sized 40 by 40
+    When Alice clicks "A" with the note tool
+    Then the selection is "A"
+    And Alice sent no op during the gesture
+
+  @UI-24e @mapping @ui
+  Scenario: A click on a corridor with the corridor tool selects it
+    Given a corridor "Tunnel" with a free last point at (300, 300)
+    When Alice clicks "Tunnel" with the corridor tool
+    Then the selection is "Tunnel"
+
+  @UI-24f @mapping @ui
+  Scenario: Shift-click with a placing tool extends the selection
+    Given a note "A" at (10, 10) sized 40 by 40
+    And a note "B" at (100, 10) sized 40 by 40
+    And Alice selected "A"
+    When Alice shift-clicks "B" with the room tool
+    Then the selection is "A, B"
+
+  @UI-25 @mapping @ui
+  Scenario: Drawing a room shows its size
+    When Alice holds a box with the room tool from (100, 100) to (140, 130) without releasing
+    Then Alice's size readout shows "40 × 30"
+
+  @UI-25b @mapping @ui
+  Scenario: Resizing a shape shows its size
+    Given a hex shape "Altar" at (100, 100) sized 20 by 20
+    And Alice selected "Altar"
+    When Alice holds the bottom-right handle of "Altar" at (160, 150) without releasing
+    Then Alice's size readout shows "60 × 50"
+
+  @UI-25c @mapping @ui
+  Scenario: The readout shows the snapped size
+    When Alice holds a box with the shape tool from (100, 100) to (143, 127) without releasing
+    Then Alice's size readout shows "40 × 30"
+
+  @UI-25c @mapping @ui
+  Scenario: An unsnapped size is rounded to whole units
+    Given Alice turned snapping off
+    When Alice holds a box with the room tool from (100, 100) to (143.6, 127.2) without releasing
+    Then Alice's size readout shows "44 × 27"
+
+  @UI-25d @mapping @ui
+  Scenario: The readout clears on release
+    When Alice holds a box with the room tool from (100, 100) to (140, 130) without releasing
+    And Alice releases the mouse
+    Then Alice shows no size readout

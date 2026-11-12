@@ -215,6 +215,17 @@ Feature: Operations
     When Alice adds a corridor attached to room "Nowhere"
     Then the op is rejected with status 422 and code "unknown_attachment_room"
 
+  @OPS-10c @mapping @http
+  Scenario: Attaching to a door of an unknown room is rejected
+    When Alice adds a corridor attached to door 1 of "Nowhere"
+    Then the op is rejected with status 422 and code "unknown_attachment_room"
+
+  @OPS-10v @mapping @http
+  Scenario: Attaching to an unknown door is rejected
+    Given a rect room "Hall" at (0, 0) sized 40 by 20 with a north door at t 0.5
+    When Alice adds a corridor attached to door 7 of "Hall"
+    Then the op is rejected with status 422 and code "unknown_attachment_door"
+
   @OPS-10d @http
   Scenario Outline: A wall position outside the unit range is rejected
     When Alice adds <subject> with t <t>
@@ -270,6 +281,11 @@ Feature: Operations
       | with the non-finite number 1e999 |
       | with a door carrying a kind      |
 
+  @OPS-10o @mapping @http
+  Scenario: An unknown corridor route is rejected
+    When Alice posts the op body with an unknown route
+    Then the op is rejected with status 400 and code "invalid_payload"
+
   @OPS-10p @http
   Scenario: A corridor needs two points
     When Alice adds a corridor with 1 point
@@ -284,6 +300,27 @@ Feature: Operations
       | width |
       | 0     |
       | -2    |
+
+  @OPS-10u @mapping @http
+  Scenario Outline: A connector holds exactly its two ends
+    When Alice adds a corridor with route "<route>" and <n> points
+    Then the op is rejected with status 422 and code "invalid_corridor"
+
+    Examples:
+      | route    | n |
+      | straight | 3 |
+      | elbow    | 3 |
+
+  @OPS-10u @mapping @http
+  Scenario: A manual corridor keeps its middle points
+    When Alice adds a corridor with route "manual" and 4 points
+    Then the op is applied
+
+  @OPS-10u @mapping @http
+  Scenario: Leaving the manual route needs the middle points dropped
+    Given a corridor "Tunnel" with route "manual" and 3 points
+    When Alice changes the route of "Tunnel" to "elbow" keeping its points
+    Then the op is rejected with status 422 and code "invalid_corridor"
 
   @OPS-10q @http
   Scenario: An image must reference a stored upload

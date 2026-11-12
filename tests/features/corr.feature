@@ -53,6 +53,38 @@ Feature: Corridor anchoring
       When Alice adds a corridor "Tunnel" with an attached middle point
       Then the op is rejected with status 422 and code "invalid_corridor"
 
+    @CORR-4 @mapping @http
+    Scenario: Deleting a room frees door-attached endpoints
+      Given a rect room "Gatehouse" at (300, 100) sized 40 by 20 with a north door at t 0.5
+      And a corridor "Tunnel" anchored at (10, 20) attached to door 1 of "Gatehouse"
+      When Alice deletes "Gatehouse"
+      Then Bob's delete event for "Gatehouse" has an effect on "Tunnel" whose last point is Free at dx 310 and dy 80
+
+    @CORR-8 @mapping @http
+    Scenario: Removing a door moves its corridor ends onto the wall
+      Given a rect room "Gatehouse" at (300, 100) sized 40 by 20 with a north door at t 0.5
+      And a corridor "Tunnel" attached to door 1 of "Gatehouse"
+      When Alice removes door 1 of "Gatehouse"
+      And Carol joins the chamber
+      And Carol connects
+      Then Carol's snapshot has "Tunnel" with its last point referencing "Gatehouse" side "N" at t 0.5
+
+    @CORR-8 @mapping @http
+    Scenario: A door kept by an update keeps its corridor ends
+      Given a rect room "Gatehouse" at (300, 100) sized 40 by 20 with a north door at t 0.5
+      And a corridor "Tunnel" attached to door 1 of "Gatehouse"
+      When Alice replaces the doors of "Gatehouse" with:
+        | side | t   | n |
+        | N    | 0.2 | 1 |
+      Then Bob's op event has empty effects
+
+    @CORR-8b @SYNC-3 @mapping @http
+    Scenario: The update event carries the door conversion
+      Given a rect room "Gatehouse" at (300, 100) sized 40 by 20 with a north door at t 0.5
+      And a corridor "Tunnel" attached to door 1 of "Gatehouse"
+      When Alice removes door 1 of "Gatehouse"
+      Then Bob's update event for "Gatehouse" has an effect on "Tunnel" whose last point references "Gatehouse" side "N" at t 0.5
+
   Rule: Client behavior
 
     Background:
@@ -120,3 +152,33 @@ Feature: Corridor anchoring
       When Alice drags that endpoint to (400, 400)
       Then the last point of "Tunnel" is Free in Alice's model
       And Alice's render list places the endpoint at world (400, 400)
+
+    @CORR-7 @mapping @ui
+    Scenario: Releasing an endpoint near a door attaches it to the door
+      Given a rect room "Gatehouse" at (300, 100) sized 40 by 20 with a north door at t 0.5
+      And a corridor "Tunnel" with a free last point at (500, 500)
+      When Alice drags that endpoint to (324, 96)
+      Then the last point of "Tunnel" references door 1 of "Gatehouse" in Alice's model
+
+    @CORR-7 @mapping @ui
+    Scenario: An endpoint beyond a door's reach attaches to the wall
+      Given a rect room "Gatehouse" at (300, 100) sized 40 by 20 with a north door at t 0.5
+      And a corridor "Tunnel" with a free last point at (500, 500)
+      When Alice drags that endpoint to (334, 98)
+      Then the last point of "Tunnel" references "Gatehouse" side "N" in Alice's model
+
+    @CORR-7b @mapping @ui
+    Scenario: A door-attached endpoint follows its door
+      Given a rect room "Gatehouse" at (300, 100) sized 40 by 20 with a north door at t 0.5
+      And a corridor "Tunnel" attached to door 1 of "Gatehouse"
+      When another member replaces the doors of "Gatehouse" with:
+        | side | t   | n |
+        | N    | 0.2 | 1 |
+      Then Alice's render list places the endpoint at world (308, 100)
+
+    @CORR-8b @mapping @ui
+    Scenario: The client applies the door conversion
+      Given a rect room "Gatehouse" at (300, 100) sized 40 by 20 with a north door at t 0.5
+      And a corridor "Tunnel" attached to door 1 of "Gatehouse"
+      When another member removes door 1 of "Gatehouse"
+      Then the last point of "Tunnel" references "Gatehouse" side "N" in Alice's model

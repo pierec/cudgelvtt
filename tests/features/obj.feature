@@ -196,23 +196,47 @@ Feature: Object model
     When Alice resizes "Map" to 50 by 500
     Then Bob receives an update of "Map" to 50 by 500
 
-  @OBJ-11 @http
+  @OBJ-11 @mapping @http
   Scenario: A corridor can mix point types
     Given a rect room "Hall" at (100, 100) sized 40 by 20
     When Alice adds a corridor "Tunnel" at (0, 0) of width 4 with points:
       | type     | a   | b | c    |
       | free     | 0   | 0 |      |
       | attached | Hall | N | 0.5 |
-    Then Bob receives "Tunnel" with props "width, points"
+    Then Bob receives "Tunnel" with props "width, route, points"
     And the corridor's last point references "Hall" side "N" at t 0.5
+
+  @OBJ-11 @mapping @http
+  Scenario: A corridor end can attach to a door
+    Given a rect room "Hall" at (100, 100) sized 40 by 20 with a north door at t 0.5
+    When Alice adds a corridor "Tunnel" attached to door 1 of "Hall"
+    Then the corridor's last point references door 1 of "Hall"
+
+  @OBJ-11 @mapping @http
+  Scenario Outline: A corridor keeps its route
+    When Alice adds a corridor "Tunnel" with route "<route>"
+    Then Bob receives "Tunnel" with route "<route>"
+
+    Examples:
+      | route    |
+      | straight |
+      | elbow    |
+      | manual   |
 
   @OBJ-11b @OPS-10n @http
   Scenario: A corridor with a size is rejected
     When Alice adds a corridor "Tunnel" sized 5 by 5
     Then the op is rejected with status 422 and code "invalid_size"
 
-  @OBJ-12 @http
-  Scenario: A door records its wall address
+  @OBJ-12 @mapping @http
+  Scenario: A door records its wall address and label
+    When Alice adds a rect room "Hall" with doors:
+      | side | t    | n | label |
+      | N    | 0.25 | 1 | Gate  |
+    Then Bob receives "Hall" with a door on side "N" at t 0.25 numbered 1 labelled "Gate"
+
+  @OBJ-12b @mapping @http
+  Scenario: A door label may be omitted
     When Alice adds a rect room "Hall" with doors:
       | side | t    | n |
       | N    | 0.25 | 1 |

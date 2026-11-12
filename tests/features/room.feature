@@ -203,13 +203,13 @@ Feature: Room semantics
         | E    | 0.5 | 1 |
       Then the op is rejected with status 422 and code "duplicate_door_number"
 
-    @ROOM-13 @OPS-10e @http
-    Scenario: An ellipse allows one door per side
+    @ROOM-13 @mapping @http
+    Scenario: An ellipse takes several doors on one side
       When Alice adds an ellipse room "Hall" with doors:
-        | side | t   | n |
-        | N    | 0.2 | 1 |
-        | N    | 0.8 | 2 |
-      Then the op is rejected with status 422 and code "duplicate_ellipse_side"
+        | side | t    | n |
+        | N    | 0.02 | 1 |
+        | N    | 0.98 | 2 |
+      Then Bob receives "Hall" with 2 doors
 
     @ROOM-13 @http
     Scenario: A rect allows several doors on one wall
@@ -219,14 +219,14 @@ Feature: Room semantics
         | N    | 0.8 | 2 |
       Then Bob receives "Hall" with 2 doors
 
-    @ROOM-13 @OPS-10 @OPS-10e @http
-    Scenario: Changing a room to an ellipse validates its doors
+    @ROOM-13 @mapping @http
+    Scenario: A room with doors sharing a wall can become an ellipse
       Given a rect room "Hall" at (0, 0) sized 40 by 20 with doors:
         | side | t   | n |
         | N    | 0.2 | 1 |
         | N    | 0.8 | 2 |
       When Alice changes the shape of "Hall" to "ellipse"
-      Then the op is rejected with status 422 and code "duplicate_ellipse_side"
+      Then the op is applied
 
     @ROOM-14 @http
     Scenario: A door edit replaces the whole array
@@ -258,24 +258,54 @@ Feature: Room semantics
       When Alice clicks the south wall of "Hall" with the door tool
       Then "Hall" has a door numbered 6 in Alice's model
 
-    @ROOM-11c @ui
-    Scenario: A door number is drawn beside the door
+    @ROOM-11c @mapping @ui
+    Scenario: An unlabelled door shows its number
       Given a rect room "Hall" at (100, 100) sized 100 by 100 with door numbers "3"
       Then Alice's render list labels the door of "Hall" with "3"
 
-    @ROOM-12 @ui
-    Scenario: Added doors spread evenly along a wall
-      Given a rect room "Hall" at (100, 100) sized 100 by 100
-      And Alice selected "Hall"
-      When Alice adds 3 doors to the north wall of "Hall" with the door tool
-      Then the north doors of "Hall" are at t "0.25, 0.5, 0.75" in Alice's model
+    @ROOM-11c @mapping @ui
+    Scenario: A labelled door shows its label
+      Given a rect room "Hall" at (100, 100) sized 100 by 100 with doors:
+        | side | t   | n | label |
+        | N    | 0.5 | 3 | Gate  |
+      Then Alice's render list labels the door of "Hall" with "Gate"
 
-    @ROOM-12b @ui
+    @ROOM-12b @mapping @ui
     Scenario: Dragging a door adjusts its position
       Given a rect room "Hall" at (100, 100) sized 100 by 100 with a north door at t 0.5
-      And Alice selected "Hall"
       When Alice drags that door to t 0.2 with the door tool
       Then the north door of "Hall" is at t 0.2 in Alice's model
+
+    @ROOM-12b @mapping @ui
+    Scenario: A dragged door follows the outline around a corner
+      Given a rect room "Hall" at (100, 100) sized 100 by 100 with a north door at t 0.5
+      When Alice drags that door to (205, 130) with the door tool
+      Then the east door of "Hall" is at t 0.3 in Alice's model
+
+    @ROOM-12c @mapping @ui
+    Scenario: A door lands at the clicked point
+      Given a rect room "Hall" at (100, 100) sized 100 by 100
+      And Alice turned snapping off
+      When Alice clicks (133, 105) with the door tool
+      Then the north door of "Hall" is at t 0.33 in Alice's model
+
+    @ROOM-12d @mapping @ui
+    Scenario: A door snaps to the grid along a straight wall
+      Given a rect room "Hall" at (100, 100) sized 100 by 100
+      When Alice clicks (133, 105) with the door tool
+      Then the north door of "Hall" is at t 0.3 in Alice's model
+
+    @ROOM-10d @ROOM-10e @mapping @ui
+    Scenario Outline: An ellipse door sits at the clicked angle
+      Given an ellipse room "Pool" at (100, 100) sized 100 by 100
+      When Alice clicks (<x>, <y>) with the door tool
+      Then the door of "Pool" is at t <t> on side "<side>" in Alice's model
+
+      Examples:
+        | x       | y       | t      | side |
+        | 173.511 | 117.639 | 0.1    | NE   |
+        | 163.681 | 112.412 | 0.0556 | N    |
+        | 150     | 190     | 0.5    | S    |
 
     @UI-6b @ui
     Scenario: Clicking a door with the door tool removes it
@@ -344,30 +374,32 @@ Feature: Room semantics
         | W    | 102.5 | 107.5 |
         | NW   | 102.5 | 107.5 |
 
-    @ROOM-10 @ROOM-10d @CORR-4 @http
-    Scenario Outline: Ellipse sides resolve to fixed points
+    @ROOM-10 @ROOM-10d @CORR-4 @mapping @http
+    Scenario Outline: Ellipse wall points resolve by angle
       Given an ellipse room "R" at (100, 100) sized 40 by 20
-      And a corridor attached to side "<side>" of "R" at t 0.25
+      And a corridor attached to side "<side>" of "R" at t <t>
       When Alice deletes "R"
       Then Bob's delete event places the endpoint at world (<x>, <y>)
 
       Examples:
-        | side | x       | y       |
-        | N    | 120     | 100     |
-        | NE   | 134.142 | 102.929 |
-        | E    | 140     | 110     |
-        | SE   | 134.142 | 117.071 |
-        | S    | 120     | 120     |
-        | SW   | 105.858 | 117.071 |
-        | W    | 100     | 110     |
-        | NW   | 105.858 | 102.929 |
+        | side | t     | x       | y       |
+        | N    | 0     | 120     | 100     |
+        | NE   | 0.125 | 134.142 | 102.929 |
+        | E    | 0.25  | 140     | 110     |
+        | SE   | 0.375 | 134.142 | 117.071 |
+        | S    | 0.5   | 120     | 120     |
+        | SW   | 0.625 | 105.858 | 117.071 |
+        | W    | 0.75  | 100     | 110     |
+        | NW   | 0.875 | 105.858 | 102.929 |
+        | NE   | 0.1   | 131.756 | 101.910 |
+        | S    | 0     | 120     | 100     |
 
   Rule: Wall geometry resolves identically in the client
 
     Background:
       Given a board open for Alice in a new chamber
 
-    @ROOM-10 @ROOM-10b @ROOM-10c @ROOM-10d @CORR-2 @ui
+    @ROOM-10 @ROOM-10b @ROOM-10c @CORR-2 @ui
     Scenario Outline: The client draws an attached endpoint on the addressed wall
       Given a <shape> room "R" at (100, 100) sized 40 by 20
       And a corridor attached to side "<side>" of "R" at t 0.25
@@ -399,11 +431,22 @@ Feature: Room semantics
         | hex      | SW   | 107.5   | 117.5   |
         | hex      | W    | 102.5   | 107.5   |
         | hex      | NW   | 102.5   | 107.5   |
-        | ellipse  | N    | 120     | 100     |
-        | ellipse  | NE   | 134.142 | 102.929 |
-        | ellipse  | E    | 140     | 110     |
-        | ellipse  | SE   | 134.142 | 117.071 |
-        | ellipse  | S    | 120     | 120     |
-        | ellipse  | SW   | 105.858 | 117.071 |
-        | ellipse  | W    | 100     | 110     |
-        | ellipse  | NW   | 105.858 | 102.929 |
+
+    @ROOM-10 @ROOM-10d @CORR-2 @mapping @ui
+    Scenario Outline: The client draws an ellipse attachment at its angle
+      Given an ellipse room "R" at (100, 100) sized 40 by 20
+      And a corridor attached to side "<side>" of "R" at t <t>
+      Then Alice's render list places the endpoint at world (<x>, <y>)
+
+      Examples:
+        | side | t     | x       | y       |
+        | N    | 0     | 120     | 100     |
+        | NE   | 0.125 | 134.142 | 102.929 |
+        | E    | 0.25  | 140     | 110     |
+        | SE   | 0.375 | 134.142 | 117.071 |
+        | S    | 0.5   | 120     | 120     |
+        | SW   | 0.625 | 105.858 | 117.071 |
+        | W    | 0.75  | 100     | 110     |
+        | NW   | 0.875 | 105.858 | 102.929 |
+        | NE   | 0.1   | 131.756 | 101.910 |
+        | S    | 0     | 120     | 100     |
