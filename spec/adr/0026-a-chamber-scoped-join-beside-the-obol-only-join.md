@@ -21,4 +21,4 @@ Add `POST /c/{id}/join {obol}` ([CHAM-4h]). It joins exactly like `POST /join`, 
 
 ## Consequences
 
-Two join routes share one core join with an optional expected chamber. The join form needs no logic of its own beyond posting to its own chamber. `POST /c/{id}/join` existed before v0.14 with a different body; it returns with the `ID-SECRET` obol, and [CHAM-2c] stays withdrawn because the obol, not the path, still identifies the chamber.
+Two join routes share one core join with an optional expected chamber. Like every `/c/{id}` route, the scoped join answers 404 `unknown_chamber` when its path names no chamber ([CHAM-6c]); ADR 0023's single `invalid_obol` answer covers the chamber an obol names, not the one a path names, which `GET /c/{id}` already reveals. The join form needs no logic of its own beyond posting to its own chamber. `POST /c/{id}/join` existed before v0.14 with a different body; it returns with the `ID-SECRET` obol, and [CHAM-2c] stays withdrawn because the obol, not the path, still identifies the chamber.
