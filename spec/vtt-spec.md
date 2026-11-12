@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.18, frozen for the v1 acceptance suite.
+Status: v0.19, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -479,11 +479,14 @@ Selected-room popover:
 - [UI-10c] A Copy button beside the shown obol puts exactly the obol on the clipboard.
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
 - [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as markup, in both server-rendered pages and the client.
-- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms include `doors` as `{n, x, y}`; corridors include resolved `points`; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices`, `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), and `snapping`.
+- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and shapes include `outline` as world `{x, y}` vertices clockwise per [ROOM-10b], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; rooms include `doors` as `{n, x, y}` and the drawn `label` text; corridors include resolved `points`; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices`, `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), and `snapping`.
 - [UI-14] Entering the board under a lost-soul name ([CHAM-4f]) prompts for a display name unless the browser remembers one; dismissing the prompt keeps the current name.
 - [UI-14b] Entering the board under a lost-soul name applies the display name last chosen in the same browser, in any chamber, without a prompt; if that name is taken ([CHAM-5c]), the board prompts instead.
 - [UI-14d] A name refused as taken shows a message in the name prompt, which stays open.
 - [UI-14c] A member can change their display name from the board at any time.
+- [UI-15] The client draws each room and shape with the outline of its `shape` prop ([ROOM-10b]), filled with its `color`; an ellipse is inscribed in its `w × h` box.
+- [UI-15b] The client draws a room's `label` as text centered in the room.
+- [UI-15c] The client draws an image object's file stretched to the object's box and rotated with it ([OBJ-5]).
 
 ## TRACE — Traceability
 
@@ -505,6 +508,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.19: rooms and shapes are drawn by their `shape` outline, room labels are drawn, and images are drawn from their files; the render list exposes outlines and labels so they can be checked. Reworded [UI-13]; added [UI-15], [UI-15b], [UI-15c].
 - v0.18: a visitor on one chamber's join form expects to enter that chamber, but `POST /join` admits to whichever chamber the obol names. The join form now posts to `POST /c/{id}/join`, which refuses an obol for any other chamber; `POST /join` stays for the landing page, which has only the obol (ADR 0026). Reworded [API-1], [API-8]; added [CHAM-4h].
 - v0.17: grid snapping covers every object, not only rooms and shapes, so notes and images also snap when created, moved or resized. Reworded [UI-8b].
 - v0.16: a `color` prop is limited to `#rrggbb`. The server accepted any string, and a client that passed it to a style could be made to fetch a URL; clients still treat the value as untrusted. Added [OBJ-13] and [OPS-10t].
