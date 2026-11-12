@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 213/233. Scenarios passing: 315/345.
+IDs green: 213/233. Scenarios passing: 316/346.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -142,7 +142,7 @@ IDs green: 213/233. Scenarios passing: 315/345.
 | SYNC-5 | GREEN | 1 | http |
 | SYNC-6 | GREEN | 2 | http |
 | SYNC-6b | GREEN | 1 | http |
-| SYNC-7 | GREEN | 2 | ui |
+| SYNC-7 | GREEN | 3 | ui |
 | SYNC-7b | GREEN | 2 | ui |
 | SYNC-8 | GREEN | 1 | ui |
 | SYNC-8b | GREEN | 1 | ui |
@@ -497,6 +497,7 @@ IDs green: 213/233. Scenarios passing: 315/345.
 | sync.feature | A reconnect keeps the client id | PASS |
 | sync.feature | A pending op leaves the model unchanged until its echo | PASS |
 | sync.feature | The echo applies the op | PASS |
+| sync.feature | A board settles its own ops after another tab of its browser rejoins | PASS |
 | sync.feature | A gesture shows a local preview | PASS |
 | sync.feature | A rejected gesture discards its preview | PASS |
 | sync.feature | A drag emits one op on release | PASS |
