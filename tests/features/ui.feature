@@ -362,3 +362,58 @@ Feature: User interface
     Given a board open for Bob in the same chamber
     When Alice renames on the board to "Ann"
     Then Bob's roster shows "Ann, Bob"
+
+  @UI-15 @ui
+  Scenario Outline: A room is drawn by its shape
+    Given a <shape> room "Hall" at (100, 100) sized 200 by 120
+    Then Alice's render list outlines "Hall" through <vertices>
+
+    Examples:
+      | shape    | vertices                                                          |
+      | rect     | (100, 100) (300, 100) (300, 220) (100, 220)                       |
+      | triangle | (200, 100) (300, 220) (100, 220)                                  |
+      | hex      | (150, 100) (250, 100) (300, 160) (250, 220) (150, 220) (100, 160) |
+
+  @UI-15 @ui
+  Scenario: An ellipse room is inscribed in its box
+    Given an ellipse room "Hall" at (100, 100) sized 200 by 120
+    Then Alice's render list outlines "Hall" as an ellipse with radii 100 by 60 around (200, 160)
+
+  @UI-15 @ui
+  Scenario: A rotated shape turns its outline
+    Given a triangle shape "Peak" at (100, 100) sized 200 by 100 with rot 90
+    Then Alice's render list outlines "Peak" through (250, 150) (150, 250) (150, 50)
+
+  @UI-15 @ui
+  Scenario: A changed shape is redrawn
+    Given a rect room "Hall" at (100, 100) sized 200 by 120
+    When another member changes the shape of "Hall" to "triangle"
+    Then Alice's render list outlines "Hall" through (200, 100) (300, 220) (100, 220)
+
+  @UI-15b @ui
+  Scenario: A room shows its label
+    Given a rect room "Hall" at (100, 100) sized 200 by 120 labelled "Great Hall"
+    Then Alice's render list labels "Hall" with "Great Hall"
+
+  @UI-15b @ui
+  Scenario: A relabelled room shows its new label
+    Given a rect room "Hall" at (100, 100) sized 200 by 120 labelled "Great Hall"
+    When another member relabels "Hall" to "Crypt"
+    Then Alice's render list labels "Hall" with "Crypt"
+
+  @UI-15c @ui
+  Scenario: A dropped image is drawn
+    When Alice drops a 300 by 200 red image on the canvas
+    Then Alice's canvas shows red at the center of the new image
+
+  @UI-15c @ui
+  Scenario: Another member sees a dropped image
+    Given a board open for Bob in the same chamber
+    When Alice drops a 300 by 200 red image on the canvas
+    Then Bob's canvas shows red at the center of the new image
+
+  @UI-15c @ui
+  Scenario: A stretched image fills its box
+    Given Alice uploaded a 300 by 200 red PNG
+    And an image "Map" referencing that upload at (100, 100) sized 600 by 100
+    Then Alice's canvas shows red 5 units inside each corner of "Map"
