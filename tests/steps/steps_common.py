@@ -30,6 +30,7 @@ OBOL_INPUT = re.compile(r"<input\b[^>]*obol", re.IGNORECASE | re.DOTALL)
 STATIC_SCRIPT = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["']/static/[^"']+["']""", re.IGNORECASE | re.DOTALL)
 SHAPE = ENUM("shape", "rect", "ellipse", "triangle", "hex")
 DOORS_CLAUSE = Fragment(r"(?P<with_doors> with doors:)?")
+LOST_SOUL = re.compile(r"Lost soul #[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}")
 
 
 def object_fields(

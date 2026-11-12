@@ -11,7 +11,7 @@ from steps import objects as objs
 from steps.chamber import Chamber
 from steps.harness import ECHO_TOLERANCE, approx, expect_eventually
 from steps.rx import ENUM, INT, NUM, POINT, QUOTED, SIZE, WHO, rx
-from steps.steps_common import RECEIVE_SECONDS, sole_page
+from steps.steps_common import LOST_SOUL, RECEIVE_SECONDS, sole_page
 from steps.vtt import VISITOR, Vtt
 
 JSON = dict[str, Any]
@@ -456,6 +456,13 @@ def _(vtt: Vtt, name: str):
     vtt.chamber_page(VISITOR).answer_name_prompt(name)
 
 
+@then("the name prompt shows a refusal")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(page.name_prompt_refusal_visible, RECEIVE_SECONDS, "the name prompt showing a refusal")
+    assert page.name_prompt_visible(), "the name prompt closed after the refusal"
+
+
 @when("the visitor dismisses the name prompt")
 def _(vtt: Vtt):
     vtt.chamber_page(VISITOR).dismiss_name_prompt()
@@ -572,3 +579,15 @@ def _(vtt: Vtt):
 def _(vtt: Vtt, member: str):
     page = sole_page(vtt)
     expect_eventually(lambda: page.seam_member_exposed(member), RECEIVE_SECONDS, f"window.__vtt exposing {member}")
+
+
+@then(rx("{who}'s roster shows {name} and the visitor's lost-soul name", who=WHO(), name=QUOTED("name")))
+def _(vtt: Vtt, who: str, name: str):
+    page = vtt.chamber_page(who)
+
+    def shown() -> bool:
+        roster = page.roster()
+        others = [entry for entry in roster if entry != name]
+        return len(roster) == 2 and len(others) == 1 and LOST_SOUL.fullmatch(others[0]) is not None
+
+    expect_eventually(shown, RECEIVE_SECONDS, f"{who}'s roster showing {name!r} and a lost-soul name")

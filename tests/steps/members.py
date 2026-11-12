@@ -63,7 +63,7 @@ class Reply:
     @classmethod
     def from_stream(cls, connection: "StreamConnection") -> "Reply":
         assert connection.status is not None
-        return cls(connection.status, connection.headers, connection.body)
+        return cls(connection.status, connection.headers, connection.body, connection.set_cookies)
 
     @property
     def text(self) -> str:
@@ -141,6 +141,7 @@ class StreamConnection:
         self.path = path
         self.status: int | None = None
         self.headers: dict[str, str] = {}
+        self.set_cookies: list[str] = []
         self.body = b""
         self.events: list[StreamEvent] = []
         self.comments: list[tuple[float, str]] = []
@@ -245,12 +246,15 @@ class StreamConnection:
             return False
         lines = bytes(self._raw[:end]).decode("latin-1").split("\r\n")
         del self._raw[: end + 4]
-        self.status = int(lines[0].split()[1])
-        self.headers = {k.strip().lower(): v.strip() for k, _, v in (line.partition(":") for line in lines[1:])}
+        status = int(lines[0].split()[1])
+        fields = [(k.strip().lower(), v.strip()) for k, _, v in (line.partition(":") for line in lines[1:])]
+        self.headers = dict(fields)
+        self.set_cookies = [value for key, value in fields if key == "set-cookie"]
         self._chunked = "chunked" in self.headers.get("transfer-encoding", "").lower()
-        if self.status in (204, 304) or self.headers.get("content-length") == "0":
+        if status in (204, 304) or self.headers.get("content-length") == "0":
             self._stop.set()
         with self._changed:
+            self.status = status
             self._changed.notify_all()
         return True
 
@@ -429,6 +433,7 @@ class Member:
         self.connections.append(connection)
         if connection.wait_for_head() != 200:
             connection.wait_until(lambda c: c.closed, 2.0, "refused stream closing")
+        self.cookies.store(connection.set_cookies, path)
         self._record(Reply.from_stream(connection))
         return connection
 

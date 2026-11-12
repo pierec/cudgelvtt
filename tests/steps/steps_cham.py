@@ -14,12 +14,11 @@ from steps.cookies import StoredCookie, parse_set_cookie
 from steps.harness import expect_eventually
 from steps.members import ChamberAccess, Member, Reply
 from steps.rx import ENUM, INT, QUOTED, WHO, Fragment, rx
-from steps.steps_common import RECEIVE_SECONDS, STATIC_SCRIPT, expect_presence, forms_of, has_obol_input, sole_page
+from steps.steps_common import LOST_SOUL, RECEIVE_SECONDS, STATIC_SCRIPT, expect_presence, forms_of, has_obol_input, sole_page
 from steps.vtt import Vtt
 
 NONEXISTENT_CHAMBER = ChamberAccess("23456789", "23456789-23456789A", "/c/23456789")
 OTHER_BROWSER = "Alice's other browser"
-SECOND_MEMBER = "Second member"
 NEWCOMER = "Newcomer"
 OBOL_GROUP = 3
 
@@ -96,12 +95,14 @@ def request_route(member: Member, route: str, chamber: ChamberAccess) -> Reply:
     return member.post(f"{chamber.path}/img", content=images.png(8, 8), headers={"Content-Type": "image/png"})
 
 
+def own_peer_name(member: Member, snapshot: dict) -> str:
+    own = [peer for peer in snapshot["peers"] if peer.get("client_id") == member.client_id]
+    assert len(own) == 1, f"the snapshot lists {len(own)} peers with {member.name}'s client id {member.client_id!r}: {snapshot['peers']}"
+    return own[0]["name"]
+
+
 def data_files(vtt: Vtt) -> list[Path]:
     return [path for path in vtt.server.data_dir.rglob("*") if path.is_file()]
-
-
-def peers_named(vtt: Vtt, member: str, name: str) -> list[dict]:
-    return [peer for peer in vtt.member(member).snapshot["peers"] if peer["name"] == name]
 
 
 @given("a visitor created a chamber without a name")
@@ -148,25 +149,21 @@ def _(vtt: Vtt):
     vtt.join(NEWCOMER, take_name=False)
 
 
-@given(rx("a chamber with connected members named {first} and {second}", first=QUOTED("first"), second=QUOTED("second")))
-def _(vtt: Vtt, first: str, second: str):
-    vtt.connected(first, second)
-
-
 @when(rx("{who} changes the display name to {spec}", who=WHO(), spec=NAME_SPEC))
 def _(vtt: Vtt, who: str, spec: str, length: int | None):
     vtt.member(who).rename(name_from(spec, length))
 
 
-@when(rx("a second member joins as {name}", name=QUOTED("name")))
-def _(vtt: Vtt, name: str):
-    vtt.join(SECOND_MEMBER, name=name)
-
-
-@when("that member connects")
+@given("a chamber with Bob connected and Alice away")
 def _(vtt: Vtt):
-    assert vtt.member(SECOND_MEMBER).client_id, "the second member has not joined"
-    vtt.connect(SECOND_MEMBER)
+    vtt.joined("Alice")
+    vtt.connected("Bob")
+
+
+@given(rx("{who} took the name {name}", who=WHO(), name=QUOTED("name")))
+def _(vtt: Vtt, who: str, name: str):
+    reply = vtt.member(who).rename(name)
+    assert reply.status == 200, f"{who} could not take the name {name!r}: {reply.status} {reply.text}"
 
 
 @when("a visitor requests the chamber page using the lowercase id")
@@ -230,11 +227,12 @@ def _(vtt: Vtt, n: int, alphabet: str):
     expect_characters_from(created["obol"].removeprefix(f"{created['id']}-"), n, alphabet, "obol secret")
 
 
-@then(rx("the newcomer is named {name}", name=QUOTED("name")))
-def _(vtt: Vtt, name: str):
+@then(rx("the newcomer is named {prefix} and {n} characters from {alphabet}", prefix=QUOTED("prefix"), n=INT("n"), alphabet=QUOTED("alphabet")))
+def _(vtt: Vtt, prefix: str, n: int, alphabet: str):
     newcomer = vtt.member(NEWCOMER)
-    assert newcomer.client_id, f"the newcomer could not join: {vtt.reply.status} {vtt.reply.text}"
-    assert newcomer.joined_as == name, f"the newcomer is named {newcomer.joined_as!r}, expected {name!r}"
+    assert newcomer.client_id and newcomer.joined_as, f"the newcomer could not join: {vtt.reply.status} {vtt.reply.text}"
+    assert newcomer.joined_as.startswith(prefix), f"the newcomer is named {newcomer.joined_as!r}, which does not begin with {prefix!r}"
+    expect_characters_from(newcomer.joined_as.removeprefix(prefix), n, alphabet, "lost-soul suffix")
 
 
 @then(rx("the response names {name}", name=QUOTED("name")))
@@ -326,18 +324,32 @@ def _(vtt: Vtt, who: str, status: str, name: str):
     expect_presence(vtt, who, status, name, RECEIVE_SECONDS)
 
 
-@then(rx("the second snapshot lists {n} peers named {name}", n=INT("n"), name=QUOTED("name")))
-def _(vtt: Vtt, n: int, name: str):
-    peers = peers_named(vtt, SECOND_MEMBER, name)
-    assert len(peers) == n, f"the second snapshot lists {len(peers)} peers named {name!r}, expected {n}: {peers}"
+@then(rx("{who}'s snapshot names {who2} a lost soul", who=WHO(), who2=WHO("who2")))
+def _(vtt: Vtt, who: str, who2: str):
+    name = own_peer_name(vtt.member(who2), vtt.member(who).snapshot)
+    assert LOST_SOUL.fullmatch(name), f"{who}'s snapshot names {who2} {name!r}, not a lost soul"
 
 
-@then("those peers have different client ids")
-def _(vtt: Vtt):
-    peers = peers_named(vtt, SECOND_MEMBER, "Alice")
-    ids = {peer["client_id"] for peer in peers}
-    expected = {vtt.member("Alice").client_id, vtt.member(SECOND_MEMBER).client_id}
-    assert len(peers) == 2 and ids == expected, f"peers {peers} do not carry the two members' client ids {expected}"
+@then(rx("{who}'s event stream response issues a session cookie with that lost-soul name", who=WHO()))
+def _(vtt: Vtt, who: str):
+    member = vtt.member(who)
+    chamber = vtt.current_chamber
+    lost_soul = own_peer_name(member, member.snapshot)
+    assert LOST_SOUL.fullmatch(lost_soul), f"{who}'s snapshot names {who} {lost_soul!r}, not a lost soul"
+
+    issued = [parse_set_cookie(header, f"{chamber.path}/events") for header in member.stream.set_cookies]
+    assert any(cookie.path == chamber.path for cookie in issued), f"{who}'s event stream response issues no cookie for {chamber.path}: {member.stream.set_cookies}"
+
+    watchers = [other for other in vtt.members.values() if other is not member and other.chamber == chamber and other.live_connections]
+    assert watchers, f"no connected member can see {who} leave"
+    for connection in member.live_connections:
+        connection.close()
+    for watcher in watchers:
+        watcher.stream.wait_for_event("presence", RECEIVE_SECONDS, status="leave", client_id=member.client_id)
+
+    member.connect()
+    renewed = own_peer_name(member, member.snapshot)
+    assert renewed == lost_soul, f"{who} reconnected with the issued cookie as {renewed!r}, expected {lost_soul!r}"
 
 
 @then("the page shows the board shell")

@@ -95,6 +95,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "landing.join": _name("button", "join"),
     "name_prompt": _name("dialog", "name"),
     "name_prompt.name": lambda page: page.get_by_role("dialog", name="name", exact=True).get_by_role("textbox", name="name", exact=True),
+    "name_prompt.refusal": lambda page: page.get_by_role("dialog", name="name", exact=True).get_by_role("alert").filter(has_text=re.compile(r"\S")).first,
     "rename": _name("button", "rename"),
     "landing.obol": _name("region", "obol"),
     "landing.copy_obol": lambda page: page.get_by_role("region", name="obol", exact=True).get_by_role("button", name="Copy", exact=True),
@@ -978,6 +979,9 @@ class Chamber:
     def answer_name_prompt(self, name: str) -> None:
         self.loc("name_prompt.name").fill(name)
         self.loc("name_prompt.name").press("Enter")
+
+    def name_prompt_refusal_visible(self) -> bool:
+        return self.loc("name_prompt.refusal").is_visible()
 
     def dismiss_name_prompt(self) -> None:
         self.loc("name_prompt.name").press("Escape")
