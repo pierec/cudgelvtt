@@ -227,6 +227,12 @@ Feature: User interface
     Then the obol is displayed
     And a warning says it cannot be shown again
 
+  @UI-10c @ui
+  Scenario: The shown obol can be copied
+    Given a visitor shown the obol of a new chamber
+    When the visitor copies the obol
+    Then the clipboard holds the shown obol
+
   @UI-11 @ui
   Scenario: A failed join shows a message
     Given a visitor on the join form of a chamber

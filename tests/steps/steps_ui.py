@@ -378,6 +378,27 @@ def _(vtt: Vtt):
     expect_eventually(page.obol_warning_visible, RECEIVE_SECONDS, "the obol warning appearing")
 
 
+@given("a visitor shown the obol of a new chamber")
+def _(vtt: Vtt):
+    page = Chamber.open_landing(vtt, VISITOR)
+    vtt.chamber_pages[VISITOR] = page
+    page.create_chamber_from_landing()
+    expect_eventually(lambda: OBOL.search(page.obol_text()), RECEIVE_SECONDS, "an obol appearing in the obol region")
+
+
+@when("the visitor copies the obol")
+def _(vtt: Vtt):
+    vtt.chamber_page(VISITOR).copy_obol()
+
+
+@then("the clipboard holds the shown obol")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    shown = OBOL.search(page.obol_text())
+    assert shown, f"no obol in the obol region: {page.obol_text()!r}"
+    expect_eventually(lambda: page.clipboard_text() == shown.group(0), RECEIVE_SECONDS, f"the clipboard holding exactly {shown.group(0)}")
+
+
 @given("a visitor on the join form of a chamber")
 def _(vtt: Vtt):
     vtt.ensure_chamber()

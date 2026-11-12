@@ -94,6 +94,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "join.failure": lambda page: page.get_by_role("alert").filter(has_not_text=re.compile("disconnected", re.IGNORECASE)).filter(has_text=re.compile(r"\S")).first,
     "landing.create": _name("button", "create chamber"),
     "landing.obol": _name("region", "obol"),
+    "landing.copy_obol": lambda page: page.get_by_role("region", name="obol", exact=True).get_by_role("button", name="Copy", exact=True),
     "landing.obol_warning": lambda page: page.get_by_text(re.compile("cannot be shown again", re.IGNORECASE)).first,
 }
 
@@ -128,7 +129,13 @@ class BrowserHost:
                 headless=os.environ.get("VTT_HEADED", "") in ("", "0"),
                 slow_mo=float(os.environ.get("VTT_SLOWMO", "0")),
             )
-        context = self._browser.new_context(viewport=VIEWPORT, device_scale_factor=1, locale="en-US", service_workers="block")
+        context = self._browser.new_context(
+            viewport=VIEWPORT,
+            device_scale_factor=1,
+            locale="en-US",
+            service_workers="block",
+            permissions=["clipboard-read", "clipboard-write"],
+        )
         context.set_default_timeout(ACTION_TIMEOUT_MS)
         context.add_init_script(PROBE_SCRIPT)
         return context
@@ -955,6 +962,12 @@ class Chamber:
 
     def obol_warning_visible(self) -> bool:
         return self.loc("landing.obol_warning").is_visible()
+
+    def copy_obol(self) -> None:
+        self.loc("landing.copy_obol").click()
+
+    def clipboard_text(self) -> str:
+        return self.page.evaluate("navigator.clipboard.readText()")
 
     def injected_markup_ran(self) -> bool:
         self.barrier()

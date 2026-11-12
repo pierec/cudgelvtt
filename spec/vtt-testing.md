@@ -88,4 +88,4 @@ The spec fixes screens and behaviors but no DOM ids, so the product must expose 
 - **Note editing.** A `textbox` named `note text` is visible while a note is edited; Esc ends the edit and keeps the text.
 - **Join form** (also inside the rejoin overlay, a `dialog` named `rejoin`): textboxes `name` and `obol`, button `enter`, and a `role=alert` element (other than the disconnected banner) that appears on failure.
 - **Connection states.** A `role=alert` containing "disconnected"; a `role=status` containing "resyncing".
-- **Landing page.** Button `create chamber`; afterwards a `region` named `obol` holding the obol and text containing "cannot be shown again".
+- **Landing page.** Button `create chamber`; afterwards a `region` named `obol` holding the obol, text containing "cannot be shown again", and a button `Copy` that writes exactly the obol through `navigator.clipboard` (the harness grants clipboard permissions and reads it back; the clipboard is shared across contexts, so tests compare against the obol the scenario created).
