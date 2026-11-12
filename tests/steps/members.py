@@ -34,6 +34,13 @@ class ChamberAccess:
     def path(self) -> str:
         return f"/c/{self.id}"
 
+    @property
+    def secret(self) -> str:
+        """The part of the obol after the chamber id ([CHAM-3])."""
+        chamber_id, hyphen, secret = self.obol.partition("-")
+        assert chamber_id == self.id and hyphen, f"obol {self.obol!r} does not begin with chamber id {self.id}"
+        return secret
+
 
 @dataclass
 class Reply:
@@ -335,6 +342,7 @@ class Member:
     on_reply: Callable[[Reply], None] = lambda reply: None
     chamber: ChamberAccess | None = None
     client_id: str | None = None
+    joined_as: str | None = None
     connections: list[StreamConnection] = field(default_factory=list)
     last_reply: Reply | None = None
     client: httpx2.Client = field(init=False)
@@ -372,16 +380,24 @@ class Member:
         body = raw_body if raw_body is not None else ({} if name is None else {"name": name})
         return self.post("/chambers", json=body)
 
-    def join(self, chamber: ChamberAccess, name: str | None = None, obol: str | None = None, path_id: str | None = None) -> Reply:
-        """POST /c/{id}/join; `path_id` overrides the id spelling (e.g. lowercase)."""
-        response = self.post(
-            f"/c/{path_id or chamber.id}/join",
-            json={"name": self.name if name is None else name, "obol": chamber.obol if obol is None else obol},
-        )
-        if response.status == 200:
-            self.chamber = chamber
-            self.client_id = response.json["client_id"]
-        return response
+    def join(self, chamber: ChamberAccess, name: str | None = None, obol: str | None = None, take_name: bool = True) -> Reply:
+        """POST /join with the obol, then, with `take_name`, POST /c/{id}/name; returns and records the join reply."""
+        joined = self.post("/join", json={"obol": chamber.obol if obol is None else obol})
+        if joined.status != 200:
+            return joined
+
+        self.chamber = chamber
+        self.client_id = joined.json["client_id"]
+        self.joined_as = joined.json["name"]
+        if take_name:
+            renamed = self.rename(self.name if name is None else name)
+            assert renamed.status == 200, f"{self.name} could not take a name: {renamed.status} {renamed.text}"
+            self._record(joined)
+        return joined
+
+    def rename(self, name: str) -> Reply:
+        assert self.chamber is not None, f"{self.name} has not joined a chamber"
+        return self.post(f"{self.chamber.path}/name", json={"name": name})
 
     def post_op(self, op: JSON | str | bytes, chamber: ChamberAccess | None = None) -> Reply:
         target = chamber or self.chamber

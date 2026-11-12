@@ -17,14 +17,16 @@ from steps.rx import ENUM, INT, QUOTED, WHO, Fragment, rx
 from steps.steps_common import RECEIVE_SECONDS, STATIC_SCRIPT, expect_presence, forms_of, has_obol_input, sole_page
 from steps.vtt import Vtt
 
-NONEXISTENT_CHAMBER = ChamberAccess("23456789", "23456789A", "/c/23456789")
+NONEXISTENT_CHAMBER = ChamberAccess("23456789", "23456789-23456789A", "/c/23456789")
 OTHER_BROWSER = "Alice's other browser"
 SECOND_MEMBER = "Second member"
-SOMEONE = "Someone"
+NEWCOMER = "Newcomer"
+OBOL_GROUP = 3
 
 NAME_SPEC = Fragment(r"(?P<spec>an empty name|a whitespace name|a (?P<length>\d+)-character name)", {"length": int})
-ROUTE = ENUM("route", "events", "ops", "img")
-GUARDED_ROUTE = ENUM("route", "page", "join", "events", "ops", "img")
+ROUTE = ENUM("route", "events", "ops", "img", "name")
+GUARDED_ROUTE = ENUM("route", "page", "name", "events", "ops", "img")
+OBOL_WRITING = ENUM("written", "in lowercase", "without its hyphen", "in groups split by spaces")
 
 
 @dataclass
@@ -71,11 +73,20 @@ def created_chamber(reply: Reply) -> ChamberAccess:
     return ChamberAccess(created["id"], created["obol"], created["url"])
 
 
+def written_obol(obol: str, written: str) -> str:
+    if written == "in lowercase":
+        return obol.lower()
+    compact = obol.replace("-", "")
+    if written == "without its hyphen":
+        return compact
+    return " ".join(compact[start : start + OBOL_GROUP] for start in range(0, len(compact), OBOL_GROUP))
+
+
 def request_route(member: Member, route: str, chamber: ChamberAccess) -> Reply:
     if route == "page":
         return member.get(chamber.path)
-    if route == "join":
-        return member.post(f"{chamber.path}/join", json={"name": member.name, "obol": chamber.obol})
+    if route == "name":
+        return member.post(f"{chamber.path}/name", json={"name": member.name})
     if route == "events":
         member.connect(chamber=chamber)
         assert member.last_reply is not None
@@ -121,19 +132,30 @@ def _(vtt: Vtt, who: str):
     vtt.join(OTHER_BROWSER, name=who)
 
 
-@when(rx("{who} joins using the lowercase chamber id", who=WHO()))
-def _(vtt: Vtt, who: str):
-    vtt.join(who, path_id=vtt.current_chamber.id.lower())
+@when(rx("{who} joins with the obol {written}", who=WHO(), written=OBOL_WRITING))
+def _(vtt: Vtt, who: str, written: str):
+    vtt.join(who, obol=written_obol(vtt.current_chamber.obol, written), take_name=False)
 
 
-@when(rx("{who} joins with the obol in lowercase", who=WHO()))
-def _(vtt: Vtt, who: str):
-    vtt.join(who, obol=vtt.current_chamber.obol.lower())
+@when(rx("{who} joins with that chamber's id and the secret {secret}", who=WHO(), secret=QUOTED("secret")))
+def _(vtt: Vtt, who: str, secret: str):
+    assert secret != vtt.current_chamber.secret, "the wrong secret is the chamber's own"
+    vtt.join(who, obol=f"{vtt.current_chamber.id}-{secret}", take_name=False)
 
 
-@when(rx("someone joins with {spec}", spec=NAME_SPEC))
-def _(vtt: Vtt, spec: str, length: int | None):
-    vtt.join(SOMEONE, name=name_from(spec, length))
+@when("a newcomer joins the chamber")
+def _(vtt: Vtt):
+    vtt.join(NEWCOMER, take_name=False)
+
+
+@given(rx("a chamber with connected members named {first} and {second}", first=QUOTED("first"), second=QUOTED("second")))
+def _(vtt: Vtt, first: str, second: str):
+    vtt.connected(first, second)
+
+
+@when(rx("{who} changes the display name to {spec}", who=WHO(), spec=NAME_SPEC))
+def _(vtt: Vtt, who: str, spec: str, length: int | None):
+    vtt.member(who).rename(name_from(spec, length))
 
 
 @when(rx("a second member joins as {name}", name=QUOTED("name")))
@@ -194,9 +216,37 @@ def _(vtt: Vtt, n: int, alphabet: str):
     expect_characters_from(vtt.reply.json["id"], n, alphabet, "chamber id")
 
 
-@then(rx("the obol has {n} characters from {alphabet}", n=INT("n"), alphabet=QUOTED("alphabet")))
+@then("the obol is the chamber id, a hyphen, and a secret")
+def _(vtt: Vtt):
+    created = vtt.reply.json
+    chamber_id, hyphen, secret = created["obol"].partition("-")
+    assert hyphen and chamber_id == created["id"], f"obol {created['obol']!r} does not begin with chamber id {created['id']!r} and a hyphen"
+    assert secret and "-" not in secret, f"obol {created['obol']!r} has no single secret after the hyphen"
+
+
+@then(rx("the obol secret has {n} characters from {alphabet}", n=INT("n"), alphabet=QUOTED("alphabet")))
 def _(vtt: Vtt, n: int, alphabet: str):
-    expect_characters_from(vtt.reply.json["obol"], n, alphabet, "obol")
+    created = vtt.reply.json
+    expect_characters_from(created["obol"].removeprefix(f"{created['id']}-"), n, alphabet, "obol secret")
+
+
+@then(rx("the newcomer is named {name}", name=QUOTED("name")))
+def _(vtt: Vtt, name: str):
+    newcomer = vtt.member(NEWCOMER)
+    assert newcomer.client_id, f"the newcomer could not join: {vtt.reply.status} {vtt.reply.text}"
+    assert newcomer.joined_as == name, f"the newcomer is named {newcomer.joined_as!r}, expected {name!r}"
+
+
+@then(rx("the response names {name}", name=QUOTED("name")))
+def _(vtt: Vtt, name: str):
+    assert vtt.reply.json.get("name") == name, f"the response names {vtt.reply.json.get('name')!r}, expected {name!r}"
+
+
+@then(rx("the response carries {who}'s client id", who=WHO()))
+def _(vtt: Vtt, who: str):
+    client_id = vtt.member(who).client_id
+    assert client_id, f"{who} has no client id"
+    assert vtt.reply.json.get("client_id") == client_id, f"the response carries client id {vtt.reply.json.get('client_id')!r}, expected {client_id!r}"
 
 
 @then(rx("the response url ends with {prefix} followed by the chamber id", prefix=QUOTED("prefix")))
@@ -243,25 +293,25 @@ def _(vtt: Vtt, n: int):
     assert len(set(obols)) == n, f"obols repeat: {sorted(obols)}"
 
 
-@then("no file in the data directory contains the obol")
+@then("no file in the data directory contains the obol secret")
 def _(vtt: Vtt):
-    obol = vtt.current_chamber.obol.encode()
+    secret = vtt.current_chamber.secret.encode()
     files = data_files(vtt)
     assert files, f"the data directory {vtt.server.data_dir} holds no files to search"
-    leaking = [str(path) for path in files if obol in path.read_bytes().upper()]
-    assert not leaking, f"the obol appears in {leaking}"
+    leaking = [str(path) for path in files if secret in path.read_bytes().upper()]
+    assert not leaking, f"the obol secret appears in {leaking}"
 
 
 @then("neither the page nor the snapshot contains the obol")
 def _(vtt: Vtt):
-    obol = vtt.current_chamber.obol.upper()
+    secret = vtt.current_chamber.secret.upper()
     page = vtt.last_page
     assert page is not None, "no chamber page was loaded"
     assert page.status == 200 and page.body, f"the chamber page answered {page.status}"
     snapshot = json.dumps(vtt.member("Alice").snapshot)
 
-    assert obol not in page.text.upper(), "the chamber page contains the obol"
-    assert obol not in snapshot.upper(), "the snapshot contains the obol"
+    assert secret not in page.text.upper(), "the chamber page contains the obol"
+    assert secret not in snapshot.upper(), "the snapshot contains the obol"
 
 
 @then("the two joins have different client ids")

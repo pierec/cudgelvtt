@@ -296,7 +296,12 @@ def _(vtt: Vtt, who: str):
 
 @when(rx("{who} joins with the obol {obol}", who=WHO(), obol=QUOTED("obol")))
 def _(vtt: Vtt, who: str, obol: str):
-    vtt.join(who, obol=obol)
+    vtt.join(who, obol=obol, take_name=False)
+
+
+@when(rx("{who} changes the display name to {name}", who=WHO(), name=QUOTED("name")))
+def _(vtt: Vtt, who: str, name: str):
+    vtt.member(who).rename(name)
 
 
 @when(rx("{who} connects", who=WHO()))

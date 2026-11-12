@@ -19,13 +19,15 @@ Point = tuple[float, float]
 
 FULL_ZOOM = 1.0
 ZOOM_TOLERANCE = 1e-6
-OBOL = re.compile(r"\b[2-9A-HJKMNP-Z]{9}\b")
+OBOL = re.compile(r"\b[2-9A-HJKMNP-Z]{8}-[2-9A-HJKMNP-Z]{9}\b")
 TOOL = ENUM("tool", "select", "pan", "room", "shape", "corridor", "note", "door", "image")
 KIND = ENUM("kind", "room", "shape")
 ARTICLE = ENUM("article", "a", "an")
 SEAM_MEMBER = ENUM("member", "model", "renderList", "worldToScreen", "notices", "undoDepth", "redoDepth", "selection", "tool", "view", "snapping")
 PAN_METHODS = {"space-drag": "space-drag", "a middle-drag": "middle-drag"}
 WRONG_OBOL = "WRONG0000"
+OTHER_CHAMBER_NAME = "Elsewhere"
+QUIET_SECONDS = 0.5
 
 
 @pytest.fixture
@@ -351,7 +353,7 @@ def _(vtt: Vtt):
     page = sole_page(vtt)
     path = vtt.current_chamber.path
     content = expect_eventually(lambda: share_panel_content(page) if path in share_panel_content(page) else None, RECEIVE_SECONDS, "the share panel finishing rendering")
-    assert vtt.current_chamber.obol.lower() not in content.lower(), "the share panel shows the obol"
+    assert vtt.current_chamber.secret.lower() not in content.lower(), "the share panel shows the obol"
     tokens = OBOL.findall(content)
     assert not tokens, f"the share panel shows obol-like token(s): {tokens}"
 
@@ -408,13 +410,89 @@ def _(vtt: Vtt):
 @when("the visitor enters a wrong obol")
 def _(vtt: Vtt):
     assert vtt.current_chamber.obol != WRONG_OBOL
-    vtt.chamber_page(VISITOR).submit_join("Visitor", WRONG_OBOL)
+    vtt.chamber_page(VISITOR).submit_join(WRONG_OBOL)
 
 
 @then("a join failure message is visible")
 def _(vtt: Vtt):
     page = vtt.chamber_page(VISITOR)
     expect_eventually(page.join_failure_visible, RECEIVE_SECONDS, "the join failure message appearing")
+
+
+@when("the visitor joins with the obol of Alice's chamber")
+def _(vtt: Vtt):
+    assert "Alice" in vtt.chamber_pages, "Alice has no chamber"
+    vtt.chamber_page(VISITOR).submit_landing_join(vtt.current_chamber.obol)
+
+
+@then("the visitor is on the board of Alice's chamber")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    path = vtt.current_chamber.path
+    expect_eventually(lambda: page.path == path, RECEIVE_SECONDS, f"the visitor reaching {path}")
+    expect_eventually(page.board_shown, RECEIVE_SECONDS, "the board shell showing instead of the join form")
+
+
+@when("the visitor enters the obol")
+def _(vtt: Vtt):
+    vtt.chamber_page(VISITOR).submit_join(vtt.current_chamber.obol)
+
+
+@given("the visitor entered the obol")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    page.submit_join(vtt.current_chamber.obol)
+    expect_eventually(page.board_shown, RECEIVE_SECONDS, "the board shell showing after entering the obol")
+
+
+@then("the name prompt is visible")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(page.name_prompt_visible, RECEIVE_SECONDS, "the name prompt appearing")
+
+
+@when(rx("the visitor answers the name prompt with {name}", name=QUOTED("name")))
+def _(vtt: Vtt, name: str):
+    vtt.chamber_page(VISITOR).answer_name_prompt(name)
+
+
+@when("the visitor dismisses the name prompt")
+def _(vtt: Vtt):
+    vtt.chamber_page(VISITOR).dismiss_name_prompt()
+
+
+@given(rx("a visitor who took the name {name} in another chamber", name=QUOTED("name")))
+def _(vtt: Vtt, name: str):
+    created = vtt.visitor.create_chamber(OTHER_CHAMBER_NAME)
+    assert created.status == 201, f"chamber creation failed: {created.status} {created.text}"
+    other = created.json
+    page = Chamber.open_join_form(vtt, VISITOR, f"/c/{other['id']}")
+    vtt.chamber_pages[VISITOR] = page
+    page.submit_join(other["obol"])
+    page.answer_name_prompt(name)
+    expect_eventually(lambda: not page.name_prompt_visible(), RECEIVE_SECONDS, "the name prompt closing")
+
+
+@given("the visitor is on the join form of Alice's chamber")
+def _(vtt: Vtt):
+    assert "Alice" in vtt.chamber_pages, "Alice has no chamber"
+    page = vtt.chamber_page(VISITOR)
+    page.visit(vtt.current_chamber.path)
+    expect_eventually(lambda: page.loc("join.obol").is_visible(), RECEIVE_SECONDS, "the join form of Alice's chamber showing")
+
+
+@then("the visitor sees no name prompt")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(page.board_shown, RECEIVE_SECONDS, "the board shell showing")
+    page.await_snapshot()
+    page.page.wait_for_timeout(QUIET_SECONDS * 1000)
+    assert not page.name_prompt_visible(), "the name prompt is visible"
+
+
+@when(rx("{who} renames on the board to {name}", who=WHO(), name=QUOTED("name")))
+def _(vtt: Vtt, who: str, name: str):
+    page_of(vtt, who).rename_on_board(name)
 
 
 @when(rx("{who}'s connection is lost", who=WHO()))

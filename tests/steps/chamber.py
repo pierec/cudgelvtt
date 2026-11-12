@@ -88,11 +88,14 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "rejoin_overlay": _name("dialog", "rejoin"),
     "disconnected_banner": lambda page: page.get_by_role("alert").filter(has_text=re.compile("disconnected", re.IGNORECASE)).first,
     "resyncing_indicator": lambda page: page.get_by_role("status").filter(has_text=re.compile("resyncing", re.IGNORECASE)).first,
-    "join.name": _name("textbox", "name"),
     "join.obol": _name("textbox", "obol"),
     "join.enter": _name("button", "enter"),
     "join.failure": lambda page: page.get_by_role("alert").filter(has_not_text=re.compile("disconnected", re.IGNORECASE)).filter(has_text=re.compile(r"\S")).first,
     "landing.create": _name("button", "create chamber"),
+    "landing.join": _name("button", "join"),
+    "name_prompt": _name("dialog", "name"),
+    "name_prompt.name": lambda page: page.get_by_role("dialog", name="name", exact=True).get_by_role("textbox", name="name", exact=True),
+    "rename": _name("button", "rename"),
     "landing.obol": _name("region", "obol"),
     "landing.copy_obol": lambda page: page.get_by_role("region", name="obol", exact=True).get_by_role("button", name="Copy", exact=True),
     "landing.obol_warning": lambda page: page.get_by_text(re.compile("cannot be shown again", re.IGNORECASE)).first,
@@ -213,12 +216,14 @@ class Chamber:
 
     @classmethod
     def open(cls, vtt: Any, who: str, display_name: str | None = None) -> "Chamber":
-        """Join over the context's own request API, so the real cookie lands in the context, then load the page."""
+        """Join and take a name over the context's own request API, so the real cookie lands in the context, then load the page."""
         access = vtt.current_chamber
         context = host.new_context()
         try:
-            reply = context.request.post(f"{vtt.server.base}{access.path}/join", data={"name": display_name or who, "obol": access.obol})
-            assert reply.status == 200, f"{who} could not join: {reply.status} {reply.text()}"
+            joined = context.request.post(f"{vtt.server.base}/join", data={"obol": access.obol})
+            assert joined.status == 200, f"{who} could not join: {joined.status} {joined.text()}"
+            renamed = context.request.post(f"{vtt.server.base}{access.path}/name", data={"name": display_name or who})
+            assert renamed.status == 200, f"{who} could not take a name: {renamed.status} {renamed.text()}"
             tab = cls(vtt, who, context, context.new_page())
             tab.joined = True
             tab.load_chamber_page()
@@ -228,9 +233,14 @@ class Chamber:
             raise
 
     @classmethod
-    def open_join_form(cls, vtt: Any, who: str) -> "Chamber":
-        """A tab with no session, showing the join form of the current chamber."""
-        return cls._open_unjoined(vtt, who, vtt.current_chamber.path)
+    def open_join_form(cls, vtt: Any, who: str, path: str | None = None) -> "Chamber":
+        """A tab with no session, showing the join form of the chamber at `path`, by default the current one."""
+        return cls._open_unjoined(vtt, who, path or vtt.current_chamber.path)
+
+    def visit(self, path: str) -> None:
+        """Navigate this tab to another page of the server, keeping its context and so its cookies and storage."""
+        self._drain_probe()
+        self.page.goto(f"{self.vtt.server.base}{path}")
 
     @classmethod
     def open_landing(cls, vtt: Any, who: str) -> "Chamber":
@@ -946,10 +956,35 @@ class Chamber:
     def rejoin_overlay_visible(self) -> bool:
         return self.loc("rejoin_overlay").is_visible()
 
-    def submit_join(self, name: str, obol: str) -> None:
-        self.loc("join.name").fill(name)
+    def submit_join(self, obol: str) -> None:
         self.loc("join.obol").fill(obol)
         self.loc("join.enter").click()
+
+    def submit_landing_join(self, obol: str) -> None:
+        self.loc("join.obol").fill(obol)
+        self.loc("landing.join").click()
+
+    @property
+    def path(self) -> str:
+        return urlsplit(self.page.url).path
+
+    def board_shown(self) -> bool:
+        """The board shell is up: its canvas is visible and no join form is."""
+        return self.loc("canvas").is_visible() and not self.loc("join.obol").is_visible()
+
+    def name_prompt_visible(self) -> bool:
+        return self.loc("name_prompt").is_visible()
+
+    def answer_name_prompt(self, name: str) -> None:
+        self.loc("name_prompt.name").fill(name)
+        self.loc("name_prompt.name").press("Enter")
+
+    def dismiss_name_prompt(self) -> None:
+        self.loc("name_prompt.name").press("Escape")
+
+    def rename_on_board(self, name: str) -> None:
+        self.loc("rename").click()
+        self.answer_name_prompt(name)
 
     def join_failure_visible(self) -> bool:
         return self.loc("join.failure").is_visible()
