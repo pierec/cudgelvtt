@@ -236,6 +236,10 @@ validate_corridor :: proc(chamber: ^Chamber, corridor: Corridor_Props) -> Op_Rej
 		return .invalid_corridor
 	}
 
+	if corridor.route != .manual && len(corridor.points) != 2 {
+		return .invalid_corridor
+	}
+
 	for point, index in corridor.points {
 		attached, is_attached := point.(Attached_Point)
 		if !is_attached {

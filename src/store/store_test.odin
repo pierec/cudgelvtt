@@ -930,7 +930,7 @@ projected_objects_load_back_with_their_props :: proc(t: ^testing.T) {
 	doors := []core.Door{{.N, 0.5, 1}}
 	written := []core.Object {
 		{id = "hall", kind = .room, x = 10, y = 20, w = 30, h = 40, z = 1, props = core.Room_Props{.hex, "Hall", "grey", doors}},
-		{id = "path", kind = .corridor, w = 1, h = 1, z = 2, props = core.Corridor_Props{2, points}},
+		{id = "path", kind = .corridor, w = 1, h = 1, z = 2, props = core.Corridor_Props{2, .manual, points}},
 		{id = "map", kind = .image, parent = "hall", x = 1, y = 2, w = 300, h = 200, rot = 90, z = 3, props = core.Image_Props{"abc.png", 300, 200}},
 		{id = "scrap", kind = .note, x = 1, y = 2, w = 30, h = 40, z = 4, props = core.Note_Props{"Scrap", "red", 12}},
 		{id = "blob", kind = .shape, x = 5, y = 6, w = 7, h = 8, z = 5, props = core.Shape_Props{.ellipse, ""}},
@@ -973,6 +973,7 @@ expect_same_object :: proc(t: ^testing.T, loaded: core.Object, expected: core.Ob
 	case core.Corridor_Props:
 		corridor := loaded.props.(core.Corridor_Props)
 		testing.expect_value(t, corridor.width, props.width)
+		testing.expect_value(t, corridor.route, props.route)
 		testing.expect_value(t, len(corridor.points), len(props.points))
 		testing.expect_value(t, corridor.points[0].(core.Free_Point), props.points[0].(core.Free_Point))
 		testing.expect_value(t, corridor.points[1].(core.Attached_Point), props.points[1].(core.Attached_Point))

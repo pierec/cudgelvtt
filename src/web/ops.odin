@@ -283,9 +283,10 @@ parse_props :: proc(fields: json.Object) -> (props: core.Props, ok: bool) {
 			natural_h = required_integer(fields, "natural_h", &ok),
 		}
 
-	case has_exactly(fields, "width", "points"):
+	case has_exactly(fields, "width", "route", "points"):
 		props = core.Corridor_Props {
 			width  = required_number(fields, "width", &ok),
+			route  = required_enum(core.Corridor_Route, fields, "route", &ok),
 			points = parse_corridor_points(fields["points"], &ok),
 		}
 

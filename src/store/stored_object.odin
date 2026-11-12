@@ -19,6 +19,7 @@ Stored_Corridor_Point :: struct {
 @(private = "file")
 Stored_Corridor_Props :: struct {
 	width:  f64,
+	route:  core.Corridor_Route,
 	points: []Stored_Corridor_Point,
 }
 
@@ -82,5 +83,5 @@ corridor_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -
 		}
 	}
 
-	return core.Corridor_Props{stored.width, points}, true
+	return core.Corridor_Props{stored.width, stored.route, points}, true
 }

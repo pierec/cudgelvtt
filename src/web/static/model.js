@@ -741,7 +741,7 @@ export function newCorridor(id, clicks, objects, reach, grid) {
   const last = clicks.length - 1;
   const points = clicks.map((click, index) => (index === 0 || index === last ? endpointAt(anchor, click, objects, reach, grid) : freePoint(anchor, gridPoint(click, grid))));
 
-  return { id, kind: "corridor", parent: "", x: anchor.x, y: anchor.y, w: 0, h: 0, rot: 0, props: { width: CORRIDOR_WIDTH, points } };
+  return { id, kind: "corridor", parent: "", x: anchor.x, y: anchor.y, w: 0, h: 0, rot: 0, props: { width: CORRIDOR_WIDTH, route: "manual", points } };
 }
 
 // The doors with one more on `side` near `t`, numbered after the highest ([ROOM-11b]), the doors of that wall

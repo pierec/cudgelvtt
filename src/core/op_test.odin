@@ -378,9 +378,16 @@ corridor_points_must_be_valid :: proc(t: ^testing.T) {
 	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect}}
 	submit_op(&chambers, chamber, client, add_op("op-1", hall))
 
-	corridor :: proc(width: f64, points: ..Corridor_Point) -> Object {
-		return Object{id = "c", kind = .corridor, props = Corridor_Props{width = width, points = slice.clone(points, context.temp_allocator)}}
+	routed :: proc(route: Corridor_Route, width: f64, points: ..Corridor_Point) -> Object {
+		cloned := slice.clone(points, context.temp_allocator)
+		return Object{id = "c", kind = .corridor, props = Corridor_Props{width = width, route = route, points = cloned}}
 	}
+
+	corridor :: proc(width: f64, points: ..Corridor_Point) -> Object {
+		return routed(.manual, width, ..points)
+	}
+
+	three := []Corridor_Point{Free_Point{0, 0}, Free_Point{1, 1}, Free_Point{2, 2}}
 
 	cases := []struct {
 		object:   Object,
@@ -392,11 +399,15 @@ corridor_points_must_be_valid :: proc(t: ^testing.T) {
 		{corridor(2, Free_Point{0, 0}, Attached_Point{"nowhere", .N, 0.5}), .unknown_attachment_room},
 		{corridor(2, Free_Point{0, 0}, Attached_Point{"hall", .N, 1.1}), .t_out_of_range},
 		{corridor(2, Free_Point{0, 0}, Attached_Point{"hall", .N, 1}), .none},
+		{routed(.straight, 2, ..three), .invalid_corridor},
+		{routed(.elbow, 2, ..three), .invalid_corridor},
+		{routed(.manual, 2, ..three), .none},
+		{routed(.elbow, 2, Free_Point{0, 0}, Free_Point{1, 1}), .none},
 	}
 
-	for entry in cases {
-		_, rejection := submit_op(&chambers, chamber, client, add_op("op-c", entry.object))
-		testing.expect_value(t, rejection, entry.expected)
+	for entry, index in cases {
+		_, rejection := submit_op(&chambers, chamber, client, add_op(fmt.tprintf("op-c%d", index), entry.object))
+		testing.expectf(t, rejection == entry.expected, "case %d: expected %v, got %v", index, entry.expected, rejection)
 		delete_key(&chamber.objects, "c")
 	}
 }
@@ -512,7 +523,7 @@ a_room_delete_releases_its_children_and_attached_corridor_points :: proc(t: ^tes
 	scrap := test_note("scrap", 5, 6)
 	scrap.parent = "hall"
 	points := []Corridor_Point{Attached_Point{"hall", .S, 0.5}, Free_Point{0, 0}, Attached_Point{"hall", .N, 0.5}}
-	tunnel := Object{id = "tunnel", kind = .corridor, x = 10, y = 20, props = Corridor_Props{width = 2, points = points}}
+	tunnel := Object{id = "tunnel", kind = .corridor, x = 10, y = 20, props = Corridor_Props{width = 2, route = .manual, points = points}}
 	bystander := test_note("bystander")
 
 	for object in ([]Object{hall, scrap, tunnel, bystander}) {

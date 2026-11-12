@@ -57,8 +57,17 @@ Corridor_Point :: union {
 	Attached_Point,
 }
 
+// How a corridor runs between its ends ([OBJ-11]): a connector holds only its two ends, a manual corridor
+// keeps its hand-placed middle points ([OPS-10u]).
+Corridor_Route :: enum {
+	straight,
+	elbow,
+	manual,
+}
+
 Corridor_Props :: struct {
 	width:  f64,
+	route:  Corridor_Route,
 	points: []Corridor_Point,
 }
 

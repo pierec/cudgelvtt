@@ -31,7 +31,7 @@ stored_props_keep_every_float :: proc(t: ^testing.T) {
 		points := []core.Corridor_Point{core.Free_Point{entry.value, entry.value}, core.Attached_Point{"r1", .S, entry.value}}
 
 		room_text := marshal_stored(core.Props(core.Room_Props{.rect, "", "", doors}), context.temp_allocator)
-		corridor_text := marshal_stored(core.Props(core.Corridor_Props{entry.value, points}), context.temp_allocator)
+		corridor_text := marshal_stored(core.Props(core.Corridor_Props{entry.value, .manual, points}), context.temp_allocator)
 
 		testing.expect(t, strings.contains(room_text, fmt.tprintf(`"t":%s,`, entry.text)), room_text)
 		testing.expect(t, strings.contains(corridor_text, fmt.tprintf(`"width":%s,`, entry.text)), corridor_text)
@@ -56,7 +56,7 @@ stored_props_read_back_bit_for_bit :: proc(t: ^testing.T) {
 			continue
 		}
 
-		text := marshal_stored(core.Props(core.Corridor_Props{entry.value, nil}), context.temp_allocator)
+		text := marshal_stored(core.Props(core.Corridor_Props{entry.value, .manual, nil}), context.temp_allocator)
 		corridor, ok := object_from_row(Object_Row{id = "c1", kind = .corridor, props = text}, context.temp_allocator)
 		testing.expect(t, ok, text)
 		testing.expect_value(t, transmute(u64)corridor.props.(core.Corridor_Props).width, transmute(u64)entry.value)
