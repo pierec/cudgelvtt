@@ -375,7 +375,7 @@ corridor_points_must_be_valid :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect, doors = {{.N, 0.5, 1}}}}
+	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect, doors = {{.N, 0.5, 1, ""}}}}
 	submit_op(&chambers, chamber, client, add_op("op-1", hall))
 
 	routed :: proc(route: Corridor_Route, width: f64, points: ..Corridor_Point) -> Object {
@@ -503,11 +503,11 @@ doors_need_unique_numbers_but_share_walls_freely :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	same_number := []Door{{.N, 0.2, 1}, {.E, 0.5, 1}}
+	same_number := []Door{{.N, 0.2, 1, ""}, {.E, 0.5, 1, ""}}
 	_, rejection := submit_op(&chambers, chamber, client, add_op("op-1", Object{id = "a", kind = .room, w = 4, h = 4, props = Room_Props{color = "#d9d2c3", shape = .rect, doors = same_number}}))
 	testing.expect_value(t, rejection, Op_Rejection.duplicate_door_number)
 
-	same_side := []Door{{.N, 0.2, 1}, {.N, 0.8, 2}}
+	same_side := []Door{{.N, 0.2, 1, ""}, {.N, 0.8, 2, ""}}
 	_, rejection = submit_op(&chambers, chamber, client, add_op("op-2", Object{id = "b", kind = .room, w = 4, h = 4, props = Room_Props{color = "#d9d2c3", shape = .ellipse, doors = same_side}}))
 	testing.expect_value(t, rejection, Op_Rejection.none)
 
@@ -566,7 +566,7 @@ a_room_delete_frees_door_attached_points_where_the_door_stood :: proc(t: ^testin
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	hall := Object{id = "hall", kind = .room, x = 300, y = 100, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect, doors = {{.E, 0.5, 1}}}}
+	hall := Object{id = "hall", kind = .room, x = 300, y = 100, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect, doors = {{.E, 0.5, 1, ""}}}}
 	points := []Corridor_Point{Free_Point{0, 0}, Door_Attached_Point{"hall", 1}}
 	tunnel := Object{id = "tunnel", kind = .corridor, x = 10, y = 20, props = Corridor_Props{width = 2, route = .straight, points = points}}
 
@@ -584,7 +584,7 @@ a_room_update_moves_points_off_its_removed_doors_onto_the_wall :: proc(t: ^testi
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect, doors = {{.N, 0.25, 1}, {.E, 0.5, 2}}}}
+	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect, doors = {{.N, 0.25, 1, ""}, {.E, 0.5, 2, ""}}}}
 	removed := []Corridor_Point{Free_Point{0, 0}, Door_Attached_Point{"hall", 1}}
 	kept := []Corridor_Point{Door_Attached_Point{"hall", 2}, Free_Point{0, 0}}
 
@@ -592,7 +592,7 @@ a_room_update_moves_points_off_its_removed_doors_onto_the_wall :: proc(t: ^testi
 	submit_op(&chambers, chamber, client, add_op("op-2", Object{id = "b", kind = .corridor, props = Corridor_Props{width = 2, route = .straight, points = removed}}))
 	submit_op(&chambers, chamber, client, add_op("op-3", Object{id = "a", kind = .corridor, props = Corridor_Props{width = 2, route = .straight, points = kept}}))
 
-	moved_door := Room_Props{color = "#d9d2c3", shape = .rect, doors = {{.E, 0.1, 2}}}
+	moved_door := Room_Props{color = "#d9d2c3", shape = .rect, doors = {{.E, 0.1, 2, ""}}}
 	submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "hall", patch = Object_Patch{props = moved_door}})
 
 	testing.expect_value(t, chamber.objects["b"].props.(Corridor_Props).points[1].(Attached_Point), Attached_Point{"hall", .N, 0.25})

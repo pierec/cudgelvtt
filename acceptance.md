@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 223/273. Scenarios passing: 351/423.
+IDs green: 227/273. Scenarios passing: 359/423.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -60,7 +60,7 @@ IDs green: 223/273. Scenarios passing: 351/423.
 | OBJ-10b | GREEN | 2 | http, ui |
 | OBJ-11 | GREEN | 3 | http |
 | OBJ-11b | GREEN | 1 | http |
-| OBJ-12 | RED | 1 | http |
+| OBJ-12 | GREEN | 1 | http |
 | OBJ-12b | GREEN | 1 | http |
 | OBJ-13 | GREEN | 3 | http |
 | ROOM-1 | GREEN | 2 | http, ui |
@@ -83,7 +83,7 @@ IDs green: 223/273. Scenarios passing: 351/423.
 | ROOM-10d | GREEN | 3 | http, ui |
 | ROOM-10e | GREEN | 1 | ui |
 | ROOM-11b | GREEN | 3 | http, ui |
-| ROOM-11c | RED | 2 | ui |
+| ROOM-11c | GREEN | 2 | ui |
 | ROOM-12b | GREEN | 2 | ui |
 | ROOM-12c | GREEN | 1 | ui |
 | ROOM-12d | GREEN | 1 | ui |
@@ -259,8 +259,8 @@ IDs green: 223/273. Scenarios passing: 351/423.
 | UI-18b | RED | 1 | ui |
 | UI-19 | RED | 1 | ui |
 | UI-20 | RED | 1 | ui |
-| UI-21 | RED | 4 | ui |
-| UI-21b | RED | 2 | ui |
+| UI-21 | GREEN | 4 | ui |
+| UI-21b | GREEN | 2 | ui |
 | UI-22 | RED | 3 | ui |
 | UI-22b | RED | 1 | ui |
 | UI-22c | RED | 2 | ui |
@@ -425,7 +425,7 @@ IDs green: 223/273. Scenarios passing: 351/423.
 | obj.feature | A corridor end can attach to a door | PASS |
 | obj.feature | A corridor keeps its route | PASS |
 | obj.feature | A corridor with a size is rejected | PASS |
-| obj.feature | A door records its wall address and label | FAIL |
+| obj.feature | A door records its wall address and label | PASS |
 | obj.feature | A door label may be omitted | PASS |
 | ops.feature | An add op applies | PASS |
 | ops.feature | A duplicate live id is rejected | PASS |
@@ -530,8 +530,8 @@ IDs green: 223/273. Scenarios passing: 351/423.
 | room.feature | A door edit replaces the whole array | PASS |
 | room.feature | The first door is number 1 | PASS |
 | room.feature | The next door takes the highest number plus one | PASS |
-| room.feature | An unlabelled door shows its number | FAIL |
-| room.feature | A labelled door shows its label | FAIL |
+| room.feature | An unlabelled door shows its number | PASS |
+| room.feature | A labelled door shows its label | PASS |
 | room.feature | Dragging a door adjusts its position | PASS |
 | room.feature | A dragged door follows the outline around a corner | PASS |
 | room.feature | A door lands at the clicked point | PASS |
@@ -646,11 +646,11 @@ IDs green: 223/273. Scenarios passing: 351/423.
 | ui.feature | Leaving the manual route drops the middle points | FAIL |
 | ui.feature | A door label is edited in place | FAIL |
 | ui.feature | A room label is edited in place | FAIL |
-| ui.feature | Nearby doors with the same number show their room labels | FAIL |
-| ui.feature | Nearby doors with the same label show their room labels | FAIL |
-| ui.feature | Distant doors with the same number show only their number | FAIL |
-| ui.feature | The clash distance follows the grid period | FAIL |
-| ui.feature | A clashing door of an unlabelled room shows its text alone | FAIL |
+| ui.feature | Nearby doors with the same number show their room labels | PASS |
+| ui.feature | Nearby doors with the same label show their room labels | PASS |
+| ui.feature | Distant doors with the same number show only their number | PASS |
+| ui.feature | The clash distance follows the grid period | PASS |
+| ui.feature | A clashing door of an unlabelled room shows its text alone | PASS |
 | ui.feature | A committed color joins the recent colors | FAIL |
 | ui.feature | A recommitted color moves to the front | FAIL |
 | ui.feature | Recent colors keep the latest 16 | FAIL |

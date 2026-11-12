@@ -27,7 +27,7 @@ STORED_NUMBER_CASES := []Stored_Number_Case {
 @(test)
 stored_props_keep_every_float :: proc(t: ^testing.T) {
 	for entry in STORED_NUMBER_CASES {
-		doors := []core.Door{{.N, entry.value, 1}}
+		doors := []core.Door{{.N, entry.value, 1, ""}}
 		points := []core.Corridor_Point{core.Free_Point{entry.value, entry.value}, core.Attached_Point{"r1", .S, entry.value}}
 
 		room_text := marshal_stored(core.Props(core.Room_Props{.rect, "", "", doors}), context.temp_allocator)

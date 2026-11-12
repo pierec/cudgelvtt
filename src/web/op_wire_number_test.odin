@@ -30,7 +30,7 @@ an_op_event_carries_every_float_exactly :: proc(t: ^testing.T) {
 	for entry in WIRE_NUMBER_CASES {
 		scratch := strings.builder_make(context.temp_allocator)
 
-		doors := []core.Door{{.N, entry.value, 1}}
+		doors := []core.Door{{.N, entry.value, 1, ""}}
 		room := core.Object{id = "r1", kind = .room, x = entry.value, props = core.Room_Props{doors = doors}}
 		body := Op_Event_Body{1, "c1", op_wire(core.Op{op_id = "o1", type = .add, object = room}), nil}
 		frame := string(sse_render_frame(&scratch, "op", 1, body))

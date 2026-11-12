@@ -128,8 +128,37 @@ function insidePolygon(point, polygon) {
   return inside;
 }
 
-export function buildRenderList(objects, measure) {
-  return inDrawOrder(objects).map((object) => renderEntry(object, objects, measure));
+export function buildRenderList(objects, measure, gridPeriod = 0) {
+  const entries = inDrawOrder(objects).map((object) => renderEntry(object, objects, measure));
+
+  return withDoorText(entries, gridPeriod);
+}
+
+// How many grid periods apart two doors showing the same text may stand and still clash ([UI-21]).
+const CLASH_PERIODS = 4;
+
+// Gives each door the `text` it is drawn with: its label or number, qualified by its room label when it clashes ([UI-21b]).
+function withDoorText(entries, gridPeriod) {
+  const plain = entries.map((entry) => ({ ...entry, doors: entry.doors?.map((door) => ({ ...door, text: door.label ? door.label : String(door.n) })) }));
+  const reach = CLASH_PERIODS * gridPeriod;
+
+  const clashes = (door, room) =>
+    plain.some((other) => other !== room && other.doors?.some((candidate) => candidate.text === door.text && Math.hypot(candidate.x - door.x, candidate.y - door.y) <= reach));
+
+  for (const entry of plain) {
+    for (const door of entry.doors ?? []) {
+      door.clash = clashes(door, entry);
+    }
+  }
+
+  for (const entry of plain) {
+    for (const door of entry.doors ?? []) {
+      door.text = door.clash && entry.label ? `${entry.label}\u00b7${door.text}` : door.text;
+      delete door.clash;
+    }
+  }
+
+  return plain;
 }
 
 function inDrawOrder(objects) {
@@ -355,7 +384,7 @@ function drawDoors(context, entry, zoom) {
     context.stroke();
 
     context.fillStyle = TEXT_COLOR;
-    context.fillText(String(door.n), door.x + 2 * radius, door.y);
+    context.fillText(door.text, door.x + 2 * radius, door.y);
   }
 
   context.restore();

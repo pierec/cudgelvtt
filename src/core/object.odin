@@ -30,9 +30,10 @@ Compass :: enum {
 }
 
 Door :: struct {
-	side: Compass,
-	t:    f64,
-	n:    int,
+	side:  Compass,
+	t:     f64,
+	n:     int,
+	label: string,
 }
 
 Room_Props :: struct {
@@ -227,6 +228,9 @@ clone_props :: proc(props: Props, allocator: runtime.Allocator) -> Props {
 		cloned.label = strings.clone(typed.label, allocator)
 		cloned.color = strings.clone(typed.color, allocator)
 		cloned.doors = clone_slice(typed.doors, allocator)
+		for &door in cloned.doors {
+			door.label = strings.clone(door.label, allocator)
+		}
 		return cloned
 
 	case Corridor_Props:
@@ -269,6 +273,9 @@ free_props :: proc(props: Props, allocator: runtime.Allocator) {
 	case Room_Props:
 		delete(typed.label, allocator)
 		delete(typed.color, allocator)
+		for door in typed.doors {
+			delete(door.label, allocator)
+		}
 		delete(typed.doors, allocator)
 
 	case Corridor_Props:

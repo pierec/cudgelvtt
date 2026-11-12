@@ -168,6 +168,9 @@ object_bytes :: proc(object: Object) -> int {
 	switch props in object.props {
 	case Room_Props:
 		bytes += len(props.label) + len(props.color) + len(props.doors) * size_of(Door)
+		for door in props.doors {
+			bytes += len(door.label)
+		}
 
 	case Corridor_Props:
 		bytes += len(props.points) * size_of(Corridor_Point)

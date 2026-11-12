@@ -927,7 +927,7 @@ projected_objects_load_back_with_their_props :: proc(t: ^testing.T) {
 	created_chamber_db(t, &store, "AAAAAAAA")
 
 	points := []core.Corridor_Point{core.Free_Point{3, -4}, core.Attached_Point{"hall", .SE, 0.25}, core.Door_Attached_Point{"hall", 1}}
-	doors := []core.Door{{.N, 0.5, 1}}
+	doors := []core.Door{{.N, 0.5, 1, ""}}
 	written := []core.Object {
 		{id = "hall", kind = .room, x = 10, y = 20, w = 30, h = 40, z = 1, props = core.Room_Props{.hex, "Hall", "grey", doors}},
 		{id = "path", kind = .corridor, w = 1, h = 1, z = 2, props = core.Corridor_Props{2, .manual, points}},

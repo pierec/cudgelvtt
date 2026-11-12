@@ -104,7 +104,7 @@ function scheduleDraw() {
 function showBoard() {
   topBar.show(model.meta);
   local.shown = previewedObjects(model.objects, local.previews);
-  local.renderList = buildRenderList(local.shown, measureNote);
+  local.renderList = buildRenderList(local.shown, measureNote, model.meta.grid_period);
   local.selection = local.selection.filter((id) => local.shown.has(id));
   scheduleDraw();
 }

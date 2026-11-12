@@ -309,15 +309,16 @@ parse_doors :: proc(value: json.Value, ok: ^bool) -> []core.Door {
 
 	for entry, index in entries {
 		fields, is_object := entry.(json.Object)
-		if !is_object || !has_exactly(fields, "side", "t", "n") {
+		if !is_object || !(has_exactly(fields, "side", "t", "n") || has_exactly(fields, "side", "t", "n", "label")) {
 			ok^ = false
 			return nil
 		}
 
 		doors[index] = core.Door {
-			side = required_enum(core.Compass, fields, "side", ok),
-			t    = required_number(fields, "t", ok),
-			n    = required_integer(fields, "n", ok),
+			side  = required_enum(core.Compass, fields, "side", ok),
+			t     = required_number(fields, "t", ok),
+			n     = required_integer(fields, "n", ok),
+			label = optional_string(fields, "label", ok),
 		}
 	}
 
