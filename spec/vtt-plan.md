@@ -430,7 +430,7 @@ Draw images on the canvas. M3 uploads and adds dropped images but never paints
 them.
 - **Selector:** `(UI-15 or UI-15b or UI-15c) and ui`.
 - [x] Spec ID and scenarios for drawing an image.
-- [ ] Fix the parked shapes-and-labels defect: draw each room and shape
+- [x] Fix the parked shapes-and-labels defect: draw each room and shape
       outline by its `shape` prop, and draw room labels as text ([UI-12]),
       with spec IDs and `@ui` render-list scenarios. M3c builds on both.
 
