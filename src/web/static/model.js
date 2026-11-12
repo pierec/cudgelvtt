@@ -552,3 +552,118 @@ export function corridorPoints(corridor, objects) {
     return { x: anchor.x + local.x, y: anchor.y + local.y };
   });
 }
+
+// Where a door stands in the world: its wall point against the room's anchor.
+export function doorPoint(room, objects, door) {
+  const anchor = worldAnchor(room, objects);
+  const local = wallPoint(room.props?.shape, room.w, room.h, door.side, door.t);
+
+  return { x: anchor.x + local.x, y: anchor.y + local.y };
+}
+
+// The wall edges a door can sit on, one side naming each, cardinal sides before diagonal ones; none for an ellipse.
+const DOOR_SIDES = ["N", "E", "S", "W", "NE", "SE", "SW", "NW"];
+
+// What identifies the wall a side addresses ([ROOM-10]): sides sharing it are the same wall.
+function wallKey(shape, side) {
+  const ends = (WALL_ENDS[shape] ?? WALL_ENDS.rect)[side];
+
+  return outlinePolygon(shape, 1, 1) ? ends.join("-") : side;
+}
+
+function wallEdges(room) {
+  const shape = room.props?.shape;
+  const polygon = outlinePolygon(shape, room.w, room.h);
+  if (!polygon) {
+    return [];
+  }
+
+  const seen = new Set();
+  const edges = [];
+
+  for (const side of DOOR_SIDES) {
+    const key = wallKey(shape, side);
+
+    if (!seen.has(key)) {
+      seen.add(key);
+      const [from, to] = WALL_ENDS[shape][side];
+      edges.push({ side, key, a: polygon[from], b: polygon[to] });
+    }
+  }
+
+  return edges;
+}
+
+function alongEdge(edge, local) {
+  const dx = edge.b.x - edge.a.x;
+  const dy = edge.b.y - edge.a.y;
+  const t = Math.min(1, Math.max(0, ((local.x - edge.a.x) * dx + (local.y - edge.a.y) * dy) / (dx * dx + dy * dy)));
+
+  return { side: edge.side, t, distance: Math.hypot(edge.a.x + t * dx - local.x, edge.a.y + t * dy - local.y) };
+}
+
+function localTo(room, objects, point) {
+  const anchor = worldAnchor(room, objects);
+
+  return { x: point.x - anchor.x, y: point.y - anchor.y };
+}
+
+// How far a point is from an ellipse's wall, measured along the ray from its center.
+function ellipseWallDistance(room, local) {
+  const dx = local.x - room.w / 2;
+  const dy = local.y - room.h / 2;
+  const radii = Math.hypot(dx / (room.w / 2), dy / (room.h / 2));
+
+  return radii === 0 ? Math.min(room.w, room.h) / 2 : Math.abs(1 - 1 / radii) * Math.hypot(dx, dy);
+}
+
+// A click on an ellipse's wall takes the nearest side without a door: each has a fixed point and room for one
+// door ([ROOM-13], [ROOM-10d]).
+function freeEllipseSide(room, local, reach) {
+  const taken = new Set((room.props?.doors ?? []).map((door) => door.side));
+  const distance = ellipseWallDistance(room, local);
+
+  const free = COMPASS.filter((side) => !taken.has(side))
+    .map((side) => {
+      const at = wallPoint("ellipse", room.w, room.h, side, 0.5);
+
+      return { side, t: 0.5, distance, apart: Math.hypot(at.x - local.x, at.y - local.y) };
+    })
+    .sort((a, b) => a.apart - b.apart);
+
+  return distance <= reach && free.length > 0 ? [free[0]] : [];
+}
+
+// The wall nearest a world point, within `reach`, as the side and `t` a door there would take.
+export function wallAt(room, objects, point, reach) {
+  const local = localTo(room, objects, point);
+  const candidates = outlinePolygon(room.props?.shape, 1, 1) ? wallEdges(room).map((edge) => alongEdge(edge, local)) : freeEllipseSide(room, local, reach);
+  const nearest = candidates.sort((a, b) => a.distance - b.distance)[0];
+
+  return nearest && nearest.distance <= reach ? nearest : null;
+}
+
+// The `t` on the wall a door's side addresses that is nearest a world point; null where `t` means nothing.
+export function wallParameter(room, objects, side, point) {
+  const shape = room.props?.shape;
+  const edge = wallEdges(room).find((candidate) => candidate.key === wallKey(shape, side));
+
+  return edge ? alongEdge(edge, localTo(room, objects, point)).t : null;
+}
+
+// The doors with one more on `side` near `t`, numbered after the highest ([ROOM-11b]), the doors of that wall
+// spread evenly in the order they stand along it ([ROOM-12]).
+export function doorsWithAdded(doors, shape, side, t) {
+  const number = Math.max(0, ...doors.map((door) => door.n)) + 1;
+  const wall = wallKey(shape, side);
+  const onWall = (door) => wallKey(shape, door.side) === wall;
+  const added = { side, t, n: number };
+  const along = [...doors.filter(onWall), added].sort((a, b) => a.t - b.t);
+  const spread = new Map(along.map((door, index) => [door.n, (index + 1) / (along.length + 1)]));
+
+  return [...doors, added].map((door) => (onWall(door) ? { ...door, t: spread.get(door.n) } : door));
+}
+
+export function doorsWithMoved(doors, number, t) {
+  return doors.map((door) => (door.n === number ? { ...door, t } : door));
+}

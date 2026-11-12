@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 180/221. Scenarios passing: 257/314.
+IDs green: 186/221. Scenarios passing: 263/314.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -73,10 +73,10 @@ IDs green: 180/221. Scenarios passing: 257/314.
 | ROOM-10b | GREEN | 3 | http, ui |
 | ROOM-10c | GREEN | 4 | http, ui |
 | ROOM-10d | GREEN | 2 | http, ui |
-| ROOM-11b | RED | 3 | http, ui |
-| ROOM-11c | RED | 1 | ui |
-| ROOM-12 | RED | 1 | ui |
-| ROOM-12b | RED | 1 | ui |
+| ROOM-11b | GREEN | 3 | http, ui |
+| ROOM-11c | GREEN | 1 | ui |
+| ROOM-12 | GREEN | 1 | ui |
+| ROOM-12b | GREEN | 1 | ui |
 | ROOM-13 | GREEN | 3 | http |
 | ROOM-14 | GREEN | 1 | http |
 | CORR-1 | GREEN | 1 | http |
@@ -213,8 +213,8 @@ IDs green: 180/221. Scenarios passing: 257/314.
 | UI-4d | GREEN | 1 | ui |
 | UI-4c | GREEN | 1 | ui |
 | UI-5 | RED | 1 | ui |
-| UI-6 | RED | 1 | ui |
-| UI-6b | RED | 1 | ui |
+| UI-6 | GREEN | 1 | ui |
+| UI-6b | GREEN | 1 | ui |
 | UI-7 | GREEN | 2 | ui |
 | UI-7b | GREEN | 2 | ui |
 | UI-8 | GREEN | 2 | ui |
@@ -439,12 +439,12 @@ IDs green: 180/221. Scenarios passing: 257/314.
 | room.feature | A rect allows several doors on one wall | PASS |
 | room.feature | Changing a room to an ellipse validates its doors | PASS |
 | room.feature | A door edit replaces the whole array | PASS |
-| room.feature | The first door is number 1 | FAIL |
-| room.feature | The next door takes the highest number plus one | FAIL |
-| room.feature | A door number is drawn beside the door | FAIL |
-| room.feature | Added doors spread evenly along a wall | FAIL |
-| room.feature | Dragging a door adjusts its position | FAIL |
-| room.feature | Clicking a door with the door tool removes it | FAIL |
+| room.feature | The first door is number 1 | PASS |
+| room.feature | The next door takes the highest number plus one | PASS |
+| room.feature | A door number is drawn beside the door | PASS |
+| room.feature | Added doors spread evenly along a wall | PASS |
+| room.feature | Dragging a door adjusts its position | PASS |
+| room.feature | Clicking a door with the door tool removes it | PASS |
 | room.feature | Rect walls resolve by side | PASS |
 | room.feature | Triangle walls resolve by side | PASS |
 | room.feature | Hex walls resolve by side | PASS |

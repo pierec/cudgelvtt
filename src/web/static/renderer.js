@@ -1,6 +1,6 @@
 // The view, the render list derived from the objects to show, and drawing.
 
-import { byZThenId, corridorPoints, isResizable, worldAnchor } from "./model.js";
+import { byZThenId, corridorPoints, doorPoint, isResizable, worldAnchor } from "./model.js";
 
 const FULL_ZOOM = 1;
 const MIN_ZOOM = 0.1;
@@ -18,10 +18,16 @@ export const NOTE_PADDING = 4;
 export const DEFAULT_NOTE_SIZE = 14;
 export const LINE_HEIGHT_RATIO = 1.25;
 const HANDLE_SIZE = 8;
+const DOOR_COLOR = "#8a5a2b";
+const DOOR_RADIUS = 4;
+const DOOR_LABEL_SIZE = 12;
 const CORRIDOR_COLOR = "#d9d2c3";
 
 // How close, in CSS pixels, a press must be to a corner to grab its resize handle.
 export const HANDLE_REACH = 8;
+
+// How close, in CSS pixels, a press must be to a wall or a door to address it with the door tool.
+export const DOOR_REACH = 8;
 const CLIP_MARK_SIZE = 6;
 
 export function noteMeasurer(context) {
@@ -75,6 +81,14 @@ export function entryAt(renderList, point) {
   }
 
   return undefined;
+}
+
+// The door of a room's entry nearest a point, within `reach`; undefined for none.
+export function doorAt(entry, point, reach) {
+  const near = (entry.doors ?? []).map((door) => ({ door, distance: Math.hypot(door.x - point.x, door.y - point.y) }));
+  const nearest = near.sort((a, b) => a.distance - b.distance)[0];
+
+  return nearest && nearest.distance <= reach ? nearest.door : undefined;
 }
 
 // The corner of an entry whose handle lies within `reach` of the point, nearest first; -1 for none.
@@ -142,6 +156,10 @@ function renderEntry(object, objects, measure) {
   ];
 
   const entry = { id: object.id, kind: object.kind, center, corners: unrotated.map((corner) => rotatedAround(center, corner, object.rot)) };
+
+  if (object.kind === "room") {
+    return { ...entry, doors: (object.props?.doors ?? []).map((door) => ({ ...door, ...doorPoint(object, objects, door) })) };
+  }
 
   return object.kind === "note" ? { ...entry, rot: object.rot || 0, ...layoutNote(object, measure) } : entry;
 }
@@ -244,6 +262,10 @@ export function draw(context, pixelRatio, view, renderList, objects, selection) 
     drawOutline(context, entry, objects.get(entry.id));
   }
 
+  for (const entry of renderList) {
+    drawDoors(context, entry, view.zoom);
+  }
+
   for (const entry of renderList.filter((candidate) => selection.includes(candidate.id))) {
     drawSelectionMark(context, entry, view.zoom);
   }
@@ -252,6 +274,27 @@ export function draw(context, pixelRatio, view, renderList, objects, selection) 
   if (only && isResizable(objects.get(only.id))) {
     drawHandles(context, only, view.zoom);
   }
+}
+
+function drawDoors(context, entry, zoom) {
+  const radius = DOOR_RADIUS / zoom;
+
+  context.save();
+  context.font = `${DOOR_LABEL_SIZE / zoom}px ${NOTE_FONT}`;
+  context.textBaseline = "middle";
+
+  for (const door of entry.doors ?? []) {
+    context.fillStyle = DOOR_COLOR;
+    context.beginPath();
+    context.arc(door.x, door.y, radius, 0, 2 * Math.PI);
+    context.fill();
+    context.stroke();
+
+    context.fillStyle = TEXT_COLOR;
+    context.fillText(String(door.n), door.x + 2 * radius, door.y);
+  }
+
+  context.restore();
 }
 
 function drawHandles(context, entry, zoom) {

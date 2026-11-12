@@ -1,6 +1,6 @@
 import { createNoteEditor, createPopover, showRoster } from "./dom.js";
-import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, dropPatch, gesturePatch, gridPoint, gridResizePatch, hasArea, isResizable, newBox, newNote, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, worldAnchor } from "./model.js";
-import { HANDLE_REACH, buildRenderList, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
+import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, doorsWithAdded, doorsWithMoved, doorPoint, dropPatch, gesturePatch, gridPoint, gridResizePatch, hasArea, isResizable, newBox, newNote, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, wallAt, wallParameter, worldAnchor } from "./model.js";
+import { DOOR_REACH, HANDLE_REACH, doorAt, buildRenderList, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, readEventStream } from "./sync.js";
 
 const TOOLS = ["select", "pan", "room", "shape", "corridor", "note", "door", "image"];
@@ -143,8 +143,42 @@ function clickToSelect(event) {
   }
 }
 
+// The one selected room, which the door tool works on.
+function selectedRoom() {
+  const [only] = local.selection.length === 1 ? selectedObjects() : [];
+
+  return only?.kind === "room" ? only : undefined;
+}
+
+function renderEntryOf(object) {
+  return local.renderList.find((entry) => entry.id === object.id);
+}
+
+function clickDoorTool(event) {
+  const room = selectedRoom();
+  if (!room) {
+    return;
+  }
+
+  const point = pointerWorldPosition(event);
+  const reach = DOOR_REACH / view.zoom;
+  const doors = room.props.doors ?? [];
+  const door = doorAt(renderEntryOf(room), point, reach);
+
+  if (door) {
+    commitProps(room.id, { doors: doors.filter((candidate) => candidate.n !== door.n) });
+    return;
+  }
+
+  const wall = wallAt(room, local.shown, point, reach);
+  if (wall) {
+    commitProps(room.id, { doors: doorsWithAdded(doors, room.props.shape, wall.side, wall.t) });
+  }
+}
+
 const toolClicks = {
   select: clickToSelect,
+  door: clickDoorTool,
   note: (event) => placeNote(pointerWorldPosition(event)),
 };
 
@@ -276,6 +310,28 @@ function resizeGesture(event) {
   return editGesture(event, object, at, ["x", "y", "w", "h"], resizedTo);
 }
 
+// Dragging a door of the selected room slides it along its wall ([ROOM-12b]).
+function doorGesture(event) {
+  const room = selectedRoom();
+  const door = room && doorAt(renderEntryOf(room), pointerWorldPosition(event), DOOR_REACH / view.zoom);
+  if (!door) {
+    return null;
+  }
+
+  function slidTo(basis, carried) {
+    const t = wallParameter(basis, local.shown, door.side, carried);
+    const doors = basis.props.doors ?? [];
+    const current = doors.find((candidate) => candidate.n === door.n);
+    if (t === null || t === current?.t) {
+      return { props: basis.props };
+    }
+
+    return { props: { ...basis.props, doors: doorsWithMoved(doors, door.n, t) } };
+  }
+
+  return editGesture(event, room, doorPoint(room, local.shown, door), ["props"], slidTo);
+}
+
 function boxGesture(kind) {
   return (event) => {
     const id = newId();
@@ -305,6 +361,7 @@ function boxGesture(kind) {
 const toolGestures = {
   select: (event) => resizeGesture(event) ?? moveGesture(event),
   pan: panGesture,
+  door: doorGesture,
   room: boxGesture("room"),
   shape: boxGesture("shape"),
 };
