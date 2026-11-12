@@ -260,3 +260,47 @@ export function createSharePanel(panel, button, url) {
   button.addEventListener("click", () => (panel.open ? panel.close() : panel.show()));
   panel.querySelector('[data-part="close"]').addEventListener("click", () => panel.close());
 }
+
+// The notices of refused changes, each shown until it expires.
+export function showNotices(list, notices) {
+  list.replaceChildren(
+    ...notices.map((notice) => {
+      const item = document.createElement("li");
+      item.textContent = notice.message;
+
+      return item;
+    }),
+  );
+}
+
+// The state of the event stream: `connected`, `disconnected` while it is down, and `resyncing` from its return
+// until the snapshot arrives. Only the last two are shown.
+export function showConnection(banner, indicator, state) {
+  banner.hidden = state !== "disconnected";
+  indicator.hidden = state !== "resyncing";
+}
+
+// Clearing the board waits for the member to confirm; `confirmed()` is told when they do.
+export function createClearConfirmation(dialog, button, confirmed) {
+  button.addEventListener("click", () => dialog.showModal());
+  dialog.querySelector('[data-part="cancel"]').addEventListener("click", () => dialog.close());
+  dialog.querySelector('[data-part="confirm"]').addEventListener("click", () => {
+    dialog.close();
+    confirmed();
+  });
+}
+
+// The rejoin overlay, laid over the board when the session is no longer accepted; `rejoin()` is told when the
+// member chooses to rejoin.
+export function createRejoinOverlay(dialog, rejoin) {
+  dialog.addEventListener("cancel", (event) => event.preventDefault());
+  dialog.querySelector('[data-part="rejoin"]').addEventListener("click", rejoin);
+
+  return {
+    open() {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    },
+  };
+}

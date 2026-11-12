@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 197/221. Scenarios passing: 279/315.
+IDs green: 201/221. Scenarios passing: 285/315.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -21,7 +21,7 @@ IDs green: 197/221. Scenarios passing: 279/315.
 | CHAM-4e | GREEN | 1 | http |
 | CHAM-5 | GREEN | 1 | http |
 | CHAM-6 | GREEN | 2 | http |
-| CHAM-6b | RED | 1 | ui |
+| CHAM-6b | GREEN | 1 | ui |
 | CHAM-6c | GREEN | 1 | http |
 | CHAM-7 | GREEN | 1 | http |
 | PRES-1 | GREEN | 1 | http |
@@ -98,7 +98,7 @@ IDs green: 197/221. Scenarios passing: 279/315.
 | OPS-4 | GREEN | 1 | http |
 | OPS-5 | GREEN | 1 | http |
 | OPS-6 | GREEN | 1 | http |
-| OPS-6b | RED | 1 | ui |
+| OPS-6b | GREEN | 1 | ui |
 | OPS-7 | GREEN | 1 | http |
 | OPS-8 | GREEN | 2 | http |
 | OPS-8b | GREEN | 1 | http |
@@ -182,7 +182,7 @@ IDs green: 197/221. Scenarios passing: 279/315.
 | MEM-1e | GREEN | 1 | http |
 | MEM-1f | GREEN | 1 | http |
 | MEM-1g | GREEN | 1 | http |
-| MEM-2 | RED | 2 | ui |
+| MEM-2 | GREEN | 2 | ui |
 | MEM-3 | GREEN | 2 | http |
 | MEM-3b | GREEN | 1 | http |
 | MEM-3c | GREEN | 3 | http |
@@ -222,7 +222,7 @@ IDs green: 197/221. Scenarios passing: 279/315.
 | UI-9 | GREEN | 2 | ui |
 | UI-10 | GREEN | 2 | ui |
 | UI-10b | GREEN | 1 | ui |
-| UI-11 | RED | 4 | ui |
+| UI-11 | GREEN | 4 | ui |
 | UI-12 | GREEN | 2 | http, ui |
 | UI-13 | GREEN | 1 | ui |
 
@@ -269,7 +269,7 @@ IDs green: 197/221. Scenarios passing: 279/315.
 | cham.feature | An unauthenticated visitor gets the join form | PASS |
 | cham.feature | A joined member gets the board shell | PASS |
 | cham.feature | The server-rendered page escapes the chamber name | PASS |
-| cham.feature | An expired session opens the rejoin overlay over the board | FAIL |
+| cham.feature | An expired session opens the rejoin overlay over the board | PASS |
 | cham.feature | A chamber that does not exist responds not found | PASS |
 | cham.feature | Any member can rename the chamber | PASS |
 | conf.feature | The server starts with no configuration | PASS |
@@ -309,7 +309,7 @@ IDs green: 197/221. Scenarios passing: 279/315.
 | mem.feature | A repeated image counts once | PASS |
 | mem.feature | The subscriber quota refuses another connection | PASS |
 | mem.feature | The chamber quota refuses another chamber | PASS |
-| mem.feature | A quota rejection shows a notice | FAIL |
+| mem.feature | A quota rejection shows a notice | PASS |
 | mem.feature | An idle chamber is unloaded | PASS |
 | mem.feature | A connected chamber stays loaded | PASS |
 | mem.feature | Reconnecting after an unload restores identical state | PASS |
@@ -356,7 +356,7 @@ IDs green: 197/221. Scenarios passing: 279/315.
 | ops.feature | A patch cannot change an immutable field | PASS |
 | ops.feature | An op on an unknown id is a silent no-op | PASS |
 | ops.feature | Clear removes every object | PASS |
-| ops.feature | Clearing asks for confirmation first | FAIL |
+| ops.feature | Clearing asks for confirmation first | PASS |
 | ops.feature | A meta op updates the stored chamber meta | PASS |
 | ops.feature | A retried op returns its original seq | PASS |
 | ops.feature | Op ids are scoped to the sending client | PASS |
@@ -510,9 +510,9 @@ IDs green: 197/221. Scenarios passing: 279/315.
 | ui.feature | The share panel withholds the obol | PASS |
 | ui.feature | The obol is displayed once after creation | PASS |
 | ui.feature | A failed join shows a message | PASS |
-| ui.feature | A lost connection shows the banner | FAIL |
-| ui.feature | A restored connection shows the resync indicator | FAIL |
-| ui.feature | A rejected op shows a transient notice | FAIL |
+| ui.feature | A lost connection shows the banner | PASS |
+| ui.feature | A restored connection shows the resync indicator | PASS |
+| ui.feature | A rejected op shows a transient notice | PASS |
 | ui.feature | The client renders user text literally | PASS |
 | ui.feature | The test seam is available | PASS |
 | undo.feature | A reload empties the history | NOT RUN |

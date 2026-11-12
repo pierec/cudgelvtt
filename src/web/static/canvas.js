@@ -1,4 +1,4 @@
-import { createNoteEditor, createPopover, createSharePanel, createTopBar, showRoster } from "./dom.js";
+import { createClearConfirmation, createNoteEditor, createPopover, createRejoinOverlay, createSharePanel, createTopBar, showConnection, showNotices, showRoster } from "./dom.js";
 import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, doorsWithAdded, doorsWithMoved, doorPoint, dropPatch, endpointAt, gesturePatch, gridPoint, gridResizePatch, hasArea, isResizable, newBox, newCorridor, newImage, newNote, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, sameCorridorPoint, wallAt, wallParameter, worldAnchor } from "./model.js";
 import { DOOR_REACH, HANDLE_REACH, doorAt, buildRenderList, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, readEventStream } from "./sync.js";
@@ -8,6 +8,19 @@ const WHEEL_LINE_PIXELS = 40;
 const TEXT_ENTRY = "input, textarea, select, [contenteditable]";
 const SPACE_ACTIVATED = `${TEXT_ENTRY}, button, a[href], summary`;
 const CHAMBER_PATH = location.pathname.match(/^\/c\/[^/]+/)[0];
+const NOTICE_MS = 6000;
+const RECONNECT_DELAYS_MS = [250, 500, 1000, 2000, 4000];
+const SESSION_REFUSAL = "invalid_session";
+const UNAUTHORIZED = 401;
+
+const REFUSAL_MESSAGES = {
+  invalid_session: "Your session has ended; rejoin to keep editing.",
+  object_quota_exceeded: "The board holds as many objects as it may.",
+  image_quota_exceeded: "The chamber holds as many images as it may.",
+  image_too_large: "That image is too large.",
+  payload_too_large: "That change is too large.",
+  unsent: "The change could not be sent.",
+};
 
 const canvas = document.querySelector("canvas");
 const context = canvas.getContext("2d");
@@ -16,10 +29,16 @@ const snapBox = document.getElementById("snap");
 const toolButtons = [...document.querySelectorAll("button[data-tool]")];
 const rosterList = document.getElementById("roster");
 const rosterCount = document.getElementById("roster-count");
+const noticeList = document.getElementById("notices");
+const connectionBanner = document.getElementById("connection-banner");
+const resyncingIndicator = document.getElementById("resyncing");
 
 const topBar = createTopBar(document.getElementById("chamber-name"), document.getElementById("grid-period"), (patch) => ops.submit({ type: "meta", patch }));
 
 createSharePanel(document.getElementById("share-panel"), document.getElementById("share"), `${location.origin}${CHAMBER_PATH}`);
+createClearConfirmation(document.getElementById("clear-confirmation"), document.getElementById("clear"), () => ops.submit({ type: "clear" }));
+
+const rejoinOverlay = createRejoinOverlay(document.getElementById("rejoin"), rejoin);
 
 const measureNote = noteMeasurer(context);
 const model = createModel();
@@ -47,6 +66,7 @@ const local = {
   drawing: null,
   shown: model.objects,
   renderList: [],
+  connection: "connecting",
 };
 
 let drawScheduled = false;
@@ -556,7 +576,34 @@ function dropSettledPreviews() {
   return dropped;
 }
 
-function opSettled(op) {
+// Every refused op or upload leaves a notice for a while ([UI-11], [MEM-2]); a refused session also opens the
+// rejoin overlay over the board ([CHAM-6b]).
+function refused(code) {
+  const notice = { code, message: REFUSAL_MESSAGES[code] ?? `The change was refused: ${code}.` };
+
+  local.notices = [...local.notices, notice];
+  showNotices(noticeList, local.notices);
+
+  setTimeout(() => {
+    local.notices = local.notices.filter((shown) => shown !== notice);
+    showNotices(noticeList, local.notices);
+  }, NOTICE_MS);
+
+  if (code === SESSION_REFUSAL) {
+    rejoinOverlay.open();
+  }
+}
+
+// Without a valid session the chamber page is the join form, which leads back to the board once joined.
+function rejoin() {
+  location.assign(CHAMBER_PATH);
+}
+
+function opSettled(op, refusal) {
+  if (refusal !== null) {
+    refused(refusal);
+  }
+
   if (op.type === "delete") {
     pendingDeletes.delete(op.id);
   }
@@ -625,11 +672,17 @@ function placeNote(clicked) {
 async function uploadImage(file) {
   try {
     const response = await fetch(`${CHAMBER_PATH}/img`, { method: "POST", headers: { "Content-Type": file.type }, body: file });
+    if (response.ok) {
+      return await response.json();
+    }
 
-    return response.ok ? await response.json() : null;
+    const reply = await response.json().catch(() => ({}));
+    refused(String(reply.error ?? response.status));
   } catch {
-    return null;
+    refused("unsent");
   }
+
+  return null;
 }
 
 async function placeImage(file, dropped) {
@@ -840,11 +893,17 @@ new ResizeObserver(fitCanvasToLayout).observe(canvas);
 installSeam();
 selectTool(local.tool);
 
-readEventStream(`${CHAMBER_PATH}/events`, {
+function showConnectionState(state) {
+  local.connection = state;
+  showConnection(connectionBanner, resyncingIndicator, state);
+}
+
+const streamHandlers = {
   snapshot(snapshot) {
     applySnapshot(model, snapshot);
     ops.resync(snapshot.seq);
     showRoster(rosterList, rosterCount, model.peers);
+    showConnectionState("connected");
     boardChanged();
   },
 
@@ -860,4 +919,39 @@ readEventStream(`${CHAMBER_PATH}/events`, {
     }
     boardChanged();
   },
-});
+};
+
+function streamOpened() {
+  if (local.connection === "disconnected") {
+    showConnectionState("resyncing");
+  }
+}
+
+// Keeps the event stream open: a stream that ends or fails is reopened with a fresh handshake ([SYNC-6],
+// [SYNC-9b]), and the board stays as last known meanwhile. A refused session stops it until the member rejoins.
+async function stayConnected() {
+  for (let attempt = 0; ; attempt += 1) {
+    let opened = false;
+
+    try {
+      await readEventStream(`${CHAMBER_PATH}/events`, streamHandlers, () => {
+        opened = true;
+        streamOpened();
+      });
+    } catch (error) {
+      if (error.status === UNAUTHORIZED) {
+        rejoinOverlay.open();
+        return;
+      }
+    }
+
+    if (opened) {
+      attempt = 0;
+    }
+
+    showConnectionState("disconnected");
+    await new Promise((resume) => setTimeout(resume, RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)]));
+  }
+}
+
+stayConnected();

@@ -13,12 +13,15 @@ export function newId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-// Resolves when the server ends the stream; rejects when it refuses or the connection fails.
-export async function readEventStream(url, handlers) {
+// Resolves when the server ends the stream; rejects when it refuses, with the refusal's `status`, or when the
+// connection fails. `opened()` is told once the server accepts the stream, before any event arrives.
+export async function readEventStream(url, handlers, opened = () => {}) {
   const response = await fetch(url, { headers: { Accept: "text/event-stream" } });
   if (!response.ok || !response.body) {
-    throw new Error(`event stream refused: ${response.status}`);
+    throw Object.assign(new Error(`event stream refused: ${response.status}`), { status: response.status });
   }
+
+  opened();
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
