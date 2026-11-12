@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.17, frozen for the v1 acceptance suite.
+Status: v0.18, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -115,6 +115,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [CHAM-4e] A display name MUST be 1 to 40 characters after trimming; otherwise the rename is rejected with `invalid_display_name`.
 - [CHAM-4f] A join gives the member a lost-soul display name: `Lost soul #` followed by 4 random characters from the [CHAM-2] alphabet (`Lost soul #K7QM`), drawn again while a connected member of the chamber holds it.
 - [CHAM-4g] A member changes their display name via `POST /c/{id}/name`; the server re-issues the session cookie, with the same `client_id` and attributes, carrying the new name.
+- [CHAM-4h] `POST /c/{id}/join` joins like `POST /join` ([CHAM-4]), but only into the chamber named in its path: an obol for any other chamber is rejected with `invalid_obol`, and no session is issued. The join form at `GET /c/{id}` uses it.
 - [CHAM-5] (tombstone) withdrawn: display names are unique among connected members ([CHAM-5b]).
 - [CHAM-5b] No two connected members of a chamber share a display name; names compare ignoring case.
 - [CHAM-5c] A rename to a name that another connected member holds is rejected with `name_taken`; a member may change the case of their own name.
@@ -378,6 +379,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 | `POST /chambers`         | no      | 201 `{id, obol, url}`                                        |
 | `POST /join`             | no      | 200 `{id, client_id, name, url}` + session cookie            |
 | `GET /c/{id}`            | no      | 200 board shell with a valid session, else 200 join form     |
+| `POST /c/{id}/join`      | no      | 200 `{id, client_id, name, url}` + session cookie            |
 | `POST /c/{id}/name`      | yes     | 200 `{client_id, name}` + session cookie                     |
 | `GET /c/{id}/events`     | yes     | 200 SSE stream                                               |
 | `POST /c/{id}/ops`       | yes     | 200 `{seq}`; `{seq: null}` for a no-op                       |
@@ -411,7 +413,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 
 - [API-5] Image uploads accept PNG, JPEG, WebP, and GIF identified by magic bytes, whatever the declared type; anything else is rejected with `unsupported_image`.
 - [API-6] Image responses carry the sniffed `Content-Type` and `X-Content-Type-Options: nosniff`.
-- [API-8] `POST /chambers` takes a JSON body `{name?}`, `POST /join` takes `{obol}`, and `POST /c/{id}/name` takes `{name}`.
+- [API-8] `POST /chambers` takes a JSON body `{name?}`, `POST /join` and `POST /c/{id}/join` take `{obol}`, and `POST /c/{id}/name` takes `{name}`.
 - [API-7] An image path that is not a stored file of this chamber, including any traversal attempt, responds 404 `not_found`.
 
 ## UI — User interface
@@ -503,6 +505,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.18: a visitor on one chamber's join form expects to enter that chamber, but `POST /join` admits to whichever chamber the obol names. The join form now posts to `POST /c/{id}/join`, which refuses an obol for any other chamber; `POST /join` stays for the landing page, which has only the obol (ADR 0026). Reworded [API-1], [API-8]; added [CHAM-4h].
 - v0.17: grid snapping covers every object, not only rooms and shapes, so notes and images also snap when created, moved or resized. Reworded [UI-8b].
 - v0.16: a `color` prop is limited to `#rrggbb`. The server accepted any string, and a client that passed it to a style could be made to fetch a URL; clients still treat the value as untrusted. Added [OBJ-13] and [OPS-10t].
 - v0.15: display names are unique among connected members, ignoring case. Presence is the only place names meet, so a stored member list is not needed: a rename to a taken name is refused, and a member returning under a name taken meanwhile is connected as a fresh lost soul. A lost soul's suffix is 4 random characters, redrawn while taken, instead of the lowest free number, which two simultaneous joins could both take. Reworded [CHAM-4f], [UI-14], [UI-14b], [API-4]; withdrew [CHAM-5]; added [CHAM-5b], [CHAM-5c], [CHAM-5d], [UI-14d].
