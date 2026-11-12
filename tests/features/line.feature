@@ -1,6 +1,6 @@
-@corr
-Feature: Corridor anchoring
-  Corridor endpoints can attach to room walls and follow those rooms.
+@line
+Feature: Lines
+  A line connects two ends, each free on the board or attached to an object that it follows.
 
   Rule: Server behavior
 
@@ -8,82 +8,85 @@ Feature: Corridor anchoring
       Given a chamber with Alice and Bob connected
       And a rect room "Hall" at (100, 100) sized 40 by 20
 
-    @CORR-1 @OPS-10k @http
-    Scenario: A corridor cannot have a parent
-      When Alice adds a corridor "Tunnel" with parent "Hall"
-      Then the op is rejected with status 422 and code "corridor_cannot_have_parent"
+    @LINE-1 @OPS-10w @mapping @http
+    Scenario: A line cannot be added with a parent
+      When Alice adds a line "Rope" with parent "Hall"
+      Then the op is rejected with status 422 and code "line_cannot_have_parent"
 
-    @CORR-3 @http
+    @LINE-1 @OPS-10w @mapping @http
+    Scenario: A line cannot be moved into a room
+      Given a line "Rope" from (0, 0) to (40, 20)
+      When Alice patches "Rope" with parent "Hall" at (3, 4)
+      Then the op is rejected with status 422 and code "line_cannot_have_parent"
+
+    @LINE-2 @mapping @http
+    Scenario Outline: A line end can attach to any other kind of object
+      Given a valid <kind> "Thing"
+      When Alice adds a line "Rope" from (0, 0) to "Thing"
+      Then Bob receives "Rope" with its last end attached to "Thing"
+
+      Examples:
+        | kind    |
+        | room    |
+        | shape   |
+        | note    |
+        | image   |
+        | feature |
+
+    @LINE-2 @OPS-10y @mapping @http
+    Scenario: A line end cannot attach to another line
+      Given a line "Rope" from (0, 0) to (40, 20)
+      When Alice adds a line "Cord" from (0, 0) to "Rope"
+      Then the op is rejected with status 422 and code "invalid_attachment"
+
+    @LINE-3 @mapping @http
     Scenario: The snapshot keeps the attachment reference
-      Given a corridor "Tunnel" attached to side "N" of "Hall" at t 0.5
+      Given a line "Rope" from (10, 20) to "Hall"
       When Carol joins the chamber
       And Carol connects
-      Then Carol's snapshot has "Tunnel" with its last point referencing "Hall" side "N" at t 0.5
+      Then Carol's snapshot has "Rope" with its last end attached to "Hall"
 
-    @CORR-3 @http
+    @LINE-3 @mapping @http
     Scenario: A room move leaves the attachment reference untouched
-      Given a corridor "Tunnel" attached to side "N" of "Hall" at t 0.5
+      Given a line "Rope" from (10, 20) to "Hall"
       When Alice moves "Hall" to (500, 500)
       And Carol joins the chamber
       And Carol connects
-      Then Carol's snapshot has "Tunnel" with its last point referencing "Hall" side "N" at t 0.5
+      Then Carol's snapshot has "Rope" with its last end attached to "Hall"
 
-    @CORR-3b @http
-    Scenario: A room move sends no corridor op
-      Given a corridor "Tunnel" attached to side "N" of "Hall" at t 0.5
+    @LINE-3b @mapping @http
+    Scenario: A room move sends no line op
+      Given a line "Rope" from (10, 20) to "Hall"
       When Alice moves "Hall" to (500, 500)
       Then Bob receives exactly 1 op
 
-    @CORR-4 @http
-    Scenario: Deleting a room frees attached endpoints in the stored state
-      Given a corridor "Tunnel" anchored at (10, 20) attached to side "N" of "Hall" at t 0.5
+    @LINE-3b @mapping @http
+    Scenario: Moving an attached note into a room sends no line op
+      Given a note "Scrap" at (300, 300)
+      And a line "Rope" from (10, 20) to "Scrap"
+      When Alice patches "Scrap" with parent "Hall" at (3, 4)
+      Then Bob receives exactly 1 op
+
+    @LINE-4 @mapping @http
+    Scenario: Deleting an object frees attached ends in the stored state
+      Given a line "Rope" anchored at (10, 20) from (10, 20) to "Hall"
       When Alice deletes "Hall"
       And Carol joins the chamber
       And Carol connects
-      Then Carol's snapshot has "Tunnel" with a Free last point at dx 110 and dy 80
+      Then Carol's snapshot has "Rope" with a Free last end at dx 110 and dy 90
 
-    @CORR-4b @http
-    Scenario: The delete event carries the corridor conversion
-      Given a corridor "Tunnel" anchored at (10, 20) attached to side "N" of "Hall" at t 0.5
+    @LINE-4b @mapping @http
+    Scenario: The delete event carries the line conversion
+      Given a line "Rope" anchored at (10, 20) from (10, 20) to "Hall"
       When Alice deletes "Hall"
-      Then Bob's delete event for "Hall" has an effect on "Tunnel" whose last point is Free at dx 110 and dy 80
+      Then Bob's delete event for "Hall" has an effect on "Rope" whose last end is Free at dx 110 and dy 90
 
-    @CORR-6 @OPS-10p @http
-    Scenario: A middle point cannot attach
-      When Alice adds a corridor "Tunnel" with an attached middle point
-      Then the op is rejected with status 422 and code "invalid_corridor"
-
-    @CORR-4 @mapping @http
-    Scenario: Deleting a room frees door-attached endpoints
-      Given a rect room "Gatehouse" at (300, 100) sized 40 by 20 with a north door at t 0.5
-      And a corridor "Tunnel" anchored at (10, 20) attached to door 1 of "Gatehouse"
-      When Alice deletes "Gatehouse"
-      Then Bob's delete event for "Gatehouse" has an effect on "Tunnel" whose last point is Free at dx 310 and dy 80
-
-    @CORR-8 @mapping @http
-    Scenario: Removing a door moves its corridor ends onto the wall
-      Given a rect room "Gatehouse" at (300, 100) sized 40 by 20 with a north door at t 0.5
-      And a corridor "Tunnel" attached to door 1 of "Gatehouse"
-      When Alice removes door 1 of "Gatehouse"
-      And Carol joins the chamber
-      And Carol connects
-      Then Carol's snapshot has "Tunnel" with its last point referencing "Gatehouse" side "N" at t 0.5
-
-    @CORR-8 @mapping @http
-    Scenario: A door kept by an update keeps its corridor ends
-      Given a rect room "Gatehouse" at (300, 100) sized 40 by 20 with a north door at t 0.5
-      And a corridor "Tunnel" attached to door 1 of "Gatehouse"
-      When Alice replaces the doors of "Gatehouse" with:
-        | side | t   | n |
-        | N    | 0.2 | 1 |
-      Then Bob's op event has empty effects
-
-    @CORR-8b @SYNC-3 @mapping @http
-    Scenario: The update event carries the door conversion
-      Given a rect room "Gatehouse" at (300, 100) sized 40 by 20 with a north door at t 0.5
-      And a corridor "Tunnel" attached to door 1 of "Gatehouse"
-      When Alice removes door 1 of "Gatehouse"
-      Then Bob's update event for "Gatehouse" has an effect on "Tunnel" whose last point references "Gatehouse" side "N" at t 0.5
+    @LINE-4 @LINE-4b @mapping @http
+    Scenario: A deleted child frees ends at its world center
+      Given a note "Scrap" at (5, 6) sized 10 by 10 inside "Hall"
+      And a line "Rope" anchored at (10, 20) from (10, 20) to "Scrap"
+      When Alice deletes "Scrap"
+      Then Bob's delete event for "Scrap" has an effect on "Rope" whose last end is Free at dx 100 and dy 91
 
   Rule: Client behavior
 
@@ -91,94 +94,117 @@ Feature: Corridor anchoring
       Given a board open for Alice in a new chamber
       And a rect room "Hall" at (100, 100) sized 40 by 20
 
-    @CORR-2 @CORR-3b @ui
-    Scenario: An attached endpoint follows a moved room
-      Given a corridor "Tunnel" attached to side "N" of "Hall" at t 0.5
-      When another member moves "Hall" to (300, 300)
-      Then Alice's render list places the endpoint at world (320, 300)
+    @LINE-3b @UI-17 @mapping @ui
+    Scenario: An attached end follows a moved room
+      Given a line "Rope" from (300, 300) to "Hall"
+      When another member moves "Hall" to (500, 100)
+      Then Alice's render list places the last end of "Rope" at world (520, 110)
 
-    @CORR-3b @ui
-    Scenario: An attached endpoint follows a resized room
-      Given a corridor "Tunnel" attached to side "E" of "Hall" at t 0.5
+    @LINE-3b @mapping @ui
+    Scenario: An attached end follows a resized room
+      Given a line "Rope" from (300, 300) to "Hall"
       When another member resizes "Hall" to 80 by 20
-      Then Alice's render list places the endpoint at world (180, 110)
+      Then Alice's render list places the last end of "Rope" at world (140, 110)
 
-    @CORR-4b @ui
-    Scenario: The client applies the corridor conversion
-      Given a corridor "Tunnel" anchored at (10, 20) attached to side "N" of "Hall" at t 0.5
+    @LINE-3b @ROOM-5 @mapping @ui
+    Scenario: An end attached to a child follows its room
+      Given a note "Scrap" at (5, 6) sized 10 by 10 inside "Hall"
+      And a line "Rope" from (300, 300) to "Scrap"
+      When another member moves "Hall" to (200, 100)
+      Then Alice's render list places the last end of "Rope" at world (210, 111)
+
+    @LINE-4b @mapping @ui
+    Scenario: The client applies the line conversion
+      Given a line "Rope" anchored at (10, 20) from (10, 20) to "Hall"
       When another member deletes "Hall"
-      Then Alice's render list places the endpoint at world (120, 100)
+      Then the last end of "Rope" is Free at (120, 110) in Alice's model
 
-    @CORR-5 @ui
-    Scenario: Releasing an endpoint near a wall attaches it
-      Given a corridor "Tunnel" with a free last point at (300, 300)
-      When Alice drags that endpoint to (122, 98)
-      Then the last point of "Tunnel" references "Hall" side "N" in Alice's model
+    @LINE-5 @mapping @ui
+    Scenario: Releasing an end over an object attaches it
+      Given a line "Rope" from (300, 300) to (400, 300)
+      When Alice drags the last end of "Rope" to (125, 105)
+      Then the last end of "Rope" is attached to "Hall" in Alice's model
 
-    @CORR-5d @ui
-    Scenario: An attaching endpoint ignores grid snapping
-      Given a corridor "Tunnel" with a free last point at (300, 300)
-      When Alice drags that endpoint to (122, 98)
-      Then the last point of "Tunnel" has t 0.55 in Alice's model
+    @LINE-5 @UI-16 @mapping @ui
+    Scenario: A freshly drawn line attaches its last end
+      When Alice drags with the line tool from (300, 300) to (125, 105)
+      Then the last end of the new line is attached to "Hall" in Alice's model
 
-    @CORR-5 @ui
-    Scenario: A freshly drawn endpoint attaches
-      When Alice clicks points (300, 300) and (122, 98) with the corridor tool
-      And Alice finishes the corridor with the Esc key
-      Then the last point of the new corridor references "Hall" side "N" in Alice's model
+    @LINE-5 @UI-16 @mapping @ui
+    Scenario: A freshly drawn line attaches its first end
+      When Alice drags with the line tool from (125, 105) to (300, 300)
+      Then the first end of the new line is attached to "Hall" in Alice's model
 
-    @CORR-5b @ui
-    Scenario: An endpoint within one grid period attaches
-      Given a corridor "Tunnel" with a free last point at (300, 300)
-      When Alice drags that endpoint to (122, 92)
-      Then the last point of "Tunnel" references "Hall" side "N" in Alice's model
+    @LINE-5 @mapping @ui
+    Scenario: The topmost object under the end wins
+      Given a note "Scrap" at (110, 100) sized 20 by 20
+      And a line "Rope" from (300, 300) to (400, 300)
+      When Alice drags the last end of "Rope" to (120, 110)
+      Then the last end of "Rope" is attached to "Scrap" in Alice's model
 
-    @CORR-5b @ui
-    Scenario: An endpoint beyond one grid period stays free
-      Given a corridor "Tunnel" with a free last point at (300, 300)
-      When Alice drags that endpoint to (122, 88)
-      Then the last point of "Tunnel" is Free in Alice's model
+    @LINE-5 @mapping @ui
+    Scenario: An object under the end wins over a nearer one
+      Given a rect room "Cavern" at (300, 100) sized 100 by 100
+      And a note "Scrap" at (340, 140) sized 20 by 20
+      And a line "Rope" from (500, 300) to (600, 300)
+      When Alice drags the last end of "Rope" to (350, 135)
+      Then the last end of "Rope" is attached to "Cavern" in Alice's model
 
-    @CORR-5b @ui
+    @LINE-5 @mapping @ui
+    Scenario: The nearest outline wins near several objects
+      Given a note "Scrap" at (100, 130) sized 40 by 10
+      And a line "Rope" from (300, 300) to (400, 300)
+      When Alice drags the last end of "Rope" to (120, 126)
+      Then the last end of "Rope" is attached to "Scrap" in Alice's model
+
+    @LINE-5 @mapping @ui
+    Scenario: A line end never attaches to another line
+      Given a line "Cord" from (200, 200) to (200, 300)
+      And a line "Rope" from (400, 250) to (450, 250)
+      When Alice drags the last end of "Rope" to (200, 250)
+      Then the last end of "Rope" is Free in Alice's model
+
+    @LINE-5 @LINE-5b @mapping @ui
+    Scenario: An end within one grid period attaches
+      Given a line "Rope" from (300, 300) to (400, 300)
+      When Alice drags the last end of "Rope" to (122, 92)
+      Then the last end of "Rope" is attached to "Hall" in Alice's model
+
+    @LINE-5b @mapping @ui
+    Scenario: An end beyond one grid period stays free
+      Given a line "Rope" from (300, 300) to (400, 300)
+      When Alice drags the last end of "Rope" to (122, 88)
+      Then the last end of "Rope" is Free in Alice's model
+
+    @LINE-5b @mapping @ui
     Scenario: Snap distance scales with the grid
       Given the grid period is 25
-      And a corridor "Tunnel" with a free last point at (300, 300)
-      When Alice drags that endpoint to (122, 80)
-      Then the last point of "Tunnel" references "Hall" side "N" in Alice's model
+      And a line "Rope" from (300, 300) to (400, 300)
+      When Alice drags the last end of "Rope" to (122, 80)
+      Then the last end of "Rope" is attached to "Hall" in Alice's model
 
-    @CORR-5c @ui
-    Scenario: Dragging an attached endpoint away detaches it
-      Given a corridor "Tunnel" attached to side "N" of "Hall" at t 0.5
-      When Alice drags that endpoint to (400, 400)
-      Then the last point of "Tunnel" is Free in Alice's model
-      And Alice's render list places the endpoint at world (400, 400)
+    @LINE-5 @LINE-5b @mapping @ui
+    Scenario: Snap distance is measured to the drawn outline
+      Given an ellipse room "Pool" at (200, 100) sized 40 by 40
+      And a line "Rope" from (300, 300) to (400, 300)
+      When Alice drags the last end of "Rope" to (195, 95)
+      Then the last end of "Rope" is Free in Alice's model
 
-    @CORR-7 @mapping @ui
-    Scenario: Releasing an endpoint near a door attaches it to the door
-      Given a rect room "Gatehouse" at (300, 100) sized 40 by 20 with a north door at t 0.5
-      And a corridor "Tunnel" with a free last point at (500, 500)
-      When Alice drags that endpoint to (324, 96)
-      Then the last point of "Tunnel" references door 1 of "Gatehouse" in Alice's model
+    @LINE-5c @UI-8b @mapping @ui
+    Scenario: An end released away from every object is free on the grid
+      Given a line "Rope" from (300, 300) to (400, 300)
+      When Alice drags the last end of "Rope" to (403, 397)
+      Then the last end of "Rope" is Free at (400, 400) in Alice's model
 
-    @CORR-7 @mapping @ui
-    Scenario: An endpoint beyond a door's reach attaches to the wall
-      Given a rect room "Gatehouse" at (300, 100) sized 40 by 20 with a north door at t 0.5
-      And a corridor "Tunnel" with a free last point at (500, 500)
-      When Alice drags that endpoint to (334, 98)
-      Then the last point of "Tunnel" references "Gatehouse" side "N" in Alice's model
+    @LINE-5c @mapping @ui
+    Scenario: A free end keeps its exact position with snapping off
+      Given Alice turned snapping off
+      And a line "Rope" from (300, 300) to (400, 300)
+      When Alice drags the last end of "Rope" to (403, 397)
+      Then the last end of "Rope" is Free at (403, 397) in Alice's model
 
-    @CORR-7b @mapping @ui
-    Scenario: A door-attached endpoint follows its door
-      Given a rect room "Gatehouse" at (300, 100) sized 40 by 20 with a north door at t 0.5
-      And a corridor "Tunnel" attached to door 1 of "Gatehouse"
-      When another member replaces the doors of "Gatehouse" with:
-        | side | t   | n |
-        | N    | 0.2 | 1 |
-      Then Alice's render list places the endpoint at world (308, 100)
-
-    @CORR-8b @mapping @ui
-    Scenario: The client applies the door conversion
-      Given a rect room "Gatehouse" at (300, 100) sized 40 by 20 with a north door at t 0.5
-      And a corridor "Tunnel" attached to door 1 of "Gatehouse"
-      When another member removes door 1 of "Gatehouse"
-      Then the last point of "Tunnel" references "Gatehouse" side "N" in Alice's model
+    @LINE-5c @mapping @ui
+    Scenario: Dragging an attached end away detaches it
+      Given a line "Rope" from (300, 300) to "Hall"
+      When Alice drags the last end of "Rope" to (400, 400)
+      Then the last end of "Rope" is Free at (400, 400) in Alice's model

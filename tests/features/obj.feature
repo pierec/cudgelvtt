@@ -103,33 +103,35 @@ Feature: Object model
     Given a board open for Alice containing a note "Scrap" at (40, 60) sized 20 by 10 with rot 90
     Then Alice's render list has the first corner of "Scrap" at (55, 55)
 
-  @OBJ-5b @OPS-10j @http
+  @OBJ-5b @OPS-10j @mapping @http
   Scenario Outline: Structural kinds cannot rotate
     When Alice adds a <kind> "Thing" with rot 45
     Then the op is rejected with status 422 and code "rotation_not_allowed"
 
     Examples:
-      | kind     |
-      | room     |
-      | corridor |
+      | kind    |
+      | room    |
+      | line    |
+      | feature |
 
-  @OBJ-6 @http
+  @OBJ-6 @mapping @http
   Scenario Outline: Each kind can be added
     When Alice adds a valid <kind> "Thing"
     Then Bob receives "Thing" of kind "<kind>"
 
     Examples:
-      | kind     |
-      | room     |
-      | corridor |
-      | image    |
-      | note     |
-      | shape    |
+      | kind    |
+      | room    |
+      | line    |
+      | image   |
+      | note    |
+      | shape   |
+      | feature |
 
-  @OBJ-7 @http
-  Scenario Outline: Rooms accept every shape
+  @OBJ-7 @mapping @http
+  Scenario Outline: Rooms accept every preset shape
     When Alice adds a <shape> room "Hall" at (0, 0) sized 40 by 20
-    Then Bob receives "Hall" with props "shape, label, color, doors"
+    Then Bob receives "Hall" with props "shape, label, color"
     And "Hall" has shape "<shape>"
 
     Examples:
@@ -139,10 +141,22 @@ Feature: Object model
       | triangle |
       | hex      |
 
-  @OBJ-8 @http
-  Scenario: A plain shape carries its props
+  @OBJ-7 @OBJ-16 @mapping @http
+  Scenario: A polygon room carries its points
+    When Alice adds a poly room "Hall" at (0, 0) sized 40 by 20 with points (0, 0) (1, 0) (0.5, 1)
+    Then Bob receives "Hall" with props "shape, label, color, points"
+    And "Hall" has points (0, 0) (1, 0) (0.5, 1)
+
+  @OBJ-8 @mapping @http
+  Scenario: A preset shape carries its props
     When Alice adds a hex shape "Altar" at (0, 0) sized 20 by 20
-    Then Bob receives "Altar" with props "shape, color"
+    Then Bob receives "Altar" with props "shape, label, color"
+
+  @OBJ-8 @OBJ-16 @mapping @http
+  Scenario: A polygon shape carries its points
+    When Alice adds a poly shape "Altar" at (0, 0) sized 20 by 20 with points (0, 0) (1, 0.5) (0, 1)
+    Then Bob receives "Altar" with props "shape, label, color, points"
+    And "Altar" has points (0, 0) (1, 0.5) (0, 1)
 
   @OBJ-9 @http
   Scenario: A note carries its props
@@ -196,48 +210,46 @@ Feature: Object model
     When Alice resizes "Map" to 50 by 500
     Then Bob receives an update of "Map" to 50 by 500
 
-  @OBJ-11 @mapping @http
-  Scenario: A corridor can mix point types
+  @OBJ-14 @mapping @http
+  Scenario: A line carries its props
+    When Alice adds a line "Rope" from (0, 0) to (40, 20)
+    Then Bob receives "Rope" with props "width, route, color, label, points"
+
+  @OBJ-14 @mapping @http
+  Scenario: A line can mix a free end and an attached end
     Given a rect room "Hall" at (100, 100) sized 40 by 20
-    When Alice adds a corridor "Tunnel" at (0, 0) of width 4 with points:
-      | type     | a   | b | c    |
-      | free     | 0   | 0 |      |
-      | attached | Hall | N | 0.5 |
-    Then Bob receives "Tunnel" with props "width, route, points"
-    And the corridor's last point references "Hall" side "N" at t 0.5
+    When Alice adds a line "Rope" from (0, 0) to "Hall"
+    Then Bob receives "Rope" with its first end Free
+    And Bob receives "Rope" with its last end attached to "Hall"
 
-  @OBJ-11 @mapping @http
-  Scenario: A corridor end can attach to a door
-    Given a rect room "Hall" at (100, 100) sized 40 by 20 with a north door at t 0.5
-    When Alice adds a corridor "Tunnel" attached to door 1 of "Hall"
-    Then the corridor's last point references door 1 of "Hall"
-
-  @OBJ-11 @mapping @http
-  Scenario Outline: A corridor keeps its route
-    When Alice adds a corridor "Tunnel" with route "<route>"
-    Then Bob receives "Tunnel" with route "<route>"
+  @OBJ-14 @mapping @http
+  Scenario Outline: A line keeps its route
+    When Alice adds a line "Rope" with route "<route>"
+    Then Bob receives "Rope" with route "<route>"
 
     Examples:
       | route    |
       | straight |
       | elbow    |
-      | manual   |
 
-  @OBJ-11b @OPS-10n @http
-  Scenario: A corridor with a size is rejected
-    When Alice adds a corridor "Tunnel" sized 5 by 5
+  @OBJ-14b @OPS-10n @mapping @http
+  Scenario: A line with a size is rejected
+    When Alice adds a line "Rope" sized 5 by 5
     Then the op is rejected with status 422 and code "invalid_size"
 
-  @OBJ-12 @mapping @http
-  Scenario: A door records its wall address and label
-    When Alice adds a rect room "Hall" with doors:
-      | side | t    | n | label |
-      | N    | 0.25 | 1 | Gate  |
-    Then Bob receives "Hall" with a door on side "N" at t 0.25 numbered 1 labelled "Gate"
+  @OBJ-15 @mapping @http
+  Scenario: A feature carries its props
+    When Alice adds a feature "Statue" at (0, 0) sized 10 by 10
+    Then Bob receives "Statue" with props "label, color"
 
-  @OBJ-12b @mapping @http
-  Scenario: A door label may be omitted
-    When Alice adds a rect room "Hall" with doors:
-      | side | t    | n |
-      | N    | 0.25 | 1 |
-    Then Bob receives "Hall" with a door on side "N" at t 0.25 numbered 1
+  @OBJ-17 @mapping @http
+  Scenario Outline: A labelled object keeps its label offset
+    When Alice adds a valid <kind> "Thing" with label offset (5, -3)
+    Then Bob receives "Thing" with label offset (5, -3)
+
+    Examples:
+      | kind    |
+      | room    |
+      | shape   |
+      | feature |
+      | line    |

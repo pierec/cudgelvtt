@@ -5,7 +5,7 @@ Feature: User interface
   Background:
     Given a board open for Alice in a new chamber
 
-  @UI-1 @ui
+  @UI-1 @mapping @ui
   Scenario Outline: Each tool can be selected
     When Alice selects the <tool> tool
     Then the <tool> tool is active
@@ -16,9 +16,9 @@ Feature: User interface
       | pan      |
       | room     |
       | shape    |
-      | corridor |
+      | line     |
       | note     |
-      | door     |
+      | feature  |
       | image    |
 
   @UI-1b @ui
@@ -75,19 +75,19 @@ Feature: User interface
     When Alice picks a fill color in the popover
     Then "Altar" has the chosen color in Alice's model
 
-  @UI-3 @ui
-  Scenario: Esc finishes a corridor with one op
-    When Alice clicks points (10, 10), (50, 10), and (50, 60) with the corridor tool
-    And Alice finishes the corridor with the Esc key
-    Then Alice sent exactly 1 op during the gesture
-    And the new corridor has 3 points
+  @UI-2c @mapping @ui
+  Scenario: The shape picker offers only the preset shapes
+    Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0) (0.5, 1)
+    And Alice selected "Hall"
+    Then the shape picker offers "rect, ellipse, triangle, hex"
 
-  @UI-3b @ui
-  Scenario: A finishing double-click adds no point
-    When Alice clicks points (10, 10), (50, 10), and (50, 60) with the corridor tool
-    And Alice double-clicks the last placed point
-    Then Alice sent exactly 1 op during the gesture
-    And the new corridor has 3 points
+  @UI-2c @mapping @ui
+  Scenario: Picking a preset shape drops a polygon's points
+    Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0) (0.5, 1)
+    And Alice selected "Hall"
+    When Alice picks shape "rect" in the popover
+    Then "Hall" has shape "rect" in Alice's model
+    And "Hall" has no points in Alice's model
 
   @UI-4 @ui
   Scenario: The note tool places a note in edit mode
@@ -142,6 +142,31 @@ Feature: User interface
     And Alice selected "A"
     When Alice shift-clicks "B"
     Then the selection is "A, B"
+
+  @UI-7c @mapping @ui
+  Scenario: A click in an ellipse's box corner selects nothing
+    Given an ellipse room "Pool" at (100, 100) sized 100 by 100
+    When Alice clicks (105, 105) with the select tool
+    Then nothing is selected
+
+  @UI-7c @mapping @ui
+  Scenario: A click outside a shape's outline hits the object below
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And a triangle shape "Peak" at (100, 100) sized 100 by 100
+    When Alice clicks (105, 105) with the select tool
+    Then the selection is "Hall"
+
+  @UI-7c @mapping @ui
+  Scenario: A click inside a polygon's outline selects it
+    Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (0.1, 0) (0.1, 0.9) (1, 0.9) (1, 1) (0, 1)
+    When Alice clicks (105, 150) with the select tool
+    Then the selection is "Hall"
+
+  @UI-7c @mapping @ui
+  Scenario: A click inside a polygon's box but outside its outline selects nothing
+    Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (0.1, 0) (0.1, 0.9) (1, 0.9) (1, 1) (0, 1)
+    When Alice clicks (150, 150) with the select tool
+    Then nothing is selected
 
   @UI-7b @ui
   Scenario: The Del key deletes with one op per object
@@ -204,11 +229,29 @@ Feature: User interface
     When Alice drags the bottom-right handle of "Scrap" to (183, 147)
     Then "Scrap" has size 80 by 50 in Alice's model
 
-  @UI-8b @ui
-  Scenario: A corridor endpoint snaps to the grid
-    When Alice clicks points (13, 12) and (57, 18) with the corridor tool
-    And Alice finishes the corridor with the Esc key
-    Then the new corridor's endpoints are at (10, 10) and (60, 20)
+  @UI-8b @LINE-5c @mapping @ui
+  Scenario: A drawn line's free ends snap to the grid
+    When Alice drags with the line tool from (13, 12) to (57, 18)
+    Then the new line's ends are at (10, 10) and (60, 20)
+
+  @UI-8b @mapping @ui
+  Scenario: Polygon vertices snap to the grid
+    When Alice clicks points (103, 104), (198, 102), and (152, 197) with the room tool
+    And Alice presses Enter
+    Then Alice's render list outlines the new room through (100, 100) (200, 100) (150, 200)
+
+  @UI-8b @UI-28 @mapping @ui
+  Scenario: A dragged vertex snaps to the grid
+    Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0) (0.5, 1)
+    And Alice selected "Hall"
+    When Alice drags the vertex of "Hall" at (150, 200) to (103, 297)
+    Then "Hall" has points (0, 0) (1, 0) (0, 1) in Alice's model
+
+  @UI-8b @mapping @ui
+  Scenario: A moved feature snaps to the grid
+    Given a feature "Gate" at (100, 100) sized 10 by 10
+    When Alice drags "Gate" so its anchor lands at (153, 207)
+    Then "Gate" is at (150, 210) in Alice's model
 
   @UI-8b @ui
   Scenario: A dropped image snaps to the grid
@@ -401,6 +444,21 @@ Feature: User interface
     When another member relabels "Hall" to "Crypt"
     Then Alice's render list labels "Hall" with "Crypt"
 
+  @UI-15b @mapping @ui
+  Scenario: A triangle's label sits on its centroid
+    Given a triangle room "Hall" at (100, 100) sized 200 by 120 labelled "Peak"
+    Then Alice's render list labels "Hall" with "Peak" at (200, 180)
+
+  @UI-15b @mapping @ui
+  Scenario: A label whose centroid falls outside the outline sits on the box center
+    Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (0.1, 0) (0.1, 0.9) (1, 0.9) (1, 1) (0, 1) labelled "Bend"
+    Then Alice's render list labels "Hall" with "Bend" at (150, 150)
+
+  @UI-15b @mapping @ui
+  Scenario: A shape shows its label
+    Given a hex shape "Altar" at (100, 100) sized 200 by 120 labelled "Altar"
+    Then Alice's render list labels "Altar" with "Altar" at (200, 160)
+
   @UI-15c @ui
   Scenario: A dropped image is drawn
     When Alice drops a 300 by 200 red image on the canvas
@@ -429,169 +487,87 @@ Feature: User interface
 
     Examples:
       | member      |
-      | ghostDoor   |
+      | drawing     |
       | sizeReadout |
 
-  @UI-6 @mapping @ui
-  Scenario: The door tool adds a door to an unselected room
-    Given a rect room "Hall" at (100, 100) sized 100 by 100
-    When Alice clicks the north wall of "Hall" with the door tool
-    Then "Hall" has a door numbered 1 in Alice's model
-
-  @UI-6 @mapping @ui
-  Scenario: A click just outside a wall adds a door
-    Given a rect room "Hall" at (100, 100) sized 100 by 100
-    When Alice clicks (130, 92) with the door tool
-    Then the north door of "Hall" is at t 0.3 in Alice's model
-
-  @UI-6 @mapping @ui
-  Scenario: A click far from any wall adds no door
-    Given a rect room "Hall" at (100, 100) sized 100 by 100
-    When Alice clicks (130, 70) with the door tool
-    Then Alice sent no op during the gesture
-
-  @UI-6c @mapping @ui
-  Scenario Outline: A ghost door previews the nearest wall point
-    Given a rect room "Hall" at (100, 100) sized 100 by 100
-    When Alice hovers (<x>, <y>) with the door tool
-    Then Alice's ghost door is on "Hall" at (<gx>, <gy>)
-
-    Examples:
-      | x   | y   | gx  | gy  |
-      | 130 | 108 | 130 | 100 |
-      | 130 | 90  | 130 | 100 |
-      | 192 | 150 | 200 | 150 |
-
-  @UI-6c @mapping @ui
-  Scenario: No ghost door appears away from walls
-    Given a rect room "Hall" at (100, 100) sized 100 by 100
-    When Alice hovers (130, 70) with the door tool
-    Then Alice shows no ghost door
-
   @UI-16 @mapping @ui
-  Scenario: Dragging with the corridor tool draws a connector
-    When Alice drags with the corridor tool from (10, 10) to (100, 60)
+  Scenario: Dragging with the line tool draws an elbow line
+    When Alice drags with the line tool from (10, 10) to (100, 60)
     Then Alice sent exactly 1 op during the gesture
-    And the new corridor has route "elbow"
-    And the new corridor has 2 points
+    And the new line has route "elbow"
+    And the new line's ends are at (10, 10) and (100, 60)
 
-  @UI-16b @mapping @ui
-  Scenario: A corridor drawn by clicks is manual
-    When Alice clicks points (10, 10), (50, 10), and (50, 60) with the corridor tool
-    And Alice finishes the corridor with the Esc key
-    Then the new corridor has route "manual"
+  @UI-17 @UI-17b @UI-17c @mapping @ui
+  Scenario: An elbow between free ends turns as a Z
+    Given an elbow line "Rope" from (100, 100) to (300, 160)
+    Then Alice's render list draws "Rope" through (100, 100) (200, 100) (200, 160) (300, 160)
 
-  @UI-17 @UI-17c @mapping @ui
-  Scenario: An elbow joins facing walls with a Z
+  @UI-17b @UI-17c @mapping @ui
+  Scenario: An elbow leaves along the axis on which its ends lie farther apart
+    Given an elbow line "Rope" from (100, 100) to (160, 300)
+    Then Alice's render list draws "Rope" through (100, 100) (100, 200) (160, 200) (160, 300)
+
+  @UI-17c @mapping @ui
+  Scenario: An elbow between level ends is one segment
+    Given an elbow line "Rope" from (100, 100) to (300, 100)
+    Then Alice's render list draws "Rope" through (100, 100) (300, 100)
+
+  @UI-17 @UI-17e @mapping @ui
+  Scenario: An elbow between rooms runs from outline to outline
     Given a rect room "A" at (100, 100) sized 40 by 20
     And a rect room "B" at (300, 200) sized 40 by 20
-    And an elbow corridor "Tunnel" from side "E" of "A" at t 0.5 to side "W" of "B" at t 0.5
-    Then Alice's render list draws "Tunnel" through (140, 110) (220, 110) (220, 210) (300, 210)
+    And an elbow line "Rope" from "A" to "B"
+    Then Alice's render list draws "Rope" through (140, 110) (220, 110) (220, 210) (300, 210)
 
-  @UI-17 @UI-17c @mapping @ui
-  Scenario: An elbow joins perpendicular walls with an L
+  @UI-17 @UI-17b @UI-17e @mapping @ui
+  Scenario: An attached elbow leaves its room along the longer axis
     Given a rect room "A" at (100, 100) sized 40 by 20
-    And a rect room "B" at (200, 200) sized 40 by 20
-    And an elbow corridor "Tunnel" from side "E" of "A" at t 0.5 to side "N" of "B" at t 0.5
-    Then Alice's render list draws "Tunnel" through (140, 110) (220, 110) (220, 200)
+    And an elbow line "Rope" from "A" to (130, 300)
+    Then Alice's render list draws "Rope" through (120, 120) (120, 205) (130, 205) (130, 300)
+
+  @UI-17 @LINE-3b @mapping @ui
+  Scenario: An elbow is redrawn when its room moves
+    Given a rect room "A" at (100, 100) sized 40 by 20
+    And a rect room "B" at (300, 200) sized 40 by 20
+    And an elbow line "Rope" from "A" to "B"
+    When another member moves "B" to (300, 260)
+    Then Alice's render list draws "Rope" through (140, 110) (220, 110) (220, 270) (300, 270)
 
   @UI-17b @mapping @ui
-  Scenario: A free elbow end leaves along the longer axis
-    Given a rect room "A" at (100, 100) sized 40 by 20
-    And an elbow corridor "Tunnel" from (300, 400) to side "S" of "A" at t 0.5
-    Then Alice's render list draws "Tunnel" through (300, 400) (300, 260) (120, 260) (120, 120)
+  Scenario: An elbow between ends equally far apart on both axes leaves horizontally
+    Given an elbow line "Rope" from (100, 100) to (200, 200)
+    Then Alice's render list draws "Rope" through (100, 100) (150, 100) (150, 200) (200, 200)
 
   @UI-17d @mapping @ui
-  Scenario: A straight corridor is one segment
+  Scenario: A straight line is one segment
+    Given a straight line "Rope" from (100, 100) to (200, 160)
+    Then Alice's render list draws "Rope" through (100, 100) (200, 160)
+
+  @UI-17d @UI-17e @mapping @ui
+  Scenario: A straight line stops at its room's outline
     Given a rect room "A" at (100, 100) sized 40 by 20
-    And a straight corridor "Tunnel" from (300, 400) to side "S" of "A" at t 0.5
-    Then Alice's render list draws "Tunnel" through (300, 400) (120, 120)
+    And a straight line "Rope" from (300, 210) to "A"
+    Then Alice's render list draws "Rope" through (300, 210) (138, 120)
+
+  @UI-17e @mapping @ui
+  Scenario: A line stops at an ellipse's drawn outline
+    Given an ellipse room "Pool" at (100, 100) sized 40 by 40
+    And a straight line "Rope" from (300, 300) to "Pool"
+    Then Alice's render list draws "Rope" through (300, 300) (134.142, 134.142)
 
   @UI-18 @mapping @ui
-  Scenario: The route picker changes a corridor's route
-    Given a straight corridor "Tunnel" from (10, 10) to (100, 60)
-    And Alice selected "Tunnel"
+  Scenario: The route picker changes a line's route
+    Given a straight line "Rope" from (10, 10) to (100, 60)
+    And Alice selected "Rope"
     When Alice picks route "elbow" in the popover
     Then Alice sent exactly 1 op during the gesture
-    And "Tunnel" has route "elbow" in Alice's model
+    And "Rope" has route "elbow" in Alice's model
 
-  @UI-18b @mapping @ui
-  Scenario: Leaving the manual route drops the middle points
-    Given a manual corridor "Tunnel" through (10, 10), (50, 10), and (50, 60)
-    And Alice selected "Tunnel"
-    When Alice picks route "elbow" in the popover
-    Then "Tunnel" has 2 points in Alice's model
-
-  @UI-19 @mapping @ui
-  Scenario: A door label is edited in place
-    Given a rect room "Hall" at (100, 100) sized 100 by 100 with a north door at t 0.5
-    When Alice edits the label of that door typing "Gate"
-    And Alice finishes editing
-    Then Alice sent exactly 1 op during the gesture
-    And Alice's render list labels the door of "Hall" with "Gate"
-
-  @UI-20 @mapping @ui
-  Scenario: A room label is edited in place
-    Given a rect room "Hall" at (100, 100) sized 200 by 120 labelled "Great Hall"
-    When Alice edits the label of "Hall" typing "Crypt"
-    And Alice finishes editing
-    Then Alice sent exactly 1 op during the gesture
-    And Alice's render list labels "Hall" with "Crypt"
-
-  @UI-21 @UI-21b @mapping @ui
-  Scenario: Nearby doors with the same number show their room labels
-    Given a rect room "Hall" at (100, 100) sized 100 by 100 labelled "Great Hall" with doors:
-      | side | t   | n |
-      | E    | 0.5 | 1 |
-    And a rect room "Crypt" at (230, 100) sized 100 by 100 labelled "Crypt" with doors:
-      | side | t   | n |
-      | W    | 0.5 | 1 |
-    Then Alice's render list labels the door of "Hall" with "Great Hall·1"
-    And Alice's render list labels the door of "Crypt" with "Crypt·1"
-
-  @UI-21 @mapping @ui
-  Scenario: Nearby doors with the same label show their room labels
-    Given a rect room "Hall" at (100, 100) sized 100 by 100 labelled "Great Hall" with doors:
-      | side | t   | n | label |
-      | E    | 0.5 | 1 | Gate  |
-    And a rect room "Crypt" at (230, 100) sized 100 by 100 labelled "Crypt" with doors:
-      | side | t   | n | label |
-      | W    | 0.5 | 2 | Gate  |
-    Then Alice's render list labels the door of "Hall" with "Great Hall·Gate"
-    And Alice's render list labels the door of "Crypt" with "Crypt·Gate"
-
-  @UI-21 @mapping @ui
-  Scenario: Distant doors with the same number show only their number
-    Given a rect room "Hall" at (100, 100) sized 100 by 100 labelled "Great Hall" with doors:
-      | side | t   | n |
-      | E    | 0.5 | 1 |
-    And a rect room "Crypt" at (260, 100) sized 100 by 100 labelled "Crypt" with doors:
-      | side | t   | n |
-      | W    | 0.5 | 1 |
-    Then Alice's render list labels the door of "Hall" with "1"
-    And Alice's render list labels the door of "Crypt" with "1"
-
-  @UI-21 @mapping @ui
-  Scenario: The clash distance follows the grid period
-    Given the grid period is 20
-    And a rect room "Hall" at (100, 100) sized 100 by 100 labelled "Great Hall" with doors:
-      | side | t   | n |
-      | E    | 0.5 | 1 |
-    And a rect room "Crypt" at (260, 100) sized 100 by 100 labelled "Crypt" with doors:
-      | side | t   | n |
-      | W    | 0.5 | 1 |
-    Then Alice's render list labels the door of "Hall" with "Great Hall·1"
-
-  @UI-21b @mapping @ui
-  Scenario: A clashing door of an unlabelled room shows its text alone
-    Given a rect room "Hall" at (100, 100) sized 100 by 100 labelled "Great Hall" with doors:
-      | side | t   | n |
-      | E    | 0.5 | 1 |
-    And a rect room "Crypt" at (230, 100) sized 100 by 100 with doors:
-      | side | t   | n |
-      | W    | 0.5 | 1 |
-    Then Alice's render list labels the door of "Crypt" with "1"
-    And Alice's render list labels the door of "Hall" with "Great Hall·1"
+  @UI-18 @mapping @ui
+  Scenario: The route picker offers the two routes
+    Given a straight line "Rope" from (10, 10) to (100, 60)
+    And Alice selected "Rope"
+    Then the route picker offers "straight, elbow"
 
   @UI-22 @mapping @ui
   Scenario: A committed color joins the recent colors
@@ -672,10 +648,39 @@ Feature: User interface
   @UI-23b @mapping @ui
   Scenario: An object sharing no style is left alone
     Given a hex room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
-    And a corridor "Tunnel" with a free last point at (300, 300)
+    And an image "Map" on the board
     And Alice picked up the style of "Vault" with the paintbrush tool
-    When Alice clicks "Tunnel" with the paintbrush tool
+    When Alice clicks "Map" with the paintbrush tool
     Then Alice sent no op during the gesture
+
+  @UI-23 @UI-23b @mapping @ui
+  Scenario: The paintbrush copies a line's style to another line
+    Given an elbow line "Rope" of width 6 from (100, 300) to (200, 340) with color "#aa0000"
+    And a straight line "Cord" from (100, 400) to (200, 440)
+    And Alice picked up the style of "Rope" with the paintbrush tool
+    When Alice clicks "Cord" with the paintbrush tool
+    Then Alice sent exactly 1 op during the gesture
+    And "Cord" has route "elbow" in Alice's model
+    And "Cord" has width 6 in Alice's model
+    And "Cord" has color "#aa0000" in Alice's model
+
+  @UI-23b @mapping @ui
+  Scenario: A feature takes only the color of a room's style
+    Given a hex room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
+    And a feature "Gate" at (300, 100) sized 10 by 10
+    And Alice picked up the style of "Vault" with the paintbrush tool
+    When Alice clicks "Gate" with the paintbrush tool
+    Then Alice sent exactly 1 op during the gesture
+    And "Gate" has color "#aa0000" in Alice's model
+
+  @UI-23b @mapping @ui
+  Scenario: A polygon passes on only its color
+    Given a poly room "Cave" at (100, 100) sized 60 by 60 with points (0, 0) (1, 0) (0.5, 1) with color "#aa0000"
+    And a rect room "Cell" at (300, 100) sized 60 by 60
+    And Alice picked up the style of "Cave" with the paintbrush tool
+    When Alice clicks "Cell" with the paintbrush tool
+    Then "Cell" has shape "rect" in Alice's model
+    And "Cell" has color "#aa0000" in Alice's model
 
   @UI-23c @mapping @ui
   Scenario: Esc drops the picked-up style
@@ -708,10 +713,9 @@ Feature: User interface
     Then the selection is the new room
 
   @UI-24b @mapping @ui
-  Scenario: A drawn corridor becomes the selection
-    When Alice clicks points (10, 10) and (50, 60) with the corridor tool
-    And Alice finishes the corridor with the Esc key
-    Then the selection is the new corridor
+  Scenario: A drawn line becomes the selection
+    When Alice drags with the line tool from (10, 10) to (50, 60)
+    Then the selection is the new line
 
   @UI-24c @mapping @ui
   Scenario Outline: A plain click with the room or shape tool selects an object
@@ -725,6 +729,13 @@ Feature: User interface
       | room  |
       | shape |
 
+  @UI-24c @UI-27c @mapping @ui
+  Scenario: A click on an object while drawing a polygon adds a vertex
+    Given a note "A" at (150, 150) sized 40 by 40
+    When Alice clicks points (100, 100), (200, 100), and (170, 170) with the room tool
+    Then Alice is drawing a polygon through (100, 100) (200, 100) (170, 170)
+    And nothing is selected
+
   @UI-24d @mapping @ui
   Scenario: A click on a note with the note tool selects it
     Given a note "A" at (10, 10) sized 40 by 40
@@ -733,10 +744,24 @@ Feature: User interface
     And Alice sent no op during the gesture
 
   @UI-24e @mapping @ui
-  Scenario: A click on a corridor with the corridor tool selects it
-    Given a corridor "Tunnel" with a free last point at (300, 300)
-    When Alice clicks "Tunnel" with the corridor tool
-    Then the selection is "Tunnel"
+  Scenario: A click on a line with the line tool selects it
+    Given a line "Rope" from (300, 300) to (400, 300)
+    When Alice clicks "Rope" with the line tool
+    Then the selection is "Rope"
+    And Alice sent no op during the gesture
+
+  @UI-24e @mapping @ui
+  Scenario: A click on a room with the line tool selects it
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    When Alice clicks "Hall" with the line tool
+    Then the selection is "Hall"
+    And Alice sent no op during the gesture
+
+  @UI-24e @mapping @ui
+  Scenario: A click on empty board with the line tool adds nothing
+    When Alice clicks (300, 300) with the line tool
+    Then Alice sent no op during the gesture
+    And nothing is selected
 
   @UI-24f @mapping @ui
   Scenario: Shift-click with a placing tool extends the selection
@@ -745,6 +770,22 @@ Feature: User interface
     And Alice selected "A"
     When Alice shift-clicks "B" with the room tool
     Then the selection is "A, B"
+
+  @UI-24f @mapping @ui
+  Scenario: Shift-click with the line tool extends the selection
+    Given a line "Rope" from (300, 300) to (400, 300)
+    And a line "Cord" from (300, 400) to (400, 400)
+    And Alice selected "Rope"
+    When Alice shift-clicks "Cord" with the line tool
+    Then the selection is "Rope, Cord"
+
+  @UI-24f @mapping @ui
+  Scenario: Shift-click with the feature tool extends the selection
+    Given a feature "Gate" at (100, 100) sized 10 by 10
+    And a feature "Well" at (200, 100) sized 10 by 10
+    And Alice selected "Gate"
+    When Alice shift-clicks "Well" with the feature tool
+    Then the selection is "Gate, Well"
 
   @UI-25 @mapping @ui
   Scenario: Drawing a room shows its size
@@ -774,3 +815,221 @@ Feature: User interface
     When Alice holds a box with the room tool from (100, 100) to (140, 130) without releasing
     And Alice releases the mouse
     Then Alice shows no size readout
+
+  @UI-26 @mapping @ui
+  Scenario: The feature tool places a feature centered on the click
+    Given Alice turned snapping off
+    When Alice clicks (133, 147) with the feature tool
+    Then Alice's model contains a feature at (128, 142) sized 10 by 10
+
+  @UI-26 @UI-8b @mapping @ui
+  Scenario: A placed feature centers on the nearest grid intersection
+    When Alice clicks (133, 147) with the feature tool
+    Then Alice's model contains a feature at (125, 145) sized 10 by 10
+
+  @UI-26 @mapping @ui
+  Scenario: A placed feature is one grid period square
+    Given the grid period is 20
+    When Alice clicks (133, 147) with the feature tool
+    Then Alice's model contains a feature at (130, 130) sized 20 by 20
+
+  @UI-26 @UI-26b @ROOM-3 @mapping @ui
+  Scenario: A click inside a room places a feature in it
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    When Alice clicks (150, 150) with the feature tool
+    Then the new feature is a child of "Hall" in Alice's model
+
+  @UI-26b @mapping @ui
+  Scenario: A click on a feature with the feature tool selects it
+    Given a feature "Gate" at (100, 100) sized 10 by 10
+    When Alice clicks "Gate" with the feature tool
+    Then the selection is "Gate"
+    And Alice sent no op during the gesture
+
+  @UI-24b @UI-26 @mapping @ui
+  Scenario: A placed feature becomes the selection
+    When Alice clicks (150, 150) with the feature tool
+    Then the selection is the new feature
+
+  @UI-27 @mapping @ui
+  Scenario: Clicks with the room tool draw a polygon
+    When Alice clicks points (100, 100) and (200, 100) with the room tool
+    Then Alice is drawing a polygon through (100, 100) (200, 100)
+    And Alice sent no op during the gesture
+
+  @UI-27b @mapping @ui
+  Scenario Outline: Enter finishes a polygon
+    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the <tool> tool
+    And Alice presses Enter
+    Then Alice sent exactly 1 op during the gesture
+    And Alice's render list outlines the new <tool> through (100, 100) (200, 100) (150, 200)
+
+    Examples:
+      | tool  |
+      | room  |
+      | shape |
+
+  @UI-27b @mapping @ui
+  Scenario: Clicking the first vertex finishes a polygon
+    When Alice clicks points (100, 100), (200, 100), (150, 200), and (100, 100) with the room tool
+    Then Alice sent exactly 1 op during the gesture
+    And Alice's render list outlines the new room through (100, 100) (200, 100) (150, 200)
+
+  @UI-27b @mapping @ui
+  Scenario: A double-click finishes a polygon
+    When Alice clicks points (100, 100) and (200, 100) with the room tool
+    And Alice double-clicks (150, 200) with the room tool
+    Then Alice sent exactly 1 op during the gesture
+    And Alice's render list outlines the new room through (100, 100) (200, 100) (150, 200)
+
+  @UI-27b @OBJ-16 @mapping @ui
+  Scenario: A finished polygon's box fits its vertices
+    When Alice clicks points (120, 100), (200, 140), and (100, 180) with the room tool
+    And Alice presses Enter
+    Then Alice's model contains a room at (100, 100) sized 100 by 80
+    And the new room has points (0.2, 0) (1, 0.5) (0, 1) in Alice's model
+
+  @UI-27b @mapping @ui
+  Scenario: A polygon of two vertices adds nothing
+    When Alice clicks points (100, 100) and (200, 100) with the room tool
+    And Alice presses Enter
+    Then Alice sent no op during the gesture
+
+  @UI-27d @mapping @ui
+  Scenario: Esc abandons a polygon
+    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the room tool
+    And Alice presses Esc
+    Then Alice sent no op during the gesture
+    And Alice is drawing no polygon
+
+  @UI-27d @mapping @ui
+  Scenario: Choosing another tool abandons a polygon
+    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the shape tool
+    And Alice selects the select tool
+    Then Alice sent no op during the gesture
+    And Alice is drawing no polygon
+
+  @UI-28 @mapping @ui
+  Scenario: Dragging a vertex handle moves the vertex
+    Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0) (0.5, 1)
+    And Alice selected "Hall"
+    When Alice drags the vertex of "Hall" at (150, 200) to (100, 300)
+    Then Alice sent exactly 1 op during the gesture
+    And "Hall" has size 100 by 200 in Alice's model
+    And "Hall" has points (0, 0) (1, 0) (0, 1) in Alice's model
+
+  @UI-28 @mapping @ui
+  Scenario: A vertex dragged past the box refits it
+    Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0) (0.5, 1)
+    And Alice selected "Hall"
+    When Alice drags the vertex of "Hall" at (100, 100) to (0, 100)
+    Then "Hall" is at (0, 100) in Alice's model
+    And "Hall" has size 200 by 100 in Alice's model
+    And "Hall" has points (0, 0) (1, 0) (0.75, 1) in Alice's model
+
+  @UI-28b @mapping @ui
+  Scenario: Dragging an edge handle inserts a vertex
+    Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0) (0.5, 1)
+    And Alice selected "Hall"
+    When Alice drags the edge handle of "Hall" at (150, 100) to (150, 0)
+    Then Alice sent exactly 1 op during the gesture
+    And "Hall" is at (100, 0) in Alice's model
+    And "Hall" has points (0, 0.5) (0.5, 0) (1, 0.5) (0.5, 1) in Alice's model
+
+  @UI-28c @mapping @ui
+  Scenario: Double-clicking a vertex handle removes the vertex
+    Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0) (1, 1) (0, 1)
+    And Alice selected "Hall"
+    When Alice double-clicks the vertex of "Hall" at (200, 200)
+    Then Alice sent exactly 1 op during the gesture
+    And "Hall" has points (0, 0) (1, 0) (0, 1) in Alice's model
+
+  @UI-28c @mapping @ui
+  Scenario: A polygon keeps its last three vertices
+    Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0) (0.5, 1)
+    And Alice selected "Hall"
+    When Alice double-clicks the vertex of "Hall" at (150, 200)
+    Then Alice sent no op during the gesture
+
+  @UI-29 @mapping @ui
+  Scenario Outline: The popover edits a label
+    Given a valid <kind> "Thing"
+    And Alice selected "Thing"
+    When Alice types label "Gate" in the popover
+    Then Alice sent exactly 1 op during the gesture
+    And "Thing" has label "Gate" in Alice's model
+
+    Examples:
+      | kind    |
+      | room    |
+      | shape   |
+      | feature |
+      | line    |
+
+  @UI-29 @mapping @ui
+  Scenario: An unchanged label sends nothing
+    Given a rect room "Hall" at (100, 100) sized 200 by 120 labelled "Great Hall"
+    And Alice selected "Hall"
+    When Alice types label "Great Hall" in the popover
+    Then Alice sent no op during the gesture
+
+  @UI-30 @mapping @ui
+  Scenario: Dragging a selected room's label moves only the label
+    Given a rect room "Hall" at (100, 100) sized 200 by 120 labelled "Great Hall"
+    And Alice selected "Hall"
+    When Alice drags the label of "Hall" by (50, -30)
+    Then Alice sent exactly 1 op during the gesture
+    And "Hall" is at (100, 100) in Alice's model
+    And "Hall" has label offset (50, -30) in Alice's model
+
+  @UI-30 @mapping @ui
+  Scenario: A second label drag adds to the offset
+    Given a feature "Gate" at (100, 100) sized 10 by 10 labelled "Gate" with label offset (10, 0)
+    And Alice selected "Gate"
+    When Alice drags the label of "Gate" by (20, 10)
+    Then "Gate" has label offset (30, 10) in Alice's model
+
+  @UI-30b @mapping @ui
+  Scenario: Dragging the label of an unselected feature moves the feature
+    Given a feature "Gate" at (100, 100) sized 10 by 10 labelled "Gate"
+    When Alice drags the label of "Gate" by (50, 30)
+    Then "Gate" is at (150, 130) in Alice's model
+    And "Gate" has no label offset in Alice's model
+
+  @UI-30c @mapping @ui
+  Scenario: A dragged label keeps its exact offset with snapping on
+    Given a rect room "Hall" at (100, 100) sized 200 by 120 labelled "Great Hall"
+    And Alice selected "Hall"
+    When Alice drags the label of "Hall" by (13, -7)
+    Then "Hall" has label offset (13, -7) in Alice's model
+
+  @UI-31 @mapping @ui
+  Scenario: A feature is drawn as a box filled with its color
+    Given a feature "Statue" at (100, 100) sized 20 by 20 with color "#ff0000"
+    Then Alice's canvas shows red 3 units inside each corner of "Statue"
+
+  @UI-31 @mapping @ui
+  Scenario: A feature shows its label below its box
+    Given a feature "Gate" at (100, 100) sized 10 by 10 labelled "Gate"
+    Then Alice's render list labels "Gate" with "Gate" centered below its box
+
+  @UI-31b @mapping @ui
+  Scenario: A line label sits at the middle of its path
+    Given an elbow line "Rope" from (100, 100) to (300, 160) labelled "Bridge"
+    Then Alice's render list labels "Rope" with "Bridge" at (200, 130)
+
+  @UI-31b @UI-17e @mapping @ui
+  Scenario: A line label sits at the middle of its drawn path
+    Given a rect room "A" at (100, 100) sized 40 by 20
+    And a straight line "Rope" from (300, 110) to "A" labelled "Bridge"
+    Then Alice's render list labels "Rope" with "Bridge" at (220, 110)
+
+  @UI-31c @mapping @ui
+  Scenario: A room label with an offset is drawn off its default position
+    Given a rect room "Hall" at (100, 100) sized 200 by 120 labelled "Great Hall" with label offset (20, -30)
+    Then Alice's render list labels "Hall" with "Great Hall" at (220, 130)
+
+  @UI-31c @mapping @ui
+  Scenario: A line label with an offset is drawn off the middle of its path
+    Given an elbow line "Rope" from (100, 100) to (300, 160) labelled "Bridge" with label offset (0, 20)
+    Then Alice's render list labels "Rope" with "Bridge" at (200, 150)

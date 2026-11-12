@@ -153,6 +153,16 @@ Feature: Operations
       | room  | red                             |
       | shape | red                             |
 
+  @OBJ-13 @OPS-10t @mapping @http
+  Scenario Outline: A line or feature color that is not six hex digits is rejected
+    When Alice adds a <kind> with color "red"
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+    Examples:
+      | kind    |
+      | line    |
+      | feature |
+
   @OBJ-13 @OPS-10t @http
   Scenario: A props patch with a malformed color is rejected
     Given a note "Scrap" with text "old", color "#aa0000", and size 12
@@ -210,33 +220,17 @@ Feature: Operations
     When Alice adds a note "Scrap" with parent "Nowhere"
     Then the op is rejected with status 422 and code "parent_not_room"
 
-  @OPS-10c @http
-  Scenario: Attaching to an unknown room is rejected
-    When Alice adds a corridor attached to room "Nowhere"
-    Then the op is rejected with status 422 and code "unknown_attachment_room"
+  @OPS-10y @mapping @http
+  Scenario: Attaching to an unknown object is rejected
+    When Alice adds a line "Rope" from (0, 0) to "Nowhere"
+    Then the op is rejected with status 422 and code "invalid_attachment"
 
-  @OPS-10c @mapping @http
-  Scenario: Attaching to a door of an unknown room is rejected
-    When Alice adds a corridor attached to door 1 of "Nowhere"
-    Then the op is rejected with status 422 and code "unknown_attachment_room"
-
-  @OPS-10v @mapping @http
-  Scenario: Attaching to an unknown door is rejected
-    Given a rect room "Hall" at (0, 0) sized 40 by 20 with a north door at t 0.5
-    When Alice adds a corridor attached to door 7 of "Hall"
-    Then the op is rejected with status 422 and code "unknown_attachment_door"
-
-  @OPS-10d @http
-  Scenario Outline: A wall position outside the unit range is rejected
-    When Alice adds <subject> with t <t>
-    Then the op is rejected with status 422 and code "t_out_of_range"
-
-    Examples:
-      | subject             | t    |
-      | a door              | -0.1 |
-      | a door              | 1.1  |
-      | a corridor attachment | -0.1 |
-      | a corridor attachment | 1.1  |
+  @OPS-10y @mapping @http
+  Scenario: Attaching to a deleted object is rejected
+    Given a note "Scrap" at (0, 0)
+    And Alice deleted "Scrap"
+    When Alice adds a line "Rope" from (0, 0) to "Scrap"
+    Then the op is rejected with status 422 and code "invalid_attachment"
 
   @OPS-10g @http
   Scenario: An unknown kind is rejected
@@ -277,50 +271,85 @@ Feature: Operations
       | with an unknown field            |
       | with a string for x              |
       | with an unknown shape            |
-      | with an unknown side             |
       | with the non-finite number 1e999 |
-      | with a door carrying a kind      |
 
   @OPS-10o @mapping @http
-  Scenario: An unknown corridor route is rejected
-    When Alice posts the op body with an unknown route
+  Scenario Outline: An unknown line route is rejected
+    When Alice adds a line "Rope" with route "<route>"
     Then the op is rejected with status 400 and code "invalid_payload"
 
-  @OPS-10p @http
-  Scenario: A corridor needs two points
-    When Alice adds a corridor with 1 point
-    Then the op is rejected with status 422 and code "invalid_corridor"
+    Examples:
+      | route    |
+      | diagonal |
+      | manual   |
 
-  @OPS-10p @http
-  Scenario Outline: A corridor needs positive width
-    When Alice adds a corridor of width <width>
-    Then the op is rejected with status 422 and code "invalid_corridor"
+  @OPS-10o @mapping @http
+  Scenario: A line end addressing a wall is rejected
+    When Alice posts the op body with a line end carrying a side
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+  @OPS-10x @mapping @http
+  Scenario Outline: A line holds exactly two ends
+    When Alice adds a line with <n> ends
+    Then the op is rejected with status 422 and code "invalid_line"
+
+    Examples:
+      | n |
+      | 1 |
+      | 3 |
+
+  @OPS-10x @mapping @http
+  Scenario Outline: A line needs positive width
+    When Alice adds a line of width <width>
+    Then the op is rejected with status 422 and code "invalid_line"
 
     Examples:
       | width |
       | 0     |
       | -2    |
 
-  @OPS-10u @mapping @http
-  Scenario Outline: A connector holds exactly its two ends
-    When Alice adds a corridor with route "<route>" and <n> points
-    Then the op is rejected with status 422 and code "invalid_corridor"
+  @OPS-10z @mapping @http
+  Scenario Outline: A polygon needs 3 to 64 points
+    When Alice adds a poly <kind> with <n> points
+    Then the op is rejected with status 422 and code "invalid_polygon"
 
     Examples:
-      | route    | n |
-      | straight | 3 |
-      | elbow    | 3 |
+      | kind  | n  |
+      | room  | 2  |
+      | room  | 65 |
+      | shape | 2  |
+      | shape | 65 |
 
-  @OPS-10u @mapping @http
-  Scenario: A manual corridor keeps its middle points
-    When Alice adds a corridor with route "manual" and 4 points
+  @OPS-10z @mapping @http
+  Scenario Outline: A polygon may have 3 to 64 points
+    When Alice adds a poly room with <n> points
     Then the op is applied
 
-  @OPS-10u @mapping @http
-  Scenario: Leaving the manual route needs the middle points dropped
-    Given a corridor "Tunnel" with route "manual" and 3 points
-    When Alice changes the route of "Tunnel" to "elbow" keeping its points
-    Then the op is rejected with status 422 and code "invalid_corridor"
+    Examples:
+      | n  |
+      | 3  |
+      | 64 |
+
+  @OPS-10z @mapping @http
+  Scenario Outline: A polygon point lies within the box
+    When Alice adds a poly room "Hall" at (0, 0) sized 40 by 20 with points <points>
+    Then the op is rejected with status 422 and code "invalid_polygon"
+
+    Examples:
+      | points                     |
+      | (0, 0) (1.5, 0) (0.5, 1)   |
+      | (0, -0.1) (1, 0) (0.5, 1)  |
+
+  @OPS-10z @mapping @http
+  Scenario: Only a polygon carries points
+    When Alice adds a rect room "Hall" at (0, 0) sized 40 by 20 with points (0, 0) (1, 0) (0.5, 1)
+    Then the op is rejected with status 422 and code "invalid_polygon"
+
+  @OPS-10z @mapping @http
+  Scenario: A shape changed away from a polygon must drop its points
+    Given a poly room "Hall" at (0, 0) sized 40 by 20 with points (0, 0) (1, 0) (0.5, 1)
+    When Alice changes the shape of "Hall" to "rect" keeping its points
+    Then the op is rejected with status 422 and code "invalid_polygon"
 
   @OPS-10q @http
   Scenario: An image must reference a stored upload

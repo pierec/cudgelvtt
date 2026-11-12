@@ -113,22 +113,30 @@ Feature: Undo and redo
     When Alice presses undo
     Then "Scrap" is a child of "Annex" in Alice's model
 
-  @UNDO-7c @ui
-  Scenario: Undoing a room delete re-attaches corridors
+  @UNDO-7c @mapping @ui
+  Scenario: Undoing a room delete re-attaches lines
     Given a rect room "Hall" at (100, 100) sized 40 by 20
-    And a corridor "Tunnel" attached to side "N" of "Hall" at t 0.5
+    And a line "Rope" from (300, 300) to "Hall"
     And Alice deleted "Hall"
     When Alice presses undo
-    Then the last point of "Tunnel" references "Hall" side "N" in Alice's model
+    Then the last end of "Rope" is attached to "Hall" in Alice's model
 
-  @UNDO-7c @ui
-  Scenario: A moved endpoint stays free
-    Given a rect room "Hall" at (100, 100) sized 40 by 20
-    And a corridor "Tunnel" attached to side "N" of "Hall" at t 0.5
-    And Alice deleted "Hall"
-    And another member moved the last point of "Tunnel" to (400, 400)
+  @UNDO-7c @mapping @ui
+  Scenario: Undoing a feature delete re-attaches lines
+    Given a feature "Gate" at (200, 200) sized 10 by 10
+    And a line "Rope" from (300, 300) to "Gate"
+    And Alice deleted "Gate"
     When Alice presses undo
-    Then the last point of "Tunnel" is Free in Alice's model
+    Then the last end of "Rope" is attached to "Gate" in Alice's model
+
+  @UNDO-7c @mapping @ui
+  Scenario: A moved line end stays free
+    Given a rect room "Hall" at (100, 100) sized 40 by 20
+    And a line "Rope" from (300, 300) to "Hall"
+    And Alice deleted "Hall"
+    And another member moved the last end of "Rope" to (400, 400)
+    When Alice presses undo
+    Then the last end of "Rope" is Free in Alice's model
 
   @UNDO-8 @ui
   Scenario: Redo re-applies an undone move

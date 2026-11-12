@@ -58,6 +58,21 @@ Feature: Synchronization
     Then Bob's op event has fields "seq, client_id, op, effects"
     And Bob's op event has empty effects
 
+  @SYNC-3 @mapping @http
+  Scenario: Moving an object with attached lines carries no effects
+    Given a chamber with Alice and Bob connected
+    And a rect room "Hall" at (100, 100) sized 40 by 20
+    And a line "Rope" from (10, 20) to "Hall"
+    When Alice moves "Hall" to (500, 500)
+    Then Bob's op event has empty effects
+
+  @SYNC-3 @mapping @http
+  Scenario: Deleting an object with nothing attached carries no effects
+    Given a chamber with Alice and Bob connected
+    And a note "Scrap" at (1, 2)
+    When Alice deletes "Scrap"
+    Then Bob's op event has empty effects
+
   @SYNC-5 @http @slow
   Scenario: Keepalive comments arrive at the configured interval
     Given a server configured with:
