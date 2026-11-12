@@ -1,5 +1,5 @@
 import { createNoteEditor, createPopover, showRoster } from "./dom.js";
-import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, doorsWithAdded, doorsWithMoved, doorPoint, dropPatch, gesturePatch, gridPoint, gridResizePatch, hasArea, isResizable, newBox, newNote, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, wallAt, wallParameter, worldAnchor } from "./model.js";
+import { applyOpEvent, applyPresence, applySnapshot, byZThenId, createModel, createPreview, doorsWithAdded, doorsWithMoved, doorPoint, dropPatch, endpointAt, gesturePatch, gridPoint, gridResizePatch, hasArea, isResizable, newBox, newCorridor, newNote, pendingPlacement, positionAt, previewedObjects, reframed, resizePatch, sameCorridorPoint, wallAt, wallParameter, worldAnchor } from "./model.js";
 import { DOOR_REACH, HANDLE_REACH, doorAt, buildRenderList, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, readEventStream } from "./sync.js";
 
@@ -40,6 +40,7 @@ const local = {
   notices: [],
   history: { undo: [], redo: [] },
   previews: [],
+  drawing: null,
   shown: model.objects,
   renderList: [],
 };
@@ -71,8 +72,9 @@ function showBoard() {
 function boardChanged() {
   showBoard();
 
-  if (pointer.gesture?.reshow) {
-    pointer.gesture.reshow();
+  if (pointer.gesture?.reshow || local.drawing) {
+    pointer.gesture?.reshow?.();
+    restateDrawing();
     showBoard();
   }
 }
@@ -89,6 +91,7 @@ function selectedObjects() {
 
 function selectTool(tool) {
   editor.finish();
+  finishCorridor();
   local.tool = tool;
 
   for (const button of toolButtons) {
@@ -176,9 +179,57 @@ function clickDoorTool(event) {
   }
 }
 
+// The corridor being drawn, one point per click ([UI-3]), shows as it would be added until it is finished.
+function clickCorridorTool(event) {
+  const clicked = pointerWorldPosition(event);
+
+  if (!local.drawing) {
+    local.drawing = { id: newId(), clicks: [], grid: gestureGrid(), reach: model.meta.grid_period, preview: createPreview() };
+    local.previews.push(local.drawing.preview);
+  }
+
+  const clicks = local.drawing.clicks;
+  const last = clicks[clicks.length - 1];
+  if (last && Math.hypot(clicked.x - last.x, clicked.y - last.y) <= HANDLE_REACH / view.zoom) {
+    return;
+  }
+
+  clicks.push(clicked);
+  restateDrawing();
+  showBoard();
+}
+
+function restateDrawing() {
+  const drawing = local.drawing;
+
+  if (drawing) {
+    drawing.preview.adds.set(drawing.id, newCorridor(drawing.id, drawing.clicks, local.shown, drawing.reach, drawing.grid));
+  }
+}
+
+// Esc or a double-click on the last placed point ends the corridor as one `add` ([UI-3], [UI-3b]); one with a
+// single point is dropped.
+function finishCorridor() {
+  const drawing = local.drawing;
+  if (!drawing) {
+    return;
+  }
+
+  restateDrawing();
+  local.drawing = null;
+
+  if (drawing.clicks.length >= 2) {
+    drawing.preview.awaiting.add(ops.submit({ type: "add", object: drawing.preview.adds.get(drawing.id) }));
+  }
+
+  dropSettledPreviews();
+  boardChanged();
+}
+
 const toolClicks = {
   select: clickToSelect,
   door: clickDoorTool,
+  corridor: clickCorridorTool,
   note: (event) => placeNote(pointerWorldPosition(event)),
 };
 
@@ -274,6 +325,50 @@ function editGesture(event, object, point, carries, valuesAt, releasedAt = value
   };
 }
 
+// The endpoint of the one selected corridor that lies under a point, if any.
+function endpointUnder(point) {
+  const entry = local.selection.length === 1 ? local.renderList.find((candidate) => candidate.id === local.selection[0]) : undefined;
+  const corridor = entry && local.shown.get(entry.id);
+  if (corridor?.kind !== "corridor") {
+    return null;
+  }
+
+  const reach = HANDLE_REACH / view.zoom;
+  const ends = [
+    { last: false, at: entry.points[0] },
+    { last: true, at: entry.points[entry.points.length - 1] },
+  ].map((end) => ({ ...end, distance: Math.hypot(end.at.x - point.x, end.at.y - point.y) }));
+  const nearest = ends.sort((a, b) => a.distance - b.distance)[0];
+
+  return nearest.distance <= reach ? { corridor, last: nearest.last, at: nearest.at } : null;
+}
+
+// Dragging an endpoint of the selected corridor attaches it to a wall it is released near, or leaves it Free where
+// it is dropped ([CORR-5], [CORR-5c]).
+function endpointGesture(event) {
+  const endpoint = endpointUnder(pointerWorldPosition(event));
+  if (!endpoint) {
+    return null;
+  }
+
+  const grid = gestureGrid();
+  const reach = model.meta.grid_period;
+
+  function draggedTo(basis, carried) {
+    const points = basis.props.points;
+    const index = endpoint.last ? points.length - 1 : 0;
+    const point = endpointAt(basis, carried, local.shown, reach, grid);
+
+    if (sameCorridorPoint(point, points[index])) {
+      return { props: basis.props };
+    }
+
+    return { props: { ...basis.props, points: points.map((each, at) => (at === index ? point : each)) } };
+  }
+
+  return editGesture(event, endpoint.corridor, endpoint.at, ["props"], draggedTo);
+}
+
 function moveGesture(event) {
   const object = local.shown.get(entryAt(local.renderList, pointerWorldPosition(event))?.id);
   if (!object) {
@@ -359,7 +454,7 @@ function boxGesture(kind) {
 }
 
 const toolGestures = {
-  select: (event) => resizeGesture(event) ?? moveGesture(event),
+  select: (event) => resizeGesture(event) ?? endpointGesture(event) ?? moveGesture(event),
   pan: panGesture,
   door: doorGesture,
   room: boxGesture("room"),
@@ -444,9 +539,11 @@ function endGesture(issued) {
   showBoard();
 }
 
-// A preview outlives its gesture until every op the gesture issued is echoed or refused ([SYNC-7b]).
+// A preview outlives its gesture until every op the gesture issued is echoed or refused ([SYNC-7b]). A corridor
+// being drawn keeps its preview from its first click until it is finished.
 function dropSettledPreviews() {
-  const kept = local.previews.filter((preview) => preview.awaiting.size > 0 || preview === pointer.gesture?.preview);
+  const live = [pointer.gesture?.preview, local.drawing?.preview];
+  const kept = local.previews.filter((preview) => preview.awaiting.size > 0 || live.includes(preview));
   const dropped = kept.length < local.previews.length;
 
   local.previews = kept;
@@ -488,6 +585,9 @@ function onSpace(event, held) {
 function onKeyDown(event) {
   if (event.code === "Space") {
     onSpace(event, true);
+  } else if (event.key === "Escape" && local.drawing) {
+    event.preventDefault();
+    finishCorridor();
   } else if (event.key === "Delete" && !event.repeat && !matches(event.target, TEXT_ENTRY)) {
     deleteSelection();
   }
@@ -652,6 +752,11 @@ for (const control of [resetZoomButton, snapBox.closest("label"), ...toolButtons
 }
 
 canvas.addEventListener("dblclick", (event) => {
+  if (local.drawing) {
+    finishCorridor();
+    return;
+  }
+
   const hit = local.tool === "select" ? entryAt(local.renderList, pointerWorldPosition(event)) : undefined;
 
   if (hit?.kind === "note") {

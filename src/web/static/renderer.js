@@ -272,7 +272,9 @@ export function draw(context, pixelRatio, view, renderList, objects, selection) 
 
   const [only] = selection.length === 1 ? renderList.filter((entry) => entry.id === selection[0]) : [];
   if (only && isResizable(objects.get(only.id))) {
-    drawHandles(context, only, view.zoom);
+    drawHandles(context, only.corners, view.zoom);
+  } else if (only?.kind === "corridor") {
+    drawHandles(context, [only.points[0], only.points[only.points.length - 1]], view.zoom);
   }
 }
 
@@ -297,16 +299,16 @@ function drawDoors(context, entry, zoom) {
   context.restore();
 }
 
-function drawHandles(context, entry, zoom) {
+function drawHandles(context, points, zoom) {
   const size = HANDLE_SIZE / zoom;
 
   context.fillStyle = FALLBACK_FILL;
   context.strokeStyle = SELECTION_COLOR;
   context.lineWidth = 1 / zoom;
 
-  for (const corner of entry.corners) {
-    context.fillRect(corner.x - size / 2, corner.y - size / 2, size, size);
-    context.strokeRect(corner.x - size / 2, corner.y - size / 2, size, size);
+  for (const point of points) {
+    context.fillRect(point.x - size / 2, point.y - size / 2, size, size);
+    context.strokeRect(point.x - size / 2, point.y - size / 2, size, size);
   }
 }
 

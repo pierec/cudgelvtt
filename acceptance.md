@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 186/221. Scenarios passing: 263/314.
+IDs green: 193/221. Scenarios passing: 272/314.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -85,10 +85,10 @@ IDs green: 186/221. Scenarios passing: 263/314.
 | CORR-3b | GREEN | 3 | http, ui |
 | CORR-4 | GREEN | 5 | http |
 | CORR-4b | GREEN | 2 | http, ui |
-| CORR-5 | RED | 2 | ui |
-| CORR-5b | RED | 3 | ui |
-| CORR-5d | RED | 1 | ui |
-| CORR-5c | RED | 1 | ui |
+| CORR-5 | GREEN | 2 | ui |
+| CORR-5b | GREEN | 3 | ui |
+| CORR-5d | GREEN | 1 | ui |
+| CORR-5c | GREEN | 1 | ui |
 | CORR-6 | GREEN | 1 | http |
 | OPS-1 | GREEN | 4 | http |
 | OPS-2 | GREEN | 2 | http |
@@ -206,8 +206,8 @@ IDs green: 186/221. Scenarios passing: 263/314.
 | UI-1c | GREEN | 1 | ui |
 | UI-2 | GREEN | 1 | ui |
 | UI-2b | GREEN | 3 | ui |
-| UI-3 | RED | 1 | ui |
-| UI-3b | RED | 1 | ui |
+| UI-3 | GREEN | 1 | ui |
+| UI-3b | GREEN | 1 | ui |
 | UI-4 | GREEN | 1 | ui |
 | UI-4b | GREEN | 2 | ui |
 | UI-4d | GREEN | 1 | ui |
@@ -218,7 +218,7 @@ IDs green: 186/221. Scenarios passing: 263/314.
 | UI-7 | GREEN | 2 | ui |
 | UI-7b | GREEN | 2 | ui |
 | UI-8 | GREEN | 2 | ui |
-| UI-8b | RED | 8 | ui |
+| UI-8b | GREEN | 8 | ui |
 | UI-9 | RED | 2 | ui |
 | UI-10 | RED | 2 | ui |
 | UI-10b | GREEN | 1 | ui |
@@ -293,13 +293,13 @@ IDs green: 186/221. Scenarios passing: 263/314.
 | corr.feature | An attached endpoint follows a moved room | PASS |
 | corr.feature | An attached endpoint follows a resized room | PASS |
 | corr.feature | The client applies the corridor conversion | PASS |
-| corr.feature | Releasing an endpoint near a wall attaches it | FAIL |
-| corr.feature | An attaching endpoint ignores grid snapping | FAIL |
-| corr.feature | A freshly drawn endpoint attaches | FAIL |
-| corr.feature | An endpoint within one grid period attaches | FAIL |
+| corr.feature | Releasing an endpoint near a wall attaches it | PASS |
+| corr.feature | An attaching endpoint ignores grid snapping | PASS |
+| corr.feature | A freshly drawn endpoint attaches | PASS |
+| corr.feature | An endpoint within one grid period attaches | PASS |
 | corr.feature | An endpoint beyond one grid period stays free | PASS |
-| corr.feature | Snap distance scales with the grid | FAIL |
-| corr.feature | Dragging an attached endpoint away detaches it | FAIL |
+| corr.feature | Snap distance scales with the grid | PASS |
+| corr.feature | Dragging an attached endpoint away detaches it | PASS |
 | mem.feature | The object quota rejects further objects | PASS |
 | mem.feature | Deleting an object frees quota | PASS |
 | mem.feature | An op body over the limit is rejected | PASS |
@@ -481,8 +481,8 @@ IDs green: 186/221. Scenarios passing: 263/314.
 | ui.feature | The popover edits a room size | PASS |
 | ui.feature | The popover changes a room shape | PASS |
 | ui.feature | The popover changes a fill color | PASS |
-| ui.feature | Esc finishes a corridor with one op | FAIL |
-| ui.feature | A finishing double-click adds no point | FAIL |
+| ui.feature | Esc finishes a corridor with one op | PASS |
+| ui.feature | A finishing double-click adds no point | PASS |
 | ui.feature | The note tool places a note in edit mode | PASS |
 | ui.feature | Double-clicking re-opens a note | PASS |
 | ui.feature | Note text is sent when editing ends | PASS |
@@ -501,7 +501,7 @@ IDs green: 186/221. Scenarios passing: 263/314.
 | ui.feature | A placed note snaps to the grid | PASS |
 | ui.feature | A moved note snaps to the grid | PASS |
 | ui.feature | A note resize snaps to the grid | PASS |
-| ui.feature | A corridor endpoint snaps to the grid | FAIL |
+| ui.feature | A corridor endpoint snaps to the grid | PASS |
 | ui.feature | Snapping off keeps exact positions | PASS |
 | ui.feature | Renaming in the top bar reaches other members | FAIL |
 | ui.feature | Changing the grid in the top bar reaches other members | FAIL |

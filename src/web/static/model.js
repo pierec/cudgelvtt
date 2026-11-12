@@ -2,6 +2,8 @@
 
 const NOTE_DEFAULTS = { w: 100, h: 60, props: { text: "", color: "#ffd966", size: 14 } };
 
+const CORRIDOR_WIDTH = 10;
+
 const BOX_PROPS = {
   room: () => ({ shape: "rect", label: "", color: "#d9d2c3", doors: [] }),
   shape: () => ({ shape: "rect", color: "#9fc5e8" }),
@@ -649,6 +651,72 @@ export function wallParameter(room, objects, side, point) {
   const edge = wallEdges(room).find((candidate) => candidate.key === wallKey(shape, side));
 
   return edge ? alongEdge(edge, localTo(room, objects, point)).t : null;
+}
+
+// The wall of a room nearest a world point, as a side and `t` with its distance. On an ellipse a side is a fixed
+// point, so the nearest one is taken and `t` means nothing ([ROOM-10d]).
+function nearestWall(room, objects, point) {
+  const local = localTo(room, objects, point);
+
+  if (outlinePolygon(room.props?.shape, 1, 1)) {
+    return wallEdges(room).map((edge) => alongEdge(edge, local)).sort((a, b) => a.distance - b.distance)[0];
+  }
+
+  const apart = (side) => {
+    const at = wallPoint("ellipse", room.w, room.h, side, 0.5);
+    return Math.hypot(at.x - local.x, at.y - local.y);
+  };
+  const side = [...COMPASS].sort((a, b) => apart(a) - apart(b))[0];
+
+  return { side, t: 0.5, distance: ellipseWallDistance(room, local) };
+}
+
+// The Attached point for a corridor endpoint at a world point: on the nearest room wall within `reach`
+// ([CORR-5]), the topmost room on a tie; null when no wall is that close.
+export function attachmentAt(objects, point, reach) {
+  let best = null;
+
+  for (const room of objects.values()) {
+    if (room.kind !== "room") {
+      continue;
+    }
+
+    const wall = nearestWall(room, objects, point);
+    const closer = best === null || wall.distance < best.distance;
+    const tied = best !== null && wall.distance === best.distance && byZThenId(room, best.room) > 0;
+
+    if (wall.distance <= reach && (closer || tied)) {
+      best = { room, ...wall };
+    }
+  }
+
+  return best && { room: best.room.id, side: best.side, t: best.t };
+}
+
+// A Free corridor point at a world point, against the corridor's anchor.
+function freePoint(anchor, at) {
+  return { dx: at.x - anchor.x, dy: at.y - anchor.y };
+}
+
+// The point a corridor endpoint released with the pointer at `pointer` takes: Attached to a wall within `reach`
+// of the unsnapped pointer, the period of the grid ([CORR-5b], [CORR-5d]), or Free at the intersection nearest it
+// on `grid` ([UI-8b]). `corridor` gives the anchor.
+export function endpointAt(corridor, pointer, objects, reach, grid) {
+  return attachmentAt(objects, pointer, reach) ?? freePoint(corridor, gridPoint(pointer, grid));
+}
+
+export function sameCorridorPoint(a, b) {
+  return a?.dx === b?.dx && a?.dy === b?.dy && a?.room === b?.room && a?.side === b?.side && a?.t === b?.t;
+}
+
+// The corridor drawn by clicking the world points `clicks` ([UI-3]), anchored at the first. Every point snaps to
+// `grid`, but an endpoint near a room wall attaches to it instead ([CORR-5]).
+export function newCorridor(id, clicks, objects, reach, grid) {
+  const anchor = gridPoint(clicks[0], grid);
+  const last = clicks.length - 1;
+  const points = clicks.map((click, index) => (index === 0 || index === last ? endpointAt(anchor, click, objects, reach, grid) : freePoint(anchor, gridPoint(click, grid))));
+
+  return { id, kind: "corridor", parent: "", x: anchor.x, y: anchor.y, w: 0, h: 0, rot: 0, props: { width: CORRIDOR_WIDTH, points } };
 }
 
 // The doors with one more on `side` near `t`, numbered after the highest ([ROOM-11b]), the doors of that wall
