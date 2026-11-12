@@ -17,6 +17,7 @@ Feature: Room semantics
     @ROOM-4 @ui
     Scenario: A drop into a room keeps the object where it was dropped
       Given a rect room "Hall" at (100, 100) sized 100 by 100
+      And Alice turned snapping off
       And a note "Scrap" at (10, 10) sized 10 by 10
       When Alice drags "Scrap" so its center lands at (150, 150)
       Then Alice's render list has the center of "Scrap" at (150, 150)
@@ -24,6 +25,7 @@ Feature: Room semantics
     @ROOM-4 @ui
     Scenario: A drop out of a room keeps the object where it was dropped
       Given a rect room "Hall" at (100, 100) sized 100 by 100
+      And Alice turned snapping off
       And a note "Scrap" at (10, 10) sized 10 by 10 inside "Hall"
       When Alice drags "Scrap" so its center lands at (500, 500)
       Then Alice's render list has the center of "Scrap" at (500, 500)
@@ -38,6 +40,7 @@ Feature: Room semantics
     @ROOM-2 @ui
     Scenario Outline: Containment follows the room outline
       Given a <shape> room "Hall" at (100, 100) sized 100 by 100
+      And Alice turned snapping off
       And a note "Scrap" at (10, 10) sized 10 by 10
       When Alice drags "Scrap" so its center lands at (<x>, <y>)
       Then "Scrap" <result> a child of "Hall" in Alice's model
@@ -55,6 +58,7 @@ Feature: Room semantics
     @ROOM-2 @ui
     Scenario: A center exactly on the wall counts as inside
       Given a rect room "Hall" at (100, 100) sized 100 by 100
+      And Alice turned snapping off
       And a note "Scrap" at (10, 10) sized 10 by 10
       When Alice drags "Scrap" so its center lands at (100, 150)
       Then "Scrap" is a child of "Hall" in Alice's model
