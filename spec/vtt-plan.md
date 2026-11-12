@@ -430,6 +430,7 @@ Rendering, tools, containment, corridors, doors, notices.
 - **Selector:** `undo`, then the full suite.
 - [ ] README: build, run, Caddy snippet, backup procedure.
 - [ ] Draw images on the canvas; needs a spec ID and a scenario first.
+- [ ] Make the network-failure path testable: an op or upload that never reaches the server shows the disconnected banner and resyncs, with no refusal notice (UI-11). Prefer a test proxy the steps can manipulate to induce real network failures over a fetch hook in the page; then add the scenario.
 - **Gate: run a real game session with players.** v1 once M5 is also done.
 
 ### M5 - Look & feel (not BDD-driven)
