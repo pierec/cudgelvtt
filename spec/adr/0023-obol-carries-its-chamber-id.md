@@ -1,6 +1,6 @@
 # 0023. The obol carries its chamber id
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-12
 
 ## Context
