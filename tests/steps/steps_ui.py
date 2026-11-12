@@ -7,12 +7,13 @@ from typing import Any
 import pytest
 from pytest_bdd import given, then, when
 
+from steps import images
 from steps import objects as objs
 from steps.chamber import Chamber
 from steps.harness import ECHO_TOLERANCE, approx, expect_eventually
 from steps.members import ChamberAccess
-from steps.rx import ENUM, INT, NUM, POINT, QUOTED, SIZE, WHO, rx
-from steps.steps_common import LOST_SOUL, RECEIVE_SECONDS, sole_page
+from steps.rx import ENUM, INT, NUM, NUMBER, OPT, POINT, QUOTED, SIZE, WHO, Fragment, rx
+from steps.steps_common import LOST_SOUL, RECEIVE_SECONDS, SHAPE, post_by_another_member, sole_page
 from steps.vtt import VISITOR, Vtt
 
 JSON = dict[str, Any]
@@ -29,6 +30,10 @@ PAN_METHODS = {"space-drag": "space-drag", "a middle-drag": "middle-drag"}
 WRONG_OBOL = "WRONG0000"
 OTHER_CHAMBER_NAME = "Elsewhere"
 QUIET_SECONDS = 0.5
+COORDINATE = rf"\({NUMBER}, {NUMBER}\)"
+POINTS = Fragment(rf"(?P<points>{COORDINATE}(?: {COORDINATE})*)")
+COLOR = ENUM("color", *images.COLORS)
+PIXEL_TOLERANCE = 8
 
 
 @pytest.fixture
@@ -168,9 +173,9 @@ def _(vtt: Vtt, who: str):
     page_of(vtt, who).popover_delete()
 
 
-@given(rx("a hex shape {nick} at {at} sized {size}", nick=QUOTED("nick"), at=POINT(), size=SIZE()))
-def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float):
-    vtt.seed(nick, objs.shape(x=x, y=y, w=w, h=h, shape="hex"))
+@given(rx("{article} {shape} shape {nick} at {at} sized {size}{rot}", article=ARTICLE, shape=SHAPE, nick=QUOTED("nick"), at=POINT(), size=SIZE(), rot=OPT(" with rot ", NUM("rot"))))
+def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, rot: float | None):
+    vtt.seed(nick, objs.shape(x=x, y=y, w=w, h=h, rot=rot or 0, shape=shape))
 
 
 @then(rx("{nick} has size {size} in {who}'s model", nick=QUOTED("nick"), size=SIZE(), who=WHO()))
@@ -614,3 +619,116 @@ def _(vtt: Vtt, who: str, name: str):
         return len(roster) == 2 and len(others) == 1 and LOST_SOUL.fullmatch(others[0]) is not None
 
     expect_eventually(shown, RECEIVE_SECONDS, f"{who}'s roster showing {name!r} and a lost-soul name")
+
+
+@when(rx("another member changes the shape of {nick} to {shape}", nick=QUOTED("nick"), shape=QUOTED("shape")))
+def _(vtt: Vtt, nick: str, shape: str):
+    props = {**vtt.objects.object(nick)["props"], "shape": shape}
+    post_by_another_member(vtt, objs.update_op(vtt.objects.id_of(nick), {"props": props}))
+
+
+@when(rx("another member relabels {nick} to {label}", nick=QUOTED("nick"), label=QUOTED("label")))
+def _(vtt: Vtt, nick: str, label: str):
+    props = {**vtt.objects.object(nick)["props"], "label": label}
+    post_by_another_member(vtt, objs.update_op(vtt.objects.id_of(nick), {"props": props}))
+
+
+def parse_points(text: str) -> list[Point]:
+    return [(float(x), float(y)) for x, y in re.findall(rf"\(({NUMBER}), ({NUMBER})\)", text)]
+
+
+def same_points(actual: list[Point], expected: list[Point]) -> bool:
+    return len(actual) == len(expected) and all(approx(a[0], e[0]) and approx(a[1], e[1]) for a, e in zip(actual, expected))
+
+
+@then(rx("{who}'s render list outlines {nick} through {points}", who=WHO(), nick=QUOTED("nick"), points=POINTS))
+def _(vtt: Vtt, who: str, nick: str, points: str):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+    expected = parse_points(points)
+
+    def outlined() -> bool:
+        outline = page.render_outline(object_id)
+        assert outline is not None, f"{nick!r} has no outline in {who}'s render list: {page.render_entry(object_id)}"
+        assert same_points(outline, expected), f"{nick!r} is outlined through {outline} in {who}'s render list, expected {expected}"
+        return True
+
+    expect_eventually(outlined, RECEIVE_SECONDS, f"{nick!r} outlined through {expected} in {who}'s render list")
+
+
+@then(rx("{who}'s render list outlines {nick} as an ellipse with radii {radii} around {at}", who=WHO(), nick=QUOTED("nick"), radii=SIZE("radius_x", "radius_y"), at=POINT()))
+def _(vtt: Vtt, who: str, nick: str, radius_x: float, radius_y: float, x: float, y: float):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+
+    def inscribed() -> bool:
+        entry = page.render_entry(object_id)
+        outline, radii, center = page.render_outline(object_id), page.render_radii(object_id), page.render_center(object_id)
+        assert not outline, f"{nick!r} has outline vertices {outline} in {who}'s render list, expected none for an ellipse: {entry}"
+        assert radii is not None and approx(radii[0], radius_x) and approx(radii[1], radius_y), f"{nick!r} has radii {radii} in {who}'s render list, expected ({radius_x}, {radius_y})"
+        assert approx(center[0], x) and approx(center[1], y), f"{nick!r} is centered at {center} in {who}'s render list, expected ({x}, {y})"
+        return True
+
+    expect_eventually(inscribed, RECEIVE_SECONDS, f"{nick!r} as an ellipse with radii {radius_x} by {radius_y} around ({x}, {y}) in {who}'s render list")
+
+
+@then(rx("{who}'s render list labels {nick} with {label}", who=WHO(), nick=QUOTED("nick"), label=QUOTED("label")))
+def _(vtt: Vtt, who: str, nick: str, label: str):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+
+    def labelled() -> bool:
+        actual = page.render_label(object_id)
+        assert actual == label, f"{nick!r} is labelled {actual!r} in {who}'s render list, expected {label!r}"
+        return True
+
+    expect_eventually(labelled, RECEIVE_SECONDS, f"{nick!r} labelled {label!r} in {who}'s render list")
+
+
+@when(rx("{who} drops a {width} by {height} {color} image on the canvas", who=WHO(), width=INT("width"), height=INT("height"), color=COLOR))
+def _(vtt: Vtt, ui_memo: JSON, who: str, width: int, height: int, color: str):
+    page = page_of(vtt, who)
+    page.drop_image_file(images.png_solid(width, height, images.COLORS[color]), "dropped.png", "image/png")
+    page.settle()
+    ui_memo["new_image"] = page.new_object_id()
+
+
+def expect_canvas_color(page: Chamber, points: Callable[[], list[Point]], color: str, what: str) -> None:
+    expected = images.COLORS[color]
+
+    def painted() -> bool:
+        for point in points():
+            pixel = page.canvas_pixel(point)
+            assert "rgba" in pixel, f"cannot read {page.name}'s canvas at world {point}: {pixel.get('error')}"
+            actual = pixel["rgba"]
+            assert all(abs(a - e) <= PIXEL_TOLERANCE for a, e in zip(actual, (*expected, 255))), (
+                f"{page.name}'s canvas at world {point} (device pixel {pixel['px']}, {pixel['py']}) is rgba {actual}, expected {color} {expected}"
+            )
+        return True
+
+    expect_eventually(painted, RECEIVE_SECONDS, what)
+
+
+def inset_corners(corners: list[Point], inset: float) -> list[Point]:
+    """Each corner moved `inset` world units along both box edges toward the center."""
+    (x0, y0), (x1, y1), _, (x3, y3) = corners
+    width, height = ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5, ((x3 - x0) ** 2 + (y3 - y0) ** 2) ** 0.5
+    ux, uy = (x1 - x0) / width, (y1 - y0) / width
+    vx, vy = (x3 - x0) / height, (y3 - y0) / height
+    signs = [(1, 1), (-1, 1), (-1, -1), (1, -1)]
+    return [(cx + inset * (su * ux + sv * vx), cy + inset * (su * uy + sv * vy)) for (cx, cy), (su, sv) in zip(corners, signs)]
+
+
+@then(rx("{who}'s canvas shows {color} at the center of the new image", who=WHO(), color=COLOR))
+def _(vtt: Vtt, ui_memo: JSON, who: str, color: str):
+    assert "new_image" in ui_memo, "no image has been dropped"
+    page = page_of(vtt, who)
+    image = ui_memo["new_image"]
+    expect_canvas_color(page, lambda: [page.render_center(image)], color, f"{who}'s canvas showing {color} at the center of the new image")
+
+
+@then(rx("{who}'s canvas shows {color} {n} units inside each corner of {nick}", who=WHO(), color=COLOR, n=NUM("n"), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, color: str, n: float, nick: str):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+    expect_canvas_color(page, lambda: inset_corners(page.render_corners(object_id), n), color, f"{who}'s canvas showing {color} {n} units inside each corner of {nick!r}")

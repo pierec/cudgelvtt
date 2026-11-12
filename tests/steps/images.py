@@ -22,6 +22,18 @@ def png(width: int, height: int, seed: int = 0) -> bytes:
     )
 
 
+def png_solid(width: int, height: int, rgb: tuple[int, int, int]) -> bytes:
+    """A valid RGB PNG filled with one color."""
+    row = b"\x00" + bytes(rgb) * width
+    raw = row * height
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        + _png_chunk(b"IDAT", zlib.compress(raw))
+        + _png_chunk(b"IEND", b"")
+    )
+
+
 def png_of_size(byte_count: int, seed: int = 0) -> bytes:
     """A valid PNG of exactly `byte_count` bytes, padded with an ancillary text chunk."""
     base = png(8, 8, seed)
@@ -59,6 +71,7 @@ def webp(width: int, height: int) -> bytes:
     return b"RIFF" + struct.pack("<I", 4 + len(chunk)) + b"WEBP" + chunk
 
 
+COLORS: dict[str, tuple[int, int, int]] = {"red": (255, 0, 0)}
 FORMATS = {"PNG": png, "GIF": gif, "JPEG": jpeg, "WEBP": webp}
 CONTENT_TYPES = {"PNG": "image/png", "GIF": "image/gif", "JPEG": "image/jpeg", "WEBP": "image/webp"}
 

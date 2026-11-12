@@ -103,6 +103,12 @@ def expect_applied(reply: Reply) -> None:
     assert isinstance(reply.seq, int), f"expected a numeric seq, got {reply.text}"
 
 
+def post_by_another_member(vtt: Vtt, op: dict) -> None:
+    reply = vtt.post_op(vtt.helper.name, op)
+    expect_applied(reply)
+    vtt.await_echo(reply.seq)
+
+
 def expect_rejected(reply: Reply, status: int, code: str) -> None:
     assert reply.status == status, f"expected status {status}, got {reply.status}: {reply.text}"
     assert reply.error == code, f"expected code {code!r}, got {reply.text}"
@@ -338,14 +344,18 @@ def _(vtt: Vtt, who: str):
 
 
 def upload_recorded(vtt: Vtt, who: str, content: bytes, content_type: str = "image/png") -> Reply:
-    reply = vtt.member(who).upload(content, content_type)
+    if who in vtt.chamber_pages:
+        reply = vtt.chamber_page(who).upload(content, content_type)
+    else:
+        reply = vtt.member(who).upload(content, content_type)
     vtt.last_upload = {"bytes": content, "reply": reply}
     return reply
 
 
-@given(rx("{who} uploaded a {w} by {h} PNG", who=WHO(), w=INT("w"), h=INT("h")))
-def _(vtt: Vtt, who: str, w: int, h: int):
-    reply = upload_recorded(vtt, who, images.png(w, h))
+@given(rx("{who} uploaded a {w} by {h} {color}PNG", who=WHO(), w=INT("w"), h=INT("h"), color=OPT("", Fragment(rf"(?P<color>{'|'.join(images.COLORS)}) "))))
+def _(vtt: Vtt, who: str, w: int, h: int, color: str | None):
+    content = images.png(w, h) if color is None else images.png_solid(w, h, images.COLORS[color])
+    reply = upload_recorded(vtt, who, content)
     assert reply.status == 201, f"upload failed: {reply.status} {reply.text}"
 
 
@@ -363,11 +373,12 @@ def _(vtt: Vtt, who: str):
     vtt.member(who).fetch_image(vtt.last_upload["reply"].json["file"])
 
 
-@given(rx("an image {nick} referencing that upload sized {size}", nick=QUOTED("nick"), size=SIZE()))
-def _(vtt: Vtt, nick: str, w: float, h: float):
+@given(rx("an image {nick} referencing that upload{at} sized {size}", nick=QUOTED("nick"), at=OPT(" at ", POINT()), size=SIZE()))
+def _(vtt: Vtt, nick: str, x: float | None, y: float | None, w: float, h: float):
     assert vtt.last_upload is not None, "no upload has been made"
     uploaded = vtt.last_upload["reply"].json
-    vtt.seed(nick, objs.image(file=uploaded["file"], natural_w=uploaded["natural_w"], natural_h=uploaded["natural_h"], w=w, h=h))
+    fields = object_fields(vtt, x or 0, y or 0, w, h)
+    vtt.seed(nick, objs.image(file=uploaded["file"], natural_w=uploaded["natural_w"], natural_h=uploaded["natural_h"], **fields))
 
 
 
@@ -378,19 +389,23 @@ def _(vtt: Vtt, nick: str, x: float, y: float, w: float | None, h: float | None,
 
 @given(
     rx(
-        "{article} {shape} room {nick} at {at} sized {size}{z}{doors}",
+        "{article} {shape} room {nick} at {at} sized {size}{z}{label}{doors}",
         article=ENUM("article", "a", "an"),
         shape=SHAPE,
         nick=QUOTED("nick"),
         at=POINT(),
         size=SIZE(),
         z=OPT(" with z ", INT("z")),
+        label=OPT(" labelled ", QUOTED("label")),
         doors=DOORS_CLAUSE,
     )
 )
-def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, z: int | None, datatable: list[list[str]] | None = None):
+def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, z: int | None, label: str | None, datatable: list[list[str]] | None = None):
     fields = object_fields(vtt, x, y, w, h, z)
-    vtt.seed(nick, objs.room(props={**objs.default_props("room"), **room_props(shape, datatable)}, **fields))
+    props = {**objs.default_props("room"), **room_props(shape, datatable)}
+    if label is not None:
+        props["label"] = label
+    vtt.seed(nick, objs.room(props=props, **fields))
 
 
 @given(

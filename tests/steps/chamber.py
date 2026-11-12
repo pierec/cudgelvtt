@@ -31,6 +31,7 @@ from playwright.sync_api import Browser, BrowserContext, Dialog, Error as Playwr
 
 from steps import images
 from steps.harness import expect_eventually
+from steps.members import Reply
 
 JSON = dict[str, Any]
 Point = tuple[float, float]
@@ -163,6 +164,22 @@ atexit.register(host.shutdown)
 
 def shutdown_browser() -> None:
     host.shutdown()
+
+
+_CANVAS_PIXEL = """(canvas, [x, y]) => {
+  const screen = window.__vtt.worldToScreen(x, y);
+  const ratio = window.devicePixelRatio || 1;
+  const px = Math.floor(screen.x !== undefined ? screen.x * ratio : screen[0] * ratio);
+  const py = Math.floor(screen.y !== undefined ? screen.y * ratio : screen[1] * ratio);
+  if (px < 0 || py < 0 || px >= canvas.width || py >= canvas.height) {
+    return { error: `device pixel (${px}, ${py}) is outside the ${canvas.width}x${canvas.height} canvas` };
+  }
+  const context = canvas.getContext("2d");
+  if (context === null) {
+    return { error: "UI contract: the board canvas must use a 2d context" };
+  }
+  return { rgba: Array.from(context.getImageData(px, py, 1, 1).data), px, py };
+}"""
 
 
 def _point(value: Any) -> Point:
@@ -430,6 +447,22 @@ class Chamber:
     def render_endpoint(self, object_id: str, index: int = -1) -> Point:
         return _point(self.render_entry(object_id)["points"][index])
 
+    def render_outline(self, object_id: str) -> list[Point] | None:
+        """The entry's outline vertices; None when the render list has no `outline`."""
+        outline = self.render_entry(object_id).get("outline")
+        return None if outline is None else [_point(vertex) for vertex in outline]
+
+    def render_radii(self, object_id: str) -> Point | None:
+        radii = self.render_entry(object_id).get("radii")
+        return None if radii is None else _point(radii)
+
+    def render_label(self, object_id: str) -> str | None:
+        return self.render_entry(object_id).get("label")
+
+    def canvas_pixel(self, point: Point) -> JSON:
+        """The canvas pixel under a world point: `rgba`, or `error` when it cannot be read."""
+        return self.loc("canvas").evaluate(_CANVAS_PIXEL, list(point))
+
     def render_doors(self, object_id: str) -> list[JSON]:
         return self.render_entry(object_id).get("doors", [])
 
@@ -542,6 +575,11 @@ class Chamber:
 
     def image_failures(self, file: str) -> list[JSON]:
         return [r for r in self.image_responses if r["url"].endswith(f"/img/{file}") and r["status"] != 200]
+
+    def upload(self, content: bytes, content_type: str) -> Reply:
+        """Upload through this tab's own session, as the member the page joined as."""
+        response = self.context.request.post(f"{self.vtt.server.base}{self.vtt.current_chamber.path}/img", data=content, headers={"Content-Type": content_type})
+        return Reply(response.status, {k.lower(): v for k, v in response.headers.items()}, response.body())
 
     def fetch_image(self, file: str) -> JSON:
         """Fetch the image from inside the page, bypassing the HTTP cache."""

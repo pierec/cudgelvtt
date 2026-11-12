@@ -9,7 +9,7 @@ from steps import objects as objs
 from steps.chamber import Chamber
 from steps.harness import expect_eventually
 from steps.rx import ENUM, INT, POINT, QUOTED, WHO, rx
-from steps.steps_common import RECEIVE_SECONDS, expect_applied, expect_model_object, expect_still_shown, upload_recorded
+from steps.steps_common import RECEIVE_SECONDS, expect_model_object, expect_still_shown, post_by_another_member, upload_recorded
 from steps.vtt import Vtt
 
 SECOND_TAB = "Alice's second tab"
@@ -39,12 +39,6 @@ def drag_selection_out(vtt: Vtt, who: str) -> None:
     assert selected, f"{who} has nothing selected to drag"
     page.drag_object(selected[0], center_to=OUTSIDE_THE_HALL)
     await_sent_ops_echoed(vtt, page)
-
-
-def post_by_another_member(vtt: Vtt, op: dict) -> None:
-    reply = vtt.post_op(vtt.helper.name, op)
-    expect_applied(reply)
-    vtt.await_echo(reply.seq)
 
 
 def press_history_button(page: Chamber, history: str) -> None:
