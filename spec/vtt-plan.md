@@ -426,10 +426,15 @@ Rendering, tools, containment, corridors, doors, notices.
 - [ ] [UI-10c] (copy the obol) is a `ui` scenario, so it falls under this
       selector; M5 Phase A styles the button.
 
+### M3b - Image rendering
+Draw images on the canvas. M3 uploads and adds dropped images but never paints
+them.
+- **Selector:** set once the spec ID and its scenarios exist.
+- [ ] Spec ID and scenarios for drawing an image.
+
 ### M4 - Undo and playtest polish
 - **Selector:** `undo`, then the full suite.
 - [ ] README: build, run, Caddy snippet, backup procedure.
-- [ ] Draw images on the canvas; needs a spec ID and a scenario first.
 - [ ] Make the network-failure path testable: an op or upload that never reaches the server shows the disconnected banner and resyncs, with no refusal notice (UI-11). Prefer a test proxy the steps can manipulate to induce real network failures over a fetch hook in the page; then add the scenario.
 - **Gate: run a real game session with players.** v1 once M5 is also done.
 
