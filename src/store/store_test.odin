@@ -926,7 +926,7 @@ projected_objects_load_back_with_their_props :: proc(t: ^testing.T) {
 
 	created_chamber_db(t, &store, "AAAAAAAA")
 
-	points := []core.Corridor_Point{core.Free_Point{3, -4}, core.Attached_Point{"hall", .SE, 0.25}}
+	points := []core.Corridor_Point{core.Free_Point{3, -4}, core.Attached_Point{"hall", .SE, 0.25}, core.Door_Attached_Point{"hall", 1}}
 	doors := []core.Door{{.N, 0.5, 1}}
 	written := []core.Object {
 		{id = "hall", kind = .room, x = 10, y = 20, w = 30, h = 40, z = 1, props = core.Room_Props{.hex, "Hall", "grey", doors}},
@@ -977,6 +977,10 @@ expect_same_object :: proc(t: ^testing.T, loaded: core.Object, expected: core.Ob
 		testing.expect_value(t, len(corridor.points), len(props.points))
 		testing.expect_value(t, corridor.points[0].(core.Free_Point), props.points[0].(core.Free_Point))
 		testing.expect_value(t, corridor.points[1].(core.Attached_Point), props.points[1].(core.Attached_Point))
+
+		if len(props.points) > 2 {
+			testing.expect_value(t, corridor.points[2].(core.Door_Attached_Point), props.points[2].(core.Door_Attached_Point))
+		}
 
 	case core.Image_Props:
 		testing.expect_value(t, loaded.props.(core.Image_Props), props)

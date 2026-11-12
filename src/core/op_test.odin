@@ -375,7 +375,7 @@ corridor_points_must_be_valid :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect}}
+	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect, doors = {{.N, 0.5, 1}}}}
 	submit_op(&chambers, chamber, client, add_op("op-1", hall))
 
 	routed :: proc(route: Corridor_Route, width: f64, points: ..Corridor_Point) -> Object {
@@ -399,6 +399,11 @@ corridor_points_must_be_valid :: proc(t: ^testing.T) {
 		{corridor(2, Free_Point{0, 0}, Attached_Point{"nowhere", .N, 0.5}), .unknown_attachment_room},
 		{corridor(2, Free_Point{0, 0}, Attached_Point{"hall", .N, 1.1}), .t_out_of_range},
 		{corridor(2, Free_Point{0, 0}, Attached_Point{"hall", .N, 1}), .none},
+		{corridor(2, Free_Point{0, 0}, Door_Attached_Point{"hall", 1}), .none},
+		{corridor(2, Door_Attached_Point{"hall", 1}, Free_Point{1, 1}), .none},
+		{corridor(2, Free_Point{0, 0}, Door_Attached_Point{"hall", 1}, Free_Point{1, 1}), .invalid_corridor},
+		{corridor(2, Free_Point{0, 0}, Door_Attached_Point{"nowhere", 1}), .unknown_attachment_room},
+		{corridor(2, Free_Point{0, 0}, Door_Attached_Point{"hall", 7}), .unknown_attachment_door},
 		{routed(.straight, 2, ..three), .invalid_corridor},
 		{routed(.elbow, 2, ..three), .invalid_corridor},
 		{routed(.manual, 2, ..three), .none},
@@ -553,6 +558,57 @@ a_room_delete_releases_its_children_and_attached_corridor_points :: proc(t: ^tes
 	testing.expect_value(t, change.upserted[0].parent, "")
 	testing.expect_value(t, change.upserted[1].id, "tunnel")
 	testing.expect_value(t, change.removed[0], "hall")
+}
+
+@(test)
+a_room_delete_frees_door_attached_points_where_the_door_stood :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	hall := Object{id = "hall", kind = .room, x = 300, y = 100, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect, doors = {{.E, 0.5, 1}}}}
+	points := []Corridor_Point{Free_Point{0, 0}, Door_Attached_Point{"hall", 1}}
+	tunnel := Object{id = "tunnel", kind = .corridor, x = 10, y = 20, props = Corridor_Props{width = 2, route = .straight, points = points}}
+
+	submit_op(&chambers, chamber, client, add_op("op-1", hall))
+	submit_op(&chambers, chamber, client, add_op("op-2", tunnel))
+	submit_op(&chambers, chamber, client, Op{op_id = "op-delete", type = .delete, id = "hall"})
+
+	testing.expect_value(t, chamber.objects["tunnel"].props.(Corridor_Props).points[1].(Free_Point), Free_Point{330, 90})
+	testing.expect_value(t, double.appended[2].effects[0].patch.props.(Corridor_Props).points[1].(Free_Point), Free_Point{330, 90})
+}
+
+@(test)
+a_room_update_moves_points_off_its_removed_doors_onto_the_wall :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect, doors = {{.N, 0.25, 1}, {.E, 0.5, 2}}}}
+	removed := []Corridor_Point{Free_Point{0, 0}, Door_Attached_Point{"hall", 1}}
+	kept := []Corridor_Point{Door_Attached_Point{"hall", 2}, Free_Point{0, 0}}
+
+	submit_op(&chambers, chamber, client, add_op("op-1", hall))
+	submit_op(&chambers, chamber, client, add_op("op-2", Object{id = "b", kind = .corridor, props = Corridor_Props{width = 2, route = .straight, points = removed}}))
+	submit_op(&chambers, chamber, client, add_op("op-3", Object{id = "a", kind = .corridor, props = Corridor_Props{width = 2, route = .straight, points = kept}}))
+
+	moved_door := Room_Props{color = "#d9d2c3", shape = .rect, doors = {{.E, 0.1, 2}}}
+	submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "hall", patch = Object_Patch{props = moved_door}})
+
+	testing.expect_value(t, chamber.objects["b"].props.(Corridor_Props).points[1].(Attached_Point), Attached_Point{"hall", .N, 0.25})
+	testing.expect_value(t, chamber.objects["a"].props.(Corridor_Props).points[0].(Door_Attached_Point), Door_Attached_Point{"hall", 2})
+
+	applied, change := double.appended[3], double.changes[3]
+	testing.expect_value(t, len(applied.effects), 1)
+	testing.expect_value(t, applied.effects[0].id, "b")
+	testing.expect_value(t, applied.effects[0].patch.props.(Corridor_Props).points[1].(Attached_Point), Attached_Point{"hall", .N, 0.25})
+
+	testing.expect_value(t, len(change.upserted), 2)
+	testing.expect_value(t, change.upserted[0].id, "hall")
+	testing.expect_value(t, change.upserted[1].id, "b")
+
+	submit_op(&chambers, chamber, client, Op{op_id = "op-5", type = .update, id = "hall", patch = Object_Patch{x = 5.0}})
+	testing.expect_value(t, len(double.appended[4].effects), 0)
 }
 
 @(test)

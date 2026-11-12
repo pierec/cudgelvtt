@@ -61,7 +61,7 @@ handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.
 	case .storage_failed:
 		respond_failure(response)
 
-	case .invalid_name, .immutable_field, .invalid_size, .parent_not_room, .unknown_attachment_room, .t_out_of_range, .invalid_grid_period, .invalid_corridor, .room_cannot_have_parent, .corridor_cannot_have_parent, .rotation_not_allowed, .parent_without_coordinates, .duplicate_door_number, .unknown_image, .object_quota_exceeded:
+	case .invalid_name, .immutable_field, .invalid_size, .parent_not_room, .unknown_attachment_room, .unknown_attachment_door, .t_out_of_range, .invalid_grid_period, .invalid_corridor, .room_cannot_have_parent, .corridor_cannot_have_parent, .rotation_not_allowed, .parent_without_coordinates, .duplicate_door_number, .unknown_image, .object_quota_exceeded:
 		code, _ := reflect.enum_name_from_value(rejection)
 		respond_error(response, code, .Unprocessable_Content)
 	}
@@ -347,6 +347,9 @@ parse_corridor_points :: proc(value: json.Value, ok: ^bool) -> []core.Corridor_P
 				side = required_enum(core.Compass, fields, "side", ok),
 				t    = required_number(fields, "t", ok),
 			}
+
+		case is_object && has_exactly(fields, "room", "door"):
+			points[index] = core.Door_Attached_Point{required_string(fields, "room", ok), required_integer(fields, "door", ok)}
 
 		case:
 			ok^ = false

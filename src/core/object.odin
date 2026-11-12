@@ -52,9 +52,15 @@ Attached_Point :: struct {
 	t:    f64,
 }
 
+Door_Attached_Point :: struct {
+	room: string,
+	door: int,
+}
+
 Corridor_Point :: union {
 	Free_Point,
 	Attached_Point,
+	Door_Attached_Point,
 }
 
 // How a corridor runs between its ends ([OBJ-11]): a connector holds only its two ends, a manual corridor
@@ -148,6 +154,18 @@ props_kind :: proc(props: Props) -> (kind: Object_Kind, ok: bool) {
 	return {}, false
 }
 
+attached_room :: proc(point: Corridor_Point) -> (room: string, is_attached: bool) {
+	#partial switch attached in point {
+	case Attached_Point:
+		return attached.room, true
+
+	case Door_Attached_Point:
+		return attached.room, true
+	}
+
+	return "", false
+}
+
 patched_object :: proc(object: Object, patch: Object_Patch) -> Object {
 	patched := object
 
@@ -215,7 +233,11 @@ clone_props :: proc(props: Props, allocator: runtime.Allocator) -> Props {
 		cloned := typed
 		cloned.points = clone_slice(typed.points, allocator)
 		for &point in cloned.points {
-			if attached, is_attached := &point.(Attached_Point); is_attached {
+			#partial switch &attached in point {
+			case Attached_Point:
+				attached.room = strings.clone(attached.room, allocator)
+
+			case Door_Attached_Point:
 				attached.room = strings.clone(attached.room, allocator)
 			}
 		}
@@ -251,8 +273,8 @@ free_props :: proc(props: Props, allocator: runtime.Allocator) {
 
 	case Corridor_Props:
 		for point in typed.points {
-			if attached, is_attached := point.(Attached_Point); is_attached {
-				delete(attached.room, allocator)
+			if room, is_attached := attached_room(point); is_attached {
+				delete(room, allocator)
 			}
 		}
 		delete(typed.points, allocator)

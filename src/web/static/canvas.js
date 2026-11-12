@@ -408,8 +408,8 @@ function endpointUnder(point) {
   return nearest.distance <= reach ? { corridor, last: nearest.last, at: nearest.at } : null;
 }
 
-// Dragging an endpoint of the selected corridor attaches it to a wall it is released near, or leaves it Free where
-// it is dropped ([CORR-5], [CORR-5c]).
+// Dragging an endpoint of the selected corridor attaches it to a door or wall it is released near, or leaves it Free
+// where it is dropped ([CORR-5], [CORR-5c], [CORR-7]).
 function endpointGesture(event) {
   const endpoint = endpointUnder(pointerWorldPosition(event));
   if (!endpoint) {

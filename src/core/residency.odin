@@ -172,8 +172,8 @@ object_bytes :: proc(object: Object) -> int {
 	case Corridor_Props:
 		bytes += len(props.points) * size_of(Corridor_Point)
 		for point in props.points {
-			if attached, is_attached := point.(Attached_Point); is_attached {
-				bytes += len(attached.room)
+			if room, is_attached := attached_room(point); is_attached {
+				bytes += len(room)
 			}
 		}
 

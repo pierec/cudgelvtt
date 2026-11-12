@@ -6,7 +6,8 @@ import "core:reflect"
 
 import "../core"
 
-// A corridor point as `objects.props` stores it: a free point's offsets, or an attached point's room.
+// A corridor point as `objects.props` stores it: a free point's offsets, or an attached point's room
+// with either its wall position or its door number.
 @(private = "file")
 Stored_Corridor_Point :: struct {
 	dx:   f64,
@@ -14,6 +15,7 @@ Stored_Corridor_Point :: struct {
 	room: Maybe(string),
 	side: core.Compass,
 	t:    f64,
+	door: Maybe(int),
 }
 
 @(private = "file")
@@ -76,9 +78,17 @@ corridor_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -
 
 	points := make([]core.Corridor_Point, len(stored.points), allocator)
 	for point, index in stored.points {
-		if room, attached := point.room.?; attached {
+		room, attached := point.room.?
+		door, door_attached := point.door.?
+
+		switch {
+		case attached && door_attached:
+			points[index] = core.Door_Attached_Point{room, door}
+
+		case attached:
 			points[index] = core.Attached_Point{room, point.side, point.t}
-		} else {
+
+		case:
 			points[index] = core.Free_Point{point.dx, point.dy}
 		}
 	}

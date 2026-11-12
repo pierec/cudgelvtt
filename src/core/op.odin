@@ -61,6 +61,7 @@ Op_Rejection :: enum {
 	invalid_size,
 	parent_not_room,
 	unknown_attachment_room,
+	unknown_attachment_door,
 	t_out_of_range,
 	invalid_grid_period,
 	invalid_corridor,
@@ -232,7 +233,7 @@ validate_corridor :: proc(chamber: ^Chamber, corridor: Corridor_Props) -> Op_Rej
 	}
 
 	for point, index in corridor.points {
-		attached, is_attached := point.(Attached_Point)
+		room, is_attached := attached_room(point)
 		if !is_attached {
 			continue
 		}
@@ -241,16 +242,37 @@ validate_corridor :: proc(chamber: ^Chamber, corridor: Corridor_Props) -> Op_Rej
 			return .invalid_corridor
 		}
 
-		if !is_live_room(chamber, attached.room) {
+		if !is_live_room(chamber, room) {
 			return .unknown_attachment_room
 		}
 
-		if !in_unit_range(attached.t) {
-			return .t_out_of_range
+		#partial switch attached in point {
+		case Attached_Point:
+			if !in_unit_range(attached.t) {
+				return .t_out_of_range
+			}
+
+		case Door_Attached_Point:
+			if _, has_door := door_numbered(chamber.objects[room], attached.door); !has_door {
+				return .unknown_attachment_door
+			}
 		}
 	}
 
 	return .none
+}
+
+@(private = "file")
+door_numbered :: proc(room: Object, n: int) -> (door: Door, found: bool) {
+	props := room.props.(Room_Props) or_else {}
+
+	for door in props.doors {
+		if door.n == n {
+			return door, true
+		}
+	}
+
+	return {}, false
 }
 
 @(private = "file")
@@ -351,11 +373,63 @@ update_object :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op
 		return nil, rejection
 	}
 
+	effects: []Effect
+	if current.kind == .room {
+		effects = release_removed_doors(chambers, chamber, current, candidate)
+	}
+
 	stored := clone_object(candidate, chambers.allocator)
 	drop_object(chambers, chamber, current)
 	place_object(chamber, stored)
 
-	return record_op(chambers, chamber, client, op, Projection_Change{upserted = {stored}}), .none
+	upserted := make([]Object, len(effects) + 1, context.temp_allocator)
+	upserted[0] = stored
+	for effect, index in effects {
+		upserted[index + 1] = chamber.objects[effect.id]
+	}
+
+	return record_op(chambers, chamber, client, op, Projection_Change{upserted = upserted}, effects), .none
+}
+
+// Moves the corridor points attached to a door the update removes onto the wall where that door was
+// ([CORR-8]), returning one effect per changed corridor, ordered by id.
+@(private = "file")
+release_removed_doors :: proc(chambers: ^Chambers, chamber: ^Chamber, room: Object, updated: Object) -> []Effect {
+	effects := make([dynamic]Effect, context.temp_allocator)
+
+	for _, object in chamber.objects {
+		if corridor, is_corridor := object.props.(Corridor_Props); is_corridor {
+			if moved, changed := corridor_off_removed_doors(corridor, room, updated); changed {
+				append(&effects, Effect{object.id, Object_Patch{props = moved}})
+			}
+		}
+	}
+
+	return apply_effects(chambers, chamber, effects[:])
+}
+
+@(private = "file")
+corridor_off_removed_doors :: proc(corridor: Corridor_Props, room: Object, updated: Object) -> (moved: Corridor_Props, changed: bool) {
+	moved = corridor
+	moved.points = slice.clone(corridor.points, context.temp_allocator)
+
+	for &point in moved.points {
+		anchor, is_door_attached := point.(Door_Attached_Point)
+		if !is_door_attached || anchor.room != room.id {
+			continue
+		}
+
+		if _, kept := door_numbered(updated, anchor.door); kept {
+			continue
+		}
+
+		if door, existed := door_numbered(room, anchor.door); existed {
+			point = Attached_Point{anchor.room, door.side, door.t}
+			changed = true
+		}
+	}
+
+	return moved, changed
 }
 
 @(private = "file")
@@ -400,7 +474,13 @@ release_room :: proc(chambers: ^Chambers, chamber: ^Chamber, room: Object) -> []
 		}
 	}
 
-	slice.sort_by(effects[:], proc(a, b: Effect) -> bool {
+	return apply_effects(chambers, chamber, effects[:])
+}
+
+// Applies each effect to the object it names, in id order, so the effects carry the props as stored.
+@(private = "file")
+apply_effects :: proc(chambers: ^Chambers, chamber: ^Chamber, effects: []Effect) -> []Effect {
+	slice.sort_by(effects, proc(a, b: Effect) -> bool {
 		return a.id < b.id
 	})
 
@@ -416,27 +496,45 @@ release_room :: proc(chambers: ^Chambers, chamber: ^Chamber, room: Object) -> []
 		}
 	}
 
-	return effects[:]
+	return effects
 }
 
 @(private = "file")
 freed_corridor :: proc(corridor: Corridor_Props, object: Object, room: Object) -> (freed: Corridor_Props, attached: bool) {
-	room_props := room.props.(Room_Props) or_else {}
 	freed = corridor
 	freed.points = slice.clone(corridor.points, context.temp_allocator)
 
 	for &point in freed.points {
-		anchor, is_attached := point.(Attached_Point)
-		if !is_attached || anchor.room != room.id {
+		if anchor, is_attached := attached_room(point); !is_attached || anchor != room.id {
 			continue
 		}
 
-		on_wall := wall_point(room_props.shape, room.w, room.h, anchor.side, anchor.t)
-		point = Free_Point{room.x + on_wall.x - object.x, room.y + on_wall.y - object.y}
+		on_wall := resolved_point(room, point)
+		point = Free_Point{on_wall.x - object.x, on_wall.y - object.y}
 		attached = true
 	}
 
 	return freed, attached
+}
+
+// The world position of a point attached to `room`: a wall point, or the wall point of the door it
+// names ([CORR-7b]). A door the room lacks resolves to the room's anchor.
+@(private = "file")
+resolved_point :: proc(room: Object, point: Corridor_Point) -> Point {
+	props := room.props.(Room_Props) or_else {}
+	on_wall: Point
+
+	#partial switch attached in point {
+	case Attached_Point:
+		on_wall = wall_point(props.shape, room.w, room.h, attached.side, attached.t)
+
+	case Door_Attached_Point:
+		if door, found := door_numbered(room, attached.door); found {
+			on_wall = wall_point(props.shape, room.w, room.h, door.side, door.t)
+		}
+	}
+
+	return Point{room.x + on_wall.x, room.y + on_wall.y}
 }
 
 @(private = "file")

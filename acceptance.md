@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 214/273. Scenarios passing: 341/423.
+IDs green: 223/273. Scenarios passing: 351/423.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -58,7 +58,7 @@ IDs green: 214/273. Scenarios passing: 341/423.
 | OBJ-9d | GREEN | 2 | ui |
 | OBJ-10 | GREEN | 1 | http |
 | OBJ-10b | GREEN | 2 | http, ui |
-| OBJ-11 | RED | 3 | http |
+| OBJ-11 | GREEN | 3 | http |
 | OBJ-11b | GREEN | 1 | http |
 | OBJ-12 | RED | 1 | http |
 | OBJ-12b | GREEN | 1 | http |
@@ -93,17 +93,17 @@ IDs green: 214/273. Scenarios passing: 341/423.
 | CORR-2 | GREEN | 3 | ui |
 | CORR-3 | GREEN | 2 | http |
 | CORR-3b | GREEN | 3 | http, ui |
-| CORR-4 | RED | 6 | http |
+| CORR-4 | GREEN | 6 | http |
 | CORR-4b | GREEN | 2 | http, ui |
 | CORR-5 | GREEN | 2 | ui |
 | CORR-5b | GREEN | 3 | ui |
 | CORR-5d | GREEN | 1 | ui |
 | CORR-5c | GREEN | 1 | ui |
 | CORR-6 | GREEN | 1 | http |
-| CORR-7 | RED | 2 | ui |
-| CORR-7b | RED | 1 | ui |
-| CORR-8 | RED | 2 | http |
-| CORR-8b | RED | 2 | http, ui |
+| CORR-7 | GREEN | 2 | ui |
+| CORR-7b | GREEN | 1 | ui |
+| CORR-8 | GREEN | 2 | http |
+| CORR-8b | GREEN | 2 | http, ui |
 | OPS-1 | GREEN | 4 | http |
 | OPS-2 | GREEN | 2 | http |
 | OPS-2b | GREEN | 1 | http |
@@ -122,7 +122,7 @@ IDs green: 214/273. Scenarios passing: 341/423.
 | OPS-10 | GREEN | 1 | http |
 | OPS-10a | GREEN | 2 | http |
 | OPS-10b | GREEN | 1 | http |
-| OPS-10c | RED | 2 | http |
+| OPS-10c | GREEN | 2 | http |
 | OPS-10d | GREEN | 1 | http |
 | OPS-10f | GREEN | 1 | http |
 | OPS-10g | GREEN | 1 | http |
@@ -140,12 +140,12 @@ IDs green: 214/273. Scenarios passing: 341/423.
 | OPS-10s | GREEN | 2 | http |
 | OPS-10t | GREEN | 2 | http |
 | OPS-10u | GREEN | 3 | http |
-| OPS-10v | RED | 1 | http |
+| OPS-10v | GREEN | 1 | http |
 | SYNC-1 | GREEN | 2 | http |
 | SYNC-2 | GREEN | 3 | http |
 | SYNC-2b | GREEN | 1 | http |
 | SYNC-3b | GREEN | 1 | http |
-| SYNC-3 | RED | 4 | http |
+| SYNC-3 | GREEN | 4 | http |
 | SYNC-4 | GREEN | 3 | http |
 | SYNC-5 | GREEN | 1 | http |
 | SYNC-6 | GREEN | 2 | http |
@@ -359,10 +359,10 @@ IDs green: 214/273. Scenarios passing: 341/423.
 | corr.feature | Deleting a room frees attached endpoints in the stored state | PASS |
 | corr.feature | The delete event carries the corridor conversion | PASS |
 | corr.feature | A middle point cannot attach | PASS |
-| corr.feature | Deleting a room frees door-attached endpoints | FAIL |
-| corr.feature | Removing a door moves its corridor ends onto the wall | FAIL |
-| corr.feature | A door kept by an update keeps its corridor ends | FAIL |
-| corr.feature | The update event carries the door conversion | FAIL |
+| corr.feature | Deleting a room frees door-attached endpoints | PASS |
+| corr.feature | Removing a door moves its corridor ends onto the wall | PASS |
+| corr.feature | A door kept by an update keeps its corridor ends | PASS |
+| corr.feature | The update event carries the door conversion | PASS |
 | corr.feature | An attached endpoint follows a moved room | PASS |
 | corr.feature | An attached endpoint follows a resized room | PASS |
 | corr.feature | The client applies the corridor conversion | PASS |
@@ -373,10 +373,10 @@ IDs green: 214/273. Scenarios passing: 341/423.
 | corr.feature | An endpoint beyond one grid period stays free | PASS |
 | corr.feature | Snap distance scales with the grid | PASS |
 | corr.feature | Dragging an attached endpoint away detaches it | PASS |
-| corr.feature | Releasing an endpoint near a door attaches it to the door | FAIL |
+| corr.feature | Releasing an endpoint near a door attaches it to the door | PASS |
 | corr.feature | An endpoint beyond a door's reach attaches to the wall | PASS |
-| corr.feature | A door-attached endpoint follows its door | FAIL |
-| corr.feature | The client applies the door conversion | FAIL |
+| corr.feature | A door-attached endpoint follows its door | PASS |
+| corr.feature | The client applies the door conversion | PASS |
 | mem.feature | The object quota rejects further objects | PASS |
 | mem.feature | Deleting an object frees quota | PASS |
 | mem.feature | An op body over the limit is rejected | PASS |
@@ -422,7 +422,7 @@ IDs green: 214/273. Scenarios passing: 341/423.
 | obj.feature | A dropped image fits the default size | PASS |
 | obj.feature | An image can be stretched freely | PASS |
 | obj.feature | A corridor can mix point types | PASS |
-| obj.feature | A corridor end can attach to a door | FAIL |
+| obj.feature | A corridor end can attach to a door | PASS |
 | obj.feature | A corridor keeps its route | PASS |
 | obj.feature | A corridor with a size is rejected | PASS |
 | obj.feature | A door records its wall address and label | FAIL |
@@ -455,8 +455,8 @@ IDs green: 214/273. Scenarios passing: 341/423.
 | ops.feature | A rejected op leaves no trace | PASS |
 | ops.feature | A parent naming no object is rejected | PASS |
 | ops.feature | Attaching to an unknown room is rejected | PASS |
-| ops.feature | Attaching to a door of an unknown room is rejected | FAIL |
-| ops.feature | Attaching to an unknown door is rejected | FAIL |
+| ops.feature | Attaching to a door of an unknown room is rejected | PASS |
+| ops.feature | Attaching to an unknown door is rejected | PASS |
 | ops.feature | A wall position outside the unit range is rejected | PASS |
 | ops.feature | An unknown kind is rejected | PASS |
 | ops.feature | A non-positive grid period is rejected | PASS |
