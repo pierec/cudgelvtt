@@ -519,8 +519,9 @@ M3/M4 and may run any time; Phase B waits for M3's chrome.
       bundled into `out/client/` (ADR 0031); `static_asset` serves them as
       `text/css`, `font/woff2` and `image/webp`;
       `tools/shots.py` screenshots the surfaces into `spec/design/shots/`.
-- [ ] Phase A, threshold pages: `look.css` with the token block, grain,
-      vignette and double-rule motif; Pirata One and IM Fell English embedded
+- [ ] Phase A, threshold pages: `look.css` with the token block, a flat
+      background and the double-rule motif (no grain or vignette, visual
+      design decision 31); Pirata One and IM Fell English embedded
       as woff2. Landing and join restyled to mock A with the verbatim copy
       and DOM contract; capitalized labels and "Thy name"; no chamber-name
       placeholder; `landing.js` hides both forms on the obol reveal; page
@@ -528,10 +529,10 @@ M3/M4 and may run any time; Phase B waits for M3's chrome.
       Includes the review decisions: `--wound` error text, split wordmark,
       wide hero band, top-aligned panels, and the obol reveal with its own
       box and Copy button.
-- [ ] Canvas background `--void` and a grid in `--ash` at low alpha, read
-      from CSS custom properties, drawn at the chamber's `grid_period`.
-      Moved from M3: on void, objects drawn for the light board lose their
-      outlines and door labels, so this lands with object contrast.
+- [ ] Canvas background `--paper` (light) and a grid in a dark token at low
+      alpha, read from CSS custom properties, drawn at the chamber's
+      `grid_period`; object outlines and labels stay legible on it. The
+      void canvas was tried and dropped (visual design decision 30).
 - [ ] Phase B, board chrome (after M3): header, tool rail, popover, banner,
       indicator and notices adopt the palette and motif through class hooks
       and `look.css` only; no DOM restructuring, accessible names unchanged.

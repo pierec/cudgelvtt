@@ -368,3 +368,14 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     decision 13 is retired, and the error "No chamber has that id." with it.
 16. "Thy name" (decision 14) moves to the **board's name prompt**; a member
     enters as a lost soul (`Lost soul #K7QM`) until they answer it.
+
+## Decisions taken (2026-11-13, M5 review)
+
+30. **The board canvas stays light**, a flat paper tone (`--paper`), with the
+    grid in a dark token at low alpha. This supersedes decision 27: a void
+    canvas limits the colors members can pick and hurts legibility, and
+    usability comes first. The chrome around the canvas keeps the dark
+    palette.
+31. **No grain and no vignette.** Threshold pages and board chrome sit on a
+    flat background color, as in the reference mocks. This settles decision
+    29 by dropping the grain. The double-rule motif and the hero band stay.
