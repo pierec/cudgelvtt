@@ -985,6 +985,23 @@ Feature: User interface
     Then Alice's render list has the center of the new feature at (303, 200)
     And the new feature is a child of "Hall" in Alice's model
 
+  @UI-26g @mapping @ui
+  Scenario: A feature placed on a shared wall belongs to the room it was aimed at
+    Given a rect room "Hall" at (100, 100) sized 103 by 100
+    And a rect room "Closet" at (203, 130) sized 40 by 40
+    When Alice clicks (200, 150) with the feature tool
+    Then Alice's render list has the center of the new feature at (203, 150)
+    And the new feature is a child of "Hall" in Alice's model
+
+  @UI-26g @mapping @ui
+  Scenario: A feature dropped on a shared wall belongs to the room it was aimed at
+    Given a rect room "Hall" at (100, 100) sized 103 by 100
+    And a rect room "Closet" at (203, 130) sized 40 by 40
+    And a feature "Gate" at (140, 140) sized 10 by 10
+    When Alice drags "Gate" so its center lands at (200, 150)
+    Then Alice's render list has the center of "Gate" at (203, 150)
+    And "Gate" is a child of "Hall" in Alice's model
+
   @UI-26c @mapping @ui
   Scenario: With snapping off a feature does not snap to a wall
     Given a rect room "Hall" at (100, 100) sized 100 by 100
