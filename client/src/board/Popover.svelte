@@ -69,7 +69,7 @@
   }
 </script>
 
-<form id="popover" aria-label="properties" hidden={selected.length === 0} onsubmit={(event) => event.preventDefault()}>
+<form id="popover" class="dr" aria-label="properties" hidden={selected.length === 0} onsubmit={(event) => event.preventDefault()}>
   <span hidden={!shownFor("room shape")}
     ><label for="popover-w">w</label>
     <input id="popover-w" data-part="w" type="text" inputmode="decimal" size="6" use:typedValue={String(current?.w ?? "")} onchange={(event) => commitSize("w", event.currentTarget)} /></span

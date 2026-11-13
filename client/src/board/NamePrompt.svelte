@@ -30,7 +30,7 @@
   }
 </script>
 
-<dialog bind:this={dialog} id="name-prompt" aria-label="name" onclose={() => store.closeNamePrompt()}>
+<dialog bind:this={dialog} id="name-prompt" class="dr" aria-label="name" onclose={() => store.closeNamePrompt()}>
   <form onsubmit={submit}>
     <label>Thy name <input bind:this={field} type="text" autocomplete="off" size="20" /></label>
     <p role="alert" hidden={store.namePrompt.refusal === ""}>{store.namePrompt.refusal}</p>

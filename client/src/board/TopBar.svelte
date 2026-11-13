@@ -39,12 +39,13 @@
 </script>
 
 <header>
+  <span class="wordmark">Cudgel <span class="vtt">VTT</span></span>
   <input id="chamber-name" type="text" aria-label="chamber name" size="20" use:typedValue={String(store.meta.name)} onchange={commitName} />
   <input id="grid-period" type="text" inputmode="decimal" aria-label="grid" size="4" use:typedValue={String(store.meta.grid_period)} onchange={commitGrid} />
   <button type="button" id="share" onclick={onshare}>share</button>
   <button type="button" id="rename" onclick={() => store.renameSelf()}>rename</button>
   <button type="button" id="reset-zoom" use:keepsKeyboard onclick={resetZoom}>reset zoom</button>
   <button type="button" id="clear" onclick={onclear}>clear</button>
-  <label use:keepsKeyboard><input type="checkbox" id="snap" bind:checked={store.snapping} /> snap</label>
+  <label class="toggle" use:keepsKeyboard><input type="checkbox" id="snap" bind:checked={store.snapping} /> snap</label>
   <Roster peers={store.peers} />
 </header>

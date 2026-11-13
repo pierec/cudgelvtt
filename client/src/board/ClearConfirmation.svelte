@@ -19,7 +19,7 @@
   }
 </script>
 
-<dialog bind:this={dialog} id="clear-confirmation" role="alertdialog" aria-label="clear the board" onclose={() => (open = false)}>
+<dialog bind:this={dialog} id="clear-confirmation" class="dr" role="alertdialog" aria-label="clear the board" onclose={() => (open = false)}>
   <p>Remove every object from the board for everyone?</p>
   <button type="button" data-part="cancel" onclick={() => (open = false)}>cancel</button>
   <button type="button" data-part="confirm" onclick={confirm}>confirm</button>

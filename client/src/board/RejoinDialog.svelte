@@ -14,7 +14,7 @@
   });
 </script>
 
-<dialog bind:this={dialog} id="rejoin" aria-label="rejoin" oncancel={(event) => event.preventDefault()}>
+<dialog bind:this={dialog} id="rejoin" class="dr" aria-label="rejoin" oncancel={(event) => event.preventDefault()}>
   <p>Your session has ended. Rejoin with the obol to keep editing.</p>
   <button type="button" data-part="rejoin" onclick={() => store.rejoin()}>rejoin</button>
 </dialog>
