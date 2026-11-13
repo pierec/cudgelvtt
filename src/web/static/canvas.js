@@ -1,5 +1,5 @@
 import { createClearConfirmation, createNamePrompt, createNoteEditor, createPopover, createRejoinOverlay, createSharePanel, createTopBar, showConnection, showNotices, showRoster } from "./dom.js";
-import { MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, applyOpEvent, applyPresence, applySnapshot, byZThenId, changedProps, createModel, createPreview, dropPatch, edgeMiddles, gesturePatch, gridPoint, gridResizePatch, hasArea, isPolygon, isResizable, labelContains, lineEndAt, newBox, newImage, newFeature, newLine, newNote, newPolygon, ownName, polygonVertices, pendingPlacement, positionAt, previewedObjects, reframed, reshapedPolygon, resizePatch, sameLineEnd, styleChange, styleOf, wallCenter, worldAnchor } from "./model.js";
+import { MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, applyOpEvent, applyPresence, applySnapshot, byZThenId, changedProps, createModel, createPreview, dragPosition, dropPatch, edgeMiddles, gesturePatch, gridPoint, gridResizePatch, hasArea, isPolygon, isResizable, labelContains, lineEndAt, newBox, newImage, newFeature, newLine, newNote, newPolygon, ownName, polygonVertices, pendingPlacement, previewedObjects, reframed, reshapedPolygon, resizePatch, sameLineEnd, styleChange, styleOf, wallCenter, worldAnchor } from "./model.js";
 import { HANDLE_REACH, LINE_REACH, buildRenderList, createImageCache, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, postName, readEventStream } from "./sync.js";
 
@@ -550,7 +550,7 @@ function moveGesture(event) {
   }
 
   const grid = gestureGrid();
-  const movedTo = (basis, anchor) => positionAt(basis, anchor, local.shown, grid);
+  const movedTo = (basis, anchor) => dragPosition(basis, anchor, local.shown, grid);
   const droppedAt = (basis, anchor) => dropPatch(basis, anchor, local.shown, grid);
 
   return editGesture(event, object, worldAnchor(object, local.shown), ["x", "y"], movedTo, droppedAt);

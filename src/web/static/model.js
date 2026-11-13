@@ -528,14 +528,13 @@ export function positionAt(object, anchor, objects, grid = 0) {
   return { x: object.x + (anchor.x - from.x), y: object.y + (anchor.y - from.y) };
 }
 
+const WALL_REACH = 0.4;
+
 // The patch placing an object whose anchor is `anchor` in the world, snapped to `grid` if there is one: its
 // position under the parent it has, or under another drop-parent, against that parent's anchor and carrying
 // it ([ROOM-4]). The drop-parent is the one for where the object lands.
 export function dropPatch(object, anchor, objects, grid = 0) {
-  const half = { x: object.w / 2, y: object.h / 2 };
-  const wall = object.kind === "feature" ? wallCenter({ x: anchor.x + half.x, y: anchor.y + half.y }, objects, grid) : null;
-  const target = wall ? { x: wall.x - half.x, y: wall.y - half.y } : anchor;
-  const period = wall ? 0 : grid;
+  const { target, period } = snappedAnchor(object, anchor, objects, grid);
   const landed = gridPoint(target, period);
   const parent = dropParent(object, landed, objects);
   const parentId = parent ? parent.id : "";
@@ -549,8 +548,30 @@ export function dropPatch(object, anchor, objects, grid = 0) {
   return { parent: parentId, x: landed.x - origin.x, y: landed.y - origin.y };
 }
 
+// The anchor an object lands at and the grid period still to apply to it: a feature within reach of a room's wall
+// lands centered on it, with no further snapping ([UI-26c]); anything else snaps to `grid`.
+function snappedAnchor(object, anchor, objects, grid) {
+  if (object.kind === "feature") {
+    const half = { x: object.w / 2, y: object.h / 2 };
+    const wall = wallCenter({ x: anchor.x + half.x, y: anchor.y + half.y }, objects, grid);
+
+    if (wall) {
+      return { target: { x: wall.x - half.x, y: wall.y - half.y }, period: 0 };
+    }
+  }
+
+  return { target: anchor, period: grid };
+}
+
+// The position previewing a drag of `object` to `anchor`, under the parent it has: where a drop lands it, wall included ([UI-26f]).
+export function dragPosition(object, anchor, objects, grid = 0) {
+  const { target, period } = snappedAnchor(object, anchor, objects, grid);
+
+  return positionAt(object, target, objects, period);
+}
+
 // Where a feature whose unsnapped center is `center` is centered when it snaps to a room's wall ([UI-26c], [UI-26d]),
-// or null when snapping is off or no room's drawn outline is within one grid period. The nearest outline wins, then the
+// or null when snapping is off or no room's drawn outline is within WALL_REACH of a grid period. The nearest outline wins, then the
 // one containing `center`, then the topmost room; the point is the outline's nearest to the grid intersection nearest `center`.
 export function wallCenter(center, objects, grid) {
   if (!(grid > 0)) {
@@ -566,7 +587,7 @@ export function wallCenter(center, objects, grid) {
 
     const outline = worldOutline(room, objects);
     const distance = outlineDistance(outline, center);
-    if (distance > grid + EPSILON) {
+    if (distance > WALL_REACH * grid + EPSILON) {
       continue;
     }
 
