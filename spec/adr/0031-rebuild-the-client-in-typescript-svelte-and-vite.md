@@ -1,6 +1,6 @@
 # 0031. Rebuild the client in TypeScript, Svelte and Vite
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-13
 
 ## Context
