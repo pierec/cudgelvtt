@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { createImageCache, draw } from "../render/paint";
+  import { paletteOf } from "../render/palette";
   import type { BoardStore } from "../state/board.svelte";
   import { createInput } from "./input";
   import type { BoardInput } from "./input";
@@ -18,6 +19,8 @@
     }
 
     let scheduled = false;
+    const style = getComputedStyle(canvas);
+    const palette = paletteOf((property) => style.getPropertyValue(property));
     const images = createImageCache(`${store.chamberPath}/img`, () => paint());
 
     paint = () => {
@@ -28,7 +31,7 @@
       scheduled = true;
       requestAnimationFrame(() => {
         scheduled = false;
-        draw(context, devicePixelRatio, store.view, store.renderList, store.shown, store.selection, images, store.drawing?.vertices ?? null, store.sizeReadout());
+        draw(context, devicePixelRatio, store.view, palette, store.meta.grid_period, store.renderList, store.shown, store.selection, images, store.drawing?.vertices ?? null, store.sizeReadout());
       });
     };
 
@@ -52,7 +55,7 @@
   });
 
   $effect(() => {
-    void [store.view, store.renderList, store.shown, store.selection, store.drawing];
+    void [store.view, store.meta.grid_period, store.renderList, store.shown, store.selection, store.drawing];
     paint();
   });
 </script>

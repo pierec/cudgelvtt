@@ -5,14 +5,16 @@ import type { Objects } from "../domain/geometry";
 import { isPolygon, isResizable } from "../domain/model";
 import type { View } from "../domain/view";
 import type { BoardObject, Point } from "../domain/wire";
+import { gridLines } from "./grid";
 import { outlinePoints } from "./layout";
 import type { ItemLabel, LineItem, NoteItem, RenderItem } from "./layout";
+import type { Palette } from "./palette";
+import { labelPlate } from "./plate";
 import { FALLBACK_FILL, LINE_LABEL_SIZE, NOTE_PADDING, ROOM_LABEL_SIZE, SELECTION_COLOR } from "./style";
 
 const SELECTION_LINE_WIDTH = 3;
-const BOARD_COLOR = "#f4f1ea";
-const OUTLINE_COLOR = "#3a3a3a";
-const TEXT_COLOR = "#1a1a1a";
+const NOTE_TEXT_COLOR = "#1a1a1a";
+const GRID_ALPHA = 0.14;
 const CLIP_MARK_COLOR = "#c0392b";
 const NOTE_FONT = "sans-serif";
 const HANDLE_SIZE = 8;
@@ -60,6 +62,8 @@ export function draw(
   context: CanvasRenderingContext2D,
   pixelRatio: number,
   view: View,
+  palette: Palette,
+  gridPeriod: number,
   renderList: readonly RenderItem[],
   objects: Objects,
   selection: readonly string[],
@@ -70,16 +74,17 @@ export function draw(
   const canvas = context.canvas;
 
   context.setTransform(1, 0, 0, 1, 0, 0);
-  context.fillStyle = BOARD_COLOR;
+  context.fillStyle = palette.background;
   context.fillRect(0, 0, canvas.width, canvas.height);
+  drawGrid(context, view, pixelRatio, gridPeriod, palette.grid);
 
   const scale = pixelRatio * view.zoom;
   context.setTransform(scale, 0, 0, scale, pixelRatio * view.x, pixelRatio * view.y);
   context.lineWidth = 1 / view.zoom;
-  context.strokeStyle = OUTLINE_COLOR;
+  context.strokeStyle = palette.outline;
 
   for (const item of renderList) {
-    drawItem(context, item, objects.get(item.id), images);
+    drawItem(context, item, objects.get(item.id), images, palette);
   }
 
   for (const item of renderList.filter((candidate) => selection.includes(candidate.id))) {
@@ -96,8 +101,31 @@ export function draw(
   }
 
   if (sizeReadout) {
-    drawLabel(context, sizeReadout, ROOM_LABEL_SIZE);
+    drawLabel(context, sizeReadout, ROOM_LABEL_SIZE, palette);
   }
+}
+
+// In device pixels, each line centered on a pixel so it stays one pixel wide and crisp.
+function drawGrid(context: CanvasRenderingContext2D, view: View, pixelRatio: number, period: number, color: string): void {
+  const { width, height } = context.canvas;
+  const lines = gridLines(view, pixelRatio, width, height, period);
+
+  context.beginPath();
+  for (const x of lines.xs) {
+    context.moveTo(Math.floor(x) + 0.5, 0);
+    context.lineTo(Math.floor(x) + 0.5, height);
+  }
+  for (const y of lines.ys) {
+    context.moveTo(0, Math.floor(y) + 0.5);
+    context.lineTo(width, Math.floor(y) + 0.5);
+  }
+
+  context.save();
+  context.globalAlpha = GRID_ALPHA;
+  context.lineWidth = 1;
+  context.strokeStyle = color;
+  context.stroke();
+  context.restore();
 }
 
 function drawHandlesOf(context: CanvasRenderingContext2D, only: RenderItem, object: BoardObject | undefined, zoom: number): void {
@@ -153,9 +181,9 @@ function colorOf(object: BoardObject | undefined): string | undefined {
   return object && "color" in object.props ? object.props.color : undefined;
 }
 
-function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: BoardObject | undefined, images: ImageSource): void {
+function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: BoardObject | undefined, images: ImageSource, palette: Palette): void {
   if (item.kind === "line") {
-    drawLine(context, item, object);
+    drawLine(context, item, object, palette);
     return;
   }
 
@@ -179,7 +207,7 @@ function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: B
   }
 
   if (item.kind !== "note" && item.kind !== "image" && item.label) {
-    drawLabel(context, item.label, ROOM_LABEL_SIZE);
+    drawLabel(context, item.label, ROOM_LABEL_SIZE, palette);
   }
 }
 
@@ -212,28 +240,39 @@ function tracePolygon(context: CanvasRenderingContext2D, vertices: readonly Poin
   context.closePath();
 }
 
-function drawLabel(context: CanvasRenderingContext2D, label: Pick<ItemLabel, "text" | "x" | "y">, size: number): void {
+// Ink on a bone plate, legible on an object's fill and on the bare board alike.
+function drawLabel(context: CanvasRenderingContext2D, label: Pick<ItemLabel, "text" | "x" | "y">, size: number, palette: Palette): void {
   context.save();
-  context.fillStyle = TEXT_COLOR;
   context.font = `${size}px ${NOTE_FONT}`;
+
+  const plate = labelPlate(label, context.measureText(label.text).width, size);
+  context.fillStyle = palette.plate;
+  context.fillRect(plate.x, plate.y, plate.w, plate.h);
+
   context.textAlign = "center";
   context.textBaseline = "middle";
+  context.fillStyle = palette.text;
   context.fillText(label.text, label.x, label.y);
   context.restore();
 }
 
-function drawLine(context: CanvasRenderingContext2D, item: LineItem, object: BoardObject | undefined): void {
+function drawLine(context: CanvasRenderingContext2D, item: LineItem, object: BoardObject | undefined, palette: Palette): void {
+  const hairline = context.lineWidth;
+
   context.save();
   context.beginPath();
   tracePath(context, item.path);
   context.lineJoin = "round";
+  context.lineWidth = item.width + 2 * hairline;
+  context.strokeStyle = palette.outline;
+  context.stroke();
   context.lineWidth = item.width;
-  context.strokeStyle = colorOf(object) || OUTLINE_COLOR;
+  context.strokeStyle = colorOf(object) || palette.outline;
   context.stroke();
   context.restore();
 
   if (item.label) {
-    drawLabel(context, item.label, LINE_LABEL_SIZE);
+    drawLabel(context, item.label, LINE_LABEL_SIZE, palette);
   }
 }
 
@@ -250,7 +289,7 @@ function drawNoteText(context: CanvasRenderingContext2D, item: NoteItem, object:
   context.rect(-halfW + NOTE_PADDING, -halfH + NOTE_PADDING, item.textWidth, item.textHeight);
   context.clip();
 
-  context.fillStyle = TEXT_COLOR;
+  context.fillStyle = NOTE_TEXT_COLOR;
   context.font = `${item.size}px ${NOTE_FONT}`;
   context.textBaseline = "top";
   item.lines.forEach((line, index) => {
