@@ -67,3 +67,9 @@ every_module_the_canvas_client_imports_is_served :: proc(t: ^testing.T) {
 		testing.expectf(t, name == "canvas.js" || strings.contains(CANVAS_SCRIPT, name), "canvas.js does not import %s", name)
 	}
 }
+
+@(test)
+a_stylesheet_is_served_as_css_and_a_script_as_javascript :: proc(t: ^testing.T) {
+	testing.expect_value(t, content_type_of("board.css"), "text/css")
+	testing.expect_value(t, content_type_of("landing.js"), "application/javascript")
+}

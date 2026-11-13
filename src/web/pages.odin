@@ -10,8 +10,9 @@ import "../httpd"
 LANDING_PAGE :: #load("pages/landing.html", string)
 JOIN_PAGE :: #load("pages/join.html", string)
 BOARD_SHELL_PAGE :: #load("pages/board_shell.html", string)
-LANDING_SCRIPT :: #load("static/landing.js", string)
-JOIN_SCRIPT :: #load("static/join.js", string)
+LANDING_SCRIPT :: #load("../../out/client/landing.js", string)
+JOIN_SCRIPT :: #load("../../out/client/join.js", string)
+BOARD_ENTRY_SCRIPT :: #load("../../out/client/board.js", string)
 CANVAS_SCRIPT :: #load("static/canvas.js", string)
 DOM_SCRIPT :: #load("static/dom.js", string)
 MODEL_SCRIPT :: #load("static/model.js", string)
@@ -46,6 +47,14 @@ handle_chamber_page :: proc(state: ^Web_State, id: string, request: ^httpd.Reque
 	respond_html(response, render_page(BOARD_SHELL_PAGE, chamber, context.temp_allocator))
 }
 
+content_type_of :: proc(name: string) -> string {
+	if strings.has_suffix(name, ".css") {
+		return "text/css"
+	}
+
+	return "application/javascript"
+}
+
 handle_static_asset :: proc(name: string, response: ^httpd.Response) {
 	content, known := static_asset(name)
 	if !known {
@@ -53,7 +62,7 @@ handle_static_asset :: proc(name: string, response: ^httpd.Response) {
 		return
 	}
 
-	httpd.set_header(response, "content-type", "application/javascript")
+	httpd.set_header(response, "content-type", content_type_of(name))
 	strings.write_string(&response.body, content)
 }
 
@@ -64,6 +73,9 @@ static_asset :: proc(name: string) -> (content: string, known: bool) {
 
 	case "landing.js":
 		return LANDING_SCRIPT, true
+
+	case "board.js":
+		return BOARD_ENTRY_SCRIPT, true
 
 	case "canvas.js":
 		return CANVAS_SCRIPT, true

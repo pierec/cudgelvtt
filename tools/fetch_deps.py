@@ -6,6 +6,7 @@ The product needs only SQLite. `--spike` also fetches odin-http, which the M0 sp
 
 import hashlib
 import io
+import json
 import subprocess
 import sys
 import urllib.request
@@ -23,6 +24,7 @@ SQLITE_SHA3_256 = "92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28
 
 ROOT = Path(__file__).resolve().parent.parent
 DEPS = ROOT / "deps"
+CLIENT_PACKAGE = ROOT / "client" / "package.json"
 
 
 def run(*command: str, cwd: Path | None = None) -> str:
@@ -34,6 +36,19 @@ def check_compiler() -> None:
 
     if ODIN_VERSION not in found:
         sys.exit(f"expected Odin {ODIN_VERSION}, found: {found}")
+
+
+def check_client_toolchain() -> None:
+    engines = json.loads(CLIENT_PACKAGE.read_text())["engines"]
+    node = run("node", "--version").removeprefix("v")
+    npm = run("npm", "--version")
+    minimum_node = int(engines["node"].removeprefix(">="))
+
+    if int(node.split(".")[0]) < minimum_node:
+        sys.exit(f"expected node {engines['node']}, found: {node}")
+
+    if npm != engines["npm"]:
+        sys.exit(f"expected npm {engines['npm']}, found: {npm}")
 
 
 def fetch_odin_http() -> None:
@@ -71,6 +86,7 @@ def fetch_sqlite() -> None:
 
 def main() -> None:
     check_compiler()
+    check_client_toolchain()
     fetch_sqlite()
 
     if "--spike" in sys.argv[1:]:
