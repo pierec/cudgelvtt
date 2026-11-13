@@ -483,7 +483,7 @@ objects stops producing strays. Redesigned mid-milestone in spec v0.21
       annoyance.
 - [x] Size readout. While a room or shape is drawn or resized, the client
       shows `<w> × <h>` in world units next to it ([UI-25]).
-- [ ] One-shot placing tools (spec v0.22). After placing an object, or
+- [x] One-shot placing tools (spec v0.22). After placing an object, or
       selecting one with a placing tool, the select tool comes back, as in
       Excalidraw, so a just-placed object can be dragged at once. A
       `keep tool` toggle keeps the tool for repeated placement ([UI-24g]
