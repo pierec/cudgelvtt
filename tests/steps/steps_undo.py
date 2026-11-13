@@ -14,7 +14,7 @@ from steps.vtt import Vtt
 
 SECOND_TAB = "Alice's second tab"
 IMAGE_SIZE = (300, 200)
-IMAGE_ANCHOR = (100, 100)
+IMAGE_ANCHOR = (700, 300)
 OUTSIDE_THE_HALL = (400, 300)
 EDIT_STRIDE = 60
 HISTORY = ENUM("history", "undo", "redo")
