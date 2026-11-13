@@ -13,7 +13,8 @@ export const HISTORY_LIMIT = 100;
 // Each step is numbered when it starts, and lands in its list in that order, so a step that finishes late still sits
 // where it began. Each list also has a floor: a step that started below it lands nowhere, which is how a user action
 // empties the redo list ([UNDO-8b]) and a clear empties both ([UNDO-12b]) even of steps still in flight.
-export function createHistory({ send, onChange = () => {}, limit = HISTORY_LIMIT }) {
+// `objects()` is the board as committed, which the guards of a delete's inverse check against.
+export function createHistory({ send, objects = () => new Map(), onChange = () => {}, limit = HISTORY_LIMIT }) {
   const undoList = { steps: [], floor: 0 };
   const redoList = { steps: [], floor: 0 };
   const steps = new Map();
@@ -95,7 +96,7 @@ export function createHistory({ send, onChange = () => {}, limit = HISTORY_LIMIT
   // Ops go one at a time, each once the one before has settled, so a refusal stops the rest ([UNDO-11]).
   function sendNextOf(step) {
     while (step.awaiting.size === 0 && step.outbox.length === 0 && step.pending.length > 0) {
-      step.outbox.push(...inverseOps(step.pending.pop()));
+      step.outbox.push(...inverseOps(step.pending.pop(), objects()));
     }
 
     if (step.awaiting.size > 0 || step.outbox.length === 0) {
@@ -181,12 +182,12 @@ export function recordOf(event, objects) {
   return {
     op: structuredClone(op),
     before: target ? structuredClone(target) : null,
-    effects: structuredClone(effects ?? []),
+    effects: (effects ?? []).map((effect) => ({ ...structuredClone(effect), before: structuredClone(objects.get(effect.id) ?? null) })),
   };
 }
 
-// The ops that take one record's op back ([UNDO-5], [UNDO-6], [UNDO-7]).
-export function inverseOps(record) {
+// The ops that take one record's op back ([UNDO-5], [UNDO-6], [UNDO-7]), against the board as it is now.
+export function inverseOps(record, objects) {
   const { op, before } = record;
 
   switch (op.type) {
@@ -197,10 +198,54 @@ export function inverseOps(record) {
       return before ? [{ type: "update", id: op.id, patch: restoredFields(before, op.patch) }] : [];
 
     case "delete":
-      return before ? [{ type: "add", object: before }] : [];
+      return before ? [{ type: "add", object: before }, ...restoredEffects(before, record.effects, objects)] : [];
   }
 
   return [];
+}
+
+// What a delete's effects changed and nobody has changed since is changed back ([UNDO-7b], [UNDO-7c]).
+function restoredEffects(deleted, effects, objects) {
+  return effects.flatMap((effect) => {
+    const current = objects.get(effect.id);
+    if (!current || !effect.before) {
+      return [];
+    }
+
+    const patch = "parent" in effect.patch ? reparented(deleted, current) : reattached(effect, current);
+
+    return patch ? [{ type: "update", id: effect.id, patch }] : [];
+  });
+}
+
+// A child the delete moved to the world goes back into the room, where it now is in the world.
+function reparented(room, child) {
+  if (child.parent) {
+    return null;
+  }
+
+  return { parent: room.id, x: child.x - room.x, y: child.y - room.y };
+}
+
+// Each line end the delete freed is attached again if it is still free where the delete left it.
+function reattached(effect, line) {
+  const before = effect.before.props?.points ?? [];
+  const freed = effect.patch.props?.points ?? [];
+  const points = (line.props?.points ?? []).map((end, index) => {
+    const changed = !sameEnd(before[index], freed[index]);
+
+    return changed && sameEnd(end, freed[index]) ? structuredClone(before[index]) : end;
+  });
+
+  if (points.every((end, index) => end === line.props.points[index])) {
+    return null;
+  }
+
+  return { props: { ...line.props, points } };
+}
+
+function sameEnd(a, b) {
+  return a?.object === b?.object && a?.dx === b?.dx && a?.dy === b?.dy;
 }
 
 function restoredFields(before, patch) {

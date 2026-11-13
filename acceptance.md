@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 267/270. Scenarios passing: 482/486.
+IDs green: 270/270. Scenarios passing: 486/486.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -142,13 +142,13 @@ IDs green: 267/270. Scenarios passing: 482/486.
 | UNDO-1 | GREEN | 2 | ui |
 | UNDO-2 | GREEN | 2 | ui |
 | UNDO-3 | GREEN | 1 | ui |
-| UNDO-3b | RED | 1 | ui |
+| UNDO-3b | GREEN | 1 | ui |
 | UNDO-4 | GREEN | 1 | ui |
 | UNDO-5 | GREEN | 1 | ui |
 | UNDO-6 | GREEN | 2 | ui |
 | UNDO-7 | GREEN | 2 | ui |
-| UNDO-7b | RED | 2 | ui |
-| UNDO-7c | RED | 3 | ui |
+| UNDO-7b | GREEN | 2 | ui |
+| UNDO-7c | GREEN | 3 | ui |
 | UNDO-8 | GREEN | 1 | ui |
 | UNDO-8b | GREEN | 1 | ui |
 | UNDO-9 | GREEN | 1 | ui |
@@ -739,17 +739,17 @@ IDs green: 267/270. Scenarios passing: 482/486.
 | undo.feature | An echoed op enters the history | PASS |
 | undo.feature | A rejected op stays out of the history | PASS |
 | undo.feature | A bulk delete is one undo step | PASS |
-| undo.feature | A bulk delete of a room with its child restores the child inside | FAIL |
+| undo.feature | A bulk delete of a room with its child restores the child inside | PASS |
 | undo.feature | Undo sends an ordinary op with a new op id | PASS |
 | undo.feature | Undoing an add removes the object | PASS |
 | undo.feature | Undoing a move restores the position | PASS |
 | undo.feature | Undo overwrites a later edit by someone else | PASS |
 | undo.feature | Undoing a delete restores the object | PASS |
 | undo.feature | Undoing an image delete restores the picture | PASS |
-| undo.feature | Undoing a room delete restores its children | FAIL |
+| undo.feature | Undoing a room delete restores its children | PASS |
 | undo.feature | A child reparented elsewhere stays there | PASS |
-| undo.feature | Undoing a room delete re-attaches lines | FAIL |
-| undo.feature | Undoing a feature delete re-attaches lines | FAIL |
+| undo.feature | Undoing a room delete re-attaches lines | PASS |
+| undo.feature | Undoing a feature delete re-attaches lines | PASS |
 | undo.feature | A moved line end stays free | PASS |
 | undo.feature | Redo re-applies an undone move | PASS |
 | undo.feature | A new action empties the redo list | PASS |

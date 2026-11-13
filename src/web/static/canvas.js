@@ -61,7 +61,7 @@ const model = createModel();
 const view = createView();
 const ops = createOpQueue(`${CHAMBER_PATH}/ops`, opSettled);
 const pendingDeletes = new Set();
-const undoHistory = createHistory({ send: (op) => ops.submit(op), onChange: showHistory });
+const undoHistory = createHistory({ send: (op) => ops.submit(op), objects: () => model.objects, onChange: showHistory });
 
 const editor = createNoteEditor({ canvas, view, shown: () => local.shown, commit: commitNoteText });
 const popover = createPopover(document.getElementById("popover"), {
