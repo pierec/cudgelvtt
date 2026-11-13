@@ -492,7 +492,7 @@ objects stops producing strays. Redesigned mid-milestone in spec v0.21
       dropped within one grid period of a room's outline is centered on the
       outline point nearest the grid; the nearest outline wins, then a room
       containing the feature, then the topmost ([UI-26c] to [UI-26e]).
-- [ ] Narrower wall snap and drag preview (spec v0.24). Wall snapping
+- [x] Narrower wall snap and drag preview (spec v0.24). Wall snapping
       reaches 0.4 of a grid period, so the cell beside a wall stays on the
       grid; a dragged feature shows where it will land ([UI-26c], [UI-26f]).
 - Spec IDs affected (spec v0.21): see its decision log entry. New:
