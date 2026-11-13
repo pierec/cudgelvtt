@@ -1,22 +1,28 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="threshold">
 <meta charset="utf-8">
-<title>cudgelvtt</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cudgel VTT</title>
 <link rel="stylesheet" href="/static/look.css">
-<h1>cudgelvtt</h1>
-<form id="create" action="/chambers" method="post">
-  <label>chamber name <input name="name" autocomplete="off" placeholder="Untitled chamber"></label>
-  <button>create chamber</button>
-  <p role="alert" hidden></p>
-</form>
-<section role="region" aria-label="obol" hidden>
-  <p>Your chamber is <a data-chamber-link></a></p>
-  <p>obol: <code data-obol></code> <button type="button" data-copy>Copy</button></p>
-  <p>This obol cannot be shown again. Keep it to let others in.</p>
-</section>
-<form id="join" action="/join" method="post">
-  <label>obol <input name="obol" required autocomplete="off" spellcheck="false"></label>
-  <button>join</button>
-  <p role="alert" hidden></p>
-</form>
+<main class="landing">
+  <div class="hero dr"></div>
+  <h1 class="wordmark">Cudgel <span class="vtt">VTT</span></h1>
+  <div class="panels">
+    <form id="create" class="panel dr" action="/chambers" method="post">
+      <label>Chamber name <input name="name" autocomplete="off"></label>
+      <button>Create chamber</button>
+      <p role="alert" hidden></p>
+    </form>
+    <form id="join" class="panel dr" action="/join" method="post">
+      <label>Obol <input name="obol" required autocomplete="off" spellcheck="false"></label>
+      <button>Join</button>
+      <p role="alert" hidden></p>
+    </form>
+    <section role="region" aria-label="obol" class="reveal panel dr" hidden>
+      <p>Your chamber is <a data-chamber-link></a></p>
+      <p class="obol-line"><span class="obol-label">obol:</span> <span class="obol-box dr"><code data-obol></code></span> <button type="button" data-copy>Copy</button></p>
+      <p class="warning">This obol cannot be shown again. Keep it to let others in.</p>
+    </section>
+  </div>
+</main>
 <script type="module" src="/static/landing.js"></script>

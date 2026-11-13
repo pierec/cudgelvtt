@@ -1,12 +1,17 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="threshold">
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{name}}</title>
 <link rel="stylesheet" href="/static/look.css">
-<h1>{{name}}</h1>
-<form action="/c/{{id}}/join" method="post">
-  <label>obol <input name="obol" required autocomplete="off" spellcheck="false"></label>
-  <button>enter</button>
-  <p role="alert" hidden></p>
-</form>
+<main>
+  <div class="hero dr"></div>
+  <p class="wordmark small">Cudgel <span class="vtt">VTT</span></p>
+  <h1 class="chamber-title">{{name}}</h1>
+  <form class="panel dr" action="/c/{{id}}/join" method="post">
+    <label>Obol <input name="obol" required autocomplete="off" spellcheck="false"></label>
+    <button>Enter</button>
+    <p role="alert" hidden></p>
+  </form>
+</main>
 <script type="module" src="/static/join.js"></script>

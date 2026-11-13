@@ -38,9 +38,241 @@
   --ash: #9a8f80;
   --flame: #d9a441;
   --blood: #a62b1f;
-  --wound: #d0574a;
+  --blood-deep: #8a2318;
+  --wound: #d9645a;
 
   --display-face: "Pirata One", Georgia, serif;
   --body-face: "IM Fell English", Georgia, "Iowan Old Style", serif;
   --obol-face: "Courier Prime", ui-monospace, monospace;
+}
+
+.threshold {
+  color-scheme: dark;
+  background: var(--ink);
+  color: var(--bone);
+  font: 1rem/1.5 var(--body-face);
+}
+
+.threshold *,
+.threshold *::before,
+.threshold *::after {
+  box-sizing: border-box;
+}
+
+.threshold [hidden] {
+  display: none !important;
+}
+
+.threshold body {
+  margin: 0;
+  min-height: 100vh;
+  background-image:
+    radial-gradient(ellipse at 50% 38%, rgb(217 164 65 / 0.07) 0%, transparent 55%),
+    radial-gradient(ellipse at 50% 45%, transparent 35%, var(--void) 105%);
+  background-attachment: fixed;
+}
+
+.threshold body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.9 0 0 0 0 0.86 0 0 0 0 0.78 1.4 0 0 0 -0.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  opacity: 0.25;
+}
+
+.dr {
+  border: 1px solid rgb(154 143 128 / 0.38);
+  outline: 2px solid rgb(154 143 128 / 0.22);
+  outline-offset: -6px;
+}
+
+.threshold main {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0 auto;
+  padding: 2rem 1rem 5rem;
+  width: 100%;
+  max-width: 26rem;
+}
+
+.threshold main.landing {
+  max-width: 42rem;
+}
+
+.threshold .hero {
+  aspect-ratio: 5 / 2;
+  margin-bottom: 1.5rem;
+  background:
+    radial-gradient(ellipse at 50% 60%, rgb(217 164 65 / 0.1) 0%, transparent 60%),
+    var(--void);
+  overflow: hidden;
+}
+
+.threshold .wordmark {
+  margin: 0 0 1.5rem;
+  font-family: var(--display-face);
+  font-size: 3rem;
+  font-weight: 400;
+  line-height: 1;
+  text-align: center;
+  color: var(--bone);
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.6);
+}
+
+.threshold .wordmark .vtt {
+  margin-left: 0.15em;
+  font-family: var(--body-face);
+  font-size: 0.5em;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  vertical-align: 0.12em;
+}
+
+.threshold .wordmark.small {
+  margin-bottom: 0.5rem;
+  font-size: 2rem;
+  opacity: 0.8;
+}
+
+.threshold .chamber-title {
+  margin: 0 0 1.25rem;
+  font-family: var(--display-face);
+  font-size: 3rem;
+  font-weight: 400;
+  line-height: 1.05;
+  text-align: center;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.6);
+}
+
+.threshold .panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 1rem;
+}
+
+.threshold .panels > [role="region"] {
+  grid-column: 1 / -1;
+}
+
+.threshold .panel {
+  margin: 0;
+  padding: 1.5rem 1.4rem;
+  background: var(--panel);
+}
+
+.threshold label {
+  display: block;
+  margin-bottom: 0.9rem;
+  color: var(--ash);
+  font-size: 0.95rem;
+}
+
+.threshold input {
+  display: block;
+  width: 100%;
+  margin-top: 0.3rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid rgb(154 143 128 / 0.35);
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--bone);
+  font: 1rem/1.4 var(--obol-face);
+}
+
+.threshold input[name="name"] {
+  font-family: var(--body-face);
+}
+
+.threshold button {
+  padding: 0.45rem 1.1rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--blood);
+  color: var(--bone);
+  font: inherit;
+  cursor: pointer;
+}
+
+.threshold button:hover {
+  background: var(--blood-deep);
+}
+
+.threshold :focus-visible {
+  outline: 2px solid var(--flame);
+  outline-offset: 2px;
+}
+
+.threshold [role="alert"] {
+  margin: 0.75rem 0 0;
+  color: var(--wound);
+  font-size: 0.95rem;
+}
+
+.threshold a {
+  color: var(--flame);
+}
+
+.threshold .reveal p {
+  margin: 0 0 1rem;
+}
+
+.threshold .reveal [data-chamber-link] {
+  overflow-wrap: anywhere;
+}
+
+.threshold .reveal .obol-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.threshold .reveal .obol-label {
+  color: var(--ash);
+}
+
+.threshold .reveal .obol-box {
+  padding: 0.7rem 1.1rem;
+  background: var(--void);
+}
+
+.threshold .reveal code {
+  font-family: var(--obol-face);
+  font-size: clamp(1.1rem, 4.2vw, 1.6rem);
+  letter-spacing: 0.12em;
+  color: var(--flame);
+}
+
+.threshold .reveal [data-copy] {
+  border: 1px solid rgb(154 143 128 / 0.5);
+  background: transparent;
+  color: var(--bone);
+}
+
+.threshold .reveal [data-copy]:hover {
+  border-color: var(--flame);
+  color: var(--flame);
+}
+
+.threshold .reveal .warning {
+  margin: 0;
+  color: var(--bone);
+}
+
+@media (max-width: 36rem) {
+  .threshold .panels {
+    grid-template-columns: 1fr;
+  }
+
+  .threshold main.landing {
+    max-width: 26rem;
+  }
 }

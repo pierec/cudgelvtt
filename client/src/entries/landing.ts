@@ -37,6 +37,8 @@ function showCreated(created: Created): void {
   link.href = `/c/${encodeURIComponent(created.id)}`;
   link.textContent = created.url;
   required<HTMLElement>(reveal, "[data-obol]").textContent = created.obol;
+  createForm.hidden = true;
+  joinForm.hidden = true;
   reveal.hidden = false;
 }
 
