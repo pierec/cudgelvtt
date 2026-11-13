@@ -18,6 +18,7 @@ TOLERANCE = 0.01
 ECHO_TOLERANCE = 1e-9
 HOST = "127.0.0.1"
 START_TIMEOUT_SECONDS = 5.0
+CHROMIUM_DEFAULT = "/usr/bin/chromium"
 
 
 class ServerStartError(AssertionError):
@@ -69,6 +70,10 @@ def free_port() -> int:
     with socket.socket() as probe:
         probe.bind((HOST, 0))
         return probe.getsockname()[1]
+
+
+def chromium_executable() -> str:
+    return os.environ.get("VTT_CHROMIUM", CHROMIUM_DEFAULT)
 
 
 def binary_path() -> str:

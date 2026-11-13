@@ -30,13 +30,12 @@ from urllib.parse import urlsplit
 from playwright.sync_api import Browser, BrowserContext, Dialog, Error as PlaywrightError, Locator, Page, Playwright, Request, Response, sync_playwright
 
 from steps import images
-from steps.harness import expect_eventually
+from steps.harness import chromium_executable, expect_eventually
 from steps.members import Reply
 
 JSON = dict[str, Any]
 Point = tuple[float, float]
 
-CHROMIUM_DEFAULT = "/usr/bin/chromium"
 VIEWPORT = {"width": 1280, "height": 800}
 ACTION_TIMEOUT_MS = 5000
 ECHO_SECONDS = 5.0
@@ -134,7 +133,7 @@ class BrowserHost:
         if self._browser is None:
             self._playwright = sync_playwright().start()
             self._browser = self._playwright.chromium.launch(
-                executable_path=os.environ.get("VTT_CHROMIUM", CHROMIUM_DEFAULT),
+                executable_path=chromium_executable(),
                 headless=os.environ.get("VTT_HEADED", "") in ("", "0"),
                 slow_mo=float(os.environ.get("VTT_SLOWMO", "0")),
             )
