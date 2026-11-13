@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 245/265. Scenarios passing: 440/471.
+IDs green: 248/268. Scenarios passing: 450/481.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -255,6 +255,9 @@ IDs green: 245/265. Scenarios passing: 440/471.
 | UI-25d | GREEN | 1 | ui |
 | UI-26 | GREEN | 5 | ui |
 | UI-26b | GREEN | 2 | ui |
+| UI-26c | GREEN | 8 | ui |
+| UI-26d | GREEN | 3 | ui |
+| UI-26e | GREEN | 1 | ui |
 | UI-27 | GREEN | 1 | ui |
 | UI-27b | GREEN | 5 | ui |
 | UI-27c | GREEN | 1 | ui |
@@ -689,6 +692,16 @@ IDs green: 245/265. Scenarios passing: 440/471.
 | ui.feature | A click inside a room places a feature in it | PASS |
 | ui.feature | A click on a feature with the feature tool selects it | PASS |
 | ui.feature | A placed feature becomes the selection | PASS |
+| ui.feature | A feature placed near a wall lands on the wall | PASS |
+| ui.feature | A feature placed just outside a room lands on its wall | PASS |
+| ui.feature | A feature placed beyond one grid period of every wall snaps to the grid | PASS |
+| ui.feature | A dragged feature lands on the nearest wall | PASS |
+| ui.feature | The nearest of two rooms takes the feature | PASS |
+| ui.feature | Between two equally near rooms the topmost takes the feature | PASS |
+| ui.feature | Between two equally near rooms the room clicked inside takes the feature | PASS |
+| ui.feature | With snapping off a feature does not snap to a wall | PASS |
+| ui.feature | A feature near an ellipse room lands on its outline | PASS |
+| ui.feature | A feature does not snap to a shape's outline | PASS |
 | ui.feature | Clicks with the room tool draw a polygon | PASS |
 | ui.feature | Enter finishes a polygon | PASS |
 | ui.feature | Clicking the first vertex finishes a polygon | PASS |

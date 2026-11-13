@@ -532,12 +532,16 @@ export function positionAt(object, anchor, objects, grid = 0) {
 // position under the parent it has, or under another drop-parent, against that parent's anchor and carrying
 // it ([ROOM-4]). The drop-parent is the one for where the object lands.
 export function dropPatch(object, anchor, objects, grid = 0) {
-  const landed = gridPoint(anchor, grid);
+  const half = { x: object.w / 2, y: object.h / 2 };
+  const wall = object.kind === "feature" ? wallCenter({ x: anchor.x + half.x, y: anchor.y + half.y }, objects, grid) : null;
+  const target = wall ? { x: wall.x - half.x, y: wall.y - half.y } : anchor;
+  const period = wall ? 0 : grid;
+  const landed = gridPoint(target, period);
   const parent = dropParent(object, landed, objects);
   const parentId = parent ? parent.id : "";
 
   if (parentId === (object.parent ?? "")) {
-    return positionAt(object, anchor, objects, grid);
+    return positionAt(object, target, objects, period);
   }
 
   const origin = parent ? worldAnchor(parent, objects) : { x: 0, y: 0 };
@@ -545,6 +549,47 @@ export function dropPatch(object, anchor, objects, grid = 0) {
   return { parent: parentId, x: landed.x - origin.x, y: landed.y - origin.y };
 }
 
+// Where a feature whose unsnapped center is `center` is centered when it snaps to a room's wall ([UI-26c], [UI-26d]),
+// or null when snapping is off or no room's drawn outline is within one grid period. The nearest outline wins, then the
+// one containing `center`, then the topmost room; the point is the outline's nearest to the grid intersection nearest `center`.
+export function wallCenter(center, objects, grid) {
+  if (!(grid > 0)) {
+    return null;
+  }
+
+  let best = null;
+
+  for (const room of objects.values()) {
+    if (room.kind !== "room") {
+      continue;
+    }
+
+    const outline = worldOutline(room, objects);
+    const distance = outlineDistance(outline, center);
+    if (distance > grid + EPSILON) {
+      continue;
+    }
+
+    const candidate = { room, outline, distance, inside: outlineContains(outline, center) };
+    if (best === null || wallPrecedes(candidate, best)) {
+      best = candidate;
+    }
+  }
+
+  return best && outlineNearest(best.outline, gridPoint(center, grid));
+}
+
+function wallPrecedes(candidate, best) {
+  if (Math.abs(candidate.distance - best.distance) > EPSILON) {
+    return candidate.distance < best.distance;
+  }
+
+  if (candidate.inside !== best.inside) {
+    return candidate.inside;
+  }
+
+  return byZThenId(candidate.room, best.room) > 0;
+}
 
 // Where an object's box is centered in the world; a line end Attached to it resolves there ([UI-17]).
 export function objectCenter(object, objects) {
@@ -743,28 +788,15 @@ export function labelContains(label, point) {
   return Math.abs(point.x - label.x) <= label.width / 2 && Math.abs(point.y - label.y) <= label.size / 2;
 }
 
-function segmentDistance(point, a, b) {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const length = dx * dx + dy * dy;
-  const t = length === 0 ? 0 : Math.min(1, Math.max(0, ((point.x - a.x) * dx + (point.y - a.y) * dy) / length));
-
-  return Math.hypot(a.x + t * dx - point.x, a.y + t * dy - point.y);
-}
-
-// The distance between a world point, inside or out, and a polygon's boundary.
-function polygonDistance(polygon, point) {
-  return Math.min(...polygon.map((vertex, index) => segmentDistance(point, vertex, polygon[(index + 1) % polygon.length])));
-}
-
 const ELLIPSE_SAMPLES = 64;
 
-// The distance between a world point and an ellipse's boundary: the nearest of evenly spaced boundary points,
+// The point of an ellipse's boundary nearest a world point: the nearest of evenly spaced boundary points,
 // refined between its neighbours.
-function ellipseDistance(outline, point) {
+function ellipseNearest(outline, point) {
   const local = rotatedAround(outline.center, point, -outline.rot);
   const { x: rx, y: ry } = outline.radii;
-  const apart = (theta) => Math.hypot(outline.center.x + rx * Math.cos(theta) - local.x, outline.center.y + ry * Math.sin(theta) - local.y);
+  const at = (theta) => ({ x: outline.center.x + rx * Math.cos(theta), y: outline.center.y + ry * Math.sin(theta) });
+  const apart = (theta) => Math.hypot(at(theta).x - local.x, at(theta).y - local.y);
 
   const step = (2 * Math.PI) / ELLIPSE_SAMPLES;
   let best = 0;
@@ -776,7 +808,7 @@ function ellipseDistance(outline, point) {
 
   let low = best - step;
   let high = best + step;
-  while (high - low > 1e-9) {
+  while (high - low > 1e-12) {
     const left = low + (high - low) / 3;
     const right = high - (high - low) / 3;
     if (apart(left) < apart(right)) {
@@ -786,12 +818,34 @@ function ellipseDistance(outline, point) {
     }
   }
 
-  return apart((low + high) / 2);
+  return rotatedAround(outline.center, at((low + high) / 2), outline.rot);
+}
+
+function segmentNearest(point, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = dx * dx + dy * dy;
+  const t = length === 0 ? 0 : Math.min(1, Math.max(0, ((point.x - a.x) * dx + (point.y - a.y) * dy) / length));
+
+  return { x: a.x + t * dx, y: a.y + t * dy };
+}
+
+function polygonNearest(polygon, point) {
+  const nearests = polygon.map((vertex, index) => segmentNearest(point, vertex, polygon[(index + 1) % polygon.length]));
+
+  return nearests.reduce((best, candidate) => (Math.hypot(candidate.x - point.x, candidate.y - point.y) < Math.hypot(best.x - point.x, best.y - point.y) ? candidate : best));
+}
+
+// The point of a drawn outline nearest a world point, inside or out.
+export function outlineNearest(outline, point) {
+  return outline.polygon ? polygonNearest(outline.polygon, point) : ellipseNearest(outline, point);
 }
 
 // The distance between a world point, inside or out, and a drawn outline.
 export function outlineDistance(outline, point) {
-  return outline.polygon ? polygonDistance(outline.polygon, point) : ellipseDistance(outline, point);
+  const nearest = outlineNearest(outline, point);
+
+  return Math.hypot(nearest.x - point.x, nearest.y - point.y);
 }
 
 // Where the segment from `a` to `b` crosses a drawn outline, as fractions of the way from `a`, in ascending order.
