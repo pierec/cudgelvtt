@@ -11,6 +11,7 @@
   button[aria-pressed="true"] { font-weight: bold; }
   #roster { display: flex; gap: 8px; margin: 0 0 0 auto; padding: 0; list-style: none; }
   #popover { position: fixed; top: 88px; right: 8px; padding: 4px 8px; background: #fff; border: 1px solid #999; }
+  #popover [data-part="recent-colors"] { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 4px 0 0; padding: 0; }
   #popover[hidden], #popover [hidden] { display: none; }
   #connection-banner, #resyncing { position: fixed; top: 88px; left: 50%; transform: translateX(-50%); margin: 0; padding: 4px 12px; background: #fff3c4; border: 1px solid #b08900; }
   #notices { position: fixed; bottom: 8px; left: 8px; margin: 0; padding: 0; list-style: none; }
@@ -47,7 +48,7 @@
     <option value="triangle">triangle</option>
     <option value="hex">hex</option>
   </select></span>
-  <span data-for="room shape feature"><label for="popover-color">color</label> <input id="popover-color" data-part="color" type="color"></span>
+  <div data-for="room shape feature"><label for="popover-color">color</label> <input id="popover-color" data-part="color" type="color"><ul data-part="recent-colors" aria-label="recent colors"></ul></div>
   <span data-for="room shape feature line"><label for="popover-label">label</label> <input id="popover-label" data-part="label" type="text"></span>
   <span data-for="line"><select data-part="route" aria-label="route">
     <option value="straight">straight</option>

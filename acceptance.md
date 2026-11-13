@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 236/263. Scenarios passing: 414/461.
+IDs green: 239/263. Scenarios passing: 420/461.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -235,9 +235,9 @@ IDs green: 236/263. Scenarios passing: 414/461.
 | UI-17d | GREEN | 2 | ui |
 | UI-17e | GREEN | 5 | ui |
 | UI-18 | GREEN | 2 | ui |
-| UI-22 | RED | 3 | ui |
-| UI-22b | RED | 1 | ui |
-| UI-22c | RED | 2 | ui |
+| UI-22 | GREEN | 3 | ui |
+| UI-22b | GREEN | 1 | ui |
+| UI-22c | GREEN | 2 | ui |
 | UI-23 | RED | 3 | ui |
 | UI-23b | RED | 6 | ui |
 | UI-23c | RED | 2 | ui |
@@ -639,12 +639,12 @@ IDs green: 236/263. Scenarios passing: 414/461.
 | ui.feature | A line stops at an ellipse's drawn outline | PASS |
 | ui.feature | The route picker changes a line's route | PASS |
 | ui.feature | The route picker offers the two routes | PASS |
-| ui.feature | A committed color joins the recent colors | FAIL |
-| ui.feature | A recommitted color moves to the front | FAIL |
-| ui.feature | Recent colors keep the latest 16 | FAIL |
-| ui.feature | A swatch applies its color in one click | FAIL |
-| ui.feature | Recent colors survive a reload | FAIL |
-| ui.feature | Another chamber keeps its own recent colors | FAIL |
+| ui.feature | A committed color joins the recent colors | PASS |
+| ui.feature | A recommitted color moves to the front | PASS |
+| ui.feature | Recent colors keep the latest 16 | PASS |
+| ui.feature | A swatch applies its color in one click | PASS |
+| ui.feature | Recent colors survive a reload | PASS |
+| ui.feature | Another chamber keeps its own recent colors | PASS |
 | ui.feature | The paintbrush copies a room's style to another room | FAIL |
 | ui.feature | Each later click paints one more object | FAIL |
 | ui.feature | Only the shared style fields apply | FAIL |

@@ -64,7 +64,7 @@ const popover = createPopover(document.getElementById("popover"), {
   front: () => reorderSelection(true),
   back: () => reorderSelection(false),
   remove: deleteSelection,
-});
+}, `cudgelvtt.colors.${CHAMBER_PATH}`);
 
 const SIZE_READOUT_GAP = 16;
 

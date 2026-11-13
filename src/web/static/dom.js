@@ -117,12 +117,14 @@ export function showRoster(list, count, peers) {
 }
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+const RECENT_COLORS = 16;
 const DEFAULT_PICKER_COLOR = "#000000";
 
 // The popover of the selection: sizes, shape, fill color and label for a lone room or shape, the route picker
 // for a lone line ([UI-18]), and the reordering and delete buttons for any selection. `actions` is told what the member changed:
-// `size(id, field, value)`, `prop(id, name, value)`, `front()`, `back()` and `remove()`.
-export function createPopover(form, actions) {
+// `size(id, field, value)`, `prop(id, name, value)`, `front()`, `back()` and `remove()`. A swatch row under the color input
+// shows the recent colors ([UI-22b]); `colorKey` is the `localStorage` key they are kept under for the chamber ([UI-22c]).
+export function createPopover(form, actions, colorKey) {
   const part = (name) => form.querySelector(`[data-part="${name}"]`);
   const fields = {
     w: part("w"),
@@ -132,6 +134,7 @@ export function createPopover(form, actions) {
     label: part("label"),
     route: part("route"),
   };
+  const swatches = part("recent-colors");
   let current = null;
 
   function commitSize(field) {
@@ -154,20 +157,74 @@ export function createPopover(form, actions) {
     }
   }
 
+  function commitColor(color) {
+    const object = current;
+    const stored = String(object?.props?.color ?? "").toLowerCase();
+
+    remember(color);
+
+    if (object && color !== stored) {
+      actions.prop(object.id, "color", color);
+    }
+  }
+
+  function remembered() {
+    try {
+      const colors = JSON.parse(localStorage.getItem(colorKey));
+
+      const valid = Array.isArray(colors) ? colors.filter((color) => HEX_COLOR.test(color)).map((color) => color.toLowerCase()) : [];
+
+      return [...new Set(valid)].slice(0, RECENT_COLORS);
+    } catch {
+      return [];
+    }
+  }
+
+  function remember(color) {
+    const colors = [color, ...remembered().filter((other) => other !== color)].slice(0, RECENT_COLORS);
+
+    try {
+      localStorage.setItem(colorKey, JSON.stringify(colors));
+    } catch {
+      // Storage unavailable: the colors are simply not kept.
+    }
+
+    showSwatches();
+  }
+
+  function showSwatches() {
+    swatches.replaceChildren(
+      ...remembered().map((color) => {
+        const item = document.createElement("li");
+        const button = document.createElement("button");
+
+        button.type = "button";
+        button.textContent = color;
+        button.setAttribute("aria-label", color);
+        button.style.backgroundColor = color;
+        button.style.color = "transparent";
+        button.style.width = "1.25em";
+        button.style.height = "1.25em";
+        button.addEventListener("click", () => {
+          fields.color.value = color;
+          commitColor(color);
+        });
+        item.append(button);
+
+        return item;
+      }),
+    );
+  }
+
+  showSwatches();
+
   form.addEventListener("submit", (event) => event.preventDefault());
   fields.w.addEventListener("change", () => commitSize("w"));
   fields.h.addEventListener("change", () => commitSize("h"));
   fields.shape.addEventListener("change", () => commitProp("shape", fields.shape.value));
   fields.label.addEventListener("change", () => commitProp("label", fields.label.value));
   fields.route.addEventListener("change", () => commitProp("route", fields.route.value));
-  fields.color.addEventListener("change", () => {
-    const object = current;
-    const stored = String(object?.props?.color ?? "").toLowerCase();
-
-    if (object && fields.color.value.toLowerCase() !== stored) {
-      actions.prop(object.id, "color", fields.color.value.toLowerCase());
-    }
-  });
+  fields.color.addEventListener("change", () => commitColor(fields.color.value.toLowerCase()));
 
   part("front").addEventListener("click", () => actions.front());
   part("back").addEventListener("click", () => actions.back());
