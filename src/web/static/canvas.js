@@ -1,9 +1,9 @@
 import { createClearConfirmation, createNamePrompt, createNoteEditor, createPopover, createRejoinOverlay, createSharePanel, createTopBar, showConnection, showNotices, showRoster } from "./dom.js";
-import { MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, applyOpEvent, applyPresence, applySnapshot, byZThenId, changedProps, createModel, createPreview, dropPatch, edgeMiddles, gesturePatch, gridPoint, gridResizePatch, hasArea, isPolygon, isResizable, labelContains, lineEndAt, newBox, newImage, newFeature, newLine, newNote, newPolygon, ownName, polygonVertices, pendingPlacement, positionAt, previewedObjects, reframed, reshapedPolygon, resizePatch, sameLineEnd, worldAnchor } from "./model.js";
+import { MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, applyOpEvent, applyPresence, applySnapshot, byZThenId, changedProps, createModel, createPreview, dropPatch, edgeMiddles, gesturePatch, gridPoint, gridResizePatch, hasArea, isPolygon, isResizable, labelContains, lineEndAt, newBox, newImage, newFeature, newLine, newNote, newPolygon, ownName, polygonVertices, pendingPlacement, positionAt, previewedObjects, reframed, reshapedPolygon, resizePatch, sameLineEnd, styleChange, styleOf, worldAnchor } from "./model.js";
 import { HANDLE_REACH, LINE_REACH, buildRenderList, createImageCache, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, postName, readEventStream } from "./sync.js";
 
-const TOOLS = ["select", "pan", "room", "shape", "line", "note", "feature", "image"];
+const TOOLS = ["select", "pan", "room", "shape", "line", "note", "feature", "image", "paintbrush"];
 const WHEEL_LINE_PIXELS = 40;
 const TEXT_ENTRY = "input, textarea, select, [contenteditable]";
 const SPACE_ACTIVATED = `${TEXT_ENTRY}, button, a[href], summary`;
@@ -71,6 +71,7 @@ const SIZE_READOUT_GAP = 16;
 // What this client alone holds: none of it is board state.
 const local = {
   tool: "select",
+  brushStyle: null,
   selection: [],
   snapping: true,
   notices: [],
@@ -151,6 +152,7 @@ function selectTool(tool) {
   editor.finish();
   abandonPolygon();
   local.tool = tool;
+  local.brushStyle = null;
 
   for (const button of toolButtons) {
     button.setAttribute("aria-pressed", String(button.dataset.tool === tool));
@@ -308,6 +310,7 @@ const toolClicks = {
   line: (event) => selectAt(pointerWorldPosition(event), event.shiftKey),
   note: (event) => placeNoteOrSelect(event),
   feature: (event) => placeFeatureOrSelect(event),
+  paintbrush: (event) => paintOrPickUp(event),
 };
 
 // The grid period that what this member creates, moves or resizes now snaps to ([UI-8b]), or 0 while they have
@@ -850,6 +853,8 @@ function onKeyDown(event) {
     } else {
       abandonPolygon();
     }
+  } else if (event.key === "Escape" && local.tool === "paintbrush") {
+    local.brushStyle = null;
   } else if (event.key === "Delete" && !event.repeat && !matches(event.target, TEXT_ENTRY)) {
     deleteSelection();
   }
@@ -895,6 +900,25 @@ function placeNote(clicked) {
   preview.adds.set(placed.id, placed);
   submitPreviewed({ type: "add", object: placed }, preview);
   editor.open(placed.id);
+}
+
+// The first click picks up the clicked object's style; each later one applies it as one `update` ([UI-23]).
+function paintOrPickUp(event) {
+  const hit = entryUnder(pointerWorldPosition(event));
+  const object = hit && local.shown.get(hit.id);
+  if (!object) {
+    return;
+  }
+
+  if (!local.brushStyle) {
+    local.brushStyle = styleOf(object);
+    return;
+  }
+
+  const change = styleChange(object, local.brushStyle);
+  if (Object.keys(change).length > 0) {
+    commitProps(object.id, change);
+  }
 }
 
 function placeFeatureOrSelect(event) {

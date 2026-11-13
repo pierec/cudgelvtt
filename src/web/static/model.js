@@ -659,6 +659,35 @@ export function changedProps(props, change) {
   return changed;
 }
 
+const STYLE_FIELDS = { room: ["color", "shape"], shape: ["color", "shape"], note: ["color", "size"], line: ["color", "width", "route"], feature: ["color"] };
+
+// The style an object passes on ([UI-23b]): its kind's style fields that it has set, `poly` never among them.
+export function styleOf(object) {
+  const style = {};
+
+  for (const field of STYLE_FIELDS[object.kind] ?? []) {
+    if (object.props?.[field] !== undefined && !(field === "shape" && object.props.shape === "poly")) {
+      style[field] = object.props[field];
+    }
+  }
+
+  return style;
+}
+
+// The props change that applies `style` to `object`: only the fields its kind has, and only those that differ.
+// Empty when it shares none or would change nothing.
+export function styleChange(object, style) {
+  const change = {};
+
+  for (const field of STYLE_FIELDS[object.kind] ?? []) {
+    if (field in style && object.props?.[field] !== style[field]) {
+      change[field] = style[field];
+    }
+  }
+
+  return change;
+}
+
 // A world point in an ellipse outline's own frame, scaled so that its boundary is the unit circle.
 function onUnitCircle(outline, point) {
   const local = rotatedAround(outline.center, point, -outline.rot);

@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 239/263. Scenarios passing: 420/461.
+IDs green: 243/263. Scenarios passing: 430/461.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -198,7 +198,7 @@ IDs green: 239/263. Scenarios passing: 420/461.
 | API-6 | GREEN | 2 | http |
 | API-8 | GREEN | 4 | http |
 | API-7 | GREEN | 2 | http |
-| UI-1 | RED | 2 | ui |
+| UI-1 | GREEN | 2 | ui |
 | UI-1b | GREEN | 2 | ui |
 | UI-1c | GREEN | 1 | ui |
 | UI-2 | GREEN | 1 | ui |
@@ -238,9 +238,9 @@ IDs green: 239/263. Scenarios passing: 420/461.
 | UI-22 | GREEN | 3 | ui |
 | UI-22b | GREEN | 1 | ui |
 | UI-22c | GREEN | 2 | ui |
-| UI-23 | RED | 3 | ui |
-| UI-23b | RED | 6 | ui |
-| UI-23c | RED | 2 | ui |
+| UI-23 | GREEN | 3 | ui |
+| UI-23b | GREEN | 6 | ui |
+| UI-23c | GREEN | 2 | ui |
 | UI-24 | GREEN | 1 | ui |
 | UI-24b | GREEN | 3 | ui |
 | UI-24c | GREEN | 2 | ui |
@@ -624,7 +624,7 @@ IDs green: 239/263. Scenarios passing: 420/461.
 | ui.feature | A dropped image is drawn | PASS |
 | ui.feature | Another member sees a dropped image | PASS |
 | ui.feature | A stretched image fills its box | PASS |
-| ui.feature | The paintbrush tool can be selected | FAIL |
+| ui.feature | The paintbrush tool can be selected | PASS |
 | ui.feature | The test seam exposes the mapping hooks | PASS |
 | ui.feature | Dragging with the line tool draws an elbow line | PASS |
 | ui.feature | An elbow between free ends turns as a Z | PASS |
@@ -645,15 +645,15 @@ IDs green: 239/263. Scenarios passing: 420/461.
 | ui.feature | A swatch applies its color in one click | PASS |
 | ui.feature | Recent colors survive a reload | PASS |
 | ui.feature | Another chamber keeps its own recent colors | PASS |
-| ui.feature | The paintbrush copies a room's style to another room | FAIL |
-| ui.feature | Each later click paints one more object | FAIL |
-| ui.feature | Only the shared style fields apply | FAIL |
-| ui.feature | An object sharing no style is left alone | FAIL |
-| ui.feature | The paintbrush copies a line's style to another line | FAIL |
-| ui.feature | A feature takes only the color of a room's style | FAIL |
-| ui.feature | A polygon passes on only its color | FAIL |
-| ui.feature | Esc drops the picked-up style | FAIL |
-| ui.feature | Another tool drops the picked-up style | FAIL |
+| ui.feature | The paintbrush copies a room's style to another room | PASS |
+| ui.feature | Each later click paints one more object | PASS |
+| ui.feature | Only the shared style fields apply | PASS |
+| ui.feature | An object sharing no style is left alone | PASS |
+| ui.feature | The paintbrush copies a line's style to another line | PASS |
+| ui.feature | A feature takes only the color of a room's style | PASS |
+| ui.feature | A polygon passes on only its color | PASS |
+| ui.feature | Esc drops the picked-up style | PASS |
+| ui.feature | Another tool drops the picked-up style | PASS |
 | ui.feature | The room tool stays active after placing a room | PASS |
 | ui.feature | A placed room becomes the selection | PASS |
 | ui.feature | A drawn line becomes the selection | PASS |
