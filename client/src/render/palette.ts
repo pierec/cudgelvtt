@@ -5,23 +5,20 @@ export interface Palette {
   grid: string;
   outline: string;
   text: string;
-  plate: string;
 }
 
 export const DEFAULT_PALETTE: Palette = {
-  background: "#0c0908",
-  grid: "#9a8f80",
-  outline: "#9a8f80",
+  background: "#efe8d8",
+  grid: "#171310",
+  outline: "#171310",
   text: "#171310",
-  plate: "#e6dcc8",
 };
 
 const PROPERTIES: Record<keyof Palette, string> = {
-  background: "--void",
-  grid: "--ash",
-  outline: "--ash",
+  background: "--paper",
+  grid: "--ink",
+  outline: "--ink",
   text: "--ink",
-  plate: "--bone",
 };
 
 // `read` returns a custom property's value, or "" when the page does not define it.

@@ -2,18 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import { gridLines, MIN_GRID_SPACING } from "../src/render/grid";
 import { DEFAULT_PALETTE, paletteOf } from "../src/render/palette";
-import { labelPlate } from "../src/render/plate";
 
 describe("palette from CSS custom properties", () => {
-  it("takes the background from --void and the grid from --ash", () => {
-    const tokens: Record<string, string> = { "--void": " #000001", "--ash": "#000002 ", "--ink": "#000003", "--bone": "#000004" };
+  it("takes the background from --paper and the grid, outline and text from --ink", () => {
+    const tokens: Record<string, string> = { "--paper": " #000001", "--ink": "#000002 " };
     const palette = paletteOf((property) => tokens[property] ?? "");
 
-    expect(palette).toEqual({ background: "#000001", grid: "#000002", outline: "#000002", text: "#000003", plate: "#000004" });
+    expect(palette).toEqual({ background: "#000001", grid: "#000002", outline: "#000002", text: "#000002" });
   });
 
   it("falls back to the default for a property the page does not define", () => {
-    const palette = paletteOf((property) => (property === "--void" ? "#123456" : ""));
+    const palette = paletteOf((property) => (property === "--paper" ? "#123456" : ""));
 
     expect(palette).toEqual({ ...DEFAULT_PALETTE, background: "#123456" });
   });
@@ -44,15 +43,5 @@ describe("grid lines", () => {
 
   it("draws nothing without a positive grid period", () => {
     expect(gridLines(unpanned, 1, 100, 100, 0)).toEqual({ xs: [], ys: [] });
-  });
-});
-
-describe("label plates", () => {
-  it("centers a plate on the label, padded by a quarter of the font size", () => {
-    expect(labelPlate({ x: 100, y: 50 }, 40, 16)).toEqual({ x: 76, y: 40, w: 48, h: 20 });
-  });
-
-  it("scales the padding with the font size", () => {
-    expect(labelPlate({ x: 0, y: 0 }, 0, 8)).toEqual({ x: -2, y: -5, w: 4, h: 10 });
   });
 });

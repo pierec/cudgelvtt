@@ -9,12 +9,12 @@ import { gridLines } from "./grid";
 import { outlinePoints } from "./layout";
 import type { ItemLabel, LineItem, NoteItem, RenderItem } from "./layout";
 import type { Palette } from "./palette";
-import { labelPlate } from "./plate";
 import { FALLBACK_FILL, LINE_LABEL_SIZE, NOTE_PADDING, ROOM_LABEL_SIZE, SELECTION_COLOR } from "./style";
 
 const SELECTION_LINE_WIDTH = 3;
 const NOTE_TEXT_COLOR = "#1a1a1a";
-const GRID_ALPHA = 0.14;
+const LABEL_HALO_RATIO = 0.25;
+const GRID_ALPHA = 0.08;
 const CLIP_MARK_COLOR = "#c0392b";
 const NOTE_FONT = "sans-serif";
 const HANDLE_SIZE = 8;
@@ -240,17 +240,18 @@ function tracePolygon(context: CanvasRenderingContext2D, vertices: readonly Poin
   context.closePath();
 }
 
-// Ink on a bone plate, legible on an object's fill and on the bare board alike.
+// Ink with a paper halo, legible on an object's fill and on the bare board alike.
 function drawLabel(context: CanvasRenderingContext2D, label: Pick<ItemLabel, "text" | "x" | "y">, size: number, palette: Palette): void {
   context.save();
   context.font = `${size}px ${NOTE_FONT}`;
-
-  const plate = labelPlate(label, context.measureText(label.text).width, size);
-  context.fillStyle = palette.plate;
-  context.fillRect(plate.x, plate.y, plate.w, plate.h);
-
   context.textAlign = "center";
   context.textBaseline = "middle";
+
+  context.lineJoin = "round";
+  context.lineWidth = size * LABEL_HALO_RATIO;
+  context.strokeStyle = palette.background;
+  context.strokeText(label.text, label.x, label.y);
+
   context.fillStyle = palette.text;
   context.fillText(label.text, label.x, label.y);
   context.restore();
