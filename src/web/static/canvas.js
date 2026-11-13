@@ -1,6 +1,6 @@
 import { createClearConfirmation, createNamePrompt, createNoteEditor, createPopover, createRejoinOverlay, createSharePanel, createTopBar, showConnection, showNotices, showRoster } from "./dom.js";
 import { MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, applyOpEvent, applyPresence, applySnapshot, byZThenId, changedProps, createModel, createPreview, dragPosition, dropPatch, edgeMiddles, gesturePatch, gridPoint, gridResizePatch, hasArea, isPolygon, isResizable, labelContains, lineEndAt, newBox, newImage, newFeature, newLine, newNote, newPolygon, ownName, polygonVertices, pendingPlacement, previewedObjects, reframed, reshapedPolygon, resizePatch, sameLineEnd, styleChange, styleOf, wallSnap, worldAnchor } from "./model.js";
-import { STEP_SUPERSEDED, STEP_TARGET_GONE, createHistory } from "./history.js";
+import { createHistory } from "./history.js";
 import { HANDLE_REACH, LINE_REACH, buildRenderList, createImageCache, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, postName, readEventStream } from "./sync.js";
 
@@ -26,10 +26,7 @@ const REFUSAL_MESSAGES = {
   payload_too_large: "That change is too large.",
 };
 
-const DISCARDED_STEP_MESSAGES = {
-  [STEP_SUPERSEDED]: "Someone else has changed that since, so it was not undone.",
-  [STEP_TARGET_GONE]: "Someone else has removed what that changed, so it was not undone.",
-};
+const DISCARDED_STEP_MESSAGE = "Cannot undo.";
 
 const NAME_REFUSAL_MESSAGES = {
   name_taken: "Someone here already goes by that name.",
@@ -66,7 +63,7 @@ const model = createModel();
 const view = createView();
 const ops = createOpQueue(`${CHAMBER_PATH}/ops`, opSettled);
 const pendingDeletes = new Set();
-const undoHistory = createHistory({ send: (op) => ops.submit(op), onChange: showHistory, onDiscarded: (reason) => notify(DISCARDED_STEP_MESSAGES[reason]) });
+const undoHistory = createHistory({ send: (op) => ops.submit(op), onChange: showHistory, onDiscarded: () => notify(DISCARDED_STEP_MESSAGE) });
 
 const editor = createNoteEditor({ canvas, view, shown: () => local.shown, commit: commitNoteText });
 const popover = createPopover(document.getElementById("popover"), {

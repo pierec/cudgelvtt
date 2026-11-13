@@ -12,12 +12,8 @@
 
 export const HISTORY_LIMIT = 100;
 
-// Why a step was discarded with a notice of its own; a refused op leaves the refusal's notice instead.
-export const STEP_SUPERSEDED = "superseded";
-export const STEP_TARGET_GONE = "target_gone";
-
 // `send(op)` submits an op and returns its op id; `onChange()` is told whenever either list changes length, and
-// `onDiscarded(reason)` when a step is dropped for one of the reasons above.
+// `onDiscarded()` when a superseded step is dropped ([UNDO-14]); a refused op leaves the refusal's notice instead.
 //
 // Each step is numbered when it starts, and lands in its list in that order, so a step that finishes late still sits
 // where it began. Each list also has a floor: a step that started below it lands nowhere, which is how a user action
@@ -94,7 +90,7 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
   // A replay that would go on to change an object someone else has changed sends nothing more ([UNDO-14]).
   function stopSuperseded(step) {
     discard(step);
-    onDiscarded(STEP_SUPERSEDED);
+    onDiscarded();
   }
 
   // Told once per op this tab sent, when it stops pending: echoed, without effect (`ignored`), refused, or never
@@ -111,7 +107,7 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
     if (!step.byAction && !step.discarded && (refusal !== null || unsent || ignored)) {
       discard(step);
       if (ignored) {
-        onDiscarded(STEP_TARGET_GONE);
+        onDiscarded();
       }
     }
 
@@ -136,7 +132,7 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
     const source = from.steps.pop();
     if (source.superseded) {
       onChange();
-      onDiscarded(STEP_SUPERSEDED);
+      onDiscarded();
       return;
     }
 
