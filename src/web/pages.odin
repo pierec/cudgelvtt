@@ -19,6 +19,8 @@ PIRATA_ONE_FONT :: #load("../../out/client/pirata-one.woff2", string)
 IM_FELL_ENGLISH_FONT :: #load("../../out/client/im-fell-english.woff2", string)
 IM_FELL_ENGLISH_ITALIC_FONT :: #load("../../out/client/im-fell-english-italic.woff2", string)
 COURIER_PRIME_FONT :: #load("../../out/client/courier-prime.woff2", string)
+VANITAS_HERO_IMAGE :: #load("../../out/client/vanitas-hero.webp", string)
+FAVICON_IMAGE :: #load("../../out/client/favicon.png", string)
 
 PLACEHOLDER_OPEN :: "{{"
 NAME_PLACEHOLDER :: "{{name}}"
@@ -57,6 +59,9 @@ content_type_of :: proc(name: string) -> string {
 
 	case strings.has_suffix(name, ".webp"):
 		return "image/webp"
+
+	case strings.has_suffix(name, ".png"):
+		return "image/png"
 	}
 
 	return "application/javascript"
@@ -101,6 +106,12 @@ static_asset :: proc(name: string) -> (content: string, known: bool) {
 
 	case "courier-prime.woff2":
 		return COURIER_PRIME_FONT, true
+
+	case "vanitas-hero.webp":
+		return VANITAS_HERO_IMAGE, true
+
+	case "favicon.png":
+		return FAVICON_IMAGE, true
 	}
 
 	return "", false

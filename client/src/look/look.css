@@ -98,9 +98,8 @@
 .threshold .hero {
   aspect-ratio: 5 / 2;
   margin-bottom: 1.5rem;
-  background:
-    radial-gradient(ellipse at 50% 60%, rgb(217 164 65 / 0.1) 0%, transparent 60%),
-    var(--void);
+  background: var(--void) url("./art/vanitas-hero.webp") center / cover no-repeat;
+  filter: sepia(0.25) saturate(0.85);
   overflow: hidden;
 }
 

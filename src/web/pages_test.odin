@@ -96,6 +96,29 @@ fonts_and_images_are_served_with_their_own_content_types :: proc(t: ^testing.T) 
 	testing.expect_value(t, content_type_of("look.css"), "text/css")
 	testing.expect_value(t, content_type_of("pirata-one.woff2"), "font/woff2")
 	testing.expect_value(t, content_type_of("hero.webp"), "image/webp")
+	testing.expect_value(t, content_type_of("favicon.png"), "image/png")
+}
+
+@(test)
+the_hero_art_and_favicon_are_served_images :: proc(t: ^testing.T) {
+	hero, hero_known := static_asset("vanitas-hero.webp")
+	favicon, favicon_known := static_asset("favicon.png")
+
+	testing.expect(t, hero_known)
+	testing.expect(t, strings.has_prefix(hero, "RIFF"))
+	testing.expect_value(t, hero[8:12], "WEBP")
+	testing.expect(t, favicon_known)
+	testing.expect(t, strings.has_prefix(favicon, "\x89PNG"))
+
+	look, _ := static_asset("look.css")
+	testing.expect(t, strings.contains(look, "url(/static/vanitas-hero.webp)"))
+}
+
+@(test)
+every_page_links_the_favicon :: proc(t: ^testing.T) {
+	for page in ([]string{LANDING_PAGE, JOIN_PAGE, BOARD_SHELL_PAGE}) {
+		testing.expect(t, strings.contains(page, `<link rel="icon" type="image/png" href="/static/favicon.png">`))
+	}
 }
 
 @(test)
