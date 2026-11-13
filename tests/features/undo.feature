@@ -69,14 +69,16 @@ Feature: Undo and redo
     When Alice presses undo
     Then "Scrap" is at (40, 40) in Alice's model
 
-  @UNDO-6 @ui
-  Scenario: Undo overwrites a later edit by someone else
+  @UNDO-14 @ui
+  Scenario: A later edit by someone else blocks the undo
     Given a board open for Bob in the same chamber
     And a note "Scrap" at (40, 40)
     And Alice dragged "Scrap" to (200, 200)
     And Bob dragged "Scrap" to (300, 300)
     When Alice presses undo
-    Then "Scrap" is at (40, 40) in Alice's model
+    Then Alice has 1 notice
+    And "Scrap" is at (300, 300) in Alice's model
+    And Alice's undo depth is 0
 
   @UNDO-7 @ui
   Scenario: Undoing a delete restores the object
@@ -103,15 +105,17 @@ Feature: Undo and redo
     Then "Scrap" is a child of "Hall" in Alice's model
     And "Scrap" is at (5, 6) in Alice's model
 
-  @UNDO-7b @ui
-  Scenario: A child reparented elsewhere stays there
+  @UNDO-14 @ui
+  Scenario: A move of a freed child blocks the room delete undo
     Given a rect room "Hall" at (100, 100) sized 40 by 20
     And a rect room "Annex" at (400, 100) sized 40 by 20
     And a note "Scrap" at (5, 6) inside "Hall"
     And Alice deleted "Hall"
     And another member moved "Scrap" into "Annex"
     When Alice presses undo
-    Then "Scrap" is a child of "Annex" in Alice's model
+    Then Alice has 1 notice
+    And "Hall" is gone from Alice's board
+    And "Scrap" is a child of "Annex" in Alice's model
 
   @UNDO-7c @mapping @ui
   Scenario: Undoing a room delete re-attaches lines
@@ -129,14 +133,16 @@ Feature: Undo and redo
     When Alice presses undo
     Then the last end of "Rope" is attached to "Gate" in Alice's model
 
-  @UNDO-7c @mapping @ui
-  Scenario: A moved line end stays free
+  @UNDO-14 @mapping @ui
+  Scenario: A move of a freed line end blocks the delete undo
     Given a rect room "Hall" at (100, 100) sized 40 by 20
     And a line "Rope" from (300, 300) to "Hall"
     And Alice deleted "Hall"
     And another member moved the last end of "Rope" to (400, 400)
     When Alice presses undo
-    Then the last end of "Rope" is Free in Alice's model
+    Then Alice has 1 notice
+    And "Hall" is gone from Alice's board
+    And the last end of "Rope" is Free in Alice's model
 
   @UNDO-8 @ui
   Scenario: Redo re-applies an undone move
@@ -158,12 +164,35 @@ Feature: Undo and redo
     When Alice makes 101 separate edits
     Then Alice's undo depth is 100
 
-  @UNDO-10 @ui
-  Scenario: A step on a vanished object is consumed
+  @UNDO-14 @ui
+  Scenario: A step on an object someone else deleted is discarded
     Given Alice placed a note "Scrap"
     And another member deleted "Scrap"
     When Alice presses undo
-    Then Alice's undo depth is 0
+    Then Alice has 1 notice
+    And Alice's undo depth is 0
+
+  @UNDO-14b @ui
+  Scenario: A later edit by someone else blocks the redo
+    Given a board open for Bob in the same chamber
+    And a note "Scrap" at (40, 40)
+    And Alice dragged "Scrap" to (200, 200)
+    And Alice pressed undo
+    And Bob dragged "Scrap" to (300, 300)
+    When Alice presses redo
+    Then Alice has 1 notice
+    And "Scrap" is at (300, 300) in Alice's model
+    And Alice's redo depth is 0
+
+  @UNDO-14c @ui
+  Scenario: An edit by someone else to another object leaves the step undoable
+    Given a board open for Bob in the same chamber
+    And a note "Scrap" at (40, 40)
+    And a note "Other" at (100, 40)
+    And Alice dragged "Scrap" to (200, 200)
+    And Bob dragged "Other" to (300, 300)
+    When Alice presses undo
+    Then "Scrap" is at (40, 40) in Alice's model
     And Alice has no notices
 
   @UNDO-11 @ui
