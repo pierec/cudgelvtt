@@ -506,8 +506,6 @@ objects stops producing strays. Redesigned mid-milestone in spec v0.21
 
 ### M4 - Undo and playtest polish
 - **Selector:** `undo`, then the full suite.
-- [ ] README: build, run, Caddy snippet, backup procedure.
-- [ ] Make the network-failure path testable: an op or upload that never reaches the server shows the disconnected banner and resyncs, with no refusal notice (UI-11). Prefer a test proxy the steps can manipulate to induce real network failures over a fetch hook in the page; then add the scenario.
 
 ### M5 - Look & feel (not BDD-driven)
 The visual identity from `spec/vtt-visual-design.md`, following mock variant
@@ -544,6 +542,11 @@ M3/M4 and may run any time; Phase B waits for M3's chrome.
       attribution and source URL. Pages read fine with images disabled.
 - **Gate:** human screenshot review of landing (initial, error, reveal),
   join (initial, error), and board, desktop plus one narrow width.
+
+### M6 - Release readiness
+- **Selector:** the full suite.
+- [ ] README: build, run, Caddy snippet, backup procedure.
+- [ ] Make the network-failure path testable: an op or upload that never reaches the server shows the disconnected banner and resyncs, with no refusal notice (UI-11). Prefer a test proxy the steps can manipulate to induce real network failures over a fetch hook in the page; then add the scenario.
 - **Gate: run a real game session with players.** Then v1.
 
 ## Rough total: ~2-3 weeks part-time.
