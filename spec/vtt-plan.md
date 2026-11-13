@@ -495,6 +495,8 @@ objects stops producing strays. Redesigned mid-milestone in spec v0.21
 - [x] Narrower wall snap and drag preview (spec v0.24). Wall snapping
       reaches 0.4 of a grid period, so the cell beside a wall stays on the
       grid; a dragged feature shows where it will land ([UI-26c], [UI-26f]).
+- [ ] Wall-snapped features belong to their wall's room (spec v0.25),
+      even on a wall shared with a smaller room ([UI-26g]).
 - Spec IDs affected (spec v0.21): see its decision log entry. New:
   [ARCH-10], [OBJ-14], [OBJ-14b], [OBJ-15], [OBJ-16], [OBJ-17],
   [ROOM-10f], [LINE-*], [OPS-10w] to [OPS-10z], [UI-2c], [UI-7c],
