@@ -1,5 +1,6 @@
 import { createClearConfirmation, createNamePrompt, createNoteEditor, createPopover, createRejoinOverlay, createSharePanel, createTopBar, showConnection, showNotices, showRoster } from "./dom.js";
 import { MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, applyOpEvent, applyPresence, applySnapshot, byZThenId, changedProps, createModel, createPreview, dragPosition, dropPatch, edgeMiddles, gesturePatch, gridPoint, gridResizePatch, hasArea, isPolygon, isResizable, labelContains, lineEndAt, newBox, newImage, newFeature, newLine, newNote, newPolygon, ownName, polygonVertices, pendingPlacement, previewedObjects, reframed, reshapedPolygon, resizePatch, sameLineEnd, styleChange, styleOf, wallSnap, worldAnchor } from "./model.js";
+import { createHistory } from "./history.js";
 import { HANDLE_REACH, LINE_REACH, buildRenderList, createImageCache, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, postName, readEventStream } from "./sync.js";
 
@@ -34,6 +35,8 @@ const GENERIC_NAME_REFUSAL = "Could not take that name. Try again.";
 const canvas = document.querySelector("canvas");
 const context = canvas.getContext("2d");
 const resetZoomButton = document.getElementById("reset-zoom");
+const undoButton = document.getElementById("undo");
+const redoButton = document.getElementById("redo");
 const snapBox = document.getElementById("snap");
 const toolButtons = [...document.querySelectorAll("button[data-tool]")];
 const keepToolButton = document.getElementById("keep-tool");
@@ -58,6 +61,7 @@ const model = createModel();
 const view = createView();
 const ops = createOpQueue(`${CHAMBER_PATH}/ops`, opSettled);
 const pendingDeletes = new Set();
+const undoHistory = createHistory({ send: (op) => ops.submit(op), onChange: showHistory });
 
 const editor = createNoteEditor({ canvas, view, shown: () => local.shown, commit: commitNoteText });
 const popover = createPopover(document.getElementById("popover"), {
@@ -77,7 +81,6 @@ const local = {
   selection: [],
   snapping: true,
   notices: [],
-  history: { undo: [], redo: [] },
   previews: [],
   shown: model.objects,
   renderList: [],
@@ -713,7 +716,7 @@ function endGesture(issued) {
 
   const opIds = issued.map((op) => {
     expectSelectionOnEcho(op);
-    return ops.submit(op);
+    return submitAction(op);
   });
 
   if (issued.some((op) => op.type === "add")) {
@@ -827,6 +830,8 @@ function rejoin() {
 }
 
 function opSettled(op, { refusal, unsent }) {
+  undoHistory.settled(op, { refusal, unsent });
+
   if (refusal !== null) {
     refused(refusal);
   } else if (unsent) {
@@ -881,7 +886,32 @@ function onKeyDown(event) {
     local.brushStyle = null;
   } else if (event.key === "Delete" && !event.repeat && !matches(event.target, TEXT_ENTRY)) {
     deleteSelection();
+  } else if (isHistoryShortcut(event) && !matches(event.target, TEXT_ENTRY)) {
+    event.preventDefault();
+    if (event.shiftKey) {
+      undoHistory.redo();
+    } else {
+      undoHistory.undo();
+    }
   }
+}
+
+// Ctrl+Z or Cmd+Z, with Shift for redo ([UNDO-13]); in a text field it is left to the field ([UNDO-13b]).
+function isHistoryShortcut(event) {
+  return (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "z";
+}
+
+function showHistory() {
+  undoButton.disabled = undoHistory.undoDepth() === 0;
+  redoButton.disabled = undoHistory.redoDepth() === 0;
+}
+
+// An op of a user action: every one sent while handling the same event is one undo step ([UNDO-3]).
+function submitAction(op) {
+  const opId = ops.submit(op);
+  undoHistory.action(opId);
+
+  return opId;
 }
 
 function onKeyUp(event) {
@@ -899,7 +929,7 @@ function expectSelectionOnEcho(op) {
 // Sends an op and shows its effect until it is echoed or refused, as a gesture's preview does.
 function submitPreviewed(op, preview) {
   expectSelectionOnEcho(op);
-  preview.awaiting.add(ops.submit(op));
+  preview.awaiting.add(submitAction(op));
   local.previews.push(preview);
   boardChanged();
 }
@@ -1075,7 +1105,7 @@ function reorderSelection(toFront) {
 function deleteSelection() {
   for (const id of local.selection.filter((selected) => !pendingDeletes.has(selected))) {
     pendingDeletes.add(id);
-    ops.submit({ type: "delete", id });
+    submitAction({ type: "delete", id });
   }
 }
 
@@ -1099,10 +1129,10 @@ function installSeam() {
       return structuredClone(local.notices);
     },
     get undoDepth() {
-      return local.history.undo.length;
+      return undoHistory.undoDepth();
     },
     get redoDepth() {
-      return local.history.redo.length;
+      return undoHistory.redoDepth();
     },
     get selection() {
       return [...local.selection];
@@ -1157,7 +1187,10 @@ window.addEventListener("blur", () => {
 // reached with Tab it is focused, and Space presses it.
 const popoverButtons = document.querySelectorAll("#popover button");
 
-for (const control of [resetZoomButton, snapBox.closest("label"), ...toolButtons, keepToolButton, ...popoverButtons]) {
+undoButton.addEventListener("click", () => undoHistory.undo());
+redoButton.addEventListener("click", () => undoHistory.redo());
+
+for (const control of [resetZoomButton, undoButton, redoButton, snapBox.closest("label"), ...toolButtons, keepToolButton, ...popoverButtons]) {
   control.addEventListener("mousedown", (event) => event.preventDefault());
 }
 
@@ -1230,7 +1263,12 @@ const streamHandlers = {
   },
 
   op(event) {
+    undoHistory.observe(event, model.objects);
     applyOpEvent(model, event);
+    if (event.op.type === "clear") {
+      undoHistory.clear();
+    }
+
     if (event.op.type === "add" && selectOnEcho.delete(event.op.object.id)) {
       local.selection = [event.op.object.id];
     }

@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 250/270. Scenarios passing: 455/486.
+IDs green: 267/270. Scenarios passing: 482/486.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -139,25 +139,25 @@ IDs green: 250/270. Scenarios passing: 455/486.
 | SYNC-9 | GREEN | 2 | http |
 | SYNC-9b | GREEN | 1 | http |
 | SYNC-10 | GREEN | 1 | ui |
-| UNDO-1 | NOT RUN | 2 | ui |
-| UNDO-2 | NOT RUN | 2 | ui |
-| UNDO-3 | NOT RUN | 1 | ui |
-| UNDO-3b | NOT RUN | 1 | ui |
-| UNDO-4 | NOT RUN | 1 | ui |
-| UNDO-5 | NOT RUN | 1 | ui |
-| UNDO-6 | NOT RUN | 2 | ui |
-| UNDO-7 | NOT RUN | 2 | ui |
-| UNDO-7b | NOT RUN | 2 | ui |
-| UNDO-7c | NOT RUN | 3 | ui |
-| UNDO-8 | NOT RUN | 1 | ui |
-| UNDO-8b | NOT RUN | 1 | ui |
-| UNDO-9 | NOT RUN | 1 | ui |
-| UNDO-10 | NOT RUN | 1 | ui |
-| UNDO-11 | NOT RUN | 2 | ui |
-| UNDO-12 | NOT RUN | 2 | ui |
-| UNDO-12b | NOT RUN | 1 | ui |
-| UNDO-13 | NOT RUN | 4 | ui |
-| UNDO-13b | NOT RUN | 1 | ui |
+| UNDO-1 | GREEN | 2 | ui |
+| UNDO-2 | GREEN | 2 | ui |
+| UNDO-3 | GREEN | 1 | ui |
+| UNDO-3b | RED | 1 | ui |
+| UNDO-4 | GREEN | 1 | ui |
+| UNDO-5 | GREEN | 1 | ui |
+| UNDO-6 | GREEN | 2 | ui |
+| UNDO-7 | GREEN | 2 | ui |
+| UNDO-7b | RED | 2 | ui |
+| UNDO-7c | RED | 3 | ui |
+| UNDO-8 | GREEN | 1 | ui |
+| UNDO-8b | GREEN | 1 | ui |
+| UNDO-9 | GREEN | 1 | ui |
+| UNDO-10 | GREEN | 1 | ui |
+| UNDO-11 | GREEN | 2 | ui |
+| UNDO-12 | GREEN | 2 | ui |
+| UNDO-12b | GREEN | 1 | ui |
+| UNDO-13 | GREEN | 4 | ui |
+| UNDO-13b | GREEN | 1 | ui |
 | PER-1 | GREEN | 2 | http |
 | PER-2 | GREEN | 1 | http |
 | PER-2b | GREEN | 3 | http |
@@ -167,7 +167,7 @@ IDs green: 250/270. Scenarios passing: 455/486.
 | PER-3 | GREEN | 4 | http |
 | PER-4 | GREEN | 2 | http |
 | PER-5 | GREEN | 2 | http |
-| PER-5b | NOT RUN | 2 | http, ui |
+| PER-5b | GREEN | 2 | http, ui |
 | PER-6 | GREEN | 1 | http |
 | PER-7 | GREEN | 1 | http |
 | PER-7b | GREEN | 1 | http |
@@ -734,34 +734,34 @@ IDs green: 250/270. Scenarios passing: 455/486.
 | ui.feature | A line label sits at the middle of its drawn path | PASS |
 | ui.feature | A room label with an offset is drawn off its default position | PASS |
 | ui.feature | A line label with an offset is drawn off the middle of its path | PASS |
-| undo.feature | A reload empties the history | NOT RUN |
-| undo.feature | A second tab has its own history | NOT RUN |
-| undo.feature | An echoed op enters the history | NOT RUN |
-| undo.feature | A rejected op stays out of the history | NOT RUN |
-| undo.feature | A bulk delete is one undo step | NOT RUN |
-| undo.feature | A bulk delete of a room with its child restores the child inside | NOT RUN |
-| undo.feature | Undo sends an ordinary op with a new op id | NOT RUN |
-| undo.feature | Undoing an add removes the object | NOT RUN |
-| undo.feature | Undoing a move restores the position | NOT RUN |
-| undo.feature | Undo overwrites a later edit by someone else | NOT RUN |
-| undo.feature | Undoing a delete restores the object | NOT RUN |
-| undo.feature | Undoing an image delete restores the picture | NOT RUN |
-| undo.feature | Undoing a room delete restores its children | NOT RUN |
-| undo.feature | A child reparented elsewhere stays there | NOT RUN |
-| undo.feature | Undoing a room delete re-attaches lines | NOT RUN |
-| undo.feature | Undoing a feature delete re-attaches lines | NOT RUN |
-| undo.feature | A moved line end stays free | NOT RUN |
-| undo.feature | Redo re-applies an undone move | NOT RUN |
-| undo.feature | A new action empties the redo list | NOT RUN |
-| undo.feature | History keeps the latest 100 steps | NOT RUN |
-| undo.feature | A step on a vanished object is consumed | NOT RUN |
-| undo.feature | A rejected undo is discarded with a notice | NOT RUN |
-| undo.feature | A rejected op stops the rest of its step | NOT RUN |
-| undo.feature | Clear is not undoable | NOT RUN |
-| undo.feature | Renaming the chamber is not undoable | NOT RUN |
-| undo.feature | A clear by someone else empties the history | NOT RUN |
-| undo.feature | The keyboard shortcut undoes | NOT RUN |
-| undo.feature | The keyboard shortcut redoes | NOT RUN |
-| undo.feature | The toolbar button undoes | NOT RUN |
-| undo.feature | Undo buttons are disabled with empty lists | NOT RUN |
-| undo.feature | Ctrl+Z during note editing leaves the history alone | NOT RUN |
+| undo.feature | A reload empties the history | PASS |
+| undo.feature | A second tab has its own history | PASS |
+| undo.feature | An echoed op enters the history | PASS |
+| undo.feature | A rejected op stays out of the history | PASS |
+| undo.feature | A bulk delete is one undo step | PASS |
+| undo.feature | A bulk delete of a room with its child restores the child inside | FAIL |
+| undo.feature | Undo sends an ordinary op with a new op id | PASS |
+| undo.feature | Undoing an add removes the object | PASS |
+| undo.feature | Undoing a move restores the position | PASS |
+| undo.feature | Undo overwrites a later edit by someone else | PASS |
+| undo.feature | Undoing a delete restores the object | PASS |
+| undo.feature | Undoing an image delete restores the picture | PASS |
+| undo.feature | Undoing a room delete restores its children | FAIL |
+| undo.feature | A child reparented elsewhere stays there | PASS |
+| undo.feature | Undoing a room delete re-attaches lines | FAIL |
+| undo.feature | Undoing a feature delete re-attaches lines | FAIL |
+| undo.feature | A moved line end stays free | PASS |
+| undo.feature | Redo re-applies an undone move | PASS |
+| undo.feature | A new action empties the redo list | PASS |
+| undo.feature | History keeps the latest 100 steps | PASS |
+| undo.feature | A step on a vanished object is consumed | PASS |
+| undo.feature | A rejected undo is discarded with a notice | PASS |
+| undo.feature | A rejected op stops the rest of its step | PASS |
+| undo.feature | Clear is not undoable | PASS |
+| undo.feature | Renaming the chamber is not undoable | PASS |
+| undo.feature | A clear by someone else empties the history | PASS |
+| undo.feature | The keyboard shortcut undoes | PASS |
+| undo.feature | The keyboard shortcut redoes | PASS |
+| undo.feature | The toolbar button undoes | PASS |
+| undo.feature | Undo buttons are disabled with empty lists | PASS |
+| undo.feature | Ctrl+Z during note editing leaves the history alone | PASS |

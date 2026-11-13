@@ -17,6 +17,7 @@ DOM_SCRIPT :: #load("static/dom.js", string)
 MODEL_SCRIPT :: #load("static/model.js", string)
 RENDERER_SCRIPT :: #load("static/renderer.js", string)
 SYNC_SCRIPT :: #load("static/sync.js", string)
+HISTORY_SCRIPT :: #load("static/history.js", string)
 
 PLACEHOLDER_OPEN :: "{{"
 NAME_PLACEHOLDER :: "{{name}}"
@@ -78,6 +79,9 @@ static_asset :: proc(name: string) -> (content: string, known: bool) {
 
 	case "sync.js":
 		return SYNC_SCRIPT, true
+
+	case "history.js":
+		return HISTORY_SCRIPT, true
 	}
 
 	return "", false
