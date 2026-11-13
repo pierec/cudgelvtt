@@ -59,13 +59,29 @@ the_landing_join_form_asks_for_the_obol_alone :: proc(t: ^testing.T) {
 }
 
 @(test)
-every_module_the_canvas_client_imports_is_served :: proc(t: ^testing.T) {
-	for name in ([]string{"canvas.js", "dom.js", "model.js", "renderer.js", "sync.js", "history.js"}) {
+the_board_shell_loads_its_bundle_and_stylesheet :: proc(t: ^testing.T) {
+	testing.expect(t, strings.contains(BOARD_SHELL_PAGE, `<script type="module" src="/static/board.js"></script>`))
+	testing.expect(t, strings.contains(BOARD_SHELL_PAGE, `<link rel="stylesheet" href="/static/board.css">`))
+
+	for name in ([]string{"board.js", "board.css"}) {
 		_, known := static_asset(name)
 
 		testing.expectf(t, known, "%s is not a static asset", name)
-		testing.expectf(t, name == "canvas.js" || strings.contains(CANVAS_SCRIPT, name), "canvas.js does not import %s", name)
 	}
+}
+
+@(test)
+the_board_shell_has_no_inline_script_or_style :: proc(t: ^testing.T) {
+	testing.expect(t, !strings.contains(BOARD_SHELL_PAGE, "<style"))
+	testing.expect(t, !strings.contains(BOARD_SHELL_PAGE, " style="))
+	testing.expect_value(t, strings.count(BOARD_SHELL_PAGE, "<script"), 1)
+}
+
+@(test)
+the_old_canvas_modules_are_no_longer_served :: proc(t: ^testing.T) {
+	_, known := static_asset("canvas.js")
+
+	testing.expect(t, !known)
 }
 
 @(test)

@@ -1,0 +1,77 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { createImageCache, draw } from "../render/paint";
+  import type { BoardStore } from "../state/board.svelte";
+  import { createInput } from "./input";
+  import type { BoardInput } from "./input";
+
+  let { store }: { store: BoardStore } = $props();
+
+  let canvas: HTMLCanvasElement;
+  let input: BoardInput | null = null;
+  let paint = (): void => {};
+
+  onMount(() => {
+    const context = canvas.getContext("2d");
+    if (!context) {
+      return;
+    }
+
+    let scheduled = false;
+    const images = createImageCache(`${store.chamberPath}/img`, () => paint());
+
+    paint = () => {
+      if (scheduled) {
+        return;
+      }
+
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        draw(context, devicePixelRatio, store.view, store.renderList, store.shown, store.selection, images, store.drawing?.vertices ?? null, store.sizeReadout());
+      });
+    };
+
+    input = createInput(store, canvas);
+    store.canvas = canvas;
+
+    const resized = new ResizeObserver(() => {
+      canvas.width = Math.round(canvas.clientWidth * devicePixelRatio);
+      canvas.height = Math.round(canvas.clientHeight * devicePixelRatio);
+      paint();
+    });
+    resized.observe(canvas);
+
+    const wheel = (event: WheelEvent): void => input?.wheel(event);
+    canvas.addEventListener("wheel", wheel, { passive: false });
+
+    return () => {
+      resized.disconnect();
+      canvas.removeEventListener("wheel", wheel);
+    };
+  });
+
+  $effect(() => {
+    void [store.view, store.renderList, store.shown, store.selection, store.drawing];
+    paint();
+  });
+</script>
+
+<svelte:window
+  onkeydown={(event) => input?.keydown(event)}
+  onkeyup={(event) => input?.keyup(event)}
+  onblur={() => input?.blur()}
+/>
+
+<canvas
+  bind:this={canvas}
+  onpointerdown={(event) => input?.pointerdown(event)}
+  onpointermove={(event) => input?.pointermove(event)}
+  onpointerup={(event) => input?.pointerup(event)}
+  onpointercancel={() => input?.abandon()}
+  onlostpointercapture={() => input?.abandon()}
+  onclick={(event) => input?.click(event)}
+  ondblclick={(event) => input?.dblclick(event)}
+  ondragover={(event) => input?.dragover(event)}
+  ondrop={(event) => input?.drop(event)}
+></canvas>
