@@ -488,6 +488,10 @@ objects stops producing strays. Redesigned mid-milestone in spec v0.21
       Excalidraw, so a just-placed object can be dragged at once. A
       `keep tool` toggle keeps the tool for repeated placement ([UI-24g]
       to [UI-24i]; [UI-24] withdrawn).
+- [ ] Features snap to room walls (spec v0.23). A feature placed or
+      dropped within one grid period of a room's outline is centered on the
+      outline point nearest the grid; the nearest outline wins, then a room
+      containing the feature, then the topmost ([UI-26c] to [UI-26e]).
 - Spec IDs affected (spec v0.21): see its decision log entry. New:
   [ARCH-10], [OBJ-14], [OBJ-14b], [OBJ-15], [OBJ-16], [OBJ-17],
   [ROOM-10f], [LINE-*], [OPS-10w] to [OPS-10z], [UI-2c], [UI-7c],
