@@ -515,8 +515,9 @@ M3/M4 and may run any time; Phase B waits for M3's chrome.
 - **Selector:** the full suite. `make gate MILESTONE=M5` guards each commit
   against regressions; `FINAL=1` needs M4 done. Design is verified by review,
   not by scenarios, so `/milestone` does not drive this one.
-- [ ] Groundwork: `static_asset` serves `look.css` (`text/css`), woff2
-      (`font/woff2`) and WebP (`image/webp`) from `src/web/static/`;
+- [ ] Groundwork: `look.css`, woff2 and WebP live under `client/` and are
+      bundled into `out/client/` (ADR 0031); `static_asset` serves them as
+      `text/css`, `font/woff2` and `image/webp`;
       `tools/shots.py` screenshots the surfaces into `spec/design/shots/`.
 - [ ] Phase A, threshold pages: `look.css` with the token block, grain,
       vignette and double-rule motif; Pirata One and IM Fell English embedded

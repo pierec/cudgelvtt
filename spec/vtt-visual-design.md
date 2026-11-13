@@ -55,12 +55,11 @@ module interiors.
 | Join (`GET /c/{id}`) | `src/web/pages/join.html` | bare form: obol |
 | Board shell | `src/web/pages/board_shell.html` | no styling — `h1` + `canvas`; **M3 builds the chrome in parallel** |
 
-All pages are `#load`ed into the binary. `/static/` currently serves only
-JavaScript with a hardcoded content type; serving anything else means a small
-`static_asset` extension (a content-type switch). Reversible, no ADR needed.
-`look.css` lives at `src/web/static/look.css`, `#load`ed and served from a new
-case as `text/css`; woff2 and WebP assets live in the same directory with
-`font/woff2` and `image/webp` cases.
+All pages are `#load`ed into the binary. The client is a Vite bundle built
+from `client/` into `out/client/` (ADR 0031), and `/static/` picks the content
+type by extension. `look.css` lives in `client/` and is bundled with the page
+styles; woff2 and WebP assets are vendored there too, emitted under fixed
+names, and served with `font/woff2` and `image/webp` cases.
 
 ## Tokens
 
@@ -321,8 +320,8 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
    direction; screenshots live in `spec/design/shots/`.
 7. Corpus re-indexed to the committed files; full-size sources, optimized
    derivatives at embed time.
-8. `look.css` and the woff2/WebP assets live in `src/web/static/`, served via
-   new `static_asset` content-type cases.
+8. `look.css` and the woff2/WebP assets live in `client/` and are bundled into
+   `out/client/` (ADR 0031), served via `static_asset` content-type cases.
 
 ## Decisions taken (2026-11-12)
 
