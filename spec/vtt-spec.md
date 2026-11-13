@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.23, frozen for the v1 acceptance suite.
+Status: v0.24, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -562,9 +562,10 @@ Selected-room popover:
 - [UI-25d] The size readout disappears when the gesture ends; it is never stored or sent.
 - [UI-26] With the feature tool, a click places a feature one grid period square, centered on the click, or on the nearest grid intersection with snapping on, and parented per [ROOM-3].
 - [UI-26b] With the feature tool, a click on a feature selects it and adds nothing; a click anywhere else, including inside a room, still places a feature.
-- [UI-26c] With snapping on, a feature placed or dropped with its unsnapped center within one grid period of a room's drawn outline is centered on that outline instead of snapping per [UI-8b]. The nearest outline wins; on a tie, a room whose outline contains the unsnapped center, then the topmost room. The feature is then parented per [ROOM-3].
+- [UI-26c] With snapping on, a feature placed or dropped with its unsnapped center within 0.4 of a grid period of a room's drawn outline is centered on that outline instead of snapping per [UI-8b]. The nearest outline wins; on a tie, a room whose outline contains the unsnapped center, then the topmost room. The feature is then parented per [ROOM-3].
 - [UI-26d] A feature snapped to an outline is centered on the point of that outline nearest the grid intersection nearest its unsnapped center, so on a grid-aligned wall it lands on a grid line.
 - [UI-26e] Only rooms' outlines snap features; the outlines of shapes and other objects do not.
+- [UI-26f] While a feature is dragged with snapping on, it is shown where it would drop, on a room's outline per [UI-26c] and [UI-26d]; it is reparented only when dropped ([ROOM-3]).
 - [UI-27] With the room or shape tool, a click on empty board starts a polygon: that click and each later one add a vertex.
 - [UI-27b] Clicking the first vertex, double-clicking, or pressing Enter finishes the polygon as one `add` of a `poly` room or shape whose box fits its vertices; a polygon with fewer than 3 vertices adds nothing.
 - [UI-27c] While a polygon is being drawn, a click on an object adds a vertex there instead of selecting it.
@@ -600,6 +601,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.24: wall snapping reaches only 0.4 of a grid period, less than half a cell, so a feature in the cell beside a wall stays on the grid and features can be placed along walls; a click near a wall still lands on it. A dragged feature shows where it will land, wall included. Reworded [UI-26c]; added [UI-26f].
 - v0.23: features snap to room walls, so a door can be dropped on a wall without precise aiming. A feature placed or dropped within one grid period of a room's outline is centered on it, at the outline point nearest the grid, and parented to that room; on a tie, a room the feature was dropped inside wins, then the topmost. Shapes do not snap features, snapping off turns it off, and a resized room does not carry its features along its walls. Added [UI-26c], [UI-26d], [UI-26e].
 - v0.22: placing tools become one-shot, as in diagram tools. After a tool places an object, or a click with it selects one, the select tool comes back, so a just-placed object can be dragged into position at once instead of starting another; a keep-tool toggle restores repeated placement. Withdrew [UI-24]; added [UI-24g], [UI-24h], [UI-24i].
 - v0.21: doors and corridors stop being special. A door becomes a feature: an ordinary object, a small colored square with a label, that can stand in a room or outside one, and is selected, moved and deleted like any object. A corridor becomes a line: two ends, each Free or attached to a whole object, drawn `straight` or `elbow` between the objects' centers and clipped at their outlines, with a label. A passage is drawn as a room, and rooms and shapes can be drawn as polygons whose vertices are moved, added and removed. The server no longer holds wall geometry, an object delete is the only op that converts line ends, and no `update` carries `effects` (ADR 0030, superseding 0027, 0028 and 0029). Clicks hit and contain by the drawn outline. Labels are edited in the popover and can be dragged off their default position. Reworded [OBJ-5b], [OBJ-6], [OBJ-7], [OBJ-8], [ROOM-10b], [OPS-10j], [OPS-10n], [SYNC-3], [UNDO-7c], [API-4], [UI-1], [UI-8b], [UI-13], [UI-15b], [UI-16], [UI-17], [UI-17b], [UI-17c], [UI-18], [UI-23b], [UI-24c], [UI-24e], [UI-24f]; withdrew [ARCH-8], [OBJ-11], [OBJ-11b], [OBJ-12], [OBJ-12b], [ROOM-10], [ROOM-10c], [ROOM-10d], [ROOM-10e], [ROOM-11b], [ROOM-11c], [ROOM-12b], [ROOM-12c], [ROOM-12d], [ROOM-13], [ROOM-14], every [CORR] ID, [OPS-10c], [OPS-10d], [OPS-10k], [OPS-10m], [OPS-10p], [OPS-10u], [OPS-10v], [UI-3], [UI-3b], [UI-6], [UI-6b], [UI-6c], [UI-16b], [UI-18b], [UI-19], [UI-20], [UI-21], [UI-21b]; added [ARCH-10], [OBJ-14], [OBJ-14b], [OBJ-15], [OBJ-16], [OBJ-17], [ROOM-10f], [LINE-1], [LINE-2], [LINE-3], [LINE-3b], [LINE-4], [LINE-4b], [LINE-5], [LINE-5b], [LINE-5c], [OPS-10w], [OPS-10x], [OPS-10y], [OPS-10z], [UI-2c], [UI-7c], [UI-17e], [UI-26], [UI-26b], [UI-27], [UI-27b], [UI-27c], [UI-27d], [UI-28], [UI-28b], [UI-28c], [UI-29], [UI-30], [UI-30b], [UI-30c], [UI-31], [UI-31b], [UI-31c].
