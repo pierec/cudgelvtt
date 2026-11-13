@@ -77,6 +77,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "chamber_name": lambda page: page.get_by_label("chamber name", exact=True),
     "grid": lambda page: page.get_by_label("grid", exact=True),
     "snap": _name("checkbox", "snap"),
+    "keep_tool": _name("button", "keep tool"),
     "roster_item": lambda page: page.get_by_role("list", name="roster", exact=True).get_by_role("listitem"),
     "popover.w": lambda page: page.get_by_label("w", exact=True),
     "popover.h": lambda page: page.get_by_label("h", exact=True),
@@ -871,6 +872,12 @@ class Chamber:
     def drag_handle(self, object_id: str, handle: str, to: Point, intermediate: int = 0, hold: bool = False, settle: bool = True) -> None:
         """Resize handles are hit-tested at the object's corners from the render list."""
         self.drag(self.render_corners(object_id)[HANDLE_CORNER[handle]], to, intermediate=intermediate, hold=hold, settle=settle)
+
+    def keep_tool(self, on: bool) -> None:
+        toggle = self.loc("keep_tool")
+        if (toggle.get_attribute("aria-pressed") == "true") != on:
+            toggle.click()
+        expect_eventually(lambda: (toggle.get_attribute("aria-pressed") == "true") == on, ECHO_SECONDS, f"{self.name}'s keep tool turning {'on' if on else 'off'}")
 
     def drag_box(self, tool: str, start: Point, end: Point, intermediate: int = 0, hold: bool = False, settle: bool = True) -> None:
         self.use_tool(tool)

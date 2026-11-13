@@ -145,6 +145,23 @@ def _(vtt: Vtt, who: str, tool: str, sx: float, sy: float, ex: float, ey: float)
     page_of(vtt, who).drag_box(tool, (sx, sy), (ex, ey))
 
 
+@given(rx("{who} dragged a box with the {tool} tool from {start} to {end}", who=WHO(), tool=ENUM("tool", "room", "shape"), start=POINT("sx", "sy"), end=POINT("ex", "ey")))
+def _(vtt: Vtt, who: str, tool: str, sx: float, sy: float, ex: float, ey: float):
+    page = page_of(vtt, who)
+    page.drag_box(tool, (sx, sy), (ex, ey))
+    new_object_of_kind(page, tool)
+
+
+@when(rx("{who} drags from {start} to {end}", who=WHO(), start=POINT("sx", "sy"), end=POINT("ex", "ey")))
+def _(vtt: Vtt, who: str, sx: float, sy: float, ex: float, ey: float):
+    page_of(vtt, who).drag((sx, sy), (ex, ey), intermediate=DRAG_INTERMEDIATE)
+
+
+@given(rx("{who} turned on keep tool", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).keep_tool(True)
+
+
 @then(rx("{who}'s model contains {article} {kind} at {at} sized {size}", who=WHO(), article=ARTICLE, kind=KIND, at=POINT(), size=SIZE()))
 def _(vtt: Vtt, who: str, kind: str, x: float, y: float, w: float, h: float):
     expect_model_has(vtt, who, kind, (x, y), (w, h))
