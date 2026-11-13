@@ -1,0 +1,333 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  dragPosition,
+  dropParent,
+  dropPatch,
+  edgeMiddles,
+  fittedPolygon,
+  gridPoint,
+  gridResizePatch,
+  labelAnchor,
+  labelContains,
+  offsetLabel,
+  outlineContains,
+  outlineCrossings,
+  outlineDistance,
+  outlinePolygon,
+  pathLength,
+  pointAlong,
+  polygonVertices,
+  positionAt,
+  reshapedPolygon,
+  resizePatch,
+  rotatedAround,
+  wallSnap,
+  worldAnchor,
+  worldOutline,
+} from "../src/domain/geometry";
+import { newFeature, newImage } from "../src/domain/model";
+import { createView, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "../src/domain/view";
+import { feature, note, objectsOf, room, shape } from "./domain-fixtures";
+
+const NO_SMALLER = { w: 1, h: 1 };
+
+function close(actual: { x: number; y: number }, expected: { x: number; y: number }): void {
+  expect(actual.x).toBeCloseTo(expected.x, 9);
+  expect(actual.y).toBeCloseTo(expected.y, 9);
+}
+
+describe("grid", () => {
+  it("snaps to the nearest intersection, or not at all without a period", () => {
+    expect(gridPoint({ x: 14, y: 16 }, 10)).toEqual({ x: 10, y: 20 });
+    expect(gridPoint({ x: 14, y: 16 }, 0)).toEqual({ x: 14, y: 16 });
+  });
+});
+
+describe("resize", () => {
+  it("drags the bottom-right corner, keeping the top-left", () => {
+    expect(resizePatch({ x: 0, y: 0, w: 100, h: 50, rot: 0 }, 2, { x: 10, y: 20 }, NO_SMALLER)).toEqual({ x: 0, y: 0, w: 110, h: 70 });
+  });
+
+  it("drags the top-left corner, keeping the bottom-right", () => {
+    expect(resizePatch({ x: 0, y: 0, w: 100, h: 50, rot: 0 }, 0, { x: 10, y: 20 }, NO_SMALLER)).toEqual({ x: 10, y: 20, w: 90, h: 30 });
+  });
+
+  it("stops each side at the smallest size", () => {
+    expect(resizePatch({ x: 0, y: 0, w: 100, h: 50, rot: 0 }, 2, { x: -500, y: -500 }, { w: 8, h: 8 })).toEqual({ x: 0, y: 0, w: 8, h: 8 });
+  });
+
+  it("resizes a quarter-turned object along its own edges", () => {
+    const patch = resizePatch({ x: 0, y: 0, w: 100, h: 50, rot: 90 }, 2, { x: 0, y: 10 }, NO_SMALLER);
+
+    expect(patch).toEqual({ x: -5, y: 5, w: 110, h: 50 });
+  });
+
+  it("snaps an upright corner to the grid, assigning the edge", () => {
+    expect(gridResizePatch({ x: 0, y: 0, w: 100, h: 50, rot: 0 }, 2, { x: 100, y: 50 }, { x: 123, y: 77 }, NO_SMALLER, 10, { x: 0, y: 0 })).toEqual({ x: 0, y: 0, w: 120, h: 80 });
+  });
+
+  it("keeps an upright edge that snaps back where it was", () => {
+    const object = { x: 0.5, y: 0, w: 99.5, h: 50, rot: 0 };
+
+    expect(gridResizePatch(object, 0, { x: 0.5, y: 0 }, { x: 2, y: 1 }, NO_SMALLER, 10, { x: 0, y: 0 })).toEqual({ x: 0, y: 0, w: 100, h: 50 });
+  });
+
+  it("never collapses an object on a grid coarser than it", () => {
+    expect(gridResizePatch({ x: 0, y: 0, w: 10, h: 10, rot: 0 }, 2, { x: 10, y: 10 }, { x: 1, y: 1 }, NO_SMALLER, 50, { x: 0, y: 0 })).toEqual({ x: 0, y: 0, w: 50, h: 50 });
+  });
+
+  it("snaps a rotated corner to the nearest fitting intersection", () => {
+    const object = { x: 0, y: 0, w: 100, h: 50, rot: 30 };
+    const outline = worldOutline({ ...note("n", 0, 0), ...object }, new Map());
+    const at = "polygon" in outline ? outline.polygon[2]! : { x: 0, y: 0 };
+    const patch = gridResizePatch(object, 2, at, { x: at.x + 13, y: at.y + 4 }, NO_SMALLER, 10, { x: 0, y: 0 });
+    const corner = worldOutline({ ...note("n", 0, 0), ...object, ...patch }, new Map());
+
+    expect("polygon" in corner).toBe(true);
+    if ("polygon" in corner) {
+      const moved = corner.polygon[2]!;
+      expect(moved.x / 10).toBeCloseTo(Math.round(moved.x / 10), 9);
+      expect(moved.y / 10).toBeCloseTo(Math.round(moved.y / 10), 9);
+    }
+  });
+});
+
+describe("anchors and outlines", () => {
+  it("anchors a child against its room", () => {
+    const objects = objectsOf(room("r", 100, 50, 200, 200));
+
+    expect(worldAnchor({ parent: "r", x: 5, y: 6 }, objects)).toEqual({ x: 105, y: 56 });
+    expect(worldAnchor({ parent: "gone", x: 5, y: 6 }, objects)).toEqual({ x: 5, y: 6 });
+  });
+
+  it("rotates clockwise on screen around a center", () => {
+    close(rotatedAround({ x: 0, y: 0 }, { x: 10, y: 0 }, 90), { x: 0, y: 10 });
+    expect(rotatedAround({ x: 0, y: 0 }, { x: 10, y: 0 }, 0)).toEqual({ x: 10, y: 0 });
+  });
+
+  it("outlines each preset shape, and none for an ellipse", () => {
+    expect(outlinePolygon("rect", 10, 20)).toEqual([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 20 }, { x: 0, y: 20 }]);
+    expect(outlinePolygon("triangle", 10, 20)).toEqual([{ x: 5, y: 0 }, { x: 10, y: 20 }, { x: 0, y: 20 }]);
+    expect(outlinePolygon("hex", 8, 20)).toHaveLength(6);
+    expect(outlinePolygon("ellipse", 10, 20)).toBeNull();
+    expect(outlinePolygon("poly", 10, 20, [{ x: 0.5, y: 0.5 }])).toEqual([{ x: 5, y: 10 }]);
+  });
+
+  it("gives an ellipse room radii and a box-shaped kind its box", () => {
+    expect(worldOutline(room("r", 0, 0, 40, 20, {}, { shape: "ellipse" }), new Map())).toEqual({ center: { x: 20, y: 10 }, rot: 0, radii: { x: 20, y: 10 } });
+    expect(worldOutline(note("n", 0, 0), new Map())).toMatchObject({ polygon: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 60 }, { x: 0, y: 60 }] });
+  });
+
+  it("contains its boundary and its inside, not its outside", () => {
+    const outline = worldOutline(room("r", 0, 0, 100, 100, {}, { shape: "triangle" }), new Map());
+
+    expect(outlineContains(outline, { x: 50, y: 50 })).toBe(true);
+    expect(outlineContains(outline, { x: 50, y: 0 })).toBe(true);
+    expect(outlineContains(outline, { x: 5, y: 5 })).toBe(false);
+
+    const ellipse = worldOutline(room("e", 0, 0, 100, 50, {}, { shape: "ellipse" }), new Map());
+    expect(outlineContains(ellipse, { x: 100, y: 25 })).toBe(true);
+    expect(outlineContains(ellipse, { x: 99, y: 2 })).toBe(false);
+  });
+
+  it("measures the distance to an outline from inside or out", () => {
+    const outline = worldOutline(room("r", 0, 0, 100, 100), new Map());
+
+    expect(outlineDistance(outline, { x: 50, y: 10 })).toBe(10);
+    expect(outlineDistance(outline, { x: 50, y: -7 })).toBe(7);
+    expect(outlineDistance(worldOutline(room("e", 0, 0, 100, 100, {}, { shape: "ellipse" }), new Map()), { x: 50, y: 30 })).toBeCloseTo(30, 6);
+  });
+
+  it("finds a segment's crossings in ascending order", () => {
+    const outline = worldOutline(room("r", 0, 0, 100, 100), new Map());
+
+    expect(outlineCrossings(outline, { x: -50, y: 50 }, { x: 150, y: 50 })).toEqual([0.25, 0.75]);
+    expect(outlineCrossings(worldOutline(room("e", 0, 0, 100, 100, {}, { shape: "ellipse" }), new Map()), { x: -50, y: 50 }, { x: 150, y: 50 })).toEqual([0.25, 0.75]);
+  });
+
+  it("places a label at the centroid, or the center when the centroid falls outside", () => {
+    const triangle = worldOutline(room("r", 0, 0, 90, 90, {}, { shape: "triangle" }), new Map());
+    close(labelAnchor(triangle, { x: 45, y: 45 }), { x: 45, y: 60 });
+
+    const ellipse = worldOutline(room("e", 0, 0, 90, 90, {}, { shape: "ellipse" }), new Map());
+    expect(labelAnchor(ellipse, { x: 45, y: 45 })).toEqual({ x: 45, y: 45 });
+
+    const vee = worldOutline(room("v", 0, 0, 100, 100, {}, { shape: "poly", points: [{ x: 0, y: 0 }, { x: 0.5, y: 0.9 }, { x: 1, y: 0 }, { x: 0.5, y: 1 }] }), new Map());
+    expect(labelAnchor(vee, { x: 50, y: 50 })).toEqual({ x: 50, y: 50 });
+  });
+
+  it("moves a label by its offset and hits it within its box", () => {
+    expect(offsetLabel({ label_at: { dx: 3, dy: -4 } }, { x: 10, y: 10 })).toEqual({ x: 13, y: 6 });
+    expect(offsetLabel({}, { x: 10, y: 10 })).toEqual({ x: 10, y: 10 });
+    expect(labelContains({ x: 0, y: 0, width: 20, size: 10 }, { x: 10, y: 5 })).toBe(true);
+    expect(labelContains({ x: 0, y: 0, width: 20, size: 10 }, { x: 10.1, y: 0 })).toBe(false);
+  });
+});
+
+describe("dropping into rooms", () => {
+  const big = room("big", 0, 0, 200, 200, { z: 1 });
+  const small = room("small", 50, 50, 100, 100, { z: 2 });
+
+  it("picks the smallest room containing the center", () => {
+    const objects = objectsOf(big, small);
+
+    expect(dropParent(note("n", 0, 0, { w: 10, h: 10 }), { x: 90, y: 90 }, objects)?.id).toBe("small");
+    expect(dropParent(note("n", 0, 0, { w: 10, h: 10 }), { x: 10, y: 10 }, objects)?.id).toBe("big");
+    expect(dropParent(note("n", 0, 0, { w: 10, h: 10 }), { x: 500, y: 500 }, objects)).toBeNull();
+  });
+
+  it("picks the topmost of equal rooms", () => {
+    const objects = objectsOf(room("a", 0, 0, 100, 100, { z: 3 }), room("b", 0, 0, 100, 100, { z: 2 }));
+
+    expect(dropParent(note("n", 0, 0, { w: 10, h: 10 }), { x: 10, y: 10 }, objects)?.id).toBe("a");
+  });
+
+  it("gives rooms and lines no parent", () => {
+    expect(dropParent(room("r", 0, 0, 10, 10), { x: 60, y: 60 }, objectsOf(big))).toBeNull();
+  });
+
+  it("reparents a dropped object against its new room", () => {
+    const objects = objectsOf(big, small);
+
+    expect(dropPatch(note("n", 0, 0, { w: 10, h: 10 }), { x: 90, y: 90 }, objects)).toEqual({ parent: "small", x: 40, y: 40 });
+  });
+
+  it("only moves an object that stays in its room", () => {
+    const objects = objectsOf(big, small);
+    const child = note("n", 10, 10, { parent: "small", w: 10, h: 10 });
+
+    expect(dropPatch(child, { x: 70, y: 75 }, objects)).toEqual({ x: 20, y: 25 });
+  });
+
+  it("snaps a drop to the grid", () => {
+    const objects = objectsOf(big);
+
+    expect(dropPatch(note("n", 0, 0, { w: 10, h: 10, parent: "big" }), { x: 33, y: 47 }, objects, 10)).toEqual({ x: 30, y: 50 });
+    expect(dropPatch(note("n", 0, 0, { w: 10, h: 10 }), { x: 33, y: 47 }, objects, 10)).toEqual({ parent: "big", x: 30, y: 50 });
+  });
+
+  it("snaps a position to the intersection, against the parent's anchor", () => {
+    const objects = objectsOf(room("offset", 0.5, 0, 200, 200));
+    const child = note("n", 9.5, 0.5, { w: 10, h: 10, parent: "offset" });
+
+    expect(positionAt(child, { x: 12, y: 23 }, objects, 10)).toEqual({ x: 9.5, y: 20 });
+  });
+
+  it("moves an image dropped from outside into the room it lands in", () => {
+    const image = newImage("i", 60, 60, { file: "f", natural_w: 10, natural_h: 10 });
+
+    expect(dropPatch(image, { x: 60, y: 60 }, objectsOf(big, small))).toEqual({ parent: "small", x: 10, y: 10 });
+  });
+});
+
+describe("walls", () => {
+  const vault = room("vault", 0, 0, 100, 100);
+
+  it("snaps a feature near a wall onto it and into that room", () => {
+    const objects = objectsOf(vault);
+    const snap = wallSnap({ x: 52, y: 103 }, objects, 10);
+
+    expect(snap?.room.id).toBe("vault");
+    expect(snap?.point).toEqual({ x: 50, y: 100 });
+
+    const door = newFeature("d", { x: 52, y: 103 }, 10);
+    expect(dropPatch(door, { x: door.x, y: door.y }, objects, 10)).toEqual({ parent: "vault", x: 45, y: 95 });
+  });
+
+  it("does not snap beyond reach or without a grid", () => {
+    expect(wallSnap({ x: 50, y: 105 }, objectsOf(vault), 10)).toBeNull();
+    expect(wallSnap({ x: 50, y: 100 }, objectsOf(vault), 0)).toBeNull();
+  });
+
+  it("previews a feature drag on the wall without leaving its parent", () => {
+    const door = feature("d", 0, 0);
+
+    expect(dragPosition(door, { x: 47, y: 97 }, objectsOf(vault), 10)).toEqual({ x: 45, y: 95 });
+    expect(dragPosition(door, { x: 33, y: 41 }, objectsOf(vault), 10)).toEqual({ x: 30, y: 40 });
+  });
+
+  it("prefers the room containing the center when two walls are as near", () => {
+    const left = room("left", 0, 0, 100, 100, { z: 5 });
+    const right = room("right", 100, 0, 100, 100, { z: 1 });
+
+    expect(wallSnap({ x: 101, y: 50 }, objectsOf(left, right), 10)?.room.id).toBe("right");
+  });
+});
+
+describe("polygons", () => {
+  const triangle = shape("t", 10, 20, 100, 50, {}, { shape: "poly", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }] });
+
+  it("places a polygon's vertices in the world", () => {
+    expect(polygonVertices(triangle, new Map())).toEqual([{ x: 10, y: 20 }, { x: 110, y: 20 }, { x: 10, y: 70 }]);
+  });
+
+  it("finds the middle of each edge", () => {
+    expect(edgeMiddles([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 0, y: 10 }])).toEqual([{ x: 5, y: 0 }, { x: 5, y: 5 }, { x: 0, y: 5 }]);
+  });
+
+  it("fits a box around vertices against a parent's anchor", () => {
+    expect(fittedPolygon([{ x: 10, y: 10 }, { x: 20, y: 30 }, { x: 10, y: 30 }], { x: 5, y: 5 })).toEqual({
+      x: 5,
+      y: 5,
+      w: 10,
+      h: 20,
+      points: [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }],
+    });
+    expect(fittedPolygon([{ x: 0, y: 0 }, { x: 0, y: 10 }, { x: 0, y: 5 }])).toBeNull();
+  });
+
+  it("reshapes a polygon by refitting its box and keeping its other props", () => {
+    const reshaped = reshapedPolygon(triangle, [{ x: 0, y: 0 }, { x: 200, y: 0 }, { x: 0, y: 100 }], new Map());
+
+    expect(reshaped).toEqual({ x: 0, y: 0, w: 200, h: 100, props: { ...triangle.props, points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }] } });
+  });
+
+  it("reshapes a child polygon against its room", () => {
+    const child = { ...triangle, parent: "r" };
+
+    expect(reshapedPolygon(child, [{ x: 100, y: 100 }, { x: 110, y: 100 }, { x: 100, y: 110 }], objectsOf(room("r", 50, 50, 300, 300)))).toMatchObject({ x: 50, y: 50, w: 10, h: 10 });
+  });
+});
+
+describe("paths", () => {
+  const path = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }];
+
+  it("measures and walks a path", () => {
+    expect(pathLength(path)).toBe(20);
+    expect(pointAlong(path, 15)).toEqual({ x: 10, y: 5 });
+    expect(pointAlong(path, 99)).toEqual({ x: 10, y: 10 });
+    expect(pointAlong([{ x: 3, y: 4 }], 5)).toEqual({ x: 3, y: 4 });
+  });
+});
+
+describe("view", () => {
+  it("maps between screen and world", () => {
+    const view = { x: 10, y: 20, zoom: 2 };
+
+    expect(worldToScreen(view, 5, 5)).toEqual({ x: 20, y: 30 });
+    expect(screenToWorld(view, 20, 30)).toEqual({ x: 5, y: 5 });
+  });
+
+  it("zooms around a screen point, within bounds", () => {
+    const view = createView();
+    const before = screenToWorld(view, 100, 100);
+
+    zoomAt(view, 100, 100, -1000);
+    close(screenToWorld(view, 100, 100), before);
+    expect(view.zoom).toBeCloseTo(Math.E, 9);
+
+    zoomAt(view, 0, 0, -100000);
+    expect(view.zoom).toBe(8);
+  });
+
+  it("resets to full zoom on whole pixels and pans", () => {
+    const view = { x: 0.3, y: 0, zoom: 2 };
+
+    resetZoom(view, 101, 101);
+    expect(view).toEqual({ x: 51, y: 51, zoom: 1 });
+
+    panBy(view, 4, -1);
+    expect(view).toEqual({ x: 55, y: 50, zoom: 1 });
+  });
+});
