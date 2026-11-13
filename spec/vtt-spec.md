@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.25, frozen for the v1 acceptance suite.
+Status: v0.26, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -321,7 +321,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 
 ## UNDO — Undo & redo
 
-Undo is a client feature: undo and redo are ordinary ops and the server has no notion of them.
+Undo is a client feature: undo and redo are ordinary ops and the server has no notion of them. Undo never overwrites another member's edit: a step that someone else has touched since cannot be undone ([UNDO-14]). An undo pressed while another member's op is still on its way to this client races with it like any two concurrent edits.
 
 - [UNDO-1] Each browser tab keeps its own in-memory undo history, neither synced nor persisted.
 - [UNDO-2] Only ops from this tab's user actions that were applied (echoed) enter the history; ops sent by undo or redo never do.
@@ -329,19 +329,22 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [UNDO-3b] Undo sends a step's inverse ops in reverse of their original order; redo sends them in their original order.
 - [UNDO-4] Undo and redo send ordinary ops with new `op_id`s.
 - [UNDO-5] Undoing an `add` deletes the object.
-- [UNDO-6] Undoing an `update` restores the patched fields to their values just before that update applied, overwriting any later edits to those fields.
+- [UNDO-6] Undoing an `update` restores the patched fields to their values just before that update applied.
 - [UNDO-7] Undoing a `delete` re-adds the object with its original `id`, `z`, `props`, and position.
-- [UNDO-7b] Undoing a room `delete` re-parents each child from that delete's `effects` that still exists and is still world-parented, keeping its world position.
-- [UNDO-7c] Undoing a `delete` re-attaches each line end from that delete's `effects` that is still Free at its converted position.
+- [UNDO-7b] Undoing a room `delete` re-parents each child from that delete's `effects`, keeping its world position.
+- [UNDO-7c] Undoing a `delete` re-attaches each line end from that delete's `effects`.
 - [UNDO-8] Redo re-applies the most recently undone step.
 - [UNDO-8b] A new user action empties the redo list.
 - [UNDO-9] The history holds the latest 100 steps; older steps are dropped.
-- [UNDO-10] An op of a step that responds `{seq: null}` because its target no longer exists has no effect and the step continues; the step is consumed.
+- [UNDO-10] (tombstone) withdrawn: a step whose target another member deleted is superseded ([UNDO-14]).
 - [UNDO-11] When an op of a step is rejected, the step's remaining ops are not sent, the step is discarded, and the client shows a transient notice.
 - [UNDO-12] `clear` and `meta` ops never enter the history.
 - [UNDO-12b] Receipt of a `clear` event empties the undo and redo lists on every client.
 - [UNDO-13] Undo and redo are available as toolbar buttons and as Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z; the buttons are disabled when their list is empty.
 - [UNDO-13b] While a note's text is being edited, the keyboard shortcuts act on the text and not on the history.
+- [UNDO-14] A step is superseded once an op from another client, this member's other tabs included, changes or deletes any object the step changed, counting both ops' `effects`. Undoing a superseded step sends no ops, discards the step, and shows a transient notice. An undo op that responds `{seq: null}` ends its step the same way.
+- [UNDO-14b] Redo is superseded by the same rule as undo.
+- [UNDO-14c] Supersession is per object: another member's edits to objects the step did not change leave it undoable.
 
 ## PER — Persistence & projections
 
@@ -602,6 +605,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.26: undo never overwrites another member's edit. A step that another client has touched since, on any object it changed or through `effects`, is discarded with a notice when undone or redone instead of being merged field by field. This removes the conditional re-parent and re-attach rules, whose checks ran a round trip before their ops landed and overwrote edits made in between, and it removes the question of what redo does with them. Reworded [UNDO-6], [UNDO-7b], [UNDO-7c]; withdrew [UNDO-10]; added [UNDO-14], [UNDO-14b], [UNDO-14c].
 - v0.25: a feature snapped to a wall belongs to the room whose wall it snapped to. On a wall shared with a smaller room, the point it lands on lies in both, and the smallest-room rule would have handed a door aimed at one room to the other. Reworded [UI-26c]; added [UI-26g].
 - v0.24: wall snapping reaches only 0.4 of a grid period, less than half a cell, so a feature in the cell beside a wall stays on the grid and features can be placed along walls; a click near a wall still lands on it. A dragged feature shows where it will land, wall included. Reworded [UI-26c]; added [UI-26f].
 - v0.23: features snap to room walls, so a door can be dropped on a wall without precise aiming. A feature placed or dropped within one grid period of a room's outline is centered on it, at the outline point nearest the grid, and parented to that room; on a tie, a room the feature was dropped inside wins, then the topmost. Shapes do not snap features, snapping off turns it off, and a resized room does not carry its features along its walls. Added [UI-26c], [UI-26d], [UI-26e].
