@@ -1,6 +1,6 @@
 # 0025. One DOM widget module for the canvas client
 
-- **Status:** Accepted
+- **Status:** Superseded by 0031
 - **Date:** 2026-11-11
 
 ## Context
