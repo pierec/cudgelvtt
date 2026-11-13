@@ -3,6 +3,7 @@ import { MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, applyOpEvent, applyPresence, ap
 import { HANDLE_REACH, LINE_REACH, buildRenderList, createImageCache, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, postName, readEventStream } from "./sync.js";
 
+const PLACING_TOOLS = ["room", "shape", "line", "note", "feature", "image"];
 const TOOLS = ["select", "pan", "room", "shape", "line", "note", "feature", "image", "paintbrush"];
 const WHEEL_LINE_PIXELS = 40;
 const TEXT_ENTRY = "input, textarea, select, [contenteditable]";
@@ -35,6 +36,7 @@ const context = canvas.getContext("2d");
 const resetZoomButton = document.getElementById("reset-zoom");
 const snapBox = document.getElementById("snap");
 const toolButtons = [...document.querySelectorAll("button[data-tool]")];
+const keepToolButton = document.getElementById("keep-tool");
 const rosterList = document.getElementById("roster");
 const rosterCount = document.getElementById("roster-count");
 const noticeList = document.getElementById("notices");
@@ -83,6 +85,7 @@ const local = {
   handledLostSoul: "",
   naming: false,
   drawing: null,
+  keepTool: false,
 };
 
 const selectOnEcho = new Set();
@@ -159,6 +162,14 @@ function selectTool(tool) {
   }
 }
 
+// A placing tool is one-shot: the select tool comes back once it has placed or selected an object, unless the
+// tool is kept ([UI-24g], [UI-24h], [UI-24i]).
+function returnToSelect() {
+  if (!local.keepTool && PLACING_TOOLS.includes(local.tool)) {
+    selectTool("select");
+  }
+}
+
 function pointerWorldPosition(event) {
   const box = canvas.getBoundingClientRect();
 
@@ -187,6 +198,14 @@ function selectAt(point, extend) {
   }
 
   scheduleDraw();
+
+  return Boolean(hit);
+}
+
+function selectWithTool(point, extend) {
+  if (selectAt(point, extend)) {
+    returnToSelect();
+  }
 }
 
 // The resize handle of the one selected object that lies under a point, if any.
@@ -246,7 +265,7 @@ function clickPolygonTool(event) {
 
   if (!local.drawing) {
     if (entryUnder(clicked)) {
-      selectAt(clicked, event.shiftKey);
+      selectWithTool(clicked, event.shiftKey);
       return;
     }
 
@@ -294,6 +313,7 @@ function finishPolygon() {
 
   preview.adds.set(placed.id, placed);
   submitPreviewed({ type: "add", object: placed }, preview);
+  returnToSelect();
 }
 
 function abandonPolygon() {
@@ -307,7 +327,7 @@ const toolClicks = {
   select: clickToSelect,
   room: clickPolygonTool,
   shape: clickPolygonTool,
-  line: (event) => selectAt(pointerWorldPosition(event), event.shiftKey),
+  line: (event) => selectWithTool(pointerWorldPosition(event), event.shiftKey),
   note: (event) => placeNoteOrSelect(event),
   feature: (event) => placeFeatureOrSelect(event),
   paintbrush: (event) => paintOrPickUp(event),
@@ -696,6 +716,10 @@ function endGesture(issued) {
     return ops.submit(op);
   });
 
+  if (issued.some((op) => op.type === "add")) {
+    returnToSelect();
+  }
+
   if (preview) {
     preview.awaiting = new Set(opIds);
     dropSettledPreviews();
@@ -884,7 +908,7 @@ function placeNoteOrSelect(event) {
   const clicked = pointerWorldPosition(event);
 
   if (entryUnder(clicked)?.kind === "note") {
-    selectAt(clicked, event.shiftKey);
+    selectWithTool(clicked, event.shiftKey);
     return;
   }
 
@@ -899,6 +923,7 @@ function placeNote(clicked) {
 
   preview.adds.set(placed.id, placed);
   submitPreviewed({ type: "add", object: placed }, preview);
+  returnToSelect();
   editor.open(placed.id);
 }
 
@@ -926,7 +951,7 @@ function placeFeatureOrSelect(event) {
   const hit = entryUnder(clicked);
 
   if (hit?.kind === "feature") {
-    selectAt(clicked, event.shiftKey);
+    selectWithTool(clicked, event.shiftKey);
     return;
   }
 
@@ -937,6 +962,7 @@ function placeFeatureOrSelect(event) {
 
   preview.adds.set(placed.id, placed);
   submitPreviewed({ type: "add", object: placed }, preview);
+  returnToSelect();
 }
 
 async function uploadImage(file) {
@@ -955,7 +981,7 @@ async function uploadImage(file) {
   return null;
 }
 
-async function placeImage(file, dropped) {
+async function placeImage(file, dropped, droppedTool) {
   const at = gridPoint(dropped, gestureGrid());
   const uploaded = await uploadImage(file);
   if (!uploaded) {
@@ -968,6 +994,10 @@ async function placeImage(file, dropped) {
 
   preview.adds.set(placed.id, placed);
   submitPreviewed({ type: "add", object: placed }, preview);
+
+  if (droppedTool === "image" && local.tool === "image") {
+    returnToSelect();
+  }
 }
 
 function onDragOver(event) {
@@ -979,7 +1009,7 @@ function onDrop(event) {
 
   const file = [...(event.dataTransfer?.files ?? [])].find((candidate) => candidate.type.startsWith("image/"));
   if (file) {
-    placeImage(file, pointerWorldPosition(event));
+    placeImage(file, pointerWorldPosition(event), local.tool);
   }
 }
 
@@ -1103,6 +1133,11 @@ for (const button of toolButtons) {
   }
 }
 
+keepToolButton.addEventListener("click", () => {
+  local.keepTool = !local.keepTool;
+  keepToolButton.setAttribute("aria-pressed", String(local.keepTool));
+});
+
 canvas.addEventListener("pointerdown", onPointerDown);
 canvas.addEventListener("pointermove", onPointerMove);
 canvas.addEventListener("pointerup", onPointerUp);
@@ -1121,7 +1156,7 @@ window.addEventListener("blur", () => {
 // reached with Tab it is focused, and Space presses it.
 const popoverButtons = document.querySelectorAll("#popover button");
 
-for (const control of [resetZoomButton, snapBox.closest("label"), ...toolButtons, ...popoverButtons]) {
+for (const control of [resetZoomButton, snapBox.closest("label"), ...toolButtons, keepToolButton, ...popoverButtons]) {
   control.addEventListener("mousedown", (event) => event.preventDefault());
 }
 

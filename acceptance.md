@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 243/263. Scenarios passing: 430/461.
+IDs green: 245/265. Scenarios passing: 440/471.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -241,12 +241,14 @@ IDs green: 243/263. Scenarios passing: 430/461.
 | UI-23 | GREEN | 3 | ui |
 | UI-23b | GREEN | 6 | ui |
 | UI-23c | GREEN | 2 | ui |
-| UI-24 | GREEN | 1 | ui |
 | UI-24b | GREEN | 3 | ui |
 | UI-24c | GREEN | 2 | ui |
 | UI-24d | GREEN | 1 | ui |
 | UI-24e | GREEN | 3 | ui |
 | UI-24f | GREEN | 3 | ui |
+| UI-24g | GREEN | 6 | ui |
+| UI-24h | GREEN | 2 | ui |
+| UI-24i | GREEN | 3 | ui |
 | UI-25 | GREEN | 1 | ui |
 | UI-25b | GREEN | 1 | ui |
 | UI-25c | GREEN | 2 | ui |
@@ -654,7 +656,17 @@ IDs green: 243/263. Scenarios passing: 430/461.
 | ui.feature | A polygon passes on only its color | PASS |
 | ui.feature | Esc drops the picked-up style | PASS |
 | ui.feature | Another tool drops the picked-up style | PASS |
-| ui.feature | The room tool stays active after placing a room | PASS |
+| ui.feature | Placing a room returns to the select tool | PASS |
+| ui.feature | Placing a feature returns to the select tool | PASS |
+| ui.feature | Finishing a polygon returns to the select tool | PASS |
+| ui.feature | Abandoning a polygon keeps the room tool | PASS |
+| ui.feature | A click with the line tool that adds nothing keeps the line tool | PASS |
+| ui.feature | A just-placed room moves with a drag | PASS |
+| ui.feature | A click that selects with a placing tool returns to the select tool | PASS |
+| ui.feature | A click on a feature with the feature tool returns to the select tool | PASS |
+| ui.feature | A kept room tool stays active after placing a room | PASS |
+| ui.feature | A kept room tool stays active after selecting an object | PASS |
+| ui.feature | Keep tool lasts across tool changes | PASS |
 | ui.feature | A placed room becomes the selection | PASS |
 | ui.feature | A drawn line becomes the selection | PASS |
 | ui.feature | A plain click with the room or shape tool selects an object | PASS |
