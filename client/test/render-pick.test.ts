@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+
+import { layout } from "../src/render/layout";
+import { HANDLE_REACH, LINE_REACH, entryAt, handleAt } from "../src/render/pick";
+import { line, objectsOf, room, shape } from "./domain-fixtures";
+
+const measure = (text: string): number => text.length;
+
+describe("entryAt", () => {
+  it("hits the topmost entry", () => {
+    const list = layout(objectsOf(room("under", 0, 0, 100, 100, { z: 1 }), shape("over", 50, 50, 100, 100, { z: 2 })), measure);
+
+    expect(entryAt(list, { x: 60, y: 60 })?.id).toBe("over");
+    expect(entryAt(list, { x: 10, y: 10 })?.id).toBe("under");
+  });
+
+  it("misses outside every outline", () => {
+    expect(entryAt(layout(objectsOf(room("r", 0, 0, 10, 10)), measure), { x: 20, y: 20 })).toBeUndefined();
+  });
+
+  it("does not hit a corner of the box outside a triangle", () => {
+    const list = layout(objectsOf(shape("t", 0, 0, 100, 100, {}, { shape: "triangle" })), measure);
+
+    expect(entryAt(list, { x: 2, y: 2 })).toBeUndefined();
+    expect(entryAt(list, { x: 50, y: 60 })?.id).toBe("t");
+  });
+
+  it("hits an ellipse by its radii, not its box", () => {
+    const list = layout(objectsOf(shape("e", 0, 0, 100, 100, {}, { shape: "ellipse" })), measure);
+
+    expect(entryAt(list, { x: 3, y: 3 })).toBeUndefined();
+    expect(entryAt(list, { x: 50, y: 50 })?.id).toBe("e");
+  });
+
+  it("hits a line within half its width plus the reach", () => {
+    const list = layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }])), measure);
+
+    expect(entryAt(list, { x: 50, y: 2 })?.id).toBe("l");
+    expect(entryAt(list, { x: 50, y: 5 })).toBeUndefined();
+    expect(entryAt(list, { x: 50, y: 5 }, LINE_REACH)?.id).toBe("l");
+    expect(entryAt(list, { x: 50, y: 7 }, LINE_REACH)).toBeUndefined();
+  });
+
+  it("measures to the nearest segment of an elbow path", () => {
+    const list = layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 50 }], {}, "elbow")), measure);
+
+    expect(entryAt(list, { x: 0, y: 0 })?.id).toBe("l");
+    expect(entryAt(list, { x: 100, y: 50 })?.id).toBe("l");
+  });
+});
+
+describe("handleAt", () => {
+  const [item] = layout(objectsOf(room("r", 0, 0, 100, 100)), measure);
+
+  it("finds the corner within reach", () => {
+    expect(handleAt(item!, { x: 103, y: 4 }, HANDLE_REACH)).toBe(1);
+    expect(handleAt(item!, { x: 2, y: 98 }, HANDLE_REACH)).toBe(3);
+  });
+
+  it("finds none away from the corners", () => {
+    expect(handleAt(item!, { x: 50, y: 50 }, HANDLE_REACH)).toBe(-1);
+  });
+
+  it("caps the reach at a quarter of the diagonal on a small object", () => {
+    const [small] = layout(objectsOf(room("s", 0, 0, 6, 8)), measure);
+
+    expect(handleAt(small!, { x: 2, y: 2 }, HANDLE_REACH)).toBe(-1);
+    expect(handleAt(small!, { x: 0, y: 1 }, HANDLE_REACH)).toBe(0);
+  });
+});

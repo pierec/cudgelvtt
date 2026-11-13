@@ -1,0 +1,9 @@
+// Sizes and colors shared by layout and paint.
+
+export const SELECTION_COLOR = "#1f6feb";
+export const FALLBACK_FILL = "#ffffff";
+export const NOTE_PADDING = 4;
+export const DEFAULT_NOTE_SIZE = 14;
+export const LINE_HEIGHT_RATIO = 1.25;
+export const ROOM_LABEL_SIZE = 16;
+export const LINE_LABEL_SIZE = 12;

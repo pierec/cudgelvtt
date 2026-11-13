@@ -1,0 +1,172 @@
+import { describe, expect, it } from "vitest";
+
+import { layout } from "../src/render/layout";
+import type { LineItem, NoteItem, OutlinedItem, RenderItem } from "../src/render/layout";
+import type { ImageObject } from "../src/domain/wire";
+import { feature, line, note, objectsOf, room, shape } from "./domain-fixtures";
+
+const measure = (text: string, size: number): number => text.length * size * 0.5;
+
+function only<T extends RenderItem>(items: RenderItem[]): T {
+  expect(items).toHaveLength(1);
+  return items[0] as T;
+}
+
+describe("layout of rooms and shapes", () => {
+  it("gives a rect room its center, corners and rect outline", () => {
+    const item = only<OutlinedItem>(layout(objectsOf(room("r", 10, 20, 100, 50)), measure));
+
+    expect(item).toMatchObject({ id: "r", kind: "room", rot: 0, center: { x: 60, y: 45 } });
+    expect(item.corners).toEqual([{ x: 10, y: 20 }, { x: 110, y: 20 }, { x: 110, y: 70 }, { x: 10, y: 70 }]);
+    expect(item.outline).toEqual(item.corners);
+    expect(item.radii).toBeUndefined();
+    expect(item.label).toBeUndefined();
+  });
+
+  it("turns corners and outline with the rotation", () => {
+    const item = only<OutlinedItem>(layout(objectsOf(room("r", 0, 0, 100, 20, { rot: 90 })), measure));
+
+    expect(item.rot).toBe(90);
+    expect(item.corners[0].x).toBeCloseTo(60);
+    expect(item.corners[0].y).toBeCloseTo(-40);
+    expect(item.outline[0]?.x).toBeCloseTo(60);
+  });
+
+  it("gives an ellipse radii and an empty outline", () => {
+    const item = only<OutlinedItem>(layout(objectsOf(shape("s", 0, 0, 80, 40, {}, { shape: "ellipse" })), measure));
+
+    expect(item.radii).toEqual({ x: 40, y: 20 });
+    expect(item.outline).toEqual([]);
+  });
+
+  it("gives a polygon its vertices", () => {
+    const points = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }];
+    const item = only<OutlinedItem>(layout(objectsOf(room("p", 10, 10, 100, 100, {}, { shape: "poly", points })), measure));
+
+    expect(item.outline).toEqual([{ x: 10, y: 10 }, { x: 110, y: 10 }, { x: 10, y: 110 }]);
+    expect(item.radii).toBeUndefined();
+  });
+
+  it("places a child in its parent's frame", () => {
+    const items = layout(objectsOf(room("r", 100, 100, 200, 200), shape("s", 10, 10, 20, 20, { parent: "r", z: 2 })), measure);
+
+    expect(items.map((item) => item.id)).toEqual(["r", "s"]);
+    expect(items[1]?.center).toEqual({ x: 120, y: 120 });
+  });
+
+  it("orders items by z then id", () => {
+    const items = layout(objectsOf(room("b", 0, 0, 1, 1, { z: 1 }), room("a", 0, 0, 1, 1, { z: 2 }), room("c", 0, 0, 1, 1, { z: 1 })), measure);
+
+    expect(items.map((item) => item.id)).toEqual(["b", "c", "a"]);
+  });
+});
+
+describe("layout of labels", () => {
+  it("centers a rect room's label on its center with the measured width", () => {
+    const item = only<OutlinedItem>(layout(objectsOf(room("r", 0, 0, 100, 100, {}, { label: "Hall" })), measure));
+
+    expect(item.label).toEqual({ text: "Hall", x: 50, y: 50, size: 16, width: 32 });
+  });
+
+  it("moves a label by its offset", () => {
+    const item = only<OutlinedItem>(layout(objectsOf(room("r", 0, 0, 100, 100, {}, { label: "Hall", label_at: { dx: 5, dy: -7 } })), measure));
+
+    expect(item.label).toMatchObject({ x: 55, y: 43 });
+  });
+
+  it("puts a feature's label just below its box", () => {
+    const item = only<RenderItem>(layout(objectsOf(feature("f", 10, 20, { props: { label: "Door", color: "#fff" } })), measure));
+
+    expect(item.kind === "feature" && item.label).toMatchObject({ text: "Door", x: 15, y: 46, size: 16 });
+  });
+
+  it("omits an empty label", () => {
+    expect(only<RenderItem>(layout(objectsOf(feature("f", 0, 0)), measure))).not.toHaveProperty("label");
+  });
+});
+
+describe("layout of lines", () => {
+  it("resolves ends and path, with corners widened by half the width", () => {
+    const item = only<LineItem>(layout(objectsOf(line("l", 10, 10, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }])), measure));
+
+    expect(item.ends).toEqual([{ x: 10, y: 10 }, { x: 110, y: 10 }]);
+    expect(item.path).toEqual(item.ends);
+    expect(item.width).toBe(4);
+    expect(item.center).toEqual({ x: 60, y: 10 });
+    expect(item.corners).toEqual([{ x: 8, y: 8 }, { x: 112, y: 8 }, { x: 112, y: 12 }, { x: 8, y: 12 }]);
+  });
+
+  it("follows an attached end to its object's center", () => {
+    const objects = objectsOf(note("n", 100, 100), line("l", 0, 0, [{ dx: 0, dy: 0 }, { object: "n" }], { z: 2 }));
+    const item = layout(objects, measure)[1] as LineItem;
+
+    expect(item.ends[1]).toEqual({ x: 150, y: 130 });
+  });
+
+  it("routes an elbow through a bend", () => {
+    const item = only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 50 }], {}, "elbow")), measure));
+
+    expect(item.path.length).toBeGreaterThan(2);
+    expect(item.path[0]).toEqual({ x: 0, y: 0 });
+    expect(item.path.at(-1)).toEqual({ x: 100, y: 50 });
+  });
+
+  it("labels at the middle of the path", () => {
+    const item = only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }], { props: { width: 4, route: "straight", color: "#000", label: "Rope", points: [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }] } })), measure));
+
+    expect(item.label).toEqual({ text: "Rope", x: 50, y: 0, size: 12, width: 24 });
+  });
+});
+
+describe("layout of notes", () => {
+  const textOf = (text: string, extra: object = {}) => note("n", 0, 0, { props: { text, color: "#fff", size: 10 }, ...extra });
+
+  it("wraps words at the text width", () => {
+    const item = only<NoteItem>(layout(objectsOf(textOf("aaaa bbbb cccc", { w: 60, h: 100 })), measure));
+
+    expect(item.textWidth).toBe(52);
+    expect(item.lines.map((entry) => entry.text)).toEqual(["aaaa bbbb", "cccc"]);
+    expect(item.lines[0]?.width).toBe(45);
+    expect(item.clipped).toBe(false);
+  });
+
+  it("keeps paragraphs apart", () => {
+    const item = only<NoteItem>(layout(objectsOf(textOf("ab\n\ncd", { w: 200, h: 200 })), measure));
+
+    expect(item.lines.map((entry) => entry.text)).toEqual(["ab", "", "cd"]);
+  });
+
+  it("breaks a word wider than the note", () => {
+    const item = only<NoteItem>(layout(objectsOf(textOf("abcdefghijklmnop", { w: 40, h: 200 })), measure));
+
+    expect(item.lines.length).toBeGreaterThan(1);
+    expect(item.lines.map((entry) => entry.text).join("")).toBe("abcdefghijklmnop");
+    expect(item.clipped).toBe(false);
+  });
+
+  it("clips when the lines overflow the height", () => {
+    const item = only<NoteItem>(layout(objectsOf(textOf("a b c d e f", { w: 20, h: 30 })), measure));
+
+    expect(item.clipped).toBe(true);
+    expect(item.textHeight).toBe(22);
+    expect(item.lineHeight).toBe(12.5);
+  });
+
+  it("has no lines for blank text and defaults the size", () => {
+    const item = only<NoteItem>(layout(objectsOf(note("n", 0, 0, { props: { text: "  ", color: "#fff", size: 0 } })), measure));
+
+    expect(item.lines).toEqual([]);
+    expect(item.size).toBe(14);
+    expect(item.clipped).toBe(false);
+  });
+});
+
+describe("layout of images", () => {
+  it("carries only the box", () => {
+    const image: ImageObject = { id: "i", kind: "image", parent: "", x: 0, y: 0, w: 40, h: 20, rot: 0, z: 1, props: { file: "a.png", natural_w: 40, natural_h: 20 } };
+    const item = only<RenderItem>(layout(objectsOf(image), measure));
+
+    expect(Object.keys(item).sort()).toEqual(["center", "corners", "id", "kind"]);
+    expect(item.center).toEqual({ x: 20, y: 10 });
+  });
+});
