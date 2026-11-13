@@ -1,6 +1,6 @@
 # 0030. Features, lines and polygon rooms replace doors and corridors
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-12
 
 ## Context
