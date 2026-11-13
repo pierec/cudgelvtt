@@ -677,6 +677,43 @@ export function outlineContains(outline, point) {
   return unit.x * unit.x + unit.y * unit.y <= 1 + EPSILON;
 }
 
+// The center of area of a polygon, or null when it has none.
+function polygonCentroid(polygon) {
+  let area = 0;
+  let x = 0;
+  let y = 0;
+
+  polygon.forEach((a, index) => {
+    const b = polygon[(index + 1) % polygon.length];
+    const cross = a.x * b.y - b.x * a.y;
+
+    area += cross;
+    x += (a.x + b.x) * cross;
+    y += (a.y + b.y) * cross;
+  });
+
+  return area === 0 ? null : { x: x / (3 * area), y: y / (3 * area) };
+}
+
+// Where an outline's label sits by default: its centroid, or the box center when that lies outside it ([UI-15b]).
+export function labelAnchor(outline, center) {
+  const centroid = outline.polygon ? polygonCentroid(outline.polygon) : null;
+
+  return centroid && outlineContains(outline, centroid) ? centroid : center;
+}
+
+// A label's position moved by its `label_at` offset ([UI-31c]).
+export function offsetLabel(props, at) {
+  const offset = props?.label_at;
+
+  return offset ? { x: at.x + offset.dx, y: at.y + offset.dy } : at;
+}
+
+// Whether a world point lies on a drawn label `{x, y, width, size}`, centered on its position.
+export function labelContains(label, point) {
+  return Math.abs(point.x - label.x) <= label.width / 2 && Math.abs(point.y - label.y) <= label.size / 2;
+}
+
 function segmentDistance(point, a, b) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;

@@ -1,6 +1,6 @@
 // The view, the render list derived from the objects to show, and drawing.
 
-import { drawOrder, edgeMiddles, isPolygon, isResizable, linePath, lineEnds, outlineContains, pathLength, pointAlong, rotatedAround, worldAnchor, worldOutline } from "./model.js";
+import { drawOrder, edgeMiddles, isPolygon, isResizable, labelAnchor, linePath, lineEnds, offsetLabel, outlineContains, pathLength, pointAlong, rotatedAround, worldAnchor, worldOutline } from "./model.js";
 
 const FULL_ZOOM = 1;
 const MIN_ZOOM = 0.1;
@@ -135,7 +135,7 @@ export function buildRenderList(objects, measure) {
 
 function renderEntry(object, objects, measure) {
   if (object.kind === "line") {
-    return lineEntry(object, objects);
+    return lineEntry(object, objects, measure);
   }
 
   const anchor = worldAnchor(object, objects);
@@ -151,32 +151,38 @@ function renderEntry(object, objects, measure) {
   const entry = { id: object.id, kind: object.kind, center, corners: unrotated.map((corner) => rotatedAround(center, corner, object.rot)) };
 
   if (object.kind === "room") {
-    return { ...entry, ...outlineOf(object, objects), ...labelOf(object, center) };
+    return outlined(entry, object, objects, measure);
   }
 
   if (object.kind === "shape") {
-    return { ...entry, ...outlineOf(object, objects), ...labelOf(object, center) };
+    return outlined(entry, object, objects, measure);
   }
 
   if (object.kind === "feature") {
-    return { ...entry, ...labelBelow(object, center, anchor) };
+    return { ...entry, ...labelBelow(object, center, anchor, measure) };
   }
 
   return object.kind === "note" ? { ...entry, rot: object.rot || 0, ...layoutNote(object, measure) } : entry;
 }
 
-// A feature's label, centered just below its box ([UI-31]).
-function labelBelow(object, center, anchor) {
-  const text = String(object.props?.label ?? "");
+// A room's or shape's entry with its outline and its label on the outline's anchor ([UI-15b]).
+function outlined(entry, object, objects, measure) {
+  const outline = worldOutline(object, objects);
 
-  return text ? { label: { text, x: center.x, y: anchor.y + object.h + ROOM_LABEL_SIZE } } : {};
+  return { ...entry, ...outlineOf(object, objects), ...labelOf(object, labelAnchor(outline, entry.center), ROOM_LABEL_SIZE, measure) };
 }
 
-// The drawn label as `{text, x, y}`, centered on `center`; none for an empty label.
-function labelOf(object, center) {
+// A feature's label, centered just below its box ([UI-31]).
+function labelBelow(object, center, anchor, measure) {
+  return labelOf(object, { x: center.x, y: anchor.y + object.h + ROOM_LABEL_SIZE }, ROOM_LABEL_SIZE, measure);
+}
+
+// The drawn label as `{text, x, y, size, width}`, centered on `at` moved by its offset ([UI-31c]); none for an
+// empty label.
+function labelOf(object, at, size, measure) {
   const text = String(object.props?.label ?? "");
 
-  return text ? { label: { text, x: center.x, y: center.y } } : {};
+  return text ? { label: { text, ...offsetLabel(object.props, at), size, width: measure(text, size) } } : {};
 }
 
 // The world vertices of an object's `shape` outline ([ROOM-10b], [ROOM-10f]) turned with it; an ellipse has none,
@@ -189,7 +195,7 @@ function outlineOf(object, objects) {
 
 // A line's resolved `ends` and drawn `path` ([UI-17], [UI-17e]); its `center` is the middle of the path, where its
 // label sits ([UI-31b]), and its `corners` bound the path widened by half its width.
-function lineEntry(line, objects) {
+function lineEntry(line, objects, measure) {
   const path = linePath(line, objects);
   const width = line.props?.width ?? 0;
   const middle = pointAlong(path, pathLength(path) / 2);
@@ -208,7 +214,7 @@ function lineEntry(line, objects) {
     ends: lineEnds(line, objects),
     path,
     width,
-    ...labelOf(line, middle),
+    ...labelOf(line, middle, LINE_LABEL_SIZE, measure),
   };
 }
 

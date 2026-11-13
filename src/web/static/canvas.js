@@ -1,5 +1,5 @@
 import { createClearConfirmation, createNamePrompt, createNoteEditor, createPopover, createRejoinOverlay, createSharePanel, createTopBar, showConnection, showNotices, showRoster } from "./dom.js";
-import { MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, applyOpEvent, applyPresence, applySnapshot, byZThenId, changedProps, createModel, createPreview, dropPatch, edgeMiddles, gesturePatch, gridPoint, gridResizePatch, hasArea, isPolygon, isResizable, lineEndAt, newBox, newImage, newFeature, newLine, newNote, newPolygon, ownName, polygonVertices, pendingPlacement, positionAt, previewedObjects, reframed, reshapedPolygon, resizePatch, sameLineEnd, worldAnchor } from "./model.js";
+import { MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, applyOpEvent, applyPresence, applySnapshot, byZThenId, changedProps, createModel, createPreview, dropPatch, edgeMiddles, gesturePatch, gridPoint, gridResizePatch, hasArea, isPolygon, isResizable, labelContains, lineEndAt, newBox, newImage, newFeature, newLine, newNote, newPolygon, ownName, polygonVertices, pendingPlacement, positionAt, previewedObjects, reframed, reshapedPolygon, resizePatch, sameLineEnd, worldAnchor } from "./model.js";
 import { HANDLE_REACH, LINE_REACH, buildRenderList, createImageCache, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, postName, readEventStream } from "./sync.js";
 
@@ -472,8 +472,39 @@ function removePolygonVertex(point) {
   return true;
 }
 
+// The entry whose drawn label lies under a point, topmost first.
+function labelEntryUnder(point) {
+  return local.renderList.findLast((entry) => entry.label && labelContains(entry.label, point));
+}
+
+// Dragging the label of the one selected object moves only the label, adding to its offset and never snapped
+// ([UI-30], [UI-30c]).
+function labelGesture(event) {
+  const point = pointerWorldPosition(event);
+  const entry = local.selection.length === 1 ? local.renderList.find((candidate) => candidate.id === local.selection[0]) : undefined;
+  const object = entry?.label && labelContains(entry.label, point) ? local.shown.get(entry.id) : undefined;
+  if (!object) {
+    return null;
+  }
+
+  const at = { x: entry.label.x, y: entry.label.y };
+
+  function draggedTo(basis, carried) {
+    const offset = basis.props.label_at ?? { dx: 0, dy: 0 };
+
+    return { props: { ...basis.props, label_at: { dx: offset.dx + carried.x - at.x, dy: offset.dy + carried.y - at.y } } };
+  }
+
+  return editGesture(event, object, at, ["props"], draggedTo);
+}
+
+// An unselected object is moved by its label as by its body, whichever is drawn later ([UI-30b]).
 function moveGesture(event) {
-  const object = local.shown.get(entryUnder(pointerWorldPosition(event))?.id);
+  const point = pointerWorldPosition(event);
+  const body = entryUnder(point);
+  const label = labelEntryUnder(point);
+  const top = label && (!body || local.renderList.indexOf(label) > local.renderList.indexOf(body)) ? label : body;
+  const object = local.shown.get(top?.id);
   if (!object) {
     return null;
   }
@@ -562,7 +593,7 @@ function lineGesture(event) {
 }
 
 const toolGestures = {
-  select: (event) => polygonGesture(event) ?? resizeGesture(event) ?? lineEndGesture(event) ?? moveGesture(event),
+  select: (event) => polygonGesture(event) ?? resizeGesture(event) ?? lineEndGesture(event) ?? labelGesture(event) ?? moveGesture(event),
   pan: panGesture,
   line: lineGesture,
   room: boxGesture("room"),

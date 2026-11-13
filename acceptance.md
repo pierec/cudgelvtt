@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 223/263. Scenarios passing: 397/461.
+IDs green: 229/263. Scenarios passing: 405/461.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -226,7 +226,7 @@ IDs green: 223/263. Scenarios passing: 397/461.
 | UI-14d | GREEN | 1 | ui |
 | UI-14c | GREEN | 1 | ui |
 | UI-15 | GREEN | 6 | ui |
-| UI-15b | RED | 5 | ui |
+| UI-15b | GREEN | 5 | ui |
 | UI-15c | GREEN | 3 | ui |
 | UI-16 | GREEN | 3 | ui |
 | UI-17 | GREEN | 5 | ui |
@@ -260,13 +260,13 @@ IDs green: 223/263. Scenarios passing: 397/461.
 | UI-28 | GREEN | 3 | ui |
 | UI-28b | GREEN | 1 | ui |
 | UI-28c | GREEN | 2 | ui |
-| UI-29 | RED | 2 | ui |
-| UI-30 | RED | 2 | ui |
-| UI-30b | RED | 1 | ui |
-| UI-30c | RED | 1 | ui |
+| UI-29 | GREEN | 2 | ui |
+| UI-30 | GREEN | 2 | ui |
+| UI-30b | GREEN | 1 | ui |
+| UI-30c | GREEN | 1 | ui |
 | UI-31 | GREEN | 2 | ui |
 | UI-31b | GREEN | 2 | ui |
-| UI-31c | RED | 2 | ui |
+| UI-31c | GREEN | 2 | ui |
 
 ## Scenarios
 
@@ -618,7 +618,7 @@ IDs green: 223/263. Scenarios passing: 397/461.
 | ui.feature | A changed shape is redrawn | PASS |
 | ui.feature | A room shows its label | PASS |
 | ui.feature | A relabelled room shows its new label | PASS |
-| ui.feature | A triangle's label sits on its centroid | FAIL |
+| ui.feature | A triangle's label sits on its centroid | PASS |
 | ui.feature | A label whose centroid falls outside the outline sits on the box center | PASS |
 | ui.feature | A shape shows its label | PASS |
 | ui.feature | A dropped image is drawn | PASS |
@@ -690,18 +690,18 @@ IDs green: 223/263. Scenarios passing: 397/461.
 | ui.feature | Dragging an edge handle inserts a vertex | PASS |
 | ui.feature | Double-clicking a vertex handle removes the vertex | PASS |
 | ui.feature | A polygon keeps its last three vertices | PASS |
-| ui.feature | The popover edits a label | FAIL |
+| ui.feature | The popover edits a label | PASS |
 | ui.feature | An unchanged label sends nothing | PASS |
-| ui.feature | Dragging a selected room's label moves only the label | FAIL |
-| ui.feature | A second label drag adds to the offset | FAIL |
-| ui.feature | Dragging the label of an unselected feature moves the feature | FAIL |
-| ui.feature | A dragged label keeps its exact offset with snapping on | FAIL |
+| ui.feature | Dragging a selected room's label moves only the label | PASS |
+| ui.feature | A second label drag adds to the offset | PASS |
+| ui.feature | Dragging the label of an unselected feature moves the feature | PASS |
+| ui.feature | A dragged label keeps its exact offset with snapping on | PASS |
 | ui.feature | A feature is drawn as a box filled with its color | PASS |
 | ui.feature | A feature shows its label below its box | PASS |
 | ui.feature | A line label sits at the middle of its path | PASS |
 | ui.feature | A line label sits at the middle of its drawn path | PASS |
-| ui.feature | A room label with an offset is drawn off its default position | FAIL |
-| ui.feature | A line label with an offset is drawn off the middle of its path | FAIL |
+| ui.feature | A room label with an offset is drawn off its default position | PASS |
+| ui.feature | A line label with an offset is drawn off the middle of its path | PASS |
 | undo.feature | A reload empties the history | NOT RUN |
 | undo.feature | A second tab has its own history | NOT RUN |
 | undo.feature | An echoed op enters the history | NOT RUN |

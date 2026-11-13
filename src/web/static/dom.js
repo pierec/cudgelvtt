@@ -200,6 +200,7 @@ export function createPopover(form, actions) {
 
     if (line) {
       fill(fields.route, String(only.props?.route ?? ""));
+      fill(fields.label, String(only.props?.label ?? ""), true);
     }
 
     if (boxed) {
