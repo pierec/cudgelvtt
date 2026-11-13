@@ -447,48 +447,48 @@ objects stops producing strays. Redesigned mid-milestone in spec v0.21
 - [x] v0.20 spec IDs, scenarios and step definitions; corridor routes, free
       door placement, door-attached corridor ends, ellipse doors and door
       labels implemented, then superseded by v0.21.
-- [ ] v0.21 spec IDs and scenarios approved by the user (protected files),
+- [x] v0.21 spec IDs and scenarios approved by the user (protected files),
       then step definitions.
-- [ ] Lines, server side. The `corridor` kind becomes `line`, with exactly
+- [x] Lines, server side. The `corridor` kind becomes `line`, with exactly
       two ends that are Free or `{object}`, plus `color` and `label`, and no
       `manual` route. The server validates attachments as a live object
       other than a line, and an object `delete` converts the ends attached
       to it to Free at its world center. Door props, door validation,
       `effects` on `update`, and `wall.odin` are removed.
-- [ ] Lines, client side. A line is drawn between centers and clipped at
+- [x] Lines, client side. A line is drawn between centers and clipped at
       the drawn outlines; an elbow is a Z along the axis on which its ends
       lie farther apart. A line is drawn by dragging, and an end attaches
       when released over an object or within one grid period of it. The
       door tool, ghost door and door gestures are removed.
-- [ ] Hit-testing and containment by drawn outline, for every shape
+- [x] Hit-testing and containment by drawn outline, for every shape
       ([UI-7c], [ROOM-2]).
-- [ ] Features: the kind, the feature tool, drawing, and color in the
+- [x] Features: the kind, the feature tool, drawing, and color in the
       popover.
-- [ ] Polygon rooms and shapes: validation, drawing by clicks (reusing the
+- [x] Polygon rooms and shapes: validation, drawing by clicks (reusing the
       old corridor click-drawing), and dragging, inserting and removing
       vertices.
-- [ ] Labels: a popover label field for rooms, shapes, features and lines;
+- [x] Labels: a popover label field for rooms, shapes, features and lines;
       default positions; and dragging a selected object's label (`label_at`).
-- [ ] Color history. Each chamber keeps the last 16 distinct committed colors
+- [x] Color history. Each chamber keeps the last 16 distinct committed colors
       in this browser's `localStorage`, keyed by chamber id; a committed
       color moves to the front. A swatch row under every color input applies
       a color in one click.
-- [ ] Paintbrush tool ([UI-1]). The first click picks up the source object's
+- [x] Paintbrush tool ([UI-1]). The first click picks up the source object's
       style; each later click applies it, one `update` per object; Esc or
       another tool drops it. Only the fields both kinds share apply ([UI-23b]).
-- [ ] Fewer accidental placements. Tools stay active after placing, and each
+- [x] Fewer accidental placements. Tools stay active after placing, and each
       new object becomes the only selection when its `add` event arrives.
       Clicks that create nothing new select instead ([UI-24c] to [UI-24f],
       [UI-26b]). Worth doing first among these: it is the most frequent
       annoyance.
-- [ ] Size readout. While a room or shape is drawn or resized, the client
+- [x] Size readout. While a room or shape is drawn or resized, the client
       shows `<w> × <h>` in world units next to it ([UI-25]).
 - Spec IDs affected (spec v0.21): see its decision log entry. New:
   [ARCH-10], [OBJ-14], [OBJ-14b], [OBJ-15], [OBJ-16], [OBJ-17],
   [ROOM-10f], [LINE-*], [OPS-10w] to [OPS-10z], [UI-2c], [UI-7c],
   [UI-17e], [UI-26] to [UI-31c]. Withdrawn: wall addressing, doors and
   every [CORR] ID. Still from v0.20: [UI-22] to [UI-25d].
-- ADRs: 0030 `Proposed`, superseding 0027, 0028 and 0029.
+- ADRs: 0030 accepted, superseding 0027, 0028 and 0029.
 
 ### M4 - Undo and playtest polish
 - **Selector:** `undo`, then the full suite.
