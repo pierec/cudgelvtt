@@ -515,11 +515,11 @@ M3/M4 and may run any time; Phase B waits for M3's chrome.
 - **Selector:** the full suite. `make gate MILESTONE=M5` guards each commit
   against regressions; `FINAL=1` needs M4 done. Design is verified by review,
   not by scenarios, so `/milestone` does not drive this one.
-- [ ] Groundwork: `look.css`, woff2 and WebP live under `client/` and are
+- [x] Groundwork: `look.css`, woff2 and WebP live under `client/` and are
       bundled into `out/client/` (ADR 0031); `static_asset` serves them as
       `text/css`, `font/woff2` and `image/webp`;
       `tools/shots.py` screenshots the surfaces into `spec/design/shots/`.
-- [ ] Phase A, threshold pages: `look.css` with the token block, a flat
+- [x] Phase A, threshold pages: `look.css` with the token block, a flat
       background and the double-rule motif (no grain or vignette, visual
       design decision 31); Pirata One and IM Fell English embedded
       as woff2. Landing and join restyled to mock A with the verbatim copy
@@ -529,16 +529,16 @@ M3/M4 and may run any time; Phase B waits for M3's chrome.
       Includes the review decisions: `--wound` error text, split wordmark,
       wide hero band, top-aligned panels, and the obol reveal with its own
       box and Copy button.
-- [ ] Canvas background `--paper` (light) and a grid in a dark token at low
+- [x] Canvas background `--paper` (light) and a grid in a dark token at low
       alpha, read from CSS custom properties, drawn at the chamber's
       `grid_period`; object outlines and labels stay legible on it. The
       void canvas was tried and dropped (visual design decision 30).
-- [ ] Phase B, board chrome (after M3): header, tool rail, popover, banner,
+- [x] Phase B, board chrome (after M3): header, tool rail, popover, banner,
       indicator and notices adopt the palette and motif through class hooks
       and `look.css` only; no DOM restructuring, accessible names unchanged.
       Tool icons, a void disconnected banner, lining figures in inputs,
       themed native controls.
-- [ ] Phase C, decoration: an optimized WebP derivative of the vanitas
+- [x] Phase C, decoration: an optimized WebP derivative of the vanitas
       (`spec/design/605544slsdl.jpg`) as the hero on landing and join, a
       favicon cropped from it, and a root `NOTICE` with its confirmed
       attribution and source URL. Pages read fine with images disabled.
