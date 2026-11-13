@@ -859,6 +859,21 @@ def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
     expect_eventually(centered, RECEIVE_SECONDS, f"center of {nick!r} at ({x}, {y}) in {who}'s render list")
 
 
+@then(rx("{who}'s render list has the center of the new {kind} at {at}", who=WHO(), kind=ENUM("kind", "feature"), at=POINT()))
+def _(vtt: Vtt, who: str, kind: str, x: float, y: float):
+    page = vtt.chamber_page(who)
+    object_id = page.new_object_id()
+
+    def centered() -> bool:
+        found = page.model_object(object_id) or {}
+        if found.get("kind") != kind:
+            return False
+        cx, cy = page.render_center(object_id)
+        return approx(cx, x) and approx(cy, y)
+
+    expect_eventually(centered, RECEIVE_SECONDS, f"center of the new {kind} at ({x}, {y}) in {who}'s render list")
+
+
 @then(rx("{who} has {n} notice{s}", who=WHO(), n=INT("n"), s=S()))
 def _(vtt: Vtt, who: str, n: int):
     if n == 0:
