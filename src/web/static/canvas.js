@@ -66,6 +66,8 @@ const popover = createPopover(document.getElementById("popover"), {
   remove: deleteSelection,
 });
 
+const SIZE_READOUT_GAP = 16;
+
 // What this client alone holds: none of it is board state.
 const local = {
   tool: "select",
@@ -96,10 +98,25 @@ function scheduleDraw() {
   drawScheduled = true;
   requestAnimationFrame(() => {
     drawScheduled = false;
-    draw(context, devicePixelRatio, view, local.renderList, local.shown, local.selection, images, local.drawing?.vertices ?? null);
+    draw(context, devicePixelRatio, view, local.renderList, local.shown, local.selection, images, local.drawing?.vertices ?? null, sizeReadout());
     editor.follow();
     popover.show(selectedObjects());
   });
+}
+
+// The size of the room or shape being drawn or resized, as `<w> × <h>` in whole world units just below it ([UI-25],
+// [UI-25b], [UI-25c]), or null when no such gesture is under way ([UI-25d]).
+function sizeReadout() {
+  const id = pointer.gesture?.sizedId;
+  const object = local.shown.get(id);
+  const entry = local.renderList.find((candidate) => candidate.id === id);
+  if (!object || !entry || !(pointer.gesture.preview.adds.has(id) || pointer.gesture.preview.patches.has(id))) {
+    return null;
+  }
+
+  const bottom = Math.max(...entry.corners.map((corner) => corner.y));
+
+  return { text: `${Math.round(object.w)} × ${Math.round(object.h)}`, x: entry.center.x, y: bottom + SIZE_READOUT_GAP };
 }
 
 function showBoard() {
@@ -536,7 +553,9 @@ function resizeGesture(event) {
     return resizePatch(basis, corner, { x: to.x - at.x, y: to.y - at.y }, smallest);
   }
 
-  return editGesture(event, object, at, ["x", "y", "w", "h"], resizedTo);
+  const gesture = editGesture(event, object, at, ["x", "y", "w", "h"], resizedTo);
+
+  return object.kind === "room" || object.kind === "shape" ? { ...gesture, sizedId: object.id } : gesture;
 }
 
 function boxGesture(kind) {
@@ -549,6 +568,7 @@ function boxGesture(kind) {
 
     return {
       preview,
+      sizedId: id,
 
       move(moved) {
         box = newBox(kind, id, corner, gridPoint(pointerWorldPosition(moved), grid));
@@ -1040,6 +1060,9 @@ function installSeam() {
     },
     get snapping() {
       return local.snapping;
+    },
+    get sizeReadout() {
+      return sizeReadout();
     },
     get drawing() {
       return local.drawing ? structuredClone(local.drawing.vertices) : null;

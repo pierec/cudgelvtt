@@ -286,8 +286,8 @@ export function createImageCache(directory, onLoad) {
   };
 }
 
-// `drawing` is the vertices of the polygon being drawn, if any.
-export function draw(context, pixelRatio, view, renderList, objects, selection, images, drawing) {
+// `drawing` is the vertices of the polygon being drawn, if any; `sizeReadout` the size text to show, if any.
+export function draw(context, pixelRatio, view, renderList, objects, selection, images, drawing, sizeReadout) {
   const canvas = context.canvas;
 
   context.setTransform(1, 0, 0, 1, 0, 0);
@@ -322,6 +322,10 @@ export function draw(context, pixelRatio, view, renderList, objects, selection, 
 
   if (drawing?.length > 0) {
     drawPolygonInProgress(context, drawing, view.zoom);
+  }
+
+  if (sizeReadout) {
+    drawLabel(context, { label: sizeReadout });
   }
 }
 

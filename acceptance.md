@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 231/263. Scenarios passing: 408/461.
+IDs green: 236/263. Scenarios passing: 414/461.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -220,7 +220,7 @@ IDs green: 231/263. Scenarios passing: 408/461.
 | UI-10c | GREEN | 1 | ui |
 | UI-11 | GREEN | 4 | ui |
 | UI-12 | GREEN | 2 | http, ui |
-| UI-13 | RED | 2 | ui |
+| UI-13 | GREEN | 2 | ui |
 | UI-14 | GREEN | 3 | ui |
 | UI-14b | GREEN | 2 | ui |
 | UI-14d | GREEN | 1 | ui |
@@ -247,10 +247,10 @@ IDs green: 231/263. Scenarios passing: 408/461.
 | UI-24d | GREEN | 1 | ui |
 | UI-24e | GREEN | 3 | ui |
 | UI-24f | GREEN | 3 | ui |
-| UI-25 | RED | 1 | ui |
-| UI-25b | RED | 1 | ui |
-| UI-25c | RED | 2 | ui |
-| UI-25d | RED | 1 | ui |
+| UI-25 | GREEN | 1 | ui |
+| UI-25b | GREEN | 1 | ui |
+| UI-25c | GREEN | 2 | ui |
+| UI-25d | GREEN | 1 | ui |
 | UI-26 | GREEN | 5 | ui |
 | UI-26b | GREEN | 2 | ui |
 | UI-27 | GREEN | 1 | ui |
@@ -625,7 +625,7 @@ IDs green: 231/263. Scenarios passing: 408/461.
 | ui.feature | Another member sees a dropped image | PASS |
 | ui.feature | A stretched image fills its box | PASS |
 | ui.feature | The paintbrush tool can be selected | FAIL |
-| ui.feature | The test seam exposes the mapping hooks | FAIL |
+| ui.feature | The test seam exposes the mapping hooks | PASS |
 | ui.feature | Dragging with the line tool draws an elbow line | PASS |
 | ui.feature | An elbow between free ends turns as a Z | PASS |
 | ui.feature | An elbow leaves along the axis on which its ends lie farther apart | PASS |
@@ -666,11 +666,11 @@ IDs green: 231/263. Scenarios passing: 408/461.
 | ui.feature | Shift-click with a placing tool extends the selection | PASS |
 | ui.feature | Shift-click with the line tool extends the selection | PASS |
 | ui.feature | Shift-click with the feature tool extends the selection | PASS |
-| ui.feature | Drawing a room shows its size | FAIL |
-| ui.feature | Resizing a shape shows its size | FAIL |
-| ui.feature | The readout shows the snapped size | FAIL |
-| ui.feature | An unsnapped size is rounded to whole units | FAIL |
-| ui.feature | The readout clears on release | FAIL |
+| ui.feature | Drawing a room shows its size | PASS |
+| ui.feature | Resizing a shape shows its size | PASS |
+| ui.feature | The readout shows the snapped size | PASS |
+| ui.feature | An unsnapped size is rounded to whole units | PASS |
+| ui.feature | The readout clears on release | PASS |
 | ui.feature | The feature tool places a feature centered on the click | PASS |
 | ui.feature | A placed feature centers on the nearest grid intersection | PASS |
 | ui.feature | A placed feature is one grid period square | PASS |
