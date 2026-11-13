@@ -420,7 +420,7 @@ transport must not shape the core.
 Rendering, tools, containment, corridors, doors, notices.
 - **Selector:** `ui and not undo`
 - **Gate:** two browsers see each other's edits <200ms.
-- [ ] [UI-10c] (copy the obol) is a `ui` scenario, so it falls under this
+- [x] [UI-10c] (copy the obol) is a `ui` scenario, so it falls under this
       selector; M5 Phase A styles the button.
 - Once M3c's scenarios exist, this selector becomes
   `ui and not undo and not mapping`.
