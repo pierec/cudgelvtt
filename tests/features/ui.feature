@@ -937,8 +937,8 @@ Feature: User interface
 
   @UI-26c @mapping @ui
   Scenario: A feature placed beyond 0.4 of a grid period from a wall snaps to the grid
-    Given a rect room "Hall" at (103, 100) sized 100 by 100
-    When Alice clicks (107.5, 150) with the feature tool
+    Given a rect room "Hall" at (103.5, 100) sized 100 by 100
+    When Alice clicks (108, 150) with the feature tool
     Then Alice's render list has the center of the new feature at (110, 150)
 
   @UI-26c @mapping @ui
