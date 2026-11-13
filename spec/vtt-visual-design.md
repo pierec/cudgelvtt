@@ -251,7 +251,7 @@ attribution gets confirmed and recorded with a source URL in a root-level
 
 | File | Piece | Confidence |
 |---|---|---|
-| `605544slsdl.jpg` | Vanitas with crowned skull, globe and hourglass; the book reads "HOMO EST SIMILIS BULLÆ" | medium — TBD |
+| `605544slsdl.jpg` | Evert Collier, vanitas with crowned skull, globe and hourglass; the paper reads "HOMO EST SIMILIS BULLÆ" ([Artvee](https://artvee.com/dl/a-skull-atop-a-jewelled-crown-an-astrological-globe-an-hourglass-a-book-a-shell-with-soap-bubbles-and-an-engraved-portrait-of-the-emperor-augustus-on-a-draped-table)) | confirmed — recorded in `NOTICE` |
 
 The rest of the original corpus (other vanitas, the Daubigny pond, the Clarke
 plate, the Doodskop, the Romney mezzotint, the courtyard photograph, the

@@ -1,0 +1,32 @@
+Cudgel VTT
+==========
+
+This product embeds third-party works. Their notices follow.
+
+Artwork
+-------
+
+The landing and join hero image and the favicon are derived from:
+
+  "A Skull atop a Jewelled Crown, an Astrological Globe, an Hourglass,
+  a Book, a Shell with Soap Bubbles and an Engraved Portrait of the
+  Emperor Augustus on a Draped Table"
+  Evert Collier (also Edwaert Collier), Dutch Golden Age.
+  Source: https://artvee.com/dl/a-skull-atop-a-jewelled-crown-an-astrological-globe-an-hourglass-a-book-a-shell-with-soap-bubbles-and-an-engraved-portrait-of-the-emperor-augustus-on-a-draped-table
+
+The work is in the public domain. The full-size source is kept at
+spec/design/605544slsdl.jpg; tools/derive_art.sh derives the embedded
+images from it.
+
+Fonts
+-----
+
+The following fonts are embedded under the SIL Open Font License 1.1.
+Each licence text sits next to its font in client/src/look/fonts/.
+
+  Pirata One          Copyright (c) 2012, Rodrigo Fuenzalida, Nicolas Massi
+                      (www.taip.com.ar / abc.taip.com.ar), with Reserved
+                      Font Name 'Pirata'.
+  IM Fell English     Copyright (c) 2010, Igino Marini (mail@iginomarini.com).
+  Courier Prime       Copyright 2015 The Courier Prime Project Authors
+                      (https://github.com/quoteunquoteapps/CourierPrime).
