@@ -62,7 +62,8 @@ function dispatchFrame(frame, handlers) {
 // Ops are posted one at a time in the order issued ([SYNC-10]) and stay pending until their echo,
 // a snapshot that already holds them, a refusal, or a failure to reach the server. `onSettled(op, outcome)` is
 // told once per op when it stops pending: `outcome.refusal` is the server's error code, or null when the op was
-// not refused, and `outcome.unsent` is true when the server never answered. An unsent op is not retried.
+// not refused, `outcome.unsent` is true when the server never answered, and `outcome.ignored` is true when the
+// server answered `{seq: null}` because the op had no effect. An unsent op is not retried.
 export function createOpQueue(opsUrl, onSettled = () => {}) {
   const pending = [];
   let sending = false;
@@ -93,21 +94,23 @@ export function createOpQueue(opsUrl, onSettled = () => {}) {
       discard(entry, { unsent: true });
     } else if (reply.refusal !== null) {
       discard(entry, { refusal: reply.refusal });
-    } else if (entry.seq === null || entry.seq <= snapshotSeq) {
+    } else if (entry.seq === null) {
+      discard(entry, { ignored: true });
+    } else if (entry.seq <= snapshotSeq) {
       discard(entry);
     }
 
     sendNext();
   }
 
-  function discard(entry, { refusal = null, unsent = false } = {}) {
+  function discard(entry, { refusal = null, unsent = false, ignored = false } = {}) {
     const index = pending.indexOf(entry);
     if (index < 0) {
       return;
     }
 
     pending.splice(index, 1);
-    onSettled(entry.op, { refusal, unsent });
+    onSettled(entry.op, { refusal, unsent, ignored });
   }
 
   function acknowledge(opId) {

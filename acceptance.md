@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 270/270. Scenarios passing: 486/486.
+IDs green: 272/272. Scenarios passing: 488/488.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -145,19 +145,21 @@ IDs green: 270/270. Scenarios passing: 486/486.
 | UNDO-3b | GREEN | 1 | ui |
 | UNDO-4 | GREEN | 1 | ui |
 | UNDO-5 | GREEN | 1 | ui |
-| UNDO-6 | GREEN | 2 | ui |
+| UNDO-6 | GREEN | 1 | ui |
 | UNDO-7 | GREEN | 2 | ui |
-| UNDO-7b | GREEN | 2 | ui |
-| UNDO-7c | GREEN | 3 | ui |
+| UNDO-7b | GREEN | 1 | ui |
+| UNDO-7c | GREEN | 2 | ui |
 | UNDO-8 | GREEN | 1 | ui |
 | UNDO-8b | GREEN | 1 | ui |
 | UNDO-9 | GREEN | 1 | ui |
-| UNDO-10 | GREEN | 1 | ui |
 | UNDO-11 | GREEN | 2 | ui |
 | UNDO-12 | GREEN | 2 | ui |
 | UNDO-12b | GREEN | 1 | ui |
 | UNDO-13 | GREEN | 4 | ui |
 | UNDO-13b | GREEN | 1 | ui |
+| UNDO-14 | GREEN | 4 | ui |
+| UNDO-14b | GREEN | 1 | ui |
+| UNDO-14c | GREEN | 1 | ui |
 | PER-1 | GREEN | 2 | http |
 | PER-2 | GREEN | 1 | http |
 | PER-2b | GREEN | 3 | http |
@@ -743,18 +745,20 @@ IDs green: 270/270. Scenarios passing: 486/486.
 | undo.feature | Undo sends an ordinary op with a new op id | PASS |
 | undo.feature | Undoing an add removes the object | PASS |
 | undo.feature | Undoing a move restores the position | PASS |
-| undo.feature | Undo overwrites a later edit by someone else | PASS |
+| undo.feature | A later edit by someone else blocks the undo | PASS |
 | undo.feature | Undoing a delete restores the object | PASS |
 | undo.feature | Undoing an image delete restores the picture | PASS |
 | undo.feature | Undoing a room delete restores its children | PASS |
-| undo.feature | A child reparented elsewhere stays there | PASS |
+| undo.feature | A move of a freed child blocks the room delete undo | PASS |
 | undo.feature | Undoing a room delete re-attaches lines | PASS |
 | undo.feature | Undoing a feature delete re-attaches lines | PASS |
-| undo.feature | A moved line end stays free | PASS |
+| undo.feature | A move of a freed line end blocks the delete undo | PASS |
 | undo.feature | Redo re-applies an undone move | PASS |
 | undo.feature | A new action empties the redo list | PASS |
 | undo.feature | History keeps the latest 100 steps | PASS |
-| undo.feature | A step on a vanished object is consumed | PASS |
+| undo.feature | A step on an object someone else deleted is discarded | PASS |
+| undo.feature | A later edit by someone else blocks the redo | PASS |
+| undo.feature | An edit by someone else to another object leaves the step undoable | PASS |
 | undo.feature | A rejected undo is discarded with a notice | PASS |
 | undo.feature | A rejected op stops the rest of its step | PASS |
 | undo.feature | Clear is not undoable | PASS |

@@ -1,6 +1,6 @@
 import { createClearConfirmation, createNamePrompt, createNoteEditor, createPopover, createRejoinOverlay, createSharePanel, createTopBar, showConnection, showNotices, showRoster } from "./dom.js";
 import { MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, applyOpEvent, applyPresence, applySnapshot, byZThenId, changedProps, createModel, createPreview, dragPosition, dropPatch, edgeMiddles, gesturePatch, gridPoint, gridResizePatch, hasArea, isPolygon, isResizable, labelContains, lineEndAt, newBox, newImage, newFeature, newLine, newNote, newPolygon, ownName, polygonVertices, pendingPlacement, previewedObjects, reframed, reshapedPolygon, resizePatch, sameLineEnd, styleChange, styleOf, wallSnap, worldAnchor } from "./model.js";
-import { createHistory } from "./history.js";
+import { STEP_SUPERSEDED, STEP_TARGET_GONE, createHistory } from "./history.js";
 import { HANDLE_REACH, LINE_REACH, buildRenderList, createImageCache, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, postName, readEventStream } from "./sync.js";
 
@@ -24,6 +24,11 @@ const REFUSAL_MESSAGES = {
   image_quota_exceeded: "The chamber holds as many images as it may.",
   image_too_large: "That image is too large.",
   payload_too_large: "That change is too large.",
+};
+
+const DISCARDED_STEP_MESSAGES = {
+  [STEP_SUPERSEDED]: "Someone else has changed that since, so it was not undone.",
+  [STEP_TARGET_GONE]: "Someone else has removed what that changed, so it was not undone.",
 };
 
 const NAME_REFUSAL_MESSAGES = {
@@ -61,7 +66,7 @@ const model = createModel();
 const view = createView();
 const ops = createOpQueue(`${CHAMBER_PATH}/ops`, opSettled);
 const pendingDeletes = new Set();
-const undoHistory = createHistory({ send: (op) => ops.submit(op), objects: () => model.objects, onChange: showHistory });
+const undoHistory = createHistory({ send: (op) => ops.submit(op), onChange: showHistory, onDiscarded: (reason) => notify(DISCARDED_STEP_MESSAGES[reason]) });
 
 const editor = createNoteEditor({ canvas, view, shown: () => local.shown, commit: commitNoteText });
 const popover = createPopover(document.getElementById("popover"), {
@@ -85,6 +90,7 @@ const local = {
   shown: model.objects,
   renderList: [],
   connection: "connecting",
+  synced: false,
   handledLostSoul: "",
   naming: false,
   drawing: null,
@@ -745,7 +751,15 @@ function dropSettledPreviews() {
 // Every refused op or upload leaves a notice for a while ([UI-11], [MEM-2]); a refused session also opens the
 // rejoin overlay over the board ([CHAM-6b]).
 function refused(code) {
-  const notice = { code, message: REFUSAL_MESSAGES[code] ?? `The change was refused: ${code}.` };
+  notify(REFUSAL_MESSAGES[code] ?? `The change was refused: ${code}.`, code);
+
+  if (code === SESSION_REFUSAL) {
+    rejoinOverlay.open();
+  }
+}
+
+function notify(message, code = "") {
+  const notice = { code, message };
 
   local.notices = [...local.notices, notice];
   showNotices(noticeList, local.notices);
@@ -754,10 +768,6 @@ function refused(code) {
     local.notices = local.notices.filter((shown) => shown !== notice);
     showNotices(noticeList, local.notices);
   }, NOTICE_MS);
-
-  if (code === SESSION_REFUSAL) {
-    rejoinOverlay.open();
-  }
 }
 
 // The display name last taken in this browser, in any chamber ([UI-14b]).
@@ -829,8 +839,9 @@ function rejoin() {
   location.assign(CHAMBER_PATH);
 }
 
-function opSettled(op, { refusal, unsent }) {
-  undoHistory.settled(op, { refusal, unsent });
+function opSettled(op, outcome) {
+  const { refusal, unsent } = outcome;
+  undoHistory.settled(op, outcome);
 
   if (refusal !== null) {
     refused(refusal);
@@ -1249,6 +1260,11 @@ function showConnectionState(state) {
 
 const streamHandlers = {
   snapshot(snapshot) {
+    if (local.synced) {
+      undoHistory.supersedeAll();
+    }
+
+    local.synced = true;
     applySnapshot(model, snapshot);
     ops.resync(snapshot.seq);
     showRoster(rosterList, rosterCount, model.peers);
