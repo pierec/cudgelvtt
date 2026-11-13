@@ -700,10 +700,80 @@ Feature: User interface
     When Alice clicks "Cell" with the paintbrush tool
     Then Alice sent no op during the gesture
 
-  @UI-24 @mapping @ui
-  Scenario: The room tool stays active after placing a room
+  @UI-24g @mapping @ui
+  Scenario: Placing a room returns to the select tool
+    When Alice drags a box with the room tool from (100, 100) to (200, 160)
+    Then the select tool is active
+
+  @UI-24g @mapping @ui
+  Scenario: Placing a feature returns to the select tool
+    When Alice clicks (150, 150) with the feature tool
+    Then the select tool is active
+
+  @UI-24g @mapping @ui
+  Scenario: Finishing a polygon returns to the select tool
+    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the room tool
+    And Alice presses Enter
+    Then the select tool is active
+
+  @UI-24g @mapping @ui
+  Scenario: Abandoning a polygon keeps the room tool
+    When Alice clicks points (100, 100) and (200, 100) with the room tool
+    And Alice presses Esc
+    Then the room tool is active
+
+  @UI-24g @mapping @ui
+  Scenario: A click with the line tool that adds nothing keeps the line tool
+    When Alice clicks (300, 300) with the line tool
+    Then the line tool is active
+
+  @UI-24g @mapping @ui
+  Scenario: A just-placed room moves with a drag
+    Given Alice dragged a box with the room tool from (100, 100) to (200, 160)
+    When Alice drags from (150, 130) to (250, 230)
+    Then Alice sent exactly 1 op during the gesture
+    And the new room is at (200, 200) in Alice's model
+
+  @UI-24h @mapping @ui
+  Scenario Outline: A click that selects with a placing tool returns to the select tool
+    Given a note "A" at (10, 10) sized 40 by 40
+    When Alice clicks "A" with the <tool> tool
+    Then the selection is "A"
+    And the select tool is active
+
+    Examples:
+      | tool  |
+      | room  |
+      | shape |
+      | note  |
+      | line  |
+
+  @UI-24h @mapping @ui
+  Scenario: A click on a feature with the feature tool returns to the select tool
+    Given a feature "Gate" at (100, 100) sized 10 by 10
+    When Alice clicks "Gate" with the feature tool
+    Then the select tool is active
+
+  @UI-24i @mapping @ui
+  Scenario: A kept room tool stays active after placing a room
+    Given Alice turned on keep tool
     When Alice drags a box with the room tool from (100, 100) to (200, 160)
     Then the room tool is active
+
+  @UI-24i @mapping @ui
+  Scenario: A kept room tool stays active after selecting an object
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice turned on keep tool
+    When Alice clicks "A" with the room tool
+    Then the selection is "A"
+    And the room tool is active
+
+  @UI-24i @mapping @ui
+  Scenario: Keep tool lasts across tool changes
+    Given Alice turned on keep tool
+    And Alice switched to the select tool and back to the feature tool
+    When Alice clicks (150, 150) with the feature tool
+    Then the feature tool is active
 
   @UI-24b @mapping @ui
   Scenario: A placed room becomes the selection
