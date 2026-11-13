@@ -289,7 +289,7 @@ const toolClicks = {
   room: clickPolygonTool,
   shape: clickPolygonTool,
   line: (event) => selectAt(pointerWorldPosition(event), event.shiftKey),
-  note: (event) => placeNote(pointerWorldPosition(event)),
+  note: (event) => placeNoteOrSelect(event),
   feature: (event) => placeFeatureOrSelect(event),
 };
 
@@ -668,7 +668,10 @@ function endGesture(issued) {
   const preview = pointer.gesture.preview;
   pointer.gesture = null;
 
-  const opIds = issued.map((op) => ops.submit(op));
+  const opIds = issued.map((op) => {
+    expectSelectionOnEcho(op);
+    return ops.submit(op);
+  });
 
   if (preview) {
     preview.awaiting = new Set(opIds);
@@ -838,11 +841,29 @@ function onKeyUp(event) {
   }
 }
 
+function expectSelectionOnEcho(op) {
+  if (op.type === "add") {
+    selectOnEcho.add(op.object.id);
+  }
+}
+
 // Sends an op and shows its effect until it is echoed or refused, as a gesture's preview does.
 function submitPreviewed(op, preview) {
+  expectSelectionOnEcho(op);
   preview.awaiting.add(ops.submit(op));
   local.previews.push(preview);
   boardChanged();
+}
+
+function placeNoteOrSelect(event) {
+  const clicked = pointerWorldPosition(event);
+
+  if (entryUnder(clicked)?.kind === "note") {
+    selectAt(clicked, event.shiftKey);
+    return;
+  }
+
+  placeNote(clicked);
 }
 
 function placeNote(clicked) {
@@ -872,7 +893,6 @@ function placeFeatureOrSelect(event) {
 
   preview.adds.set(placed.id, placed);
   submitPreviewed({ type: "add", object: placed }, preview);
-  selectOnEcho.add(placed.id);
 }
 
 async function uploadImage(file) {

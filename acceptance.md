@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 229/263. Scenarios passing: 405/461.
+IDs green: 231/263. Scenarios passing: 408/461.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -242,9 +242,9 @@ IDs green: 229/263. Scenarios passing: 405/461.
 | UI-23b | RED | 6 | ui |
 | UI-23c | RED | 2 | ui |
 | UI-24 | GREEN | 1 | ui |
-| UI-24b | RED | 3 | ui |
+| UI-24b | GREEN | 3 | ui |
 | UI-24c | GREEN | 2 | ui |
-| UI-24d | RED | 1 | ui |
+| UI-24d | GREEN | 1 | ui |
 | UI-24e | GREEN | 3 | ui |
 | UI-24f | GREEN | 3 | ui |
 | UI-25 | RED | 1 | ui |
@@ -655,11 +655,11 @@ IDs green: 229/263. Scenarios passing: 405/461.
 | ui.feature | Esc drops the picked-up style | FAIL |
 | ui.feature | Another tool drops the picked-up style | FAIL |
 | ui.feature | The room tool stays active after placing a room | PASS |
-| ui.feature | A placed room becomes the selection | FAIL |
-| ui.feature | A drawn line becomes the selection | FAIL |
+| ui.feature | A placed room becomes the selection | PASS |
+| ui.feature | A drawn line becomes the selection | PASS |
 | ui.feature | A plain click with the room or shape tool selects an object | PASS |
 | ui.feature | A click on an object while drawing a polygon adds a vertex | PASS |
-| ui.feature | A click on a note with the note tool selects it | FAIL |
+| ui.feature | A click on a note with the note tool selects it | PASS |
 | ui.feature | A click on a line with the line tool selects it | PASS |
 | ui.feature | A click on a room with the line tool selects it | PASS |
 | ui.feature | A click on empty board with the line tool adds nothing | PASS |
