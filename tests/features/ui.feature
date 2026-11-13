@@ -921,6 +921,78 @@ Feature: User interface
     When Alice clicks (150, 150) with the feature tool
     Then the selection is the new feature
 
+  @UI-26c @UI-26d @mapping @ui
+  Scenario: A feature placed near a wall lands on the wall
+    Given a rect room "Hall" at (103, 100) sized 100 by 100
+    When Alice clicks (107, 147) with the feature tool
+    Then Alice's render list has the center of the new feature at (103, 150)
+    And the new feature is a child of "Hall" in Alice's model
+
+  @UI-26c @UI-26d @mapping @ui
+  Scenario: A feature placed just outside a room lands on its wall
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    When Alice clicks (93, 152) with the feature tool
+    Then Alice's render list has the center of the new feature at (100, 150)
+    And the new feature is a child of "Hall" in Alice's model
+
+  @UI-26c @mapping @ui
+  Scenario: A feature placed beyond one grid period of every wall snaps to the grid
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    When Alice clicks (133, 147) with the feature tool
+    Then Alice's render list has the center of the new feature at (130, 150)
+
+  @UI-26c @mapping @ui
+  Scenario: A dragged feature lands on the nearest wall
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And a feature "Gate" at (140, 140) sized 10 by 10
+    When Alice drags "Gate" so its center lands at (196, 163)
+    Then Alice's render list has the center of "Gate" at (200, 160)
+    And "Gate" is a child of "Hall" in Alice's model
+
+  @UI-26c @mapping @ui
+  Scenario: The nearest of two rooms takes the feature
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And a rect room "Cell" at (213, 100) sized 100 by 100
+    When Alice clicks (209, 150) with the feature tool
+    Then Alice's render list has the center of the new feature at (213, 150)
+    And the new feature is a child of "Cell" in Alice's model
+
+  @UI-26c @mapping @ui
+  Scenario: Between two equally near rooms the topmost takes the feature
+    Given a rect room "Hall" at (104, 100) sized 100 by 100
+    And a rect room "Cell" at (216, 100) sized 100 by 100
+    When Alice clicks (210, 150) with the feature tool
+    Then Alice's render list has the center of the new feature at (216, 150)
+    And the new feature is a child of "Cell" in Alice's model
+
+  @UI-26c @mapping @ui
+  Scenario: Between two equally near rooms the room clicked inside takes the feature
+    Given a rect room "Hall" at (100, 100) sized 200 by 200
+    And a rect room "Closet" at (248, 180) sized 40 by 40
+    When Alice clicks (294, 200) with the feature tool
+    Then Alice's render list has the center of the new feature at (300, 200)
+    And the new feature is a child of "Hall" in Alice's model
+
+  @UI-26c @mapping @ui
+  Scenario: With snapping off a feature does not snap to a wall
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And Alice turned snapping off
+    When Alice clicks (104, 147) with the feature tool
+    Then Alice's render list has the center of the new feature at (104, 147)
+
+  @UI-26d @mapping @ui
+  Scenario: A feature near an ellipse room lands on its outline
+    Given an ellipse room "Tower" at (97, 97) sized 106 by 106
+    When Alice clicks (189, 117) with the feature tool
+    Then Alice's render list has the center of the new feature at (192.4, 118.2)
+    And the new feature is a child of "Tower" in Alice's model
+
+  @UI-26e @mapping @ui
+  Scenario: A feature does not snap to a shape's outline
+    Given a rect shape "Crate" at (103, 100) sized 100 by 100
+    When Alice clicks (106, 147) with the feature tool
+    Then Alice's render list has the center of the new feature at (110, 150)
+
   @UI-27 @mapping @ui
   Scenario: Clicks with the room tool draw a polygon
     When Alice clicks points (100, 100) and (200, 100) with the room tool
