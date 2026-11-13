@@ -1,6 +1,6 @@
 ---
 name: milestone
-description: Drive one cudgelvtt milestone (M1-M4) to green through implementer and reviewer subagents, the commit gate, and the parked queue. Use whenever asked to run, continue, or resume a milestone or to work through failing acceptance scenarios.
+description: Drive one cudgelvtt milestone (M1-M4, M6) to green through implementer and reviewer subagents, the commit gate, and the parked queue. Use whenever asked to run, continue, or resume a milestone or to work through failing acceptance scenarios.
 ---
 
 # Run a milestone
