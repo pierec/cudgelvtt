@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 249/269. Scenarios passing: 453/484.
+IDs green: 250/270. Scenarios passing: 455/486.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -259,6 +259,7 @@ IDs green: 249/269. Scenarios passing: 453/484.
 | UI-26d | GREEN | 3 | ui |
 | UI-26e | GREEN | 1 | ui |
 | UI-26f | GREEN | 1 | ui |
+| UI-26g | GREEN | 2 | ui |
 | UI-27 | GREEN | 1 | ui |
 | UI-27b | GREEN | 5 | ui |
 | UI-27c | GREEN | 1 | ui |
@@ -702,6 +703,8 @@ IDs green: 249/269. Scenarios passing: 453/484.
 | ui.feature | The nearest of two rooms takes the feature | PASS |
 | ui.feature | Between two equally near rooms the topmost takes the feature | PASS |
 | ui.feature | Between two equally near rooms the room clicked inside takes the feature | PASS |
+| ui.feature | A feature placed on a shared wall belongs to the room it was aimed at | PASS |
+| ui.feature | A feature dropped on a shared wall belongs to the room it was aimed at | PASS |
 | ui.feature | With snapping off a feature does not snap to a wall | PASS |
 | ui.feature | A feature near an ellipse room lands on its outline | PASS |
 | ui.feature | A feature does not snap to a shape's outline | PASS |

@@ -1,5 +1,5 @@
 import { createClearConfirmation, createNamePrompt, createNoteEditor, createPopover, createRejoinOverlay, createSharePanel, createTopBar, showConnection, showNotices, showRoster } from "./dom.js";
-import { MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, applyOpEvent, applyPresence, applySnapshot, byZThenId, changedProps, createModel, createPreview, dragPosition, dropPatch, edgeMiddles, gesturePatch, gridPoint, gridResizePatch, hasArea, isPolygon, isResizable, labelContains, lineEndAt, newBox, newImage, newFeature, newLine, newNote, newPolygon, ownName, polygonVertices, pendingPlacement, previewedObjects, reframed, reshapedPolygon, resizePatch, sameLineEnd, styleChange, styleOf, wallCenter, worldAnchor } from "./model.js";
+import { MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, applyOpEvent, applyPresence, applySnapshot, byZThenId, changedProps, createModel, createPreview, dragPosition, dropPatch, edgeMiddles, gesturePatch, gridPoint, gridResizePatch, hasArea, isPolygon, isResizable, labelContains, lineEndAt, newBox, newImage, newFeature, newLine, newNote, newPolygon, ownName, polygonVertices, pendingPlacement, previewedObjects, reframed, reshapedPolygon, resizePatch, sameLineEnd, styleChange, styleOf, wallSnap, worldAnchor } from "./model.js";
 import { HANDLE_REACH, LINE_REACH, buildRenderList, createImageCache, createView, draw, entryAt, handleAt, noteMeasurer, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "./renderer.js";
 import { createOpQueue, newId, postName, readEventStream } from "./sync.js";
 
@@ -955,9 +955,10 @@ function placeFeatureOrSelect(event) {
     return;
   }
 
-  const center = wallCenter(clicked, local.shown, gestureGrid()) ?? gridPoint(clicked, gestureGrid());
+  const wall = wallSnap(clicked, local.shown, gestureGrid());
+  const center = wall?.point ?? gridPoint(clicked, gestureGrid());
   const feature = newFeature(newId(), center, model.meta.grid_period);
-  const placed = { ...feature, ...dropPatch(feature, { x: feature.x, y: feature.y }, local.shown) };
+  const placed = { ...feature, ...dropPatch(feature, { x: feature.x, y: feature.y }, local.shown, 0, wall?.room) };
   const preview = createPreview();
 
   preview.adds.set(placed.id, placed);

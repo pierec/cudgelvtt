@@ -533,10 +533,11 @@ const WALL_REACH = 0.4;
 // The patch placing an object whose anchor is `anchor` in the world, snapped to `grid` if there is one: its
 // position under the parent it has, or under another drop-parent, against that parent's anchor and carrying
 // it ([ROOM-4]). The drop-parent is the one for where the object lands.
-export function dropPatch(object, anchor, objects, grid = 0) {
-  const { target, period } = snappedAnchor(object, anchor, objects, grid);
+// A feature snapped to a room's wall belongs to that room ([UI-26g]); `wallRoom` names the room an earlier snap chose.
+export function dropPatch(object, anchor, objects, grid = 0, wallRoom = null) {
+  const { target, period, room } = snappedAnchor(object, anchor, objects, grid);
   const landed = gridPoint(target, period);
-  const parent = dropParent(object, landed, objects);
+  const parent = wallRoom ?? room ?? dropParent(object, landed, objects);
   const parentId = parent ? parent.id : "";
 
   if (parentId === (object.parent ?? "")) {
@@ -553,14 +554,14 @@ export function dropPatch(object, anchor, objects, grid = 0) {
 function snappedAnchor(object, anchor, objects, grid) {
   if (object.kind === "feature") {
     const half = { x: object.w / 2, y: object.h / 2 };
-    const wall = wallCenter({ x: anchor.x + half.x, y: anchor.y + half.y }, objects, grid);
+    const wall = wallSnap({ x: anchor.x + half.x, y: anchor.y + half.y }, objects, grid);
 
     if (wall) {
-      return { target: { x: wall.x - half.x, y: wall.y - half.y }, period: 0 };
+      return { target: { x: wall.point.x - half.x, y: wall.point.y - half.y }, period: 0, room: wall.room };
     }
   }
 
-  return { target: anchor, period: grid };
+  return { target: anchor, period: grid, room: null };
 }
 
 // The position previewing a drag of `object` to `anchor`, under the parent it has: where a drop lands it, wall included ([UI-26f]).
@@ -570,10 +571,11 @@ export function dragPosition(object, anchor, objects, grid = 0) {
   return positionAt(object, target, objects, period);
 }
 
-// Where a feature whose unsnapped center is `center` is centered when it snaps to a room's wall ([UI-26c], [UI-26d]),
-// or null when snapping is off or no room's drawn outline is within WALL_REACH of a grid period. The nearest outline wins, then the
-// one containing `center`, then the topmost room; the point is the outline's nearest to the grid intersection nearest `center`.
-export function wallCenter(center, objects, grid) {
+// Where a feature whose unsnapped center is `center` is centered when it snaps to a room's wall ([UI-26c], [UI-26d]), as
+// `{point, room}` with the room whose outline it snapped to ([UI-26g]), or null when snapping is off or no room's drawn outline is
+// within WALL_REACH of a grid period. The nearest outline wins, then the one containing `center`, then the topmost room; the point
+// is the outline's nearest to the grid intersection nearest `center`.
+export function wallSnap(center, objects, grid) {
   if (!(grid > 0)) {
     return null;
   }
@@ -597,7 +599,7 @@ export function wallCenter(center, objects, grid) {
     }
   }
 
-  return best && outlineNearest(best.outline, gridPoint(center, grid));
+  return best && { point: outlineNearest(best.outline, gridPoint(center, grid)), room: best.room };
 }
 
 function wallPrecedes(candidate, best) {
