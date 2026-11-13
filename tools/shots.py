@@ -2,12 +2,14 @@
 """Screenshot the threshold pages and the board into spec/design/shots/ for design review."""
 
 import argparse
+import json
+import re
 import sys
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-from playwright.sync_api import Browser, Page, sync_playwright
+from playwright.sync_api import Browser, Locator, Page, Route, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
@@ -16,6 +18,7 @@ from steps import objects as objs  # noqa: E402
 from steps.harness import ServerProcess, chromium_executable  # noqa: E402
 
 SHOTS = ROOT / "spec" / "design" / "shots"
+OPS_PATH = re.compile(r"/c/[^/]+/ops$")
 WIDTHS: dict[str, dict[str, int]] = {
     "desktop": {"width": 1440, "height": 900},
     "narrow": {"width": 390, "height": 844},
@@ -24,9 +27,12 @@ CHAMBER_NAME = "The Iron Vault"
 TOO_LONG_NAME = "x" * 121
 WRONG_OBOL = "not-an-obol"
 MEMBER_NAME = "Brother Anselm"
+TOO_LONG_MEMBER_NAME = "Brother Anselm of the Seventh Sealed Ossuary"
+REFUSED_LABEL = "Sealed crypt"
+REFUSAL = "invalid_size"
 SETTLE_MS = 300
 
-Capture = Callable[[Page, str], None]
+Capture = Callable[[Page, ServerProcess], None]
 
 
 def settle(page: Page) -> None:
@@ -39,12 +45,12 @@ def open_page(page: Page, url: str) -> None:
     settle(page)
 
 
-def landing_initial(page: Page, base: str) -> None:
-    open_page(page, f"{base}/")
+def landing_initial(page: Page, server: ServerProcess) -> None:
+    open_page(page, f"{server.base}/")
 
 
-def landing_error(page: Page, base: str) -> None:
-    open_page(page, f"{base}/")
+def landing_error(page: Page, server: ServerProcess) -> None:
+    open_page(page, f"{server.base}/")
     page.locator("#create input[name=name]").fill(TOO_LONG_NAME)
     page.locator("#create button").click()
     page.locator("#join input[name=obol]").fill(WRONG_OBOL)
@@ -54,8 +60,8 @@ def landing_error(page: Page, base: str) -> None:
     settle(page)
 
 
-def landing_reveal(page: Page, base: str) -> None:
-    open_page(page, f"{base}/")
+def landing_reveal(page: Page, server: ServerProcess) -> None:
+    open_page(page, f"{server.base}/")
     page.locator("#create input[name=name]").fill(CHAMBER_NAME)
     page.locator("#create button").click()
     page.locator('[aria-label="obol"]').wait_for()
@@ -68,13 +74,13 @@ def create_chamber(page: Page, base: str) -> dict[str, str]:
     return created.json()
 
 
-def join_initial(page: Page, base: str) -> None:
-    chamber = create_chamber(page, base)
-    open_page(page, f"{base}/c/{chamber['id']}")
+def join_initial(page: Page, server: ServerProcess) -> None:
+    chamber = create_chamber(page, server.base)
+    open_page(page, f"{server.base}/c/{chamber['id']}")
 
 
-def join_error(page: Page, base: str) -> None:
-    join_initial(page, base)
+def join_error(page: Page, server: ServerProcess) -> None:
+    join_initial(page, server)
     page.locator("input[name=obol]").fill(WRONG_OBOL)
     page.locator("form button").click()
     page.locator('[role="alert"]').wait_for()
@@ -93,7 +99,7 @@ def sample_objects() -> list[objs.JSON]:
     return [crypt, nave, chapel, well, idol, passage, note]
 
 
-def board(page: Page, base: str) -> None:
+def open_board(page: Page, base: str) -> Locator:
     chamber = create_chamber(page, base)
     joined = page.request.post(f"{base}/join", data={"obol": chamber["obol"]})
     assert joined.ok, f"could not join the chamber: {joined.status} {joined.text()}"
@@ -105,11 +111,79 @@ def board(page: Page, base: str) -> None:
     open_page(page, f"{base}/c/{chamber['id']}")
     canvas = page.locator("canvas").first
     canvas.wait_for()
-    name = page.get_by_role("dialog", name="name", exact=True).get_by_role("textbox", name="Thy name", exact=True)
-    name.fill(MEMBER_NAME)
-    name.press("Enter")
+    return canvas
+
+
+def name_field(page: Page) -> Locator:
+    return page.get_by_role("dialog", name="name", exact=True).get_by_role("textbox", name="Thy name", exact=True)
+
+
+def board_entered(page: Page, base: str) -> Locator:
+    canvas = open_board(page, base)
+    name_field(page).fill(MEMBER_NAME)
+    name_field(page).press("Enter")
     settle(page)
+    return canvas
+
+
+def board(page: Page, server: ServerProcess) -> None:
+    canvas = board_entered(page, server.base)
     canvas.click(position={"x": 160, "y": 150})
+    settle(page)
+
+
+def board_name(page: Page, server: ServerProcess) -> None:
+    open_board(page, server.base)
+    name_field(page).fill(TOO_LONG_MEMBER_NAME)
+    name_field(page).press("Enter")
+    page.get_by_role("dialog", name="name", exact=True).get_by_role("alert").wait_for()
+    settle(page)
+
+
+def board_share(page: Page, server: ServerProcess) -> None:
+    board_entered(page, server.base)
+    page.get_by_role("button", name="share", exact=True).click()
+    settle(page)
+
+
+def board_clear(page: Page, server: ServerProcess) -> None:
+    board_entered(page, server.base)
+    page.get_by_role("button", name="clear", exact=True).click()
+    page.get_by_role("alertdialog").wait_for()
+    settle(page)
+
+
+def refuse_ops(route: Route) -> None:
+    route.fulfill(status=422, content_type="application/json", body=json.dumps({"error": REFUSAL}))
+
+
+def board_notice(page: Page, server: ServerProcess) -> None:
+    canvas = board_entered(page, server.base)
+    page.get_by_role("button", name="room", exact=True).click()
+    canvas.click(position={"x": 160, "y": 150})
+    page.route(OPS_PATH, refuse_ops)
+    label = page.get_by_label("label", exact=True)
+    label.fill(REFUSED_LABEL)
+    label.press("Enter")
+    page.get_by_role("list", name="notices", exact=True).get_by_role("listitem").first.wait_for()
+    settle(page)
+
+
+def board_disconnected(page: Page, server: ServerProcess) -> None:
+    board_entered(page, server.base)
+    server.stop()
+    page.get_by_role("alert").filter(has_text=re.compile("disconnected", re.IGNORECASE)).wait_for()
+    settle(page)
+
+
+def board_rejoin(page: Page, server: ServerProcess) -> None:
+    canvas = board_entered(page, server.base)
+    page.context.clear_cookies()
+    canvas.click(position={"x": 160, "y": 150})
+    label = page.get_by_label("label", exact=True)
+    label.fill(REFUSED_LABEL)
+    label.press("Enter")
+    page.get_by_role("dialog", name="rejoin", exact=True).wait_for()
     settle(page)
 
 
@@ -120,6 +194,12 @@ SURFACES: dict[str, Capture] = {
     "join-initial": join_initial,
     "join-error": join_error,
     "board": board,
+    "board-name": board_name,
+    "board-share": board_share,
+    "board-clear": board_clear,
+    "board-notice": board_notice,
+    "board-disconnected": board_disconnected,
+    "board-rejoin": board_rejoin,
 }
 
 
@@ -127,7 +207,7 @@ def selects(pattern: str, surface: str) -> bool:
     return surface == pattern or surface.startswith(f"{pattern}-")
 
 
-def capture_all(browser: Browser, base: str, out: Path, only: list[str]) -> list[Path]:
+def capture_all(browser: Browser, server: ServerProcess, out: Path, only: list[str]) -> list[Path]:
     written: list[Path] = []
 
     for width_name, viewport in WIDTHS.items():
@@ -138,12 +218,13 @@ def capture_all(browser: Browser, base: str, out: Path, only: list[str]) -> list
             context = browser.new_context(viewport=viewport, device_scale_factor=1, locale="en-US")
             try:
                 page = context.new_page()
-                capture(page, base)
+                capture(page, server)
                 path = out / f"{surface}-{width_name}.png"
                 page.screenshot(path=str(path), full_page=True)
                 written.append(path)
             finally:
                 context.close()
+                server.ensure_started()
 
     return written
 
@@ -169,7 +250,7 @@ def main() -> int:
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(executable_path=chromium_executable())
                 try:
-                    written = capture_all(browser, server.base, options.out, options.surfaces)
+                    written = capture_all(browser, server, options.out, options.surfaces)
                 finally:
                     browser.close()
         finally:
