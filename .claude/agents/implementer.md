@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Implements one slice of acceptance scenarios for cudgelvtt in Odin and vanilla JS. Use from the /milestone orchestrator with a selector and spec IDs.
+description: Implements one slice of acceptance scenarios for cudgelvtt in Odin and TypeScript/Svelte. Use from the /milestone orchestrator with a selector and spec IDs.
 tools: Read, Edit, Write, Bash
 model: sonnet
 maxTurns: 150
@@ -14,7 +14,7 @@ You receive a pytest selector and the spec IDs it covers. Read the scenarios in 
 
 1. Run the slice with `make build && make test-bdd ARGS='-m "<selector>"'` and confirm it fails for the right reason: missing behavior, not harness noise.
 2. Implement the behavior. Use `*_test.odin` unit tests as an inner loop for pure logic.
-3. Run the slice, then its feature file, then `make check check-arch`.
+3. Run the slice, then its feature file, then `make check check-arch client-check client-test`. Use Vitest tests in `client/test/` as the inner loop for client logic.
 
 Run tests in the foreground and never the whole acceptance suite; the orchestrator's gate does that, and a second run clashes with it over `out/bdd-results.json`. Leave no background process behind when you report.
 
@@ -26,6 +26,7 @@ The suite is the contract, and a green result only means something if the contra
 
 - Do not change `tests/features/**`, `spec/vtt-spec.md`, or `acceptance.md`, and do not add `@wip`, skips, or deselections.
 - The step definitions in `tests/steps/` are already complete, so a failing step almost always means the product is missing something. Change one only for a genuine harness bug, and justify it in your report.
+- Never run `npm install <pkg>` or change `client/package.json` or the lockfile; report a needed dependency instead.
 - Never branch on test conditions, hardcode replies to fixture values, or make the `window.__vtt` seam alter behavior.
 - Keep dependencies pointing inward: `web` and `store` depend on `core`, never the reverse. Use §TERM names and follow the code style in `CLAUDE.md`.
 

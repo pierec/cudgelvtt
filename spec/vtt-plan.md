@@ -9,12 +9,12 @@ the critical path to that is cut.
 Browser (per player)                      Odin binary (single static executable)
 +------------------+                      +------------------------------------+
 | chamber/join HTML|  GET pages (SSR)     |  laytan/odin-http (pinned commit)  |
-| canvas.js (ES    |<---------------------|  static assets via #load           |
-|  modules, no     |                      |                                    |
-|  bundler)        |  POST /c/{id}/ops    |  chamber state (in-mem store)      |
-|  - model.js      |--------------------->|  op log, seq assignment, LWW apply |
-|  - renderer.js   |                      |                                    |
-|  - sync.js       |  GET /c/{id}/events  |  ./data/chambers/{id}/             |
+| Vite bundle      |<---------------------|  out/client assets via #load       |
+|  (TS + Svelte):  |                      |                                    |
+|  - domain/       |  POST /c/{id}/ops    |  chamber state (in-mem store)      |
+|  - render/       |--------------------->|  op log, seq assignment, LWW apply |
+|  - board/ widgets|                      |                                    |
+|  - Canvas2D      |  GET /c/{id}/events  |  ./data/chambers/{id}/             |
 |                  |<=====================|    chamber.db + images/            |
 +------------------+   SSE op broadcast   +------------------------------------+
 ```
@@ -32,7 +32,7 @@ implements and `main` wires up, so `core` imports neither adapter.
 | Layer     | Choice                                                        |
 |-----------|---------------------------------------------------------------|
 | Backend   | Odin, `laytan/odin-http` (pinned), `core:encoding/json`       |
-| Frontend  | Vanilla JS ES modules, Canvas2D, zero build step              |
+| Frontend  | TypeScript + Svelte 5 built by Vite, Canvas2D (ADR 0031)      |
 | Realtime  | SSE (server->client) + POST (client->server)                  |
 | Persist   | SQLite db-per-chamber (`ops` + `objects` tables); image dir |
 | Deploy    | Single binary + `./data` dir; Caddy reverse proxy if public   |
@@ -556,7 +556,8 @@ M3/M4 and may run any time; Phase B waits for M3's chrome.
 | Risk                                    | Mitigation                                  |
 |-----------------------------------------|---------------------------------------------|
 | odin-http buffers/breaks SSE            | M0 spike; hand-rolled `core:net` fallback   |
-| Vanilla JS sprawls                      | Hard 3-module discipline from day one       |
+| Client sprawls                          | Typed, framework-free domain; Vitest (0031) |
+| npm supply chain                        | Pinned lockfile, npm ci, 7-day min age (0031) |
 | Scope creep                             | Exactly 5 object kinds; cut line below      |
 | SSE buffered by a proxy in deploy path  | Test real deploy path in M0, not at launch  |
 | SQLite binding immaturity / build pain  | M0 spike; static amalgamation keeps one binary |

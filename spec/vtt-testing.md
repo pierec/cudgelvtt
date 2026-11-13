@@ -13,6 +13,7 @@ Companion to `./vtt-spec.md` (§TRACE) and `./vtt-plan.md`. The scenarios in `te
 - **One server per scenario.** An Odin binary starts in milliseconds; a per-scenario server on a free port with a temporary `data_dir` isolates each scenario, and `xdist` provides parallelism when wanted. Server stdout is captured and shown on failure.
 - **Undefined steps fail.** There are no catch-all steps; pytest-bdd reports the first undefined step. A missing binary fails rather than skips.
 - **Odin `core:testing` is a private inner loop.** Colocated `*_test.odin` files are encouraged for pure logic, but they are not part of the contract and never count as coverage.
+- **Vitest is the client's inner loop.** `client/test/*.test.ts` covers the framework-free domain and the render layout and picking (ADR 0031), run by `make client-test` and the gate. Like the Odin unit tests, they are not part of the contract and never count as coverage.
 - **SSE client:** hand-rolled parser (`sse.py`) fed by a raw socket read on a thread, exposing comment lines for [SYNC-5]. Raw sockets are what make `SO_LINGER 0` resets and `SO_RCVBUF` stalls possible. Plain requests (ops, join, uploads) use `httpx2`.
 - **Async:** sync steps with threads for SSE readers. Introduce an anyio portal only if threads prove inadequate.
 - **Traceability:** `tools/spec_coverage.py` parses the spec and features, joins `out/bdd-results.json` written by the last run, generates `acceptance.md`, and fails on any §TRACE violation. `--todo` lists IDs that are not green.

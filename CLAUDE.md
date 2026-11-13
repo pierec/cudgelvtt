@@ -5,6 +5,7 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 ## Layout
 
 - `src/` — Odin. `main.odin` wires everything. `core/` is the transport-agnostic domain and owns the persistence port; `web/` (HTTP, SSE, JSON, pages) and `store/` (SQLite, images) depend on it, never the reverse.
+- `client/` — the browser client: strict TypeScript, Svelte 5, Vite (ADR 0031). `src/domain/` is framework-free (no Svelte, no `document`/`window`), `src/render/` turns the model into the render list and paints it, `src/board/` and `src/state/` hold the Svelte widgets and runes store. `make build` bundles it into `out/client/`, which the binary embeds.
 - `tests/features/` — **the executable spec.** One Gherkin file per spec section.
 - `tests/steps/` — pytest-bdd step definitions and fixtures.
 - `spec/vtt-spec.md` — intent, rationale, and the ID registry.
@@ -18,6 +19,8 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 |---|---|
 | `make build` | Build `out/cudgelvtt` |
 | `make test` | Odin unit tests |
+| `make client-check` / `make client-test` | Type-check the client (svelte-check, tsc) / run its Vitest unit tests |
+| `make lockfile-check` / `make client-audit` | Check the npm lockfile's sources and install scripts / registry signatures and advisories |
 | `make test-bdd` | Acceptance suite; narrow with `ARGS='-m "ops and http"'` |
 | `make spec-coverage` | Check traceability and regenerate `acceptance.md` from the last run; after a narrow run, use `make gate` before committing it |
 | `uv run tools/spec_coverage.py --todo` | List spec IDs that are not green |
@@ -55,12 +58,17 @@ Write a one-page record in `spec/adr/`, from `0000-template.md`, when an M0 gate
 
 Conventional commits, with types narrowed to `feat`, `fix`, `test`, `doc`, `chore`, `ci`. Commit each logical piece once its tests pass, before moving on. One logical change per commit; never bundle unrelated edits such as feature files and docs. Do not add a `Co-Authored-By: Claude` line to commit messages.
 
+## Client dependencies
+
+The lockfile is the source of truth: install only with `npm ci` (via `make client`). Never run `npm install <pkg>` or bump a version without the user's approval; adding or bumping a dependency is its own `chore(deps)` commit. `client/.npmrc` refuses releases younger than 7 days and install scripts.
+
 ## Code style
 
 - Separate logical blocks with blank lines.
 - Avoid spurious or trivial comments; code should be self-explanatory.
 - If a block needs a comment, consider factoring it into a named function.
 - Python: use type hints.
+- TypeScript: strict; member-supplied text only through text bindings, never `{@html}`.
 - Name code after the domain language in the spec's §TERM (chamber, member, obol, op, snapshot), in tests and product alike; don't invent synonyms such as `Board` or `Actor`.
 
 ## Gherkin style
