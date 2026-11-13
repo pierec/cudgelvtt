@@ -53,6 +53,11 @@ def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
     expect_update_sent(vtt, who, nick)
 
 
+@when(rx("{who} holds {nick} so its center is at {at} without releasing", who=WHO(), nick=QUOTED("nick"), at=POINT()))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
+    vtt.chamber_page(who).drag_object(vtt.objects.id_of(nick), center_to=(x, y), intermediate=DRAG_INTERMEDIATE, hold=True)
+
+
 @when(rx("{who} drags {nick} across {room} so its center lands at {at}", who=WHO(), nick=QUOTED("nick"), room=QUOTED("room"), at=POINT()))
 def _(vtt: Vtt, who: str, nick: str, room: str, x: float, y: float):
     page = vtt.chamber_page(who)
