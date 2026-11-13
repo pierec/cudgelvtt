@@ -4,6 +4,7 @@ import "core:strings"
 import "core:testing"
 
 import "../core"
+import "../httpd"
 
 @(private = "file")
 chamber_named :: proc(name: string) -> core.Stored_Chamber {
@@ -88,4 +89,24 @@ the_old_canvas_modules_are_no_longer_served :: proc(t: ^testing.T) {
 a_stylesheet_is_served_as_css_and_a_script_as_javascript :: proc(t: ^testing.T) {
 	testing.expect_value(t, content_type_of("board.css"), "text/css")
 	testing.expect_value(t, content_type_of("landing.js"), "application/javascript")
+}
+
+@(test)
+every_page_forbids_scripts_and_connections_from_other_origins :: proc(t: ^testing.T) {
+	response := httpd.Response{}
+	defer delete(response.headers)
+	defer strings.builder_destroy(&response.body)
+
+	respond_html(&response, LANDING_PAGE)
+
+	policy := ""
+	for header in response.headers {
+		if header.name == "content-security-policy" {
+			policy = header.value
+		}
+	}
+
+	testing.expect(t, strings.contains(policy, "default-src 'self'"))
+	testing.expect(t, strings.contains(policy, "connect-src 'self'"))
+	testing.expect(t, !strings.contains(policy, "unsafe-inline"))
 }

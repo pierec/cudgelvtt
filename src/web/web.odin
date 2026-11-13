@@ -264,8 +264,11 @@ respond_error :: proc(response: ^httpd.Response, code: string, status: httpd.Sta
 	respond_json(response, Error_Body{code}, status)
 }
 
+PAGE_CONTENT_SECURITY_POLICY :: "default-src 'self'; img-src 'self' blob: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+
 respond_html :: proc(response: ^httpd.Response, page: string) {
 	httpd.set_header(response, "content-type", "text/html; charset=utf-8")
+	httpd.set_header(response, "content-security-policy", PAGE_CONTENT_SECURITY_POLICY)
 	strings.write_string(&response.body, page)
 }
 
