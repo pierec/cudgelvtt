@@ -14,6 +14,11 @@ LANDING_SCRIPT :: #load("../../out/client/landing.js", string)
 JOIN_SCRIPT :: #load("../../out/client/join.js", string)
 BOARD_SCRIPT :: #load("../../out/client/board.js", string)
 BOARD_STYLESHEET :: #load("../../out/client/board.css", string)
+LOOK_STYLESHEET :: #load("../../out/client/look.css", string)
+PIRATA_ONE_FONT :: #load("../../out/client/pirata-one.woff2", string)
+IM_FELL_ENGLISH_FONT :: #load("../../out/client/im-fell-english.woff2", string)
+IM_FELL_ENGLISH_ITALIC_FONT :: #load("../../out/client/im-fell-english-italic.woff2", string)
+COURIER_PRIME_FONT :: #load("../../out/client/courier-prime.woff2", string)
 
 PLACEHOLDER_OPEN :: "{{"
 NAME_PLACEHOLDER :: "{{name}}"
@@ -43,8 +48,15 @@ handle_chamber_page :: proc(state: ^Web_State, id: string, request: ^httpd.Reque
 }
 
 content_type_of :: proc(name: string) -> string {
-	if strings.has_suffix(name, ".css") {
+	switch {
+	case strings.has_suffix(name, ".css"):
 		return "text/css"
+
+	case strings.has_suffix(name, ".woff2"):
+		return "font/woff2"
+
+	case strings.has_suffix(name, ".webp"):
+		return "image/webp"
 	}
 
 	return "application/javascript"
@@ -74,6 +86,21 @@ static_asset :: proc(name: string) -> (content: string, known: bool) {
 
 	case "board.css":
 		return BOARD_STYLESHEET, true
+
+	case "look.css":
+		return LOOK_STYLESHEET, true
+
+	case "pirata-one.woff2":
+		return PIRATA_ONE_FONT, true
+
+	case "im-fell-english.woff2":
+		return IM_FELL_ENGLISH_FONT, true
+
+	case "im-fell-english-italic.woff2":
+		return IM_FELL_ENGLISH_ITALIC_FONT, true
+
+	case "courier-prime.woff2":
+		return COURIER_PRIME_FONT, true
 	}
 
 	return "", false

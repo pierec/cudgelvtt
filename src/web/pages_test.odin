@@ -92,6 +92,36 @@ a_stylesheet_is_served_as_css_and_a_script_as_javascript :: proc(t: ^testing.T) 
 }
 
 @(test)
+fonts_and_images_are_served_with_their_own_content_types :: proc(t: ^testing.T) {
+	testing.expect_value(t, content_type_of("look.css"), "text/css")
+	testing.expect_value(t, content_type_of("pirata-one.woff2"), "font/woff2")
+	testing.expect_value(t, content_type_of("hero.webp"), "image/webp")
+}
+
+@(test)
+every_page_loads_the_look_stylesheet :: proc(t: ^testing.T) {
+	for page in ([]string{LANDING_PAGE, JOIN_PAGE, BOARD_SHELL_PAGE}) {
+		testing.expect(t, strings.contains(page, `<link rel="stylesheet" href="/static/look.css">`))
+	}
+}
+
+@(test)
+the_look_stylesheet_and_its_fonts_are_static_assets :: proc(t: ^testing.T) {
+	look, known := static_asset("look.css")
+
+	testing.expect(t, known)
+
+	fonts := []string{"pirata-one.woff2", "im-fell-english.woff2", "im-fell-english-italic.woff2", "courier-prime.woff2"}
+	for name in fonts {
+		font, font_known := static_asset(name)
+
+		testing.expectf(t, font_known, "%s is not a static asset", name)
+		testing.expectf(t, strings.has_prefix(font, "wOF2"), "%s is not woff2", name)
+		testing.expectf(t, strings.contains(look, strings.concatenate({"url(/static/", name, ")"}, context.temp_allocator)), "look.css does not reference %s", name)
+	}
+}
+
+@(test)
 every_page_forbids_scripts_and_connections_from_other_origins :: proc(t: ^testing.T) {
 	response := httpd.Response{}
 	defer delete(response.headers)
@@ -109,4 +139,7 @@ every_page_forbids_scripts_and_connections_from_other_origins :: proc(t: ^testin
 	testing.expect(t, strings.contains(policy, "default-src 'self'"))
 	testing.expect(t, strings.contains(policy, "connect-src 'self'"))
 	testing.expect(t, !strings.contains(policy, "unsafe-inline"))
+	testing.expect(t, !strings.contains(policy, "font-src"))
+	testing.expect(t, !strings.contains(policy, "style-src"))
+	testing.expect(t, strings.contains(policy, "img-src 'self'"))
 }

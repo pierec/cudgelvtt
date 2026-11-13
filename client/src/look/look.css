@@ -1,0 +1,46 @@
+@font-face {
+  font-family: "Pirata One";
+  src: url("./fonts/pirata-one.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IM Fell English";
+  src: url("./fonts/im-fell-english.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "IM Fell English";
+  src: url("./fonts/im-fell-english-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Courier Prime";
+  src: url("./fonts/courier-prime.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --void: #0c0908;
+  --ink: #171310;
+  --panel: #1f1a17;
+  --bone: #e6dcc8;
+  --ash: #9a8f80;
+  --flame: #d9a441;
+  --blood: #a62b1f;
+  --wound: #d0574a;
+
+  --display-face: "Pirata One", Georgia, serif;
+  --body-face: "IM Fell English", Georgia, "Iowan Old Style", serif;
+  --obol-face: "Courier Prime", ui-monospace, monospace;
+}
