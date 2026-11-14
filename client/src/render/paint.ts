@@ -9,7 +9,7 @@ import { gridLines } from "./grid";
 import { outlinePoints } from "./layout";
 import type { ItemLabel, LineItem, NoteItem, RenderItem } from "./layout";
 import type { Palette } from "./palette";
-import { FALLBACK_FILL, LINE_LABEL_SIZE, NOTE_PADDING, ROOM_LABEL_SIZE, SELECTION_COLOR } from "./style";
+import { FALLBACK_FILL, NOTE_PADDING, SELECTION_COLOR, SIZE_READOUT_SIZE } from "./style";
 
 const SELECTION_LINE_WIDTH = 3;
 const NOTE_TEXT_COLOR = "#1a1a1a";
@@ -101,7 +101,7 @@ export function draw(
   }
 
   if (sizeReadout) {
-    drawLabel(context, sizeReadout, ROOM_LABEL_SIZE, palette);
+    drawLabel(context, { ...sizeReadout, size: SIZE_READOUT_SIZE }, palette);
   }
 }
 
@@ -207,7 +207,7 @@ function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: B
   }
 
   if (item.kind !== "note" && item.kind !== "image" && item.label) {
-    drawLabel(context, item.label, ROOM_LABEL_SIZE, palette);
+    drawLabel(context, item.label, palette);
   }
 }
 
@@ -241,7 +241,9 @@ function tracePolygon(context: CanvasRenderingContext2D, vertices: readonly Poin
 }
 
 // Ink with a paper halo, legible on an object's fill and on the bare board alike.
-function drawLabel(context: CanvasRenderingContext2D, label: Pick<ItemLabel, "text" | "x" | "y">, size: number, palette: Palette): void {
+function drawLabel(context: CanvasRenderingContext2D, label: Pick<ItemLabel, "text" | "x" | "y" | "size">, palette: Palette): void {
+  const size = label.size;
+
   context.save();
   context.font = `${size}px ${NOTE_FONT}`;
   context.textAlign = "center";
@@ -273,7 +275,7 @@ function drawLine(context: CanvasRenderingContext2D, item: LineItem, object: Boa
   context.restore();
 
   if (item.label) {
-    drawLabel(context, item.label, LINE_LABEL_SIZE, palette);
+    drawLabel(context, item.label, palette);
   }
 }
 

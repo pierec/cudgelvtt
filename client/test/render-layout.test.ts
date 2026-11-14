@@ -65,7 +65,7 @@ describe("layout of labels", () => {
   it("centers a rect room's label on its center with the measured width", () => {
     const item = only<OutlinedItem>(layout(objectsOf(room("r", 0, 0, 100, 100, {}, { label: "Hall" })), measure));
 
-    expect(item.label).toEqual({ text: "Hall", x: 50, y: 50, size: 16, width: 32 });
+    expect(item.label).toEqual({ text: "Hall", x: 50, y: 50, size: 11, width: 22 });
   });
 
   it("moves a label by its offset", () => {
@@ -77,7 +77,7 @@ describe("layout of labels", () => {
   it("puts a feature's label just below its box", () => {
     const item = only<RenderItem>(layout(objectsOf(feature("f", 10, 20, { props: { label: "Door", color: "#fff" } })), measure));
 
-    expect(item.kind === "feature" && item.label).toMatchObject({ text: "Door", x: 15, y: 46, size: 16 });
+    expect(item.kind === "feature" && item.label).toMatchObject({ text: "Door", x: 15, y: 38, size: 10 });
   });
 
   it("omits an empty label", () => {
@@ -114,7 +114,7 @@ describe("layout of lines", () => {
   it("labels at the middle of the path", () => {
     const item = only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }], { props: { width: 4, route: "straight", color: "#000", label: "Rope", points: [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }] } })), measure));
 
-    expect(item.label).toEqual({ text: "Rope", x: 50, y: 0, size: 12, width: 24 });
+    expect(item.label).toEqual({ text: "Rope", x: 50, y: 0, size: 11, width: 22 });
   });
 });
 

@@ -5,7 +5,7 @@ import type { Objects } from "../domain/geometry";
 import { lineEnds, linePath } from "../domain/lines";
 import { drawOrder } from "../domain/order";
 import type { BoardObject, FeatureObject, ImageObject, LabelOffset, LineObject, NoteObject, OutlinedObject, Point } from "../domain/wire";
-import { DEFAULT_NOTE_SIZE, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, NOTE_PADDING, ROOM_LABEL_SIZE } from "./style";
+import { DEFAULT_NOTE_SIZE, FEATURE_LABEL_GAP_RATIO, FEATURE_LABEL_SIZE, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, NOTE_PADDING, ROOM_LABEL_SIZE } from "./style";
 
 export type Measure = (text: string, size: number) => number;
 
@@ -123,9 +123,9 @@ function outlinedItem(base: ItemBase, object: OutlinedObject, objects: Objects, 
 }
 
 function featureItem(base: ItemBase, object: FeatureObject, anchor: Point, measure: Measure): FeatureItem {
-  const below = { x: base.center.x, y: anchor.y + object.h + ROOM_LABEL_SIZE };
+  const below = { x: base.center.x, y: anchor.y + object.h + FEATURE_LABEL_SIZE * FEATURE_LABEL_GAP_RATIO };
 
-  return { ...base, kind: object.kind, ...labelOf(object.props, below, ROOM_LABEL_SIZE, measure) };
+  return { ...base, kind: object.kind, ...labelOf(object.props, below, FEATURE_LABEL_SIZE, measure) };
 }
 
 function labelOf(props: { label?: string; label_at?: LabelOffset } | undefined, at: Point, size: number, measure: Measure): Labelled {
