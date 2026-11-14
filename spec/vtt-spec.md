@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.30, frozen for the v1 acceptance suite.
+Status: v0.31, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -595,6 +595,18 @@ Selected-room popover:
 - [UI-33c] Each object a tool places takes the options chosen for that tool; a polygon ([UI-27b]) takes the color and stays `poly`.
 - [UI-33d] A tool's options start at its kind's defaults and hold until changed or the page is reloaded; they are never sent or stored, and editing a selected object's properties does not change them.
 - [UI-33e] Choosing a tool option sends no op.
+- [UI-34] Ctrl/Cmd+C with exactly one object selected copies that object, keeping a snapshot of it as it is then; copying sends no op.
+- [UI-34b] The copy is kept only in the tab: it is never sent or stored, and a reload drops it.
+- [UI-34c] Ctrl/Cmd+C with no object or several objects selected leaves the held copy unchanged.
+- [UI-34d] Ctrl/Cmd+V adds a new object with a new id and the copy's kind, size, rotation and props, centered on the last pointer position over the board; a line's center is the midpoint of its ends.
+- [UI-34e] A pasted object lands as a dropped one does: snapped per [UI-8b] and [UI-26c], and parented per [ROOM-3].
+- [UI-34f] When the pointer is not over the board, the paste lands one grid period right of and below the copied object, or 20 world units with no grid.
+- [UI-34g] Ctrl/Cmd+V with nothing copied sends no op.
+- [UI-34h] A pasted object becomes the only selection when its `add` event arrives.
+- [UI-34i] A copied room carries its children as they were when copied; pasting adds the room, then each child under the new room at its copied relative position.
+- [UI-34j] A pasted line is detached: each end Attached when copied is Free at the attached object's world center at copy time, moved with the line.
+- [UI-34k] One paste is one undo step ([UNDO-3]), and each paste of the same copy adds new objects.
+- [UI-34l] During text entry, Ctrl/Cmd+C and Ctrl/Cmd+V act on the text, never on the board.
 
 ## TRACE — Traceability
 
@@ -616,6 +628,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.31: an object can be copied and pasted, so a repeated room, token or note need not be redrawn. Ctrl/Cmd+C keeps one selected object in the tab, a room with its contents, and Ctrl/Cmd+V adds a copy centered on the pointer as a drop would place it. A pasted line comes detached, since ends left on the original's objects would pin it in place. The copy never leaves the tab, so pasting into another chamber, and copying several objects at once, are left out. Added [UI-34] to [UI-34l].
 - v0.30: the landing page opened on a chamber-name box, and only the button below it said the box was for creating a chamber. Creating now takes one button, and the page names the chamber at random so that nobody collects a pile of "Untitled chamber"s; a name is easy to change inside. The server's default for an unnamed chamber is unchanged. Added [UI-10d].
 - v0.29: a placing tool shows its options before anything is placed, so a room, shape, POI or line comes out shaped, colored and routed as wanted instead of being fixed up afterwards. The options take the popover's place while the tool is active, hold for the tab until changed, and stay apart from the selection's properties. Reworded [UI-22d]; added [UI-33], [UI-33b], [UI-33c], [UI-33d], [UI-33e].
 - v0.28: the toolbar gets quicker to drive. "Feature" read as a software word, so the marker becomes a POI (point of interest), on the wire and in storage too; stored chambers holding features are dev data and are not migrated (ADR 0032). The image tool goes, since images arrive by dropping a file. The tools are reordered and gain keys, `1` `2` `3` for pan, select and room and `Q` `W` `E` for POI, note and line, shown on their buttons. Right-drag pans, Backspace deletes like Delete, and holding Shift replaces the keep-tool toggle. Reworded [OBJ-5b], [OBJ-6], [OBJ-15], [OBJ-17], [OPS-10j], [UI-1], [UI-1c], [UI-7b], [UI-13], [UI-23b], [UI-24f], [UI-24g], [UI-24h], [UI-26] to [UI-26g], [UI-29], [UI-31]; withdrew [UI-24i]; added [UI-1d], [UI-1e], [UI-24j].

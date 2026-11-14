@@ -1428,3 +1428,139 @@ Feature: User interface
     And Alice clicked the default color swatch
     When Alice clicks (150, 150) with the POI tool
     Then the new POI has color "#c9a66b" in Alice's model
+
+  @UI-34 @ui
+  Scenario: Copying an object sends nothing
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    When Alice presses Ctrl+C
+    Then Alice sent no op during the gesture
+
+  @UI-34d @ui
+  Scenario: A paste centers the copy on the pointer
+    Given an ellipse room "Hall" at (100, 100) sized 40 by 20
+    And Alice selected "Hall"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (300, 200)
+    Then the new room is at (280, 190) in Alice's model
+    And the new room has shape "ellipse" in Alice's model
+
+  @UI-34b @ui
+  Scenario: A reload drops the copy
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    And Alice pressed Ctrl+C
+    And Alice reloaded the page
+    When Alice presses Ctrl+V with the pointer at (300, 200)
+    Then Alice sent no op during the gesture
+
+  @UI-34c @ui
+  Scenario: Copying several objects keeps the earlier copy
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (200, 100) sized 60 by 60
+    And Alice selected "A"
+    And Alice pressed Ctrl+C
+    And Alice selected "A, B"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (300, 300)
+    Then the new note has size 40 by 40 in Alice's model
+
+  @UI-34e @ui
+  Scenario: A paste snaps to the grid
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (303, 207)
+    Then the new note is at (280, 190) in Alice's model
+
+  @UI-34e @ui
+  Scenario: A paste inside a room joins that room
+    Given a rect room "Hall" at (200, 100) sized 200 by 200
+    And a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (300, 200)
+    Then the new note is a child of "Hall" in Alice's model
+
+  @UI-34f @ui
+  Scenario: A paste with the pointer off the board lands beside the original
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    And Alice pressed Ctrl+C
+    And Alice moved the pointer off the board
+    When Alice presses Ctrl+V
+    Then the new note is at (110, 110) in Alice's model
+
+  @UI-34g @ui
+  Scenario: A paste with nothing copied sends nothing
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    When Alice presses Ctrl+V with the pointer at (300, 200)
+    Then Alice sent no op during the gesture
+
+  @UI-34h @ui
+  Scenario: A pasted object becomes the selection
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (300, 200)
+    Then the selection is the new note
+
+  @UI-34i @ui
+  Scenario: A pasted room brings its contents
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
+    And Alice selected "Hall"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (450, 250)
+    Then Alice sent exactly 2 ops during the gesture
+    And the new room is at (400, 200) in Alice's model
+    And the new note is a child of the new room in Alice's model
+    And the new note is at (10, 10) in Alice's model
+
+  @UI-34h @UI-34i @ui
+  Scenario: A pasted room becomes the selection without its contents
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
+    And Alice selected "Hall"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (450, 250)
+    Then the selection is the new room
+
+  @UI-34j @ui
+  Scenario: A pasted line comes detached
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a straight line "Rope" from "A" to (300, 120)
+    And Alice selected "Rope"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (210, 320)
+    Then the new line's ends are at (120, 320) and (300, 320)
+    And the first end of the new line is Free in Alice's model
+
+  @UI-34k @ui
+  Scenario: Undo removes a pasted room with its contents
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
+    And Alice selected "Hall"
+    And Alice pressed Ctrl+C
+    And Alice pressed Ctrl+V with the pointer at (450, 250)
+    When Alice presses undo
+    Then Alice's model holds 2 objects
+
+  @UI-34k @ui
+  Scenario: Each paste of a copy adds a new object
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    And Alice pressed Ctrl+C
+    And Alice pressed Ctrl+V with the pointer at (300, 200)
+    When Alice presses Ctrl+V with the pointer at (400, 200)
+    Then Alice's model holds 3 objects
+
+  @UI-34l @ui
+  Scenario: Ctrl+V while editing a note pastes no object
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    And Alice pressed Ctrl+C
+    And Alice double-clicked "A"
+    When Alice presses Ctrl+V
+    Then Alice sent no op during the gesture
