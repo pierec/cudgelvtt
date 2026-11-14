@@ -25,3 +25,5 @@ Each entry is one line, newest last:
 - 2026-11-12 | flake | `ui.feature`: A moved note snaps to the grid | failed, then passed on retry | closed 2026-11-12: not reproduced in 254 runs, including full ui runs under CPU load; the failure text was not kept
 
 - 2026-11-13 | flake | `sync.feature`: The echo applies the op | failed with a `PermissionError` starting the server, then passed on retry. `out/cudgelvtt` was rewritten at 19:03:24.34, 0.2 s after the scenario began, by a build outside the gate run, so the binary was not executable while being linked | closed 2026-11-13: harness noise from a concurrent rebuild, not product behavior
+
+- 2026-11-14 | flake | `ui.feature`: A history button shows its shortcut | failed, then passed on retry | open
