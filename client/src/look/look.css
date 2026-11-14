@@ -383,6 +383,10 @@
   font: 0.7rem/1 var(--obol-face);
 }
 
+.board [role="toolbar"] [data-part="help"] {
+  margin-left: auto;
+}
+
 .board [role="toolbar"] button[data-tool][aria-pressed="true"] kbd {
   border-color: currentcolor;
   color: var(--bone);
@@ -593,6 +597,29 @@
 
 .board #clear-confirmation button + button {
   margin-left: 6px;
+}
+
+.board #help {
+  max-width: 30rem;
+}
+
+.board #help table {
+  margin: 0 0 14px;
+  border-collapse: collapse;
+}
+
+.board #help td {
+  padding: 3px 12px 3px 0;
+  vertical-align: baseline;
+}
+
+.board #help kbd {
+  margin-right: 4px;
+  padding: 1px 4px;
+  border: 1px solid var(--hairline);
+  color: var(--ash);
+  font: 0.75rem/1 var(--obol-face);
+  white-space: nowrap;
 }
 
 .board #connection-banner {

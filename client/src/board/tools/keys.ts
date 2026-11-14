@@ -25,6 +25,25 @@ export const TOOL_KEYS: readonly { tool: Tool; code: string; label: string }[] =
   { tool: "line", code: "KeyE", label: "E" },
 ];
 
+export function toolLabel(tool: Tool): string {
+  return tool === "poi" ? "POI" : tool;
+}
+
+// The shortcuts the help lists ([UI-35b]) besides the tool keys, each with the keys that do it.
+export const BOARD_SHORTCUTS: readonly { keys: readonly string[]; action: string }[] = [
+  { keys: ["Space-drag", "middle-drag", "right-drag"], action: "pan the view" },
+  { keys: ["wheel"], action: "zoom" },
+  { keys: ["Delete", "Backspace"], action: "delete the selection" },
+  { keys: ["Shift"], action: "hold to keep the tool after placing or selecting" },
+  { keys: ["Enter"], action: "finish the polygon being drawn" },
+  { keys: ["Esc"], action: "abandon the polygon being drawn" },
+  { keys: ["Esc"], action: "drop the picked-up style" },
+  { keys: ["Ctrl/Cmd+Z"], action: "undo" },
+  { keys: ["Ctrl/Cmd+Shift+Z"], action: "redo" },
+  { keys: ["Ctrl/Cmd+C"], action: "copy the selected object" },
+  { keys: ["Ctrl/Cmd+V"], action: "paste at the pointer" },
+];
+
 export interface BoardKeyState {
   drawing: boolean;
   tool: string;

@@ -11,7 +11,6 @@ import type { KeyCommand } from "./tools/keys";
 const WHEEL_LINE_PIXELS = 40;
 const TEXT_ENTRY = "input, textarea, select, [contenteditable]";
 const SPACE_ACTIVATED = `${TEXT_ENTRY}, button, a[href], summary`;
-
 export interface BoardInput {
   pointerdown(event: PointerEvent): void;
   pointermove(event: PointerEvent): void;
@@ -33,6 +32,11 @@ function pageTextHighlighted(): boolean {
   const selection = window.getSelection();
 
   return selection !== null && !selection.isCollapsed;
+}
+
+// While a modal dialog is open, keys belong to it, never to the board behind it.
+function modalOpen(): boolean {
+  return document.querySelector("dialog:modal") !== null;
 }
 
 function matches(target: EventTarget | null, selector: string): boolean {
@@ -202,6 +206,10 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
 
   function keydown(event: KeyboardEvent): void {
     store.shiftHeld = event.shiftKey;
+
+    if (modalOpen()) {
+      return;
+    }
 
     const action = keyDown(
       {

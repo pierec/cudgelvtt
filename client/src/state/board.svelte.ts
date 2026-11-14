@@ -98,8 +98,6 @@ export class BoardStore {
   peers = $state.raw<Peer[]>([]);
   shown = $state.raw<Objects>(new Map());
   renderList = $state.raw<RenderItem[]>([]);
-  undoDepth = $state(0);
-  redoDepth = $state(0);
   rejoinOpen = $state(false);
   namePrompt = $state.raw<NamePrompt>({ open: false, name: "", refusal: "" });
   noteEdit = $state.raw<NoteEdit | null>(null);
@@ -128,7 +126,6 @@ export class BoardStore {
     this.ops = createOpQueue(`${chamberPath}/ops`, (op, outcome) => this.opSettled(op, outcome));
     this.history = createHistory({
       send: (op) => this.ops.submit(op),
-      onChange: () => this.showHistory(),
       onDiscarded: () => this.notify(DISCARDED_STEP_MESSAGE),
     });
   }
@@ -399,11 +396,6 @@ export class BoardStore {
 
   redo(): void {
     this.history.redo();
-  }
-
-  private showHistory(): void {
-    this.undoDepth = this.history.undoDepth();
-    this.redoDepth = this.history.redoDepth();
   }
 
   openNote(id: string): void {
