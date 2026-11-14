@@ -624,6 +624,15 @@ class Chamber:
         """The id of the object in the newest `add` op this tab sent."""
         return expect_eventually(lambda: (self._added_ids() or [None])[-1], ECHO_SECONDS, f"{self.name} sending an add")
 
+    def new_object_id_of_kind(self, kind: str) -> str:
+        """The id of the object in the newest `add` op of that kind this tab sent."""
+
+        def newest() -> str | None:
+            ids = [op["object"]["id"] for op in self.sent_ops(since_mark=False) if op["type"] == "add" and op["object"]["kind"] == kind]
+            return ids[-1] if ids else None
+
+        return expect_eventually(newest, ECHO_SECONDS, f"{self.name} sending an add of a {kind}")
+
     def adopt_new_object(self, nick: str) -> str:
         object_id = self.new_object_id()
         self.vtt.objects.adopt(nick, object_id)

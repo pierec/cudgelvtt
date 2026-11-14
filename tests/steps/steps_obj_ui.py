@@ -131,10 +131,10 @@ def _(vtt: Vtt, w: float, h: float, who: str):
     expect_eventually(sized, RECEIVE_SECONDS, f"the new image at {w} by {h} in {who}'s model")
 
 
-@then(rx("the new {kind} is at {at} in {who}'s model", kind=ENUM("kind", "image", "room"), at=POINT(), who=WHO()))
+@then(rx("the new {kind} is at {at} in {who}'s model", kind=ENUM("kind", "image", "room", "note"), at=POINT(), who=WHO()))
 def _(vtt: Vtt, kind: str, x: float, y: float, who: str):
     page = vtt.chamber_page(who)
-    object_id = page.new_object_id()
+    object_id = page.new_object_id_of_kind(kind)
 
     def placed() -> bool:
         found = page.model_object(object_id) or {}

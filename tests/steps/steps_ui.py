@@ -14,7 +14,7 @@ from steps.chamber import Chamber
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_eventually
 from steps.members import ChamberAccess
 from steps.rx import CLICKED, ENUM, INT, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, Fragment, parse_points, rx
-from steps.steps_common import DRAG_INTERMEDIATE, LOST_SOUL, RECEIVE_SECONDS, label_offset_of, points_match, post_by_another_member, sole_page
+from steps.steps_common import DRAG_INTERMEDIATE, END_WORD, LOST_SOUL, RECEIVE_SECONDS, expect_line_end, is_free, label_offset_of, points_match, post_by_another_member, sole_page
 from steps.vtt import VISITOR, Vtt
 
 JSON = dict[str, Any]
@@ -833,7 +833,7 @@ def expect_absent_seam(page: Chamber, read: Callable[[], tuple[bool, Any]], what
 
 
 def new_object_of_kind(page: Chamber, kind: str) -> str:
-    object_id = page.new_object_id()
+    object_id = page.new_object_id_of_kind(kind)
     expect_model(page, object_id, lambda obj: obj["kind"] == kind, f"the newest object {page.name} added being a {kind}")
     return object_id
 
@@ -1251,3 +1251,77 @@ def _(vtt: Vtt, kind: str, shape: str, who: str):
 def _(vtt: Vtt, kind: str, color: str, who: str):
     page = page_of(vtt, who)
     expect_model(page, new_object_of_kind(page, kind), lambda obj: str(obj["props"].get("color", "")).lower() == color.lower(), f"the new {kind} colored {color} in {who}'s model")
+
+
+OFF_THE_BOARD = (1, 1)
+
+
+def press_copy(vtt: Vtt, who: str) -> None:
+    page = page_of(vtt, who)
+    page.press_key("Control+c")
+    page.settle()
+
+
+def press_paste(vtt: Vtt, who: str, at: Point | None) -> None:
+    """Ctrl+V, with the pointer first moved to world `at` when given; each added object becomes `the new <kind>`."""
+    page = page_of(vtt, who)
+    before = len(page.sent_ops(since_mark=False))
+    if at is not None:
+        page.move(at)
+    page.press_key("Control+v")
+    page.settle()
+    for op in page.sent_ops(since_mark=False)[before:]:
+        if op["type"] == "add":
+            vtt.objects.adopt(f"the new {op['object']['kind']}", op["object"]["id"])
+
+
+@given(rx("{who} pressed Ctrl+C", who=WHO()))
+@when(rx("{who} presses Ctrl+C", who=WHO()))
+def _(vtt: Vtt, who: str):
+    press_copy(vtt, who)
+
+
+@given(rx("{who} pressed Ctrl+V with the pointer at {at}", who=WHO(), at=POINT()))
+@when(rx("{who} presses Ctrl+V with the pointer at {at}", who=WHO(), at=POINT()))
+def _(vtt: Vtt, who: str, x: float, y: float):
+    press_paste(vtt, who, (x, y))
+
+
+@when(rx("{who} presses Ctrl+V", who=WHO()))
+def _(vtt: Vtt, who: str):
+    press_paste(vtt, who, None)
+
+
+@given(rx("{who} moved the pointer off the board", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).page.mouse.move(*OFF_THE_BOARD)
+
+
+@given(rx("{who} reloaded the page", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).reload()
+
+
+@then(rx("the new note has size {size} in {who}'s model", size=SIZE(), who=WHO()))
+def _(vtt: Vtt, w: float, h: float, who: str):
+    page = page_of(vtt, who)
+    expect_model(page, new_object_of_kind(page, "note"), lambda obj: approx(obj["w"], w) and approx(obj["h"], h), f"the new note sized ({w}, {h}) in {who}'s model")
+
+
+@then(rx("the new note is a child of the new room in {who}'s model", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    room = page.new_object_id_of_kind("room")
+    expect_model(page, new_object_of_kind(page, "note"), lambda obj: obj.get("parent") == room, f"the new note a child of the new room in {who}'s model")
+
+
+@then(rx("the {which} end of the new line is Free in {who}'s model", which=END_WORD, who=WHO()))
+def _(vtt: Vtt, which: str, who: str):
+    page = page_of(vtt, who)
+    expect_line_end(page, new_object_of_kind(page, "line"), which, lambda end, line: is_free(end), f"the {which} end of the new line Free in {who}'s model")
+
+
+@then(rx("{who}'s model holds {n} objects", who=WHO(), n=INT("n")))
+def _(vtt: Vtt, who: str, n: int):
+    page = page_of(vtt, who)
+    expect_eventually(lambda: len(page.model_objects()) == n, RECEIVE_SECONDS, f"{who}'s model holding {n} objects")
