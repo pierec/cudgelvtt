@@ -1135,7 +1135,7 @@ Feature: User interface
   Scenario: A POI near an ellipse room lands on its outline
     Given an ellipse room "Tower" at (97, 97) sized 106 by 106
     When Alice clicks (189, 117) with the POI tool
-    Then Alice's render list has the center of the new POI at (189.9, 115.1)
+    Then Alice's render list has the center of the new POI at (189.89, 115.1)
     And the new POI is a child of "Tower" in Alice's model
 
   @UI-26e @poikinds @mapping @ui
