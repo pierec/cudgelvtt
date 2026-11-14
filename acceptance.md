@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 280/280. Scenarios passing: 513/513.
+IDs green: 281/281. Scenarios passing: 514/514.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -221,6 +221,7 @@ IDs green: 280/280. Scenarios passing: 513/513.
 | UI-9 | GREEN | 2 | ui |
 | UI-10b | GREEN | 1 | ui |
 | UI-10c | GREEN | 1 | ui |
+| UI-10d | GREEN | 1 | ui |
 | UI-11 | GREEN | 4 | ui |
 | UI-12 | GREEN | 2 | http, ui |
 | UI-13 | GREEN | 2 | ui |
@@ -618,6 +619,7 @@ IDs green: 280/280. Scenarios passing: 513/513.
 | ui.feature | Renaming in the top bar reaches other members | PASS |
 | ui.feature | Changing the grid in the top bar reaches other members | PASS |
 | ui.feature | The obol is displayed once after creation | PASS |
+| ui.feature | A chamber created from the landing page gets a generated name | PASS |
 | ui.feature | The shown obol can be copied | PASS |
 | ui.feature | The landing page admits a visitor with the obol alone | PASS |
 | ui.feature | A failed join shows a message | PASS |
