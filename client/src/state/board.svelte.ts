@@ -1,12 +1,14 @@
 // One tab's board: the committed model and what this tab alone holds around it (previews, selection, tool,
 // view, notices), the op queue, the undo history and the event stream. Widgets read its runes; tools call it.
 
+import { copyOf, pasted } from "../domain/clipboard";
+import type { Clipping } from "../domain/clipboard";
 import type { Objects } from "../domain/geometry";
 import { createHistory } from "../domain/history";
 import type { History, Outcome } from "../domain/history";
 import { applyOpEvent, applyPresence, applySnapshot, changedProps, createModel, createPreview, ownName, previewedObjects } from "../domain/model";
 import type { BoxKind, Model, Preview, Style } from "../domain/model";
-import { createOpQueue, keepEventStream, postName } from "../domain/sync";
+import { createOpQueue, keepEventStream, newId, postName } from "../domain/sync";
 import type { OpQueue, StreamKeeper } from "../domain/sync";
 import { createView } from "../domain/view";
 import type { View } from "../domain/view";
@@ -114,6 +116,7 @@ export class BoardStore {
   private readonly measure: Measure;
   private readonly pendingDeletes = new Set<string>();
   private readonly selectOnEcho = new Set<string>();
+  private clipboard: Clipping | null = null;
   private stream: StreamKeeper | null = null;
   private synced = false;
   private handledLostSoul = "";
@@ -363,6 +366,31 @@ export class BoardStore {
       this.pendingDeletes.add(id);
       this.submitAction({ type: "delete", id });
     }
+  }
+
+  // Keeps the one selected object for pasting, telling whether it did; with any other selection the held copy stays
+  // ([UI-34], [UI-34c]).
+  copySelection(): boolean {
+    const [only, ...others] = this.selection;
+    const copied = only !== undefined && others.length === 0 ? copyOf(only, this.shown) : null;
+    this.clipboard = copied ?? this.clipboard;
+
+    return copied !== null;
+  }
+
+  // Adds the held copy as new objects, one undo step selecting the copy alone ([UI-34h], [UI-34k]); false with
+  // nothing held ([UI-34g]).
+  paste(at: Point | null): boolean {
+    if (!this.clipboard) {
+      return false;
+    }
+
+    const [copy, ...children] = pasted(this.clipboard, at, this.shown, this.gestureGrid(), this.model.meta.grid_period, newId);
+    this.selectOnEcho.add(copy.id);
+    for (const object of [copy, ...children]) {
+      this.submitAction({ type: "add", object });
+    }
+    return true;
   }
 
   undo(): void {

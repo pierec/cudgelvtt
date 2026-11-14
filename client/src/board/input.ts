@@ -15,6 +15,7 @@ const SPACE_ACTIVATED = `${TEXT_ENTRY}, button, a[href], summary`;
 export interface BoardInput {
   pointerdown(event: PointerEvent): void;
   pointermove(event: PointerEvent): void;
+  pointerleave(): void;
   pointerup(event: PointerEvent): void;
   abandon(): void;
   click(event: MouseEvent): void;
@@ -27,6 +28,13 @@ export interface BoardInput {
   blur(): void;
 }
 
+// Text highlighted on the page, such as a notice's, which Ctrl/Cmd+C copies instead of an object.
+function pageTextHighlighted(): boolean {
+  const selection = window.getSelection();
+
+  return selection !== null && !selection.isCollapsed;
+}
+
 function matches(target: EventTarget | null, selector: string): boolean {
   return target instanceof Element && target.closest(selector) !== null;
 }
@@ -37,7 +45,7 @@ export function resetZoomOf(store: BoardStore, canvas: HTMLCanvasElement): void 
 }
 
 export function createInput(store: BoardStore, canvas: HTMLCanvasElement): BoardInput {
-  const pointer = { pressedAt: null as Point | null, moved: false, spaceHeld: false };
+  const pointer = { pressedAt: null as Point | null, moved: false, spaceHeld: false, over: null as Point | null };
 
   function canvasPosition(event: MouseEvent): Point {
     const box = canvas.getBoundingClientRect();
@@ -89,6 +97,8 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
   }
 
   function pointermove(event: PointerEvent): void {
+    pointer.over = worldPosition(event);
+
     const gesture = store.gesture;
     const pressed = pointer.pressedAt;
     if (!gesture || (pressed && event.clientX === pressed.x && event.clientY === pressed.y && !pointer.moved)) {
@@ -152,7 +162,8 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
     }
   }
 
-  function run(command: KeyCommand, tool: Tool | undefined): void {
+  // Runs a key's command, telling whether a clipboard key acted on the board and so keeps it from the page.
+  function run(command: KeyCommand, tool: Tool | undefined): boolean {
     switch (command) {
       case "hold-space":
         pointer.spaceHeld = true;
@@ -180,7 +191,13 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
       case "redo":
         store.redo();
         break;
+      case "copy":
+        return !pageTextHighlighted() && store.copySelection();
+      case "paste":
+        return store.paste(pointer.over);
     }
+
+    return false;
   }
 
   function keydown(event: KeyboardEvent): void {
@@ -205,8 +222,8 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
       event.preventDefault();
     }
 
-    if (action.command) {
-      run(action.command, action.tool);
+    if (action.command && run(action.command, action.tool)) {
+      event.preventDefault();
     }
   }
 
@@ -229,6 +246,9 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
   return {
     pointerdown,
     pointermove,
+    pointerleave: () => {
+      pointer.over = null;
+    },
     pointerup,
     abandon: () => store.abandonGesture(),
     click,

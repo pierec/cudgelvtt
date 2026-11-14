@@ -76,6 +76,7 @@
   bind:this={canvas}
   onpointerdown={(event) => input?.pointerdown(event)}
   onpointermove={(event) => input?.pointermove(event)}
+  onpointerleave={() => input?.pointerleave()}
   onpointerup={(event) => input?.pointerup(event)}
   onpointercancel={() => input?.abandon()}
   onlostpointercapture={() => input?.abandon()}
