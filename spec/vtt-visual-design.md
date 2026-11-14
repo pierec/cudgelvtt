@@ -178,9 +178,8 @@ name.
 Landing:
 
 - Wordmark: `Cudgel VTT`
-- Create form: no field; the line "Open a new chamber. It gets a name you can
-  change inside." and button "Create chamber". The page names the chamber
-  `The {Adjective} {Place}` ([UI-10d])
+- Create form: no field and no copy, only the button "Open a New Chamber".
+  The page names the chamber `The {Adjective} {Place}` ([UI-10d])
 - Join form: label "Obol"; button "Join"
 - Obol reveal: "Your chamber is …" (chamber link), "obol: …", button "Copy",
   "This obol cannot be shown again. Keep it to let others in."
@@ -411,7 +410,8 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
 
 ## Decisions taken (2026-11-14, create panel)
 
-38. The create panel has **no name field**, only a one-line explanation and the
-    "Create chamber" button, aligned with the join panel's button. The landing
+38. The create panel has **no name field and no copy**, only a larger
+    "Open a New Chamber" button centred in the panel; its label is in title
+    case, unlike the labels of decision 13. The landing
     page generates `The {Adjective} {Place}` names ([UI-10d]), superseding 12;
     the server's "Untitled chamber" default stays for API callers.
