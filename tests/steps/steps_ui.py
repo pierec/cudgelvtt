@@ -74,11 +74,6 @@ def drawn_label(page: Chamber, object_id: str) -> JSON:
     return label
 
 
-def share_panel_content(page: Chamber) -> str:
-    panel = page.loc("share_panel")
-    fields = panel.locator("input, textarea").evaluate_all("(items) => items.map((item) => item.value)")
-    links = panel.locator("a[href]").evaluate_all("(items) => items.map((item) => item.href)")
-    return "\n".join([page.share_panel_text(), *fields, *links])
 
 
 @when(rx("{who} selects the {tool} tool", who=WHO(), tool=TOOL))
@@ -332,26 +327,15 @@ def _(vtt: Vtt, who: str, period: float):
     expect_eventually(lambda: approx(page.grid_period(), period, ECHO_TOLERANCE), RECEIVE_SECONDS, f"{who}'s grid period being {period}")
 
 
-@when(rx("{who} opens the share panel", who=WHO()))
+@when(rx("{who} clicks the wordmark", who=WHO()))
 def _(vtt: Vtt, who: str):
-    page_of(vtt, who).open_share_panel()
+    page_of(vtt, who).loc("wordmark").click()
 
 
-@then("the share panel shows the chamber URL")
-def _(vtt: Vtt):
-    page = sole_page(vtt)
-    path = vtt.current_chamber.path
-    expect_eventually(lambda: path in share_panel_content(page), RECEIVE_SECONDS, f"the share panel showing {path}")
-
-
-@then("the share panel does not contain the obol")
-def _(vtt: Vtt):
-    page = sole_page(vtt)
-    path = vtt.current_chamber.path
-    content = expect_eventually(lambda: share_panel_content(page) if path in share_panel_content(page) else None, RECEIVE_SECONDS, "the share panel finishing rendering")
-    assert vtt.current_chamber.secret.lower() not in content.lower(), "the share panel shows the obol"
-    tokens = OBOL.findall(content)
-    assert not tokens, f"the share panel shows obol-like token(s): {tokens}"
+@then(rx("{who} is on the landing page", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    expect_eventually(page.landing_shown, RECEIVE_SECONDS, f"{who} reaching the landing page")
 
 
 @given("a visitor on the landing page")
@@ -857,6 +841,11 @@ def _(vtt: Vtt, who: str):
 @when(rx("{who} clicks the swatch {color}", who=WHO(), color=QUOTED("color")))
 def _(vtt: Vtt, who: str, color: str):
     page_of(vtt, who).click_swatch(color)
+
+
+@when(rx("{who} clicks the default color swatch", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).loc("default_color").click()
 
 
 @given(rx("{who} picked the fill color {color} in another chamber", who=WHO(), color=QUOTED("color")))

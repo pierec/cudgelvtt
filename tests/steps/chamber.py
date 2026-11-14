@@ -67,8 +67,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "undo": _name("button", "undo"),
     "redo": _name("button", "redo"),
     "zoom_reset": _name("button", "reset zoom"),
-    "share": _name("button", "share"),
-    "share_panel": _name("dialog", "share"),
+    "wordmark": _name("link", "Cudgel VTT"),
     "clear": _name("button", "clear"),
     "clear_confirmation": lambda page: page.get_by_role("alertdialog"),
     "clear_confirm": lambda page: page.get_by_role("alertdialog").get_by_role("button", name="confirm", exact=True),
@@ -85,6 +84,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "popover.color": lambda page: page.get_by_label("color", exact=True),
     "popover.route": _name("combobox", "route"),
     "recent_colors": _name("list", "recent colors"),
+    "default_color": _name("button", "default color"),
     "popover.front": _name("button", "front"),
     "popover.back": _name("button", "back"),
     "popover.delete": _name("button", "delete"),
@@ -1013,12 +1013,6 @@ class Chamber:
     def redo_disabled(self) -> bool:
         return self.loc("redo").is_disabled()
 
-    def open_share_panel(self) -> None:
-        self.loc("share").click()
-
-    def share_panel_text(self) -> str:
-        return self.loc("share_panel").inner_text()
-
     def request_clear(self) -> None:
         """Click clear without blocking on a native `confirm`; then see either that dialog or an in-page alertdialog."""
         self._dialog = None
@@ -1151,6 +1145,9 @@ class Chamber:
         """The tab's current path. `page.url` only moves when Playwright dispatches events, so yield to it first."""
         self.page.wait_for_timeout(1)
         return urlsplit(self.page.url).path
+
+    def landing_shown(self) -> bool:
+        return self.path == "/" and self.loc("landing.create").is_visible()
 
     def board_shown(self) -> bool:
         """The board shell is up: its canvas is visible and no join form is."""
