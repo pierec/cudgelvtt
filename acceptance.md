@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 281/281. Scenarios passing: 514/514.
+IDs green: 293/293. Scenarios passing: 529/529.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -285,6 +285,18 @@ IDs green: 281/281. Scenarios passing: 514/514.
 | UI-33c | GREEN | 5 | ui |
 | UI-33d | GREEN | 6 | ui |
 | UI-33e | GREEN | 1 | ui |
+| UI-34 | GREEN | 1 | ui |
+| UI-34b | GREEN | 1 | ui |
+| UI-34c | GREEN | 1 | ui |
+| UI-34d | GREEN | 1 | ui |
+| UI-34e | GREEN | 2 | ui |
+| UI-34f | GREEN | 1 | ui |
+| UI-34g | GREEN | 1 | ui |
+| UI-34h | GREEN | 2 | ui |
+| UI-34i | GREEN | 2 | ui |
+| UI-34j | GREEN | 1 | ui |
+| UI-34k | GREEN | 2 | ui |
+| UI-34l | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -771,6 +783,21 @@ IDs green: 281/281. Scenarios passing: 514/514.
 | ui.feature | Choosing a tool option sends nothing | PASS |
 | ui.feature | A color chosen for a tool joins the recent colors | PASS |
 | ui.feature | The tool options' default swatch restores the kind's default color | PASS |
+| ui.feature | Copying an object sends nothing | PASS |
+| ui.feature | A paste centers the copy on the pointer | PASS |
+| ui.feature | A reload drops the copy | PASS |
+| ui.feature | Copying several objects keeps the earlier copy | PASS |
+| ui.feature | A paste snaps to the grid | PASS |
+| ui.feature | A paste inside a room joins that room | PASS |
+| ui.feature | A paste with the pointer off the board lands beside the original | PASS |
+| ui.feature | A paste with nothing copied sends nothing | PASS |
+| ui.feature | A pasted object becomes the selection | PASS |
+| ui.feature | A pasted room brings its contents | PASS |
+| ui.feature | A pasted room becomes the selection without its contents | PASS |
+| ui.feature | A pasted line comes detached | PASS |
+| ui.feature | Undo removes a pasted room with its contents | PASS |
+| ui.feature | Each paste of a copy adds a new object | PASS |
+| ui.feature | Ctrl+V while editing a note pastes no object | PASS |
 | undo.feature | A reload empties the history | PASS |
 | undo.feature | A second tab has its own history | PASS |
 | undo.feature | An echoed op enters the history | PASS |
