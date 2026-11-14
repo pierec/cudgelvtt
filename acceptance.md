@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 273/273. Scenarios passing: 488/488.
+IDs green: 275/275. Scenarios passing: 496/496.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -202,7 +202,9 @@ IDs green: 273/273. Scenarios passing: 488/488.
 | API-7 | GREEN | 2 | http |
 | UI-1 | GREEN | 2 | ui |
 | UI-1b | GREEN | 2 | ui |
-| UI-1c | GREEN | 1 | ui |
+| UI-1c | GREEN | 2 | ui |
+| UI-1d | GREEN | 3 | ui |
+| UI-1e | GREEN | 2 | ui |
 | UI-2 | GREEN | 1 | ui |
 | UI-2b | GREEN | 3 | ui |
 | UI-2c | GREEN | 2 | ui |
@@ -213,7 +215,7 @@ IDs green: 273/273. Scenarios passing: 488/488.
 | UI-5 | GREEN | 1 | ui |
 | UI-7 | GREEN | 2 | ui |
 | UI-7c | GREEN | 4 | ui |
-| UI-7b | GREEN | 2 | ui |
+| UI-7b | GREEN | 3 | ui |
 | UI-8 | GREEN | 2 | ui |
 | UI-8b | GREEN | 14 | ui |
 | UI-9 | GREEN | 2 | ui |
@@ -250,7 +252,7 @@ IDs green: 273/273. Scenarios passing: 488/488.
 | UI-24f | GREEN | 3 | ui |
 | UI-24g | GREEN | 6 | ui |
 | UI-24h | GREEN | 2 | ui |
-| UI-24i | GREEN | 3 | ui |
+| UI-24j | GREEN | 4 | ui |
 | UI-25 | GREEN | 1 | ui |
 | UI-25b | GREEN | 1 | ui |
 | UI-25c | GREEN | 2 | ui |
@@ -431,7 +433,7 @@ IDs green: 273/273. Scenarios passing: 488/488.
 | obj.feature | A line can mix a free end and an attached end | PASS |
 | obj.feature | A line keeps its route | PASS |
 | obj.feature | A line with a size is rejected | PASS |
-| obj.feature | A feature carries its props | PASS |
+| obj.feature | A POI carries its props | PASS |
 | obj.feature | A labelled object keeps its label offset | PASS |
 | ops.feature | An add op applies | PASS |
 | ops.feature | A duplicate live id is rejected | PASS |
@@ -452,7 +454,7 @@ IDs green: 273/273. Scenarios passing: 488/488.
 | ops.feature | An out-of-range op id is rejected | PASS |
 | ops.feature | A 64-byte op id is accepted | PASS |
 | ops.feature | A color that is not six hex digits is rejected | PASS |
-| ops.feature | A line or feature color that is not six hex digits is rejected | PASS |
+| ops.feature | A line or POI color that is not six hex digits is rejected | PASS |
 | ops.feature | A props patch with a malformed color is rejected | PASS |
 | ops.feature | A six-digit hex color is accepted | PASS |
 | ops.feature | Seq numbers are contiguous from 1 | PASS |
@@ -525,7 +527,7 @@ IDs green: 273/273. Scenarios passing: 488/488.
 | room.feature | Children draw directly above their room | PASS |
 | room.feature | A note cannot be the parent of an object | PASS |
 | room.feature | A room cannot have a parent | PASS |
-| room.feature | A feature can stand in a room | PASS |
+| room.feature | A POI can stand in a room | PASS |
 | room.feature | A reparent patch needs both coordinates | PASS |
 | room.feature | A complete reparent patch applies | PASS |
 | room.feature | Moving a room is a single op | PASS |
@@ -567,6 +569,12 @@ IDs green: 273/273. Scenarios passing: 488/488.
 | ui.feature | The wheel zooms the view | PASS |
 | ui.feature | The reset control restores the zoom | PASS |
 | ui.feature | The view pans | PASS |
+| ui.feature | A right press on the canvas opens no context menu | PASS |
+| ui.feature | A key chooses a tool | PASS |
+| ui.feature | A tool key typed into a note leaves the tool unchanged | PASS |
+| ui.feature | A tool key with Ctrl leaves the tool unchanged | PASS |
+| ui.feature | A tool button shows its key | PASS |
+| ui.feature | A history button shows its shortcut | PASS |
 | ui.feature | Dragging out a box creates one object | PASS |
 | ui.feature | The popover edits a room size | PASS |
 | ui.feature | The popover changes a room shape | PASS |
@@ -586,6 +594,7 @@ IDs green: 273/273. Scenarios passing: 488/488.
 | ui.feature | A click inside a polygon's outline selects it | PASS |
 | ui.feature | A click inside a polygon's box but outside its outline selects nothing | PASS |
 | ui.feature | The Del key deletes with one op per object | PASS |
+| ui.feature | The Backspace key deletes the selection | PASS |
 | ui.feature | The popover deletes the selection | PASS |
 | ui.feature | Snapping starts on | PASS |
 | ui.feature | Toggling snapping stays local to one client | PASS |
@@ -598,7 +607,7 @@ IDs green: 273/273. Scenarios passing: 488/488.
 | ui.feature | A drawn line's free ends snap to the grid | PASS |
 | ui.feature | Polygon vertices snap to the grid | PASS |
 | ui.feature | A dragged vertex snaps to the grid | PASS |
-| ui.feature | A moved feature snaps to the grid | PASS |
+| ui.feature | A moved POI snaps to the grid | PASS |
 | ui.feature | A dropped image snaps to the grid | PASS |
 | ui.feature | Snapping off keeps exact positions | PASS |
 | ui.feature | Renaming in the top bar reaches other members | PASS |
@@ -659,21 +668,22 @@ IDs green: 273/273. Scenarios passing: 488/488.
 | ui.feature | Only the shared style fields apply | PASS |
 | ui.feature | An object sharing no style is left alone | PASS |
 | ui.feature | The paintbrush copies a line's style to another line | PASS |
-| ui.feature | A feature takes only the color of a room's style | PASS |
+| ui.feature | A POI takes only the color of a room's style | PASS |
 | ui.feature | A polygon passes on only its color | PASS |
 | ui.feature | Esc drops the picked-up style | PASS |
 | ui.feature | Another tool drops the picked-up style | PASS |
 | ui.feature | Placing a room returns to the select tool | PASS |
-| ui.feature | Placing a feature returns to the select tool | PASS |
+| ui.feature | Placing a POI returns to the select tool | PASS |
 | ui.feature | Finishing a polygon returns to the select tool | PASS |
 | ui.feature | Abandoning a polygon keeps the room tool | PASS |
 | ui.feature | A click with the line tool that adds nothing keeps the line tool | PASS |
 | ui.feature | A just-placed room moves with a drag | PASS |
 | ui.feature | A click that selects with a placing tool returns to the select tool | PASS |
-| ui.feature | A click on a feature with the feature tool returns to the select tool | PASS |
-| ui.feature | A kept room tool stays active after placing a room | PASS |
-| ui.feature | A kept room tool stays active after selecting an object | PASS |
-| ui.feature | Keep tool lasts across tool changes | PASS |
+| ui.feature | A click on a POI with the POI tool returns to the select tool | PASS |
+| ui.feature | A room drawn with Shift held keeps the room tool | PASS |
+| ui.feature | A POI placed with Shift held keeps the POI tool | PASS |
+| ui.feature | A polygon finished with Shift held keeps the room tool | PASS |
+| ui.feature | A shift-click that selects with a placing tool keeps the tool | PASS |
 | ui.feature | A placed room becomes the selection | PASS |
 | ui.feature | A drawn line becomes the selection | PASS |
 | ui.feature | A plain click with the room or shape tool selects an object | PASS |
@@ -684,33 +694,33 @@ IDs green: 273/273. Scenarios passing: 488/488.
 | ui.feature | A click on empty board with the line tool adds nothing | PASS |
 | ui.feature | Shift-click with a placing tool extends the selection | PASS |
 | ui.feature | Shift-click with the line tool extends the selection | PASS |
-| ui.feature | Shift-click with the feature tool extends the selection | PASS |
+| ui.feature | Shift-click with the POI tool extends the selection | PASS |
 | ui.feature | Drawing a room shows its size | PASS |
 | ui.feature | Resizing a shape shows its size | PASS |
 | ui.feature | The readout shows the snapped size | PASS |
 | ui.feature | An unsnapped size is rounded to whole units | PASS |
 | ui.feature | The readout clears on release | PASS |
-| ui.feature | The feature tool places a feature centered on the click | PASS |
-| ui.feature | A placed feature centers on the nearest grid intersection | PASS |
-| ui.feature | A placed feature is one grid period square | PASS |
-| ui.feature | A click inside a room places a feature in it | PASS |
-| ui.feature | A click on a feature with the feature tool selects it | PASS |
-| ui.feature | A placed feature becomes the selection | PASS |
-| ui.feature | A feature placed near a wall lands on the wall | PASS |
-| ui.feature | A feature placed just outside a room lands on its wall | PASS |
-| ui.feature | A feature placed beyond 0.4 of a grid period from a wall snaps to the grid | PASS |
-| ui.feature | A feature in the cell beside a wall stays on the grid | PASS |
-| ui.feature | A feature placed beyond one grid period of every wall snaps to the grid | PASS |
-| ui.feature | A dragged feature lands on the nearest wall | PASS |
-| ui.feature | The nearest of two rooms takes the feature | PASS |
-| ui.feature | Between two equally near rooms the topmost takes the feature | PASS |
-| ui.feature | Between two equally near rooms the room clicked inside takes the feature | PASS |
-| ui.feature | A feature placed on a shared wall belongs to the room it was aimed at | PASS |
-| ui.feature | A feature dropped on a shared wall belongs to the room it was aimed at | PASS |
-| ui.feature | With snapping off a feature does not snap to a wall | PASS |
-| ui.feature | A feature near an ellipse room lands on its outline | PASS |
-| ui.feature | A feature does not snap to a shape's outline | PASS |
-| ui.feature | A dragged feature shows where it will land on a wall | PASS |
+| ui.feature | The POI tool places a POI centered on the click | PASS |
+| ui.feature | A placed POI centers on the nearest grid intersection | PASS |
+| ui.feature | A placed POI is one grid period square | PASS |
+| ui.feature | A click inside a room places a POI in it | PASS |
+| ui.feature | A click on a POI with the POI tool selects it | PASS |
+| ui.feature | A placed POI becomes the selection | PASS |
+| ui.feature | A POI placed near a wall lands on the wall | PASS |
+| ui.feature | A POI placed just outside a room lands on its wall | PASS |
+| ui.feature | A POI placed beyond 0.4 of a grid period from a wall snaps to the grid | PASS |
+| ui.feature | A POI in the cell beside a wall stays on the grid | PASS |
+| ui.feature | A POI placed beyond one grid period of every wall snaps to the grid | PASS |
+| ui.feature | A dragged POI lands on the nearest wall | PASS |
+| ui.feature | The nearest of two rooms takes the POI | PASS |
+| ui.feature | Between two equally near rooms the topmost takes the POI | PASS |
+| ui.feature | Between two equally near rooms the room clicked inside takes the POI | PASS |
+| ui.feature | A POI placed on a shared wall belongs to the room it was aimed at | PASS |
+| ui.feature | A POI dropped on a shared wall belongs to the room it was aimed at | PASS |
+| ui.feature | With snapping off a POI does not snap to a wall | PASS |
+| ui.feature | A POI near an ellipse room lands on its outline | PASS |
+| ui.feature | A POI does not snap to a shape's outline | PASS |
+| ui.feature | A dragged POI shows where it will land on a wall | PASS |
 | ui.feature | Clicks with the room tool draw a polygon | PASS |
 | ui.feature | Enter finishes a polygon | PASS |
 | ui.feature | Clicking the first vertex finishes a polygon | PASS |
@@ -728,10 +738,10 @@ IDs green: 273/273. Scenarios passing: 488/488.
 | ui.feature | An unchanged label sends nothing | PASS |
 | ui.feature | Dragging a selected room's label moves only the label | PASS |
 | ui.feature | A second label drag adds to the offset | PASS |
-| ui.feature | Dragging the label of an unselected feature moves the feature | PASS |
+| ui.feature | Dragging the label of an unselected POI moves the POI | PASS |
 | ui.feature | A dragged label keeps its exact offset with snapping on | PASS |
-| ui.feature | A feature is drawn as a box filled with its color | PASS |
-| ui.feature | A feature shows its label below its box | PASS |
+| ui.feature | A POI is drawn as a box filled with its color | PASS |
+| ui.feature | A POI shows its label below its box | PASS |
 | ui.feature | A line label sits at the middle of its path | PASS |
 | ui.feature | A line label sits at the middle of its drawn path | PASS |
 | ui.feature | A room label with an offset is drawn off its default position | PASS |
@@ -752,7 +762,7 @@ IDs green: 273/273. Scenarios passing: 488/488.
 | undo.feature | Undoing a room delete restores its children | PASS |
 | undo.feature | A move of a freed child blocks the room delete undo | PASS |
 | undo.feature | Undoing a room delete re-attaches lines | PASS |
-| undo.feature | Undoing a feature delete re-attaches lines | PASS |
+| undo.feature | Undoing a POI delete re-attaches lines | PASS |
 | undo.feature | A move of a freed line end blocks the delete undo | PASS |
 | undo.feature | Redo re-applies an undone move | PASS |
 | undo.feature | A new action empties the redo list | PASS |
