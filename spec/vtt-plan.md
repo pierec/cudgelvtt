@@ -408,8 +408,8 @@ transport must not shape the core.
       per connection, and odin-http and its six patches are out of the
       product. The 272 `http` scenarios, `make test-transport` and
       `tools/crash_gate.py` pass. `web` shrank by about 250 lines; `httpd`
-      is about 465. Only the M0 spike still builds on odin-http
-      (`make spike` fetches it).
+      is about 465. The M0 spikes, the last code on odin-http, were
+      removed 2026-11-14; git history keeps them.
 - [x] Uploads to one chamber take turns in `store.write_image`, so racing
       uploads cannot together exceed the image quota.
 - [x] Chunked request bodies are accepted (ADR 0022): `chunked` only, with

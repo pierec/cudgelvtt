@@ -1,8 +1,5 @@
 #!/usr/bin/env -S uv run
-"""Fetch the pinned third-party sources into deps/ and check the Odin compiler.
-
-The product needs only SQLite. `--spike` also fetches odin-http, which the M0 spike is built on.
-"""
+"""Fetch the pinned third-party sources into deps/ and check the Odin compiler."""
 
 import hashlib
 import io
@@ -14,9 +11,6 @@ import zipfile
 from pathlib import Path
 
 ODIN_VERSION = "dev-2026-10:84bc3fc21"
-
-ODIN_HTTP_REPO = "https://github.com/laytan/odin-http.git"
-ODIN_HTTP_COMMIT = "fac113fbd828aad3d71479a534b5de4358b6a07b"
 
 SQLITE_RELEASE = "sqlite-amalgamation-3540100"
 SQLITE_URL = f"https://sqlite.org/2026/{SQLITE_RELEASE}.zip"
@@ -51,20 +45,6 @@ def check_client_toolchain() -> None:
         sys.exit(f"expected npm {engines['npm']}, found: {npm}")
 
 
-def fetch_odin_http() -> None:
-    target = DEPS / "odin-http"
-
-    if not target.exists():
-        run("git", "clone", "--quiet", ODIN_HTTP_REPO, str(target))
-
-    run("git", "reset", "--quiet", "--hard", cwd=target)
-    run("git", "clean", "--quiet", "-fd", cwd=target)
-
-    if run("git", "rev-parse", "HEAD", cwd=target) != ODIN_HTTP_COMMIT:
-        run("git", "fetch", "--quiet", "origin", cwd=target)
-        run("git", "checkout", "--quiet", ODIN_HTTP_COMMIT, cwd=target)
-
-
 def fetch_sqlite() -> None:
     target = DEPS / "sqlite"
 
@@ -88,9 +68,6 @@ def main() -> None:
     check_compiler()
     check_client_toolchain()
     fetch_sqlite()
-
-    if "--spike" in sys.argv[1:]:
-        fetch_odin_http()
 
 
 if __name__ == "__main__":

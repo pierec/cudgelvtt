@@ -4,7 +4,7 @@ PACKAGES := $(SRC) $(SRC)/core $(SRC)/web $(SRC)/store $(SRC)/json_number $(SRC)
 LINK     := -extra-linker-flags:-static
 SQLITE_LIB := out/libsqlite3.a
 
-.PHONY: all build release run test client client-check client-test client-audit client-signatures lockfile-check test-bdd test-transport step-lint spec-coverage check check-arch gate hooks vet clean deps spike spike-threaded
+.PHONY: all build release run test client client-check client-test client-audit client-signatures lockfile-check test-bdd test-transport step-lint spec-coverage check check-arch gate hooks vet clean deps
 
 all: build
 
@@ -88,10 +88,3 @@ $(SQLITE_LIB): deps/sqlite/sqlite3.c
 	mkdir -p out
 	cc -c -O2 -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DQS=0 deps/sqlite/sqlite3.c -o out/sqlite3.o
 	ar rcs $@ out/sqlite3.o
-
-spike: $(SQLITE_LIB)
-	uv run tools/fetch_deps.py --spike
-	odin build spike/m0 -collection:deps=deps -out:out/spike-m0 -o:speed -extra-linker-flags:-static
-
-spike-threaded: $(SQLITE_LIB)
-	odin build spike/threaded -out:out/spike-threaded -o:speed -extra-linker-flags:-static
