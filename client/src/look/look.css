@@ -143,7 +143,7 @@
 .threshold .panels {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  align-items: start;
+  align-items: stretch;
   gap: 1rem;
 }
 
@@ -155,6 +155,22 @@
   margin: 0;
   padding: 1.5rem 1.4rem;
   background: var(--panel);
+}
+
+.threshold #create {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.threshold #create .lead {
+  margin: 0 0 0.9rem;
+  color: var(--ash);
+  font-size: 0.95rem;
+}
+
+.threshold #create button {
+  margin-top: auto;
 }
 
 .threshold label {
@@ -174,10 +190,6 @@
   background: var(--ink);
   color: var(--bone);
   font: 1rem/1.4 var(--obol-face);
-}
-
-.threshold input[name="name"] {
-  font-family: var(--body-face);
 }
 
 .threshold button {

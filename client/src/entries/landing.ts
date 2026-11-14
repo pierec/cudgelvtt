@@ -1,4 +1,4 @@
-export {};
+import { generateChamberName } from "../domain/chamber-names";
 
 function required<T extends Element>(root: ParentNode, selector: string): T {
   const found = root.querySelector<T>(selector);
@@ -23,7 +23,6 @@ const reveal = required<HTMLElement>(document, '[aria-label="obol"]');
 
 const GENERIC_FAILURE = "Could not create the chamber. Try again.";
 const FAILURE_MESSAGES: Record<string, string> = {
-  invalid_name: "Enter a name of 1 to 120 characters.",
   chamber_limit: "This server holds no more chambers.",
 };
 
@@ -46,11 +45,11 @@ required<HTMLElement>(reveal, "[data-copy]").addEventListener("click", () => {
   void navigator.clipboard.writeText(required<HTMLElement>(reveal, "[data-obol]").textContent ?? "");
 });
 
-async function create(fields: { name?: string }): Promise<void> {
+async function create(name: string): Promise<void> {
   const response = await fetch(createForm.action, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(fields),
+    body: JSON.stringify({ name }),
   });
 
   if (response.ok) {
@@ -66,8 +65,7 @@ createForm.addEventListener("submit", (event) => {
   event.preventDefault();
   failure.hidden = true;
 
-  const name = String(new FormData(createForm).get("name")).trim();
-  create(name === "" ? {} : { name }).catch(() => showFailure(GENERIC_FAILURE));
+  create(generateChamberName()).catch(() => showFailure(GENERIC_FAILURE));
 });
 
 const joinFailure = required<HTMLElement>(joinForm, '[role="alert"]');
