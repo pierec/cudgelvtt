@@ -1,5 +1,6 @@
 """Step definitions: ui, and the single `@ui` scenarios of cham, mem, ops and pres."""
 
+import html
 import re
 from collections.abc import Callable
 from typing import Any
@@ -22,6 +23,8 @@ Point = tuple[float, float]
 FULL_ZOOM = 1.0
 ZOOM_TOLERANCE = 1e-6
 OBOL = re.compile(r"\b[2-9A-HJKMNP-Z]{8}-[2-9A-HJKMNP-Z]{9}\b")
+GENERATED_CHAMBER_NAME = re.compile(r"The \S+( \S+)+")
+CHAMBER_TITLE = re.compile(r'<h1 class="chamber-title">(.*?)</h1>', re.DOTALL)
 TOOLS = ("pan", "select", "room", "poi", "note", "line", "shape", "paintbrush")
 TOOL_KEY_CODES = ("1", "2", "3", "Q", "W", "E")
 TOOL = OBJECT_WORD("tool", *TOOLS)
@@ -429,6 +432,21 @@ def _(vtt: Vtt):
 def _(vtt: Vtt):
     page = vtt.chamber_page(VISITOR)
     expect_eventually(page.obol_warning_visible, RECEIVE_SECONDS, "the obol warning appearing")
+
+
+@then("the created chamber has a generated name")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(lambda: OBOL.search(page.obol_text()), RECEIVE_SECONDS, "an obol appearing in the obol region")
+
+    reply = vtt.visitor.get(f"/c/{page.created_chamber_id()}")
+    assert reply.status == 200, f"join page answered {reply.status}"
+
+    title = CHAMBER_TITLE.search(reply.text)
+    assert title is not None, "the join page has no chamber title"
+
+    name = html.unescape(title.group(1)).strip()
+    assert GENERATED_CHAMBER_NAME.fullmatch(name), f"chamber name {name!r} is not a generated name"
 
 
 @given("a visitor shown the obol of a new chamber")

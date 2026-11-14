@@ -105,6 +105,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "landing.obol": _name("region", "obol"),
     "landing.copy_obol": lambda page: page.get_by_role("region", name="obol", exact=True).get_by_role("button", name="Copy", exact=True),
     "landing.obol_warning": lambda page: page.get_by_text(re.compile("cannot be shown again", re.IGNORECASE)).first,
+    "landing.chamber_link": lambda page: page.get_by_role("region", name="obol", exact=True).get_by_role("link"),
 }
 
 _OBJECTS_OF = "(m) => (Array.isArray(m) ? m : m instanceof Map ? [...m.values()] : Object.values(m || {}))"
@@ -1203,6 +1204,10 @@ class Chamber:
 
     def create_chamber_from_landing(self) -> None:
         self.loc("landing.create").click()
+
+    def created_chamber_id(self) -> str:
+        href = self.loc("landing.chamber_link").get_attribute("href") or ""
+        return href.rsplit("/", 1)[-1]
 
     def obol_text(self) -> str:
         return self.loc("landing.obol").inner_text()
