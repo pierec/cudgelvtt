@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.32, frozen for the v1 acceptance suite.
+Status: v0.33, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -340,7 +340,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [UNDO-11] When an op of a step is rejected, the step's remaining ops are not sent, the step is discarded, and the client shows a transient notice.
 - [UNDO-12] `clear` and `meta` ops never enter the history.
 - [UNDO-12b] Receipt of a `clear` event empties the undo and redo lists on every client.
-- [UNDO-13] Undo and redo are available as toolbar buttons and as Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z; the buttons are disabled when their list is empty.
+- [UNDO-13] Undo and redo are Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z.
 - [UNDO-13b] While a note's text is being edited, the keyboard shortcuts act on the text and not on the history.
 - [UNDO-14] A step is superseded once an op from another client, this member's other tabs included, changes or deletes any object the step changed, counting both ops' `effects`. Undoing a superseded step sends no ops, discards the step, and shows a transient notice. An undo op that responds `{seq: null}` ends its step the same way.
 - [UNDO-14b] Redo is superseded by the same rule as undo.
@@ -500,7 +500,7 @@ Selected-room popover:
 - [UI-1b] The wheel zooms and a control resets the zoom to 100%, where one world unit is one CSS pixel; a new view starts at 100% with integer screen offsets.
 - [UI-1c] Space-drag, middle-drag and right-drag pan the view; a right press on the canvas opens no context menu.
 - [UI-1d] Outside a text field and without Ctrl, Cmd or Alt, the keys `1`, `2`, `3`, `Q`, `W` and `E` choose the pan, select, room, POI, note and line tool, by key position rather than the character typed.
-- [UI-1e] Each tool button with a key shows that key, and the undo and redo buttons show their shortcuts.
+- [UI-1e] Each tool button with a key shows that key.
 - [UI-2] Dragging a rectangle with the room or shape tool emits one `add` on release.
 - [UI-2b] The selected room or shape exposes typed `w/h` inputs, a shape picker and a fill color in its popover.
 - [UI-2c] The shape picker offers `rect`, `ellipse` and `polygon` (`poly`); picking a preset for a `poly` room or shape drops its `points`.
@@ -609,6 +609,8 @@ Selected-room popover:
 - [UI-34j] A pasted line is detached: each end Attached when copied is Free at the attached object's world center at copy time, moved with the line.
 - [UI-34k] One paste is one undo step ([UNDO-3]), and each paste of the same copy adds new objects.
 - [UI-34l] During text entry, Ctrl/Cmd+C and Ctrl/Cmd+V act on the text, never on the board.
+- [UI-35] A help button at the end of the toolbar opens a dialog that lists the keyboard shortcuts and explains that dropping an image file on the canvas adds it to the board ([UI-5]); Esc or its close button dismisses it.
+- [UI-35b] The help lists the tool keys ([UI-1d]), Space-, middle- and right-drag to pan and the wheel to zoom ([UI-1b], [UI-1c]), Delete or Backspace to delete, Shift held to keep the tool ([UI-24j]), Enter and Esc to finish and abandon a polygon, Esc to drop a picked-up style ([UI-23c]), Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo ([UNDO-13]), and Ctrl/Cmd+C and Ctrl/Cmd+V to copy and paste ([UI-34], [UI-34d]).
 
 ## TRACE — Traceability
 
@@ -630,6 +632,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.33: the toolbar holds tools and help, not history. The undo and redo buttons go, since the keyboard shortcuts are how undo is reached in practice, and a help button opens a list of every shortcut and explains that images arrive by dropping a file, which nothing on screen showed. Reworded [UNDO-13], [UI-1e]; added [UI-35], [UI-35b].
 - v0.32: the triangle and hex presets were two fixed polygons in a list that had no way to ask for a polygon. They are withdrawn from the `shape` enum, and the shape picker offers `polygon` in their place: picking it turns a rect or ellipse into an editable polygon through its outline, and a placing tool set to it drags out a four-cornered polygon. Stored triangles and hexes are not migrated (ADR 0033). Reworded [OBJ-7], [ROOM-10b], [UI-2c]; added [UI-2d], [UI-33f].
 - v0.31: an object can be copied and pasted, so a repeated room, token or note need not be redrawn. Ctrl/Cmd+C keeps one selected object in the tab, a room with its contents, and Ctrl/Cmd+V adds a copy centered on the pointer as a drop would place it. A pasted line comes detached, since ends left on the original's objects would pin it in place. The copy never leaves the tab, so pasting into another chamber, and copying several objects at once, are left out. Added [UI-34] to [UI-34l].
 - v0.30: the landing page opened on a chamber-name box, and only the button below it said the box was for creating a chamber. Creating now takes one button, and the page names the chamber at random so that nobody collects a pile of "Untitled chamber"s; a name is easy to change inside. The server's default for an unnamed chamber is unchanged. Added [UI-10d].
