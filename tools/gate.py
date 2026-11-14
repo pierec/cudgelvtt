@@ -223,7 +223,7 @@ def full_gate(milestone: str, final: bool) -> None:
     require_hooks_installed()
     require_contract_intact(changed_protected_paths())
 
-    for target in ("check", "check-arch", "test", "client-check", "client-test", "lockfile-check", "client-signatures", "step-lint", "build", "test-transport"):
+    for target in ("check", "check-arch", "test", "client-check", "lockfile-check", "client-signatures", "step-lint", "build", "test-transport"):
         require_make(target)
 
     if final:

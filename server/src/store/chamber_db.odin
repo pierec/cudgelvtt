@@ -9,7 +9,7 @@ import "core:time"
 
 import "../core"
 
-foreign import sqlite "../../out/libsqlite3.a"
+foreign import sqlite "../../../out/libsqlite3.a"
 
 SQLITE_OK :: 0
 SQLITE_PERM :: 3
