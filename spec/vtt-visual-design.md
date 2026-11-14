@@ -178,16 +178,19 @@ name.
 Landing:
 
 - Wordmark: `Cudgel VTT`
-- Create form: no field and no copy, only the button "Open a New Chamber".
-  The page names the chamber `The {Adjective} {Place}` ([UI-10d])
-- Join form: label "Obol"; button "Join"
+- One panel: the join form on top, then a hairline divider reading "or", then
+  the create form
+- Join form: input with placeholder "Obol" and `aria-label="Obol"`, no visible
+  label; button "Enter the Chamber"
+- Create form: no field, only the button "Open a New Chamber". The page names
+  the chamber `The {Adjective} {Place}` ([UI-10d])
 - Obol reveal: "Your chamber is …" (chamber link), "obol: …", button "Copy",
   "This obol cannot be shown again. Keep it to let others in."
 - Errors: "This server holds no more chambers." · "That obol does not open this chamber." · generic: "Could not
   create the chamber. Try again." / "Could not join the chamber. Try again."
 
-Join page: heading is the chamber name; label "Obol"; button "Enter"; same
-join error wording.
+Join page: heading is the chamber name; the same obol input and "Enter the
+Chamber" button as the landing join form; same join error wording.
 
 Name prompt (board, [UI-14]): label "Thy name", prefilled with nothing; the
 member stays a lost soul (`Lost soul #K7QM`) until they answer. Error: "Enter a name of 1 to
@@ -199,8 +202,9 @@ These hooks are consumed by `landing.js` / `join.js` and the BDD page object;
 they survive any restyle, and mocks follow the same contract so a good mock is
 convertible into the real page.
 
-- Landing: `form#create` (action `/chambers`) and `form#join` (action
-  `/join`); the join page has a single unnamed form posting to `/join`
+- Landing: `div.entry` holding `form#join` (action `/join`) and `form#create`
+  (action `/chambers`); `landing.js` hides `.entry` when the reveal shows. The
+  join page has a single unnamed `form.entry` posting to `/c/{id}/join`
 - a `p[role="alert"][hidden]` inside every form
 - input `name` attribute `obol` on the join forms (FormData serializes it);
   the create form has no input
@@ -415,3 +419,12 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     case, unlike the labels of decision 13. The landing
     page generates `The {Adjective} {Place}` names ([UI-10d]), superseding 12;
     the server's "Untitled chamber" default stays for API callers.
+
+39. **One entry panel.** The landing page merges join and create into one
+    panel in the ~26rem column: the obol input and "Enter the Chamber" on top,
+    an "or" divider, then "Open a New Chamber". Both buttons are full width and
+    the same size. The join page's obol form matches it. The obol input has no
+    visible label: a placeholder "Obol" for sight and `aria-label="Obol"` for
+    assistive technology, with the placeholder in `--ash` for contrast. This
+    supersedes 10 and 17 and amends 38. In the narrower column, the revealed
+    obol stays on one line at up to 1.3rem.
