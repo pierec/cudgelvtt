@@ -41,9 +41,9 @@ const BOX_PROPS: Record<BoxKind, () => OutlineProps> = {
 
 const IMAGE_LONGER_SIDE = 400;
 
-const FEATURE_DEFAULTS = { period: 10, props: { label: "", color: "#c9a66b" } };
+const POI_DEFAULTS = { period: 10, props: { label: "", color: "#c9a66b" } };
 
-export function defaultColorOf(kind: "room" | "shape" | "note" | "line" | "feature"): string {
+export function defaultColorOf(kind: "room" | "shape" | "note" | "line" | "poi"): string {
   switch (kind) {
     case "room":
     case "shape":
@@ -52,8 +52,8 @@ export function defaultColorOf(kind: "room" | "shape" | "note" | "line" | "featu
       return NOTE_DEFAULTS.props.color;
     case "line":
       return LINE_PROPS.color;
-    case "feature":
-      return FEATURE_DEFAULTS.props.color;
+    case "poi":
+      return POI_DEFAULTS.props.color;
   }
 }
 
@@ -67,7 +67,7 @@ const STYLE_FIELDS: Partial<Record<BoardObject["kind"], readonly string[]>> = {
   shape: ["color", "shape"],
   note: ["color", "size"],
   line: ["color", "width", "route"],
-  feature: ["color"],
+  poi: ["color"],
 };
 
 export function createModel(): Model {
@@ -168,11 +168,11 @@ export function newBox<K extends BoxKind>(kind: K, id: string, from: Point, to: 
   } as NewOf<K>;
 }
 
-// A feature is one grid period square centered on `center` ([UI-26]); the default period stands in when the chamber has none.
-export function newFeature(id: string, center: Point, period: number): NewOf<"feature"> {
-  const side = period > 0 ? period : FEATURE_DEFAULTS.period;
+// A POI is one grid period square centered on `center` ([UI-26]); the default period stands in when the chamber has none.
+export function newPoi(id: string, center: Point, period: number): NewOf<"poi"> {
+  const side = period > 0 ? period : POI_DEFAULTS.period;
 
-  return { id, kind: "feature", parent: "", x: center.x - side / 2, y: center.y - side / 2, w: side, h: side, rot: 0, props: { ...FEATURE_DEFAULTS.props } };
+  return { id, kind: "poi", parent: "", x: center.x - side / 2, y: center.y - side / 2, w: side, h: side, rot: 0, props: { ...POI_DEFAULTS.props } };
 }
 
 // The `poly` room or shape whose box fits world `vertices` ([UI-27b]); null for fewer than three or no area.

@@ -4,8 +4,8 @@ import { labelAnchor, offsetLabel, pathLength, pointAlong, rotatedAround, worldA
 import type { Objects } from "../domain/geometry";
 import { lineEnds, linePath } from "../domain/lines";
 import { drawOrder } from "../domain/order";
-import type { BoardObject, FeatureObject, ImageObject, LabelOffset, LineObject, NoteObject, OutlinedObject, Point } from "../domain/wire";
-import { DEFAULT_NOTE_SIZE, FEATURE_LABEL_GAP_RATIO, FEATURE_LABEL_SIZE, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, NOTE_PADDING, ROOM_LABEL_SIZE } from "./style";
+import type { BoardObject, PoiObject, ImageObject, LabelOffset, LineObject, NoteObject, OutlinedObject, Point } from "../domain/wire";
+import { DEFAULT_NOTE_SIZE, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, NOTE_PADDING, ROOM_LABEL_SIZE } from "./style";
 
 export type Measure = (text: string, size: number) => number;
 
@@ -39,8 +39,8 @@ export interface OutlinedItem extends ItemBase, Labelled {
   radii?: Point;
 }
 
-export interface FeatureItem extends ItemBase, Labelled {
-  kind: "feature";
+export interface PoiItem extends ItemBase, Labelled {
+  kind: "poi";
 }
 
 export interface ImageItem extends ItemBase {
@@ -65,7 +65,7 @@ export interface LineItem extends ItemBase, Labelled {
   width: number;
 }
 
-export type RenderItem = OutlinedItem | FeatureItem | ImageItem | NoteItem | LineItem;
+export type RenderItem = OutlinedItem | PoiItem | ImageItem | NoteItem | LineItem;
 
 export type BoxItem = Exclude<RenderItem, LineItem>;
 
@@ -98,8 +98,8 @@ function renderItem(object: BoardObject, objects: Objects, measure: Measure): Re
     case "room":
     case "shape":
       return outlinedItem(base, object, objects, measure);
-    case "feature":
-      return featureItem(base, object, anchor, measure);
+    case "poi":
+      return poiItem(base, object, anchor, measure);
     case "note":
       return noteItem(base, object, measure);
     case "image":
@@ -122,10 +122,10 @@ function outlinedItem(base: ItemBase, object: OutlinedObject, objects: Objects, 
   return { ...base, kind: object.kind, rot: outline.rot, outline: [], radii: outline.radii, ...label };
 }
 
-function featureItem(base: ItemBase, object: FeatureObject, anchor: Point, measure: Measure): FeatureItem {
-  const below = { x: base.center.x, y: anchor.y + object.h + FEATURE_LABEL_SIZE * FEATURE_LABEL_GAP_RATIO };
+function poiItem(base: ItemBase, object: PoiObject, anchor: Point, measure: Measure): PoiItem {
+  const below = { x: base.center.x, y: anchor.y + object.h + POI_LABEL_SIZE * POI_LABEL_GAP_RATIO };
 
-  return { ...base, kind: object.kind, ...labelOf(object.props, below, FEATURE_LABEL_SIZE, measure) };
+  return { ...base, kind: object.kind, ...labelOf(object.props, below, POI_LABEL_SIZE, measure) };
 }
 
 function labelOf(props: { label?: string; label_at?: LabelOffset } | undefined, at: Point, size: number, measure: Measure): Labelled {

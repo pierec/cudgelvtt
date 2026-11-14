@@ -276,7 +276,7 @@ def _(vtt: Vtt, who: str, w: float, h: float):
     vtt.post_op(who, objs.add_op(objs.note(x=0, y=0, w=w, h=h)))
 
 
-@when(rx("{who} adds a {kind} with color {color}", who=WHO(), kind=ENUM("kind", "note", "room", "shape", "line", "feature"), color=QUOTED("color")))
+@when(rx("{who} adds a {kind} with color {color}", who=WHO(), kind=ENUM("kind", "note", "room", "shape", "line", "poi"), color=QUOTED("color")))
 def _(vtt: Vtt, who: str, kind: str, color: str):
     vtt.post_op(who, objs.add_op(objs.build_object(kind, color=color)))
 

@@ -163,7 +163,7 @@ validate_placed_object :: proc(chambers: ^Chambers, chamber: ^Chamber, object: O
 			return .invalid_payload
 		}
 
-	case Feature_Props:
+	case Poi_Props:
 		if props_replaced && !valid_color(props.color) {
 			return .invalid_payload
 		}
@@ -210,7 +210,7 @@ validate_structural_placement :: proc(object: Object) -> Op_Rejection {
 
 // The kinds that never rotate ([OBJ-5b]).
 @(private = "file")
-STRUCTURAL_KINDS :: bit_set[Object_Kind]{.room, .line, .feature}
+STRUCTURAL_KINDS :: bit_set[Object_Kind]{.room, .line, .poi}
 
 // [OBJ-16]: 3 to 64 vertices within the box, and only on a polygon.
 @(private = "file")

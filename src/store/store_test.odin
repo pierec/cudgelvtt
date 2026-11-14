@@ -934,7 +934,7 @@ projected_objects_load_back_with_their_props :: proc(t: ^testing.T) {
 		{id = "map", kind = .image, parent = "hall", x = 1, y = 2, w = 300, h = 200, rot = 90, z = 3, props = core.Image_Props{"abc.png", 300, 200}},
 		{id = "scrap", kind = .note, x = 1, y = 2, w = 30, h = 40, z = 4, props = core.Note_Props{"Scrap", "red", 12}},
 		{id = "blob", kind = .shape, x = 5, y = 6, w = 7, h = 8, z = 5, props = core.Outline_Props{.poly, "", "#9fc5e8", vertices, nil}},
-		{id = "gate", kind = .feature, parent = "hall", x = 5, y = 5, w = 10, h = 10, z = 6, props = core.Feature_Props{"Gate", "#c9a66b", core.Label_Offset{0, 8}}},
+		{id = "gate", kind = .poi, parent = "hall", x = 5, y = 5, w = 10, h = 10, z = 6, props = core.Poi_Props{"Gate", "#c9a66b", core.Label_Offset{0, 8}}},
 	}
 	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(1, {upserted = written}))
 
@@ -992,8 +992,8 @@ expect_same_object :: proc(t: ^testing.T, loaded: core.Object, expected: core.Ob
 	case core.Note_Props:
 		testing.expect_value(t, loaded.props.(core.Note_Props), props)
 
-	case core.Feature_Props:
-		testing.expect_value(t, loaded.props.(core.Feature_Props), props)
+	case core.Poi_Props:
+		testing.expect_value(t, loaded.props.(core.Poi_Props), props)
 	}
 }
 

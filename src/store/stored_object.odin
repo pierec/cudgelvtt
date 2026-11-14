@@ -51,8 +51,8 @@ props_from_stored :: proc(kind: core.Object_Kind, text: string, allocator: runti
 	case .note:
 		return unmarshal_props(core.Note_Props, text, allocator)
 
-	case .feature:
-		return unmarshal_props(core.Feature_Props, text, allocator)
+	case .poi:
+		return unmarshal_props(core.Poi_Props, text, allocator)
 	}
 
 	return nil, false

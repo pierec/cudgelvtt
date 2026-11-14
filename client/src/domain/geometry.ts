@@ -42,7 +42,7 @@ export interface Placement {
 }
 
 const EPSILON = 1e-9;
-const CHILD_KINDS = ["note", "shape", "image", "feature"];
+const CHILD_KINDS = ["note", "shape", "image", "poi"];
 const WALL_REACH = 0.4;
 const ELLIPSE_SAMPLES = 64;
 
@@ -377,7 +377,7 @@ export function positionAt(object: Placement, anchor: Point, objects: Objects, g
 // The patch placing an object whose anchor is `anchor` in the world, snapped to `grid` if there is one: its
 // position under the parent it has, or under another drop-parent, against that parent's anchor and carrying
 // it ([ROOM-4]). The drop-parent is the one for where the object lands.
-// A feature snapped to a room's wall belongs to that room ([UI-26g]); `wallRoom` names the room an earlier snap chose.
+// A POI snapped to a room's wall belongs to that room ([UI-26g]); `wallRoom` names the room an earlier snap chose.
 export function dropPatch(object: BoardObject | NewObject, anchor: Point, objects: Objects, grid = 0, wallRoom: RoomObject | null = null): ObjectPatch {
   const { target, period, room } = snappedAnchor(object, anchor, objects, grid);
   const landed = gridPoint(target, period);
@@ -393,10 +393,10 @@ export function dropPatch(object: BoardObject | NewObject, anchor: Point, object
   return { parent: parentId, x: landed.x - origin.x, y: landed.y - origin.y };
 }
 
-// The anchor an object lands at and the grid period still to apply to it: a feature within reach of a room's wall
+// The anchor an object lands at and the grid period still to apply to it: a POI within reach of a room's wall
 // lands centered on it, with no further snapping ([UI-26c]); anything else snaps to `grid`.
 function snappedAnchor(object: BoardObject | NewObject, anchor: Point, objects: Objects, grid: number): { target: Point; period: number; room: RoomObject | null } {
-  if (object.kind === "feature") {
+  if (object.kind === "poi") {
     const half = { x: object.w / 2, y: object.h / 2 };
     const wall = wallSnap({ x: anchor.x + half.x, y: anchor.y + half.y }, objects, grid);
 
@@ -427,7 +427,7 @@ interface WallCandidate {
   inside: boolean;
 }
 
-// Where a feature whose unsnapped center is `center` is centered when it snaps to a room's wall ([UI-26c], [UI-26d]), as
+// Where a POI whose unsnapped center is `center` is centered when it snaps to a room's wall ([UI-26c], [UI-26d]), as
 // `{point, room}` with the room whose outline it snapped to ([UI-26g]), or null when snapping is off or no room's drawn outline is
 // within WALL_REACH of a grid period. The nearest outline wins, then the one containing `center`, then the topmost room; the point
 // is the outline's nearest to the grid intersection nearest `center`.

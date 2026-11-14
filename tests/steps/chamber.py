@@ -63,7 +63,7 @@ def _name(role: Any, name: str) -> Callable[[Page], Locator]:
 
 LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "canvas": lambda page: page.locator("canvas").first,
-    **{f"tool.{tool}": _name("button", tool) for tool in ("select", "pan", "room", "shape", "line", "note", "feature", "image", "paintbrush")},
+    **{f"tool.{tool}": _name("button", "POI" if tool == "poi" else tool) for tool in ("select", "pan", "room", "shape", "line", "note", "poi", "image", "paintbrush")},
     "undo": _name("button", "undo"),
     "redo": _name("button", "redo"),
     "zoom_reset": _name("button", "reset zoom"),

@@ -183,7 +183,7 @@ object_bytes :: proc(object: Object) -> int {
 	case Note_Props:
 		bytes += len(props.text) + len(props.color)
 
-	case Feature_Props:
+	case Poi_Props:
 		bytes += len(props.label) + len(props.color)
 	}
 

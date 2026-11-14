@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { layout } from "../src/render/layout";
 import type { LineItem, NoteItem, OutlinedItem, RenderItem } from "../src/render/layout";
 import type { ImageObject } from "../src/domain/wire";
-import { feature, line, note, objectsOf, room, shape } from "./domain-fixtures";
+import { poi, line, note, objectsOf, room, shape } from "./domain-fixtures";
 
 const measure = (text: string, size: number): number => text.length * size * 0.5;
 
@@ -74,14 +74,14 @@ describe("layout of labels", () => {
     expect(item.label).toMatchObject({ x: 55, y: 43 });
   });
 
-  it("puts a feature's label just below its box", () => {
-    const item = only<RenderItem>(layout(objectsOf(feature("f", 10, 20, { props: { label: "Door", color: "#fff" } })), measure));
+  it("puts a POI's label just below its box", () => {
+    const item = only<RenderItem>(layout(objectsOf(poi("f", 10, 20, { props: { label: "Door", color: "#fff" } })), measure));
 
-    expect(item.kind === "feature" && item.label).toMatchObject({ text: "Door", x: 15, y: 38, size: 10 });
+    expect(item.kind === "poi" && item.label).toMatchObject({ text: "Door", x: 15, y: 38, size: 10 });
   });
 
   it("omits an empty label", () => {
-    expect(only<RenderItem>(layout(objectsOf(feature("f", 0, 0)), measure))).not.toHaveProperty("label");
+    expect(only<RenderItem>(layout(objectsOf(poi("f", 0, 0)), measure))).not.toHaveProperty("label");
   });
 });
 

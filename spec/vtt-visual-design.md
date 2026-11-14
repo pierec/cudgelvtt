@@ -392,7 +392,7 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     supersedes decision 26; icons may return once a set reads clearly at
     board size.
 34. **Obols use Courier Prime**, settling decision 28.
-35. **Board labels are small:** rooms, shapes and lines at 11, features at 10
+35. **Board labels are small:** rooms, shapes and lines at 11, POIs at 10
     and close under their square; the size readout stays at 16. Labels
     annotate the map and should not compete with it.
 36. **The mocks and screenshots are retired.** The pages built in M5 are now

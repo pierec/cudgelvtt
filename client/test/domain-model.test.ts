@@ -12,7 +12,7 @@ import {
   isPolygon,
   isResizable,
   newBox,
-  newFeature,
+  newPoi,
   newImage,
   newNote,
   newPolygon,
@@ -25,7 +25,7 @@ import {
 } from "../src/domain/model";
 import { byZThenId, drawOrder } from "../src/domain/order";
 import type { Snapshot } from "../src/domain/wire";
-import { feature, line, note, objectsOf, opEvent, room, shape } from "./domain-fixtures";
+import { poi, line, note, objectsOf, opEvent, room, shape } from "./domain-fixtures";
 
 function snapshot(): Snapshot {
   return {
@@ -162,9 +162,9 @@ describe("new objects", () => {
     expect(newBox("shape", "s", { x: 0, y: 0 }, { x: 1, y: 1 }).props.color).toBe("#9fc5e8");
   });
 
-  it("centers a feature on one grid period, or the default period without a grid", () => {
-    expect(newFeature("f", { x: 50, y: 50 }, 20)).toMatchObject({ x: 40, y: 40, w: 20, h: 20 });
-    expect(newFeature("f", { x: 50, y: 50 }, 0)).toMatchObject({ x: 45, y: 45, w: 10, h: 10 });
+  it("centers a POI on one grid period, or the default period without a grid", () => {
+    expect(newPoi("f", { x: 50, y: 50 }, 20)).toMatchObject({ x: 40, y: 40, w: 20, h: 20 });
+    expect(newPoi("f", { x: 50, y: 50 }, 0)).toMatchObject({ x: 45, y: 45, w: 10, h: 10 });
   });
 
   it("fits a polygon's box to its vertices", () => {
@@ -192,7 +192,7 @@ describe("new objects", () => {
 
 describe("kinds", () => {
   it("resizes notes, images, rooms and shapes only", () => {
-    expect(["note", "image", "room", "shape", "line", "feature"].map((kind) => isResizable({ kind }))).toEqual([true, true, true, true, false, false]);
+    expect(["note", "image", "room", "shape", "line", "poi"].map((kind) => isResizable({ kind }))).toEqual([true, true, true, true, false, false]);
   });
 
   it("calls only a poly room or shape a polygon", () => {
@@ -311,7 +311,7 @@ describe("props and style", () => {
   });
 
   it("applies only the style fields that differ and the kind has", () => {
-    const target = feature("f", 0, 0);
+    const target = poi("f", 0, 0);
 
     expect(styleChange(target, { color: "#c9a66b", shape: "hex" })).toEqual({});
     expect(styleChange(target, { color: "#000000", width: 9 })).toEqual({ color: "#000000" });
@@ -324,7 +324,7 @@ describe("defaultColorOf", () => {
     expect(defaultColorOf("shape")).toBe("#9fc5e8");
     expect(defaultColorOf("note")).toBe("#ffd966");
     expect(defaultColorOf("line")).toBe("#6b5b45");
-    expect(defaultColorOf("feature")).toBe("#c9a66b");
+    expect(defaultColorOf("poi")).toBe("#c9a66b");
   });
 
   it("matches the color of a new object", () => {

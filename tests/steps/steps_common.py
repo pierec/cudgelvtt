@@ -19,7 +19,7 @@ from steps import images
 from steps import objects as objs
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_close, expect_eventually
 from steps.members import Reply, StreamEvent
-from steps.rx import COMPOSITE, END, ENUM, INT, NAMES, NUM, OPT, POINT, QUOTED, S, SIZE, VERTICES, WHO, Fragment, parse_points, rx, split_names
+from steps.rx import COMPOSITE, END, ENUM, INT, NAMES, NUM, OBJECT_WORD, OPT, POINT, QUOTED, S, SIZE, VERTICES, WHO, Fragment, parse_points, rx, split_names
 from steps.vtt import Vtt
 
 if TYPE_CHECKING:
@@ -224,7 +224,7 @@ DECOR = COMPOSITE(
     color=OPT(" with color ", QUOTED("color")),
 )
 ROUTE_WORD = Fragment(r"(?: (?P<route>straight|elbow))?")
-VALID_KINDS = ("room", "shape", "note", "image", "line", "feature")
+VALID_KINDS = ("room", "shape", "note", "image", "line", "poi")
 UPLOAD_SIZE = (300, 200)
 
 
@@ -517,9 +517,9 @@ def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, r
     vtt.seed(nick, objs.shape(props=outlined_props("shape", shape, points, decor), **object_fields(vtt, x, y, w, h, rot=rot)))
 
 
-@given(rx("a feature {nick} at {at} sized {size}{decor}", nick=QUOTED("nick"), at=POINT(), size=SIZE(), decor=DECOR))
+@given(rx("a POI {nick} at {at} sized {size}{decor}", nick=QUOTED("nick"), at=POINT(), size=SIZE(), decor=DECOR))
 def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, decor: Decor):
-    vtt.seed(nick, objs.feature(**object_fields(vtt, x, y, w, h), **decor.props()))
+    vtt.seed(nick, objs.poi(**object_fields(vtt, x, y, w, h), **decor.props()))
 
 
 @given(rx("{article}{route} line {nick}{clauses}", article=ENUM("article", "a", "an"), route=ROUTE_WORD, nick=QUOTED("nick"), clauses=LINE_CLAUSES))
@@ -586,9 +586,9 @@ def _(vtt: Vtt, who: str, shape: str, nick: str, x: float, y: float, w: float, h
     vtt.add_object(who, nick, objs.shape(props=outlined_props("shape", shape, points, Decor()), **object_fields(vtt, x, y, w, h)))
 
 
-@when(rx("{who} adds a feature {nick} at {at} sized {size}{parent}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE(), parent=OPT(" with parent ", QUOTED("parent"))))
+@when(rx("{who} adds a POI {nick} at {at} sized {size}{parent}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE(), parent=OPT(" with parent ", QUOTED("parent"))))
 def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float, h: float, parent: str | None):
-    vtt.add_object(who, nick, objs.feature(**object_fields(vtt, x, y, w, h, parent=parent)))
+    vtt.add_object(who, nick, objs.poi(**object_fields(vtt, x, y, w, h, parent=parent)))
 
 
 @when(rx("{who} adds a poly {kind} with {n} points", who=WHO(), kind=ENUM("kind", "room", "shape"), n=INT("n")))
@@ -859,7 +859,7 @@ def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
     expect_eventually(centered, RECEIVE_SECONDS, f"center of {nick!r} at ({x}, {y}) in {who}'s render list")
 
 
-@then(rx("{who}'s render list has the center of the new {kind} at {at}", who=WHO(), kind=ENUM("kind", "feature"), at=POINT()))
+@then(rx("{who}'s render list has the center of the new {kind} at {at}", who=WHO(), kind=OBJECT_WORD("kind", "poi"), at=POINT()))
 def _(vtt: Vtt, who: str, kind: str, x: float, y: float):
     page = vtt.chamber_page(who)
     object_id = page.new_object_id()

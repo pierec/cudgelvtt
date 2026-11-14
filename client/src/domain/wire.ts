@@ -5,7 +5,7 @@ export interface Point {
   y: number;
 }
 
-export type ObjectKind = "room" | "line" | "image" | "note" | "shape" | "feature";
+export type ObjectKind = "room" | "line" | "image" | "note" | "shape" | "poi";
 
 export type Shape = "rect" | "ellipse" | "triangle" | "hex" | "poly";
 
@@ -56,7 +56,7 @@ export interface LineProps {
   label_at?: LabelOffset;
 }
 
-export interface FeatureProps {
+export interface PoiProps {
   label: string;
   color: string;
   label_at?: LabelOffset;
@@ -74,7 +74,7 @@ export interface NoteProps {
   size: number;
 }
 
-export type Props = OutlineProps | LineProps | ImageProps | NoteProps | FeatureProps;
+export type Props = OutlineProps | LineProps | ImageProps | NoteProps | PoiProps;
 
 interface ObjectOf<K extends ObjectKind, P> {
   id: string;
@@ -94,9 +94,9 @@ export type ShapeObject = ObjectOf<"shape", OutlineProps>;
 export type LineObject = ObjectOf<"line", LineProps>;
 export type ImageObject = ObjectOf<"image", ImageProps>;
 export type NoteObject = ObjectOf<"note", NoteProps>;
-export type FeatureObject = ObjectOf<"feature", FeatureProps>;
+export type PoiObject = ObjectOf<"poi", PoiProps>;
 
-export type BoardObject = RoomObject | ShapeObject | LineObject | ImageObject | NoteObject | FeatureObject;
+export type BoardObject = RoomObject | ShapeObject | LineObject | ImageObject | NoteObject | PoiObject;
 
 export type OutlinedObject = RoomObject | ShapeObject;
 

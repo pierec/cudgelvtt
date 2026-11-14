@@ -9,7 +9,7 @@ Object_Kind :: enum {
 	image,
 	note,
 	shape,
-	feature,
+	poi,
 }
 
 Shape :: enum {
@@ -72,7 +72,7 @@ Line_Props :: struct {
 	label_at: Maybe(Label_Offset) `json:",omitempty"`,
 }
 
-Feature_Props :: struct {
+Poi_Props :: struct {
 	label:    string,
 	color:    string,
 	label_at: Maybe(Label_Offset) `json:",omitempty"`,
@@ -95,7 +95,7 @@ Props :: union {
 	Line_Props,
 	Image_Props,
 	Note_Props,
-	Feature_Props,
+	Poi_Props,
 }
 
 Object :: struct {
@@ -144,8 +144,8 @@ props_fit_kind :: proc(props: Props, kind: Object_Kind) -> bool {
 	case Note_Props:
 		return kind == .note
 
-	case Feature_Props:
-		return kind == .feature
+	case Poi_Props:
+		return kind == .poi
 	}
 
 	return false
@@ -239,7 +239,7 @@ clone_props :: proc(props: Props, allocator: runtime.Allocator) -> Props {
 		cloned.color = strings.clone(typed.color, allocator)
 		return cloned
 
-	case Feature_Props:
+	case Poi_Props:
 		cloned := typed
 		cloned.label = strings.clone(typed.label, allocator)
 		cloned.color = strings.clone(typed.color, allocator)
@@ -276,7 +276,7 @@ free_props :: proc(props: Props, allocator: runtime.Allocator) {
 		delete(typed.text, allocator)
 		delete(typed.color, allocator)
 
-	case Feature_Props:
+	case Poi_Props:
 		delete(typed.label, allocator)
 		delete(typed.color, allocator)
 	}

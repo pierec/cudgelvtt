@@ -1,4 +1,4 @@
-import type { BoardObject, FeatureObject, LineEnd, LineObject, NoteObject, OpEvent, OutlineProps, RoomObject, ShapeObject } from "../src/domain/wire";
+import type { BoardObject, PoiObject, LineEnd, LineObject, NoteObject, OpEvent, OutlineProps, RoomObject, ShapeObject } from "../src/domain/wire";
 
 export function room(id: string, x: number, y: number, w: number, h: number, extra: Partial<RoomObject> = {}, props: Partial<OutlineProps> = {}): RoomObject {
   return { id, kind: "room", parent: "", x, y, w, h, rot: 0, z: 1, props: { shape: "rect", label: "", color: "#d9d2c3", ...props }, ...extra };
@@ -12,8 +12,8 @@ export function note(id: string, x: number, y: number, extra: Partial<NoteObject
   return { id, kind: "note", parent: "", x, y, w: 100, h: 60, rot: 0, z: 1, props: { text: "", color: "#ffd966", size: 14 }, ...extra };
 }
 
-export function feature(id: string, x: number, y: number, extra: Partial<FeatureObject> = {}): FeatureObject {
-  return { id, kind: "feature", parent: "", x, y, w: 10, h: 10, rot: 0, z: 1, props: { label: "", color: "#c9a66b" }, ...extra };
+export function poi(id: string, x: number, y: number, extra: Partial<PoiObject> = {}): PoiObject {
+  return { id, kind: "poi", parent: "", x, y, w: 10, h: 10, rot: 0, z: 1, props: { label: "", color: "#c9a66b" }, ...extra };
 }
 
 export function line(id: string, x: number, y: number, ends: LineEnd[], extra: Partial<LineObject> = {}, route: "straight" | "elbow" = "straight"): LineObject {

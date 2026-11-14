@@ -107,7 +107,7 @@ props_of_another_kind_are_invalid :: proc(t: ^testing.T) {
 	chamber, client := op_chamber(t, &double, &chambers)
 
 	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
-	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "a", patch = Object_Patch{props = Feature_Props{label = "", color = "#0000ff"}}})
+	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "a", patch = Object_Patch{props = Poi_Props{label = "", color = "#0000ff"}}})
 
 	testing.expect_value(t, rejection, Op_Rejection.invalid_payload)
 	testing.expect_value(t, chamber.seq, i64(1))
@@ -517,7 +517,7 @@ structural_kinds_take_neither_parent_nor_rotation :: proc(t: ^testing.T) {
 	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "hall", patch = Object_Patch{rot = 45.0}})
 	testing.expect_value(t, rejection, Op_Rejection.rotation_not_allowed)
 
-	gate := Object{id = "gate", kind = .feature, parent = "hall", w = 10, h = 10, rot = 90, props = Feature_Props{color = "#c9a66b"}}
+	gate := Object{id = "gate", kind = .poi, parent = "hall", w = 10, h = 10, rot = 90, props = Poi_Props{color = "#c9a66b"}}
 	_, rejection = submit_op(&chambers, chamber, client, add_op("op-5", gate))
 	testing.expect_value(t, rejection, Op_Rejection.rotation_not_allowed)
 

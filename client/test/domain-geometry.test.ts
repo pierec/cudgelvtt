@@ -26,9 +26,9 @@ import {
   worldAnchor,
   worldOutline,
 } from "../src/domain/geometry";
-import { newFeature, newImage } from "../src/domain/model";
+import { newPoi, newImage } from "../src/domain/model";
 import { createView, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "../src/domain/view";
-import { feature, note, objectsOf, room, shape } from "./domain-fixtures";
+import { poi, note, objectsOf, room, shape } from "./domain-fixtures";
 
 const NO_SMALLER = { w: 1, h: 1 };
 
@@ -224,14 +224,14 @@ describe("dropping into rooms", () => {
 describe("walls", () => {
   const vault = room("vault", 0, 0, 100, 100);
 
-  it("snaps a feature near a wall onto it and into that room", () => {
+  it("snaps a POI near a wall onto it and into that room", () => {
     const objects = objectsOf(vault);
     const snap = wallSnap({ x: 52, y: 103 }, objects, 10);
 
     expect(snap?.room.id).toBe("vault");
     expect(snap?.point).toEqual({ x: 50, y: 100 });
 
-    const door = newFeature("d", { x: 52, y: 103 }, 10);
+    const door = newPoi("d", { x: 52, y: 103 }, 10);
     expect(dropPatch(door, { x: door.x, y: door.y }, objects, 10)).toEqual({ parent: "vault", x: 45, y: 95 });
   });
 
@@ -240,8 +240,8 @@ describe("walls", () => {
     expect(wallSnap({ x: 50, y: 100 }, objectsOf(vault), 0)).toBeNull();
   });
 
-  it("previews a feature drag on the wall without leaving its parent", () => {
-    const door = feature("d", 0, 0);
+  it("previews a POI drag on the wall without leaving its parent", () => {
+    const door = poi("d", 0, 0);
 
     expect(dragPosition(door, { x: 47, y: 97 }, objectsOf(vault), 10)).toEqual({ x: 45, y: 95 });
     expect(dragPosition(door, { x: 33, y: 41 }, objectsOf(vault), 10)).toEqual({ x: 30, y: 40 });

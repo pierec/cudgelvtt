@@ -11,7 +11,7 @@
 
   let { store }: { store: BoardStore } = $props();
 
-  const BOXED_KINDS = ["room", "shape", "feature"];
+  const BOXED_KINDS = ["room", "shape", "poi"];
   const DEFAULT_PICKER_COLOR = "#000000";
   const SHAPES = ["rect", "ellipse", "triangle", "hex"];
   const ROUTES = ["straight", "elbow"];
@@ -88,7 +88,7 @@
       {/each}
     </select></span
   >
-  <div hidden={!shownFor("room shape feature")}>
+  <div hidden={!shownFor("room shape poi")}>
     <label for="popover-color">color</label>
     <input
       bind:this={colorField}
@@ -107,7 +107,7 @@
       {/each}
     </ul>
   </div>
-  <span hidden={!shownFor("room shape feature line")}
+  <span hidden={!shownFor("room shape poi line")}
     ><label for="popover-label">label</label>
     <input id="popover-label" data-part="label" type="text" use:typedValue={propText("label")} onchange={(event) => commitProp("label", event.currentTarget.value)} /></span
   >

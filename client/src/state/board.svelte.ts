@@ -17,11 +17,11 @@ import type { LabelText } from "../render/paint";
 import { reorderedZ } from "./reorder";
 import { INVALID_DISPLAY_NAME, isLostSoul, isValidDisplayName, nameRefusalMessage, rememberName, rememberedName } from "./naming";
 
-export type Tool = "select" | "pan" | "room" | "shape" | "line" | "note" | "feature" | "image" | "paintbrush";
+export type Tool = "select" | "pan" | "room" | "shape" | "line" | "note" | "poi" | "image" | "paintbrush";
 
-export const TOOLS: readonly Tool[] = ["select", "pan", "room", "shape", "line", "note", "feature", "image", "paintbrush"];
+export const TOOLS: readonly Tool[] = ["select", "pan", "room", "shape", "line", "note", "poi", "image", "paintbrush"];
 
-const PLACING_TOOLS: readonly Tool[] = ["room", "shape", "line", "note", "feature", "image"];
+const PLACING_TOOLS: readonly Tool[] = ["room", "shape", "line", "note", "poi", "image"];
 
 // The state of the event stream: `disconnected` while it is down, and `resyncing` from its return until the
 // snapshot arrives.

@@ -436,7 +436,7 @@ them.
 
 ### M3c - Mapping refinements
 Make mapping faster and more abstract, and remove the special cases. Doors
-become features: ordinary objects with a color and a label. Corridors become
+become POIs: ordinary objects with a color and a label. Corridors become
 two-ended lines between objects, as in a diagram tool. Rooms and shapes can be
 drawn as polygons, so a passage is just a room. Labels are edited in the
 popover and can be dragged. Color and style are quick to reuse, and placing
@@ -462,12 +462,12 @@ objects stops producing strays. Redesigned mid-milestone in spec v0.21
       door tool, ghost door and door gestures are removed.
 - [x] Hit-testing and containment by drawn outline, for every shape
       ([UI-7c], [ROOM-2]).
-- [x] Features: the kind, the feature tool, drawing, and color in the
+- [x] POIs: the kind, the POI tool, drawing, and color in the
       popover.
 - [x] Polygon rooms and shapes: validation, drawing by clicks (reusing the
       old corridor click-drawing), and dragging, inserting and removing
       vertices.
-- [x] Labels: a popover label field for rooms, shapes, features and lines;
+- [x] Labels: a popover label field for rooms, shapes, POIs and lines;
       default positions; and dragging a selected object's label (`label_at`).
 - [x] Color history. Each chamber keeps the last 16 distinct committed colors
       in this browser's `localStorage`, keyed by chamber id; a committed
@@ -488,14 +488,14 @@ objects stops producing strays. Redesigned mid-milestone in spec v0.21
       Excalidraw, so a just-placed object can be dragged at once. A
       `keep tool` toggle keeps the tool for repeated placement ([UI-24g]
       to [UI-24i]; [UI-24] withdrawn).
-- [x] Features snap to room walls (spec v0.23). A feature placed or
+- [x] POIs snap to room walls (spec v0.23). A POI placed or
       dropped within one grid period of a room's outline is centered on the
       outline point nearest the grid; the nearest outline wins, then a room
-      containing the feature, then the topmost ([UI-26c] to [UI-26e]).
+      containing the POI, then the topmost ([UI-26c] to [UI-26e]).
 - [x] Narrower wall snap and drag preview (spec v0.24). Wall snapping
       reaches 0.4 of a grid period, so the cell beside a wall stays on the
-      grid; a dragged feature shows where it will land ([UI-26c], [UI-26f]).
-- [x] Wall-snapped features belong to their wall's room (spec v0.25),
+      grid; a dragged POI shows where it will land ([UI-26c], [UI-26f]).
+- [x] Wall-snapped POIs belong to their wall's room (spec v0.25),
       even on a wall shared with a smaller room ([UI-26g]).
 - Spec IDs affected (spec v0.21): see its decision log entry. New:
   [ARCH-10], [OBJ-14], [OBJ-14b], [OBJ-15], [OBJ-16], [OBJ-17],

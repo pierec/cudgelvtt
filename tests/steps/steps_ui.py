@@ -12,7 +12,7 @@ from steps import objects as objs
 from steps.chamber import Chamber
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_eventually
 from steps.members import ChamberAccess
-from steps.rx import CLICKED, ENUM, INT, NUM, POINT, QUOTED, SIZE, VERTICES, WHO, Fragment, parse_points, rx
+from steps.rx import CLICKED, ENUM, INT, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, Fragment, parse_points, rx
 from steps.steps_common import DRAG_INTERMEDIATE, LOST_SOUL, RECEIVE_SECONDS, label_offset_of, points_match, post_by_another_member, sole_page
 from steps.vtt import VISITOR, Vtt
 
@@ -22,9 +22,9 @@ Point = tuple[float, float]
 FULL_ZOOM = 1.0
 ZOOM_TOLERANCE = 1e-6
 OBOL = re.compile(r"\b[2-9A-HJKMNP-Z]{8}-[2-9A-HJKMNP-Z]{9}\b")
-TOOLS = ("select", "pan", "room", "shape", "line", "note", "feature", "image", "paintbrush")
-TOOL = ENUM("tool", *TOOLS)
-KIND = ENUM("kind", "room", "shape", "feature")
+TOOLS = ("select", "pan", "room", "shape", "line", "note", "poi", "image", "paintbrush")
+TOOL = OBJECT_WORD("tool", *TOOLS)
+KIND = OBJECT_WORD("kind", "room", "shape", "poi")
 ARTICLE = ENUM("article", "a", "an")
 NULLABLE_SEAM_MEMBERS = ("drawing", "sizeReadout")
 SEAM_MEMBER = ENUM("member", "model", "renderList", "worldToScreen", "notices", "undoDepth", "redoDepth", "selection", "tool", "view", "snapping", *NULLABLE_SEAM_MEMBERS)
@@ -901,7 +901,7 @@ def _(vtt: Vtt, who: str):
     page_of(vtt, who).press_key("Escape")
 
 
-@given(rx("{who} switched to the {other} tool and back to the {tool} tool", who=WHO(), other=ENUM("other", *TOOLS), tool=TOOL))
+@given(rx("{who} switched to the {other} tool and back to the {tool} tool", who=WHO(), other=OBJECT_WORD("other", *TOOLS), tool=TOOL))
 def _(vtt: Vtt, who: str, other: str, tool: str):
     page = page_of(vtt, who)
     page.select_tool(other)
@@ -910,7 +910,7 @@ def _(vtt: Vtt, who: str, other: str, tool: str):
     expect_eventually(lambda: page.tool() == tool, RECEIVE_SECONDS, f"{who}'s {tool} tool becoming active again")
 
 
-@then(rx("the selection is the new {kind}", kind=ENUM("kind", "room", "shape", "line", "feature", "note")))
+@then(rx("the selection is the new {kind}", kind=OBJECT_WORD("kind", "room", "shape", "line", "poi", "note")))
 def _(vtt: Vtt, kind: str):
     page = sole_page(vtt)
     object_id = new_object_of_kind(page, kind)
@@ -1106,11 +1106,11 @@ def _(vtt: Vtt, fx: float, fy: float, lx: float, ly: float):
     expect_eventually(at_ends, RECEIVE_SECONDS, f"the new line running from ({fx}, {fy}) to ({lx}, {ly})")
 
 
-@then(rx("the new feature is a child of {parent} in {who}'s model", parent=QUOTED("parent"), who=WHO()))
+@then(rx("the new POI is a child of {parent} in {who}'s model", parent=QUOTED("parent"), who=WHO()))
 def _(vtt: Vtt, parent: str, who: str):
     page = page_of(vtt, who)
     expected = vtt.objects.id_of(parent)
-    expect_model(page, new_object_of_kind(page, "feature"), lambda obj: obj.get("parent") == expected, f"the new feature a child of {parent!r} in {who}'s model")
+    expect_model(page, new_object_of_kind(page, "poi"), lambda obj: obj.get("parent") == expected, f"the new POI a child of {parent!r} in {who}'s model")
 
 
 @then(rx("the {picker} picker offers {names}", picker=ENUM("picker", "shape", "route"), names=QUOTED("names")))

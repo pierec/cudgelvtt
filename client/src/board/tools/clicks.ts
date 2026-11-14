@@ -1,7 +1,7 @@
 // What a click, a double click or a dropped file does with each tool.
 
 import { MIN_POLYGON_POINTS, dropPatch, gridPoint, polygonVertices, reshapedPolygon, wallSnap } from "../../domain/geometry";
-import { createPreview, newFeature, newImage, newNote, newPolygon, styleChange, styleOf } from "../../domain/model";
+import { createPreview, newPoi, newImage, newNote, newPolygon, styleChange, styleOf } from "../../domain/model";
 import { newId, uploadImage } from "../../domain/sync";
 import type { NewObject, Point, UploadedImage } from "../../domain/wire";
 import { HANDLE_REACH } from "../../render/pick";
@@ -98,8 +98,8 @@ function placeNoteOrSelect(store: BoardStore, clicked: Point, shift: boolean): v
   store.openNote(placed.id);
 }
 
-function placeFeatureOrSelect(store: BoardStore, clicked: Point, shift: boolean): void {
-  if (entryUnder(store, clicked)?.kind === "feature") {
+function placePoiOrSelect(store: BoardStore, clicked: Point, shift: boolean): void {
+  if (entryUnder(store, clicked)?.kind === "poi") {
     selectWithTool(store, clicked, shift);
     return;
   }
@@ -107,9 +107,9 @@ function placeFeatureOrSelect(store: BoardStore, clicked: Point, shift: boolean)
   const grid = store.gestureGrid();
   const wall = wallSnap(clicked, store.shown, grid);
   const center = wall?.point ?? gridPoint(clicked, grid);
-  const feature = newFeature(newId(), center, store.model.meta.grid_period);
+  const poi = newPoi(newId(), center, store.model.meta.grid_period);
 
-  place(store, { ...feature, ...dropPatch(feature, { x: feature.x, y: feature.y }, store.shown, 0, wall?.room ?? null) } as NewObject);
+  place(store, { ...poi, ...dropPatch(poi, { x: poi.x, y: poi.y }, store.shown, 0, wall?.room ?? null) } as NewObject);
   store.returnToSelect();
 }
 
@@ -147,8 +147,8 @@ export function clickWithTool(store: BoardStore, tool: Tool, clicked: Point, shi
     case "note":
       placeNoteOrSelect(store, clicked, shift);
       break;
-    case "feature":
-      placeFeatureOrSelect(store, clicked, shift);
+    case "poi":
+      placePoiOrSelect(store, clicked, shift);
       break;
     case "paintbrush":
       paintOrPickUp(store, clicked);

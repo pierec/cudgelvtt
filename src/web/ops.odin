@@ -289,7 +289,7 @@ parse_props :: proc(fields: json.Object) -> (props: core.Props, ok: bool) {
 		}
 
 	case has_names(fields, {"label", "color"}, {"label_at"}):
-		props = core.Feature_Props {
+		props = core.Poi_Props {
 			label    = required_string(fields, "label", &ok),
 			color    = required_string(fields, "color", &ok),
 			label_at = parse_label_offset(fields, &ok),

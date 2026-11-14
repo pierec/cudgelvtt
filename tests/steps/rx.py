@@ -60,6 +60,12 @@ def ENUM(group: str, *choices: str) -> Fragment:
     return Fragment(rf"(?P<{group}>{'|'.join(re.escape(c) for c in choices)})")
 
 
+def OBJECT_WORD(group: str, *choices: str) -> Fragment:
+    """An ENUM of tool or kind names where Gherkin says `POI` and the seam says `poi`."""
+    spoken = ["POI" if c == "poi" else c for c in choices]
+    return Fragment(ENUM(group, *spoken).regex, {group: str.lower})
+
+
 def NAMES(group: str = "names") -> Fragment:
     """A cast list: `Alice`, `Alice and Bob`, `Alice, Bob, and Carol`."""
     person = "|".join(CAST)
