@@ -41,7 +41,7 @@ def drag_selection_out(vtt: Vtt, who: str) -> None:
     await_sent_ops_echoed(vtt, page)
 
 
-def press_history_button(page: Chamber, history: str) -> None:
+def press_history_shortcut(page: Chamber, history: str) -> None:
     if history == "undo":
         page.undo()
     else:
@@ -148,15 +148,14 @@ def _(vtt: Vtt):
 @given(rx("{who} pressed {history}", who=WHO(), history=HISTORY))
 def _(vtt: Vtt, who: str, history: str):
     page = vtt.chamber_page(who)
-    consume_history_step(vtt, page, history, lambda: press_history_button(page, history))
+    consume_history_step(vtt, page, history, lambda: press_history_shortcut(page, history))
     expect_depth_at_least(page, other_history(history), 1)
 
 
 @when(rx("{who} presses {history}", who=WHO(), history=HISTORY))
-@when(rx("{who} clicks the {history} button", who=WHO(), history=HISTORY))
 def _(vtt: Vtt, who: str, history: str):
     page = vtt.chamber_page(who)
-    consume_history_step(vtt, page, history, lambda: press_history_button(page, history))
+    consume_history_step(vtt, page, history, lambda: press_history_shortcut(page, history))
 
 
 @when(rx("{who} presses undo in the second tab", who=WHO()))
@@ -164,7 +163,7 @@ def _(vtt: Vtt, who: str):
     first, second = vtt.chamber_page(who), vtt.chamber_page(SECOND_TAB)
     first.settle()
     expect_depth_at_least(first, "undo", 1)
-    second.loc("undo").click(force=True)
+    second.undo()
     second.barrier()
     first.barrier()
     assert second.undo_depth() == 0, f"the second tab has undo depth {second.undo_depth()}"
@@ -281,10 +280,3 @@ def _(vtt: Vtt, nick: str):
     assert fetched["status"] == 200 and fetched["content_type"].startswith("image/"), f"fetching {file} answered {fetched}"
     failed = page.image_failures(file)
     assert not failed, f"the image file of {nick!r} failed to load: {failed}"
-
-
-@then(rx("the {history} button is disabled", history=HISTORY))
-def _(vtt: Vtt, history: str):
-    page = vtt.chamber_page("Alice")
-    disabled = page.undo_disabled if history == "undo" else page.redo_disabled
-    expect_eventually(disabled, RECEIVE_SECONDS, f"the {history} button being disabled")

@@ -221,13 +221,6 @@ def _(vtt: Vtt, tool: str, key: str):
     assert shortcut == key, f"the {tool} tool button has aria-keyshortcuts {shortcut!r}, expected {key!r}"
 
 
-@then(rx("the {button} button shows the shortcut {shortcut}", button=ENUM("button", "undo", "redo"), shortcut=ENUM("shortcut", "Ctrl+Z", "Ctrl+Shift+Z")))
-def _(vtt: Vtt, button: str, shortcut: str):
-    chip, keyshortcuts = sole_page(vtt).button_chip(button)
-    assert chip == shortcut, f"the {button} button shows {chip!r}, expected {shortcut!r}"
-    assert keyshortcuts == shortcut.replace("Ctrl", "Control"), f"the {button} button has aria-keyshortcuts {keyshortcuts!r}"
-
-
 @then(rx("{who}'s model contains {article} {kind} at {at} sized {size}", who=WHO(), article=ARTICLE, kind=KIND, at=POINT(), size=SIZE()))
 def _(vtt: Vtt, who: str, kind: str, x: float, y: float, w: float, h: float):
     expect_model_has(vtt, who, kind, (x, y), (w, h))
@@ -1330,3 +1323,69 @@ def _(vtt: Vtt, which: str, who: str):
 def _(vtt: Vtt, who: str, n: int):
     page = page_of(vtt, who)
     expect_eventually(lambda: len(page.model_objects()) == n, RECEIVE_SECONDS, f"{who}'s model holding {n} objects")
+
+
+def help_page(vtt: Vtt, who: str) -> Chamber:
+    page = page_of(vtt, who)
+    page.open_help()
+    expect_eventually(page.help_visible, RECEIVE_SECONDS, "the help being open")
+    return page
+
+
+@given(rx("{who} opened the help", who=WHO()))
+def _(vtt: Vtt, who: str):
+    help_page(vtt, who)
+
+
+@when(rx("{who} clicks the help button", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).open_help()
+
+
+@when(rx("{who} clicks the help's close button", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).close_help()
+
+
+@then("the toolbar has a help button")
+def _(vtt: Vtt):
+    assert sole_page(vtt).toolbar_has_button("help"), "the toolbar has no help button"
+
+
+@then("the toolbar has no undo or redo button")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    for name in ("undo", "redo"):
+        assert not page.toolbar_has_button(name), f"the toolbar still has a {name} button"
+
+
+@then("the help is open")
+def _(vtt: Vtt):
+    expect_eventually(sole_page(vtt).help_visible, RECEIVE_SECONDS, "the help being open")
+
+
+@then("the help is closed")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    expect_eventually(lambda: not page.help_visible(), RECEIVE_SECONDS, "the help being closed")
+
+
+@then("the help explains that dropping an image file on the canvas adds it")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    expect_eventually(page.help_visible, RECEIVE_SECONDS, "the help being open")
+    text = " ".join(page.help_text().lower().split())
+    assert "drop an image file on the canvas to add it" in text, f"the help does not explain dropping an image: {text!r}"
+
+
+HELP_KEYS = ENUM("keys", "1", "2", "3", "Q", "W", "E", "Space-drag", "middle-drag", "right-drag", "wheel", "Delete", "Backspace", "Shift", "Enter", "Esc", "Ctrl/Cmd+Z", "Ctrl/Cmd+Shift+Z", "Ctrl/Cmd+C", "Ctrl/Cmd+V")
+HELP_ACTIONS = ENUM("action", "pan tool", "select tool", "room tool", "POI tool", "note tool", "line tool", "pan the view", "zoom", "delete the selection", "keep the tool", "finish the polygon", "abandon the polygon", "drop the picked-up style", "undo", "redo", "copy", "paste")
+
+
+@then(rx("the help lists {keys} for {action}", keys=HELP_KEYS, action=HELP_ACTIONS))
+def _(vtt: Vtt, keys: str, action: str):
+    page = sole_page(vtt)
+    expect_eventually(page.help_visible, RECEIVE_SECONDS, "the help being open")
+    shortcuts = page.help_shortcuts()
+    listed = any(keys in chips and action in text for chips, text in shortcuts)
+    assert listed, f"the help lists no {keys} for {action!r}: {shortcuts}"

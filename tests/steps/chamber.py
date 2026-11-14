@@ -65,8 +65,10 @@ def _name(role: Any, name: str) -> Callable[[Page], Locator]:
 LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "canvas": lambda page: page.locator("canvas").first,
     **{f"tool.{tool}": _name("button", "POI" if tool == "poi" else tool) for tool in ("pan", "select", "room", "poi", "note", "line", "shape", "paintbrush")},
-    "undo": _name("button", "undo"),
-    "redo": _name("button", "redo"),
+    "help": _name("button", "help"),
+    "help_dialog": _name("dialog", "help"),
+    "help_close": lambda page: page.get_by_role("dialog", name="help", exact=True).get_by_role("button", name="close", exact=True),
+    "help_shortcuts": lambda page: page.get_by_role("dialog", name="help", exact=True).get_by_role("table", name="keyboard shortcuts", exact=True).get_by_role("row"),
     "zoom_reset": _name("button", "reset zoom"),
     "wordmark": _name("link", "Cudgel VTT"),
     "clear": _name("button", "clear"),
@@ -1030,16 +1032,30 @@ class Chamber:
         self.loc("zoom_reset").click()
 
     def undo(self) -> None:
-        self.loc("undo").click()
+        self.press_key("Control+Z")
 
     def redo(self) -> None:
-        self.loc("redo").click()
+        self.press_key("Control+Shift+Z")
 
-    def undo_disabled(self) -> bool:
-        return self.loc("undo").is_disabled()
+    def toolbar_has_button(self, name: str) -> bool:
+        return self.page.get_by_role("toolbar", name="tools").get_by_role("button", name=name, exact=True).count() > 0
 
-    def redo_disabled(self) -> bool:
-        return self.loc("redo").is_disabled()
+    def open_help(self) -> None:
+        self.loc("help").click()
+
+    def close_help(self) -> None:
+        self.loc("help_close").click()
+
+    def help_visible(self) -> bool:
+        return self.loc("help_dialog").is_visible()
+
+    def help_text(self) -> str:
+        return self.loc("help_dialog").inner_text()
+
+    def help_shortcuts(self) -> list[tuple[list[str], str]]:
+        """Each row of the help's shortcut table as its key chips and its action text."""
+        rows = self.loc("help_shortcuts")
+        return [(row.locator("kbd").all_inner_texts(), row.get_by_role("cell").last.inner_text()) for row in rows.all()]
 
     def request_clear(self) -> None:
         """Click clear without blocking on a native `confirm`; then see either that dialog or an in-page alertdialog."""
