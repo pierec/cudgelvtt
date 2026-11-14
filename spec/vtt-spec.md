@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.28, frozen for the v1 acceptance suite.
+Status: v0.29, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -549,7 +549,7 @@ Selected-room popover:
 - [UI-22] The client remembers the last 16 distinct colors committed through its color inputs, compared ignoring case, most recent first; committing a remembered color moves it to the front.
 - [UI-22b] A swatch row under every color input shows the remembered colors, and clicking a swatch commits its color as the input would.
 - [UI-22c] Remembered colors are kept per chamber in the browser's `localStorage`, keyed by chamber id, so they survive a reload and do not appear in other chambers.
-- [UI-22d] Every swatch row begins with a `default color` swatch, kept apart from the remembered colors, showing the default color of the selected object's kind; clicking it commits that color as any swatch does.
+- [UI-22d] Every swatch row begins with a `default color` swatch, kept apart from the remembered colors, showing the default color of the kind whose color the row sets, the selected object's or the active tool's ([UI-33]); clicking it commits that color as any swatch does.
 - [UI-23] With the paintbrush tool, the first click on an object picks up its style, and each later click on an object applies that style with one `update`.
 - [UI-23b] A style is `color` and `shape` for rooms and shapes, `color` and `size` for notes, `color`, `width` and `route` for lines, and `color` for POIs; applying it sets only the fields both objects have, and sends nothing when they share none. A `poly` shape is not applied: a room or shape picked up as `poly` gives only its `color`.
 - [UI-23c] Esc or choosing another tool drops the picked-up style.
@@ -589,6 +589,11 @@ Selected-room popover:
 - [UI-31b] The client draws a line's `label` as text centered on the middle of its drawn path, by length.
 - [UI-31c] A label with `label_at` is drawn offset by `(dx, dy)` world units from its default position.
 - [UI-32] The board's top bar shows the product's wordmark, which links to the landing page.
+- [UI-33] While the room, shape, POI or line tool is active, the popover shows that tool's options in place of the selection's properties, whether or not anything is selected.
+- [UI-33b] The tool options are a shape picker and a fill color for the room and shape tools, a color for the POI tool, and a route picker for the line tool; they offer no size, label, reordering or delete.
+- [UI-33c] Each object a tool places takes the options chosen for that tool; a polygon ([UI-27b]) takes the color and stays `poly`.
+- [UI-33d] A tool's options start at its kind's defaults and hold until changed or the page is reloaded; they are never sent or stored, and editing a selected object's properties does not change them.
+- [UI-33e] Choosing a tool option sends no op.
 
 ## TRACE — Traceability
 
@@ -610,6 +615,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.29: a placing tool shows its options before anything is placed, so a room, shape, POI or line comes out shaped, colored and routed as wanted instead of being fixed up afterwards. The options take the popover's place while the tool is active, hold for the tab until changed, and stay apart from the selection's properties. Reworded [UI-22d]; added [UI-33], [UI-33b], [UI-33c], [UI-33d], [UI-33e].
 - v0.28: the toolbar gets quicker to drive. "Feature" read as a software word, so the marker becomes a POI (point of interest), on the wire and in storage too; stored chambers holding features are dev data and are not migrated (ADR 0032). The image tool goes, since images arrive by dropping a file. The tools are reordered and gain keys, `1` `2` `3` for pan, select and room and `Q` `W` `E` for POI, note and line, shown on their buttons. Right-drag pans, Backspace deletes like Delete, and holding Shift replaces the keep-tool toggle. Reworded [OBJ-5b], [OBJ-6], [OBJ-15], [OBJ-17], [OPS-10j], [UI-1], [UI-1c], [UI-7b], [UI-13], [UI-23b], [UI-24f], [UI-24g], [UI-24h], [UI-26] to [UI-26g], [UI-29], [UI-31]; withdrew [UI-24i]; added [UI-1d], [UI-1e], [UI-24j].
 - v0.27: the board drops its share panel, since the browser's address bar already holds the chamber URL, and gains a way back: the wordmark in the top bar links to the landing page. The swatch row offers the selected kind's default color, so a recolored object can be returned to it. Withdrew [UI-10]; added [UI-22d], [UI-32].
 - v0.26: undo never overwrites another member's edit. A step that another client has touched since, on any object it changed or through `effects`, is discarded with a notice when undone or redone instead of being merged field by field. This removes the conditional re-parent and re-attach rules, whose checks ran a round trip before their ops landed and overwrote edits made in between, and it removes the question of what redo does with them. Reworded [UNDO-6], [UNDO-7b], [UNDO-7c]; withdrew [UNDO-10]; added [UNDO-14], [UNDO-14b], [UNDO-14c].

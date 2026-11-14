@@ -1281,3 +1281,144 @@ Feature: User interface
   Scenario: The wordmark leads to the landing page
     When Alice clicks the wordmark
     Then Alice is on the landing page
+
+  @UI-33 @UI-33b @mapping @ui
+  Scenario Outline: A placing tool shows its options
+    When Alice selects the <tool> tool
+    Then the popover shows only <options>
+
+    Examples:
+      | tool  | options        |
+      | room  | "shape, color" |
+      | shape | "shape, color" |
+      | POI   | "color"        |
+      | line  | "route"        |
+
+  @UI-33 @mapping @ui
+  Scenario Outline: A tool without options shows no popover
+    When Alice selects the <tool> tool
+    Then the popover is hidden
+
+    Examples:
+      | tool       |
+      | pan        |
+      | select     |
+      | note       |
+      | paintbrush |
+
+  @UI-33 @mapping @ui
+  Scenario: A placing tool's options replace the selection's properties
+    Given a rect room "Hall" at (100, 100) sized 40 by 20
+    And Alice selected "Hall"
+    When Alice selects the line tool
+    Then the popover shows only "route"
+
+  @UI-33c @mapping @ui
+  Scenario: A shape chosen for the room tool shapes the drawn room
+    Given Alice selected the room tool
+    And Alice picked shape "ellipse" in the popover
+    When Alice drags a box with the room tool from (100, 100) to (200, 160)
+    Then the new room has shape "ellipse" in Alice's model
+
+  @UI-33c @mapping @ui
+  Scenario: A color chosen for the shape tool fills the drawn shape
+    Given Alice selected the shape tool
+    And Alice picked the fill color "#aa0000" in the popover
+    When Alice drags a box with the shape tool from (100, 100) to (200, 160)
+    Then the new shape has color "#aa0000" in Alice's model
+
+  @UI-33c @mapping @ui
+  Scenario: A color chosen for the POI tool colors the placed POI
+    Given Alice selected the POI tool
+    And Alice picked the fill color "#aa0000" in the popover
+    When Alice clicks (150, 150) with the POI tool
+    Then the new POI has color "#aa0000" in Alice's model
+
+  @UI-33c @mapping @ui
+  Scenario: A route chosen for the line tool routes the drawn line
+    Given Alice selected the line tool
+    And Alice picked route "straight" in the popover
+    When Alice drags with the line tool from (10, 10) to (100, 60)
+    Then the new line has route "straight"
+
+  @UI-33c @mapping @ui
+  Scenario: A polygon takes the tool's color and stays a polygon
+    Given Alice selected the room tool
+    And Alice picked shape "hex" in the popover
+    And Alice picked the fill color "#aa0000" in the popover
+    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the room tool
+    And Alice presses Enter
+    Then the new room has shape "poly" in Alice's model
+    And the new room has color "#aa0000" in Alice's model
+
+  @UI-33d @mapping @ui
+  Scenario Outline: A placing tool's options start at its kind's defaults
+    When Alice selects the <tool> tool
+    Then the popover shows <option> <value>
+
+    Examples:
+      | tool  | option | value     |
+      | room  | shape  | "rect"    |
+      | room  | color  | "#d9d2c3" |
+      | shape | color  | "#9fc5e8" |
+      | POI   | color  | "#c9a66b" |
+      | line  | route  | "elbow"   |
+
+  @UI-33d @mapping @ui
+  Scenario: A tool option holds for later placements
+    Given Alice selected the shape tool
+    And Alice picked shape "hex" in the popover
+    And Alice dragged a box with the shape tool from (100, 100) to (200, 160)
+    When Alice drags a box with the shape tool from (300, 100) to (400, 160)
+    Then the new shape has shape "hex" in Alice's model
+
+  @UI-33d @mapping @ui
+  Scenario: A tool option survives switching tools
+    Given Alice selected the room tool
+    And Alice picked shape "hex" in the popover
+    And Alice switched to the select tool and back to the room tool
+    Then the popover shows shape "hex"
+
+  @UI-33d @mapping @ui
+  Scenario: A reload resets tool options
+    Given Alice selected the room tool
+    And Alice picked shape "hex" in the popover
+    When Alice reloads the page
+    And Alice selects the room tool
+    Then the popover shows shape "rect"
+
+  @UI-33d @mapping @ui
+  Scenario: Editing a selected room leaves the room tool's options
+    Given a rect room "Hall" at (100, 100) sized 40 by 20
+    And Alice selected "Hall"
+    And Alice picked the fill color "#aa0000" in the popover
+    When Alice selects the room tool
+    Then the popover shows color "#d9d2c3"
+
+  @UI-33d @mapping @ui
+  Scenario: A tool option leaves the selected object unchanged
+    Given a rect room "Hall" at (100, 100) sized 40 by 20
+    And Alice selected "Hall"
+    And Alice selected the room tool
+    When Alice picks the fill color "#aa0000" in the popover
+    Then Alice sent no op during the gesture
+
+  @UI-33e @mapping @ui
+  Scenario: Choosing a tool option sends nothing
+    Given Alice selected the room tool
+    When Alice picks shape "hex" in the popover
+    Then Alice sent no op during the gesture
+
+  @UI-22 @UI-33 @mapping @ui
+  Scenario: A color chosen for a tool joins the recent colors
+    Given Alice selected the room tool
+    When Alice picks the fill color "#aa0000" in the popover
+    Then Alice's recent colors are "#aa0000"
+
+  @UI-22d @UI-33 @mapping @ui
+  Scenario: The tool options' default swatch restores the kind's default color
+    Given Alice selected the POI tool
+    And Alice picked the fill color "#aa0000" in the popover
+    And Alice clicked the default color swatch
+    When Alice clicks (150, 150) with the POI tool
+    Then the new POI has color "#c9a66b" in Alice's model
