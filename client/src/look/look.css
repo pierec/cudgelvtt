@@ -160,17 +160,13 @@
 .threshold #create {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-}
-
-.threshold #create .lead {
-  margin: 0 0 0.9rem;
-  color: var(--ash);
-  font-size: 0.95rem;
+  align-items: center;
+  justify-content: center;
 }
 
 .threshold #create button {
-  margin-top: auto;
+  padding: 0.75rem 1.8rem;
+  font-size: 1.3rem;
 }
 
 .threshold label {

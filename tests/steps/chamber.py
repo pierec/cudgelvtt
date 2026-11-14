@@ -96,7 +96,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "join.obol": _name("textbox", "Obol"),
     "join.enter": _name("button", "Enter"),
     "join.failure": lambda page: page.get_by_role("alert").filter(has_not_text=re.compile("disconnected", re.IGNORECASE)).filter(has_text=re.compile(r"\S")).first,
-    "landing.create": _name("button", "Create chamber"),
+    "landing.create": _name("button", "Open a New Chamber"),
     "landing.join": _name("button", "Join"),
     "name_prompt": _name("dialog", "name"),
     "name_prompt.name": lambda page: page.get_by_role("dialog", name="name", exact=True).get_by_role("textbox", name="Thy name", exact=True),
