@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 293/293. Scenarios passing: 529/529.
+IDs green: 295/295. Scenarios passing: 532/532.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -208,6 +208,7 @@ IDs green: 293/293. Scenarios passing: 529/529.
 | UI-2 | GREEN | 1 | ui |
 | UI-2b | GREEN | 3 | ui |
 | UI-2c | GREEN | 2 | ui |
+| UI-2d | GREEN | 2 | ui |
 | UI-4 | GREEN | 1 | ui |
 | UI-4b | GREEN | 2 | ui |
 | UI-4d | GREEN | 1 | ui |
@@ -285,6 +286,7 @@ IDs green: 293/293. Scenarios passing: 529/529.
 | UI-33c | GREEN | 5 | ui |
 | UI-33d | GREEN | 6 | ui |
 | UI-33e | GREEN | 1 | ui |
+| UI-33f | GREEN | 1 | ui |
 | UI-34 | GREEN | 1 | ui |
 | UI-34b | GREEN | 1 | ui |
 | UI-34c | GREEN | 1 | ui |
@@ -597,8 +599,10 @@ IDs green: 293/293. Scenarios passing: 529/529.
 | ui.feature | The popover edits a room size | PASS |
 | ui.feature | The popover changes a room shape | PASS |
 | ui.feature | The popover changes a fill color | PASS |
-| ui.feature | The shape picker offers only the preset shapes | PASS |
+| ui.feature | The shape picker offers rect, ellipse and polygon | PASS |
 | ui.feature | Picking a preset shape drops a polygon's points | PASS |
+| ui.feature | Picking polygon turns a rect into its corners | PASS |
+| ui.feature | Picking polygon traces an ellipse with 16 vertices | PASS |
 | ui.feature | The note tool places a note in edit mode | PASS |
 | ui.feature | Double-clicking re-opens a note | PASS |
 | ui.feature | Note text is sent when editing ends | PASS |
@@ -781,6 +785,7 @@ IDs green: 293/293. Scenarios passing: 529/529.
 | ui.feature | Editing a selected room leaves the room tool's options | PASS |
 | ui.feature | A tool option leaves the selected object unchanged | PASS |
 | ui.feature | Choosing a tool option sends nothing | PASS |
+| ui.feature | A box dragged with polygon chosen becomes a four-cornered polygon | PASS |
 | ui.feature | A color chosen for a tool joins the recent colors | PASS |
 | ui.feature | The tool options' default swatch restores the kind's default color | PASS |
 | ui.feature | Copying an object sends nothing | PASS |
