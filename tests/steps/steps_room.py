@@ -41,12 +41,12 @@ def _(vtt: Vtt, who: str, nick: str, parent: str, coordinates: str):
         patch["x"] = 3
     elif coordinates == "only y":
         patch["y"] = 4
-    vtt.post_op(who, objs.update_op(vtt.objects.id_of(nick), patch))
+    vtt.post_op(who, vtt.objects.update_of(nick, patch))
 
 
 @when(rx("{who} patches {nick} with parent {parent} at {at}", who=WHO(), nick=QUOTED("nick"), parent=QUOTED("parent"), at=POINT()))
 def _(vtt: Vtt, who: str, nick: str, parent: str, x: float, y: float):
-    vtt.post_op(who, objs.update_op(vtt.objects.id_of(nick), {"parent": vtt.objects.id_of(parent), "x": x, "y": y}))
+    vtt.post_op(who, vtt.objects.update_of(nick, {"parent": vtt.objects.id_of(parent), "x": x, "y": y}))
 
 
 @then(rx("{who} receives an update of {nick} with parent {parent} at {at}", who=WHO(), nick=QUOTED("nick"), parent=QUOTED("parent"), at=POINT()))

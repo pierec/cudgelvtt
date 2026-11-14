@@ -43,6 +43,13 @@ class ObjectRegistry:
         assert nick in self.known, f"no object {nick!r} has been added in this scenario"
         return self.known[nick]
 
+    def kind_of(self, nick: str) -> str:
+        return self.object(nick)["kind"]
+
+    def update_of(self, nick: str, patch: JSON) -> JSON:
+        """An `update` of the nicknamed object, naming its kind ([OPS-3c])."""
+        return objs.update_op(self.id_of(nick), self.kind_of(nick), patch)
+
     def remember(self, nick: str, obj: JSON) -> None:
         self._ids[nick] = obj["id"]
         self.known[nick] = obj

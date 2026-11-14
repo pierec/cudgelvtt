@@ -71,7 +71,7 @@ def _(vtt: Vtt, who: str, nick: str):
 
 @when(rx("{who} patches {nick} with {field} {value}", who=WHO(), nick=QUOTED("nick"), field=PATCH_FIELD, value=NUM("value")))
 def _(vtt: Vtt, who: str, nick: str, field: str, value: float):
-    post_applied(vtt, who, objs.update_op(vtt.objects.id_of(nick), {field: value}))
+    post_applied(vtt, who, vtt.objects.update_of(nick, {field: value}))
 
 
 @then(
@@ -115,12 +115,12 @@ def _(vtt: Vtt, nick: str, text: str, color: str, size: int):
     )
 )
 def _(vtt: Vtt, who: str, nick: str, text: str, color: str, size: int):
-    vtt.post_op(who, objs.update_op(vtt.objects.id_of(nick), {"props": note_props(text, color, size)}))
+    vtt.post_op(who, vtt.objects.update_of(nick, {"props": note_props(text, color, size)}))
 
 
 @when(rx("{who} patches the props of {nick} with only text {text}", who=WHO(), nick=QUOTED("nick"), text=QUOTED("text")))
 def _(vtt: Vtt, who: str, nick: str, text: str):
-    vtt.post_op(who, objs.update_op(vtt.objects.id_of(nick), {"props": {"text": text}}))
+    vtt.post_op(who, vtt.objects.update_of(nick, {"props": {"text": text}}))
 
 
 @then(
@@ -144,13 +144,13 @@ def _(vtt: Vtt, who: str, nick: str, text: str, color: str, size: int):
 @when(rx("{who} patches {nick} with field {field}", who=WHO(), nick=QUOTED("nick"), field=QUOTED("field")))
 def _(vtt: Vtt, who: str, nick: str, field: str):
     replacement = {"id": objs.new_id(), "kind": "room"}[field]
-    vtt.post_op(who, objs.update_op(vtt.objects.id_of(nick), {field: replacement}))
+    vtt.post_op(who, vtt.objects.update_of(nick, {field: replacement}))
 
 
 @when(rx("{who} sends {op} naming an unknown id", who=WHO(), op=ENUM("op", "an update", "a delete")))
 def _(vtt: Vtt, who: str, op: str):
     if op == "an update":
-        vtt.post_op(who, objs.update_op(unknown_id(), {"x": 5}))
+        vtt.post_op(who, objs.update_op(unknown_id(), "note", {"x": 5}))
     else:
         vtt.post_op(who, objs.delete_op(unknown_id()))
 
@@ -289,7 +289,31 @@ def _(vtt: Vtt, who: str, body: str):
 @when(rx("{who} changes the shape of {nick} to {shape} keeping its points", who=WHO(), nick=QUOTED("nick"), shape=QUOTED("shape")))
 def _(vtt: Vtt, who: str, nick: str, shape: str):
     props = {**vtt.objects.object(nick)["props"], "shape": shape}
-    vtt.post_op(who, objs.update_op(vtt.objects.id_of(nick), {"props": props}))
+    vtt.post_op(who, vtt.objects.update_of(nick, {"props": props}))
+
+
+@when(rx("{who} changes the shape of {nick} to {shape}", who=WHO(), nick=QUOTED("nick"), shape=QUOTED("shape")))
+def _(vtt: Vtt, who: str, nick: str, shape: str):
+    props = {**vtt.objects.object(nick)["props"], "shape": shape}
+    if shape == "poly":
+        props["points"] = objs.poly_points([(0, 0), (1, 0), (1, 1), (0, 1)])
+    post_applied(vtt, who, vtt.objects.update_of(nick, {"props": props}))
+
+
+@when(rx("{who} moves {nick} naming the kind {kind}", who=WHO(), nick=QUOTED("nick"), kind=QUOTED("kind")))
+def _(vtt: Vtt, who: str, nick: str, kind: str):
+    vtt.post_op(who, objs.update_op(vtt.objects.id_of(nick), kind, moved_by_one_cell(vtt.objects.object(nick))))
+
+
+@when(rx("{who} moves {nick} naming no kind", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    op = vtt.objects.update_of(nick, moved_by_one_cell(vtt.objects.object(nick)))
+    del op["kind"]
+    vtt.post_op(who, op)
+
+
+def moved_by_one_cell(obj: objs.JSON) -> objs.JSON:
+    return {"x": obj["x"] + 10, "y": obj["y"]}
 
 
 @when(rx("{who} adds an image referencing a file that was never uploaded", who=WHO()))

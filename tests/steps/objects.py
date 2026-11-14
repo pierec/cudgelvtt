@@ -128,8 +128,8 @@ def add_op(obj: JSON, op_id: str | None = None) -> JSON:
     return {"op_id": op_id or new_id(), "type": "add", "object": copy.deepcopy(obj)}
 
 
-def update_op(object_id: str, patch: JSON, op_id: str | None = None) -> JSON:
-    return {"op_id": op_id or new_id(), "type": "update", "id": object_id, "patch": copy.deepcopy(patch)}
+def update_op(object_id: str, kind: str, patch: JSON, op_id: str | None = None) -> JSON:
+    return {"op_id": op_id or new_id(), "type": "update", "id": object_id, "kind": kind, "patch": copy.deepcopy(patch)}
 
 
 def delete_op(object_id: str, op_id: str | None = None) -> JSON:

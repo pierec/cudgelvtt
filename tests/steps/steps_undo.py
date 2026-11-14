@@ -131,13 +131,13 @@ def _(vtt: Vtt, nick: str):
 @given(rx("another member moved {nick} into {room}", nick=QUOTED("nick"), room=QUOTED("room")))
 def _(vtt: Vtt, nick: str, room: str):
     patch = {"parent": vtt.objects.id_of(room), "x": 5, "y": 6}
-    post_by_another_member(vtt, objs.update_op(vtt.objects.id_of(nick), patch))
+    post_by_another_member(vtt, vtt.objects.update_of(nick, patch))
 
 
 @given(rx("another member moved the last end of {nick} to {to}", nick=QUOTED("nick"), to=POINT()))
 def _(vtt: Vtt, nick: str, x: float, y: float):
     patch = free_last_end_patch(vtt, nick, "Alice", x, y)
-    post_by_another_member(vtt, objs.update_op(vtt.objects.id_of(nick), patch))
+    post_by_another_member(vtt, vtt.objects.update_of(nick, patch))
 
 
 @when("another member clears the chamber")

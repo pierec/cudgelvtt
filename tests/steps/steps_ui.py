@@ -698,13 +698,13 @@ def _(vtt: Vtt, who: str, name: str):
 @when(rx("another member changes the shape of {nick} to {shape}", nick=QUOTED("nick"), shape=QUOTED("shape")))
 def _(vtt: Vtt, nick: str, shape: str):
     props = {**vtt.objects.object(nick)["props"], "shape": shape}
-    post_by_another_member(vtt, objs.update_op(vtt.objects.id_of(nick), {"props": props}))
+    post_by_another_member(vtt, vtt.objects.update_of(nick, {"props": props}))
 
 
 @when(rx("another member relabels {nick} to {label}", nick=QUOTED("nick"), label=QUOTED("label")))
 def _(vtt: Vtt, nick: str, label: str):
     props = {**vtt.objects.object(nick)["props"], "label": label}
-    post_by_another_member(vtt, objs.update_op(vtt.objects.id_of(nick), {"props": props}))
+    post_by_another_member(vtt, vtt.objects.update_of(nick, {"props": props}))
 
 
 def same_points(actual: list[Point], expected: list[Point]) -> bool:

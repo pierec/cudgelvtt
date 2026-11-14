@@ -670,24 +670,24 @@ def _(vtt: Vtt, who: str, period: float):
 
 @when(rx("{who} moves {nick} to {to}", who=WHO(), nick=QUOTED("nick"), to=POINT()))
 def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
-    post_applied(vtt, who, objs.update_op(vtt.objects.id_of(nick), {"x": x, "y": y}))
+    post_applied(vtt, who, vtt.objects.update_of(nick, {"x": x, "y": y}))
 
 
 @when(rx("another member moves {nick} to {to}", nick=QUOTED("nick"), to=POINT()))
 def _(vtt: Vtt, nick: str, x: float, y: float):
-    reply = vtt.post_op(vtt.helper.name, objs.update_op(vtt.objects.id_of(nick), {"x": x, "y": y}))
+    reply = vtt.post_op(vtt.helper.name, vtt.objects.update_of(nick, {"x": x, "y": y}))
     expect_applied(reply)
     vtt.await_echo(reply.seq)
 
 
 @when(rx("another member resizes {nick} to {size}", nick=QUOTED("nick"), size=SIZE()))
 def _(vtt: Vtt, nick: str, w: float, h: float):
-    post_by_another_member(vtt, objs.update_op(vtt.objects.id_of(nick), {"w": w, "h": h}))
+    post_by_another_member(vtt, vtt.objects.update_of(nick, {"w": w, "h": h}))
 
 
 @when(rx("{who} resizes {nick} to {size}", who=WHO(), nick=QUOTED("nick"), size=SIZE()))
 def _(vtt: Vtt, who: str, nick: str, w: float, h: float):
-    post_applied(vtt, who, objs.update_op(vtt.objects.id_of(nick), {"w": w, "h": h}))
+    post_applied(vtt, who, vtt.objects.update_of(nick, {"w": w, "h": h}))
 
 
 
