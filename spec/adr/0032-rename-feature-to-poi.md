@@ -1,6 +1,6 @@
 # 0032. Rename the feature object kind to POI
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-14
 
 ## Context
