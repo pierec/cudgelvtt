@@ -84,7 +84,6 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  justify-content: center;
   margin: 0 auto;
   padding: 2rem 1rem 5rem;
   width: 100%;
@@ -96,8 +95,9 @@
 }
 
 .threshold .hero {
-  aspect-ratio: 5 / 2;
-  margin-bottom: 1.5rem;
+  aspect-ratio: 4 / 3;
+  width: min(24rem, 100%);
+  margin: 0 auto 1.5rem;
   background: var(--void) url("./art/vanitas-hero.webp") center / cover no-repeat;
   filter: sepia(0.25) saturate(0.85);
   overflow: hidden;
