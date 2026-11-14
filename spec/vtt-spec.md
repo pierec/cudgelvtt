@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.27, frozen for the v1 acceptance suite.
+Status: v0.28, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -29,7 +29,7 @@ Lingo: a **chamber** is one shared board. An **obol** is the server-generated jo
 
 Goals:
 
-- A collaborative whiteboard for improvisational / sandbox / theatre-of-the-mind RPG play. The GM lays down dungeon rooms, features, lines, notes and images live, in front of the players. Closer to Miro than to Foundry/Forge.
+- A collaborative whiteboard for improvisational / sandbox / theatre-of-the-mind RPG play. The GM lays down dungeon rooms, POIs, lines, notes and images live, in front of the players. Closer to Miro than to Foundry/Forge.
 - Fuss-free joining: the obol alone, no accounts, no registration. A name is picked on the board, not at the door.
 - Trivial self-hosting: one deployable unit, embedded storage, small footprint on a modest VPS.
 - About 5 good-faith collaborators. No permissions, no roles: anyone in a chamber can do anything to it.
@@ -44,7 +44,7 @@ Non-goals for v1 (the explicit cut line):
 - Obol display after creation, obol recovery, obol rotation. A lost obol means no new member can join that chamber.
 - Chamber deletion in the app (the operator removes the chamber's data directory). Admin API (administration is config file + filesystem).
 - In-app TLS (a reverse proxy handles it). Op rate limiting (a reverse proxy handles it).
-- Feature open/closed state. Room nesting. Room, line or feature rotation. Line arrowheads and line styles. Shape flip/variant fields. Marquee selection.
+- POI open/closed state. Room nesting. Room, line or POI rotation. Line arrowheads and line styles. Shape flip/variant fields. Marquee selection.
 - Undo of `clear` or `meta` ops. Undo history that survives a page reload.
 - Unit conversion: "1 square = 5 ft" is a display annotation at most.
 
@@ -58,9 +58,9 @@ Non-goals for v1 (the explicit cut line):
 |------------|-------------------------------------------------------------------|
 | chamber    | One shared board; the aggregate root of all state                 |
 | obol       | Server-generated token granting entry to one chamber; names it    |
-| object     | Anything placed on the board (room, line, image, note, shape, feature) |
+| object     | Anything placed on the board (room, line, image, note, shape, POI) |
 | room       | Container object, outlined by a preset shape or a drawn polygon   |
-| feature    | Small labelled marker, such as a door, statue or point of interest |
+| POI        | Point of interest: a small labelled marker, such as a door or statue |
 | line       | Two-ended connector whose ends are free or attached to objects    |
 | op         | Client → server change request                                    |
 | event      | Server → client message (snapshot, op, presence)                  |
@@ -154,8 +154,8 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-4c] Objects with equal `z` order by ascending `id`, identically on all clients.
 - [OBJ-4d] Reordering is a `z` patch; the UI offers exactly bring-to-front (`max(z)+1`) and send-to-back (`min(z)-1`).
 - [OBJ-5] Notes, images and shapes MAY have a non-zero `rot`, clockwise on screen, around the object's center.
-- [OBJ-5b] Rooms, lines and features MUST have `rot == 0`.
-- [OBJ-6] Kinds are `room`, `line`, `image`, `note`, `shape`, `feature`.
+- [OBJ-5b] Rooms, lines and POIs MUST have `rot == 0`.
+- [OBJ-6] Kinds are `room`, `line`, `image`, `note`, `shape`, `poi`.
 - [OBJ-7] `room` props: `shape` (rect | ellipse | triangle | hex | poly), `label`, fill `color`, and `points` when `shape` is `poly` ([OBJ-16]). (Umbrella ID over the prop set.)
 - [OBJ-8] `shape` props: `shape` (same enum), `label`, fill `color`, and `points` when `shape` is `poly` ([OBJ-16]). (Umbrella ID over the prop set.)
 - [OBJ-9] `note` props: `text`, `color`, font `size`. (Umbrella ID over the prop set.)
@@ -171,9 +171,9 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-13] A `color` prop is `#` followed by six hexadecimal digits, in either case ([OPS-10t]).
 - [OBJ-14] `line` props: `width`, `route` (straight | elbow), `color`, `label`, and `points`, exactly two ends. Each end is either `{"dx", "dy"}` (Free, relative to the line anchor) or `{"object"}` (Attached to the object with that id). (Umbrella ID over the prop set.)
 - [OBJ-14b] A line's `w` and `h` MUST be 0; its extent is defined by its ends.
-- [OBJ-15] `feature` props: `label`, fill `color`. (Umbrella ID over the prop set.)
+- [OBJ-15] `poi` props: `label`, fill `color`. (Umbrella ID over the prop set.)
 - [OBJ-16] A polygon's `points` are its vertices in drawing order, each `{"x", "y"}` a fraction in [0,1] of the object's `w × h` box: 3 to 64 of them ([OPS-10z]).
-- [OBJ-17] Rooms, shapes, features and lines MAY carry `label_at` `{"dx", "dy"}`, the offset in world units of their drawn label from its default position; omitted means no offset.
+- [OBJ-17] Rooms, shapes, POIs and lines MAY carry `label_at` `{"dx", "dy"}`, the offset in world units of their drawn label from its default position; omitted means no offset.
 
 ## ROOM — Room semantics
 
@@ -282,7 +282,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-10g] Reject `unknown_kind`: a `kind` outside [OBJ-6].
 - [OPS-10h] Reject `immutable_field`: a patch naming `id` or `kind`.
 - [OPS-10i] Reject `invalid_grid_period`: a non-positive `grid_period`.
-- [OPS-10j] Reject `rotation_not_allowed`: non-zero `rot` on a room, line or feature.
+- [OPS-10j] Reject `rotation_not_allowed`: non-zero `rot` on a room, line or POI.
 - [OPS-10k] (tombstone) withdrawn: replaced by [OPS-10w].
 - [OPS-10l] Reject `parent_without_coordinates`: a patch with `parent` lacking `x` or `y`.
 - [OPS-10m] (tombstone) withdrawn: doors are replaced by features, which carry no number.
@@ -496,9 +496,11 @@ Selected-room popover:
 
 ### Behaviors
 
-- [UI-1] Tools are select/move, pan, room, shape, line, note, feature, image, paintbrush.
+- [UI-1] Tools, in toolbar order, are pan, select/move, room, POI, note, line, shape, paintbrush.
 - [UI-1b] The wheel zooms and a control resets the zoom to 100%, where one world unit is one CSS pixel; a new view starts at 100% with integer screen offsets.
-- [UI-1c] Space-drag and middle-drag pan the view.
+- [UI-1c] Space-drag, middle-drag and right-drag pan the view; a right press on the canvas opens no context menu.
+- [UI-1d] Outside a text field and without Ctrl, Cmd or Alt, the keys `1`, `2`, `3`, `Q`, `W` and `E` choose the pan, select, room, POI, note and line tool, by key position rather than the character typed.
+- [UI-1e] Each tool button with a key shows that key, and the undo and redo buttons show their shortcuts.
 - [UI-2] Dragging a rectangle with the room or shape tool emits one `add` on release.
 - [UI-2b] The selected room or shape exposes typed `w/h` inputs, a shape picker and a fill color in its popover.
 - [UI-2c] The shape picker offers only the preset shapes; picking one for a `poly` room or shape drops its `points`.
@@ -514,7 +516,7 @@ Selected-room popover:
 - [UI-6c] (tombstone) withdrawn: doors are replaced by features, which need no preview.
 - [UI-7] A click selects an object, and shift-click extends the selection.
 - [UI-7c] A click hits the topmost object whose drawn outline contains the point; a point inside an object's box but outside its outline does not hit it.
-- [UI-7b] The Del key and the popover delete the selection, emitting one op per object.
+- [UI-7b] The Delete or Backspace key and the popover delete the selection, emitting one op per object.
 - [UI-8] Grid snapping is a per-client preference: on by default, toggleable, not synced.
 - [UI-8b] With snapping on, creating, moving and resizing any object, Free line ends, and polygon vertices snap to grid intersections.
 - [UI-9] The chamber name and grid period are editable in the top bar, emitting a `meta` op.
@@ -523,7 +525,7 @@ Selected-room popover:
 - [UI-10c] A Copy button beside the shown obol puts exactly the obol on the clipboard.
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
 - [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as markup, in both server-rendered pages and the client.
-- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and shapes include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; rooms, shapes, features and lines with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices`, `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
+- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and shapes include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; rooms, shapes, POIs and lines with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices`, `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
 - [UI-14] Entering the board under a lost-soul name ([CHAM-4f]) prompts for a display name unless the browser remembers one; dismissing the prompt keeps the current name.
 - [UI-14b] Entering the board under a lost-soul name applies the display name last chosen in the same browser, in any chamber, without a prompt; if that name is taken ([CHAM-5c]), the board prompts instead.
 - [UI-14d] A name refused as taken shows a message in the name prompt, which stays open.
@@ -549,28 +551,29 @@ Selected-room popover:
 - [UI-22c] Remembered colors are kept per chamber in the browser's `localStorage`, keyed by chamber id, so they survive a reload and do not appear in other chambers.
 - [UI-22d] Every swatch row begins with a `default color` swatch, kept apart from the remembered colors, showing the default color of the selected object's kind; clicking it commits that color as any swatch does.
 - [UI-23] With the paintbrush tool, the first click on an object picks up its style, and each later click on an object applies that style with one `update`.
-- [UI-23b] A style is `color` and `shape` for rooms and shapes, `color` and `size` for notes, `color`, `width` and `route` for lines, and `color` for features; applying it sets only the fields both objects have, and sends nothing when they share none. A `poly` shape is not applied: a room or shape picked up as `poly` gives only its `color`.
+- [UI-23b] A style is `color` and `shape` for rooms and shapes, `color` and `size` for notes, `color`, `width` and `route` for lines, and `color` for POIs; applying it sets only the fields both objects have, and sends nothing when they share none. A `poly` shape is not applied: a room or shape picked up as `poly` gives only its `color`.
 - [UI-23c] Esc or choosing another tool drops the picked-up style.
 - [UI-24] (tombstone) withdrawn: placing returns to the select tool ([UI-24g]) unless the tool is kept ([UI-24i]).
 - [UI-24b] An object this tab placed becomes the only selection when its `add` event arrives; a placed note still opens for editing ([UI-4]).
 - [UI-24c] With the room or shape tool, a click on an object without a drag selects it and adds nothing, unless a polygon is being drawn ([UI-27c]).
 - [UI-24d] With the note tool, a click on a note selects it and adds nothing; a click anywhere else, including inside a room, still places a note.
 - [UI-24e] With the line tool, a click without a drag adds nothing; a click on an object selects that object.
-- [UI-24f] With the room, shape, note, line or feature tool, a shift-click on an object that a click would select extends the selection ([UI-7]).
-- [UI-24g] After the room, shape, line, note, feature or image tool places an object, the select tool becomes active. A finished polygon counts as placed; an abandoned one, or a gesture that adds nothing, leaves the tool active.
-- [UI-24h] When a click or shift-click with the room, shape, note, line or feature tool selects an object ([UI-24c] to [UI-24f]), the select tool becomes active.
-- [UI-24i] A `keep tool` toggle, off by default, keeps the active tool after placing and selecting, so [UI-24g] and [UI-24h] do not apply while it is on. It belongs to this tab, is not stored, and stays as set when the tool changes.
+- [UI-24f] With the room, shape, note, line or POI tool, a shift-click on an object that a click would select extends the selection ([UI-7]).
+- [UI-24g] After the room, shape, line, note or POI tool places an object, the select tool becomes active. A finished polygon counts as placed; an abandoned one, or a gesture that adds nothing, leaves the tool active.
+- [UI-24h] When a click with the room, shape, note, line or POI tool selects an object ([UI-24c] to [UI-24e]), the select tool becomes active.
+- [UI-24i] (tombstone) withdrawn: the `keep tool` toggle is replaced by holding Shift ([UI-24j]).
+- [UI-24j] A placement or selection made with Shift held keeps the active tool, so [UI-24g] and [UI-24h] do not apply to it; a shift-click on an object still extends the selection ([UI-24f]).
 - [UI-25] While a room or shape is being drawn with the room or shape tool, the client shows a size readout next to it.
 - [UI-25b] While a room or shape is being resized with its handles, the client shows a size readout next to it.
 - [UI-25c] The size readout reads `<w> × <h>` in world units, each rounded to the nearest whole unit, after any grid snapping (`40 × 30`).
 - [UI-25d] The size readout disappears when the gesture ends; it is never stored or sent.
-- [UI-26] With the feature tool, a click places a feature one grid period square, centered on the click, or on the nearest grid intersection with snapping on, and parented per [ROOM-3].
-- [UI-26b] With the feature tool, a click on a feature selects it and adds nothing; a click anywhere else, including inside a room, still places a feature.
-- [UI-26c] With snapping on, a feature placed or dropped with its unsnapped center within 0.4 of a grid period of a room's drawn outline is centered on that outline instead of snapping per [UI-8b]. The nearest outline wins; on a tie, a room whose outline contains the unsnapped center, then the topmost room.
-- [UI-26d] A feature snapped to an outline is centered on the point of that outline nearest the grid intersection nearest its unsnapped center, so on a grid-aligned wall it lands on a grid line.
-- [UI-26e] Only rooms' outlines snap features; the outlines of shapes and other objects do not.
-- [UI-26f] While a feature is dragged with snapping on, it is shown where it would drop, on a room's outline per [UI-26c] and [UI-26d]; it is reparented only when dropped ([ROOM-3]).
-- [UI-26g] A feature snapped to a room's outline is parented to that room, even where a smaller room also contains the point it lands on ([ROOM-3b]); any other feature is parented per [ROOM-3].
+- [UI-26] With the POI tool, a click places a POI one grid period square, centered on the click, or on the nearest grid intersection with snapping on, and parented per [ROOM-3].
+- [UI-26b] With the POI tool, a click on a POI selects it and adds nothing; a click anywhere else, including inside a room, still places a POI.
+- [UI-26c] With snapping on, a POI placed or dropped with its unsnapped center within 0.4 of a grid period of a room's drawn outline is centered on that outline instead of snapping per [UI-8b]. The nearest outline wins; on a tie, a room whose outline contains the unsnapped center, then the topmost room.
+- [UI-26d] A POI snapped to an outline is centered on the point of that outline nearest the grid intersection nearest its unsnapped center, so on a grid-aligned wall it lands on a grid line.
+- [UI-26e] Only rooms' outlines snap POIs; the outlines of shapes and other objects do not.
+- [UI-26f] While a POI is dragged with snapping on, it is shown where it would drop, on a room's outline per [UI-26c] and [UI-26d]; it is reparented only when dropped ([ROOM-3]).
+- [UI-26g] A POI snapped to a room's outline is parented to that room, even where a smaller room also contains the point it lands on ([ROOM-3b]); any other POI is parented per [ROOM-3].
 - [UI-27] With the room or shape tool, a click on empty board starts a polygon: that click and each later one add a vertex.
 - [UI-27b] Clicking the first vertex, double-clicking, or pressing Enter finishes the polygon as one `add` of a `poly` room or shape whose box fits its vertices; a polygon with fewer than 3 vertices adds nothing.
 - [UI-27c] While a polygon is being drawn, a click on an object adds a vertex there instead of selecting it.
@@ -578,11 +581,11 @@ Selected-room popover:
 - [UI-28] Dragging a vertex handle of the one selected `poly` room or shape moves that vertex, emitting one `update` of its `x`, `y`, `w`, `h` and `props` with the box refitted to its vertices.
 - [UI-28b] Dragging the handle at the middle of an edge of the one selected `poly` room or shape inserts a vertex there and moves it, emitting one `update`.
 - [UI-28c] Double-clicking a vertex handle removes that vertex, emitting one `update`; a polygon with 3 vertices keeps them all.
-- [UI-29] The popover of one selected room, shape, feature or line offers a label field; a changed label is sent as one `update`.
+- [UI-29] The popover of one selected room, shape, POI or line offers a label field; a changed label is sent as one `update`.
 - [UI-30] Dragging the drawn label of the one selected object moves only the label, emitting one `update` that sets `label_at` ([OBJ-17]).
 - [UI-30b] A drag that starts on the label of an object that is not selected moves the object.
 - [UI-30c] A dragged label does not snap to the grid.
-- [UI-31] The client draws a feature as its box filled with its `color`, and its `label` as text centered just below the box.
+- [UI-31] The client draws a POI as its box filled with its `color`, and its `label` as text centered just below the box.
 - [UI-31b] The client draws a line's `label` as text centered on the middle of its drawn path, by length.
 - [UI-31c] A label with `label_at` is drawn offset by `(dx, dy)` world units from its default position.
 - [UI-32] The board's top bar shows the product's wordmark, which links to the landing page.
@@ -607,6 +610,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.28: the toolbar gets quicker to drive. "Feature" read as a software word, so the marker becomes a POI (point of interest), on the wire and in storage too; stored chambers holding features are dev data and are not migrated (ADR 0032). The image tool goes, since images arrive by dropping a file. The tools are reordered and gain keys, `1` `2` `3` for pan, select and room and `Q` `W` `E` for POI, note and line, shown on their buttons. Right-drag pans, Backspace deletes like Delete, and holding Shift replaces the keep-tool toggle. Reworded [OBJ-5b], [OBJ-6], [OBJ-15], [OBJ-17], [OPS-10j], [UI-1], [UI-1c], [UI-7b], [UI-13], [UI-23b], [UI-24f], [UI-24g], [UI-24h], [UI-26] to [UI-26g], [UI-29], [UI-31]; withdrew [UI-24i]; added [UI-1d], [UI-1e], [UI-24j].
 - v0.27: the board drops its share panel, since the browser's address bar already holds the chamber URL, and gains a way back: the wordmark in the top bar links to the landing page. The swatch row offers the selected kind's default color, so a recolored object can be returned to it. Withdrew [UI-10]; added [UI-22d], [UI-32].
 - v0.26: undo never overwrites another member's edit. A step that another client has touched since, on any object it changed or through `effects`, is discarded with a notice when undone or redone instead of being merged field by field. This removes the conditional re-parent and re-attach rules, whose checks ran a round trip before their ops landed and overwrote edits made in between, and it removes the question of what redo does with them. Reworded [UNDO-6], [UNDO-7b], [UNDO-7c]; withdrew [UNDO-10]; added [UNDO-14], [UNDO-14b], [UNDO-14c].
 - v0.25: a feature snapped to a wall belongs to the room whose wall it snapped to. On a wall shared with a smaller room, the point it lands on lies in both, and the smallest-room rule would have handed a door aimed at one room to the other. Reworded [UI-26c]; added [UI-26g].
