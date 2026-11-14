@@ -246,8 +246,11 @@ def _(vtt: Vtt, who: str, width: float):
 
 
 @when(rx("{who} picks shape {shape} in the popover", who=WHO(), shape=QUOTED("shape")))
+@given(rx("{who} picked shape {shape} in the popover", who=WHO(), shape=QUOTED("shape")))
 def _(vtt: Vtt, who: str, shape: str):
-    page_of(vtt, who).pick_popover_shape(shape)
+    page = page_of(vtt, who)
+    page.pick_popover_shape(shape)
+    page.settle()
 
 
 @when(rx("{who} picks a fill color in the popover", who=WHO()))
@@ -849,8 +852,11 @@ def _(vtt: Vtt, who: str, nick: str, points: str):
 
 
 @when(rx("{who} picks route {route} in the popover", who=WHO(), route=QUOTED("route")))
+@given(rx("{who} picked route {route} in the popover", who=WHO(), route=QUOTED("route")))
 def _(vtt: Vtt, who: str, route: str):
-    page_of(vtt, who).pick_popover_route(route)
+    page = page_of(vtt, who)
+    page.pick_popover_route(route)
+    page.settle()
 
 
 @then(rx("{nick} has route {route} in {who}'s model", nick=QUOTED("nick"), route=QUOTED("route"), who=WHO()))
@@ -912,8 +918,11 @@ def _(vtt: Vtt, who: str, color: str):
 
 
 @when(rx("{who} clicks the default color swatch", who=WHO()))
+@given(rx("{who} clicked the default color swatch", who=WHO()))
 def _(vtt: Vtt, who: str):
-    page_of(vtt, who).loc("default_color").click()
+    page = page_of(vtt, who)
+    page.loc("default_color").click()
+    page.settle()
 
 
 @given(rx("{who} picked the fill color {color} in another chamber", who=WHO(), color=QUOTED("color")))
@@ -1188,3 +1197,39 @@ def _(vtt: Vtt, picker: str, names: str):
     page = sole_page(vtt)
     expected = names.split(", ")
     expect_eventually(lambda: page.popover_options(f"popover.{picker}") == expected, RECEIVE_SECONDS, f"the {picker} picker offering {expected}")
+
+
+POPOVER_OPTION = ENUM("option", "shape", "color", "route")
+
+
+@then(rx("the popover shows only {options}", options=QUOTED("options")))
+def _(vtt: Vtt, options: str):
+    page = sole_page(vtt)
+    expected = options.split(", ")
+    page.barrier()
+    expect_eventually(lambda: page.popover_parts_shown() == expected, RECEIVE_SECONDS, f"the popover showing only {expected}, found {page.popover_parts_shown()}")
+
+
+@then("the popover is hidden")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    page.barrier()
+    expect_eventually(lambda: not page.popover_visible(), RECEIVE_SECONDS, "the popover being hidden")
+
+
+@then(rx("the popover shows {option} {value}", option=POPOVER_OPTION, value=QUOTED("value")))
+def _(vtt: Vtt, option: str, value: str):
+    page = sole_page(vtt)
+    expect_eventually(lambda: page.popover_visible() and page.popover_value(option).lower() == value.lower(), RECEIVE_SECONDS, f"the popover showing {option} {value!r}")
+
+
+@then(rx("the new {kind} has shape {shape} in {who}'s model", kind=KIND, shape=QUOTED("shape"), who=WHO()))
+def _(vtt: Vtt, kind: str, shape: str, who: str):
+    page = page_of(vtt, who)
+    expect_model(page, new_object_of_kind(page, kind), lambda obj: obj["props"].get("shape") == shape, f"the new {kind} shaped {shape!r} in {who}'s model")
+
+
+@then(rx("the new {kind} has color {color} in {who}'s model", kind=KIND, color=QUOTED("color"), who=WHO()))
+def _(vtt: Vtt, kind: str, color: str, who: str):
+    page = page_of(vtt, who)
+    expect_model(page, new_object_of_kind(page, kind), lambda obj: str(obj["props"].get("color", "")).lower() == color.lower(), f"the new {kind} colored {color} in {who}'s model")

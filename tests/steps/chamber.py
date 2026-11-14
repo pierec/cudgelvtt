@@ -50,6 +50,7 @@ PROBE_SCRIPT = Path(__file__).with_name("fetch_probe.js").read_text()
 OPS_PATH = re.compile(r"/c/[^/]+/ops$")
 IMAGE_PATH = re.compile(r"/c/[^/]+/img/[^/]+$")
 
+POPOVER_PARTS = ("w", "h", "shape", "color", "label", "route", "front", "back", "delete")
 SWATCH_BUTTON = re.compile(r'^\s*- button "([^"]*)"', re.M)
 HANDLE_CORNER: dict[str, int] = {"top-left": 0, "top-right": 1, "bottom-right": 2, "bottom-left": 3}
 HANDLE_REACH = 0.5
@@ -76,6 +77,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "grid": lambda page: page.get_by_label("grid", exact=True),
     "snap": _name("checkbox", "snap"),
     "roster_item": lambda page: page.get_by_role("list", name="roster", exact=True).get_by_role("listitem"),
+    "popover": _name("form", "properties"),
     "popover.w": lambda page: page.get_by_label("w", exact=True),
     "popover.h": lambda page: page.get_by_label("h", exact=True),
     "popover.label": lambda page: page.get_by_label("label", exact=True),
@@ -1129,6 +1131,16 @@ class Chamber:
         names = [text.strip() for text in self.page.get_by_role("option").all_inner_texts()]
         control.click()
         return names
+
+    def popover_visible(self) -> bool:
+        return self.loc("popover").is_visible()
+
+    def popover_parts_shown(self) -> list[str]:
+        """The popover's controls a member can see, by part name, in POPOVER_PARTS order."""
+        return [part for part in POPOVER_PARTS if self.loc(f"popover.{part}").is_visible()]
+
+    def popover_value(self, part: str) -> str:
+        return self.loc(f"popover.{part}").input_value()
 
     def popover_front(self) -> None:
         self.loc("popover.front").click()
