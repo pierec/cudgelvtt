@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.26, frozen for the v1 acceptance suite.
+Status: v0.27, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -476,7 +476,7 @@ Join screen (also the "session expired" rejoin overlay):
 Chamber shell:
 
 +----------------------------------------------------------------------+
-| The Sunken Vault ✎   Ann, Brego +2  [share] [grid: 10] [snap ✓]      |
+| Cudgel VTT  The Sunken Vault ✎   Ann, Brego +2  [grid: 10] [snap ✓]  |
 +----------------------------------------------------------------------+
 | [select][pan][room][shape][line][note][feat][img][paint] [↶][↷] 100% |
 +----------------------------------------------------------------------+
@@ -518,7 +518,7 @@ Selected-room popover:
 - [UI-8] Grid snapping is a per-client preference: on by default, toggleable, not synced.
 - [UI-8b] With snapping on, creating, moving and resizing any object, Free line ends, and polygon vertices snap to grid intersections.
 - [UI-9] The chamber name and grid period are editable in the top bar, emitting a `meta` op.
-- [UI-10] The share panel shows the chamber URL and does not show the obol.
+- [UI-10] (tombstone) withdrawn: the board has no share panel; the chamber URL in the browser's address bar is the link to share ([CHAM-2]).
 - [UI-10b] After creating a chamber, the obol is shown once, with a warning that it cannot be shown again.
 - [UI-10c] A Copy button beside the shown obol puts exactly the obol on the clipboard.
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
@@ -547,6 +547,7 @@ Selected-room popover:
 - [UI-22] The client remembers the last 16 distinct colors committed through its color inputs, compared ignoring case, most recent first; committing a remembered color moves it to the front.
 - [UI-22b] A swatch row under every color input shows the remembered colors, and clicking a swatch commits its color as the input would.
 - [UI-22c] Remembered colors are kept per chamber in the browser's `localStorage`, keyed by chamber id, so they survive a reload and do not appear in other chambers.
+- [UI-22d] Every swatch row begins with a `default color` swatch, kept apart from the remembered colors, showing the default color of the selected object's kind; clicking it commits that color as any swatch does.
 - [UI-23] With the paintbrush tool, the first click on an object picks up its style, and each later click on an object applies that style with one `update`.
 - [UI-23b] A style is `color` and `shape` for rooms and shapes, `color` and `size` for notes, `color`, `width` and `route` for lines, and `color` for features; applying it sets only the fields both objects have, and sends nothing when they share none. A `poly` shape is not applied: a room or shape picked up as `poly` gives only its `color`.
 - [UI-23c] Esc or choosing another tool drops the picked-up style.
@@ -584,6 +585,7 @@ Selected-room popover:
 - [UI-31] The client draws a feature as its box filled with its `color`, and its `label` as text centered just below the box.
 - [UI-31b] The client draws a line's `label` as text centered on the middle of its drawn path, by length.
 - [UI-31c] A label with `label_at` is drawn offset by `(dx, dy)` world units from its default position.
+- [UI-32] The board's top bar shows the product's wordmark, which links to the landing page.
 
 ## TRACE — Traceability
 
@@ -605,6 +607,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.27: the board drops its share panel, since the browser's address bar already holds the chamber URL, and gains a way back: the wordmark in the top bar links to the landing page. The swatch row offers the selected kind's default color, so a recolored object can be returned to it. Withdrew [UI-10]; added [UI-22d], [UI-32].
 - v0.26: undo never overwrites another member's edit. A step that another client has touched since, on any object it changed or through `effects`, is discarded with a notice when undone or redone instead of being merged field by field. This removes the conditional re-parent and re-attach rules, whose checks ran a round trip before their ops landed and overwrote edits made in between, and it removes the question of what redo does with them. Reworded [UNDO-6], [UNDO-7b], [UNDO-7c]; withdrew [UNDO-10]; added [UNDO-14], [UNDO-14b], [UNDO-14c].
 - v0.25: a feature snapped to a wall belongs to the room whose wall it snapped to. On a wall shared with a smaller room, the point it lands on lies in both, and the smallest-room rule would have handed a door aimed at one room to the other. Reworded [UI-26c]; added [UI-26g].
 - v0.24: wall snapping reaches only 0.4 of a grid period, less than half a cell, so a feature in the cell beside a wall stays on the grid and features can be placed along walls; a click near a wall still lands on it. A dragged feature shows where it will land, wall included. Reworded [UI-26c]; added [UI-26f].
