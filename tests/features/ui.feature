@@ -121,21 +121,21 @@ Feature: User interface
   Scenario: The popover changes a room shape
     Given a rect room "Hall" at (100, 100) sized 40 by 20
     And Alice selected "Hall"
-    When Alice picks shape "hex" in the popover
-    Then "Hall" has shape "hex" in Alice's model
+    When Alice picks shape "ellipse" in the popover
+    Then "Hall" has shape "ellipse" in Alice's model
 
   @UI-2b @ui
   Scenario: The popover changes a fill color
-    Given a hex shape "Altar" at (100, 100) sized 20 by 20
+    Given an ellipse shape "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     When Alice picks a fill color in the popover
     Then "Altar" has the chosen color in Alice's model
 
   @UI-2c @mapping @ui
-  Scenario: The shape picker offers only the preset shapes
+  Scenario: The shape picker offers rect, ellipse and polygon
     Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0) (0.5, 1)
     And Alice selected "Hall"
-    Then the shape picker offers "rect, ellipse, triangle, hex"
+    Then the shape picker offers "rect, ellipse, poly"
 
   @UI-2c @mapping @ui
   Scenario: Picking a preset shape drops a polygon's points
@@ -144,6 +144,22 @@ Feature: User interface
     When Alice picks shape "rect" in the popover
     Then "Hall" has shape "rect" in Alice's model
     And "Hall" has no points in Alice's model
+
+  @UI-2d @mapping @ui
+  Scenario: Picking polygon turns a rect into its corners
+    Given a rect room "Hall" at (100, 100) sized 40 by 20
+    And Alice selected "Hall"
+    When Alice picks shape "poly" in the popover
+    Then "Hall" has shape "poly" in Alice's model
+    And "Hall" has points (0, 0) (1, 0) (1, 1) (0, 1) in Alice's model
+
+  @UI-2d @mapping @ui
+  Scenario: Picking polygon traces an ellipse with 16 vertices
+    Given an ellipse room "Pool" at (100, 100) sized 40 by 20
+    And Alice selected "Pool"
+    When Alice picks shape "poly" in the popover
+    Then "Pool" has shape "poly" in Alice's model
+    And "Pool" has 16 points in Alice's model
 
   @UI-4 @ui
   Scenario: The note tool places a note in edit mode
@@ -208,7 +224,7 @@ Feature: User interface
   @UI-7c @mapping @ui
   Scenario: A click outside a shape's outline hits the object below
     Given a rect room "Hall" at (100, 100) sized 100 by 100
-    And a triangle shape "Peak" at (100, 100) sized 100 by 100
+    And an ellipse shape "Pool" at (100, 100) sized 100 by 100
     When Alice clicks (105, 105) with the select tool
     Then the selection is "Hall"
 
@@ -473,8 +489,6 @@ Feature: User interface
     Examples:
       | shape    | vertices                                                          |
       | rect     | (100, 100) (300, 100) (300, 220) (100, 220)                       |
-      | triangle | (200, 100) (300, 220) (100, 220)                                  |
-      | hex      | (150, 100) (250, 100) (300, 160) (250, 220) (150, 220) (100, 160) |
 
   @UI-15 @ui
   Scenario: An ellipse room is inscribed in its box
@@ -483,14 +497,14 @@ Feature: User interface
 
   @UI-15 @ui
   Scenario: A rotated shape turns its outline
-    Given a triangle shape "Peak" at (100, 100) sized 200 by 100 with rot 90
+    Given a poly shape "Peak" at (100, 100) sized 200 by 100 with rot 90 with points (0.5, 0) (1, 1) (0, 1)
     Then Alice's render list outlines "Peak" through (250, 150) (150, 250) (150, 50)
 
   @UI-15 @ui
   Scenario: A changed shape is redrawn
     Given a rect room "Hall" at (100, 100) sized 200 by 120
-    When another member changes the shape of "Hall" to "triangle"
-    Then Alice's render list outlines "Hall" through (200, 100) (300, 220) (100, 220)
+    When another member changes the shape of "Hall" to "ellipse"
+    Then Alice's render list outlines "Hall" as an ellipse with radii 100 by 60 around (200, 160)
 
   @UI-15b @ui
   Scenario: A room shows its label
@@ -505,7 +519,7 @@ Feature: User interface
 
   @UI-15b @mapping @ui
   Scenario: A triangle's label sits on its centroid
-    Given a triangle room "Hall" at (100, 100) sized 200 by 120 labelled "Peak"
+    Given a poly room "Hall" at (100, 100) sized 200 by 120 with points (0.5, 0) (1, 1) (0, 1) labelled "Peak"
     Then Alice's render list labels "Hall" with "Peak" at (200, 180)
 
   @UI-15b @mapping @ui
@@ -515,7 +529,7 @@ Feature: User interface
 
   @UI-15b @mapping @ui
   Scenario: A shape shows its label
-    Given a hex shape "Altar" at (100, 100) sized 200 by 120 labelled "Altar"
+    Given an ellipse shape "Altar" at (100, 100) sized 200 by 120 labelled "Altar"
     Then Alice's render list labels "Altar" with "Altar" at (200, 160)
 
   @UI-15c @ui
@@ -630,14 +644,14 @@ Feature: User interface
 
   @UI-22 @mapping @ui
   Scenario: A committed color joins the recent colors
-    Given a hex shape "Altar" at (100, 100) sized 20 by 20
+    Given an ellipse shape "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     When Alice picks the fill color "#aa0000" in the popover
     Then Alice's recent colors are "#aa0000"
 
   @UI-22 @mapping @ui
   Scenario: A recommitted color moves to the front
-    Given a hex shape "Altar" at (100, 100) sized 20 by 20
+    Given an ellipse shape "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     And Alice picked the fill colors "#111111, #222222, #333333" in the popover
     When Alice picks the fill color "#111111" in the popover
@@ -645,15 +659,15 @@ Feature: User interface
 
   @UI-22 @mapping @ui
   Scenario: Recent colors keep the latest 16
-    Given a hex shape "Altar" at (100, 100) sized 20 by 20
+    Given an ellipse shape "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     When Alice picks 17 distinct fill colors in the popover
     Then Alice's recent colors are the last 16 picked, newest first
 
   @UI-22b @mapping @ui
   Scenario: A swatch applies its color in one click
-    Given a hex shape "Altar" at (100, 100) sized 20 by 20
-    And a hex shape "Stone" at (200, 100) sized 20 by 20
+    Given an ellipse shape "Altar" at (100, 100) sized 20 by 20
+    And an ellipse shape "Stone" at (200, 100) sized 20 by 20
     And Alice selected "Altar"
     And Alice picked the fill color "#aa0000" in the popover
     And Alice selected "Stone"
@@ -663,7 +677,7 @@ Feature: User interface
 
   @UI-22c @mapping @ui
   Scenario: Recent colors survive a reload
-    Given a hex shape "Altar" at (100, 100) sized 20 by 20
+    Given an ellipse shape "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     And Alice picked the fill color "#aa0000" in the popover
     When Alice reloads the page
@@ -673,13 +687,13 @@ Feature: User interface
   @UI-22c @mapping @ui
   Scenario: Another chamber keeps its own recent colors
     Given Alice picked the fill color "#aa0000" in another chamber
-    And a hex shape "Altar" at (100, 100) sized 20 by 20
+    And an ellipse shape "Altar" at (100, 100) sized 20 by 20
     When Alice clicks "Altar"
     Then Alice has no recent colors
 
   @UI-22d @mapping @ui
   Scenario: The default swatch restores a kind's default color
-    Given a hex shape "Altar" at (100, 100) sized 20 by 20
+    Given an ellipse shape "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     And Alice picked the fill color "#aa0000" in the popover
     When Alice clicks the default color swatch
@@ -687,17 +701,17 @@ Feature: User interface
 
   @UI-23 @UI-23b @mapping @ui
   Scenario: The paintbrush copies a room's style to another room
-    Given a hex room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
+    Given an ellipse room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
     And a rect room "Cell" at (300, 100) sized 60 by 60
     And Alice picked up the style of "Vault" with the paintbrush tool
     When Alice clicks "Cell" with the paintbrush tool
     Then Alice sent exactly 1 op during the gesture
-    And "Cell" has shape "hex" in Alice's model
+    And "Cell" has shape "ellipse" in Alice's model
     And "Cell" has color "#aa0000" in Alice's model
 
   @UI-23 @mapping @ui
   Scenario: Each later click paints one more object
-    Given a hex room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
+    Given an ellipse room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
     And a rect room "Cell" at (300, 100) sized 60 by 60
     And a rect room "Den" at (500, 100) sized 60 by 60
     And Alice picked up the style of "Vault" with the paintbrush tool
@@ -706,7 +720,7 @@ Feature: User interface
 
   @UI-23b @mapping @ui
   Scenario: Only the shared style fields apply
-    Given a hex room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
+    Given an ellipse room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
     And a note "Scrap" at (300, 100) sized 80 by 40
     And Alice picked up the style of "Vault" with the paintbrush tool
     When Alice clicks "Scrap" with the paintbrush tool
@@ -714,7 +728,7 @@ Feature: User interface
 
   @UI-23b @mapping @ui
   Scenario: An object sharing no style is left alone
-    Given a hex room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
+    Given an ellipse room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
     And an image "Map" on the board
     And Alice picked up the style of "Vault" with the paintbrush tool
     When Alice clicks "Map" with the paintbrush tool
@@ -733,7 +747,7 @@ Feature: User interface
 
   @UI-23b @mapping @ui
   Scenario: A POI takes only the color of a room's style
-    Given a hex room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
+    Given an ellipse room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
     And a POI "Gate" at (300, 100) sized 10 by 10
     And Alice picked up the style of "Vault" with the paintbrush tool
     When Alice clicks "Gate" with the paintbrush tool
@@ -751,7 +765,7 @@ Feature: User interface
 
   @UI-23c @mapping @ui
   Scenario: Esc drops the picked-up style
-    Given a hex room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
+    Given an ellipse room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
     And a rect room "Cell" at (300, 100) sized 60 by 60
     And Alice picked up the style of "Vault" with the paintbrush tool
     And Alice pressed Esc
@@ -760,7 +774,7 @@ Feature: User interface
 
   @UI-23c @mapping @ui
   Scenario: Another tool drops the picked-up style
-    Given a hex room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
+    Given an ellipse room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
     And a rect room "Cell" at (300, 100) sized 60 by 60
     And Alice picked up the style of "Vault" with the paintbrush tool
     And Alice switched to the select tool and back to the paintbrush tool
@@ -934,7 +948,7 @@ Feature: User interface
 
   @UI-25b @mapping @ui
   Scenario: Resizing a shape shows its size
-    Given a hex shape "Altar" at (100, 100) sized 20 by 20
+    Given an ellipse shape "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     When Alice holds the bottom-right handle of "Altar" at (160, 150) without releasing
     Then Alice's size readout shows "60 × 50"
@@ -1350,7 +1364,7 @@ Feature: User interface
   @UI-33c @mapping @ui
   Scenario: A polygon takes the tool's color and stays a polygon
     Given Alice selected the room tool
-    And Alice picked shape "hex" in the popover
+    And Alice picked shape "ellipse" in the popover
     And Alice picked the fill color "#aa0000" in the popover
     When Alice clicks points (100, 100), (200, 100), and (150, 200) with the room tool
     And Alice presses Enter
@@ -1373,22 +1387,22 @@ Feature: User interface
   @UI-33d @mapping @ui
   Scenario: A tool option holds for later placements
     Given Alice selected the shape tool
-    And Alice picked shape "hex" in the popover
+    And Alice picked shape "ellipse" in the popover
     And Alice dragged a box with the shape tool from (100, 100) to (200, 160)
     When Alice drags a box with the shape tool from (300, 100) to (400, 160)
-    Then the new shape has shape "hex" in Alice's model
+    Then the new shape has shape "ellipse" in Alice's model
 
   @UI-33d @mapping @ui
   Scenario: A tool option survives switching tools
     Given Alice selected the room tool
-    And Alice picked shape "hex" in the popover
+    And Alice picked shape "ellipse" in the popover
     And Alice switched to the select tool and back to the room tool
-    Then the popover shows shape "hex"
+    Then the popover shows shape "ellipse"
 
   @UI-33d @mapping @ui
   Scenario: A reload resets tool options
     Given Alice selected the room tool
-    And Alice picked shape "hex" in the popover
+    And Alice picked shape "ellipse" in the popover
     When Alice reloads the page
     And Alice selects the room tool
     Then the popover shows shape "rect"
@@ -1412,8 +1426,16 @@ Feature: User interface
   @UI-33e @mapping @ui
   Scenario: Choosing a tool option sends nothing
     Given Alice selected the room tool
-    When Alice picks shape "hex" in the popover
+    When Alice picks shape "ellipse" in the popover
     Then Alice sent no op during the gesture
+
+  @UI-33f @mapping @ui
+  Scenario: A box dragged with polygon chosen becomes a four-cornered polygon
+    Given Alice selected the room tool
+    And Alice picked shape "poly" in the popover
+    When Alice drags a box with the room tool from (100, 100) to (200, 160)
+    Then the new room has shape "poly" in Alice's model
+    And the new room has points (0, 0) (1, 0) (1, 1) (0, 1) in Alice's model
 
   @UI-22 @UI-33 @mapping @ui
   Scenario: A color chosen for a tool joins the recent colors

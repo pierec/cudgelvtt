@@ -138,8 +138,6 @@ Feature: Object model
       | shape    |
       | rect     |
       | ellipse  |
-      | triangle |
-      | hex      |
 
   @OBJ-7 @OBJ-16 @mapping @http
   Scenario: A polygon room carries its points
@@ -149,7 +147,7 @@ Feature: Object model
 
   @OBJ-8 @mapping @http
   Scenario: A preset shape carries its props
-    When Alice adds a hex shape "Altar" at (0, 0) sized 20 by 20
+    When Alice adds an ellipse shape "Altar" at (0, 0) sized 20 by 20
     Then Bob receives "Altar" with props "shape, label, color"
 
   @OBJ-8 @OBJ-16 @mapping @http

@@ -50,10 +50,6 @@ Feature: Room semantics
         | rect     | 105 | 105 | is     |
         | ellipse  | 105 | 105 | is not |
         | ellipse  | 150 | 105 | is     |
-        | triangle | 105 | 105 | is not |
-        | triangle | 150 | 105 | is     |
-        | hex      | 105 | 105 | is not |
-        | hex      | 150 | 105 | is     |
 
     @ROOM-2 @ui
     Scenario: A center exactly on the wall counts as inside
@@ -225,8 +221,6 @@ Feature: Room semantics
       Examples:
         | shape    | vertices                                                          |
         | rect     | (100, 100) (300, 100) (300, 220) (100, 220)                       |
-        | triangle | (200, 100) (300, 220) (100, 220)                                  |
-        | hex      | (150, 100) (250, 100) (300, 160) (250, 220) (150, 220) (100, 160) |
 
     @ROOM-10f @UI-15 @mapping @ui
     Scenario: A polygon room is drawn through its points
