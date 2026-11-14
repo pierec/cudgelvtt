@@ -197,6 +197,32 @@ Feature: User interface
     Then one upload was sent before exactly 1 op
     And Alice's model contains an image
 
+  @UI-5b @ui
+  Scenario: Pasting an image uploads it then adds it
+    Given Alice has a 400 by 200 image on the clipboard
+    When Alice presses Ctrl+V with the pointer at (500, 300)
+    Then one upload was sent before exactly 1 op
+    And Alice's model contains an image
+
+  @UI-5b @ui
+  Scenario: A pasted image is centered on the pointer
+    Given Alice has a 400 by 200 image on the clipboard
+    When Alice presses Ctrl+V with the pointer at (500, 300)
+    Then the new image is at (300, 200) in Alice's model
+
+  @UI-5b @ui
+  Scenario: A pasted image with the pointer off the board lands in the middle of the view
+    Given Alice has a 400 by 200 image on the clipboard
+    And Alice moved the pointer off the board
+    When Alice presses Ctrl+V
+    Then the new image is centered in Alice's view
+
+  @UI-5b @ui
+  Scenario: A pasted image becomes the selection
+    Given Alice has a 400 by 200 image on the clipboard
+    When Alice presses Ctrl+V with the pointer at (500, 300)
+    Then the selection is the new image
+
   @UI-7 @ui
   Scenario: A click selects an object
     Given a note "A" at (10, 10) sized 40 by 40
@@ -1567,15 +1593,6 @@ Feature: User interface
     Then the new room is at (280, 190) in Alice's model
     And the new room has shape "ellipse" in Alice's model
 
-  @UI-34b @ui
-  Scenario: A reload drops the copy
-    Given a note "A" at (100, 100) sized 40 by 40
-    And Alice selected "A"
-    And Alice pressed Ctrl+C
-    And Alice reloaded the page
-    When Alice presses Ctrl+V with the pointer at (300, 200)
-    Then Alice sent no op during the gesture
-
   @UI-34c @ui
   Scenario: Copying several objects keeps the earlier copy
     Given a note "A" at (100, 100) sized 40 by 40
@@ -1687,6 +1704,73 @@ Feature: User interface
     When Alice presses Ctrl+V
     Then Alice sent no op during the gesture
 
+  @UI-34l @ui
+  Scenario: Ctrl+V while editing a note pastes no image
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice has a 400 by 200 image on the clipboard
+    And Alice double-clicked "A"
+    When Alice presses Ctrl+V
+    Then Alice sent no upload during the gesture
+
+  @UI-34m @ui
+  Scenario: A copy outlasts a reload
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    And Alice pressed Ctrl+C
+    And Alice reloaded the page
+    When Alice presses Ctrl+V with the pointer at (300, 200)
+    Then the new note is at (280, 180) in Alice's model
+
+  @UI-34m @ui
+  Scenario: An image copied after an object is pasted instead of it
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    And Alice pressed Ctrl+C
+    And Alice has a 400 by 200 image on the clipboard
+    When Alice presses Ctrl+V with the pointer at (500, 300)
+    Then Alice's model contains an image
+
+  @UI-34m @ui
+  Scenario: An object copied after an image is pasted instead of it
+    Given Alice has a 400 by 200 image on the clipboard
+    And a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (300, 200)
+    Then Alice sent no upload during the gesture
+    And the new note is at (280, 180) in Alice's model
+
+  @UI-34n @ui
+  Scenario: A copied note pastes into another chamber
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    And Alice pressed Ctrl+C
+    And Alice moved to another chamber
+    When Alice presses Ctrl+V with the pointer at (300, 200)
+    Then the new note is at (280, 180) in Alice's model
+
+  @UI-34n @ui
+  Scenario: A copied image is refused in another chamber
+    Given an image "Map" on the board
+    And Alice selected "Map"
+    And Alice pressed Ctrl+C
+    And Alice moved to another chamber
+    When Alice presses Ctrl+V with the pointer at (300, 200)
+    Then Alice sent no op during the gesture
+    And Alice has 1 notice
+
+  @UI-34n @ui
+  Scenario: A copied room holding an image is refused in another chamber
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And Alice uploaded a 300 by 200 red PNG
+    And an image "Map" referencing that upload at (10, 10) sized 60 by 40 inside "Hall"
+    And Alice selected "Hall"
+    And Alice pressed Ctrl+C
+    And Alice moved to another chamber
+    When Alice presses Ctrl+V with the pointer at (300, 200)
+    Then Alice sent no op during the gesture
+    And Alice has 1 notice
+
   @UI-35 @ui
   Scenario: The toolbar offers help instead of undo and redo
     Then the toolbar has a help button
@@ -1701,6 +1785,11 @@ Feature: User interface
   Scenario: The help explains dropping an image
     When Alice clicks the help button
     Then the help explains that dropping an image file on the canvas adds it
+
+  @UI-35 @ui
+  Scenario: The help explains pasting an image
+    When Alice clicks the help button
+    Then the help explains that pasting an image adds it
 
   @UI-35 @ui
   Scenario: Esc closes the help
