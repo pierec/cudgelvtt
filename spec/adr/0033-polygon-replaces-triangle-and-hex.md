@@ -1,6 +1,6 @@
 # 0033. Polygon replaces the triangle and hex presets
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-14
 
 ## Context
