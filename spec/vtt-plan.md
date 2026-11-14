@@ -137,25 +137,34 @@ ft" is a display annotation. Canvas unbounded; origin wherever. Chambers unload 
 an idle timeout and reload on demand; deletion is out-of-band in v1 (delete
 `./data/chambers/{id}/`).
 
-### Rooms: doors & containment
+### Rooms, POIs and lines
 Normative behavior lives in the spec; this section is the gist + pointers.
-- **Doors are room features, not objects** (`props.doors`) - normative:
-  [OBJ-12], [ROOM-10..14]. Stateless, no kinds, per-room numbers
-  ("door #3"), auto-spread `t`, whole-array LWW edits - accepted
-  granularity at ~5 good-faith users.
-- **Containment** - normative: [ROOM-1..8], [OPS-10a..b]. Flat hierarchy;
-  drop-parent = smallest containing room (tie: topmost z); atomic
-  {parent,x,y} reparent patches; server-side unparent in the delete tx,
-  sent to clients as `effects`; shrink-stranding accepted; children render
-  immediately above their room. Containment rules live only in the client.
-- v1 constraints: rooms don't rotate ([OBJ-5b]) - keeps containment math
-  pure translation; a flip/variant field is the cheap escape hatch if a GM
-  feels it. Only rooms are containers; room delete unparents, never
-  cascades.
-- Corridor anchoring: RESOLVED, in v1 - normative: spec §CORR. Gist:
-  Free/Attached points, projection stores references, resolution is a pure
-  read-time function (room moves cost zero corridor ops); room delete
-  converts Attached->Free at last resolved position in the delete tx.
+- **Containment** - normative: [ROOM-1..8], [OPS-10a..b]. Flat hierarchy:
+  only rooms contain, and rooms never take a parent. Drop-parent = smallest
+  containing room by area (tie: topmost z), judged by the object's center
+  against the room's drawn outline; atomic {parent,x,y} reparent patches;
+  room delete unparents, never cascades, sent to clients as `effects` in
+  the delete tx; shrink-stranding accepted; children render immediately
+  above their room. Containment rules live only in the client ([ARCH-10]).
+- **Outlines** - normative: [ROOM-10b], [ROOM-10f], [OBJ-16]. Rooms are
+  `rect`, `ellipse` or `poly`; POIs are `point`, `rect` or `poly`. A `poly`
+  stores 3-64 vertices as fractions of its box, so a resize scales it. The
+  server validates polygons but holds no geometry; outlines, hit-testing
+  and line paths are computed in the client.
+- **POIs** - normative: [OBJ-15], [OBJ-15b], [UI-26..26h], [UI-31..31e].
+  Ordinary objects that replaced doors (ADR 0030) and absorbed shapes
+  (ADR 0034): a dot, a box or a polygon with a label. POI geometry snaps
+  to the half-grid ([UI-8c]); point and rect POIs near a room's wall land
+  on it and belong to that room. Room and POI props are separate types
+  that happen to match today, so an `update` names its kind (ADR 0035).
+- **Lines** - normative: §LINE. Two ends, each Free (relative to the line's
+  anchor) or Attached to a whole object other than a line; the projection
+  stores references, so moving an object costs no line ops. Deleting an
+  object converts the ends attached to it to Free at its last world
+  center, in the delete tx, carried as `effects`. `straight` and `elbow`
+  paths are derived on every render and clipped at the drawn outlines.
+- v1 constraints: rooms, lines and POIs don't rotate ([OBJ-5b]), which keeps
+  containment math pure translation; only notes and images rotate.
 
 ### Storage mapping (derived from the types)
 The server secret lives in `<data_dir>/server.secret`. There is no global
