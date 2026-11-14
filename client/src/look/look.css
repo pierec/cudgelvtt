@@ -218,6 +218,10 @@
   color: var(--flame);
 }
 
+.threshold .reveal {
+  text-align: center;
+}
+
 .threshold .reveal p {
   margin: 0 0 1rem;
 }
@@ -228,14 +232,18 @@
 
 .threshold .reveal .obol-line {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
   margin: 0;
 }
 
 .threshold .reveal .obol-box {
-  padding: 0.7rem 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 3.25rem;
+  padding: 0 1rem;
   background: var(--void);
 }
 
@@ -248,9 +256,12 @@
 }
 
 .threshold .reveal [data-copy] {
+  height: 3.25rem;
+  padding: 0 1rem;
   border: 1px solid rgb(154 143 128 / 0.5);
   background: transparent;
   color: var(--bone);
+  font-size: 1.2rem;
 }
 
 .threshold .reveal [data-copy]:hover {
