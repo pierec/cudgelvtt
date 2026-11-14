@@ -74,8 +74,6 @@ def drawn_label(page: Chamber, object_id: str) -> JSON:
     return label
 
 
-
-
 @when(rx("{who} selects the {tool} tool", who=WHO(), tool=TOOL))
 def _(vtt: Vtt, who: str, tool: str):
     page_of(vtt, who).select_tool(tool)
