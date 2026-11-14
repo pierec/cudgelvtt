@@ -360,17 +360,6 @@
   cursor: default;
 }
 
-.board .icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.15;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .board [role="toolbar"] button {
   color: var(--ash);
 }
