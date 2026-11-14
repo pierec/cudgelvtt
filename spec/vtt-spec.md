@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.35, frozen for the v1 acceptance suite.
+Status: v0.36, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -515,6 +515,7 @@ Selected-room popover:
 - [UI-4d] Ending an edit with unchanged text emits no op.
 - [UI-4c] Drag handles resize a note ([OBJ-9b]).
 - [UI-5] Dropping an image file on the canvas uploads it, then emits one `add` referencing it.
+- [UI-5b] Ctrl/Cmd+V with an image on the system clipboard uploads it, then emits one `add` referencing it, centered on the last pointer position over the board, or on the center of the view when the pointer is not over the board; it lands snapped per [UI-8b], parented per [ROOM-3], and becomes the only selection when its `add` event arrives.
 - [UI-6] (tombstone) withdrawn: doors are replaced by features ([UI-26]).
 - [UI-6b] (tombstone) withdrawn: a feature is deleted like any object ([UI-7b]).
 - [UI-6c] (tombstone) withdrawn: doors are replaced by features, which need no preview.
@@ -604,19 +605,21 @@ Selected-room popover:
 - [UI-33d] A tool's options start at its kind's defaults and hold until changed or the page is reloaded; they are never sent or stored, and editing a selected object's properties does not change them.
 - [UI-33e] Choosing a tool option sends no op.
 - [UI-33f] With `polygon` chosen for the room or POI tool, a dragged rectangle places a `poly` through the four corners of its box.
-- [UI-34] Ctrl/Cmd+C with exactly one object selected copies that object, keeping a snapshot of it as it is then; copying sends no op.
-- [UI-34b] The copy is kept only in the tab: it is never sent or stored, and a reload drops it.
-- [UI-34c] Ctrl/Cmd+C with no object or several objects selected leaves the held copy unchanged.
+- [UI-34] Ctrl/Cmd+C with exactly one object selected copies a snapshot of that object as it is then to the system clipboard, replacing what the clipboard held; copying sends no op.
+- [UI-34b] (tombstone) withdrawn: the copy lives on the system clipboard, so a reload keeps it ([UI-34m]).
+- [UI-34c] Ctrl/Cmd+C with no object or several objects selected leaves the clipboard unchanged.
 - [UI-34d] Ctrl/Cmd+V adds a new object with a new id and the copy's kind, size, rotation and props, centered on the last pointer position over the board; a line's center is the midpoint of its ends.
 - [UI-34e] A pasted object lands as a dropped one does: snapped per [UI-8b] and [UI-26c], and parented per [ROOM-3].
 - [UI-34f] When the pointer is not over the board, the paste lands one grid period right of and below the copied object, or 20 world units with no grid.
-- [UI-34g] Ctrl/Cmd+V with nothing copied sends no op.
+- [UI-34g] Ctrl/Cmd+V with neither a copied object nor an image on the clipboard sends no op.
 - [UI-34h] A pasted object becomes the only selection when its `add` event arrives.
 - [UI-34i] A copied room carries its children as they were when copied; pasting adds the room, then each child under the new room at its copied relative position.
 - [UI-34j] A pasted line is detached: each end Attached when copied is Free at the attached object's world center at copy time, moved with the line.
 - [UI-34k] One paste is one undo step ([UNDO-3]), and each paste of the same copy adds new objects.
 - [UI-34l] During text entry, Ctrl/Cmd+C and Ctrl/Cmd+V act on the text, never on the board.
-- [UI-35] A help button at the end of the toolbar opens a dialog that lists the keyboard shortcuts and explains that dropping an image file on the canvas adds it to the board ([UI-5]); Esc or its close button dismisses it.
+- [UI-34m] Ctrl/Cmd+V pastes whatever was copied last, an object or an image: the copy is never sent or stored by the server, and it outlasts a reload.
+- [UI-34n] A copied object pastes into any chamber, except that a copy holding an image, itself or as a room's child, pasted in a chamber other than the one it was copied from sends no op and shows a transient notice.
+- [UI-35] A help button at the end of the toolbar opens a dialog that lists the keyboard shortcuts and explains that dropping an image file on the canvas or pasting an image adds it to the board ([UI-5], [UI-5b]); Esc or its close button dismisses it.
 - [UI-35b] The help lists the tool keys ([UI-1d]), Space-, middle- and right-drag to pan and the wheel to zoom ([UI-1b], [UI-1c]), Delete or Backspace to delete, Shift held to keep the tool ([UI-24j]), Enter and Esc to finish and abandon a polygon, Esc to drop a picked-up style ([UI-23c]), Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo ([UNDO-13]), and Ctrl/Cmd+C and Ctrl/Cmd+V to copy and paste ([UI-34], [UI-34d]).
 
 ## TRACE — Traceability
@@ -639,6 +642,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.36: an image can be pasted, so a part of a module grabbed with a screenshot tool goes straight onto the board without saving a file to drop. Ctrl/Cmd+V takes an image from the system clipboard, centered on the pointer as a paste is. A copied object now goes to the system clipboard too, so whichever was copied last is what Ctrl/Cmd+V pastes, and the in-tab copy of v0.31 would have competed with it. The copy now outlasts a reload and reaches other chambers; an image's file is stored only in its own chamber, so a copy holding one is refused elsewhere (ADR 0036). Reworded [UI-34], [UI-34c], [UI-34g], [UI-35]; withdrew [UI-34b]; added [UI-5b], [UI-34m], [UI-34n].
 - v0.35: since v0.34 a room's props and a POI's props share their names, so an `update` patch no longer shows which kind it patches, and the server had to find out from its own state before it could read the props. An `update` now names the object's `kind`, and one that names the wrong kind is rejected, so each op says what it changes. Reworded [API-2], [API-4]; added [OPS-3c], [OPS-11].
 - v0.34: shapes and POIs were two kinds of labelled, colored mark that differed mostly in name. The `shape` kind goes, and a POI takes an outline: a `point`, a `rect`, as POIs are now, or a `poly` drawn like a room. Ellipse and rotated marks go with shapes. POIs snap to the half-grid, so a POI can sit in the middle of a cell, on a grid line, or on a corner. Stored shapes are dev data and are not migrated (ADR 0034). Reworded [OBJ-5], [OBJ-6], [OBJ-15], [OBJ-17], [ROOM-10b], [OPS-10n], [OPS-10z], [UI-1], [UI-2], [UI-2b], [UI-2c], [UI-2d], [UI-8b], [UI-13], [UI-15], [UI-15b], [UI-23b], [UI-24c], [UI-24f], [UI-24g], [UI-24h], [UI-25], [UI-25b], [UI-26], [UI-26b], [UI-26c], [UI-26d], [UI-26e], [UI-27], [UI-27b], [UI-28], [UI-28b], [UI-29], [UI-31], [UI-33], [UI-33b], [UI-33f]; withdrew [OBJ-8]; added [OBJ-15b], [UI-8c], [UI-26h], [UI-31d], [UI-31e].
 - v0.33: the toolbar holds tools and help, not history. The undo and redo buttons go, since the keyboard shortcuts are how undo is reached in practice, and a help button opens a list of every shortcut and explains that images arrive by dropping a file, which nothing on screen showed. Reworded [UNDO-13], [UI-1e]; added [UI-35], [UI-35b].
