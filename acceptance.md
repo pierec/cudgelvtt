@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 297/297. Scenarios passing: 535/535.
+IDs green: 303/303. Scenarios passing: 559/559.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -51,7 +51,6 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | OBJ-5b | GREEN | 1 | http |
 | OBJ-6 | GREEN | 1 | http |
 | OBJ-7 | GREEN | 2 | http |
-| OBJ-8 | GREEN | 2 | http |
 | OBJ-9 | GREEN | 1 | http |
 | OBJ-9b | GREEN | 1 | http |
 | OBJ-9c | GREEN | 1 | ui |
@@ -61,13 +60,14 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | OBJ-13 | GREEN | 4 | http |
 | OBJ-14 | GREEN | 3 | http |
 | OBJ-14b | GREEN | 1 | http |
-| OBJ-15 | GREEN | 2 | http |
+| OBJ-15 | GREEN | 4 | http |
+| OBJ-15b | GREEN | 3 | http, ui |
 | OBJ-16 | GREEN | 3 | http, ui |
 | OBJ-17 | GREEN | 1 | http |
 | ROOM-1 | GREEN | 3 | http, ui |
 | ROOM-1b | GREEN | 2 | http, ui |
 | ROOM-2 | GREEN | 3 | ui |
-| ROOM-3 | GREEN | 4 | ui |
+| ROOM-3 | GREEN | 5 | ui |
 | ROOM-3b | GREEN | 1 | ui |
 | ROOM-3c | GREEN | 1 | ui |
 | ROOM-3d | GREEN | 1 | ui |
@@ -86,7 +86,7 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | LINE-3b | GREEN | 6 | http, ui |
 | LINE-4 | GREEN | 2 | http |
 | LINE-4b | GREEN | 3 | http, ui |
-| LINE-5 | GREEN | 9 | ui |
+| LINE-5 | GREEN | 10 | ui |
 | LINE-5b | GREEN | 4 | ui |
 | LINE-5c | GREEN | 4 | ui |
 | OPS-1 | GREEN | 4 | http |
@@ -94,6 +94,7 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | OPS-2b | GREEN | 1 | http |
 | OPS-3 | GREEN | 1 | http |
 | OPS-3b | GREEN | 2 | http |
+| OPS-3c | GREEN | 3 | http |
 | OPS-4 | GREEN | 1 | http |
 | OPS-5 | GREEN | 1 | http |
 | OPS-6 | GREEN | 1 | http |
@@ -113,8 +114,8 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | OPS-10i | GREEN | 1 | http |
 | OPS-10j | GREEN | 1 | http |
 | OPS-10l | GREEN | 1 | http |
-| OPS-10n | GREEN | 2 | http |
-| OPS-10o | GREEN | 4 | http |
+| OPS-10n | GREEN | 4 | http |
+| OPS-10o | GREEN | 7 | http |
 | OPS-10q | GREEN | 1 | http |
 | OPS-10r | GREEN | 1 | http |
 | OPS-10s | GREEN | 2 | http |
@@ -123,6 +124,7 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | OPS-10x | GREEN | 2 | http |
 | OPS-10y | GREEN | 3 | http |
 | OPS-10z | GREEN | 5 | http |
+| OPS-11 | GREEN | 1 | http |
 | SYNC-1 | GREEN | 2 | http |
 | SYNC-2 | GREEN | 3 | http |
 | SYNC-2b | GREEN | 1 | http |
@@ -207,7 +209,7 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | UI-1e | GREEN | 1 | ui |
 | UI-2 | GREEN | 1 | ui |
 | UI-2b | GREEN | 3 | ui |
-| UI-2c | GREEN | 2 | ui |
+| UI-2c | GREEN | 3 | ui |
 | UI-2d | GREEN | 2 | ui |
 | UI-4 | GREEN | 1 | ui |
 | UI-4b | GREEN | 2 | ui |
@@ -218,20 +220,21 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | UI-7c | GREEN | 4 | ui |
 | UI-7b | GREEN | 3 | ui |
 | UI-8 | GREEN | 2 | ui |
-| UI-8b | GREEN | 14 | ui |
+| UI-8b | GREEN | 12 | ui |
+| UI-8c | GREEN | 6 | ui |
 | UI-9 | GREEN | 2 | ui |
 | UI-10b | GREEN | 1 | ui |
 | UI-10c | GREEN | 1 | ui |
 | UI-10d | GREEN | 1 | ui |
 | UI-11 | GREEN | 4 | ui |
 | UI-12 | GREEN | 2 | http, ui |
-| UI-13 | GREEN | 2 | ui |
+| UI-13 | GREEN | 3 | ui |
 | UI-14 | GREEN | 3 | ui |
 | UI-14b | GREEN | 2 | ui |
 | UI-14d | GREEN | 1 | ui |
 | UI-14c | GREEN | 1 | ui |
-| UI-15 | GREEN | 6 | ui |
-| UI-15b | GREEN | 5 | ui |
+| UI-15 | GREEN | 4 | ui |
+| UI-15b | GREEN | 4 | ui |
 | UI-15c | GREEN | 3 | ui |
 | UI-16 | GREEN | 3 | ui |
 | UI-17 | GREEN | 5 | ui |
@@ -255,19 +258,20 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | UI-24g | GREEN | 6 | ui |
 | UI-24h | GREEN | 2 | ui |
 | UI-24j | GREEN | 4 | ui |
-| UI-25 | GREEN | 1 | ui |
+| UI-25 | GREEN | 2 | ui |
 | UI-25b | GREEN | 1 | ui |
 | UI-25c | GREEN | 2 | ui |
 | UI-25d | GREEN | 1 | ui |
 | UI-26 | GREEN | 5 | ui |
-| UI-26b | GREEN | 2 | ui |
-| UI-26c | GREEN | 10 | ui |
+| UI-26h | GREEN | 3 | ui |
+| UI-26b | GREEN | 3 | ui |
+| UI-26c | GREEN | 11 | ui |
 | UI-26d | GREEN | 3 | ui |
-| UI-26e | GREEN | 1 | ui |
+| UI-26e | GREEN | 2 | ui |
 | UI-26f | GREEN | 1 | ui |
 | UI-26g | GREEN | 2 | ui |
-| UI-27 | GREEN | 1 | ui |
-| UI-27b | GREEN | 5 | ui |
+| UI-27 | GREEN | 2 | ui |
+| UI-27b | GREEN | 6 | ui |
 | UI-27c | GREEN | 1 | ui |
 | UI-27d | GREEN | 2 | ui |
 | UI-28 | GREEN | 3 | ui |
@@ -277,7 +281,9 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | UI-30 | GREEN | 2 | ui |
 | UI-30b | GREEN | 1 | ui |
 | UI-30c | GREEN | 1 | ui |
-| UI-31 | GREEN | 2 | ui |
+| UI-31 | GREEN | 7 | ui |
+| UI-31d | GREEN | 2 | ui |
+| UI-31e | GREEN | 2 | ui |
 | UI-31b | GREEN | 2 | ui |
 | UI-31c | GREEN | 2 | ui |
 | UI-32 | GREEN | 1 | ui |
@@ -286,7 +292,7 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | UI-33c | GREEN | 5 | ui |
 | UI-33d | GREEN | 6 | ui |
 | UI-33e | GREEN | 1 | ui |
-| UI-33f | GREEN | 1 | ui |
+| UI-33f | GREEN | 2 | ui |
 | UI-34 | GREEN | 1 | ui |
 | UI-34b | GREEN | 1 | ui |
 | UI-34c | GREEN | 1 | ui |
@@ -441,8 +447,6 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | obj.feature | Each kind can be added | PASS |
 | obj.feature | Rooms accept every preset shape | PASS |
 | obj.feature | A polygon room carries its points | PASS |
-| obj.feature | A preset shape carries its props | PASS |
-| obj.feature | A polygon shape carries its points | PASS |
 | obj.feature | A note carries its props | PASS |
 | obj.feature | A note can be resized | PASS |
 | obj.feature | Long note text wraps inside the box | PASS |
@@ -456,6 +460,9 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | obj.feature | A line keeps its route | PASS |
 | obj.feature | A line with a size is rejected | PASS |
 | obj.feature | A POI carries its props | PASS |
+| obj.feature | A polygon POI carries its points | PASS |
+| obj.feature | A point POI has no size | PASS |
+| obj.feature | A point POI with a size is rejected | PASS |
 | obj.feature | A labelled object keeps its label offset | PASS |
 | ops.feature | An add op applies | PASS |
 | ops.feature | A duplicate live id is rejected | PASS |
@@ -464,6 +471,9 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | ops.feature | A props patch replaces all props | PASS |
 | ops.feature | A partial props patch is invalid | PASS |
 | ops.feature | A patch cannot change an immutable field | PASS |
+| ops.feature | An update names the kind of its object | PASS |
+| ops.feature | An update naming another kind is rejected | PASS |
+| ops.feature | An update without a kind is rejected | PASS |
 | ops.feature | An op on an unknown id is a silent no-op | PASS |
 | ops.feature | Clear removes every object | PASS |
 | ops.feature | Clearing asks for confirmation first | PASS |
@@ -490,7 +500,10 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | ops.feature | An unknown kind is rejected | PASS |
 | ops.feature | A non-positive grid period is rejected | PASS |
 | ops.feature | A non-positive size is rejected | PASS |
+| ops.feature | A rect POI without a size is rejected | PASS |
 | ops.feature | A malformed op is rejected | PASS |
+| ops.feature | A point room is rejected | PASS |
+| ops.feature | An ellipse POI is rejected | PASS |
 | ops.feature | An unknown line route is rejected | PASS |
 | ops.feature | A line end addressing a wall is rejected | PASS |
 | ops.feature | A line holds exactly two ends | PASS |
@@ -557,10 +570,10 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | room.feature | The delete event carries child conversions | PASS |
 | room.feature | The client applies delete effects | PASS |
 | room.feature | Shrinking a room strands children without changing them | PASS |
-| room.feature | A shape is drawn by its outline | PASS |
+| room.feature | A rect POI is drawn by its outline | PASS |
 | room.feature | A polygon room is drawn through its points | PASS |
 | room.feature | A resized polygon scales its outline | PASS |
-| room.feature | A polygon shape is drawn through its points | PASS |
+| room.feature | A polygon POI is drawn through its points | PASS |
 | sync.feature | The event stream is served as SSE | PASS |
 | sync.feature | One POST submits one op | PASS |
 | sync.feature | The first event is a snapshot | PASS |
@@ -601,6 +614,7 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | ui.feature | The popover changes a room shape | PASS |
 | ui.feature | The popover changes a fill color | PASS |
 | ui.feature | The shape picker offers rect, ellipse and polygon | PASS |
+| ui.feature | The POI shape picker offers point, rect and polygon | PASS |
 | ui.feature | Picking a preset shape drops a polygon's points | PASS |
 | ui.feature | Picking polygon turns a rect into its corners | PASS |
 | ui.feature | Picking polygon traces an ellipse with 16 vertices | PASS |
@@ -613,7 +627,7 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | ui.feature | A click selects an object | PASS |
 | ui.feature | Shift-click extends the selection | PASS |
 | ui.feature | A click in an ellipse's box corner selects nothing | PASS |
-| ui.feature | A click outside a shape's outline hits the object below | PASS |
+| ui.feature | A click outside a POI's outline hits the object below | PASS |
 | ui.feature | A click inside a polygon's outline selects it | PASS |
 | ui.feature | A click inside a polygon's box but outside its outline selects nothing | PASS |
 | ui.feature | The Del key deletes with one op per object | PASS |
@@ -630,7 +644,9 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | ui.feature | A drawn line's free ends snap to the grid | PASS |
 | ui.feature | Polygon vertices snap to the grid | PASS |
 | ui.feature | A dragged vertex snaps to the grid | PASS |
-| ui.feature | A moved POI snaps to the grid | PASS |
+| ui.feature | A moved POI snaps to the half-grid | PASS |
+| ui.feature | A POI resize snaps to the half-grid | PASS |
+| ui.feature | POI polygon vertices snap to the half-grid | PASS |
 | ui.feature | A dropped image snaps to the grid | PASS |
 | ui.feature | Snapping off keeps exact positions | PASS |
 | ui.feature | Renaming in the top bar reaches other members | PASS |
@@ -655,13 +671,12 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | ui.feature | A member renames from the board | PASS |
 | ui.feature | A room is drawn by its shape | PASS |
 | ui.feature | An ellipse room is inscribed in its box | PASS |
-| ui.feature | A rotated shape turns its outline | PASS |
 | ui.feature | A changed shape is redrawn | PASS |
 | ui.feature | A room shows its label | PASS |
 | ui.feature | A relabelled room shows its new label | PASS |
 | ui.feature | A triangle's label sits on its centroid | PASS |
 | ui.feature | A label whose centroid falls outside the outline sits on the box center | PASS |
-| ui.feature | A shape shows its label | PASS |
+| ui.feature | A polygon POI shows its label below its box | PASS |
 | ui.feature | A dropped image is drawn | PASS |
 | ui.feature | Another member sees a dropped image | PASS |
 | ui.feature | A stretched image fills its box | PASS |
@@ -710,7 +725,7 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | ui.feature | A shift-click that selects with a placing tool keeps the tool | PASS |
 | ui.feature | A placed room becomes the selection | PASS |
 | ui.feature | A drawn line becomes the selection | PASS |
-| ui.feature | A plain click with the room or shape tool selects an object | PASS |
+| ui.feature | A plain click with the room tool selects an object | PASS |
 | ui.feature | A click on an object while drawing a polygon adds a vertex | PASS |
 | ui.feature | A click on a note with the note tool selects it | PASS |
 | ui.feature | A click on a line with the line tool selects it | PASS |
@@ -720,13 +735,17 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | ui.feature | Shift-click with the line tool extends the selection | PASS |
 | ui.feature | Shift-click with the POI tool extends the selection | PASS |
 | ui.feature | Drawing a room shows its size | PASS |
-| ui.feature | Resizing a shape shows its size | PASS |
+| ui.feature | Resizing a POI shows its size | PASS |
 | ui.feature | The readout shows the snapped size | PASS |
+| ui.feature | Drawing a POI shows its half-grid size | PASS |
 | ui.feature | An unsnapped size is rounded to whole units | PASS |
 | ui.feature | The readout clears on release | PASS |
 | ui.feature | The POI tool places a POI centered on the click | PASS |
-| ui.feature | A placed POI centers on the nearest grid intersection | PASS |
+| ui.feature | A placed POI centers on the nearest half-grid intersection | PASS |
 | ui.feature | A placed POI is one grid period square | PASS |
+| ui.feature | The POI tool set to point places a point | PASS |
+| ui.feature | A point placed inside a room belongs to it | PASS |
+| ui.feature | The POI tool set to polygon starts a polygon inside a room | PASS |
 | ui.feature | A click inside a room places a POI in it | PASS |
 | ui.feature | A click on a POI with the POI tool selects it | PASS |
 | ui.feature | A placed POI becomes the selection | PASS |
@@ -734,7 +753,8 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | ui.feature | A POI placed just outside a room lands on its wall | PASS |
 | ui.feature | A POI placed beyond 0.4 of a grid period from a wall snaps to the grid | PASS |
 | ui.feature | A POI in the cell beside a wall stays on the grid | PASS |
-| ui.feature | A POI placed beyond one grid period of every wall snaps to the grid | PASS |
+| ui.feature | A POI placed beyond one grid period of every wall snaps to the half-grid | PASS |
+| ui.feature | A point placed near a wall lands on the wall | PASS |
 | ui.feature | A dragged POI lands on the nearest wall | PASS |
 | ui.feature | The nearest of two rooms takes the POI | PASS |
 | ui.feature | Between two equally near rooms the topmost takes the POI | PASS |
@@ -743,10 +763,12 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | ui.feature | A POI dropped on a shared wall belongs to the room it was aimed at | PASS |
 | ui.feature | With snapping off a POI does not snap to a wall | PASS |
 | ui.feature | A POI near an ellipse room lands on its outline | PASS |
-| ui.feature | A POI does not snap to a shape's outline | PASS |
+| ui.feature | A POI does not snap to another POI's outline | PASS |
+| ui.feature | A polygon POI does not snap to a wall | PASS |
 | ui.feature | A dragged POI shows where it will land on a wall | PASS |
 | ui.feature | Clicks with the room tool draw a polygon | PASS |
 | ui.feature | Enter finishes a polygon | PASS |
+| ui.feature | Enter finishes a POI polygon | PASS |
 | ui.feature | Clicking the first vertex finishes a polygon | PASS |
 | ui.feature | A double-click finishes a polygon | PASS |
 | ui.feature | A finished polygon's box fits its vertices | PASS |
@@ -766,6 +788,13 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | ui.feature | A dragged label keeps its exact offset with snapping on | PASS |
 | ui.feature | A POI is drawn as a box filled with its color | PASS |
 | ui.feature | A POI shows its label below its box | PASS |
+| ui.feature | A point POI is drawn as a dot of its color | PASS |
+| ui.feature | A point POI shows its label below its dot | PASS |
+| ui.feature | A point POI is centered on its point | PASS |
+| ui.feature | A click on a point POI's dot selects it | PASS |
+| ui.feature | A line end released on a point POI's dot attaches to it | PASS |
+| ui.feature | Picking point collapses a POI to the center of its box | PASS |
+| ui.feature | Picking rect gives a point POI one grid period square | PASS |
 | ui.feature | A line label sits at the middle of its path | PASS |
 | ui.feature | A line label sits at the middle of its drawn path | PASS |
 | ui.feature | A room label with an offset is drawn off its default position | PASS |
@@ -775,7 +804,7 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | ui.feature | A tool without options shows no popover | PASS |
 | ui.feature | A placing tool's options replace the selection's properties | PASS |
 | ui.feature | A shape chosen for the room tool shapes the drawn room | PASS |
-| ui.feature | A color chosen for the shape tool fills the drawn shape | PASS |
+| ui.feature | A shape chosen for the POI tool shapes the placed POI | PASS |
 | ui.feature | A color chosen for the POI tool colors the placed POI | PASS |
 | ui.feature | A route chosen for the line tool routes the drawn line | PASS |
 | ui.feature | A polygon takes the tool's color and stays a polygon | PASS |
@@ -787,6 +816,7 @@ IDs green: 297/297. Scenarios passing: 535/535.
 | ui.feature | A tool option leaves the selected object unchanged | PASS |
 | ui.feature | Choosing a tool option sends nothing | PASS |
 | ui.feature | A box dragged with polygon chosen becomes a four-cornered polygon | PASS |
+| ui.feature | A box dragged with the POI tool set to polygon becomes a four-cornered polygon | PASS |
 | ui.feature | A color chosen for a tool joins the recent colors | PASS |
 | ui.feature | The tool options' default swatch restores the kind's default color | PASS |
 | ui.feature | Copying an object sends nothing | PASS |
