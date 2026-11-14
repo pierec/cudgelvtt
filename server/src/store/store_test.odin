@@ -876,10 +876,10 @@ committed_changes_maintain_the_objects_projection :: proc(t: ^testing.T) {
 
 @(test)
 a_stored_update_payload_lists_only_the_patched_fields :: proc(t: ^testing.T) {
-	update := core.Op{op_id = "op", type = .update, id = "a", patch = core.Object_Patch{x = 9}}
+	update := core.Op{op_id = "op", type = .update, id = "a", kind = .note, patch = core.Object_Patch{x = 9}}
 	pending := pending_op_record("AAAAAAAA", core.Op_Applied{1, "client", update, nil}, {}, 0, context.temp_allocator)
 
-	testing.expect(t, strings.has_prefix(pending.payload, `{"op_id":"op","type":"update","id":"a","patch":{"x":9`))
+	testing.expect(t, strings.has_prefix(pending.payload, `{"op_id":"op","type":"update","id":"a","kind":"note","patch":{"x":9`))
 	testing.expect(t, strings.has_suffix(pending.payload, "}}"))
 	testing.expect(t, !strings.contains(pending.payload, `"y"`))
 	testing.expect(t, !strings.contains(pending.payload, `"object"`))
@@ -929,12 +929,13 @@ projected_objects_load_back_with_their_props :: proc(t: ^testing.T) {
 	ends := []core.Line_End{core.Free_End{3, -4}, core.Attached_End{"hall"}}
 	vertices := []core.Vertex{{0, 0}, {1, 0.5}, {0, 1}}
 	written := []core.Object {
-		{id = "hall", kind = .room, x = 10, y = 20, w = 30, h = 40, z = 1, props = core.Outline_Props{.ellipse, "Hall", "#d9d2c3", nil, core.Label_Offset{5, -3}}},
+		{id = "hall", kind = .room, x = 10, y = 20, w = 30, h = 40, z = 1, props = core.Room_Props{.ellipse, "Hall", "#d9d2c3", nil, core.Label_Offset{5, -3}}},
 		{id = "path", kind = .line, z = 2, props = core.Line_Props{2, .elbow, "#6b5b45", "Path", ends, nil}},
 		{id = "map", kind = .image, parent = "hall", x = 1, y = 2, w = 300, h = 200, rot = 90, z = 3, props = core.Image_Props{"abc.png", 300, 200}},
 		{id = "scrap", kind = .note, x = 1, y = 2, w = 30, h = 40, z = 4, props = core.Note_Props{"Scrap", "red", 12}},
-		{id = "blob", kind = .shape, x = 5, y = 6, w = 7, h = 8, z = 5, props = core.Outline_Props{.poly, "", "#9fc5e8", vertices, nil}},
-		{id = "gate", kind = .poi, parent = "hall", x = 5, y = 5, w = 10, h = 10, z = 6, props = core.Poi_Props{"Gate", "#c9a66b", core.Label_Offset{0, 8}}},
+		{id = "altar", kind = .poi, x = 5, y = 6, w = 7, h = 8, z = 5, props = core.Poi_Props{.poly, "", "#9fc5e8", vertices, nil}},
+		{id = "gate", kind = .poi, parent = "hall", x = 5, y = 5, w = 10, h = 10, z = 6, props = core.Poi_Props{.rect, "Gate", "#c9a66b", nil, core.Label_Offset{0, 8}}},
+		{id = "statue", kind = .poi, x = 15, y = 5, z = 7, props = core.Poi_Props{.point, "Statue", "#c9a66b", nil, nil}},
 	}
 	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(1, {upserted = written}))
 
@@ -964,16 +965,11 @@ expect_same_object :: proc(t: ^testing.T, loaded: core.Object, expected: core.Ob
 	testing.expect_value(t, [6]f64{loaded.x, loaded.y, loaded.w, loaded.h, loaded.rot, f64(loaded.z)}, [6]f64{expected.x, expected.y, expected.w, expected.h, expected.rot, f64(expected.z)})
 
 	switch props in expected.props {
-	case core.Outline_Props:
-		outline := loaded.props.(core.Outline_Props)
-		testing.expect_value(t, outline.shape, props.shape)
-		testing.expect_value(t, outline.label, props.label)
-		testing.expect_value(t, outline.color, props.color)
-		loaded_points, loaded_carried := outline.points.?
-		expected_points, expected_carried := props.points.?
-		testing.expect_value(t, loaded_carried, expected_carried)
-		testing.expect(t, slice.equal(loaded_points, expected_points))
-		testing.expect_value(t, outline.label_at, props.label_at)
+	case core.Room_Props:
+		expect_same_outline(t, loaded.props.(core.Room_Props), props)
+
+	case core.Poi_Props:
+		expect_same_outline(t, loaded.props.(core.Poi_Props), props)
 
 	case core.Line_Props:
 		line := loaded.props.(core.Line_Props)
@@ -991,10 +987,29 @@ expect_same_object :: proc(t: ^testing.T, loaded: core.Object, expected: core.Ob
 
 	case core.Note_Props:
 		testing.expect_value(t, loaded.props.(core.Note_Props), props)
-
-	case core.Poi_Props:
-		testing.expect_value(t, loaded.props.(core.Poi_Props), props)
 	}
+}
+
+expect_same_outline :: proc(t: ^testing.T, loaded: $T, expected: T) {
+	testing.expect_value(t, loaded.shape, expected.shape)
+	testing.expect_value(t, loaded.label, expected.label)
+	testing.expect_value(t, loaded.color, expected.color)
+	loaded_points, loaded_carried := loaded.points.?
+	expected_points, expected_carried := expected.points.?
+	testing.expect_value(t, loaded_carried, expected_carried)
+	testing.expect(t, slice.equal(loaded_points, expected_points))
+	testing.expect_value(t, loaded.label_at, expected.label_at)
+}
+
+@(test)
+a_poi_stored_without_a_shape_loads_as_a_rect :: proc(t: ^testing.T) {
+	row := Object_Row{id = "gate", kind = .poi, w = 10, h = 10, props = `{"label":"Gate","color":"#c9a66b"}`}
+
+	object, ok := object_from_row(row, context.temp_allocator)
+
+	testing.expect(t, ok)
+	testing.expect_value(t, object.props.(core.Poi_Props).shape, core.Poi_Shape.rect)
+	testing.expect_value(t, object.props.(core.Poi_Props).label, "Gate")
 }
 
 @(test)

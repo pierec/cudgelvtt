@@ -21,6 +21,7 @@ Update_Op_Wire :: struct {
 	op_id: string,
 	type:  core.Op_Type,
 	id:    string,
+	kind:  core.Object_Kind,
 	patch: Object_Patch_Wire,
 }
 
@@ -82,7 +83,7 @@ op_wire :: proc(op: core.Op) -> Op_Wire {
 
 	case .update:
 		patch := op.patch.? or_else {}
-		return Update_Op_Wire{op.op_id, op.type, op.id, object_patch_wire(patch)}
+		return Update_Op_Wire{op.op_id, op.type, op.id, op.kind, object_patch_wire(patch)}
 
 	case .delete:
 		return Delete_Op_Wire{op.op_id, op.type, op.id}

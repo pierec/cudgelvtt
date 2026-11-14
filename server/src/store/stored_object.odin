@@ -39,8 +39,11 @@ kind_from_stored :: proc(text: string) -> (kind: core.Object_Kind, ok: bool) {
 @(private = "file")
 props_from_stored :: proc(kind: core.Object_Kind, text: string, allocator: runtime.Allocator) -> (props: core.Props, ok: bool) {
 	switch kind {
-	case .room, .shape:
-		return unmarshal_props(core.Outline_Props, text, allocator)
+	case .room:
+		return unmarshal_props(core.Room_Props, text, allocator)
+
+	case .poi:
+		return unmarshal_props(core.Poi_Props, text, allocator)
 
 	case .line:
 		return line_props_from_stored(text, allocator)
@@ -50,9 +53,6 @@ props_from_stored :: proc(kind: core.Object_Kind, text: string, allocator: runti
 
 	case .note:
 		return unmarshal_props(core.Note_Props, text, allocator)
-
-	case .poi:
-		return unmarshal_props(core.Poi_Props, text, allocator)
 	}
 
 	return nil, false

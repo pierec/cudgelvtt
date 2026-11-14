@@ -173,6 +173,7 @@ Stored_Op :: struct {
 	type:    core.Op_Type,
 	object:  Maybe(core.Object) `json:",omitempty"`,
 	id:      string `json:",omitempty"`,
+	kind:    Maybe(core.Object_Kind) `json:",omitempty"`,
 	patch:   Maybe(Stored_Patch) `json:",omitempty"`,
 	meta:    Maybe(Stored_Meta_Patch) `json:",omitempty"`,
 	effects: []Stored_Effect `json:",omitempty"`,
@@ -212,6 +213,7 @@ stored_op :: proc(applied: core.Op_Applied) -> Stored_Op {
 	}
 
 	if patch, listed := op.patch.?; listed {
+		stored.kind = op.kind
 		stored.patch = stored_patch(patch)
 	}
 

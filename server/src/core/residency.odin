@@ -166,7 +166,10 @@ object_bytes :: proc(object: Object) -> int {
 	bytes := OBJECT_BASE_BYTES + len(object.id) + len(object.parent)
 
 	switch props in object.props {
-	case Outline_Props:
+	case Room_Props:
+		bytes += len(props.label) + len(props.color) + len(props.points.? or_else nil) * size_of(Vertex)
+
+	case Poi_Props:
 		bytes += len(props.label) + len(props.color) + len(props.points.? or_else nil) * size_of(Vertex)
 
 	case Line_Props:
@@ -182,9 +185,6 @@ object_bytes :: proc(object: Object) -> int {
 
 	case Note_Props:
 		bytes += len(props.text) + len(props.color)
-
-	case Poi_Props:
-		bytes += len(props.label) + len(props.color)
 	}
 
 	return bytes

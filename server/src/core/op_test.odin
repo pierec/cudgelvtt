@@ -1,6 +1,7 @@
 package core
 
 import "core:fmt"
+import "core:reflect"
 import "core:slice"
 import "core:strings"
 import "core:testing"
@@ -77,7 +78,7 @@ an_update_replaces_only_listed_fields :: proc(t: ^testing.T) {
 	chamber, client := op_chamber(t, &double, &chambers)
 
 	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
-	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "a", patch = Object_Patch{x = 9}})
+	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "a", kind = .note, patch = Object_Patch{x = 9}})
 
 	updated := chamber.objects["a"]
 	testing.expect_value(t, rejection, Op_Rejection.none)
@@ -95,7 +96,7 @@ a_props_patch_replaces_all_props :: proc(t: ^testing.T) {
 	chamber, client := op_chamber(t, &double, &chambers)
 
 	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
-	submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "a", patch = Object_Patch{props = Note_Props{"new", "#0000ff", 14}}})
+	submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "a", kind = .note, patch = Object_Patch{props = Note_Props{"new", "#0000ff", 14}}})
 
 	testing.expect_value(t, chamber.objects["a"].props.(Note_Props), Note_Props{"new", "#0000ff", 14})
 }
@@ -107,10 +108,71 @@ props_of_another_kind_are_invalid :: proc(t: ^testing.T) {
 	chamber, client := op_chamber(t, &double, &chambers)
 
 	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
-	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "a", patch = Object_Patch{props = Poi_Props{label = "", color = "#0000ff"}}})
+	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "a", kind = .note, patch = Object_Patch{props = Poi_Props{shape = .point, label = "", color = "#0000ff"}}})
 
 	testing.expect_value(t, rejection, Op_Rejection.invalid_payload)
 	testing.expect_value(t, chamber.seq, i64(1))
+}
+
+@(test)
+an_update_naming_another_kind_is_a_kind_mismatch :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	gate := Object{id = "gate", kind = .poi, w = 10, h = 10, props = Poi_Props{shape = .rect, color = "#c9a66b"}}
+	submit_op(&chambers, chamber, client, add_op("op-1", gate))
+
+	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "gate", kind = .room, patch = Object_Patch{x = 10}})
+	testing.expect_value(t, rejection, Op_Rejection.kind_mismatch)
+
+	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-3", type = .update, id = "gate", kind = .room, patch = Object_Patch{props = Room_Props{shape = .rect, color = "#c9a66b"}}})
+	testing.expect_value(t, rejection, Op_Rejection.kind_mismatch)
+	testing.expect_value(t, chamber.seq, i64(1))
+	testing.expect_value(t, chamber.objects["gate"].x, 0)
+}
+
+@(test)
+an_update_records_the_kind_it_names :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Room_Props{shape = .rect, color = "#d9d2c3"}}
+	gate := Object{id = "gate", kind = .poi, w = 10, h = 10, props = Poi_Props{shape = .rect, color = "#c9a66b"}}
+	submit_op(&chambers, chamber, client, add_op("op-1", hall))
+	submit_op(&chambers, chamber, client, add_op("op-2", gate))
+
+	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-3", type = .update, id = "gate", kind = .poi, patch = Object_Patch{props = Poi_Props{shape = .point, color = "#c9a66b"}}})
+	testing.expect_value(t, rejection, Op_Rejection.invalid_size)
+	testing.expect_value(t, chamber.seq, i64(2))
+
+	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "hall", kind = .room, patch = Object_Patch{props = Room_Props{shape = .ellipse, color = "#d9d2c3"}}})
+	testing.expect_value(t, rejection, Op_Rejection.none)
+	testing.expect_value(t, chamber.objects["hall"].props.(Room_Props).shape, Room_Shape.ellipse)
+
+	recorded := double.appended[len(double.appended) - 1].op
+	testing.expect_value(t, recorded.kind, Object_Kind.room)
+	testing.expect_value(t, recorded.patch.?.props.(Room_Props).shape, Room_Shape.ellipse)
+}
+
+@(test)
+a_point_poi_has_no_size :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	point := Object{id = "statue", kind = .poi, w = 10, h = 10, props = Poi_Props{shape = .point, color = "#c9a66b"}}
+	_, rejection := submit_op(&chambers, chamber, client, add_op("op-1", point))
+	testing.expect_value(t, rejection, Op_Rejection.invalid_size)
+
+	point.w, point.h = 0, 0
+	_, rejection = submit_op(&chambers, chamber, client, add_op("op-2", point))
+	testing.expect_value(t, rejection, Op_Rejection.none)
+
+	rect := Object{id = "gate", kind = .poi, props = Poi_Props{shape = .rect, color = "#c9a66b"}}
+	_, rejection = submit_op(&chambers, chamber, client, add_op("op-3", rect))
+	testing.expect_value(t, rejection, Op_Rejection.invalid_size)
 }
 
 @(test)
@@ -122,7 +184,7 @@ a_patch_naming_an_immutable_field_is_rejected :: proc(t: ^testing.T) {
 	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
 
 	for field in Immutable_Field {
-		_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "a", patch = Object_Patch{named_immutable = {field}}})
+		_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "a", kind = .note, patch = Object_Patch{named_immutable = {field}}})
 		testing.expect_value(t, rejection, Op_Rejection.immutable_field)
 	}
 }
@@ -133,7 +195,7 @@ an_update_or_delete_of_an_unknown_id_is_a_no_op :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	updated, update_rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .update, id = "nowhere", patch = Object_Patch{x = 1}})
+	updated, update_rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .update, id = "nowhere", kind = .poi, patch = Object_Patch{x = 1}})
 	deleted, delete_rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .delete, id = "nowhere"})
 
 	testing.expect(t, updated == nil && deleted == nil)
@@ -162,7 +224,7 @@ sizes_must_be_positive_except_on_lines :: proc(t: ^testing.T) {
 	testing.expect_value(t, rejection, Op_Rejection.invalid_size)
 
 	submit_op(&chambers, chamber, client, add_op("op-3", test_note("a")))
-	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "a", patch = Object_Patch{h = 0}})
+	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "a", kind = .note, patch = Object_Patch{h = 0}})
 	testing.expect_value(t, rejection, Op_Rejection.invalid_size)
 	testing.expect_value(t, chamber.objects["a"].h, 40)
 }
@@ -226,7 +288,7 @@ rejected_and_no_op_submissions_are_not_remembered :: proc(t: ^testing.T) {
 	no_op, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .delete, id = "hall"})
 	testing.expect(t, no_op == nil)
 
-	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Outline_Props{color = "#d9d2c3", shape = .rect}}
+	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect}}
 	submit_op(&chambers, chamber, client, add_op("op-3", hall))
 
 	added, _ := submit_op(&chambers, chamber, client, add_op("op-1", orphan))
@@ -250,7 +312,7 @@ a_parent_must_name_a_live_room :: proc(t: ^testing.T) {
 	testing.expect_value(t, rejection, Op_Rejection.parent_not_room)
 
 	submit_op(&chambers, chamber, client, add_op("op-3", test_note("a")))
-	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "a", patch = Object_Patch{parent = "nowhere", x = 0.0, y = 0.0}})
+	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "a", kind = .note, patch = Object_Patch{parent = "nowhere", x = 0.0, y = 0.0}})
 	testing.expect_value(t, rejection, Op_Rejection.parent_not_room)
 	testing.expect_value(t, chamber.objects["a"].parent, "")
 }
@@ -382,7 +444,7 @@ line_ends_must_be_valid :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Outline_Props{color = "#d9d2c3", shape = .rect}}
+	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect}}
 	submit_op(&chambers, chamber, client, add_op("op-1", hall))
 	submit_op(&chambers, chamber, client, add_op("op-2", test_line("rope", 0, 0, Free_End{0, 0}, Free_End{1, 1})))
 
@@ -415,13 +477,22 @@ a_polygon_needs_3_to_64_points_within_its_box :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	outline :: proc(kind: Object_Kind, shape: Shape, points: ..Vertex) -> Object {
-		cloned := slice.clone(points, context.temp_allocator)
-		return Object{id = "p", kind = kind, w = 40, h = 20, props = Outline_Props{shape = shape, color = "#d9d2c3", points = cloned}}
+	outline :: proc(kind: Object_Kind, shape: string, points: ..Vertex) -> Object {
+		return placed(kind, shape, slice.clone(points, context.temp_allocator))
 	}
 
-	preset :: proc(kind: Object_Kind, shape: Shape) -> Object {
-		return Object{id = "p", kind = kind, w = 40, h = 20, props = Outline_Props{shape = shape, color = "#d9d2c3"}}
+	preset :: proc(kind: Object_Kind, shape: string) -> Object {
+		return placed(kind, shape, nil)
+	}
+
+	placed :: proc(kind: Object_Kind, shape: string, points: Maybe([]Vertex)) -> Object {
+		props: Props
+		if kind == .room {
+			props = Room_Props{reflect.enum_from_name(Room_Shape, shape) or_else .rect, "", "#d9d2c3", points, nil}
+		} else {
+			props = Poi_Props{reflect.enum_from_name(Poi_Shape, shape) or_else .rect, "", "#d9d2c3", points, nil}
+		}
+		return Object{id = "p", kind = kind, w = 40, h = 20, props = props}
 	}
 
 	triangle := []Vertex{{0, 0}, {1, 0}, {0.5, 1}}
@@ -431,19 +502,21 @@ a_polygon_needs_3_to_64_points_within_its_box :: proc(t: ^testing.T) {
 		object:   Object,
 		expected: Op_Rejection,
 	} {
-		{outline(.room, .poly, ..triangle), .none},
-		{outline(.shape, .poly, ..triangle), .none},
-		{outline(.room, .poly, ..triangle[:2]), .invalid_polygon},
-		{outline(.shape, .poly, ..too_many), .invalid_polygon},
-		{outline(.room, .poly, ..too_many[:MAX_POLYGON_POINTS]), .none},
-		{outline(.room, .poly, {0, 0}, {1.5, 0}, {0.5, 1}), .invalid_polygon},
-		{outline(.room, .poly, {0, -0.1}, {1, 0}, {0.5, 1}), .invalid_polygon},
-		{outline(.room, .rect, ..triangle), .invalid_polygon},
-		{outline(.shape, .ellipse), .invalid_polygon},
-		{outline(.room, .rect), .invalid_polygon},
-		{outline(.room, .poly), .invalid_polygon},
-		{preset(.shape, .ellipse), .none},
-		{preset(.room, .poly), .invalid_polygon},
+		{outline(.room, "poly", ..triangle), .none},
+		{outline(.poi, "poly", ..triangle), .none},
+		{outline(.room, "poly", ..triangle[:2]), .invalid_polygon},
+		{outline(.poi, "poly", ..too_many), .invalid_polygon},
+		{outline(.room, "poly", ..too_many[:MAX_POLYGON_POINTS]), .none},
+		{outline(.room, "poly", {0, 0}, {1.5, 0}, {0.5, 1}), .invalid_polygon},
+		{outline(.room, "poly", {0, -0.1}, {1, 0}, {0.5, 1}), .invalid_polygon},
+		{outline(.room, "rect", ..triangle), .invalid_polygon},
+		{outline(.room, "ellipse"), .invalid_polygon},
+		{outline(.poi, "rect"), .invalid_polygon},
+		{outline(.room, "rect"), .invalid_polygon},
+		{outline(.room, "poly"), .invalid_polygon},
+		{preset(.room, "ellipse"), .none},
+		{preset(.room, "poly"), .invalid_polygon},
+		{preset(.poi, "poly"), .invalid_polygon},
 	}
 
 	for entry, index in cases {
@@ -501,11 +574,11 @@ structural_kinds_take_neither_parent_nor_rotation :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Outline_Props{color = "#d9d2c3", shape = .rect}}
+	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect}}
 	_, accepted := submit_op(&chambers, chamber, client, add_op("op-1", hall))
 	testing.expect_value(t, accepted, Op_Rejection.none)
 
-	hut := Object{id = "hut", kind = .room, parent = "hall", w = 4, h = 4, props = Outline_Props{color = "#d9d2c3", shape = .rect}}
+	hut := Object{id = "hut", kind = .room, parent = "hall", w = 4, h = 4, props = Room_Props{color = "#d9d2c3", shape = .rect}}
 	_, rejection := submit_op(&chambers, chamber, client, add_op("op-2", hut))
 	testing.expect_value(t, rejection, Op_Rejection.room_cannot_have_parent)
 
@@ -514,10 +587,10 @@ structural_kinds_take_neither_parent_nor_rotation :: proc(t: ^testing.T) {
 	_, rejection = submit_op(&chambers, chamber, client, add_op("op-3", rope))
 	testing.expect_value(t, rejection, Op_Rejection.line_cannot_have_parent)
 
-	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "hall", patch = Object_Patch{rot = 45.0}})
+	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "hall", kind = .room, patch = Object_Patch{rot = 45.0}})
 	testing.expect_value(t, rejection, Op_Rejection.rotation_not_allowed)
 
-	gate := Object{id = "gate", kind = .poi, parent = "hall", w = 10, h = 10, rot = 90, props = Poi_Props{color = "#c9a66b"}}
+	gate := Object{id = "gate", kind = .poi, parent = "hall", w = 10, h = 10, rot = 90, props = Poi_Props{shape = .rect, color = "#c9a66b"}}
 	_, rejection = submit_op(&chambers, chamber, client, add_op("op-5", gate))
 	testing.expect_value(t, rejection, Op_Rejection.rotation_not_allowed)
 
@@ -535,10 +608,10 @@ a_reparent_patch_needs_both_coordinates :: proc(t: ^testing.T) {
 	_, accepted := submit_op(&chambers, chamber, client, add_op("op-1", test_note("n")))
 	testing.expect_value(t, accepted, Op_Rejection.none)
 
-	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "n", patch = Object_Patch{parent = "", x = 1.0}})
+	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "n", kind = .note, patch = Object_Patch{parent = "", x = 1.0}})
 	testing.expect_value(t, rejection, Op_Rejection.parent_without_coordinates)
 
-	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-3", type = .update, id = "n", patch = Object_Patch{parent = "", x = 1.0, y = 2.0}})
+	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-3", type = .update, id = "n", kind = .note, patch = Object_Patch{parent = "", x = 1.0, y = 2.0}})
 	testing.expect_value(t, rejection, Op_Rejection.none)
 }
 
@@ -548,7 +621,7 @@ a_room_delete_releases_its_children_and_attached_line_ends :: proc(t: ^testing.T
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	hall := Object{id = "hall", kind = .room, x = 100, y = 100, w = 40, h = 20, props = Outline_Props{color = "#d9d2c3", shape = .rect}}
+	hall := Object{id = "hall", kind = .room, x = 100, y = 100, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect}}
 	scrap := test_note("scrap", 5, 6)
 	scrap.parent = "hall"
 	rope := test_line("rope", 10, 20, Attached_End{"hall"}, Attached_End{"scrap"})
@@ -588,7 +661,7 @@ a_child_delete_frees_attached_ends_at_its_world_center :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	hall := Object{id = "hall", kind = .room, x = 100, y = 100, w = 40, h = 20, props = Outline_Props{color = "#d9d2c3", shape = .rect}}
+	hall := Object{id = "hall", kind = .room, x = 100, y = 100, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect}}
 	scrap := test_note("scrap", 5, 6)
 	scrap.parent = "hall"
 	scrap.w, scrap.h = 10, 10
@@ -610,10 +683,10 @@ an_update_carries_no_effects :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Outline_Props{color = "#d9d2c3", shape = .rect}}
+	hall := Object{id = "hall", kind = .room, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect}}
 	submit_op(&chambers, chamber, client, add_op("op-1", hall))
 	submit_op(&chambers, chamber, client, add_op("op-2", test_line("rope", 0, 0, Free_End{0, 0}, Attached_End{"hall"})))
-	submit_op(&chambers, chamber, client, Op{op_id = "op-3", type = .update, id = "hall", patch = Object_Patch{x = 5.0, w = 80.0}})
+	submit_op(&chambers, chamber, client, Op{op_id = "op-3", type = .update, id = "hall", kind = .room, patch = Object_Patch{x = 5.0, w = 80.0}})
 
 	testing.expect_value(t, len(double.appended[2].effects), 0)
 	testing.expect_value(t, len(double.changes[2].upserted), 1)

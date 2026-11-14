@@ -9,6 +9,8 @@ import "../core"
 import "../httpd"
 
 OBJECT_FIELDS :: []string{"id", "kind", "parent", "x", "y", "w", "h", "rot", "z", "props"}
+OUTLINE_PROPS :: []string{"shape", "label", "color"}
+OPTIONAL_OUTLINE_PROPS :: []string{"points", "label_at"}
 
 Op_Reply :: struct {
 	seq: Maybe(i64),
@@ -61,7 +63,7 @@ handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.
 	case .storage_failed:
 		respond_failure(response)
 
-	case .invalid_name, .immutable_field, .invalid_size, .parent_not_room, .invalid_attachment, .invalid_grid_period, .invalid_line, .invalid_polygon, .room_cannot_have_parent, .line_cannot_have_parent, .rotation_not_allowed, .parent_without_coordinates, .unknown_image, .object_quota_exceeded:
+	case .invalid_name, .immutable_field, .kind_mismatch, .invalid_size, .parent_not_room, .invalid_attachment, .invalid_grid_period, .invalid_line, .invalid_polygon, .room_cannot_have_parent, .line_cannot_have_parent, .rotation_not_allowed, .parent_without_coordinates, .unknown_image, .object_quota_exceeded:
 		code, _ := reflect.enum_name_from_value(rejection)
 		respond_error(response, code, .Unprocessable_Content)
 	}
@@ -96,13 +98,19 @@ parse_op :: proc(fields: json.Object) -> (op: core.Op, failure: Op_Parse_Failure
 
 	case .update:
 		id, has_id := fields["id"].(json.String)
+		kind_name, has_kind := fields["kind"].(json.String)
 		patch_fields, has_patch := fields["patch"].(json.Object)
-		if !has_op_fields(fields, "id", "patch") || !has_id || !has_patch {
+		if !has_op_fields(fields, "id", "kind", "patch") || !has_id || !has_kind || !has_patch {
 			return {}, .invalid_payload
 		}
 
-		patch, patch_ok := parse_object_patch(patch_fields)
-		op.id, op.patch = id, patch
+		kind, known_kind := reflect.enum_from_name(core.Object_Kind, kind_name)
+		if !known_kind {
+			return {}, .unknown_kind
+		}
+
+		patch, patch_ok := parse_object_patch(patch_fields, kind)
+		op.id, op.kind, op.patch = id, kind, patch
 		return op, .none if patch_ok else .invalid_payload
 
 	case .delete:
@@ -191,25 +199,27 @@ parse_object :: proc(fields: json.Object) -> (object: core.Object, assign_z: boo
 	z := optional_integer(fields, "z", &ok)
 	object.z, assign_z = z.? or_else 0, z == nil
 
-	props, props_ok := parse_props(props_fields)
-	if !ok || !props_ok {
+	if !ok {
 		return {}, false, .invalid_payload
 	}
-
-	object.props = props
 
 	kind, known_kind := reflect.enum_from_name(core.Object_Kind, kind_name)
 	if !known_kind {
 		return {}, false, .unknown_kind
 	}
 
-	object.kind = kind
+	props, props_ok := parse_props(props_fields, kind)
+	if !props_ok {
+		return {}, false, .invalid_payload
+	}
+
+	object.kind, object.props = kind, props
 
 	return object, assign_z, .none
 }
 
 @(private = "file")
-parse_object_patch :: proc(fields: json.Object) -> (patch: core.Object_Patch, ok: bool) {
+parse_object_patch :: proc(fields: json.Object, kind: core.Object_Kind) -> (patch: core.Object_Patch, ok: bool) {
 	if !has_only(fields, OBJECT_FIELDS) {
 		return {}, false
 	}
@@ -240,7 +250,7 @@ parse_object_patch :: proc(fields: json.Object) -> (patch: core.Object_Patch, ok
 
 	if "props" in fields {
 		props_fields, is_object := fields["props"].(json.Object)
-		props, props_ok := parse_props(props_fields)
+		props, props_ok := parse_props(props_fields, kind)
 		patch.props = props
 		ok &&= is_object && props_ok
 	}
@@ -248,37 +258,51 @@ parse_object_patch :: proc(fields: json.Object) -> (patch: core.Object_Patch, ok
 	return patch, ok
 }
 
-// Each kind's props have a distinct set of names ([OBJ-7..17]), rooms and shapes sharing theirs, so
-// props parse without knowing the object's kind; the core rejects props that do not fit it.
+// Props are read as the props of `kind`, named by the object an `add` carries or by an `update`
+// ([OPS-3c]); a POI's props are named like a room's, but each kind has its own shapes.
 @(private = "file")
-parse_props :: proc(fields: json.Object) -> (props: core.Props, ok: bool) {
+parse_props :: proc(fields: json.Object, kind: core.Object_Kind) -> (props: core.Props, ok: bool) {
 	ok = true
 
-	switch {
-	case has_names(fields, {"text", "color", "size"}):
+	switch kind {
+	case .note:
+		ok = has_names(fields, {"text", "color", "size"})
 		props = core.Note_Props {
 			text  = required_string(fields, "text", &ok),
 			color = required_string(fields, "color", &ok),
 			size  = required_integer(fields, "size", &ok),
 		}
 
-	case has_names(fields, {"shape", "label", "color"}, {"points", "label_at"}):
-		props = core.Outline_Props {
-			shape    = required_enum(core.Shape, fields, "shape", &ok),
+	case .room:
+		ok = has_names(fields, OUTLINE_PROPS, OPTIONAL_OUTLINE_PROPS)
+		props = core.Room_Props {
+			shape    = required_enum(core.Room_Shape, fields, "shape", &ok),
 			label    = required_string(fields, "label", &ok),
 			color    = required_string(fields, "color", &ok),
 			points   = parse_vertices(fields, &ok),
 			label_at = parse_label_offset(fields, &ok),
 		}
 
-	case has_names(fields, {"file", "natural_w", "natural_h"}):
+	case .poi:
+		ok = has_names(fields, OUTLINE_PROPS, OPTIONAL_OUTLINE_PROPS)
+		props = core.Poi_Props {
+			shape    = required_enum(core.Poi_Shape, fields, "shape", &ok),
+			label    = required_string(fields, "label", &ok),
+			color    = required_string(fields, "color", &ok),
+			points   = parse_vertices(fields, &ok),
+			label_at = parse_label_offset(fields, &ok),
+		}
+
+	case .image:
+		ok = has_names(fields, {"file", "natural_w", "natural_h"})
 		props = core.Image_Props {
 			file      = required_string(fields, "file", &ok),
 			natural_w = required_integer(fields, "natural_w", &ok),
 			natural_h = required_integer(fields, "natural_h", &ok),
 		}
 
-	case has_names(fields, {"width", "route", "color", "label", "points"}, {"label_at"}):
+	case .line:
+		ok = has_names(fields, {"width", "route", "color", "label", "points"}, {"label_at"})
 		props = core.Line_Props {
 			width    = required_number(fields, "width", &ok),
 			route    = required_enum(core.Line_Route, fields, "route", &ok),
@@ -287,16 +311,6 @@ parse_props :: proc(fields: json.Object) -> (props: core.Props, ok: bool) {
 			points   = parse_line_ends(fields["points"], &ok),
 			label_at = parse_label_offset(fields, &ok),
 		}
-
-	case has_names(fields, {"label", "color"}, {"label_at"}):
-		props = core.Poi_Props {
-			label    = required_string(fields, "label", &ok),
-			color    = required_string(fields, "color", &ok),
-			label_at = parse_label_offset(fields, &ok),
-		}
-
-	case:
-		ok = false
 	}
 
 	return props, ok

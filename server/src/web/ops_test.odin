@@ -1,6 +1,7 @@
 package web
 
 import "core:encoding/json"
+import "core:fmt"
 import "core:slice"
 import "core:strings"
 import "core:testing"
@@ -39,11 +40,33 @@ an_unknown_kind_is_reported_apart_from_malformed_payloads :: proc(t: ^testing.T)
 }
 
 @(test)
+the_withdrawn_shape_kind_is_unknown :: proc(t: ^testing.T) {
+	_, failure := parsed_op(t, `{"op_id":"o","type":"add","object":{"id":"a","kind":"shape","x":1,"y":2,"w":30,"h":40,"props":{"shape":"rect","label":"","color":"#000000"}}}`)
+
+	testing.expect_value(t, failure, Op_Parse_Failure.unknown_kind)
+}
+
+@(test)
+a_poi_carries_its_shape :: proc(t: ^testing.T) {
+	op, failure := parsed_op(t, `{"op_id":"o","type":"add","object":{"id":"a","kind":"poi","x":1,"y":2,"w":0,"h":0,"props":{"shape":"point","label":"Statue","color":"#000000"}}}`)
+
+	testing.expect_value(t, failure, Op_Parse_Failure.none)
+	testing.expect_value(t, op.object.?.props.(core.Poi_Props).shape, core.Poi_Shape.point)
+}
+
+@(test)
 malformed_ops_are_invalid_payloads :: proc(t: ^testing.T) {
 	bodies := []string {
-		`{"op_id":"o","type":"update","id":"a","patch":{"props":{"text":"new"}}}`,
-		`{"op_id":"o","type":"update","id":"a","patch":{"x":"1"}}`,
-		`{"op_id":"o","type":"update","id":"a","patch":{"bogus":1}}`,
+		`{"op_id":"o","type":"update","id":"a","kind":"note","patch":{"props":{"text":"new"}}}`,
+		`{"op_id":"o","type":"update","id":"a","kind":"note","patch":{"x":"1"}}`,
+		`{"op_id":"o","type":"update","id":"a","kind":"note","patch":{"bogus":1}}`,
+		`{"op_id":"o","type":"update","id":"a","patch":{"x":1}}`,
+		`{"op_id":"o","type":"update","id":"a","kind":3,"patch":{"x":1}}`,
+		`{"op_id":"o","type":"update","id":"a","kind":"note","patch":{"props":{"shape":"rect","label":"","color":"#000000"}}}`,
+		`{"op_id":"o","type":"update","id":"a","kind":"poi","patch":{"props":{"shape":"ellipse","label":"","color":"#000000"}}}`,
+		`{"op_id":"o","type":"update","id":"a","kind":"room","patch":{"props":{"shape":"point","label":"","color":"#000000"}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"poi","x":0,"y":0,"w":10,"h":10,"props":{"shape":"ellipse","label":"","color":"#000000"}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"room","x":0,"y":0,"w":10,"h":10,"props":{"shape":"point","label":"","color":"#000000"}}}`,
 		`{"op_id":"o","type":"delete","id":"a","extra":1}`,
 		`{"op_id":"o","type":"explode"}`,
 		`{"type":"clear"}`,
@@ -51,6 +74,7 @@ malformed_ops_are_invalid_payloads :: proc(t: ^testing.T) {
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"width":2,"route":"manual","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"dx":1,"dy":1}]}}}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"width":2,"route":"straight","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"object":"b","side":"N"}]}}}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"poi","x":0,"y":0,"w":10,"h":10,"props":{"label":"","color":"#000000","points":[]}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"poi","x":0,"y":0,"w":10,"h":10,"props":{"shape":"star","label":"","color":"#000000"}}}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"note","x":1,"y":2,"w":30,"props":{"text":"t","color":"red","size":12}}}`,
 	}
 
@@ -62,11 +86,11 @@ malformed_ops_are_invalid_payloads :: proc(t: ^testing.T) {
 
 @(test)
 outline_points_are_told_apart_from_no_points :: proc(t: ^testing.T) {
-	absent, _ := parsed_op(t, `{"op_id":"o","type":"update","id":"a","patch":{"props":{"shape":"rect","label":"","color":"#000000"}}}`)
-	empty, _ := parsed_op(t, `{"op_id":"o","type":"update","id":"a","patch":{"props":{"shape":"rect","label":"","color":"#000000","points":[]}}}`)
+	absent, _ := parsed_op(t, `{"op_id":"o","type":"add","object":{"id":"a","kind":"room","x":0,"y":0,"w":10,"h":10,"props":{"shape":"rect","label":"","color":"#000000"}}}`)
+	empty, _ := parsed_op(t, `{"op_id":"o","type":"add","object":{"id":"a","kind":"room","x":0,"y":0,"w":10,"h":10,"props":{"shape":"rect","label":"","color":"#000000","points":[]}}}`)
 
-	_, absent_carried := absent.patch.?.props.(core.Outline_Props).points.?
-	empty_points, empty_carried := empty.patch.?.props.(core.Outline_Props).points.?
+	_, absent_carried := absent.object.?.props.(core.Room_Props).points.?
+	empty_points, empty_carried := empty.object.?.props.(core.Room_Props).points.?
 
 	testing.expect(t, !absent_carried)
 	testing.expect(t, empty_carried)
@@ -76,8 +100,33 @@ outline_points_are_told_apart_from_no_points :: proc(t: ^testing.T) {
 }
 
 @(test)
+patched_props_are_read_as_the_named_kind :: proc(t: ^testing.T) {
+	room, room_failure := parsed_op(t, `{"op_id":"o","type":"update","id":"a","kind":"room","patch":{"props":{"shape":"poly","label":"","color":"#000000","points":[]}}}`)
+	poi, poi_failure := parsed_op(t, `{"op_id":"o","type":"update","id":"a","kind":"poi","patch":{"props":{"shape":"point","label":"","color":"#000000"}}}`)
+
+	testing.expect_value(t, room_failure, Op_Parse_Failure.none)
+	testing.expect_value(t, room.kind, core.Object_Kind.room)
+	room_props := room.patch.?.props.(core.Room_Props)
+	testing.expect_value(t, room_props.shape, core.Room_Shape.poly)
+	_, carried := room_props.points.?
+	testing.expect(t, carried)
+
+	testing.expect_value(t, poi_failure, Op_Parse_Failure.none)
+	testing.expect_value(t, poi.kind, core.Object_Kind.poi)
+	testing.expect_value(t, poi.patch.?.props.(core.Poi_Props).shape, core.Poi_Shape.point)
+}
+
+@(test)
+an_update_naming_an_unknown_kind_is_reported_like_an_add :: proc(t: ^testing.T) {
+	for kind in ([]string{"statue", "shape"}) {
+		_, failure := parsed_op(t, fmt.tprintf(`{{"op_id":"o","type":"update","id":"a","kind":"%s","patch":{{"x":1}}}}`, kind))
+		testing.expectf(t, failure == .unknown_kind, "%s parsed as %v", kind, failure)
+	}
+}
+
+@(test)
 a_patch_naming_id_or_kind_is_left_to_the_core :: proc(t: ^testing.T) {
-	op, failure := parsed_op(t, `{"op_id":"o","type":"update","id":"a","patch":{"kind":"shape"}}`)
+	op, failure := parsed_op(t, `{"op_id":"o","type":"update","id":"a","kind":"note","patch":{"kind":"room"}}`)
 
 	testing.expect_value(t, failure, Op_Parse_Failure.none)
 	testing.expect_value(t, op.patch.?.named_immutable, bit_set[core.Immutable_Field]{.kind})
@@ -86,7 +135,7 @@ a_patch_naming_id_or_kind_is_left_to_the_core :: proc(t: ^testing.T) {
 @(test)
 each_op_marshals_as_its_own_envelope :: proc(t: ^testing.T) {
 	cases := [][2]string {
-		{`{"op_id":"o","type":"update","id":"a","patch":{"x":9}}`, "id op_id patch type"},
+		{`{"op_id":"o","type":"update","id":"a","kind":"poi","patch":{"x":9}}`, "id kind op_id patch type"},
 		{`{"op_id":"o","type":"delete","id":"a"}`, "id op_id type"},
 		{`{"op_id":"o","type":"clear"}`, "op_id type"},
 		{`{"op_id":"o","type":"meta","patch":{"name":"Hall"}}`, "op_id patch type"},
@@ -100,6 +149,7 @@ each_op_marshals_as_its_own_envelope :: proc(t: ^testing.T) {
 
 	update, _ := parsed_op(t, cases[0][0])
 	testing.expect_value(t, marshalled_keys(update, "patch"), "x")
+	testing.expect(t, strings.contains(marshalled_op(update), `"kind":"poi"`))
 
 	add, _ := parsed_op(t, cases[4][0])
 	(&add.object.?).z = 3
@@ -127,7 +177,7 @@ marshalled_keys :: proc(op: core.Op, nested: Maybe(string)) -> string {
 @(test)
 every_op_type_may_carry_an_age :: proc(t: ^testing.T) {
 	bodies := []string {
-		`{"op_id":"o","type":"update","id":"a","patch":{"x":9},"age_ms":5}`,
+		`{"op_id":"o","type":"update","id":"a","kind":"note","patch":{"x":9},"age_ms":5}`,
 		`{"op_id":"o","type":"delete","id":"a","age_ms":5}`,
 		`{"op_id":"o","type":"clear","age_ms":5}`,
 		`{"op_id":"o","type":"meta","patch":{"name":"Hall"},"age_ms":5}`,

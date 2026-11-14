@@ -30,7 +30,7 @@ stored_props_keep_every_float :: proc(t: ^testing.T) {
 		vertices := []core.Vertex{{entry.value, entry.value}}
 		ends := []core.Line_End{core.Free_End{entry.value, entry.value}, core.Attached_End{"r1"}}
 
-		room_text := marshal_stored(core.Props(core.Outline_Props{shape = .poly, points = vertices}), context.temp_allocator)
+		room_text := marshal_stored(core.Props(core.Room_Props{shape = .poly, points = vertices}), context.temp_allocator)
 		line_text := marshal_stored(core.Props(core.Line_Props{width = entry.value, points = ends}), context.temp_allocator)
 
 		testing.expect(t, strings.contains(room_text, fmt.tprintf(`"y":%s}`, entry.text)), room_text)
@@ -38,7 +38,7 @@ stored_props_keep_every_float :: proc(t: ^testing.T) {
 
 		room, room_ok := object_from_row(Object_Row{id = "r1", kind = .room, props = room_text}, context.temp_allocator)
 		testing.expect(t, room_ok, room_text)
-		testing.expect_value(t, (room.props.(core.Outline_Props).points.? or_else nil)[0], core.Vertex{entry.value, entry.value})
+		testing.expect_value(t, (room.props.(core.Room_Props).points.? or_else nil)[0], core.Vertex{entry.value, entry.value})
 
 		line, line_ok := object_from_row(Object_Row{id = "c1", kind = .line, props = line_text}, context.temp_allocator)
 		testing.expect(t, line_ok, line_text)

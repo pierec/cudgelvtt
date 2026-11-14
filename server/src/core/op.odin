@@ -17,13 +17,14 @@ Meta_Patch :: struct {
 	grid_period: Maybe(f64),
 }
 
-// Only the fields of the op's type are set; `assign_z` marks an `add` whose object came without
-// a `z` ([OBJ-4]).
+// Only the fields of the op's type are set; `kind` is set on an `update`, naming the kind of the
+// object it patches ([OPS-3c]). `assign_z` marks an `add` whose object came without a `z` ([OBJ-4]).
 Op :: struct {
 	op_id:    string,
 	type:     Op_Type,
 	object:   Maybe(Object),
 	id:       string,
+	kind:     Object_Kind,
 	patch:    Maybe(Object_Patch),
 	meta:     Maybe(Meta_Patch),
 	assign_z: bool,
@@ -58,6 +59,7 @@ Op_Rejection :: enum {
 	duplicate_id,
 	stale_op,
 	immutable_field,
+	kind_mismatch,
 	invalid_size,
 	parent_not_room,
 	invalid_attachment,
@@ -137,13 +139,22 @@ validate_placed_object :: proc(chambers: ^Chambers, chamber: ^Chamber, object: O
 	}
 
 	switch props in object.props {
-	case Outline_Props:
+	case Room_Props:
 		if props_replaced && !valid_color(props.color) {
 			return .invalid_payload
 		}
 
 		if props_replaced {
-			return validate_polygon(props)
+			return validate_polygon(props.shape == .poly, props.points)
+		}
+
+	case Poi_Props:
+		if props_replaced && !valid_color(props.color) {
+			return .invalid_payload
+		}
+
+		if props_replaced {
+			return validate_polygon(props.shape == .poly, props.points)
 		}
 
 	case Line_Props:
@@ -159,11 +170,6 @@ validate_placed_object :: proc(chambers: ^Chambers, chamber: ^Chamber, object: O
 		}
 
 	case Note_Props:
-		if props_replaced && !valid_color(props.color) {
-			return .invalid_payload
-		}
-
-	case Poi_Props:
 		if props_replaced && !valid_color(props.color) {
 			return .invalid_payload
 		}
@@ -214,9 +220,9 @@ STRUCTURAL_KINDS :: bit_set[Object_Kind]{.room, .line, .poi}
 
 // [OBJ-16]: 3 to 64 vertices within the box, and only on a polygon.
 @(private = "file")
-validate_polygon :: proc(outline: Outline_Props) -> Op_Rejection {
-	points, carried := outline.points.?
-	if outline.shape != .poly {
+validate_polygon :: proc(is_poly: bool, outline_points: Maybe([]Vertex)) -> Op_Rejection {
+	points, carried := outline_points.?
+	if !is_poly {
 		return .invalid_polygon if carried else .none
 	}
 
@@ -287,11 +293,18 @@ is_live_room :: proc(chamber: ^Chamber, id: string) -> bool {
 
 @(private = "file")
 valid_size :: proc(object: Object) -> bool {
-	if object.kind == .line {
+	if object.kind == .line || is_point(object) {
 		return object.w == 0 && object.h == 0
 	}
 
 	return object.w > 0 && object.h > 0
+}
+
+@(private = "file")
+is_point :: proc(object: Object) -> bool {
+	poi, is_poi := object.props.(Poi_Props)
+
+	return is_poi && poi.shape == .point
 }
 
 @(private = "file")
@@ -337,6 +350,10 @@ update_object :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op
 	current, found := chamber.objects[op.id]
 	if !found {
 		return nil, .none
+	}
+
+	if op.kind != current.kind {
+		return nil, .kind_mismatch
 	}
 
 	if patch.named_immutable != {} {

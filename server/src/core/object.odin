@@ -8,13 +8,19 @@ Object_Kind :: enum {
 	line,
 	image,
 	note,
-	shape,
 	poi,
 }
 
-Shape :: enum {
+Room_Shape :: enum {
 	rect,
 	ellipse,
+	poly,
+}
+
+// `rect` comes first, so a POI stored before POIs had a shape loads as the rect it was drawn as.
+Poi_Shape :: enum {
+	rect,
+	point,
 	poly,
 }
 
@@ -31,10 +37,19 @@ Label_Offset :: struct {
 	dx, dy: f64,
 }
 
-// Rooms and shapes share one prop set ([OBJ-7], [OBJ-8]); only a polygon carries `points`. Absent
-// `points` is nil, so even an empty list counts as carried ([OPS-10z]).
-Outline_Props :: struct {
-	shape:    Shape,
+// Only a polygon carries `points`. Absent `points` is nil, so even an empty list counts as carried
+// ([OPS-10z]).
+Room_Props :: struct {
+	shape:    Room_Shape,
+	label:    string,
+	color:    string,
+	points:   Maybe([]Vertex) `json:",omitempty"`,
+	label_at: Maybe(Label_Offset) `json:",omitempty"`,
+}
+
+// Named like a room's props today, but a separate type so the two kinds may diverge (ADR 0035).
+Poi_Props :: struct {
+	shape:    Poi_Shape,
 	label:    string,
 	color:    string,
 	points:   Maybe([]Vertex) `json:",omitempty"`,
@@ -70,12 +85,6 @@ Line_Props :: struct {
 	label_at: Maybe(Label_Offset) `json:",omitempty"`,
 }
 
-Poi_Props :: struct {
-	label:    string,
-	color:    string,
-	label_at: Maybe(Label_Offset) `json:",omitempty"`,
-}
-
 Image_Props :: struct {
 	file:      string,
 	natural_w: int,
@@ -89,11 +98,11 @@ Note_Props :: struct {
 }
 
 Props :: union {
-	Outline_Props,
+	Room_Props,
+	Poi_Props,
 	Line_Props,
 	Image_Props,
 	Note_Props,
-	Poi_Props,
 }
 
 Object :: struct {
@@ -130,8 +139,11 @@ Object_Patch :: struct {
 // Whether `props` are the prop set of `kind`.
 props_fit_kind :: proc(props: Props, kind: Object_Kind) -> bool {
 	switch _ in props {
-	case Outline_Props:
-		return kind == .room || kind == .shape
+	case Room_Props:
+		return kind == .room
+
+	case Poi_Props:
+		return kind == .poi
 
 	case Line_Props:
 		return kind == .line
@@ -141,9 +153,6 @@ props_fit_kind :: proc(props: Props, kind: Object_Kind) -> bool {
 
 	case Note_Props:
 		return kind == .note
-
-	case Poi_Props:
-		return kind == .poi
 	}
 
 	return false
@@ -205,13 +214,18 @@ free_object :: proc(object: Object, allocator: runtime.Allocator) {
 @(private = "file")
 clone_props :: proc(props: Props, allocator: runtime.Allocator) -> Props {
 	switch typed in props {
-	case Outline_Props:
+	case Room_Props:
 		cloned := typed
 		cloned.label = strings.clone(typed.label, allocator)
 		cloned.color = strings.clone(typed.color, allocator)
-		if points, carried := typed.points.?; carried {
-			cloned.points = clone_slice(points, allocator)
-		}
+		cloned.points = clone_vertices(typed.points, allocator)
+		return cloned
+
+	case Poi_Props:
+		cloned := typed
+		cloned.label = strings.clone(typed.label, allocator)
+		cloned.color = strings.clone(typed.color, allocator)
+		cloned.points = clone_vertices(typed.points, allocator)
 		return cloned
 
 	case Line_Props:
@@ -236,12 +250,6 @@ clone_props :: proc(props: Props, allocator: runtime.Allocator) -> Props {
 		cloned.text = strings.clone(typed.text, allocator)
 		cloned.color = strings.clone(typed.color, allocator)
 		return cloned
-
-	case Poi_Props:
-		cloned := typed
-		cloned.label = strings.clone(typed.label, allocator)
-		cloned.color = strings.clone(typed.color, allocator)
-		return cloned
 	}
 
 	return nil
@@ -250,12 +258,15 @@ clone_props :: proc(props: Props, allocator: runtime.Allocator) -> Props {
 @(private = "file")
 free_props :: proc(props: Props, allocator: runtime.Allocator) {
 	switch typed in props {
-	case Outline_Props:
+	case Room_Props:
 		delete(typed.label, allocator)
 		delete(typed.color, allocator)
-		if points, carried := typed.points.?; carried {
-			delete(points, allocator)
-		}
+		delete(typed.points.? or_else nil, allocator)
+
+	case Poi_Props:
+		delete(typed.label, allocator)
+		delete(typed.color, allocator)
+		delete(typed.points.? or_else nil, allocator)
 
 	case Line_Props:
 		delete(typed.color, allocator)
@@ -273,11 +284,16 @@ free_props :: proc(props: Props, allocator: runtime.Allocator) {
 	case Note_Props:
 		delete(typed.text, allocator)
 		delete(typed.color, allocator)
-
-	case Poi_Props:
-		delete(typed.label, allocator)
-		delete(typed.color, allocator)
 	}
+}
+
+@(private = "file")
+clone_vertices :: proc(points: Maybe([]Vertex), allocator: runtime.Allocator) -> Maybe([]Vertex) {
+	if vertices, carried := points.?; carried {
+		return clone_slice(vertices, allocator)
+	}
+
+	return nil
 }
 
 @(private = "file")
