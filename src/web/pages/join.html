@@ -9,9 +9,9 @@
   <div class="hero dr"></div>
   <p class="wordmark small">Cudgel <span class="vtt">VTT</span></p>
   <h1 class="chamber-title">{{name}}</h1>
-  <form class="panel dr" action="/c/{{id}}/join" method="post">
-    <label>Obol <input name="obol" required autocomplete="off" spellcheck="false"></label>
-    <button>Enter</button>
+  <form class="entry panel dr" action="/c/{{id}}/join" method="post">
+    <input name="obol" aria-label="Obol" placeholder="Obol" required autocomplete="off" spellcheck="false">
+    <button>Enter the Chamber</button>
     <p role="alert" hidden></p>
   </form>
 </main>

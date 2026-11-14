@@ -19,6 +19,7 @@ interface Failure {
 const createForm = required<HTMLFormElement>(document, "#create");
 const joinForm = required<HTMLFormElement>(document, "#join");
 const failure = required<HTMLElement>(createForm, '[role="alert"]');
+const entry = required<HTMLElement>(document, ".entry");
 const reveal = required<HTMLElement>(document, '[aria-label="obol"]');
 
 const GENERIC_FAILURE = "Could not create the chamber. Try again.";
@@ -36,8 +37,7 @@ function showCreated(created: Created): void {
   link.href = `/c/${encodeURIComponent(created.id)}`;
   link.textContent = created.url;
   required<HTMLElement>(reveal, "[data-obol]").textContent = created.obol;
-  createForm.hidden = true;
-  joinForm.hidden = true;
+  entry.hidden = true;
   reveal.hidden = false;
 }
 

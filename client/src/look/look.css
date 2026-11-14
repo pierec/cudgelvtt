@@ -90,10 +90,6 @@
   max-width: 26rem;
 }
 
-.threshold main.landing {
-  max-width: 42rem;
-}
-
 .threshold .hero {
   aspect-ratio: 4 / 3;
   width: min(24rem, 100%);
@@ -140,40 +136,42 @@
   text-shadow: 0 2px 0 rgb(0 0 0 / 0.6);
 }
 
-.threshold .panels {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: stretch;
-  gap: 1rem;
-}
-
-.threshold .panels > [role="region"] {
-  grid-column: 1 / -1;
-}
-
 .threshold .panel {
   margin: 0;
   padding: 1.5rem 1.4rem;
   background: var(--panel);
 }
 
-.threshold #create {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-
-.threshold #create button {
-  padding: 0.75rem 1.8rem;
-  font-size: 1.3rem;
-}
-
-.threshold label {
+.threshold .entry button {
   display: block;
-  margin-bottom: 0.9rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  font-size: 1.2rem;
+}
+
+.threshold .entry input {
+  margin: 0 0 0.75rem;
+}
+
+.threshold input::placeholder {
+  color: var(--ash);
+  opacity: 1;
+}
+
+.threshold .or {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.25rem 0;
   color: var(--ash);
   font-size: 0.95rem;
+}
+
+.threshold .or::before,
+.threshold .or::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid rgb(154 143 128 / 0.35);
 }
 
 .threshold input {
@@ -243,8 +241,9 @@
 
 .threshold .reveal code {
   font-family: var(--obol-face);
-  font-size: clamp(1.1rem, 4.2vw, 1.6rem);
-  letter-spacing: 0.12em;
+  font-size: clamp(1rem, 4.2vw, 1.3rem);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
   color: var(--flame);
 }
 
@@ -262,16 +261,6 @@
 .threshold .reveal .warning {
   margin: 0;
   color: var(--bone);
-}
-
-@media (max-width: 36rem) {
-  .threshold .panels {
-    grid-template-columns: 1fr;
-  }
-
-  .threshold main.landing {
-    max-width: 26rem;
-  }
 }
 
 
