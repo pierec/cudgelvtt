@@ -90,15 +90,6 @@ Feature: User interface
       | note   | W   |
       | line   | E   |
 
-  @UI-1e @ui
-  Scenario Outline: A history button shows its shortcut
-    Then the <button> button shows the shortcut <shortcut>
-
-    Examples:
-      | button | shortcut     |
-      | undo   | Ctrl+Z       |
-      | redo   | Ctrl+Shift+Z |
-
   @UI-2 @ui
   Scenario Outline: Dragging out a box creates one object
     When Alice drags a box with the <tool> tool from (100, 100) to (200, 160)
@@ -1586,3 +1577,58 @@ Feature: User interface
     And Alice double-clicked "A"
     When Alice presses Ctrl+V
     Then Alice sent no op during the gesture
+
+  @UI-35 @ui
+  Scenario: The toolbar offers help instead of undo and redo
+    Then the toolbar has a help button
+    And the toolbar has no undo or redo button
+
+  @UI-35 @ui
+  Scenario: The help button opens the help
+    When Alice clicks the help button
+    Then the help is open
+
+  @UI-35 @ui
+  Scenario: The help explains dropping an image
+    When Alice clicks the help button
+    Then the help explains that dropping an image file on the canvas adds it
+
+  @UI-35 @ui
+  Scenario: Esc closes the help
+    Given Alice opened the help
+    When Alice presses Esc
+    Then the help is closed
+
+  @UI-35 @ui
+  Scenario: The close button closes the help
+    Given Alice opened the help
+    When Alice clicks the help's close button
+    Then the help is closed
+
+  @UI-35b @ui
+  Scenario Outline: The help lists a shortcut
+    When Alice clicks the help button
+    Then the help lists <keys> for <action>
+
+    Examples:
+      | keys             | action                   |
+      | 1                | pan tool                 |
+      | 2                | select tool              |
+      | 3                | room tool                |
+      | Q                | POI tool                 |
+      | W                | note tool                |
+      | E                | line tool                |
+      | Space-drag       | pan the view             |
+      | middle-drag      | pan the view             |
+      | right-drag       | pan the view             |
+      | wheel            | zoom                     |
+      | Delete           | delete the selection     |
+      | Backspace        | delete the selection     |
+      | Shift            | keep the tool            |
+      | Enter            | finish the polygon       |
+      | Esc              | abandon the polygon      |
+      | Esc              | drop the picked-up style |
+      | Ctrl/Cmd+Z       | undo                     |
+      | Ctrl/Cmd+Shift+Z | redo                     |
+      | Ctrl/Cmd+C       | copy                     |
+      | Ctrl/Cmd+V       | paste                    |

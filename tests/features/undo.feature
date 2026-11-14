@@ -246,17 +246,6 @@ Feature: Undo and redo
     When Alice presses Ctrl+Shift+Z
     Then "Scrap" remains on Alice's board
 
-  @UNDO-13 @ui
-  Scenario: The toolbar button undoes
-    Given Alice placed a note "Scrap"
-    When Alice clicks the undo button
-    Then "Scrap" is gone from Alice's board
-
-  @UNDO-13 @ui
-  Scenario: Undo buttons are disabled with empty lists
-    Then the undo button is disabled
-    And the redo button is disabled
-
   @UNDO-13b @ui
   Scenario: Ctrl+Z during note editing leaves the history alone
     Given Alice placed a note "Scrap"
