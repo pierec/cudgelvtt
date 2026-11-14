@@ -29,14 +29,14 @@ module interiors.
 ## How we iterate (workflow)
 
 - **I can see images.** The loop is: build, run the server, screenshot with
-  Playwright (already a test dependency — a small `tools/shots.py` helper when
-  the milestone starts) into `spec/design/shots/`, then I read the PNG and
-  critique my own work. The user opens the same files to check.
+  Playwright (`tools/shots.py`) into the untracked `out/shots/`, then I read
+  the PNG and critique my own work. The user opens the same files to check.
+  Screenshots are regenerated on demand and never committed.
 - **Concrete references beat adjectives.** Reference art lives at the top
-  level of `spec/design/`; standalone mock pages go in `spec/design/mocks/`.
-  I can look at both.
-- **Mock first, then in place.** Before Phase A starts, standalone throwaway
-  mocks in `spec/design/mocks/` — one HTML file per surface, every state shown
+  level of `spec/design/`. I can look at it.
+- **Mock first, then in place.** Before Phase A started, standalone throwaway
+  mocks in `spec/design/mocks/` (retired after the M5 review, decision 36) —
+  one HTML file per surface, every state shown
   (landing: initial, error, obol reveal; join: initial, error; board: the
   chrome states) — explore the direction. **Variant A (`mock-a-*.html`) is
   the chosen reference**; the rejected variants B and C were removed and
@@ -395,3 +395,7 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
 35. **Board labels are small:** rooms, shapes and lines at 11, features at 10
     and close under their square; the size readout stays at 16. Labels
     annotate the map and should not compete with it.
+36. **The mocks and screenshots are retired.** The pages built in M5 are now
+    the reference, so the variant A mocks were removed from `spec/design/mocks/`
+    (kept in git history), and review screenshots go to the untracked
+    `out/shots/`.

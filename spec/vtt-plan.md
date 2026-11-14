@@ -509,7 +509,7 @@ objects stops producing strays. Redesigned mid-milestone in spec v0.21
 
 ### M5 - Look & feel (not BDD-driven)
 The visual identity from `spec/vtt-visual-design.md`, following mock variant
-A (`spec/design/mocks/mock-a-*.html`). Token-driven and CSS-mostly; no canvas
+A (its mocks were retired after review, visual design decision 36). Token-driven and CSS-mostly; no canvas
 rendering changes and no new scenarios. Phase A touches files disjoint from
 M3/M4 and may run any time; Phase B waits for M3's chrome.
 - **Selector:** the full suite. `make gate MILESTONE=M5` guards each commit
@@ -518,7 +518,7 @@ M3/M4 and may run any time; Phase B waits for M3's chrome.
 - [x] Groundwork: `look.css`, woff2 and WebP live under `client/` and are
       bundled into `out/client/` (ADR 0031); `static_asset` serves them as
       `text/css`, `font/woff2` and `image/webp`;
-      `tools/shots.py` screenshots the surfaces into `spec/design/shots/`.
+      `tools/shots.py` screenshots the surfaces into `out/shots/`.
 - [x] Phase A, threshold pages: `look.css` with the token block, a flat
       background and the double-rule motif (no grain or vignette, visual
       design decision 31); Pirata One and IM Fell English embedded
