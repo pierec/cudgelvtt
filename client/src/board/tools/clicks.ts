@@ -235,3 +235,16 @@ export async function placeImage(store: BoardStore, file: File, dropped: Point):
 
   place(store, { ...placed, ...dropPatch(placed, at, store.shown) } as NewObject);
 }
+
+// A pasted image is uploaded, then pasted as a copied object is, centered on `at` ([UI-5b]).
+export async function pasteImage(store: BoardStore, file: File, at: Point): Promise<void> {
+  const image = await uploaded(store, file);
+  if (!image) {
+    return;
+  }
+
+  const object = newImage(newId(), 0, 0, image);
+  const center = { x: object.w / 2, y: object.h / 2 };
+
+  store.paste({ object, center, children: [] }, store.chamberPath, at);
+}

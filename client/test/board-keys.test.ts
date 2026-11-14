@@ -67,12 +67,9 @@ describe("keyDown", () => {
     expect(keyDown(press({ key: "z" }), idle).command).toBeNull();
   });
 
-  it("copies and pastes with Ctrl or Cmd, leaving the key to the page until the board acts on it", () => {
-    expect(keyDown(press({ code: "KeyC", key: "c", ctrlKey: true }), idle)).toEqual({ command: "copy", preventDefault: false });
-    expect(keyDown(press({ code: "KeyV", key: "v", metaKey: true }), idle)).toEqual({ command: "paste", preventDefault: false });
-    expect(keyDown(press({ code: "KeyV", key: "v" }), idle).command).toBeNull();
-    expect(keyDown(press({ code: "KeyV", key: "v", ctrlKey: true, shiftKey: true }), idle).command).toBeNull();
-    expect(keyDown(press({ code: "KeyV", key: "v", ctrlKey: true, repeat: true }), idle).command).toBeNull();
+  it("leaves Ctrl+C and Ctrl+V to the browser's copy and paste events", () => {
+    expect(keyDown(press({ code: "KeyC", key: "c", ctrlKey: true }), idle)).toEqual({ command: null, preventDefault: false });
+    expect(keyDown(press({ code: "KeyV", key: "v", metaKey: true }), idle)).toEqual({ command: null, preventDefault: false });
   });
 
   it("leaves Ctrl+C and Ctrl+V to a text field", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { copyOf, pasted } from "../src/domain/clipboard";
+import { clippingFrom, clippingText, copyOf, holdsImage, pasted } from "../src/domain/clipboard";
 import type { Clipping } from "../src/domain/clipboard";
 import { line, note, objectsOf, poi, room } from "./domain-fixtures";
 
@@ -107,5 +107,40 @@ describe("pasted", () => {
     const newId = ids();
 
     expect([pasted(clipping, null, objects, 0, 10, newId)[0].id, pasted(clipping, null, objects, 0, 10, newId)[0].id]).toEqual(["new-1", "new-2"]);
+  });
+});
+
+describe("clippingText and clippingFrom", () => {
+  it("round trips a copy with its chamber", () => {
+    const clipping = copied("r", objectsOf(room("r", 100, 100, 200, 200), note("n", 10, 20, { parent: "r" })));
+
+    expect(clippingFrom(clippingText(clipping, "/c/x"))).toEqual({ clipping, chamber: "/c/x" });
+  });
+
+  it("rejects text that is not a clipping", () => {
+    const valid = { v: 1, chamber: "c", clipping: { object: { kind: "note", x: 0, y: 0, w: 1, h: 1, props: { text: "" } }, center: { x: 0, y: 0 }, children: [] } };
+
+    expect(clippingFrom(JSON.stringify(valid))).not.toBeNull();
+    expect(clippingFrom("not json")).toBeNull();
+    expect(clippingFrom("[]")).toBeNull();
+    expect(clippingFrom(JSON.stringify({ ...valid, v: 2 }))).toBeNull();
+    expect(clippingFrom(JSON.stringify({ ...valid, chamber: 1 }))).toBeNull();
+    expect(clippingFrom(JSON.stringify({ ...valid, clipping: { ...valid.clipping, object: { ...valid.clipping.object, kind: "dragon" } } }))).toBeNull();
+    expect(clippingFrom(JSON.stringify({ ...valid, clipping: { ...valid.clipping, object: { ...valid.clipping.object, w: "1" } } }))).toBeNull();
+    expect(clippingFrom(JSON.stringify({ ...valid, clipping: { ...valid.clipping, object: { ...valid.clipping.object, props: null } } }))).toBeNull();
+    expect(clippingFrom(JSON.stringify({ ...valid, clipping: { ...valid.clipping, object: { ...valid.clipping.object, kind: "shape" } } }))).toBeNull();
+    expect(clippingFrom(JSON.stringify({ ...valid, clipping: { ...valid.clipping, center: null } }))).toBeNull();
+    expect(clippingFrom(JSON.stringify({ ...valid, clipping: { ...valid.clipping, children: [1] } }))).toBeNull();
+  });
+});
+
+describe("holdsImage", () => {
+  it("is true for an image or a room with an image child only", () => {
+    const base = copied("n", objectsOf(note("n", 0, 0)));
+    const image = { ...base.object, kind: "image" } as Clipping["object"];
+
+    expect(holdsImage(base)).toBe(false);
+    expect(holdsImage({ ...base, object: image })).toBe(true);
+    expect(holdsImage({ ...base, children: [image] })).toBe(true);
   });
 });

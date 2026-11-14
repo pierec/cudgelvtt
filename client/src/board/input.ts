@@ -1,9 +1,10 @@
 // Pointer, wheel, drop and keyboard input on the board, turned into tools and gestures.
 
+import { CLIPPING_TYPE, clippingFrom, clippingText } from "../domain/clipboard";
 import { resetZoom, screenToWorld, zoomAt } from "../domain/view";
 import type { Point } from "../domain/wire";
 import type { BoardStore, PointerAt, Tool } from "../state/board.svelte";
-import { clickWithTool, doubleClick, finishPolygon, placeImage } from "./tools/clicks";
+import { clickWithTool, doubleClick, finishPolygon, pasteImage, placeImage } from "./tools/clicks";
 import { panGesture, toolGesture } from "./tools/gestures";
 import { keyDown } from "./tools/keys";
 import type { KeyCommand } from "./tools/keys";
@@ -24,6 +25,8 @@ export interface BoardInput {
   drop(event: DragEvent): void;
   keydown(event: KeyboardEvent): void;
   keyup(event: KeyboardEvent): void;
+  copy(event: ClipboardEvent): void;
+  paste(event: ClipboardEvent): void;
   blur(): void;
 }
 
@@ -166,8 +169,7 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
     }
   }
 
-  // Runs a key's command, telling whether a clipboard key acted on the board and so keeps it from the page.
-  function run(command: KeyCommand, tool: Tool | undefined): boolean {
+  function run(command: KeyCommand, tool: Tool | undefined): void {
     switch (command) {
       case "hold-space":
         pointer.spaceHeld = true;
@@ -195,13 +197,7 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
       case "redo":
         store.redo();
         break;
-      case "copy":
-        return !pageTextHighlighted() && store.copySelection();
-      case "paste":
-        return store.paste(pointer.over);
     }
-
-    return false;
   }
 
   function keydown(event: KeyboardEvent): void {
@@ -230,8 +226,55 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
       event.preventDefault();
     }
 
-    if (action.command && run(action.command, action.tool)) {
+    if (action.command) {
+      run(action.command, action.tool);
+    }
+  }
+
+  function boardOwnsClipboard(event: ClipboardEvent): boolean {
+    return !modalOpen() && !matches(event.target, TEXT_ENTRY);
+  }
+
+  function copy(event: ClipboardEvent): void {
+    if (!boardOwnsClipboard(event) || pageTextHighlighted()) {
+      return;
+    }
+
+    const clipping = store.copySelection();
+    if (clipping && event.clipboardData) {
+      event.clipboardData.setData(CLIPPING_TYPE, clippingText(clipping, store.chamberPath));
       event.preventDefault();
+    }
+  }
+
+  function viewCentre(): Point {
+    return screenToWorld(store.view, canvas.clientWidth / 2, canvas.clientHeight / 2);
+  }
+
+  function pasteClipping(text: string): boolean {
+    const copied = clippingFrom(text);
+    if (copied) {
+      store.paste(copied.clipping, copied.chamber, pointer.over);
+    }
+
+    return copied !== null;
+  }
+
+  function paste(event: ClipboardEvent): void {
+    const data = event.clipboardData;
+    if (!boardOwnsClipboard(event) || !data) {
+      return;
+    }
+
+    if (data.types.includes(CLIPPING_TYPE) && pasteClipping(data.getData(CLIPPING_TYPE))) {
+      event.preventDefault();
+      return;
+    }
+
+    const file = [...data.files].find((candidate) => candidate.type.startsWith("image/"));
+    if (file) {
+      event.preventDefault();
+      void pasteImage(store, file, pointer.over ?? viewCentre());
     }
   }
 
@@ -266,6 +309,8 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
     drop,
     keydown,
     keyup,
+    copy,
+    paste,
     blur: () => {
       store.shiftHeld = false;
       pointer.spaceHeld = false;

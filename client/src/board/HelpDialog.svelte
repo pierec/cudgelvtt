@@ -19,7 +19,7 @@
 </script>
 
 <dialog bind:this={dialog} id="help" class="dr" aria-label="help" onclose={() => (open = false)}>
-  <p>Drop an image file on the canvas to add it to the board.</p>
+  <p>Drop an image file on the canvas to add it to the board, or paste an image with Ctrl/Cmd+V.</p>
   <table aria-label="keyboard shortcuts">
     <tbody>
       {#each SHORTCUTS as shortcut, index (index)}

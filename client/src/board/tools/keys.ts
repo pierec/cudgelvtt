@@ -49,7 +49,7 @@ export interface BoardKeyState {
   tool: string;
 }
 
-export type KeyCommand = "hold-space" | "finish-polygon" | "abandon-polygon" | "drop-style" | "choose-tool" | "delete" | "undo" | "redo" | "copy" | "paste";
+export type KeyCommand = "hold-space" | "finish-polygon" | "abandon-polygon" | "drop-style" | "choose-tool" | "delete" | "undo" | "redo";
 
 export interface KeyAction {
   command: KeyCommand | null;
@@ -85,24 +85,7 @@ export function keyDown(press: KeyPress, state: BoardKeyState): KeyAction {
     return { command: press.shiftKey ? "redo" : "undo", preventDefault: true };
   }
 
-  const clipboard = clipboardCommand(press);
-  if (clipboard && !press.repeat && !press.inTextEntry) {
-    return { command: clipboard, preventDefault: false };
-  }
-
   return NOTHING;
-}
-
-// Ctrl/Cmd+C copies and Ctrl/Cmd+V pastes an object ([UI-34], [UI-34d]); in a text field they are left to the field
-// ([UI-34l]).
-function clipboardCommand(press: KeyPress): KeyCommand | null {
-  if (!(press.ctrlKey || press.metaKey) || press.altKey || press.shiftKey) {
-    return null;
-  }
-
-  const key = press.key.toLowerCase();
-
-  return key === "c" ? "copy" : key === "v" ? "paste" : null;
 }
 
 // Ctrl+Z or Cmd+Z, with Shift for redo ([UNDO-13]); in a text field it is left to the field ([UNDO-13b]).

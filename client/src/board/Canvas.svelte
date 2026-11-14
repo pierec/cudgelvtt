@@ -70,6 +70,8 @@
   onkeydown={(event) => input?.keydown(event)}
   onkeyup={(event) => input?.keyup(event)}
   onblur={() => input?.blur()}
+  oncopy={(event) => input?.copy(event)}
+  onpaste={(event) => input?.paste(event)}
 />
 
 <canvas

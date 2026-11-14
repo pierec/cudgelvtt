@@ -1,10 +1,10 @@
-// Copying one object and pasting it as new ones, within the tab ([UI-34] to [UI-34l]).
+// Copying one object to the system clipboard and pasting it as new ones ([UI-34] to [UI-34n]).
 
 import { dropPatch, worldAnchor } from "./geometry";
 import type { Objects } from "./geometry";
 import { lineEnds } from "./lines";
 import { byZThenId } from "./order";
-import type { BoardObject, NewObject, Point } from "./wire";
+import type { BoardObject, NewObject, ObjectKind, Point } from "./wire";
 
 // A snapshot of a copied object as it was when copied: world-parented at its world anchor, a line's ends all Free
 // ([UI-34j]), and a room's children kept against the room ([UI-34i]).
@@ -14,7 +14,11 @@ export interface Clipping {
   children: NewObject[];
 }
 
+export const CLIPPING_TYPE = "application/x-cudgelvtt+json";
+
 const NO_GRID_STEP = 20;
+const OBJECT_KINDS: readonly string[] = ["room", "line", "image", "note", "poi"] satisfies ObjectKind[];
+const OBJECT_NUMBERS = ["x", "y", "w", "h"];
 
 function withoutZ(object: BoardObject): NewObject {
   const { z: _z, ...rest } = object;
@@ -76,4 +80,57 @@ export function pasted(clipping: Clipping, at: Point | null, objects: Objects, g
   const children = clipping.children.map((child) => ({ ...child, id: newId(), parent: copy.id }) as NewObject);
 
   return [copy, ...children];
+}
+
+// The clipboard text for a copy made in `chamber` ([UI-34m]).
+export function clippingText(clipping: Clipping, chamber: string): string {
+  return JSON.stringify({ v: 1, chamber, clipping });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): boolean {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function isNewObject(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.kind === "string" &&
+    OBJECT_KINDS.includes(value.kind) &&
+    OBJECT_NUMBERS.every((key) => isFiniteNumber(value[key])) &&
+    isRecord(value.props)
+  );
+}
+
+function isPoint(value: unknown): value is Point {
+  return isRecord(value) && isFiniteNumber(value.x) && isFiniteNumber(value.y);
+}
+
+// Clipboard text is untrusted: only a well-formed clipping of this client's format is accepted.
+export function clippingFrom(text: string): { clipping: Clipping; chamber: string } | null {
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+
+  if (!isRecord(parsed) || parsed.v !== 1 || typeof parsed.chamber !== "string" || !isRecord(parsed.clipping)) {
+    return null;
+  }
+
+  const { object, center, children } = parsed.clipping;
+  if (!isNewObject(object) || !isPoint(center) || !Array.isArray(children) || !children.every(isNewObject)) {
+    return null;
+  }
+
+  return { clipping: parsed.clipping as unknown as Clipping, chamber: parsed.chamber };
+}
+
+export function holdsImage(clipping: Clipping): boolean {
+  return clipping.object.kind === "image" || clipping.children.some((child) => child.kind === "image");
 }
