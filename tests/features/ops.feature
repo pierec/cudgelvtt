@@ -55,6 +55,24 @@ Feature: Operations
       | id    |
       | kind  |
 
+  @OPS-3c @http
+  Scenario: An update names the kind of its object
+    Given a POI "Gate" at (0, 0) sized 10 by 10
+    When Alice changes the shape of "Gate" to "poly"
+    Then Bob receives "Gate" with props "shape, label, color, points"
+
+  @OPS-3c @OPS-11 @http
+  Scenario: An update naming another kind is rejected
+    Given a POI "Gate" at (0, 0) sized 10 by 10
+    When Alice moves "Gate" naming the kind "room"
+    Then the op is rejected with status 422 and code "kind_mismatch"
+
+  @OPS-3c @OPS-10o @http
+  Scenario: An update without a kind is rejected
+    Given a POI "Gate" at (0, 0) sized 10 by 10
+    When Alice moves "Gate" naming no kind
+    Then the op is rejected with status 400 and code "invalid_payload"
+
   @OPS-5 @http
   Scenario Outline: An op on an unknown id is a silent no-op
     When Alice sends <op> naming an unknown id
