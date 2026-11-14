@@ -929,7 +929,7 @@ projected_objects_load_back_with_their_props :: proc(t: ^testing.T) {
 	ends := []core.Line_End{core.Free_End{3, -4}, core.Attached_End{"hall"}}
 	vertices := []core.Vertex{{0, 0}, {1, 0.5}, {0, 1}}
 	written := []core.Object {
-		{id = "hall", kind = .room, x = 10, y = 20, w = 30, h = 40, z = 1, props = core.Outline_Props{.hex, "Hall", "#d9d2c3", nil, core.Label_Offset{5, -3}}},
+		{id = "hall", kind = .room, x = 10, y = 20, w = 30, h = 40, z = 1, props = core.Outline_Props{.ellipse, "Hall", "#d9d2c3", nil, core.Label_Offset{5, -3}}},
 		{id = "path", kind = .line, z = 2, props = core.Line_Props{2, .elbow, "#6b5b45", "Path", ends, nil}},
 		{id = "map", kind = .image, parent = "hall", x = 1, y = 2, w = 300, h = 200, rot = 90, z = 3, props = core.Image_Props{"abc.png", 300, 200}},
 		{id = "scrap", kind = .note, x = 1, y = 2, w = 30, h = 40, z = 4, props = core.Note_Props{"Scrap", "red", 12}},

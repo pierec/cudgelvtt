@@ -1,6 +1,6 @@
 // Committed board state: it changes only by applying events from the server ([SYNC-7]).
 
-import { MIN_POLYGON_POINTS, fittedPolygon, worldAnchor } from "./geometry";
+import { MIN_POLYGON_POINTS, fittedPolygon, presetPoints, worldAnchor } from "./geometry";
 import type { Objects } from "./geometry";
 import { LINE_PROPS } from "./lines";
 import type {
@@ -172,6 +172,7 @@ export function newImage(id: string, x: number, y: number, uploaded: UploadedIma
 
 export function newBox<K extends BoxKind>(kind: K, id: string, from: Point, to: Point, style: Style = {}): NewOf<K> {
   const props = BOX_PROPS[kind]();
+  const styled = { ...props, ...styleChange({ kind, props }, style) };
 
   return {
     id,
@@ -182,7 +183,7 @@ export function newBox<K extends BoxKind>(kind: K, id: string, from: Point, to: 
     w: Math.abs(to.x - from.x),
     h: Math.abs(to.y - from.y),
     rot: 0,
-    props: { ...props, ...styleChange({ kind, props }, style) },
+    props: styled.shape === "poly" ? { ...styled, points: presetPoints("rect") } : styled,
   } as NewOf<K>;
 }
 

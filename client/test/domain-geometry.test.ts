@@ -19,6 +19,7 @@ import {
   pointAlong,
   polygonVertices,
   positionAt,
+  presetPoints,
   reshapedPolygon,
   resizePatch,
   rotatedAround,
@@ -108,10 +109,20 @@ describe("anchors and outlines", () => {
 
   it("outlines each preset shape, and none for an ellipse", () => {
     expect(outlinePolygon("rect", 10, 20)).toEqual([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 20 }, { x: 0, y: 20 }]);
-    expect(outlinePolygon("triangle", 10, 20)).toEqual([{ x: 5, y: 0 }, { x: 10, y: 20 }, { x: 0, y: 20 }]);
-    expect(outlinePolygon("hex", 8, 20)).toHaveLength(6);
     expect(outlinePolygon("ellipse", 10, 20)).toBeNull();
     expect(outlinePolygon("poly", 10, 20, [{ x: 0.5, y: 0.5 }])).toEqual([{ x: 5, y: 10 }]);
+  });
+
+  it("traces a rect's corners and an ellipse's 16 vertices clockwise from the top", () => {
+    expect(presetPoints("rect")).toEqual([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }]);
+
+    const ellipse = presetPoints("ellipse");
+
+    expect(ellipse).toHaveLength(16);
+    close(ellipse[0]!, { x: 0.5, y: 0 });
+    close(ellipse[4]!, { x: 1, y: 0.5 });
+    close(ellipse[8]!, { x: 0.5, y: 1 });
+    close(ellipse[12]!, { x: 0, y: 0.5 });
   });
 
   it("gives an ellipse room radii and a box-shaped kind its box", () => {
@@ -120,7 +131,7 @@ describe("anchors and outlines", () => {
   });
 
   it("contains its boundary and its inside, not its outside", () => {
-    const outline = worldOutline(room("r", 0, 0, 100, 100, {}, { shape: "triangle" }), new Map());
+    const outline = worldOutline(room("r", 0, 0, 100, 100, {}, { shape: "poly", points: [{ x: 0.5, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] }), new Map());
 
     expect(outlineContains(outline, { x: 50, y: 50 })).toBe(true);
     expect(outlineContains(outline, { x: 50, y: 0 })).toBe(true);
@@ -147,7 +158,7 @@ describe("anchors and outlines", () => {
   });
 
   it("places a label at the centroid, or the center when the centroid falls outside", () => {
-    const triangle = worldOutline(room("r", 0, 0, 90, 90, {}, { shape: "triangle" }), new Map());
+    const triangle = worldOutline(room("r", 0, 0, 90, 90, {}, { shape: "poly", points: [{ x: 0.5, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] }), new Map());
     close(labelAnchor(triangle, { x: 45, y: 45 }), { x: 45, y: 60 });
 
     const ellipse = worldOutline(room("e", 0, 0, 90, 90, {}, { shape: "ellipse" }), new Map());

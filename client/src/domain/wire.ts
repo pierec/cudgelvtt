@@ -7,7 +7,7 @@ export interface Point {
 
 export type ObjectKind = "room" | "line" | "image" | "note" | "shape" | "poi";
 
-export type Shape = "rect" | "ellipse" | "triangle" | "hex" | "poly";
+export type Shape = "rect" | "ellipse" | "poly";
 
 export type LineRoute = "straight" | "elbow";
 

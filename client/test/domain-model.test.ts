@@ -171,7 +171,9 @@ describe("new objects", () => {
     const style = { shape: "ellipse", color: "#123456" };
 
     expect(newBox("room", "r", { x: 0, y: 0 }, { x: 1, y: 1 }, style).props).toMatchObject(style);
-    expect(newPoi("f", { x: 5, y: 5 }, 10, { color: "#123456", shape: "hex" }).props).toEqual({ label: "", color: "#123456" });
+    expect(newPoi("f", { x: 5, y: 5 }, 10, { color: "#123456", shape: "ellipse" }).props).toEqual({ label: "", color: "#123456" });
+
+    expect(newBox("room", "r", { x: 0, y: 0 }, { x: 4, y: 2 }, { shape: "poly" }).props).toMatchObject({ shape: "poly", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] });
 
     const triangle = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 0, y: 10 }];
 
@@ -310,12 +312,12 @@ describe("props and style", () => {
   it("drops points when the shape stops being a polygon", () => {
     const props = { shape: "poly" as const, label: "", color: "#000000", points: [{ x: 0, y: 0 }] };
 
-    expect(changedProps(props, { shape: "hex" })).toEqual({ shape: "hex", label: "", color: "#000000" });
+    expect(changedProps(props, { shape: "ellipse" })).toEqual({ shape: "ellipse", label: "", color: "#000000" });
     expect(changedProps(props, { color: "#111111" })).toEqual({ ...props, color: "#111111" });
   });
 
   it("passes on a kind's style fields, never the poly shape", () => {
-    expect(styleOf(room("r", 0, 0, 1, 1, {}, { shape: "hex", color: "#123456" }))).toEqual({ color: "#123456", shape: "hex" });
+    expect(styleOf(room("r", 0, 0, 1, 1, {}, { shape: "ellipse", color: "#123456" }))).toEqual({ color: "#123456", shape: "ellipse" });
     expect(styleOf(room("r", 0, 0, 1, 1, {}, { shape: "poly" }))).toEqual({ color: "#d9d2c3" });
     expect(styleOf(line("l", 0, 0, []))).toEqual({ color: "#6b5b45", width: 4, route: "straight" });
     expect(styleOf({ ...newNote("n", 0, 0), kind: "image", props: { file: "f", natural_w: 1, natural_h: 1 } })).toEqual({});
@@ -324,7 +326,7 @@ describe("props and style", () => {
   it("applies only the style fields that differ and the kind has", () => {
     const target = poi("f", 0, 0);
 
-    expect(styleChange(target, { color: "#c9a66b", shape: "hex" })).toEqual({});
+    expect(styleChange(target, { color: "#c9a66b", shape: "ellipse" })).toEqual({});
     expect(styleChange(target, { color: "#000000", width: 9 })).toEqual({ color: "#000000" });
   });
 });

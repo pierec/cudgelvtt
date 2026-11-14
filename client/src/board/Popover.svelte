@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presetPoints } from "../domain/geometry";
   import { defaultColorOf, defaultStyleOf } from "../domain/model";
   import type { BoardObject } from "../domain/wire";
   import type { BoardStore } from "../state/board.svelte";
@@ -14,7 +15,11 @@
 
   const BOXED_KINDS = ["room", "shape", "poi"];
   const DEFAULT_PICKER_COLOR = "#000000";
-  const SHAPES = ["rect", "ellipse", "triangle", "hex"];
+  const SHAPES = [
+    { value: "rect", text: "rect" },
+    { value: "ellipse", text: "ellipse" },
+    { value: "poly", text: "polygon" },
+  ];
   const ROUTES = ["straight", "elbow"];
   const TOOL_KINDS = ["room", "shape", "poi", "line"] as const;
 
@@ -63,6 +68,18 @@
     }
   }
 
+  function commitShape(value: string): void {
+    const object = current;
+
+    if (toolKind) {
+      store.setToolStyle(toolKind, { shape: value });
+    } else if (object && value !== propText("shape")) {
+      const preset = propText("shape") === "ellipse" ? "ellipse" : "rect";
+
+      store.commitProps(object.id, value === "poly" ? { shape: value, points: presetPoints(preset) } : { shape: value });
+    }
+  }
+
   function commitColor(color: string): void {
     const object = current;
     const stored = propText("color").toLowerCase();
@@ -92,9 +109,9 @@
     <input id="popover-h" data-part="h" type="text" inputmode="decimal" size="6" use:typedValue={String(current?.h ?? "")} onchange={(event) => commitSize("h", event.currentTarget)} /></span
   >
   <span hidden={!shownFor("room shape")}
-    ><select data-part="shape" aria-label="shape" use:shownValue={propText("shape")} onchange={(event) => commitProp("shape", event.currentTarget.value)}>
-      {#each SHAPES as shape (shape)}
-        <option value={shape}>{shape}</option>
+    ><select data-part="shape" aria-label="shape" use:shownValue={propText("shape")} onchange={(event) => commitShape(event.currentTarget.value)}>
+      {#each SHAPES as shape (shape.value)}
+        <option value={shape.value}>{shape.text}</option>
       {/each}
     </select></span
   >

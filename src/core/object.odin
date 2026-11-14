@@ -15,8 +15,6 @@ Object_Kind :: enum {
 Shape :: enum {
 	rect,
 	ellipse,
-	triangle,
-	hex,
 	poly,
 }
 

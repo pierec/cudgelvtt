@@ -439,10 +439,10 @@ a_polygon_needs_3_to_64_points_within_its_box :: proc(t: ^testing.T) {
 		{outline(.room, .poly, {0, 0}, {1.5, 0}, {0.5, 1}), .invalid_polygon},
 		{outline(.room, .poly, {0, -0.1}, {1, 0}, {0.5, 1}), .invalid_polygon},
 		{outline(.room, .rect, ..triangle), .invalid_polygon},
-		{outline(.shape, .hex), .invalid_polygon},
+		{outline(.shape, .ellipse), .invalid_polygon},
 		{outline(.room, .rect), .invalid_polygon},
 		{outline(.room, .poly), .invalid_polygon},
-		{preset(.shape, .hex), .none},
+		{preset(.shape, .ellipse), .none},
 		{preset(.room, .poly), .invalid_polygon},
 	}
 

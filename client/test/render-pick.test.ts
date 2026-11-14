@@ -19,7 +19,7 @@ describe("entryAt", () => {
   });
 
   it("does not hit a corner of the box outside a triangle", () => {
-    const list = layout(objectsOf(shape("t", 0, 0, 100, 100, {}, { shape: "triangle" })), measure);
+    const list = layout(objectsOf(shape("t", 0, 0, 100, 100, {}, { shape: "poly", points: [{ x: 0.5, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] })), measure);
 
     expect(entryAt(list, { x: 2, y: 2 })).toBeUndefined();
     expect(entryAt(list, { x: 50, y: 60 })?.id).toBe("t");

@@ -276,18 +276,27 @@ export function outlinePolygon(shape: Shape | undefined, w: number, h: number, p
     case "poly":
       return points.map((point) => ({ x: point.x * w, y: point.y * h }));
 
-    case "triangle":
-      return [{ x: w / 2, y: 0 }, { x: w, y: h }, { x: 0, y: h }];
-
-    case "hex":
-      return [{ x: w / 4, y: 0 }, { x: (3 * w) / 4, y: 0 }, { x: w, y: h / 2 }, { x: (3 * w) / 4, y: h }, { x: w / 4, y: h }, { x: 0, y: h / 2 }];
-
     case "ellipse":
       return null;
 
     default:
       return [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }];
   }
+}
+
+const ELLIPSE_PRESET_VERTICES = 16;
+
+// A preset's outline as fractions of its box ([UI-2d]): a rect's corners, or an ellipse traced clockwise from the top.
+export function presetPoints(shape: "rect" | "ellipse"): Vertex[] {
+  if (shape === "rect") {
+    return [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+  }
+
+  return Array.from({ length: ELLIPSE_PRESET_VERTICES }, (_, k) => {
+    const angle = (k * 2 * Math.PI) / ELLIPSE_PRESET_VERTICES;
+
+    return { x: 0.5 + 0.5 * Math.sin(angle), y: 0.5 - 0.5 * Math.cos(angle) };
+  });
 }
 
 function onSegment(point: Point, a: Point, b: Point): boolean {
