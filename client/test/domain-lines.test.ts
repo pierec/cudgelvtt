@@ -118,6 +118,14 @@ describe("attaching", () => {
     });
   });
 
+  it("draws a new line with the route of its style", () => {
+    expect(newLine("l2", { x: 302, y: 301 }, { x: 50, y: 50 }, objects, 10, 10, { route: "straight", color: "#aa0000" })?.props).toMatchObject({ route: "straight", color: "#6b5b45" });
+  });
+
+  it("ignores a route its style does not know", () => {
+    expect(newLine("l2", { x: 302, y: 301 }, { x: 50, y: 50 }, objects, 10, 10, { route: "manual" })?.props).toMatchObject({ route: "elbow" });
+  });
+
   it("refuses a line whose ends come to the same", () => {
     expect(newLine("l2", { x: 40, y: 40 }, { x: 60, y: 60 }, objects, 10, 10)).toBeNull();
   });

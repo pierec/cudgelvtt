@@ -218,14 +218,14 @@ function boxGesture(store: BoardStore, kind: BoxKind, pressed: Point): Gesture {
   const grid = store.gestureGrid();
   const corner = gridPoint(pressed, grid);
   const preview = createPreview();
-  let box: NewObject = newBox(kind, id, corner, corner);
+  let box: NewObject = newBox(kind, id, corner, corner, store.toolStyle());
 
   return {
     preview,
     sizedId: id,
 
     move(moved) {
-      box = newBox(kind, id, corner, gridPoint(moved.world, grid));
+      box = newBox(kind, id, corner, gridPoint(moved.world, grid), store.toolStyle());
 
       if (hasArea(box)) {
         preview.adds.set(id, box);
@@ -251,7 +251,7 @@ function lineGesture(store: BoardStore, pressed: Point): Gesture {
     preview,
 
     move(moved) {
-      line = newLine(id, pressed, moved.world, store.shown, reach, grid);
+      line = newLine(id, pressed, moved.world, store.shown, reach, grid, store.toolStyle());
 
       if (line) {
         preview.adds.set(id, line);

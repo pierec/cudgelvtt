@@ -100,6 +100,7 @@ export class BoardStore {
   namePrompt = $state.raw<NamePrompt>({ open: false, name: "", refusal: "" });
   noteEdit = $state.raw<NoteEdit | null>(null);
   noteText = $state("");
+  toolStyles = $state.raw<Partial<Record<Tool, Style>>>({});
 
   canvas: HTMLCanvasElement | null = null;
   shiftHeld = false;
@@ -141,6 +142,14 @@ export class BoardStore {
     if (this.noteEdit && !this.shown.has(this.noteEdit.id)) {
       this.noteEdit = null;
     }
+  }
+
+  toolStyle(): Style {
+    return this.toolStyles[this.tool] ?? {};
+  }
+
+  setToolStyle(tool: Tool, change: Style): void {
+    this.toolStyles = { ...this.toolStyles, [tool]: { ...this.toolStyles[tool], ...change } };
   }
 
   // The board changed under whatever gesture is in progress, which may have to restate its preview.

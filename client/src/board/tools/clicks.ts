@@ -74,7 +74,7 @@ export function finishPolygon(store: BoardStore): void {
 
   store.drawing = null;
 
-  const polygon = newPolygon(drawing.kind, newId(), drawing.vertices);
+  const polygon = newPolygon(drawing.kind, newId(), drawing.vertices, store.toolStyle());
   if (!polygon) {
     return;
   }
@@ -107,7 +107,7 @@ function placePoiOrSelect(store: BoardStore, clicked: Point, shift: boolean): vo
   const grid = store.gestureGrid();
   const wall = wallSnap(clicked, store.shown, grid);
   const center = wall?.point ?? gridPoint(clicked, grid);
-  const poi = newPoi(newId(), center, store.model.meta.grid_period);
+  const poi = newPoi(newId(), center, store.model.meta.grid_period, store.toolStyle());
 
   place(store, { ...poi, ...dropPatch(poi, { x: poi.x, y: poi.y }, store.shown, 0, wall?.room ?? null) } as NewObject);
   store.returnToSelect();

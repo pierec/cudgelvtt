@@ -167,6 +167,17 @@ describe("new objects", () => {
     expect(newPoi("f", { x: 50, y: 50 }, 0)).toMatchObject({ x: 45, y: 45, w: 10, h: 10 });
   });
 
+  it("applies tool options to a new box, POI and polygon", () => {
+    const style = { shape: "ellipse", color: "#123456" };
+
+    expect(newBox("room", "r", { x: 0, y: 0 }, { x: 1, y: 1 }, style).props).toMatchObject(style);
+    expect(newPoi("f", { x: 5, y: 5 }, 10, { color: "#123456", shape: "hex" }).props).toEqual({ label: "", color: "#123456" });
+
+    const triangle = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 0, y: 10 }];
+
+    expect(newPolygon("shape", "p", triangle, style)?.props).toMatchObject({ shape: "poly", color: "#123456" });
+  });
+
   it("fits a polygon's box to its vertices", () => {
     const polygon = newPolygon("room", "p", [{ x: 10, y: 10 }, { x: 30, y: 10 }, { x: 20, y: 50 }]);
 

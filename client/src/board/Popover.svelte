@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { defaultColorOf } from "../domain/model";
+  import { defaultColorOf, defaultStyleOf } from "../domain/model";
   import type { BoardObject } from "../domain/wire";
   import type { BoardStore } from "../state/board.svelte";
   import { colorsKey, isHexColor, loadColors, rememberColor } from "../state/colors";
   import { keepsKeyboard, shownValue, typedValue } from "./fields";
 
-  // The popover of the selection: sizes, shape, fill color and label for a lone room or shape, the route picker
+  // While a placing tool is active the popover shows that tool's options, whatever is selected ([UI-33]); otherwise
+  // it is the popover of the selection: sizes, shape, fill color and label for a lone room or shape, the route picker
   // for a lone line ([UI-18]), and the reordering and delete buttons for any selection. A swatch row under the
   // color input shows the recent colors ([UI-22b]).
 
@@ -15,6 +16,7 @@
   const DEFAULT_PICKER_COLOR = "#000000";
   const SHAPES = ["rect", "ellipse", "triangle", "hex"];
   const ROUTES = ["straight", "elbow"];
+  const TOOL_KINDS = ["room", "shape", "poi", "line"] as const;
 
   const colorKey = $derived(colorsKey(store.chamberPath));
 
@@ -24,12 +26,16 @@
   const selected = $derived(store.selection.map((id) => store.shown.get(id)).filter((object): object is BoardObject => object !== undefined));
   const only = $derived(selected.length === 1 ? selected[0] : undefined);
   const current = $derived(only && (BOXED_KINDS.includes(only.kind) || only.kind === "line") ? only : undefined);
-  const fields = $derived((current?.props ?? {}) as unknown as Record<string, unknown>);
+  const toolKind = $derived(TOOL_KINDS.find((kind) => kind === store.tool));
+  const shownKind = $derived(toolKind ?? current?.kind);
+  const fields = $derived(
+    (toolKind ? { ...defaultStyleOf(toolKind), ...store.toolStyles[toolKind] } : (current?.props ?? {})) as unknown as Record<string, unknown>,
+  );
 
-  const defaultColor = $derived(current && current.kind !== "image" ? defaultColorOf(current.kind) : undefined);
+  const defaultColor = $derived(shownKind && shownKind !== "image" ? defaultColorOf(shownKind) : undefined);
 
-  function shownFor(kinds: string): boolean {
-    return current !== undefined && kinds.split(" ").includes(current.kind);
+  function shownFor(kinds: string, objectOnly = false): boolean {
+    return shownKind !== undefined && !(objectOnly && toolKind) && kinds.split(" ").includes(shownKind);
   }
 
   function propText(name: string): string {
@@ -50,7 +56,9 @@
   function commitProp(name: string, value: string): void {
     const object = current;
 
-    if (object && value !== propText(name)) {
+    if (toolKind) {
+      store.setToolStyle(toolKind, { [name]: value });
+    } else if (object && value !== propText(name)) {
       store.commitProps(object.id, { [name]: value });
     }
   }
@@ -61,7 +69,9 @@
 
     recentColors = rememberColor(colorKey, color);
 
-    if (object && color !== stored) {
+    if (toolKind) {
+      store.setToolStyle(toolKind, { color });
+    } else if (object && color !== stored) {
       store.commitProps(object.id, { color });
     }
   }
@@ -72,12 +82,12 @@
   }
 </script>
 
-<form id="popover" class="dr" aria-label="properties" hidden={selected.length === 0} onsubmit={(event) => event.preventDefault()}>
-  <span hidden={!shownFor("room shape")}
+<form id="popover" class="dr" aria-label="properties" hidden={!toolKind && selected.length === 0} onsubmit={(event) => event.preventDefault()}>
+  <span hidden={!shownFor("room shape", true)}
     ><label for="popover-w">w</label>
     <input id="popover-w" data-part="w" type="text" inputmode="decimal" size="6" use:typedValue={String(current?.w ?? "")} onchange={(event) => commitSize("w", event.currentTarget)} /></span
   >
-  <span hidden={!shownFor("room shape")}
+  <span hidden={!shownFor("room shape", true)}
     ><label for="popover-h">h</label>
     <input id="popover-h" data-part="h" type="text" inputmode="decimal" size="6" use:typedValue={String(current?.h ?? "")} onchange={(event) => commitSize("h", event.currentTarget)} /></span
   >
@@ -107,7 +117,7 @@
       {/each}
     </ul>
   </div>
-  <span hidden={!shownFor("room shape poi line")}
+  <span hidden={!shownFor("room shape poi line", true)}
     ><label for="popover-label">label</label>
     <input id="popover-label" data-part="label" type="text" use:typedValue={propText("label")} onchange={(event) => commitProp("label", event.currentTarget.value)} /></span
   >
@@ -118,7 +128,7 @@
       {/each}
     </select></span
   >
-  <button type="button" data-part="front" use:keepsKeyboard onclick={() => store.reorderSelection(true)}>front</button>
-  <button type="button" data-part="back" use:keepsKeyboard onclick={() => store.reorderSelection(false)}>back</button>
-  <button type="button" data-part="delete" use:keepsKeyboard onclick={() => store.deleteSelection()}>delete</button>
+  <button type="button" data-part="front" hidden={toolKind !== undefined} use:keepsKeyboard onclick={() => store.reorderSelection(true)}>front</button>
+  <button type="button" data-part="back" hidden={toolKind !== undefined} use:keepsKeyboard onclick={() => store.reorderSelection(false)}>back</button>
+  <button type="button" data-part="delete" hidden={toolKind !== undefined} use:keepsKeyboard onclick={() => store.deleteSelection()}>delete</button>
 </form>

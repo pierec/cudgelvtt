@@ -2,6 +2,7 @@
 
 import { crossingsAlong, gridPoint, objectCenter, outlineContains, outlineDistance, pathLength, pointAlong, subPath, worldOutline } from "./geometry";
 import type { Objects, Outline } from "./geometry";
+import type { Style } from "./model";
 import { drawOrder } from "./order";
 import type { BoardObject, LineEnd, LineObject, LineRoute, NewObject, Point } from "./wire";
 
@@ -127,12 +128,18 @@ export function sameLineEnd(a: LineEnd | undefined, b: LineEnd | undefined): boo
 
 export const LINE_PROPS = { width: 4, route: "elbow", color: "#6b5b45", label: "" } as const;
 
+const LINE_ROUTES: readonly unknown[] = ["straight", "elbow"] satisfies LineRoute[];
+
+function routeOf(style: Style): { route: LineRoute } | Record<string, never> {
+  return LINE_ROUTES.includes(style.route) ? { route: style.route as LineRoute } : {};
+}
+
 // The `elbow` line drawn by dragging from one world point to another ([UI-16]), anchored at the first, snapped;
 // null when both ends come to the same.
-export function newLine(id: string, from: Point, to: Point, objects: Objects, reach: number, grid: number): Extract<NewObject, { kind: "line" }> | null {
+export function newLine(id: string, from: Point, to: Point, objects: Objects, reach: number, grid: number, style: Style = {}): Extract<NewObject, { kind: "line" }> | null {
   const anchor = gridPoint(from, grid);
   const line = { id, kind: "line" as const, parent: "", x: anchor.x, y: anchor.y, w: 0, h: 0, rot: 0 };
   const ends = [lineEndAt(line, from, from, objects, reach, grid), lineEndAt(line, to, to, objects, reach, grid)];
 
-  return sameLineEnd(ends[0], ends[1]) ? null : { ...line, props: { ...LINE_PROPS, points: ends } };
+  return sameLineEnd(ends[0], ends[1]) ? null : { ...line, props: { ...LINE_PROPS, ...routeOf(style), points: ends } };
 }

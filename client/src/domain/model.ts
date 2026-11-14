@@ -57,6 +57,22 @@ export function defaultColorOf(kind: "room" | "shape" | "note" | "line" | "poi")
   }
 }
 
+// The options a placing tool starts with, the fields its popover shows ([UI-33]).
+export function defaultStyleOf(kind: "room" | "shape" | "poi" | "line"): Style {
+  switch (kind) {
+    case "room":
+    case "shape": {
+      const { shape, color } = BOX_PROPS[kind]();
+
+      return { shape, color };
+    }
+    case "poi":
+      return { color: POI_DEFAULTS.props.color };
+    case "line":
+      return { route: LINE_PROPS.route };
+  }
+}
+
 const RESIZABLE_KINDS = ["note", "image", "room", "shape"];
 
 // Where and how large an object is. `rot` must join once a gesture rotates.
@@ -154,7 +170,9 @@ export function newImage(id: string, x: number, y: number, uploaded: UploadedIma
   return { id, kind: "image", parent: "", x, y, w: uploaded.natural_w * scale, h: uploaded.natural_h * scale, rot: 0, props };
 }
 
-export function newBox<K extends BoxKind>(kind: K, id: string, from: Point, to: Point): NewOf<K> {
+export function newBox<K extends BoxKind>(kind: K, id: string, from: Point, to: Point, style: Style = {}): NewOf<K> {
+  const props = BOX_PROPS[kind]();
+
   return {
     id,
     kind,
@@ -164,27 +182,30 @@ export function newBox<K extends BoxKind>(kind: K, id: string, from: Point, to: 
     w: Math.abs(to.x - from.x),
     h: Math.abs(to.y - from.y),
     rot: 0,
-    props: BOX_PROPS[kind](),
+    props: { ...props, ...styleChange({ kind, props }, style) },
   } as NewOf<K>;
 }
 
 // A POI is one grid period square centered on `center` ([UI-26]); the default period stands in when the chamber has none.
-export function newPoi(id: string, center: Point, period: number): NewOf<"poi"> {
+export function newPoi(id: string, center: Point, period: number, style: Style = {}): NewOf<"poi"> {
   const side = period > 0 ? period : POI_DEFAULTS.period;
+  const props = { ...POI_DEFAULTS.props };
 
-  return { id, kind: "poi", parent: "", x: center.x - side / 2, y: center.y - side / 2, w: side, h: side, rot: 0, props: { ...POI_DEFAULTS.props } };
+  return { id, kind: "poi", parent: "", x: center.x - side / 2, y: center.y - side / 2, w: side, h: side, rot: 0, props: { ...props, ...styleChange({ kind: "poi", props }, style) } };
 }
 
 // The `poly` room or shape whose box fits world `vertices` ([UI-27b]); null for fewer than three or no area.
-export function newPolygon<K extends BoxKind>(kind: K, id: string, vertices: readonly Point[]): NewOf<K> | null {
+export function newPolygon<K extends BoxKind>(kind: K, id: string, vertices: readonly Point[], style: Style = {}): NewOf<K> | null {
   const fitted = vertices.length >= MIN_POLYGON_POINTS ? fittedPolygon(vertices) : null;
   if (!fitted) {
     return null;
   }
 
   const { points, ...box } = fitted;
+  const props = BOX_PROPS[kind]();
+  const { color } = styleChange({ kind, props }, style);
 
-  return { id, kind, parent: "", ...box, rot: 0, props: { ...BOX_PROPS[kind](), shape: "poly", points } } as NewOf<K>;
+  return { id, kind, parent: "", ...box, rot: 0, props: { ...props, ...(color === undefined ? {} : { color }), shape: "poly", points } } as NewOf<K>;
 }
 
 export function isResizable(object: { kind: string }): boolean {
@@ -295,7 +316,7 @@ export function changedProps<P extends Props>(props: P, change: object): P {
 
 export type Style = Record<string, unknown>;
 
-function propsRecord(object: BoardObject | NewObject): Record<string, unknown> | undefined {
+function propsRecord(object: { props?: unknown }): Record<string, unknown> | undefined {
   return object.props as unknown as Record<string, unknown> | undefined;
 }
 
@@ -315,11 +336,11 @@ export function styleOf(object: BoardObject | NewObject): Style {
 
 // The props change that applies `style` to `object`: only the fields its kind has, and only those that differ.
 // Empty when it shares none or would change nothing.
-export function styleChange(object: BoardObject | NewObject, style: Style): Style {
+export function styleChange(object: { kind: string; props?: unknown }, style: Style): Style {
   const change: Style = {};
   const props = propsRecord(object);
 
-  for (const field of STYLE_FIELDS[object.kind] ?? []) {
+  for (const field of STYLE_FIELDS[object.kind as BoardObject["kind"]] ?? []) {
     if (field in style && props?.[field] !== style[field]) {
       change[field] = style[field];
     }
