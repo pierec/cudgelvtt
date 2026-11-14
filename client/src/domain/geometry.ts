@@ -42,7 +42,7 @@ export interface Placement {
 }
 
 const EPSILON = 1e-9;
-const CHILD_KINDS = ["note", "shape", "image", "poi"];
+const CHILD_KINDS = ["note", "image", "poi"];
 const WALL_REACH = 0.4;
 const ELLIPSE_SAMPLES = 64;
 
@@ -57,6 +57,12 @@ interface Turn {
 }
 
 const QUARTER_TURNS: readonly Turn[] = [{ cos: 1, sin: 0 }, { cos: 0, sin: 1 }, { cos: -1, sin: 0 }, { cos: 0, sin: -1 }];
+
+// The period an object of `kind` snaps to on a grid of `grid`: half of it for a POI ([UI-8c]), the grid itself for
+// anything else ([UI-8b]); 0 without a grid.
+export function snapPeriod(kind: string, grid: number): number {
+  return kind === "poi" ? grid / 2 : grid;
+}
 
 // The grid intersection nearest a world point ([UI-8b]); the point itself without a grid (`period` 0).
 // On a whole-numbered period the result is an exact multiple of it.
@@ -270,13 +276,14 @@ export function rotatedAround(center: Point, point: Point, degrees: number | und
 }
 
 // The outline of a `shape` within a w x h box, clockwise from the first vertex ([ROOM-10b]); a `poly` takes its
-// `points` as fractions of the box ([ROOM-10f]). Null for an ellipse.
+// `points` as fractions of the box ([ROOM-10f]). Null for an ellipse or a point, which no vertices outline.
 export function outlinePolygon(shape: Shape | undefined, w: number, h: number, points: readonly Vertex[] = []): Point[] | null {
   switch (shape) {
     case "poly":
       return points.map((point) => ({ x: point.x * w, y: point.y * h }));
 
     case "ellipse":
+    case "point":
       return null;
 
     default:
@@ -402,10 +409,11 @@ export function dropPatch(object: BoardObject | NewObject, anchor: Point, object
   return { parent: parentId, x: landed.x - origin.x, y: landed.y - origin.y };
 }
 
-// The anchor an object lands at and the grid period still to apply to it: a POI within reach of a room's wall
-// lands centered on it, with no further snapping ([UI-26c]); anything else snaps to `grid`.
+// The anchor an object lands at and the grid period still to apply to it: a `point` or `rect` POI within reach of a
+// room's wall lands centered on it, with no further snapping ([UI-26c], [UI-26e]); anything else snaps to its period
+// on `grid` ([UI-8b], [UI-8c]).
 function snappedAnchor(object: BoardObject | NewObject, anchor: Point, objects: Objects, grid: number): { target: Point; period: number; room: RoomObject | null } {
-  if (object.kind === "poi") {
+  if (object.kind === "poi" && object.props.shape !== "poly") {
     const half = { x: object.w / 2, y: object.h / 2 };
     const wall = wallSnap({ x: anchor.x + half.x, y: anchor.y + half.y }, objects, grid);
 
@@ -414,7 +422,7 @@ function snappedAnchor(object: BoardObject | NewObject, anchor: Point, objects: 
     }
   }
 
-  return { target: anchor, period: grid, room: null };
+  return { target: anchor, period: snapPeriod(object.kind, grid), room: null };
 }
 
 // The position previewing a drag of `object` to `anchor`, under the parent it has: where a drop lands it, wall included ([UI-26f]).
@@ -439,7 +447,7 @@ interface WallCandidate {
 // Where a POI whose unsnapped center is `center` is centered when it snaps to a room's wall ([UI-26c], [UI-26d]), as
 // `{point, room}` with the room whose outline it snapped to ([UI-26g]), or null when snapping is off or no room's drawn outline is
 // within WALL_REACH of a grid period. The nearest outline wins, then the one containing `center`, then the topmost room; the point
-// is the outline's nearest to the grid intersection nearest `center`.
+// is the outline's nearest to the half-grid intersection nearest `center`.
 export function wallSnap(center: Point, objects: Objects, grid: number): WallSnap | null {
   if (!(grid > 0)) {
     return null;
@@ -464,7 +472,7 @@ export function wallSnap(center: Point, objects: Objects, grid: number): WallSna
     }
   }
 
-  return best && { point: outlineNearest(best.outline, gridPoint(center, grid)), room: best.room };
+  return best && { point: outlineNearest(best.outline, gridPoint(center, snapPeriod("poi", grid))), room: best.room };
 }
 
 function wallPrecedes(candidate: WallCandidate, best: WallCandidate): boolean {
@@ -480,16 +488,27 @@ function wallPrecedes(candidate: WallCandidate, best: WallCandidate): boolean {
 }
 
 function outlineProps(object: BoardObject | NewObject): OutlineProps | undefined {
-  return object.kind === "room" || object.kind === "shape" ? object.props : undefined;
+  return object.kind === "room" || object.kind === "poi" ? object.props : undefined;
 }
 
-// An object's drawn outline in the world, turned with it: `polygon` vertices for rooms and shapes by their `shape`
+// A `point` POI's drawn outline: its dot, of world radius `dot`, around the point ([UI-31d]); the point alone for no radius.
+function dotOutline(center: Point, dot: number): Outline {
+  return dot > 0 ? { center, rot: 0, radii: { x: dot, y: dot } } : { polygon: [center] };
+}
+
+// An object's drawn outline in the world, turned with it: `polygon` vertices for rooms and POIs by their `shape`
 // ([ROOM-10b], [ROOM-10f]) and for every other kind by its box, or `radii` and `rot` around `center` for an ellipse.
-export function worldOutline(object: BoardObject | NewObject, objects: Objects): Outline {
+// A `point` POI is outlined by its dot, whose world radius `dot` is ([UI-31d]).
+export function worldOutline(object: BoardObject | NewObject, objects: Objects, dot = 0): Outline {
   const anchor = worldAnchor(object, objects);
   const center = objectCenter(object, objects);
   const rot = object.rot || 0;
   const props = outlineProps(object);
+
+  if (props?.shape === "point") {
+    return dotOutline(center, dot);
+  }
+
   const polygon = props ? outlinePolygon(props.shape, object.w, object.h, props.points) : outlinePolygon("rect", object.w, object.h);
 
   if (!polygon) {
@@ -499,7 +518,7 @@ export function worldOutline(object: BoardObject | NewObject, objects: Objects):
   return { center, rot, polygon: polygon.map((vertex) => rotatedAround(center, { x: anchor.x + vertex.x, y: anchor.y + vertex.y }, rot)) };
 }
 
-// A `poly` room's or shape's vertices in the world, in drawing order, as they stand before any turn ([OBJ-16]).
+// A `poly` room's or POI's vertices in the world, in drawing order, as they stand before any turn ([OBJ-16]).
 export function polygonVertices(object: BoardObject | NewObject, objects: Objects): Point[] {
   const anchor = worldAnchor(object, objects);
 
@@ -536,7 +555,7 @@ export function fittedPolygon(vertices: readonly Point[], origin: Point = { x: 0
   return { x: left - origin.x, y: top - origin.y, w, h, points: vertices.map((vertex) => ({ x: (vertex.x - left) / w, y: (vertex.y - top) / h })) };
 }
 
-// The values of a `poly` room or shape whose vertices become world `vertices`: the box refitted to them and the
+// The values of a `poly` room or POI whose vertices become world `vertices`: the box refitted to them and the
 // points re-expressed against it ([UI-28]); null when they enclose no area.
 export function reshapedPolygon(object: BoardObject | NewObject, vertices: readonly Point[], objects: Objects): (Box & { props: Props }) | null {
   const fitted = fittedPolygon(vertices, worldAnchor({ parent: object.parent, x: 0, y: 0 }, objects));

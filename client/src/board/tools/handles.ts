@@ -51,7 +51,7 @@ export interface PolygonHandle {
   edge: boolean;
 }
 
-// The vertex or edge handle of the one selected `poly` room or shape that lies under a point, if any: `index` is
+// The vertex or edge handle of the one selected `poly` room or POI that lies under a point, if any: `index` is
 // the vertex, or for an edge handle the vertex the edge starts at. A turned polygon offers none.
 export function polygonHandleUnder(store: BoardStore, point: Point): PolygonHandle | null {
   const object = onlySelected(store)?.object;

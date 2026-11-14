@@ -1,4 +1,4 @@
-// The polygon being drawn with the room or shape tool, one click at a time ([UI-27], [UI-27b], [UI-27c]).
+// The polygon being drawn with the room or POI tool, one click at a time ([UI-27], [UI-27b], [UI-27c]).
 
 import { MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, gridPoint } from "../../domain/geometry";
 import type { Point } from "../../domain/wire";

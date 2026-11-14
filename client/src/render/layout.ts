@@ -1,11 +1,11 @@
 // The render list: every drawn geometry of the objects to show, in world coordinates, in draw order.
 
 import { labelAnchor, offsetLabel, pathLength, pointAlong, rotatedAround, worldAnchor, worldOutline } from "../domain/geometry";
-import type { Objects } from "../domain/geometry";
+import type { Objects, Outline } from "../domain/geometry";
 import { lineEnds, linePath } from "../domain/lines";
 import { drawOrder } from "../domain/order";
-import type { BoardObject, PoiObject, ImageObject, LabelOffset, LineObject, NoteObject, OutlinedObject, Point } from "../domain/wire";
-import { DEFAULT_NOTE_SIZE, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, NOTE_PADDING, ROOM_LABEL_SIZE } from "./style";
+import type { BoardObject, PoiObject, ImageObject, LabelOffset, LineObject, NoteObject, Point, RoomObject } from "../domain/wire";
+import { DEFAULT_NOTE_SIZE, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
 
 export type Measure = (text: string, size: number) => number;
 
@@ -32,15 +32,12 @@ interface ItemBase {
   corners: Corners;
 }
 
+// A room or POI, drawn by its outline: vertices, or `radii` around `center` for an ellipse room or a `point` POI's dot.
 export interface OutlinedItem extends ItemBase, Labelled {
-  kind: "room" | "shape";
+  kind: "room" | "poi";
   rot: number;
   outline: Point[];
   radii?: Point;
-}
-
-export interface PoiItem extends ItemBase, Labelled {
-  kind: "poi";
 }
 
 export interface ImageItem extends ItemBase {
@@ -65,21 +62,24 @@ export interface LineItem extends ItemBase, Labelled {
   width: number;
 }
 
-export type RenderItem = OutlinedItem | PoiItem | ImageItem | NoteItem | LineItem;
+export type RenderItem = OutlinedItem | ImageItem | NoteItem | LineItem;
 
 export type BoxItem = Exclude<RenderItem, LineItem>;
 
-export function layout(objects: Objects, measure: Measure): RenderItem[] {
-  return drawOrder(objects).map((object) => renderItem(object, objects, measure));
+// Laid out at `zoom`, which sets how large a `point` POI's dot is in the world ([UI-31]).
+export function layout(objects: Objects, measure: Measure, zoom = 1): RenderItem[] {
+  const dot = POINT_DOT_RADIUS / zoom;
+
+  return drawOrder(objects).map((object) => renderItem(object, objects, measure, dot));
 }
 
 export function outlinePoints(item: BoxItem): Point[] {
-  return item.kind === "room" || item.kind === "shape" ? item.outline : item.corners;
+  return item.kind === "room" || item.kind === "poi" ? item.outline : item.corners;
 }
 
-function renderItem(object: BoardObject, objects: Objects, measure: Measure): RenderItem {
+function renderItem(object: BoardObject, objects: Objects, measure: Measure, dot: number): RenderItem {
   if (object.kind === "line") {
-    return lineItem(object, objects, measure);
+    return lineItem(object, objects, measure, dot);
   }
 
   const anchor = worldAnchor(object, objects);
@@ -96,10 +96,9 @@ function renderItem(object: BoardObject, objects: Objects, measure: Measure): Re
 
   switch (object.kind) {
     case "room":
-    case "shape":
-      return outlinedItem(base, object, objects, measure);
+      return roomItem(base, object, objects, measure);
     case "poi":
-      return poiItem(base, object, anchor, measure);
+      return poiItem(base, object, objects, measure, dot);
     case "note":
       return noteItem(base, object, measure);
     case "image":
@@ -111,10 +110,7 @@ function imageItem(base: ItemBase, object: ImageObject): ImageItem {
   return { ...base, kind: object.kind };
 }
 
-function outlinedItem(base: ItemBase, object: OutlinedObject, objects: Objects, measure: Measure): OutlinedItem {
-  const outline = worldOutline(object, objects);
-  const label = labelOf(object.props, labelAnchor(outline, base.center), ROOM_LABEL_SIZE, measure);
-
+function outlinedItem(base: ItemBase, object: RoomObject | PoiObject, outline: Outline, label: Labelled): OutlinedItem {
   if ("polygon" in outline) {
     return { ...base, kind: object.kind, rot: outline.rot ?? 0, outline: outline.polygon, ...label };
   }
@@ -122,10 +118,19 @@ function outlinedItem(base: ItemBase, object: OutlinedObject, objects: Objects, 
   return { ...base, kind: object.kind, rot: outline.rot, outline: [], radii: outline.radii, ...label };
 }
 
-function poiItem(base: ItemBase, object: PoiObject, anchor: Point, measure: Measure): PoiItem {
-  const below = { x: base.center.x, y: anchor.y + object.h + POI_LABEL_SIZE * POI_LABEL_GAP_RATIO };
+function roomItem(base: ItemBase, object: RoomObject, objects: Objects, measure: Measure): OutlinedItem {
+  const outline = worldOutline(object, objects);
 
-  return { ...base, kind: object.kind, ...labelOf(object.props, below, POI_LABEL_SIZE, measure) };
+  return outlinedItem(base, object, outline, labelOf(object.props, labelAnchor(outline, base.center), ROOM_LABEL_SIZE, measure));
+}
+
+// A POI's label is centered just below its box, or below its dot for a `point` ([UI-31]).
+function poiItem(base: ItemBase, object: PoiObject, objects: Objects, measure: Measure, dot: number): OutlinedItem {
+  const outline = worldOutline(object, objects, dot);
+  const bottom = object.props.shape === "point" ? base.center.y + dot : Math.max(...base.corners.map((corner) => corner.y));
+  const below = { x: base.center.x, y: bottom + POI_LABEL_SIZE * POI_LABEL_GAP_RATIO };
+
+  return outlinedItem(base, object, outline, labelOf(object.props, below, POI_LABEL_SIZE, measure));
 }
 
 function labelOf(props: { label?: string; label_at?: LabelOffset } | undefined, at: Point, size: number, measure: Measure): Labelled {
@@ -134,8 +139,8 @@ function labelOf(props: { label?: string; label_at?: LabelOffset } | undefined, 
   return text ? { label: { text, ...offsetLabel(props, at), size, width: measure(text, size) } } : {};
 }
 
-function lineItem(line: LineObject, objects: Objects, measure: Measure): LineItem {
-  const path = linePath(line, objects);
+function lineItem(line: LineObject, objects: Objects, measure: Measure, dot: number): LineItem {
+  const path = linePath(line, objects, dot);
   const width = line.props?.width ?? 0;
   const middle = pointAlong(path, pathLength(path) / 2);
   const xs = path.map((point) => point.x);

@@ -103,10 +103,10 @@ describe("undo and redo", () => {
 
   it("restores the patched fields of an update", async () => {
     const { history, sent, act } = board(note("n", 10, 20));
-    await act({ type: "update", id: "n", patch: { x: 50, y: 60 } });
+    await act({ type: "update", id: "n", kind: "note", patch: { x: 50, y: 60 } });
     history.undo();
 
-    expect(sent[0]).toMatchObject({ type: "update", id: "n", patch: { x: 10, y: 20 } });
+    expect(sent[0]).toMatchObject({ type: "update", id: "n", kind: "note", patch: { x: 10, y: 20 } });
   });
 
   it("restores a delete with its children and line ends", async () => {
@@ -125,15 +125,15 @@ describe("undo and redo", () => {
     expect(sent[0]).toMatchObject({ object: room("r", 100, 100, 200, 200) });
 
     echo(sent.shift()!);
-    expect(sent[0]).toMatchObject({ type: "update", id: "n", patch: { parent: "r", x: 10, y: 10 } });
+    expect(sent[0]).toMatchObject({ type: "update", id: "n", kind: "note", patch: { parent: "r", x: 10, y: 10 } });
 
     echo(sent.shift()!);
-    expect(sent[0]).toMatchObject({ type: "update", id: "l", patch: { props: { points: [{ dx: 0, dy: 0 }, { object: "r" }] } } });
+    expect(sent[0]).toMatchObject({ type: "update", id: "l", kind: "line", patch: { props: { points: [{ dx: 0, dy: 0 }, { object: "r" }] } } });
   });
 
   it("sends a step's inverses in reverse, one at a time", async () => {
     const { history, sent, act, echo } = board(note("a", 0, 0), note("b", 0, 0));
-    await act({ type: "update", id: "a", patch: { x: 1 } }, { type: "update", id: "b", patch: { x: 2 } });
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } }, { type: "update", id: "b", kind: "note", patch: { x: 2 } });
 
     expect(history.undoDepth()).toBe(1);
 
@@ -148,7 +148,7 @@ describe("undo and redo", () => {
 
   it("redoes in the original order", async () => {
     const { history, sent, act, replayAll, echo } = board(note("a", 0, 0), note("b", 0, 0));
-    await act({ type: "update", id: "a", patch: { x: 1 } }, { type: "update", id: "b", patch: { x: 2 } });
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } }, { type: "update", id: "b", kind: "note", patch: { x: 2 } });
     history.undo();
     replayAll();
 
@@ -160,8 +160,8 @@ describe("undo and redo", () => {
 
   it("waits for the step under way before another undo", async () => {
     const { history, sent, act } = board(note("a", 0, 0));
-    await act({ type: "update", id: "a", patch: { x: 1 } });
-    await act({ type: "update", id: "a", patch: { x: 2 } });
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } });
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 2 } });
 
     history.undo();
     history.undo();
@@ -171,19 +171,19 @@ describe("undo and redo", () => {
 
   it("empties the redo list on a new action", async () => {
     const { history, act, replayAll } = board(note("a", 0, 0));
-    await act({ type: "update", id: "a", patch: { x: 1 } });
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } });
     history.undo();
     replayAll();
     expect(history.redoDepth()).toBe(1);
 
-    await act({ type: "update", id: "a", patch: { x: 5 } });
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 5 } });
     expect(history.redoDepth()).toBe(0);
   });
 
   it("empties both lists on a clear", async () => {
     const { history, act, replayAll } = board(note("a", 0, 0));
-    await act({ type: "update", id: "a", patch: { x: 1 } });
-    await act({ type: "update", id: "a", patch: { x: 2 } });
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } });
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 2 } });
     history.undo();
     replayAll();
 
@@ -194,7 +194,7 @@ describe("undo and redo", () => {
   it("keeps only the latest steps up to its limit", async () => {
     const { history, act } = board(note("a", 0, 0));
     for (let x = 1; x <= 5; x++) {
-      await act({ type: "update", id: "a", patch: { x } });
+      await act({ type: "update", id: "a", kind: "note", patch: { x } });
     }
 
     expect(history.undoDepth()).toBe(3);
@@ -213,8 +213,8 @@ describe("undo and redo", () => {
 describe("superseded steps", () => {
   it("discards a step someone else has touched since, sending nothing", async () => {
     const { history, sent, counts, act, fromOther } = board(note("a", 0, 0));
-    await act({ type: "update", id: "a", patch: { x: 1 } });
-    fromOther({ op_id: "theirs", type: "update", id: "a", patch: { y: 9 } });
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } });
+    fromOther({ op_id: "theirs", type: "update", id: "a", kind: "note", patch: { y: 9 } });
 
     history.undo();
 
@@ -225,7 +225,7 @@ describe("superseded steps", () => {
 
   it("counts the effects of someone else's op", async () => {
     const { history, sent, act, fromOther } = board(room("r", 0, 0, 100, 100), note("a", 0, 0, { parent: "r" }));
-    await act({ type: "update", id: "a", patch: { x: 1 } });
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } });
     fromOther({ op_id: "theirs", type: "delete", id: "r" }, [{ id: "a", patch: { parent: "", x: 1, y: 0 } }]);
 
     history.undo();
@@ -235,8 +235,8 @@ describe("superseded steps", () => {
 
   it("keeps a step undoable when someone else touches other objects", async () => {
     const { history, sent, act, fromOther } = board(note("a", 0, 0), note("b", 0, 0));
-    await act({ type: "update", id: "a", patch: { x: 1 } });
-    fromOther({ op_id: "theirs", type: "update", id: "b", patch: { x: 9 } });
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } });
+    fromOther({ op_id: "theirs", type: "update", id: "b", kind: "note", patch: { x: 9 } });
 
     history.undo();
 
@@ -245,10 +245,10 @@ describe("superseded steps", () => {
 
   it("supersedes a redo step by the same rule", async () => {
     const { history, sent, counts, act, replayAll, fromOther } = board(note("a", 0, 0));
-    await act({ type: "update", id: "a", patch: { x: 1 } });
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } });
     history.undo();
     replayAll();
-    fromOther({ op_id: "theirs", type: "update", id: "a", patch: { w: 50 } });
+    fromOther({ op_id: "theirs", type: "update", id: "a", kind: "note", patch: { w: 50 } });
 
     history.redo();
 
@@ -258,9 +258,9 @@ describe("superseded steps", () => {
 
   it("stops a replay before the op that would overwrite someone else's change", async () => {
     const { history, sent, counts, act, echo, fromOther } = board(note("a", 0, 0), note("b", 0, 0));
-    await act({ type: "update", id: "a", patch: { x: 1 } }, { type: "update", id: "b", patch: { x: 2 } });
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } }, { type: "update", id: "b", kind: "note", patch: { x: 2 } });
     history.undo();
-    fromOther({ op_id: "theirs", type: "update", id: "a", patch: { y: 9 } });
+    fromOther({ op_id: "theirs", type: "update", id: "a", kind: "note", patch: { y: 9 } });
     echo(sent.shift()!);
 
     expect(sent).toEqual([]);
@@ -270,7 +270,7 @@ describe("superseded steps", () => {
 
   it("ends a replay whose op had no effect", async () => {
     const { history, sent, counts, act } = board(note("a", 0, 0), note("b", 0, 0));
-    await act({ type: "update", id: "a", patch: { x: 1 } }, { type: "update", id: "b", patch: { x: 2 } });
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } }, { type: "update", id: "b", kind: "note", patch: { x: 2 } });
     history.undo();
     history.settled(sent.shift()!, { refusal: null, unsent: false, ignored: true });
 
@@ -280,7 +280,7 @@ describe("superseded steps", () => {
 
   it("ends a replay whose op was refused, leaving the notice to the refusal", async () => {
     const { history, sent, counts, act } = board(note("a", 0, 0), note("b", 0, 0));
-    await act({ type: "update", id: "a", patch: { x: 1 } }, { type: "update", id: "b", patch: { x: 2 } });
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } }, { type: "update", id: "b", kind: "note", patch: { x: 2 } });
     history.undo();
     history.settled(sent.shift()!, { refusal: "invalid_size", unsent: false });
 
@@ -291,7 +291,7 @@ describe("superseded steps", () => {
 
   it("supersedes every step after a resync", async () => {
     const { history, sent, act } = board(note("a", 0, 0));
-    await act({ type: "update", id: "a", patch: { x: 1 } });
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } });
     history.supersedeAll();
     history.undo();
 
@@ -311,18 +311,18 @@ describe("records", () => {
 
   it("records an add without a target, and an unknown target as null", () => {
     expect(recordOf({ op: { op_id: "a", type: "add", object: note("n", 0, 0) }, effects: [] }, new Map()).before).toBeNull();
-    expect(recordOf({ op: { op_id: "u", type: "update", id: "x", patch: {} }, effects: [] }, new Map()).before).toBeNull();
+    expect(recordOf({ op: { op_id: "u", type: "update", id: "x", kind: "note", patch: {} }, effects: [] }, new Map()).before).toBeNull();
   });
 
   it("inverts an update to null for a field the object lacked", () => {
     const before = note("n", 0, 0);
     const { z: _z, ...withoutZ } = before;
 
-    expect(inverseOps({ op: { op_id: "u", type: "update", id: "n", patch: { z: 5, x: 1 } }, before: withoutZ as never, effects: [] })).toEqual([{ type: "update", id: "n", patch: { z: null, x: 0 } }]);
+    expect(inverseOps({ op: { op_id: "u", type: "update", id: "n", kind: "note", patch: { z: 5, x: 1 } }, before: withoutZ as never, effects: [] })).toEqual([{ type: "update", id: "n", kind: "note", patch: { z: null, x: 0 } }]);
   });
 
   it("inverts nothing it cannot restore", () => {
-    expect(inverseOps({ op: { op_id: "u", type: "update", id: "n", patch: { x: 1 } }, before: null, effects: [] })).toEqual([]);
+    expect(inverseOps({ op: { op_id: "u", type: "update", id: "n", kind: "note", patch: { x: 1 } }, before: null, effects: [] })).toEqual([]);
     expect(inverseOps({ op: { op_id: "d", type: "delete", id: "n" }, before: null, effects: [] })).toEqual([]);
     expect(inverseOps({ op: { op_id: "m", type: "meta", patch: { name: "x" } }, before: null, effects: [] })).toEqual([]);
   });

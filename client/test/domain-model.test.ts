@@ -13,6 +13,7 @@ import {
   isResizable,
   newBox,
   newPoi,
+  shapePatch,
   newImage,
   newNote,
   newPolygon,
@@ -25,7 +26,7 @@ import {
 } from "../src/domain/model";
 import { byZThenId, drawOrder } from "../src/domain/order";
 import type { Snapshot } from "../src/domain/wire";
-import { poi, line, note, objectsOf, opEvent, room, shape } from "./domain-fixtures";
+import { poi, line, note, objectsOf, opEvent, point, room } from "./domain-fixtures";
 
 function snapshot(): Snapshot {
   return {
@@ -67,7 +68,7 @@ describe("applying events", () => {
     expect(model.objects.get("m")?.z).toBe(3);
     expect(model.seq).toBe(5);
 
-    applyOpEvent(model, opEvent(6, { op_id: "b", type: "update", id: "m", patch: { x: 50 } }));
+    applyOpEvent(model, opEvent(6, { op_id: "b", type: "update", id: "m", kind: "note", patch: { x: 50 } }));
     expect(model.objects.get("m")).toMatchObject({ x: 50, y: 2 });
 
     applyOpEvent(model, opEvent(7, { op_id: "c", type: "delete", id: "m" }));
@@ -90,8 +91,8 @@ describe("applying events", () => {
     const model = createModel();
     applySnapshot(model, snapshot());
 
-    applyOpEvent(model, opEvent(5, { op_id: "1", type: "update", id: "n", patch: { x: 30, props: { text: "first", color: "#000000", size: 20 } } }));
-    applyOpEvent(model, opEvent(6, { op_id: "2", type: "update", id: "n", patch: { y: 40, props: { text: "second", color: "#ffffff", size: 14 } } }));
+    applyOpEvent(model, opEvent(5, { op_id: "1", type: "update", id: "n", kind: "note", patch: { x: 30, props: { text: "first", color: "#000000", size: 20 } } }));
+    applyOpEvent(model, opEvent(6, { op_id: "2", type: "update", id: "n", kind: "note", patch: { y: 40, props: { text: "second", color: "#ffffff", size: 14 } } }));
 
     expect(model.objects.get("n")).toMatchObject({ x: 30, y: 40, props: { text: "second", color: "#ffffff", size: 14 } });
   });
@@ -99,7 +100,7 @@ describe("applying events", () => {
   it("ignores a patch to an object it does not hold", () => {
     const model = createModel();
     applySnapshot(model, snapshot());
-    applyOpEvent(model, opEvent(5, { op_id: "1", type: "update", id: "ghost", patch: { x: 1 } }));
+    applyOpEvent(model, opEvent(5, { op_id: "1", type: "update", id: "ghost", kind: "note", patch: { x: 1 } }));
 
     expect(model.objects.has("ghost")).toBe(false);
     expect(model.seq).toBe(5);
@@ -159,7 +160,7 @@ describe("new objects", () => {
       rot: 0,
       props: { shape: "rect", label: "", color: "#d9d2c3" },
     });
-    expect(newBox("shape", "s", { x: 0, y: 0 }, { x: 1, y: 1 }).props.color).toBe("#9fc5e8");
+    expect(newBox("poi", "s", { x: 0, y: 0 }, { x: 1, y: 1 }).props).toEqual({ shape: "rect", label: "", color: "#c9a66b" });
   });
 
   it("centers a POI on one grid period, or the default period without a grid", () => {
@@ -167,17 +168,21 @@ describe("new objects", () => {
     expect(newPoi("f", { x: 50, y: 50 }, 0)).toMatchObject({ x: 45, y: 45, w: 10, h: 10 });
   });
 
+  it("places a point POI at its point, with no size", () => {
+    expect(newPoi("f", { x: 35, y: 45 }, 10, { shape: "point" })).toMatchObject({ x: 35, y: 45, w: 0, h: 0, props: { shape: "point" } });
+  });
+
   it("applies tool options to a new box, POI and polygon", () => {
     const style = { shape: "ellipse", color: "#123456" };
 
     expect(newBox("room", "r", { x: 0, y: 0 }, { x: 1, y: 1 }, style).props).toMatchObject(style);
-    expect(newPoi("f", { x: 5, y: 5 }, 10, { color: "#123456", shape: "ellipse" }).props).toEqual({ label: "", color: "#123456" });
+    expect(newPoi("f", { x: 5, y: 5 }, 10, { color: "#123456", shape: "ellipse" }).props).toEqual({ shape: "rect", label: "", color: "#123456" });
 
     expect(newBox("room", "r", { x: 0, y: 0 }, { x: 4, y: 2 }, { shape: "poly" }).props).toMatchObject({ shape: "poly", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] });
 
     const triangle = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 0, y: 10 }];
 
-    expect(newPolygon("shape", "p", triangle, style)?.props).toMatchObject({ shape: "poly", color: "#123456" });
+    expect(newPolygon("poi", "p", triangle, { ...style, shape: "point" })?.props).toMatchObject({ shape: "poly", color: "#123456" });
   });
 
   it("fits a polygon's box to its vertices", () => {
@@ -198,19 +203,21 @@ describe("new objects", () => {
   });
 
   it("refuses a polygon of fewer than three vertices or no area", () => {
-    expect(newPolygon("shape", "p", [{ x: 0, y: 0 }, { x: 10, y: 10 }])).toBeNull();
-    expect(newPolygon("shape", "p", [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }])).toBeNull();
+    expect(newPolygon("poi", "p", [{ x: 0, y: 0 }, { x: 10, y: 10 }])).toBeNull();
+    expect(newPolygon("poi", "p", [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }])).toBeNull();
   });
 });
 
 describe("kinds", () => {
-  it("resizes notes, images, rooms and shapes only", () => {
-    expect(["note", "image", "room", "shape", "line", "poi"].map((kind) => isResizable({ kind }))).toEqual([true, true, true, true, false, false]);
+  it("resizes notes, images, rooms and POIs other than points only", () => {
+    expect(["note", "image", "room", "poi", "line"].map((kind) => isResizable({ kind }))).toEqual([true, true, true, true, false]);
+    expect(isResizable(point("p", 0, 0))).toBe(false);
   });
 
-  it("calls only a poly room or shape a polygon", () => {
+  it("calls only a poly room or POI a polygon", () => {
     expect(isPolygon(room("r", 0, 0, 1, 1, {}, { shape: "poly", points: [] }))).toBe(true);
-    expect(isPolygon(shape("s", 0, 0, 1, 1))).toBe(false);
+    expect(isPolygon(poi("p", 0, 0, {}, { shape: "poly", points: [] }))).toBe(true);
+    expect(isPolygon(poi("s", 0, 0))).toBe(false);
     expect(isPolygon(note("n", 0, 0))).toBe(false);
     expect(isPolygon(undefined)).toBe(false);
   });
@@ -323,6 +330,11 @@ describe("props and style", () => {
     expect(styleOf({ ...newNote("n", 0, 0), kind: "image", props: { file: "f", natural_w: 1, natural_h: 1 } })).toEqual({});
   });
 
+  it("passes on only a POI's color", () => {
+    expect(styleOf(poi("p", 0, 0, {}, { shape: "point", color: "#123456" }))).toEqual({ color: "#123456" });
+    expect(styleChange(poi("p", 0, 0), { color: "#c9a66b", shape: "rect" })).toEqual({});
+  });
+
   it("applies only the style fields that differ and the kind has", () => {
     const target = poi("f", 0, 0);
 
@@ -331,10 +343,26 @@ describe("props and style", () => {
   });
 });
 
+describe("shapePatch", () => {
+  it("collapses a POI picked as a point to the center of its box", () => {
+    expect(shapePatch(poi("a", 100, 100, { w: 20, h: 20 }), "point", 10)).toEqual({ x: 110, y: 110, w: 0, h: 0, props: { shape: "point", label: "", color: "#c9a66b" } });
+  });
+
+  it("gives a point picked as a rect or polygon a box one grid period square around it", () => {
+    expect(shapePatch(point("w", 150, 150), "rect", 10)).toMatchObject({ x: 145, y: 145, w: 10, h: 10, props: { shape: "rect" } });
+    expect(shapePatch(point("w", 150, 150), "poly", 0)).toMatchObject({ x: 145, y: 145, w: 10, h: 10, props: { shape: "poly", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] } });
+  });
+
+  it("traces a room's or rect POI's outline when picked as a polygon, and changes only props otherwise", () => {
+    expect(shapePatch(poi("a", 0, 0), "poly", 10)).toEqual({ props: { shape: "poly", label: "", color: "#c9a66b", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] } });
+    expect(shapePatch(room("r", 0, 0, 10, 10, {}, { shape: "ellipse" }), "poly", 10).props).toMatchObject({ shape: "poly" });
+    expect(shapePatch(room("r", 0, 0, 10, 10, {}, { shape: "poly", points: [] }), "rect", 10)).toEqual({ props: { shape: "rect", label: "", color: "#d9d2c3" } });
+  });
+});
+
 describe("defaultColorOf", () => {
   it("names each kind's default color", () => {
     expect(defaultColorOf("room")).toBe("#d9d2c3");
-    expect(defaultColorOf("shape")).toBe("#9fc5e8");
     expect(defaultColorOf("note")).toBe("#ffd966");
     expect(defaultColorOf("line")).toBe("#6b5b45");
     expect(defaultColorOf("poi")).toBe("#c9a66b");

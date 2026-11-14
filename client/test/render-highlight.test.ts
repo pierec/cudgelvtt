@@ -134,7 +134,7 @@ describe("changes of an op event", () => {
 
   it("names an updated object as changed", () => {
     const after = objectsOf(poi("p", 5, 0));
-    const event = opEvent(1, { op_id: "o", type: "update", id: "p", patch: { x: 5 } });
+    const event = opEvent(1, { op_id: "o", type: "update", id: "p", kind: "poi", patch: { x: 5 } });
 
     expect(changesOf(event, ["p"], after)).toEqual({ changed: ["p"], removed: [] });
   });

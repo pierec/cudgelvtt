@@ -23,13 +23,14 @@ import {
   reshapedPolygon,
   resizePatch,
   rotatedAround,
+  snapPeriod,
   wallSnap,
   worldAnchor,
   worldOutline,
 } from "../src/domain/geometry";
 import { newPoi, newImage } from "../src/domain/model";
 import { createView, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "../src/domain/view";
-import { poi, note, objectsOf, room, shape } from "./domain-fixtures";
+import { poi, note, objectsOf, point, room } from "./domain-fixtures";
 
 const NO_SMALLER = { w: 1, h: 1 };
 
@@ -255,7 +256,31 @@ describe("walls", () => {
     const door = poi("d", 0, 0);
 
     expect(dragPosition(door, { x: 47, y: 97 }, objectsOf(vault), 10)).toEqual({ x: 45, y: 95 });
-    expect(dragPosition(door, { x: 33, y: 41 }, objectsOf(vault), 10)).toEqual({ x: 30, y: 40 });
+    expect(dragPosition(door, { x: 33, y: 41 }, objectsOf(vault), 10)).toEqual({ x: 35, y: 40 });
+  });
+
+  it("lands on the wall point nearest the nearest half-grid intersection", () => {
+    expect(wallSnap({ x: 106, y: 147 }, objectsOf(room("hall", 103, 100, 100, 100)), 10)?.point).toEqual({ x: 103, y: 145 });
+  });
+
+  it("snaps a polygon POI to the half-grid, never to a wall", () => {
+    const hall = room("hall", 103, 100, 100, 100);
+    const spire = poi("s", 140, 140, {}, { shape: "poly", points: [{ x: 0.5, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] });
+
+    expect(dropPatch(spire, { x: 101, y: 142 }, objectsOf(hall), 10)).toEqual({ parent: "hall", x: -3, y: 40 });
+  });
+
+  it("snaps a POI to half the grid and anything else to the whole grid", () => {
+    expect(snapPeriod("poi", 10)).toBe(5);
+    expect(snapPeriod("room", 10)).toBe(10);
+    expect(dragPosition(poi("g", 100, 100), { x: 153, y: 207 }, new Map(), 10)).toEqual({ x: 155, y: 205 });
+  });
+
+  it("outlines a point POI by its dot", () => {
+    const well = point("w", 150, 150);
+
+    expect(worldOutline(well, new Map(), 5)).toEqual({ center: { x: 150, y: 150 }, rot: 0, radii: { x: 5, y: 5 } });
+    expect(worldOutline(well, new Map())).toEqual({ polygon: [{ x: 150, y: 150 }] });
   });
 
   it("prefers the room containing the center when two walls are as near", () => {
@@ -267,7 +292,7 @@ describe("walls", () => {
 });
 
 describe("polygons", () => {
-  const triangle = shape("t", 10, 20, 100, 50, {}, { shape: "poly", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }] });
+  const triangle = poi("t", 10, 20, { w: 100, h: 50 }, { shape: "poly", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }] });
 
   it("places a polygon's vertices in the world", () => {
     expect(polygonVertices(triangle, new Map())).toEqual([{ x: 10, y: 20 }, { x: 110, y: 20 }, { x: 10, y: 70 }]);

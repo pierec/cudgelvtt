@@ -10,3 +10,5 @@ export const LINE_LABEL_SIZE = 11;
 export const POI_LABEL_SIZE = 10;
 export const POI_LABEL_GAP_RATIO = 0.8;
 export const SIZE_READOUT_SIZE = 16;
+// A `point` POI's dot radius in CSS pixels, the same at every zoom ([UI-31]).
+export const POINT_DOT_RADIUS = 5;

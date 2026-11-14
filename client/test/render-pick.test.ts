@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { layout } from "../src/render/layout";
 import { HANDLE_REACH, LINE_REACH, entryAt, handleAt } from "../src/render/pick";
-import { line, objectsOf, room, shape } from "./domain-fixtures";
+import { line, objectsOf, poi, point, room } from "./domain-fixtures";
 
 const measure = (text: string): number => text.length;
 
 describe("entryAt", () => {
   it("hits the topmost entry", () => {
-    const list = layout(objectsOf(room("under", 0, 0, 100, 100, { z: 1 }), shape("over", 50, 50, 100, 100, { z: 2 })), measure);
+    const list = layout(objectsOf(room("under", 0, 0, 100, 100, { z: 1 }), poi("over", 50, 50, { w: 100, h: 100, z: 2 })), measure);
 
     expect(entryAt(list, { x: 60, y: 60 })?.id).toBe("over");
     expect(entryAt(list, { x: 10, y: 10 })?.id).toBe("under");
@@ -19,17 +19,24 @@ describe("entryAt", () => {
   });
 
   it("does not hit a corner of the box outside a triangle", () => {
-    const list = layout(objectsOf(shape("t", 0, 0, 100, 100, {}, { shape: "poly", points: [{ x: 0.5, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] })), measure);
+    const list = layout(objectsOf(poi("t", 0, 0, { w: 100, h: 100 }, { shape: "poly", points: [{ x: 0.5, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] })), measure);
 
     expect(entryAt(list, { x: 2, y: 2 })).toBeUndefined();
     expect(entryAt(list, { x: 50, y: 60 })?.id).toBe("t");
   });
 
   it("hits an ellipse by its radii, not its box", () => {
-    const list = layout(objectsOf(shape("e", 0, 0, 100, 100, {}, { shape: "ellipse" })), measure);
+    const list = layout(objectsOf(room("e", 0, 0, 100, 100, {}, { shape: "ellipse" })), measure);
 
     expect(entryAt(list, { x: 3, y: 3 })).toBeUndefined();
     expect(entryAt(list, { x: 50, y: 50 })?.id).toBe("e");
+  });
+
+  it("hits a point POI by its dot", () => {
+    const list = layout(objectsOf(point("w", 150, 150)), measure);
+
+    expect(entryAt(list, { x: 152, y: 151 })?.id).toBe("w");
+    expect(entryAt(list, { x: 156, y: 150 })).toBeUndefined();
   });
 
   it("hits a line within half its width plus the reach", () => {

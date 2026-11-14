@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { layout } from "../src/render/layout";
 import type { LineItem, NoteItem, OutlinedItem, RenderItem } from "../src/render/layout";
 import type { ImageObject } from "../src/domain/wire";
-import { poi, line, note, objectsOf, room, shape } from "./domain-fixtures";
+import { poi, line, note, objectsOf, point, room } from "./domain-fixtures";
 
 const measure = (text: string, size: number): number => text.length * size * 0.5;
 
@@ -12,7 +12,7 @@ function only<T extends RenderItem>(items: RenderItem[]): T {
   return items[0] as T;
 }
 
-describe("layout of rooms and shapes", () => {
+describe("layout of rooms and POIs", () => {
   it("gives a rect room its center, corners and rect outline", () => {
     const item = only<OutlinedItem>(layout(objectsOf(room("r", 10, 20, 100, 50)), measure));
 
@@ -33,7 +33,7 @@ describe("layout of rooms and shapes", () => {
   });
 
   it("gives an ellipse radii and an empty outline", () => {
-    const item = only<OutlinedItem>(layout(objectsOf(shape("s", 0, 0, 80, 40, {}, { shape: "ellipse" })), measure));
+    const item = only<OutlinedItem>(layout(objectsOf(room("s", 0, 0, 80, 40, {}, { shape: "ellipse" })), measure));
 
     expect(item.radii).toEqual({ x: 40, y: 20 });
     expect(item.outline).toEqual([]);
@@ -48,7 +48,7 @@ describe("layout of rooms and shapes", () => {
   });
 
   it("places a child in its parent's frame", () => {
-    const items = layout(objectsOf(room("r", 100, 100, 200, 200), shape("s", 10, 10, 20, 20, { parent: "r", z: 2 })), measure);
+    const items = layout(objectsOf(room("r", 100, 100, 200, 200), poi("s", 10, 10, { w: 20, h: 20, parent: "r", z: 2 })), measure);
 
     expect(items.map((item) => item.id)).toEqual(["r", "s"]);
     expect(items[1]?.center).toEqual({ x: 120, y: 120 });
@@ -75,9 +75,30 @@ describe("layout of labels", () => {
   });
 
   it("puts a POI's label just below its box", () => {
-    const item = only<RenderItem>(layout(objectsOf(poi("f", 10, 20, { props: { label: "Door", color: "#fff" } })), measure));
+    const item = only<RenderItem>(layout(objectsOf(poi("f", 10, 20, {}, { label: "Door" })), measure));
 
     expect(item.kind === "poi" && item.label).toMatchObject({ text: "Door", x: 15, y: 38, size: 10 });
+  });
+
+  it("outlines a rect or polygon POI", () => {
+    const rect = only<OutlinedItem>(layout(objectsOf(poi("f", 10, 20, { w: 20, h: 10 })), measure));
+    const triangle = only<OutlinedItem>(layout(objectsOf(poi("t", 0, 0, { w: 100, h: 100 }, { shape: "poly", points: [{ x: 0.5, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] })), measure));
+
+    expect(rect.outline).toEqual([{ x: 10, y: 20 }, { x: 30, y: 20 }, { x: 30, y: 30 }, { x: 10, y: 30 }]);
+    expect(triangle.outline).toEqual([{ x: 50, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }]);
+  });
+
+  it("draws a point POI as a dot of fixed on-screen size, labelled below it", () => {
+    const labelled = { ...point("w", 150, 120), props: { shape: "point" as const, label: "Well", color: "#fff" } };
+    const near = only<OutlinedItem>(layout(objectsOf(labelled), measure));
+    const zoomed = only<OutlinedItem>(layout(objectsOf(labelled), measure, 2));
+
+    expect(near.center).toEqual({ x: 150, y: 120 });
+    expect(near.outline).toEqual([]);
+    expect(near.radii).toEqual({ x: 5, y: 5 });
+    expect(zoomed.radii).toEqual({ x: 2.5, y: 2.5 });
+    expect(near.label).toMatchObject({ x: 150, y: 133 });
+    expect(zoomed.label).toMatchObject({ x: 150, y: 130.5 });
   });
 
   it("omits an empty label", () => {

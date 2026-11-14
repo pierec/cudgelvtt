@@ -52,21 +52,21 @@ function firstExit(path: readonly Point[], outline: Outline, direction: 1 | -1):
   return walked.find((distance) => inside(distance - direction * step) && !inside(distance + direction * step));
 }
 
-function attachedOutline(end: LineEnd, objects: Objects): Outline | undefined {
+function attachedOutline(end: LineEnd, objects: Objects, dot: number): Outline | undefined {
   const object = "object" in end ? objects.get(end.object) : undefined;
 
-  return object && worldOutline(object, objects);
+  return object && worldOutline(object, objects, dot);
 }
 
 // A line's drawn path in the world: its route between its resolved ends, stopping where it first leaves the drawn
-// outline of each object an end is attached to ([UI-17e]). Ends whose outlines leave nothing between them are not
-// clipped.
-export function linePath(line: Line, objects: Objects): Point[] {
+// outline of each object an end is attached to ([UI-17e]), a `point` POI's being its dot of world radius `dot`
+// ([UI-31d]). Ends whose outlines leave nothing between them are not clipped.
+export function linePath(line: Line, objects: Objects, dot = 0): Point[] {
   const ends = lineEnds(line, objects);
   const path = routeBetween(line.props?.route, ends[0]!, ends[ends.length - 1]!);
   const [first, last] = [line.props.points[0]!, line.props.points[line.props.points.length - 1]!];
-  const startOutline = attachedOutline(first, objects);
-  const endOutline = attachedOutline(last, objects);
+  const startOutline = attachedOutline(first, objects, dot);
+  const endOutline = attachedOutline(last, objects, dot);
 
   const total = pathLength(path);
   const from = startOutline ? (firstExit(path, startOutline, 1) ?? 0) : 0;
@@ -84,9 +84,9 @@ function attachableTopmostFirst(objects: Objects): BoardObject[] {
 
 // The object a line end released at a world point attaches to ([LINE-5]): the topmost one other than a line whose
 // drawn outline contains the point, else the one whose drawn outline is nearest within `reach`, the topmost on a
-// tie ([LINE-5b]); null for none.
-export function attachmentAt(objects: Objects, point: Point, reach: number): BoardObject | null {
-  const candidates = attachableTopmostFirst(objects).map((object) => ({ object, outline: worldOutline(object, objects) }));
+// tie ([LINE-5b]); null for none. A `point` POI's drawn outline is its dot of world radius `dot` ([UI-31d]).
+export function attachmentAt(objects: Objects, point: Point, reach: number, dot = 0): BoardObject | null {
+  const candidates = attachableTopmostFirst(objects).map((object) => ({ object, outline: worldOutline(object, objects, dot) }));
   const under = candidates.find((candidate) => outlineContains(candidate.outline, point));
 
   if (under) {
@@ -108,8 +108,8 @@ export function attachmentAt(objects: Objects, point: Point, reach: number): Boa
 
 // The end a line end released with the unsnapped pointer at `pointer` takes: Attached per [attachmentAt], or Free
 // against the line's anchor at `dropped`, where the end was carried to, snapped to `grid` ([LINE-5c]).
-export function lineEndAt(line: Point, pointer: Point, dropped: Point, objects: Objects, reach: number, grid: number): LineEnd {
-  const object = attachmentAt(objects, pointer, reach);
+export function lineEndAt(line: Point, pointer: Point, dropped: Point, objects: Objects, reach: number, grid: number, dot = 0): LineEnd {
+  const object = attachmentAt(objects, pointer, reach, dot);
   if (object) {
     return { object: object.id };
   }
@@ -136,10 +136,10 @@ function routeOf(style: Style): { route: LineRoute } | Record<string, never> {
 
 // The `elbow` line drawn by dragging from one world point to another ([UI-16]), anchored at the first, snapped;
 // null when both ends come to the same.
-export function newLine(id: string, from: Point, to: Point, objects: Objects, reach: number, grid: number, style: Style = {}): Extract<NewObject, { kind: "line" }> | null {
+export function newLine(id: string, from: Point, to: Point, objects: Objects, reach: number, grid: number, style: Style = {}, dot = 0): Extract<NewObject, { kind: "line" }> | null {
   const anchor = gridPoint(from, grid);
   const line = { id, kind: "line" as const, parent: "", x: anchor.x, y: anchor.y, w: 0, h: 0, rot: 0 };
-  const ends = [lineEndAt(line, from, from, objects, reach, grid), lineEndAt(line, to, to, objects, reach, grid)];
+  const ends = [lineEndAt(line, from, from, objects, reach, grid, dot), lineEndAt(line, to, to, objects, reach, grid, dot)];
 
   return sameLineEnd(ends[0], ends[1]) ? null : { ...line, props: { ...LINE_PROPS, ...routeOf(style), points: ends } };
 }

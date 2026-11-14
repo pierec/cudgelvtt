@@ -5,9 +5,14 @@ export interface Point {
   y: number;
 }
 
-export type ObjectKind = "room" | "line" | "image" | "note" | "shape" | "poi";
+export type ObjectKind = "room" | "line" | "image" | "note" | "poi";
 
-export type Shape = "rect" | "ellipse" | "poly";
+export type RoomShape = "rect" | "ellipse" | "poly";
+
+// A POI's shape is its own enum: `point` is a POI-only shape and `ellipse` a room-only one ([OBJ-15]).
+export type PoiShape = "point" | "rect" | "poly";
+
+export type Shape = RoomShape | PoiShape;
 
 export type LineRoute = "straight" | "elbow";
 
@@ -33,17 +38,22 @@ export interface AttachedEnd {
 
 export type LineEnd = FreeEnd | AttachedEnd;
 
-// Rooms and shapes share one prop set ([OBJ-7], [OBJ-8]); only a polygon carries `points`.
-export interface OutlineProps {
-  shape: Shape;
+// Rooms and POIs carry the same props over their own shape enums ([OBJ-7], [OBJ-15]); only a polygon carries `points`.
+interface ShapedProps<S extends Shape> {
+  shape: S;
   label: string;
   color: string;
   points?: Vertex[];
   label_at?: LabelOffset;
 }
 
-export interface PolygonProps extends OutlineProps {
-  shape: "poly";
+export type RoomProps = ShapedProps<RoomShape>;
+
+export type PoiProps = ShapedProps<PoiShape>;
+
+export type OutlineProps = RoomProps | PoiProps;
+
+export interface PolygonProps extends ShapedProps<"poly"> {
   points: Vertex[];
 }
 
@@ -53,12 +63,6 @@ export interface LineProps {
   color: string;
   label: string;
   points: LineEnd[];
-  label_at?: LabelOffset;
-}
-
-export interface PoiProps {
-  label: string;
-  color: string;
   label_at?: LabelOffset;
 }
 
@@ -74,7 +78,7 @@ export interface NoteProps {
   size: number;
 }
 
-export type Props = OutlineProps | LineProps | ImageProps | NoteProps | PoiProps;
+export type Props = RoomProps | PoiProps | LineProps | ImageProps | NoteProps;
 
 interface ObjectOf<K extends ObjectKind, P> {
   id: string;
@@ -89,18 +93,17 @@ interface ObjectOf<K extends ObjectKind, P> {
   props: P;
 }
 
-export type RoomObject = ObjectOf<"room", OutlineProps>;
-export type ShapeObject = ObjectOf<"shape", OutlineProps>;
+export type RoomObject = ObjectOf<"room", RoomProps>;
 export type LineObject = ObjectOf<"line", LineProps>;
 export type ImageObject = ObjectOf<"image", ImageProps>;
 export type NoteObject = ObjectOf<"note", NoteProps>;
 export type PoiObject = ObjectOf<"poi", PoiProps>;
 
-export type BoardObject = RoomObject | ShapeObject | LineObject | ImageObject | NoteObject | PoiObject;
+export type BoardObject = RoomObject | LineObject | ImageObject | NoteObject | PoiObject;
 
-export type OutlinedObject = RoomObject | ShapeObject;
+export type OutlinedObject = RoomObject | PoiObject;
 
-export type PolygonObject = (RoomObject | ShapeObject) & { props: PolygonProps };
+export type PolygonObject = OutlinedObject & { props: PolygonProps };
 
 type WithoutZ<T> = T extends unknown ? Omit<T, "z"> & { z?: number } : never;
 
@@ -136,7 +139,12 @@ export interface Effect {
 
 // An op as a client submits it, before the op queue gives it an `op_id`.
 export type AddOpDraft = { type: "add"; object: NewObject };
-export type UpdateOpDraft = { type: "update"; id: string; patch: ObjectPatch };
+export type UpdateOpDraft = { type: "update"; id: string; kind: ObjectKind; patch: ObjectPatch };
+
+// The update of an object, naming its kind as [API-2] requires.
+export function updateOf(object: { id: string; kind: ObjectKind }, patch: ObjectPatch): UpdateOpDraft {
+  return { type: "update", id: object.id, kind: object.kind, patch };
+}
 export type DeleteOpDraft = { type: "delete"; id: string };
 export type ClearOpDraft = { type: "clear" };
 export type MetaOpDraft = { type: "meta"; patch: MetaPatch };

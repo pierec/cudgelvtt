@@ -13,19 +13,21 @@ import type { OpQueue, StreamKeeper } from "../domain/sync";
 import { createView } from "../domain/view";
 import type { View } from "../domain/view";
 import type { BoardObject, ChamberMeta, ObjectPatch, OpDraft, OpEvent, Peer, Point, Props, SubmittedOp } from "../domain/wire";
+import { updateOf } from "../domain/wire";
 import { changesOf, createHighlights, moveOffset } from "../render/highlight";
 import type { Highlights } from "../render/highlight";
 import { layout } from "../render/layout";
 import type { Measure, RenderItem } from "../render/layout";
 import type { LabelText } from "../render/paint";
+import { POINT_DOT_RADIUS } from "../render/style";
 import { reorderedZ } from "./reorder";
 import { INVALID_DISPLAY_NAME, isLostSoul, isValidDisplayName, nameRefusalMessage, rememberName, rememberedName } from "./naming";
 
-export type Tool = "pan" | "select" | "room" | "poi" | "note" | "line" | "shape" | "paintbrush";
+export type Tool = "pan" | "select" | "room" | "poi" | "note" | "line" | "paintbrush";
 
-export const TOOLS: readonly Tool[] = ["pan", "select", "room", "poi", "note", "line", "shape", "paintbrush"];
+export const TOOLS: readonly Tool[] = ["pan", "select", "room", "poi", "note", "line", "paintbrush"];
 
-const PLACING_TOOLS: readonly Tool[] = ["room", "shape", "line", "note", "poi"];
+const PLACING_TOOLS: readonly Tool[] = ["room", "line", "note", "poi"];
 
 // The state of the event stream: `disconnected` while it is down, and `resyncing` from its return until the
 // snapshot arrives.
@@ -48,7 +50,7 @@ export interface PointerAt {
 
 // A gesture runs from a press to its release. `move` follows the pointer and may fill `preview`; `release`
 // returns the ops the gesture comes to, none when it changed nothing. `reshow` restates the preview when the
-// board changes under it; `sizedId` names the room or shape whose size it shows.
+// board changes under it; `sizedId` names the room or POI whose size it shows.
 export interface Gesture {
   preview?: Preview;
   sizedId?: string;
@@ -136,7 +138,7 @@ export class BoardStore {
 
     this.meta = this.model.meta;
     this.shown = shown === this.model.objects ? new Map(shown) : shown;
-    this.renderList = layout(this.shown, this.measure);
+    this.renderList = layout(this.shown, this.measure, this.view.zoom);
 
     if (this.selection.some((id) => !this.shown.has(id))) {
       this.selection = this.selection.filter((id) => this.shown.has(id));
@@ -211,10 +213,21 @@ export class BoardStore {
     return this.snapping ? this.model.meta.grid_period : 0;
   }
 
+  // A `point` POI's dot keeps its size on screen ([UI-31]), so a new zoom lays the board out again.
   changeView(change: (view: View) => void): void {
+    const zoom = this.view.zoom;
     const view = { ...this.view };
     change(view);
     this.view = view;
+
+    if (view.zoom !== zoom) {
+      this.refresh();
+    }
+  }
+
+  // The world radius of a `point` POI's dot at the current zoom ([UI-31d]).
+  dotRadius(): number {
+    return POINT_DOT_RADIUS / this.view.zoom;
   }
 
   selectTool(tool: Tool): void {
@@ -236,7 +249,7 @@ export class BoardStore {
     this.drawing = null;
   }
 
-  // The size of the room or shape being drawn or resized, as `<w> × <h>` in whole world units just below it ([UI-25],
+  // The size of the room or POI being drawn or resized, as `<w> × <h>` in whole world units just below it ([UI-25],
   // [UI-25b], [UI-25c]), or null when no such gesture is under way ([UI-25d]).
   sizeReadout(): LabelText | null {
     const gesture = this.gesture;
@@ -329,11 +342,11 @@ export class BoardStore {
     this.boardChanged();
   }
 
-  submitPatch(id: string, patch: ObjectPatch): void {
+  submitPatch(object: BoardObject, patch: ObjectPatch): void {
     const preview = createPreview();
 
-    preview.patches.set(id, patch);
-    this.submitPreviewed({ type: "update", id, patch }, preview);
+    preview.patches.set(object.id, patch);
+    this.submitPreviewed(updateOf(object, patch), preview);
   }
 
   commitProps(id: string, change: object): void {
@@ -342,19 +355,22 @@ export class BoardStore {
       return;
     }
 
-    this.submitPatch(id, { props: changedProps<Props>(object.props, change) });
+    this.submitPatch(object, { props: changedProps<Props>(object.props, change) });
   }
 
   commitSize(id: string, field: "w" | "h", value: number): void {
-    if (this.shown.has(id)) {
-      this.submitPatch(id, { [field]: value });
+    const object = this.shown.get(id);
+    if (object) {
+      this.submitPatch(object, { [field]: value });
     }
   }
 
   // Brings the selection above everything else, or sends it below, as one `z` patch per object ([OBJ-4d]).
   reorderSelection(toFront: boolean): void {
-    for (const { id, z } of reorderedZ(this.selectedObjects(), [...this.shown.values()], toFront)) {
-      this.submitPatch(id, { z });
+    const selected = this.selectedObjects();
+
+    for (const { id, z } of reorderedZ(selected, [...this.shown.values()], toFront)) {
+      this.submitPatch(selected.find((object) => object.id === id)!, { z });
     }
   }
 

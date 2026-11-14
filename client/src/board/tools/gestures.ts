@@ -1,13 +1,14 @@
 // The gestures a press on the board starts, from the press to the release.
 
-import { dragPosition, dropPatch, gridPoint, gridResizePatch, polygonVertices, reshapedPolygon, resizePatch, worldAnchor } from "../../domain/geometry";
+import { dragPosition, dropPatch, gridPoint, gridResizePatch, polygonVertices, reshapedPolygon, resizePatch, snapPeriod, worldAnchor } from "../../domain/geometry";
 import type { Size } from "../../domain/geometry";
 import { lineEndAt, newLine, sameLineEnd } from "../../domain/lines";
-import { createPreview, gesturePatch, hasArea, newBox, pendingPlacement, reframed } from "../../domain/model";
+import { createPreview, gesturePatch, hasArea, newBox, pendingPlacement, poiShapeOf, reframed } from "../../domain/model";
 import type { BoxKind } from "../../domain/model";
 import { panBy } from "../../domain/view";
 import { newId } from "../../domain/sync";
 import type { BoardObject, LabelOffset, LineProps, NewObject, ObjectPatch, OutlineProps, PatchField, Point } from "../../domain/wire";
+import { updateOf } from "../../domain/wire";
 import { HANDLE_REACH } from "../../render/pick";
 import type { BoardStore, Gesture, PointerAt, Tool } from "../../state/board.svelte";
 import { entryUnder, labelEntryUnder, lineEndUnder, polygonHandleUnder, resizeHandleUnder, selectedLabelUnder } from "./handles";
@@ -90,7 +91,7 @@ function editGesture(store: BoardStore, pressed: Point, object: BoardObject, poi
       const patch = patchFrom(releasedAt);
       show(patch);
 
-      return Object.keys(patch).length > 0 ? [{ type: "update", id: object.id, patch }] : [];
+      return Object.keys(patch).length > 0 ? [updateOf(object, patch)] : [];
     },
   };
 }
@@ -110,7 +111,7 @@ function lineEndGesture(store: BoardStore, pressed: Point): Gesture | null {
   function draggedTo(basis: BoardObject, carried: Point): ObjectPatch {
     const props = basis.props as LineProps;
     const pointer = { x: carried.x + grab.x, y: carried.y + grab.y };
-    const moved = lineEndAt(basis, pointer, carried, store.shown, reach, grid);
+    const moved = lineEndAt(basis, pointer, carried, store.shown, reach, grid, store.dotRadius());
 
     if (sameLineEnd(moved, props.points[end!.index])) {
       return { props };
@@ -123,14 +124,14 @@ function lineEndGesture(store: BoardStore, pressed: Point): Gesture | null {
 }
 
 // Dragging a vertex handle of the selected polygon moves that vertex, and dragging an edge handle inserts one
-// there and moves it, snapped; the box is refitted to the vertices ([UI-28], [UI-28b]).
+// there and moves it, snapped as its kind snaps; the box is refitted to the vertices ([UI-28], [UI-28b], [UI-8c]).
 function polygonGesture(store: BoardStore, pressed: Point): Gesture | null {
   const handle = polygonHandleUnder(store, pressed);
   if (!handle) {
     return null;
   }
 
-  const grid = store.gestureGrid();
+  const grid = snapPeriod(handle.object.kind, store.gestureGrid());
   const { index, edge } = handle;
 
   function reshaped(basis: BoardObject, carried: Point): ObjectPatch {
@@ -188,7 +189,8 @@ function moveGesture(store: BoardStore, pressed: Point): Gesture | null {
   return editGesture(store, pressed, object, worldAnchor(object, store.shown), ["x", "y"], movedTo, droppedAt);
 }
 
-// Dragging a corner of the one selected object resizes it; the opposite corner stays put.
+// Dragging a corner of the one selected object resizes it, snapped as its kind snaps ([UI-8b], [UI-8c]); the
+// opposite corner stays put.
 function resizeGesture(store: BoardStore, pressed: Point): Gesture | null {
   const handle = resizeHandleUnder(store, pressed);
   if (!handle) {
@@ -198,7 +200,7 @@ function resizeGesture(store: BoardStore, pressed: Point): Gesture | null {
   const { object, corner, at } = handle;
   const reach = (2 * HANDLE_REACH) / store.view.zoom;
   const smallest: Size = { w: Math.min(reach, object.w), h: Math.min(reach, object.h) };
-  const grid = store.gestureGrid();
+  const grid = snapPeriod(object.kind, store.gestureGrid());
 
   function resizedTo(basis: BoardObject, to: Point): ObjectPatch {
     if (grid > 0) {
@@ -210,12 +212,12 @@ function resizeGesture(store: BoardStore, pressed: Point): Gesture | null {
 
   const gesture = editGesture(store, pressed, object, at, ["x", "y", "w", "h"], resizedTo);
 
-  return object.kind === "room" || object.kind === "shape" ? { ...gesture, sizedId: object.id } : gesture;
+  return object.kind === "room" || object.kind === "poi" ? { ...gesture, sizedId: object.id } : gesture;
 }
 
 function boxGesture(store: BoardStore, kind: BoxKind, pressed: Point): Gesture {
   const id = newId();
-  const grid = store.gestureGrid();
+  const grid = snapPeriod(kind, store.gestureGrid());
   const corner = gridPoint(pressed, grid);
   const preview = createPreview();
   let box: NewObject = newBox(kind, id, corner, corner, store.toolStyle());
@@ -234,7 +236,16 @@ function boxGesture(store: BoardStore, kind: BoxKind, pressed: Point): Gesture {
       }
     },
 
-    release: () => (hasArea(box) ? [{ type: "add", object: box }] : []),
+    release() {
+      if (!hasArea(box)) {
+        return [];
+      }
+
+      const placed = { ...box, ...dropPatch(box, { x: box.x, y: box.y }, store.shown) } as NewObject;
+      preview.adds.set(id, placed);
+
+      return [{ type: "add", object: placed }];
+    },
   };
 }
 
@@ -251,7 +262,7 @@ function lineGesture(store: BoardStore, pressed: Point): Gesture {
     preview,
 
     move(moved) {
-      line = newLine(id, pressed, moved.world, store.shown, reach, grid, store.toolStyle());
+      line = newLine(id, pressed, moved.world, store.shown, reach, grid, store.toolStyle(), store.dotRadius());
 
       if (line) {
         preview.adds.set(id, line);
@@ -276,8 +287,9 @@ export function toolGesture(store: BoardStore, tool: Tool, at: PointerAt): Gestu
     case "line":
       return lineGesture(store, pressed);
     case "room":
-    case "shape":
-      return boxGesture(store, tool, pressed);
+      return boxGesture(store, "room", pressed);
+    case "poi":
+      return poiShapeOf(store.toolStyle()) === "point" ? null : boxGesture(store, "poi", pressed);
     default:
       return null;
   }

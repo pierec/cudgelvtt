@@ -12,6 +12,7 @@
 
 import type { Objects } from "./geometry";
 import type { BoardObject, Effect, ObjectPatch, Op, OpDraft, OpEvent } from "./wire";
+import { updateOf } from "./wire";
 
 export const HISTORY_LIMIT = 100;
 
@@ -339,7 +340,7 @@ export function inverseOps(record: OpRecord): OpDraft[] {
       return [{ type: "delete", id: op.object.id }];
 
     case "update":
-      return before ? [{ type: "update", id: op.id, patch: restoredFields(before, op.patch) }] : [];
+      return before ? [updateOf(before, restoredFields(before, op.patch))] : [];
 
     case "delete":
       return before ? [{ type: "add", object: before }, ...record.effects.filter((effect) => effect.before).map(restoredEffect)] : [];
@@ -349,7 +350,7 @@ export function inverseOps(record: OpRecord): OpDraft[] {
 }
 
 function restoredEffect(effect: RecordedEffect): OpDraft {
-  return { type: "update", id: effect.id, patch: restoredFields(effect.before!, effect.patch) };
+  return updateOf(effect.before!, restoredFields(effect.before!, effect.patch));
 }
 
 function restoredFields(before: BoardObject, patch: ObjectPatch): ObjectPatch {

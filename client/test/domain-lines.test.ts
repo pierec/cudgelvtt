@@ -29,7 +29,7 @@ describe("line ends", () => {
       peers: [],
     });
 
-    applyOpEvent(model, opEvent(2, { op_id: "m", type: "update", id: "n", patch: { x: 200, y: 100 } }));
+    applyOpEvent(model, opEvent(2, { op_id: "m", type: "update", id: "n", kind: "note", patch: { x: 200, y: 100 } }));
 
     expect(lineEnds(model.objects.get("l") as never, model.objects)[1]).toEqual({ x: 250, y: 130 });
   });

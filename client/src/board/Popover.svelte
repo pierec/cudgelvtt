@@ -1,27 +1,26 @@
 <script lang="ts">
-  import { presetPoints } from "../domain/geometry";
-  import { defaultColorOf, defaultStyleOf } from "../domain/model";
+  import { defaultColorOf, defaultStyleOf, shapePatch } from "../domain/model";
   import type { BoardObject } from "../domain/wire";
   import type { BoardStore } from "../state/board.svelte";
   import { colorsKey, isHexColor, loadColors, rememberColor } from "../state/colors";
   import { keepsKeyboard, shownValue, typedValue } from "./fields";
 
   // While a placing tool is active the popover shows that tool's options, whatever is selected ([UI-33]); otherwise
-  // it is the popover of the selection: sizes, shape, fill color and label for a lone room or shape, the route picker
-  // for a lone line ([UI-18]), and the reordering and delete buttons for any selection. A swatch row under the
-  // color input shows the recent colors ([UI-22b]).
+  // it is the popover of the selection: sizes, shape, fill color and label for a lone room or POI, a `point` POI
+  // having no size ([UI-2b]), the route picker for a lone line ([UI-18]), and the reordering and delete buttons for
+  // any selection. A swatch row under the color input shows the recent colors ([UI-22b]).
 
   let { store }: { store: BoardStore } = $props();
 
-  const BOXED_KINDS = ["room", "shape", "poi"];
+  const BOXED_KINDS = ["room", "poi"];
   const DEFAULT_PICKER_COLOR = "#000000";
-  const SHAPES = [
-    { value: "rect", text: "rect" },
-    { value: "ellipse", text: "ellipse" },
-    { value: "poly", text: "polygon" },
-  ];
+  const POLYGON = { value: "poly", text: "polygon" };
+  const SHAPES: Record<string, readonly { value: string; text: string }[]> = {
+    room: [{ value: "rect", text: "rect" }, { value: "ellipse", text: "ellipse" }, POLYGON],
+    poi: [{ value: "point", text: "point" }, { value: "rect", text: "rect" }, POLYGON],
+  };
   const ROUTES = ["straight", "elbow"];
-  const TOOL_KINDS = ["room", "shape", "poi", "line"] as const;
+  const TOOL_KINDS = ["room", "poi", "line"] as const;
 
   const colorKey = $derived(colorsKey(store.chamberPath));
 
@@ -38,6 +37,8 @@
   );
 
   const defaultColor = $derived(shownKind && shownKind !== "image" ? defaultColorOf(shownKind) : undefined);
+  const shapes = $derived(SHAPES[shownKind ?? ""] ?? []);
+  const sized = $derived(current !== undefined && BOXED_KINDS.includes(current.kind) && !toolKind && propText("shape") !== "point");
 
   function shownFor(kinds: string, objectOnly = false): boolean {
     return shownKind !== undefined && !(objectOnly && toolKind) && kinds.split(" ").includes(shownKind);
@@ -74,9 +75,7 @@
     if (toolKind) {
       store.setToolStyle(toolKind, { shape: value });
     } else if (object && value !== propText("shape")) {
-      const preset = propText("shape") === "ellipse" ? "ellipse" : "rect";
-
-      store.commitProps(object.id, value === "poly" ? { shape: value, points: presetPoints(preset) } : { shape: value });
+      store.submitPatch(object, shapePatch(object, value, store.model.meta.grid_period));
     }
   }
 
@@ -100,22 +99,22 @@
 </script>
 
 <form id="popover" class="dr" aria-label="properties" hidden={!toolKind && selected.length === 0} onsubmit={(event) => event.preventDefault()}>
-  <span hidden={!shownFor("room shape", true)}
+  <span hidden={!sized}
     ><label for="popover-w">w</label>
     <input id="popover-w" data-part="w" type="text" inputmode="decimal" size="6" use:typedValue={String(current?.w ?? "")} onchange={(event) => commitSize("w", event.currentTarget)} /></span
   >
-  <span hidden={!shownFor("room shape", true)}
+  <span hidden={!sized}
     ><label for="popover-h">h</label>
     <input id="popover-h" data-part="h" type="text" inputmode="decimal" size="6" use:typedValue={String(current?.h ?? "")} onchange={(event) => commitSize("h", event.currentTarget)} /></span
   >
-  <span hidden={!shownFor("room shape")}
-    ><select data-part="shape" aria-label="shape" use:shownValue={propText("shape")} onchange={(event) => commitShape(event.currentTarget.value)}>
-      {#each SHAPES as shape (shape.value)}
-        <option value={shape.value}>{shape.text}</option>
-      {/each}
-    </select></span
+  <span hidden={!shownFor("room poi")}
+    >{#key shapes}<select data-part="shape" aria-label="shape" use:shownValue={propText("shape")} onchange={(event) => commitShape(event.currentTarget.value)}>
+        {#each shapes as shape (shape.value)}
+          <option value={shape.value}>{shape.text}</option>
+        {/each}
+      </select>{/key}</span
   >
-  <div hidden={!shownFor("room shape poi")}>
+  <div hidden={!shownFor("room poi")}>
     <label for="popover-color">color</label>
     <input
       bind:this={colorField}
@@ -134,7 +133,7 @@
       {/each}
     </ul>
   </div>
-  <span hidden={!shownFor("room shape poi line", true)}
+  <span hidden={!shownFor("room poi line", true)}
     ><label for="popover-label">label</label>
     <input id="popover-label" data-part="label" type="text" use:typedValue={propText("label")} onchange={(event) => commitProp("label", event.currentTarget.value)} /></span
   >

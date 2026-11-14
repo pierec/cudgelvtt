@@ -1,19 +1,19 @@
-import type { BoardObject, PoiObject, LineEnd, LineObject, NoteObject, OpEvent, OutlineProps, RoomObject, ShapeObject } from "../src/domain/wire";
+import type { BoardObject, PoiObject, PoiProps, LineEnd, LineObject, NoteObject, OpEvent, RoomObject, RoomProps } from "../src/domain/wire";
 
-export function room(id: string, x: number, y: number, w: number, h: number, extra: Partial<RoomObject> = {}, props: Partial<OutlineProps> = {}): RoomObject {
+export function room(id: string, x: number, y: number, w: number, h: number, extra: Partial<RoomObject> = {}, props: Partial<RoomProps> = {}): RoomObject {
   return { id, kind: "room", parent: "", x, y, w, h, rot: 0, z: 1, props: { shape: "rect", label: "", color: "#d9d2c3", ...props }, ...extra };
-}
-
-export function shape(id: string, x: number, y: number, w: number, h: number, extra: Partial<ShapeObject> = {}, props: Partial<OutlineProps> = {}): ShapeObject {
-  return { id, kind: "shape", parent: "", x, y, w, h, rot: 0, z: 1, props: { shape: "rect", label: "", color: "#9fc5e8", ...props }, ...extra };
 }
 
 export function note(id: string, x: number, y: number, extra: Partial<NoteObject> = {}): NoteObject {
   return { id, kind: "note", parent: "", x, y, w: 100, h: 60, rot: 0, z: 1, props: { text: "", color: "#ffd966", size: 14 }, ...extra };
 }
 
-export function poi(id: string, x: number, y: number, extra: Partial<PoiObject> = {}): PoiObject {
-  return { id, kind: "poi", parent: "", x, y, w: 10, h: 10, rot: 0, z: 1, props: { label: "", color: "#c9a66b" }, ...extra };
+export function poi(id: string, x: number, y: number, extra: Partial<PoiObject> = {}, props: Partial<PoiProps> = {}): PoiObject {
+  return { id, kind: "poi", parent: "", x, y, w: 10, h: 10, rot: 0, z: 1, props: { shape: "rect", label: "", color: "#c9a66b", ...props }, ...extra };
+}
+
+export function point(id: string, x: number, y: number, extra: Partial<PoiObject> = {}): PoiObject {
+  return poi(id, x, y, { w: 0, h: 0, ...extra }, { shape: "point" });
 }
 
 export function line(id: string, x: number, y: number, ends: LineEnd[], extra: Partial<LineObject> = {}, route: "straight" | "elbow" = "straight"): LineObject {

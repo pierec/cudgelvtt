@@ -153,7 +153,7 @@ function drawGrid(context: CanvasRenderingContext2D, view: View, pixelRatio: num
 
 function drawHandlesOf(context: CanvasRenderingContext2D, only: RenderItem, object: BoardObject | undefined, zoom: number): void {
   if (isPolygon(object)) {
-    if (!object.rot && (only.kind === "room" || only.kind === "shape")) {
+    if (!object.rot && (only.kind === "room" || only.kind === "poi")) {
       drawHandles(context, only.outline, zoom);
       drawHandles(context, edgeMiddles(only.outline), zoom, EDGE_HANDLE_SIZE);
     }
@@ -233,17 +233,20 @@ function drawGhosts(context: CanvasRenderingContext2D, highlights: LiveHighlight
 function traceOutline(context: CanvasRenderingContext2D, item: RenderItem): void {
   if (item.kind === "line") {
     tracePath(context, item.path);
-  } else if ((item.kind === "room" || item.kind === "shape") && item.radii) {
+  } else if ((item.kind === "room" || item.kind === "poi") && item.radii) {
     context.ellipse(item.center.x, item.center.y, item.radii.x, item.radii.y, (item.rot * Math.PI) / 180, 0, 2 * Math.PI);
   } else {
     tracePolygon(context, outlinePoints(item));
   }
 }
 
+// A line is marked along its path, a `point` POI around its dot, and anything else around its box.
 function drawSelectionMark(context: CanvasRenderingContext2D, item: RenderItem, zoom: number): void {
   context.beginPath();
   if (item.kind === "line") {
     tracePath(context, item.path);
+  } else if (item.kind === "poi" && item.radii) {
+    traceOutline(context, item);
   } else {
     tracePolygon(context, item.corners);
   }

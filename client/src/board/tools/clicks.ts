@@ -1,9 +1,11 @@
 // What a click, a double click or a dropped file does with each tool.
 
-import { MIN_POLYGON_POINTS, dropPatch, gridPoint, polygonVertices, reshapedPolygon, wallSnap } from "../../domain/geometry";
-import { createPreview, newPoi, newImage, newNote, newPolygon, styleChange, styleOf } from "../../domain/model";
+import { MIN_POLYGON_POINTS, dropPatch, gridPoint, polygonVertices, reshapedPolygon, snapPeriod, wallSnap } from "../../domain/geometry";
+import { createPreview, newPoi, newImage, newNote, newPolygon, poiShapeOf, styleChange, styleOf } from "../../domain/model";
+import type { BoxKind } from "../../domain/model";
 import { newId, uploadImage } from "../../domain/sync";
 import type { NewObject, Point, UploadedImage } from "../../domain/wire";
+import type { RenderItem } from "../../render/layout";
 import { HANDLE_REACH } from "../../render/pick";
 import type { BoardStore, Tool } from "../../state/board.svelte";
 import { entryUnder, polygonHandleUnder, resizeHandleUnder } from "./handles";
@@ -44,18 +46,19 @@ function place(store: BoardStore, object: NewObject): void {
   store.submitPreviewed({ type: "add", object }, preview);
 }
 
-// With the room or shape tool, a click on empty board starts a polygon and each later click adds a vertex,
-// snapped, wherever it lands ([UI-27], [UI-27c]); a click on the first vertex finishes it ([UI-27b]). A click
-// on an object while none is being drawn selects it ([UI-24c]).
-function clickPolygonTool(store: BoardStore, kind: "room" | "shape", clicked: Point, shift: boolean): void {
+// A polygon is drawn one click at a time: a click that does not select starts one and each later click adds a vertex,
+// snapped as the kind snaps, wherever it lands ([UI-27], [UI-27c], [UI-8c]); a click on the first vertex finishes it
+// ([UI-27b]). While none is being drawn, a click on an object that `selects` selects it ([UI-24c], [UI-26b]).
+function clickPolygonTool(store: BoardStore, kind: BoxKind, clicked: Point, shift: boolean, selects: (entry: RenderItem) => boolean): void {
   const drawing = store.drawing;
+  const hit = drawing ? undefined : entryUnder(store, clicked);
 
-  if (!drawing && entryUnder(store, clicked)) {
+  if (hit && selects(hit)) {
     selectWithTool(store, clicked, shift);
     return;
   }
 
-  const step = polygonClick(drawing?.vertices ?? [], clicked, HANDLE_REACH / store.view.zoom, store.gestureGrid());
+  const step = polygonClick(drawing?.vertices ?? [], clicked, HANDLE_REACH / store.view.zoom, snapPeriod(kind, store.gestureGrid()));
 
   if (step.finish) {
     finishPolygon(store);
@@ -64,7 +67,7 @@ function clickPolygonTool(store: BoardStore, kind: "room" | "shape", clicked: Po
   }
 }
 
-// The polygon being drawn becomes one `add`, parented like any room or shape; fewer than three vertices add
+// The polygon being drawn becomes one `add`, parented like any room or POI; fewer than three vertices add
 // nothing ([UI-27b]).
 export function finishPolygon(store: BoardStore): void {
   const drawing = store.drawing;
@@ -98,15 +101,29 @@ function placeNoteOrSelect(store: BoardStore, clicked: Point, shift: boolean): v
   store.openNote(placed.id);
 }
 
+const isPoi = (entry: RenderItem): boolean => entry.kind === "poi";
+
+// With the POI tool, a click on a POI selects it; anywhere else it places a POI, or set to `polygon`, draws one
+// ([UI-26b]).
+function clickPoiTool(store: BoardStore, clicked: Point, shift: boolean): void {
+  if (store.drawing || poiShapeOf(store.toolStyle()) === "poly") {
+    clickPolygonTool(store, "poi", clicked, shift, isPoi);
+  } else {
+    placePoiOrSelect(store, clicked, shift);
+  }
+}
+
+// A `point` or `rect` POI lands on a room's wall within reach, or else on the half-grid ([UI-26], [UI-26c], [UI-26h]).
 function placePoiOrSelect(store: BoardStore, clicked: Point, shift: boolean): void {
-  if (entryUnder(store, clicked)?.kind === "poi") {
+  const hit = entryUnder(store, clicked);
+  if (hit && isPoi(hit)) {
     selectWithTool(store, clicked, shift);
     return;
   }
 
   const grid = store.gestureGrid();
   const wall = wallSnap(clicked, store.shown, grid);
-  const center = wall?.point ?? gridPoint(clicked, grid);
+  const center = wall?.point ?? gridPoint(clicked, snapPeriod("poi", grid));
   const poi = newPoi(newId(), center, store.model.meta.grid_period, store.toolStyle());
 
   place(store, { ...poi, ...dropPatch(poi, { x: poi.x, y: poi.y }, store.shown, 0, wall?.room ?? null) } as NewObject);
@@ -138,8 +155,7 @@ export function clickWithTool(store: BoardStore, tool: Tool, clicked: Point, shi
       clickToSelect(store, clicked, shift);
       break;
     case "room":
-    case "shape":
-      clickPolygonTool(store, tool, clicked, shift);
+      clickPolygonTool(store, "room", clicked, shift, () => true);
       break;
     case "line":
       selectWithTool(store, clicked, shift);
@@ -148,7 +164,7 @@ export function clickWithTool(store: BoardStore, tool: Tool, clicked: Point, shi
       placeNoteOrSelect(store, clicked, shift);
       break;
     case "poi":
-      placePoiOrSelect(store, clicked, shift);
+      clickPoiTool(store, clicked, shift);
       break;
     case "paintbrush":
       paintOrPickUp(store, clicked);
@@ -167,7 +183,7 @@ function removePolygonVertex(store: BoardStore, point: Point): boolean {
   const values = vertices.length > MIN_POLYGON_POINTS ? reshapedPolygon(handle.object, vertices.filter((_, index) => index !== handle.index), store.shown) : null;
 
   if (values) {
-    store.submitPatch(handle.object.id, values);
+    store.submitPatch(handle.object, values);
   }
 
   return true;

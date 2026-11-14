@@ -9,13 +9,15 @@ import type {
   NewObject,
   ObjectPatch,
   OpEvent,
-  OutlineProps,
   PatchField,
   Peer,
+  PoiProps,
+  PoiShape,
   Point,
   PolygonObject,
   Presence,
   Props,
+  RoomProps,
   Snapshot,
   UploadedImage,
 } from "./wire";
@@ -30,57 +32,69 @@ export interface Model {
 
 type NewOf<K extends NewObject["kind"]> = Extract<NewObject, { kind: K }>;
 
-export type BoxKind = "room" | "shape";
+// The kinds a box or a polygon is drawn for, with the room tool or the POI tool ([UI-2], [UI-27]).
+export type BoxKind = "room" | "poi";
+
+interface BoxPropsOf {
+  room: RoomProps;
+  poi: PoiProps;
+}
 
 const NOTE_DEFAULTS = { w: 100, h: 60, props: { text: "", color: "#ffd966", size: 14 } };
 
-const BOX_PROPS: Record<BoxKind, () => OutlineProps> = {
+const BOX_PROPS: { [K in BoxKind]: () => BoxPropsOf[K] } = {
   room: () => ({ shape: "rect", label: "", color: "#d9d2c3" }),
-  shape: () => ({ shape: "rect", label: "", color: "#9fc5e8" }),
+  poi: () => ({ shape: "rect", label: "", color: "#c9a66b" }),
+};
+
+// The shapes each kind takes: `ellipse` is a room's alone and `point` a POI's ([OBJ-7], [OBJ-15]).
+const SHAPES_OF: Record<BoxKind, readonly string[]> = {
+  room: ["rect", "ellipse", "poly"],
+  poi: ["point", "rect", "poly"],
 };
 
 const IMAGE_LONGER_SIDE = 400;
 
-const POI_DEFAULTS = { period: 10, props: { label: "", color: "#c9a66b" } };
+const POI_PERIOD = 10;
 
-export function defaultColorOf(kind: "room" | "shape" | "note" | "line" | "poi"): string {
+export function defaultColorOf(kind: "room" | "note" | "line" | "poi"): string {
   switch (kind) {
     case "room":
-    case "shape":
+    case "poi":
       return BOX_PROPS[kind]().color;
     case "note":
       return NOTE_DEFAULTS.props.color;
     case "line":
       return LINE_PROPS.color;
-    case "poi":
-      return POI_DEFAULTS.props.color;
   }
 }
 
 // The options a placing tool starts with, the fields its popover shows ([UI-33]).
-export function defaultStyleOf(kind: "room" | "shape" | "poi" | "line"): Style {
+export function defaultStyleOf(kind: "room" | "poi" | "line"): Style {
   switch (kind) {
     case "room":
-    case "shape": {
+    case "poi": {
       const { shape, color } = BOX_PROPS[kind]();
 
       return { shape, color };
     }
-    case "poi":
-      return { color: POI_DEFAULTS.props.color };
     case "line":
       return { route: LINE_PROPS.route };
   }
 }
 
-const RESIZABLE_KINDS = ["note", "image", "room", "shape"];
+// The shape a POI tool set to `style` places ([UI-33c]).
+export function poiShapeOf(style: Style): PoiShape {
+  return optionedProps("poi", style).shape;
+}
+
+const RESIZABLE_KINDS = ["note", "image", "room", "poi"];
 
 // Where and how large an object is. `rot` must join once a gesture rotates.
 const PLACEMENT = ["parent", "x", "y", "w", "h"] as const;
 
 const STYLE_FIELDS: Partial<Record<BoardObject["kind"], readonly string[]>> = {
   room: ["color", "shape"],
-  shape: ["color", "shape"],
   note: ["color", "size"],
   line: ["color", "width", "route"],
   poi: ["color"],
@@ -170,9 +184,18 @@ export function newImage(id: string, x: number, y: number, uploaded: UploadedIma
   return { id, kind: "image", parent: "", x, y, w: uploaded.natural_w * scale, h: uploaded.natural_h * scale, rot: 0, props };
 }
 
-export function newBox<K extends BoxKind>(kind: K, id: string, from: Point, to: Point, style: Style = {}): NewOf<K> {
+// The props of a `kind` placed with the tool options `style`, its color and shape ([UI-33c]); for a POI the shape is
+// an option, though not part of its style ([UI-23b]).
+function optionedProps<K extends BoxKind>(kind: K, style: Style): BoxPropsOf[K] {
   const props = BOX_PROPS[kind]();
-  const styled = { ...props, ...styleChange({ kind, props }, style) };
+  const color = typeof style.color === "string" ? { color: style.color } : {};
+  const shape = SHAPES_OF[kind].includes(style.shape as string) ? { shape: style.shape } : {};
+
+  return { ...props, ...color, ...shape } as BoxPropsOf[K];
+}
+
+export function newBox<K extends BoxKind>(kind: K, id: string, from: Point, to: Point, style: Style = {}): NewOf<K> {
+  const styled = optionedProps(kind, style);
 
   return {
     id,
@@ -187,15 +210,26 @@ export function newBox<K extends BoxKind>(kind: K, id: string, from: Point, to: 
   } as NewOf<K>;
 }
 
-// A POI is one grid period square centered on `center` ([UI-26]); the default period stands in when the chamber has none.
-export function newPoi(id: string, center: Point, period: number, style: Style = {}): NewOf<"poi"> {
-  const side = period > 0 ? period : POI_DEFAULTS.period;
-  const props = { ...POI_DEFAULTS.props };
-
-  return { id, kind: "poi", parent: "", x: center.x - side / 2, y: center.y - side / 2, w: side, h: side, rot: 0, props: { ...props, ...styleChange({ kind: "poi", props }, style) } };
+function periodOr(period: number): number {
+  return period > 0 ? period : POI_PERIOD;
 }
 
-// The `poly` room or shape whose box fits world `vertices` ([UI-27b]); null for fewer than three or no area.
+// A POI placed by a click centered on `center` ([UI-26], [UI-26h]): a `point` there, or a `rect` one grid period
+// square, the default period standing in when the chamber has none.
+export function newPoi(id: string, center: Point, period: number, style: Style = {}): NewOf<"poi"> {
+  const props = optionedProps("poi", style);
+
+  if (props.shape === "point") {
+    return { id, kind: "poi", parent: "", x: center.x, y: center.y, w: 0, h: 0, rot: 0, props };
+  }
+
+  const side = periodOr(period);
+
+  return { id, kind: "poi", parent: "", x: center.x - side / 2, y: center.y - side / 2, w: side, h: side, rot: 0, props: { ...props, shape: "rect" } };
+}
+
+// The `poly` room or POI whose box fits world `vertices` ([UI-27b]); null for fewer than three or no area. It takes the
+// tool's color and stays `poly` ([UI-33c]).
 export function newPolygon<K extends BoxKind>(kind: K, id: string, vertices: readonly Point[], style: Style = {}): NewOf<K> | null {
   const fitted = vertices.length >= MIN_POLYGON_POINTS ? fittedPolygon(vertices) : null;
   if (!fitted) {
@@ -203,18 +237,42 @@ export function newPolygon<K extends BoxKind>(kind: K, id: string, vertices: rea
   }
 
   const { points, ...box } = fitted;
-  const props = BOX_PROPS[kind]();
-  const { color } = styleChange({ kind, props }, style);
 
-  return { id, kind, parent: "", ...box, rot: 0, props: { ...props, ...(color === undefined ? {} : { color }), shape: "poly", points } } as NewOf<K>;
+  return { id, kind, parent: "", ...box, rot: 0, props: { ...optionedProps(kind, style), shape: "poly", points } } as NewOf<K>;
 }
 
-export function isResizable(object: { kind: string }): boolean {
-  return RESIZABLE_KINDS.includes(object.kind);
+// The patch that gives a room or POI the shape `shape` ([UI-2c], [UI-2d], [UI-31e]). Picking `polygon` traces the
+// outline it had; a POI made a `point` collapses to the center of its box, and a `point` given an outline grows a box
+// one grid period square around it.
+export function shapePatch(object: BoardObject, shape: string, period: number): ObjectPatch {
+  if (object.kind !== "room" && object.kind !== "poi") {
+    return {};
+  }
+
+  const current = object.props.shape;
+  const traced = current === "ellipse" ? "ellipse" : "rect";
+  const props = changedProps<Props>(object.props, shape === "poly" ? { shape, points: presetPoints(traced) } : { shape });
+
+  if (object.kind === "poi" && shape === "point") {
+    return { x: object.x + object.w / 2, y: object.y + object.h / 2, w: 0, h: 0, props };
+  }
+
+  if (object.kind === "poi" && current === "point") {
+    const side = periodOr(period);
+
+    return { x: object.x - side / 2, y: object.y - side / 2, w: side, h: side, props };
+  }
+
+  return { props };
+}
+
+// Whether an object has resize handles: a `point` POI has no box to resize.
+export function isResizable(object: { kind: string; props?: unknown }): boolean {
+  return RESIZABLE_KINDS.includes(object.kind) && propsRecord(object)?.shape !== "point";
 }
 
 export function isPolygon<T extends BoardObject | NewObject>(object: T | null | undefined): object is T & PolygonObject {
-  return (object?.kind === "room" || object?.kind === "shape") && object.props?.shape === "poly";
+  return (object?.kind === "room" || object?.kind === "poi") && object.props?.shape === "poly";
 }
 
 export function hasArea(object: { w: number; h: number }): boolean {

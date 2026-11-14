@@ -30,7 +30,7 @@ function itemHit(item: RenderItem, point: Point, lineReach: number): boolean {
   }
 
   const outline: Outline =
-    (item.kind === "room" || item.kind === "shape") && item.radii
+    (item.kind === "room" || item.kind === "poi") && item.radii
       ? { center: item.center, rot: item.rot, radii: item.radii }
       : { polygon: outlinePoints(item) };
 
