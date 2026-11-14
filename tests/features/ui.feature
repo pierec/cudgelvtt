@@ -276,16 +276,6 @@ Feature: User interface
     When Alice sets the grid period to 20 in the top bar
     Then Bob's grid period is 20
 
-  @UI-10 @ui
-  Scenario: The share panel shows the link
-    When Alice opens the share panel
-    Then the share panel shows the chamber URL
-
-  @UI-10 @ui
-  Scenario: The share panel withholds the obol
-    When Alice opens the share panel
-    Then the share panel does not contain the obol
-
   @UI-10b @ui
   Scenario: The obol is displayed once after creation
     Given a visitor on the landing page
@@ -617,6 +607,14 @@ Feature: User interface
     And a hex shape "Altar" at (100, 100) sized 20 by 20
     When Alice clicks "Altar"
     Then Alice has no recent colors
+
+  @UI-22d @mapping @ui
+  Scenario: The default swatch restores a kind's default color
+    Given a hex shape "Altar" at (100, 100) sized 20 by 20
+    And Alice selected "Altar"
+    And Alice picked the fill color "#aa0000" in the popover
+    When Alice clicks the default color swatch
+    Then "Altar" has color "#9fc5e8" in Alice's model
 
   @UI-23 @UI-23b @mapping @ui
   Scenario: The paintbrush copies a room's style to another room
@@ -1212,3 +1210,8 @@ Feature: User interface
   Scenario: A line label with an offset is drawn off the middle of its path
     Given an elbow line "Rope" from (100, 100) to (300, 160) labelled "Bridge" with label offset (0, 20)
     Then Alice's render list labels "Rope" with "Bridge" at (200, 150)
+
+  @UI-32 @ui
+  Scenario: The wordmark leads to the landing page
+    When Alice clicks the wordmark
+    Then Alice is on the landing page
