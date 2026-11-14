@@ -143,7 +143,7 @@ def _(vtt: Vtt, who: str, nick: str, text: str, color: str, size: int):
 
 @when(rx("{who} patches {nick} with field {field}", who=WHO(), nick=QUOTED("nick"), field=QUOTED("field")))
 def _(vtt: Vtt, who: str, nick: str, field: str):
-    replacement = {"id": objs.new_id(), "kind": "shape"}[field]
+    replacement = {"id": objs.new_id(), "kind": "room"}[field]
     vtt.post_op(who, objs.update_op(vtt.objects.id_of(nick), {field: replacement}))
 
 
@@ -276,7 +276,7 @@ def _(vtt: Vtt, who: str, w: float, h: float):
     vtt.post_op(who, objs.add_op(objs.note(x=0, y=0, w=w, h=h)))
 
 
-@when(rx("{who} adds a {kind} with color {color}", who=WHO(), kind=ENUM("kind", "note", "room", "shape", "line", "poi"), color=QUOTED("color")))
+@when(rx("{who} adds a {kind} with color {color}", who=WHO(), kind=ENUM("kind", "note", "room", "line", "poi"), color=QUOTED("color")))
 def _(vtt: Vtt, who: str, kind: str, color: str):
     vtt.post_op(who, objs.add_op(objs.build_object(kind, color=color)))
 

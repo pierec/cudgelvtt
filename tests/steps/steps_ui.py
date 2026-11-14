@@ -14,7 +14,7 @@ from steps.chamber import Chamber
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_eventually
 from steps.members import ChamberAccess
 from steps.rx import CLICKED, ENUM, INT, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, Fragment, parse_points, rx
-from steps.steps_common import DRAG_INTERMEDIATE, END_WORD, LOST_SOUL, RECEIVE_SECONDS, expect_line_end, is_free, label_offset_of, points_match, post_by_another_member, sole_page
+from steps.steps_common import DRAG_INTERMEDIATE, END_WORD, LOST_SOUL, RECEIVE_SECONDS, expect_line_end, is_attached_to, is_free, label_offset_of, points_match, post_by_another_member, sole_page
 from steps.vtt import VISITOR, Vtt
 
 JSON = dict[str, Any]
@@ -25,10 +25,10 @@ ZOOM_TOLERANCE = 1e-6
 OBOL = re.compile(r"\b[2-9A-HJKMNP-Z]{8}-[2-9A-HJKMNP-Z]{9}\b")
 GENERATED_CHAMBER_NAME = re.compile(r"The \S+( \S+)+")
 CHAMBER_TITLE = re.compile(r'<h1 class="chamber-title">(.*?)</h1>', re.DOTALL)
-TOOLS = ("pan", "select", "room", "poi", "note", "line", "shape", "paintbrush")
+TOOLS = ("pan", "select", "room", "poi", "note", "line", "paintbrush")
 TOOL_KEY_CODES = ("1", "2", "3", "Q", "W", "E")
 TOOL = OBJECT_WORD("tool", *TOOLS)
-KIND = OBJECT_WORD("kind", "room", "shape", "poi")
+KIND = OBJECT_WORD("kind", "room", "poi")
 ARTICLE = ENUM("article", "a", "an")
 NULLABLE_SEAM_MEMBERS = ("drawing", "sizeReadout")
 SEAM_MEMBER = ENUM("member", "model", "renderList", "worldToScreen", "notices", "undoDepth", "redoDepth", "selection", "tool", "view", "snapping", *NULLABLE_SEAM_MEMBERS)
@@ -37,6 +37,8 @@ WRONG_OBOL = "WRONG0000"
 OTHER_CHAMBER_NAME = "Elsewhere"
 QUIET_SECONDS = 0.5
 POINTS = VERTICES("points")
+BOX_TOOL = OBJECT_WORD("tool", "room", "poi")
+BOX_TOOL_KIND = OBJECT_WORD("kind", "room", "poi")
 COLOR = ENUM("color", *images.COLORS)
 PIXEL_TOLERANCE = 8
 
@@ -137,12 +139,12 @@ def _(vtt: Vtt, ui_memo: JSON):
     expect_eventually(moved, RECEIVE_SECONDS, f"the view origin leaving {before}")
 
 
-@when(rx("{who} drags a box with the {tool} tool from {start} to {end}", who=WHO(), tool=ENUM("tool", "room", "shape"), start=POINT("sx", "sy"), end=POINT("ex", "ey")))
+@when(rx("{who} drags a box with the {tool} tool from {start} to {end}", who=WHO(), tool=BOX_TOOL, start=POINT("sx", "sy"), end=POINT("ex", "ey")))
 def _(vtt: Vtt, who: str, tool: str, sx: float, sy: float, ex: float, ey: float):
     page_of(vtt, who).drag_box(tool, (sx, sy), (ex, ey))
 
 
-@given(rx("{who} dragged a box with the {tool} tool from {start} to {end}", who=WHO(), tool=ENUM("tool", "room", "shape"), start=POINT("sx", "sy"), end=POINT("ex", "ey")))
+@given(rx("{who} dragged a box with the {tool} tool from {start} to {end}", who=WHO(), tool=BOX_TOOL, start=POINT("sx", "sy"), end=POINT("ex", "ey")))
 def _(vtt: Vtt, who: str, tool: str, sx: float, sy: float, ex: float, ey: float):
     page = page_of(vtt, who)
     page.drag_box(tool, (sx, sy), (ex, ey))
@@ -154,7 +156,7 @@ def _(vtt: Vtt, who: str, sx: float, sy: float, ex: float, ey: float):
     page_of(vtt, who).drag((sx, sy), (ex, ey), intermediate=DRAG_INTERMEDIATE)
 
 
-@when(rx("{who} drags a box with the {tool} tool from {start} to {end} holding Shift", who=WHO(), tool=ENUM("tool", "room", "shape"), start=POINT("sx", "sy"), end=POINT("ex", "ey")))
+@when(rx("{who} drags a box with the {tool} tool from {start} to {end} holding Shift", who=WHO(), tool=BOX_TOOL, start=POINT("sx", "sy"), end=POINT("ex", "ey")))
 def _(vtt: Vtt, who: str, tool: str, sx: float, sy: float, ex: float, ey: float):
     page_of(vtt, who).drag_box(tool, (sx, sy), (ex, ey), shift=True)
 
@@ -231,6 +233,16 @@ def _(vtt: Vtt, x: float, y: float, who: str):
     expect_model_has(vtt, who, "note", (x, y))
 
 
+@then(rx("{who}'s model contains a point POI at {at}", who=WHO(), at=POINT()))
+def _(vtt: Vtt, who: str, x: float, y: float):
+    page = page_of(vtt, who)
+
+    def contains() -> bool:
+        return any(obj["kind"] == "poi" and obj["props"].get("shape") == "point" for obj in page.model_objects().values()) and model_has(page, "poi", (x, y), (0, 0))
+
+    expect_eventually(contains, RECEIVE_SECONDS, f"{who}'s model containing a point POI at ({x}, {y})")
+
+
 @then(rx("{who}'s model contains an image", who=WHO()))
 def _(vtt: Vtt, who: str):
     expect_model_has(vtt, who, "image")
@@ -276,6 +288,11 @@ def _(vtt: Vtt, nick: str, shape: str, who: str):
 def _(vtt: Vtt, ui_memo: JSON, nick: str, who: str):
     chosen = ui_memo["color"]
     expect_model(page_of(vtt, who), vtt.objects.id_of(nick), lambda obj: str(obj["props"].get("color", "")).lower() == chosen.lower(), f"{nick!r} colored {chosen} in {who}'s model")
+
+
+@given(rx("{who} clicked {at} with the {tool} tool", who=WHO(), at=POINT(), tool=TOOL))
+def _(vtt: Vtt, who: str, x: float, y: float, tool: str):
+    page_of(vtt, who).click_with_tool(tool, (x, y))
 
 
 @when(rx("{who} clicks {at} with the {tool} tool", who=WHO(), at=POINT(), tool=TOOL))
@@ -768,6 +785,22 @@ def _(vtt: Vtt, who: str, nick: str, label: str):
     expect_eventually(below, RECEIVE_SECONDS, f"{nick!r} labelled {label!r} centered below its box in {who}'s render list")
 
 
+@then(rx("{who}'s render list labels {nick} with {label} centered below its dot", who=WHO(), nick=QUOTED("nick"), label=QUOTED("label")))
+def _(vtt: Vtt, who: str, nick: str, label: str):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+
+    def below() -> bool:
+        actual = drawn_label(page, object_id)
+        assert actual["text"] == label, f"{nick!r} is labelled {actual['text']!r} in {who}'s render list, expected {label!r}"
+        center_x, center_y = page.render_center(object_id)
+        assert approx(actual["x"], center_x), f"{nick!r} is labelled at x {actual['x']}, expected it centered on x {center_x}"
+        assert actual["y"] > center_y, f"{nick!r} is labelled at y {actual['y']}, expected it below its dot at y {center_y}"
+        return True
+
+    expect_eventually(below, RECEIVE_SECONDS, f"{nick!r} labelled {label!r} centered below its dot in {who}'s render list")
+
+
 @when(rx("{who} drops a {width} by {height} {color} image on the canvas", who=WHO(), width=INT("width"), height=INT("height"), color=COLOR))
 def _(vtt: Vtt, ui_memo: JSON, who: str, width: int, height: int, color: str):
     page = page_of(vtt, who)
@@ -808,6 +841,13 @@ def _(vtt: Vtt, ui_memo: JSON, who: str, color: str):
     page = page_of(vtt, who)
     image = ui_memo["new_image"]
     expect_canvas_color(page, lambda: [page.render_center(image)], color, f"{who}'s canvas showing {color} at the center of the new image")
+
+
+@then(rx("{who}'s canvas shows {color} at the center of {nick}", who=WHO(), color=COLOR, nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, color: str, nick: str):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+    expect_canvas_color(page, lambda: [page.render_center(object_id)], color, f"{who}'s canvas showing {color} at the center of {nick!r}")
 
 
 @then(rx("{who}'s canvas shows {color} {n} units inside each corner of {nick}", who=WHO(), color=COLOR, n=NUM("n"), nick=QUOTED("nick")))
@@ -947,7 +987,7 @@ def _(vtt: Vtt, who: str, color: str):
     helper = vtt.member(OTHER_CHAMBER_HELPER)
     joined = helper.join(other)
     assert joined.status == 200, f"the helper could not join the other chamber: {joined.status} {joined.text}"
-    shape = objs.shape(x=100, y=100, w=20, h=20, shape="ellipse")
+    shape = objs.poi(x=100, y=100, w=20, h=20)
     added = helper.post_op(objs.add_op(shape))
     assert added.status == 200, f"seeding the other chamber failed: {added.status} {added.text}"
 
@@ -1000,14 +1040,14 @@ def _(vtt: Vtt, who: str, other: str, tool: str):
     expect_eventually(lambda: page.tool() == tool, RECEIVE_SECONDS, f"{who}'s {tool} tool becoming active again")
 
 
-@then(rx("the selection is the new {kind}", kind=OBJECT_WORD("kind", "room", "shape", "line", "poi", "note")))
+@then(rx("the selection is the new {kind}", kind=OBJECT_WORD("kind", "room", "line", "poi", "note")))
 def _(vtt: Vtt, kind: str):
     page = sole_page(vtt)
     object_id = new_object_of_kind(page, kind)
     expect_eventually(lambda: page.selection() == [object_id], RECEIVE_SECONDS, f"the selection being only the new {kind}")
 
 
-@when(rx("{who} holds a box with the {tool} tool from {start} to {end} without releasing", who=WHO(), tool=ENUM("tool", "room", "shape"), start=POINT("sx", "sy"), end=POINT("ex", "ey")))
+@when(rx("{who} holds a box with the {tool} tool from {start} to {end} without releasing", who=WHO(), tool=BOX_TOOL, start=POINT("sx", "sy"), end=POINT("ex", "ey")))
 def _(vtt: Vtt, who: str, tool: str, sx: float, sy: float, ex: float, ey: float):
     page_of(vtt, who).drag_box(tool, (sx, sy), (ex, ey), intermediate=DRAG_INTERMEDIATE, hold=True)
 
@@ -1050,12 +1090,12 @@ def _(vtt: Vtt):
     expect_eventually(lambda: page.selection() == [], RECEIVE_SECONDS, "the selection being empty")
 
 
-@when(rx("{who} clicks points {clicked} with the {tool} tool", who=WHO(), clicked=CLICKED(), tool=ENUM("tool", "room", "shape")))
+@when(rx("{who} clicks points {clicked} with the {tool} tool", who=WHO(), clicked=CLICKED(), tool=BOX_TOOL))
 def _(vtt: Vtt, who: str, clicked: str, tool: str):
     page_of(vtt, who).click_points_with_tool(tool, parse_points(clicked))
 
 
-@when(rx("{who} double-clicks {at} with the {tool} tool", who=WHO(), at=POINT(), tool=ENUM("tool", "room", "shape")))
+@when(rx("{who} double-clicks {at} with the {tool} tool", who=WHO(), at=POINT(), tool=BOX_TOOL))
 def _(vtt: Vtt, who: str, x: float, y: float, tool: str):
     page_of(vtt, who).double_click_with_tool(tool, (x, y))
 
@@ -1088,7 +1128,7 @@ def _(vtt: Vtt, who: str):
     expect_absent_seam(page, page.drawing, "polygon being drawn")
 
 
-@then(rx("{who}'s render list outlines the new {kind} through {points}", who=WHO(), kind=ENUM("kind", "room", "shape"), points=POINTS))
+@then(rx("{who}'s render list outlines the new {kind} through {points}", who=WHO(), kind=BOX_TOOL_KIND, points=POINTS))
 def _(vtt: Vtt, who: str, kind: str, points: str):
     page = page_of(vtt, who)
     expected = parse_points(points)
@@ -1103,7 +1143,7 @@ def _(vtt: Vtt, who: str, kind: str, points: str):
     expect_eventually(outlined, RECEIVE_SECONDS, f"the new {kind} outlined through {expected} in {who}'s render list")
 
 
-@then(rx("the new {kind} has points {points} in {who}'s model", kind=ENUM("kind", "room", "shape"), points=POINTS, who=WHO()))
+@then(rx("the new {kind} has points {points} in {who}'s model", kind=BOX_TOOL_KIND, points=POINTS, who=WHO()))
 def _(vtt: Vtt, kind: str, points: str, who: str):
     page = page_of(vtt, who)
     expected = parse_points(points)
@@ -1199,6 +1239,13 @@ def _(vtt: Vtt, fx: float, fy: float, lx: float, ly: float):
         return all(approx(a, b) for a, b in zip([*start, *end], [fx, fy, lx, ly]))
 
     expect_eventually(at_ends, RECEIVE_SECONDS, f"the new line running from ({fx}, {fy}) to ({lx}, {ly})")
+
+
+@then(rx("the new line's {which} end is attached to {target}", which=END_WORD, target=QUOTED("target")))
+def _(vtt: Vtt, which: str, target: str):
+    page = sole_page(vtt)
+    expected = vtt.objects.id_of(target)
+    expect_line_end(page, page.new_object_id(), which, lambda end, line: is_attached_to(end, expected), f"the {which} end of the new line attached to {target!r}")
 
 
 @then(rx("the new POI is a child of {parent} in {who}'s model", parent=QUOTED("parent"), who=WHO()))

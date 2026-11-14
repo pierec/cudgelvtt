@@ -31,7 +31,7 @@ DRAG_INTERMEDIATE = 3
 FORM_BLOCK = re.compile(r"<form\b.*?</form\s*>", re.IGNORECASE | re.DOTALL)
 OBOL_INPUT = re.compile(r"<input\b[^>]*obol", re.IGNORECASE | re.DOTALL)
 STATIC_SCRIPT = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["']/static/[^"']+["']""", re.IGNORECASE | re.DOTALL)
-SHAPE = ENUM("shape", "rect", "ellipse", "poly")
+SHAPE = ENUM("shape", "point", "rect", "ellipse", "poly")
 LOST_SOUL = re.compile(r"Lost soul #[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}")
 
 
@@ -224,7 +224,7 @@ DECOR = COMPOSITE(
     color=OPT(" with color ", QUOTED("color")),
 )
 ROUTE_WORD = Fragment(r"(?: (?P<route>straight|elbow))?")
-VALID_KINDS = ("room", "shape", "note", "image", "line", "poi")
+VALID_KINDS = ("room", "note", "image", "line", "poi")
 UPLOAD_SIZE = (300, 200)
 
 
@@ -292,6 +292,11 @@ def outlined_props(kind: str, shape: str, points: str | None, decor: Decor) -> d
     if points is not None:
         props["points"] = objs.poly_points(parse_points(points))
     return props
+
+
+def poi_size(shape: str, w: float | None, h: float | None) -> tuple[float | None, float | None]:
+    """A point POI has no size unless the scenario gives one."""
+    return (0, 0) if shape == "point" and w is None else (w, h)
 
 
 def ring(n: int) -> list[tuple[float, float]]:
@@ -502,24 +507,24 @@ def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, z
 
 @given(
     rx(
-        "{article} {shape} shape {nick} at {at} sized {size}{rot}{points}{decor}",
+        "{article} {shape} POI {nick} at {at}{size}{points}{decor}",
         article=ENUM("article", "a", "an"),
         shape=SHAPE,
         nick=QUOTED("nick"),
         at=POINT(),
-        size=SIZE(),
-        rot=OPT(" with rot ", NUM("rot")),
+        size=OPT(" sized ", SIZE()),
         points=OPT(" with points ", VERTICES("points")),
         decor=DECOR,
     )
 )
-def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, rot: float | None, points: str | None, decor: Decor):
-    vtt.seed(nick, objs.shape(props=outlined_props("shape", shape, points, decor), **object_fields(vtt, x, y, w, h, rot=rot)))
+def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float | None, h: float | None, points: str | None, decor: Decor):
+    w, h = poi_size(shape, w, h)
+    vtt.seed(nick, objs.poi(props=outlined_props("poi", shape, points, decor), **object_fields(vtt, x, y, w, h)))
 
 
 @given(rx("a POI {nick} at {at} sized {size}{decor}", nick=QUOTED("nick"), at=POINT(), size=SIZE(), decor=DECOR))
 def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, decor: Decor):
-    vtt.seed(nick, objs.poi(**object_fields(vtt, x, y, w, h), **decor.props()))
+    vtt.seed(nick, objs.poi(props=outlined_props("poi", "rect", None, decor), **object_fields(vtt, x, y, w, h)))
 
 
 @given(rx("{article}{route} line {nick}{clauses}", article=ENUM("article", "a", "an"), route=ROUTE_WORD, nick=QUOTED("nick"), clauses=LINE_CLAUSES))
@@ -572,18 +577,19 @@ def _(vtt: Vtt, who: str, shape: str, nick: str, x: float | None, y: float | Non
 
 @when(
     rx(
-        "{who} adds {article} {shape} shape {nick} at {at} sized {size}{points}",
+        "{who} adds {article} {shape} POI {nick} at {at}{size}{points}",
         who=WHO(),
         article=ENUM("article", "a", "an"),
         shape=SHAPE,
         nick=QUOTED("nick"),
         at=POINT(),
-        size=SIZE(),
+        size=OPT(" sized ", SIZE()),
         points=OPT(" with points ", VERTICES("points")),
     )
 )
-def _(vtt: Vtt, who: str, shape: str, nick: str, x: float, y: float, w: float, h: float, points: str | None):
-    vtt.add_object(who, nick, objs.shape(props=outlined_props("shape", shape, points, Decor()), **object_fields(vtt, x, y, w, h)))
+def _(vtt: Vtt, who: str, shape: str, nick: str, x: float, y: float, w: float | None, h: float | None, points: str | None):
+    w, h = poi_size(shape, w, h)
+    vtt.add_object(who, nick, objs.poi(props=outlined_props("poi", shape, points, Decor()), **object_fields(vtt, x, y, w, h)))
 
 
 @when(rx("{who} adds a POI {nick} at {at} sized {size}{parent}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE(), parent=OPT(" with parent ", QUOTED("parent"))))
@@ -591,7 +597,7 @@ def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float, h: float, par
     vtt.add_object(who, nick, objs.poi(**object_fields(vtt, x, y, w, h, parent=parent)))
 
 
-@when(rx("{who} adds a poly {kind} with {n} points", who=WHO(), kind=ENUM("kind", "room", "shape"), n=INT("n")))
+@when(rx("{who} adds a poly {kind} with {n} points", who=WHO(), kind=ENUM("kind", "room", "poi"), n=INT("n")))
 def _(vtt: Vtt, who: str, kind: str, n: int):
     props = {**objs.default_props(kind), "shape": "poly", "points": objs.poly_points(ring(n))}
     vtt.post_op(who, objs.add_op(objs.build_object(kind, props=props)))
@@ -800,6 +806,11 @@ def _(vtt: Vtt, who: str, fields: str):
 @then(rx("{who} receives {nick} at {at}", who=WHO(), nick=QUOTED("nick"), at=POINT()))
 def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
     vtt.expect_observed(who, nick, lambda o: approx(o["x"], x, ECHO_TOLERANCE) and approx(o["y"], y, ECHO_TOLERANCE))
+
+
+@then(rx("{who} receives {nick} at {at} sized {size}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE()))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float, h: float):
+    vtt.expect_observed(who, nick, lambda o: all(approx(o[key], value, ECHO_TOLERANCE) for key, value in (("x", x), ("y", y), ("w", w), ("h", h))))
 
 
 @then(rx("{who} receives exactly {n} op{s}", who=WHO(), n=INT("n"), s=S()))
