@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 275/275. Scenarios passing: 496/496.
+IDs green: 280/280. Scenarios passing: 513/513.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -238,10 +238,10 @@ IDs green: 275/275. Scenarios passing: 496/496.
 | UI-17d | GREEN | 2 | ui |
 | UI-17e | GREEN | 5 | ui |
 | UI-18 | GREEN | 2 | ui |
-| UI-22 | GREEN | 3 | ui |
+| UI-22 | GREEN | 4 | ui |
 | UI-22b | GREEN | 1 | ui |
 | UI-22c | GREEN | 2 | ui |
-| UI-22d | GREEN | 1 | ui |
+| UI-22d | GREEN | 2 | ui |
 | UI-23 | GREEN | 3 | ui |
 | UI-23b | GREEN | 6 | ui |
 | UI-23c | GREEN | 2 | ui |
@@ -279,6 +279,11 @@ IDs green: 275/275. Scenarios passing: 496/496.
 | UI-31b | GREEN | 2 | ui |
 | UI-31c | GREEN | 2 | ui |
 | UI-32 | GREEN | 1 | ui |
+| UI-33 | GREEN | 5 | ui |
+| UI-33b | GREEN | 1 | ui |
+| UI-33c | GREEN | 5 | ui |
+| UI-33d | GREEN | 6 | ui |
+| UI-33e | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -747,6 +752,23 @@ IDs green: 275/275. Scenarios passing: 496/496.
 | ui.feature | A room label with an offset is drawn off its default position | PASS |
 | ui.feature | A line label with an offset is drawn off the middle of its path | PASS |
 | ui.feature | The wordmark leads to the landing page | PASS |
+| ui.feature | A placing tool shows its options | PASS |
+| ui.feature | A tool without options shows no popover | PASS |
+| ui.feature | A placing tool's options replace the selection's properties | PASS |
+| ui.feature | A shape chosen for the room tool shapes the drawn room | PASS |
+| ui.feature | A color chosen for the shape tool fills the drawn shape | PASS |
+| ui.feature | A color chosen for the POI tool colors the placed POI | PASS |
+| ui.feature | A route chosen for the line tool routes the drawn line | PASS |
+| ui.feature | A polygon takes the tool's color and stays a polygon | PASS |
+| ui.feature | A placing tool's options start at its kind's defaults | PASS |
+| ui.feature | A tool option holds for later placements | PASS |
+| ui.feature | A tool option survives switching tools | PASS |
+| ui.feature | A reload resets tool options | PASS |
+| ui.feature | Editing a selected room leaves the room tool's options | PASS |
+| ui.feature | A tool option leaves the selected object unchanged | PASS |
+| ui.feature | Choosing a tool option sends nothing | PASS |
+| ui.feature | A color chosen for a tool joins the recent colors | PASS |
+| ui.feature | The tool options' default swatch restores the kind's default color | PASS |
 | undo.feature | A reload empties the history | PASS |
 | undo.feature | A second tab has its own history | PASS |
 | undo.feature | An echoed op enters the history | PASS |
