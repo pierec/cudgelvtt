@@ -399,3 +399,11 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     the reference, so the variant A mocks were removed from `spec/design/mocks/`
     (kept in git history), and review screenshots go to the untracked
     `out/shots/`.
+
+## Decisions taken (2026-11-14, shortcuts)
+
+37. **Key chips.** Each tool button with a key, and undo and redo, carry a small
+    muted `kbd` chip after the label: a hairline box in `--ash`, set in the obol
+    face at 0.7rem. On the pressed tool the chip takes the pale bone text of the
+    button. Chips are `aria-hidden`; the shortcut is named by
+    `aria-keyshortcuts`, and the accessible name stays the label.

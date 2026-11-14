@@ -17,11 +17,11 @@ import type { LabelText } from "../render/paint";
 import { reorderedZ } from "./reorder";
 import { INVALID_DISPLAY_NAME, isLostSoul, isValidDisplayName, nameRefusalMessage, rememberName, rememberedName } from "./naming";
 
-export type Tool = "select" | "pan" | "room" | "shape" | "line" | "note" | "poi" | "image" | "paintbrush";
+export type Tool = "pan" | "select" | "room" | "poi" | "note" | "line" | "shape" | "paintbrush";
 
-export const TOOLS: readonly Tool[] = ["select", "pan", "room", "shape", "line", "note", "poi", "image", "paintbrush"];
+export const TOOLS: readonly Tool[] = ["pan", "select", "room", "poi", "note", "line", "shape", "paintbrush"];
 
-const PLACING_TOOLS: readonly Tool[] = ["room", "shape", "line", "note", "poi", "image"];
+const PLACING_TOOLS: readonly Tool[] = ["room", "shape", "line", "note", "poi"];
 
 // The state of the event stream: `disconnected` while it is down, and `resyncing` from its return until the
 // snapshot arrives.
@@ -84,7 +84,6 @@ export class BoardStore {
   readonly history: History;
 
   tool = $state<Tool>("select");
-  keepTool = $state(false);
   snapping = $state(true);
   selection = $state.raw<string[]>([]);
   notices = $state.raw<Notice[]>([]);
@@ -103,6 +102,7 @@ export class BoardStore {
   noteText = $state("");
 
   canvas: HTMLCanvasElement | null = null;
+  shiftHeld = false;
   brushStyle: Style | null = null;
   gesture: Gesture | null = null;
   previews: Preview[] = [];
@@ -181,10 +181,10 @@ export class BoardStore {
     this.brushStyle = null;
   }
 
-  // A placing tool is one-shot: the select tool comes back once it has placed or selected an object, unless the
-  // tool is kept ([UI-24g], [UI-24h], [UI-24i]).
+  // A placing tool is one-shot: the select tool comes back once it has placed or selected an object, unless
+  // Shift is held ([UI-24g], [UI-24h], [UI-24j]).
   returnToSelect(): void {
-    if (!this.keepTool && PLACING_TOOLS.includes(this.tool)) {
+    if (!this.shiftHeld && PLACING_TOOLS.includes(this.tool)) {
       this.selectTool("select");
     }
   }

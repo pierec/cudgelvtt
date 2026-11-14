@@ -63,7 +63,7 @@ def _name(role: Any, name: str) -> Callable[[Page], Locator]:
 
 LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "canvas": lambda page: page.locator("canvas").first,
-    **{f"tool.{tool}": _name("button", "POI" if tool == "poi" else tool) for tool in ("select", "pan", "room", "shape", "line", "note", "poi", "image", "paintbrush")},
+    **{f"tool.{tool}": _name("button", "POI" if tool == "poi" else tool) for tool in ("pan", "select", "room", "poi", "note", "line", "shape", "paintbrush")},
     "undo": _name("button", "undo"),
     "redo": _name("button", "redo"),
     "zoom_reset": _name("button", "reset zoom"),
@@ -75,7 +75,6 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "chamber_name": lambda page: page.get_by_label("chamber name", exact=True),
     "grid": lambda page: page.get_by_label("grid", exact=True),
     "snap": _name("checkbox", "snap"),
-    "keep_tool": _name("button", "keep tool"),
     "roster_item": lambda page: page.get_by_role("list", name="roster", exact=True).get_by_role("listitem"),
     "popover.w": lambda page: page.get_by_label("w", exact=True),
     "popover.h": lambda page: page.get_by_label("h", exact=True),
@@ -733,7 +732,7 @@ class Chamber:
         via: list[Point] | None = None,
         intermediate: int = 0,
         hold: bool = False,
-        button: Literal["left", "middle"] = "left",
+        button: Literal["left", "middle", "right"] = "left",
         settle: bool = True,
     ) -> None:
         """Press at `start`, move through `via` and `intermediate` extra positions per leg, release at `end` unless `hold`."""
@@ -764,10 +763,11 @@ class Chamber:
         self.page.mouse.move(x, y)
         self.page.mouse.wheel(0, delta_y)
 
-    def pan(self, method: Literal["space-drag", "middle-drag"], dx: float = 120, dy: float = 80) -> None:
+    def pan(self, method: Literal["space-drag", "middle-drag", "right-drag"], dx: float = 120, dy: float = 80) -> None:
         """Pan by a screen offset, from the canvas center."""
         x, y = self.canvas_center()
-        button: Literal["left", "middle"] = "middle" if method == "middle-drag" else "left"
+        buttons: dict[str, Literal["left", "middle", "right"]] = {"middle-drag": "middle", "right-drag": "right"}
+        button = buttons.get(method, "left")
         if method == "space-drag":
             self._eval("() => document.activeElement && document.activeElement.blur()")
             self.page.keyboard.down("Space")
@@ -780,6 +780,22 @@ class Chamber:
         finally:
             if method == "space-drag":
                 self.page.keyboard.up("Space")
+
+    def watch_context_menus(self) -> None:
+        """Record, for each `contextmenu` event that bubbles up to the window, whether it was already default-prevented."""
+        self._eval("() => { window.__contextMenus = []; window.addEventListener('contextmenu', (e) => window.__contextMenus.push(e.defaultPrevented)); }")
+
+    def right_click_canvas(self) -> None:
+        x, y = self.canvas_center()
+        self.page.mouse.click(x, y, button="right")
+
+    def context_menus_prevented(self) -> list[bool]:
+        return list(self._eval("() => window.__contextMenus || []"))
+
+    def button_chip(self, locator: str) -> tuple[str, str | None]:
+        """The visible key chip text of a toolbar button and its `aria-keyshortcuts`."""
+        button = self.loc(locator)
+        return button.locator("kbd").inner_text(), button.get_attribute("aria-keyshortcuts")
 
     def press_key(self, key: str) -> None:
         self.page.keyboard.press(key)
@@ -872,15 +888,15 @@ class Chamber:
         """Resize handles are hit-tested at the object's corners from the render list."""
         self.drag(self.render_corners(object_id)[HANDLE_CORNER[handle]], to, intermediate=intermediate, hold=hold, settle=settle)
 
-    def keep_tool(self, on: bool) -> None:
-        toggle = self.loc("keep_tool")
-        if (toggle.get_attribute("aria-pressed") == "true") != on:
-            toggle.click()
-        expect_eventually(lambda: (toggle.get_attribute("aria-pressed") == "true") == on, ECHO_SECONDS, f"{self.name}'s keep tool turning {'on' if on else 'off'}")
-
-    def drag_box(self, tool: str, start: Point, end: Point, intermediate: int = 0, hold: bool = False, settle: bool = True) -> None:
+    def drag_box(self, tool: str, start: Point, end: Point, intermediate: int = 0, hold: bool = False, settle: bool = True, shift: bool = False) -> None:
         self.use_tool(tool)
-        self.drag(start, end, intermediate=intermediate, hold=hold, settle=settle)
+        if shift:
+            self.page.keyboard.down("Shift")
+        try:
+            self.drag(start, end, intermediate=intermediate, hold=hold, settle=settle)
+        finally:
+            if shift:
+                self.page.keyboard.up("Shift")
 
     def _vertices_of(self, object_id: str) -> list[Point]:
         outline = self.render_outline(object_id)
@@ -917,9 +933,9 @@ class Chamber:
         self.select([object_id])
         self.drag(self.render_end(object_id, 0 if which == "first" else -1), to, intermediate=intermediate, settle=settle)
 
-    def click_with_tool(self, tool: str, point: Point, settle: bool = True) -> None:
+    def click_with_tool(self, tool: str, point: Point, settle: bool = True, shift: bool = False) -> None:
         self.use_tool(tool)
-        self.click(point)
+        self.click(point, shift=shift)
         if settle:
             self.settle()
 

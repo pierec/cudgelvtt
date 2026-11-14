@@ -77,4 +77,5 @@
   ondblclick={(event) => input?.dblclick(event)}
   ondragover={(event) => input?.dragover(event)}
   ondrop={(event) => input?.drop(event)}
+  oncontextmenu={(event) => event.preventDefault()}
 ></canvas>

@@ -2,7 +2,7 @@
 
 import { resetZoom, screenToWorld, zoomAt } from "../domain/view";
 import type { Point } from "../domain/wire";
-import type { BoardStore, PointerAt } from "../state/board.svelte";
+import type { BoardStore, PointerAt, Tool } from "../state/board.svelte";
 import { clickWithTool, doubleClick, finishPolygon, placeImage } from "./tools/clicks";
 import { panGesture, toolGesture } from "./tools/gestures";
 import { keyDown } from "./tools/keys";
@@ -56,7 +56,7 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
   }
 
   function gestureFor(event: PointerEvent): ReturnType<typeof toolGesture> {
-    if (event.button === 1 || (event.button === 0 && pointer.spaceHeld)) {
+    if (event.button === 1 || event.button === 2 || (event.button === 0 && pointer.spaceHeld)) {
       return panGesture(store, pointerAt(event));
     }
 
@@ -64,6 +64,8 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
   }
 
   function pointerdown(event: PointerEvent): void {
+    store.shiftHeld = event.shiftKey;
+
     if (store.gesture) {
       return;
     }
@@ -102,6 +104,8 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
   }
 
   function pointerup(event: PointerEvent): void {
+    store.shiftHeld = event.shiftKey;
+
     const gesture = store.gesture;
     if (!gesture) {
       return;
@@ -112,6 +116,8 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
   }
 
   function click(event: MouseEvent): void {
+    store.shiftHeld = event.shiftKey;
+
     if (event.button === 0 && !pointer.moved && !pointer.spaceHeld) {
       clickWithTool(store, store.tool, worldPosition(event), event.shiftKey);
     }
@@ -137,6 +143,7 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
   }
 
   function drop(event: DragEvent): void {
+    store.shiftHeld = event.shiftKey;
     event.preventDefault();
 
     const file = [...(event.dataTransfer?.files ?? [])].find((candidate) => candidate.type.startsWith("image/"));
@@ -145,7 +152,7 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
     }
   }
 
-  function run(command: KeyCommand): void {
+  function run(command: KeyCommand, tool: Tool | undefined): void {
     switch (command) {
       case "hold-space":
         pointer.spaceHeld = true;
@@ -158,6 +165,11 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
         break;
       case "drop-style":
         store.brushStyle = null;
+        break;
+      case "choose-tool":
+        if (tool) {
+          store.selectTool(tool);
+        }
         break;
       case "delete":
         store.deleteSelection();
@@ -172,6 +184,8 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
   }
 
   function keydown(event: KeyboardEvent): void {
+    store.shiftHeld = event.shiftKey;
+
     const action = keyDown(
       {
         code: event.code,
@@ -192,11 +206,15 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
     }
 
     if (action.command) {
-      run(action.command);
+      run(action.command, action.tool);
     }
   }
 
   function keyup(event: KeyboardEvent): void {
+    if (event.key === "Shift") {
+      store.shiftHeld = false;
+    }
+
     if (event.code !== "Space") {
       return;
     }
@@ -221,6 +239,7 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
     keydown,
     keyup,
     blur: () => {
+      store.shiftHeld = false;
       pointer.spaceHeld = false;
     },
   };

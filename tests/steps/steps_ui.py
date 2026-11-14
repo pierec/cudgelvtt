@@ -22,13 +22,14 @@ Point = tuple[float, float]
 FULL_ZOOM = 1.0
 ZOOM_TOLERANCE = 1e-6
 OBOL = re.compile(r"\b[2-9A-HJKMNP-Z]{8}-[2-9A-HJKMNP-Z]{9}\b")
-TOOLS = ("select", "pan", "room", "shape", "line", "note", "poi", "image", "paintbrush")
+TOOLS = ("pan", "select", "room", "poi", "note", "line", "shape", "paintbrush")
+TOOL_KEY_CODES = ("1", "2", "3", "Q", "W", "E")
 TOOL = OBJECT_WORD("tool", *TOOLS)
 KIND = OBJECT_WORD("kind", "room", "shape", "poi")
 ARTICLE = ENUM("article", "a", "an")
 NULLABLE_SEAM_MEMBERS = ("drawing", "sizeReadout")
 SEAM_MEMBER = ENUM("member", "model", "renderList", "worldToScreen", "notices", "undoDepth", "redoDepth", "selection", "tool", "view", "snapping", *NULLABLE_SEAM_MEMBERS)
-PAN_METHODS = {"space-drag": "space-drag", "a middle-drag": "middle-drag"}
+PAN_METHODS = {"space-drag": "space-drag", "a middle-drag": "middle-drag", "a right-drag": "right-drag"}
 WRONG_OBOL = "WRONG0000"
 OTHER_CHAMBER_NAME = "Elsewhere"
 QUIET_SECONDS = 0.5
@@ -150,9 +151,78 @@ def _(vtt: Vtt, who: str, sx: float, sy: float, ex: float, ey: float):
     page_of(vtt, who).drag((sx, sy), (ex, ey), intermediate=DRAG_INTERMEDIATE)
 
 
-@given(rx("{who} turned on keep tool", who=WHO()))
+@when(rx("{who} drags a box with the {tool} tool from {start} to {end} holding Shift", who=WHO(), tool=ENUM("tool", "room", "shape"), start=POINT("sx", "sy"), end=POINT("ex", "ey")))
+def _(vtt: Vtt, who: str, tool: str, sx: float, sy: float, ex: float, ey: float):
+    page_of(vtt, who).drag_box(tool, (sx, sy), (ex, ey), shift=True)
+
+
+@when(rx("{who} shift-clicks {at} with the {tool} tool", who=WHO(), at=POINT(), tool=TOOL))
+def _(vtt: Vtt, who: str, x: float, y: float, tool: str):
+    page_of(vtt, who).click_with_tool(tool, (x, y), shift=True)
+
+
+@when(rx("{who} right-clicks the canvas", who=WHO()))
 def _(vtt: Vtt, who: str):
-    page_of(vtt, who).keep_tool(True)
+    page = page_of(vtt, who)
+    page.watch_context_menus()
+    page.right_click_canvas()
+
+
+@then("the browser's context menu stays closed")
+def _(vtt: Vtt):
+    prevented = sole_page(vtt).context_menus_prevented()
+    assert prevented, "no contextmenu event reached the window"
+    assert all(prevented), "the canvas let the browser's context menu open"
+
+
+@given(rx("{who} selected the {tool} tool", who=WHO(), tool=TOOL))
+def _(vtt: Vtt, who: str, tool: str):
+    page = page_of(vtt, who)
+    page.select_tool(tool)
+    expect_eventually(lambda: page.tool() == tool, RECEIVE_SECONDS, f"the {tool} tool becoming active")
+
+
+@when(rx("{who} presses the {key} key", who=WHO(), key=ENUM("key", *TOOL_KEY_CODES)))
+def _(vtt: Vtt, who: str, key: str):
+    page_of(vtt, who).press_key(key)
+
+
+@when(rx("{who} presses Ctrl+Q", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).press_key("Control+q")
+
+
+@when(rx("{who} presses Shift+Enter", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    page.press_key("Shift+Enter")
+    page.settle()
+
+
+@when(rx("{who} presses Backspace", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).press_key("Backspace")
+
+
+@given(rx("{who} double-clicked {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = page_of(vtt, who)
+    page.double_click_object(vtt.objects.id_of(nick))
+    expect_eventually(page.note_editor_visible, RECEIVE_SECONDS, "the note editor opening")
+
+
+@then(rx("the {tool} tool button shows the key {key}", tool=TOOL, key=ENUM("key", *TOOL_KEY_CODES)))
+def _(vtt: Vtt, tool: str, key: str):
+    chip, shortcut = sole_page(vtt).button_chip(f"tool.{tool}")
+    assert chip == key, f"the {tool} tool button shows {chip!r}, expected {key!r}"
+    assert shortcut == key, f"the {tool} tool button has aria-keyshortcuts {shortcut!r}, expected {key!r}"
+
+
+@then(rx("the {button} button shows the shortcut {shortcut}", button=ENUM("button", "undo", "redo"), shortcut=ENUM("shortcut", "Ctrl+Z", "Ctrl+Shift+Z")))
+def _(vtt: Vtt, button: str, shortcut: str):
+    chip, keyshortcuts = sole_page(vtt).button_chip(button)
+    assert chip == shortcut, f"the {button} button shows {chip!r}, expected {shortcut!r}"
+    assert keyshortcuts == shortcut.replace("Ctrl", "Control"), f"the {button} button has aria-keyshortcuts {keyshortcuts!r}"
 
 
 @then(rx("{who}'s model contains {article} {kind} at {at} sized {size}", who=WHO(), article=ARTICLE, kind=KIND, at=POINT(), size=SIZE()))

@@ -207,9 +207,8 @@ async function uploaded(store: BoardStore, file: File): Promise<UploadedImage | 
   return null;
 }
 
-// A dropped image is uploaded, then added where it was dropped ([UI-5]); the image tool, if it dropped it, is done.
+// A dropped image is uploaded, then added where it was dropped ([UI-5]).
 export async function placeImage(store: BoardStore, file: File, dropped: Point): Promise<void> {
-  const droppedTool = store.tool;
   const at = gridPoint(dropped, store.gestureGrid());
   const image = await uploaded(store, file);
   if (!image) {
@@ -219,8 +218,4 @@ export async function placeImage(store: BoardStore, file: File, dropped: Point):
   const placed = newImage(newId(), at.x, at.y, image);
 
   place(store, { ...placed, ...dropPatch(placed, at, store.shown) } as NewObject);
-
-  if (droppedTool === "image" && store.tool === "image") {
-    store.returnToSelect();
-  }
 }

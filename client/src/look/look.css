@@ -375,9 +375,17 @@
   color: var(--bone);
 }
 
-.board #keep-tool[aria-pressed="true"] {
-  border-color: var(--flame);
-  color: var(--flame);
+.board [role="toolbar"] kbd {
+  margin-left: 6px;
+  padding: 1px 4px;
+  border: 1px solid var(--hairline);
+  color: var(--ash);
+  font: 0.7rem/1 var(--obol-face);
+}
+
+.board [role="toolbar"] button[data-tool][aria-pressed="true"] kbd {
+  border-color: currentcolor;
+  color: var(--bone);
 }
 
 .board :focus-visible {

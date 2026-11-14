@@ -35,6 +35,29 @@ describe("keyDown", () => {
     expect(keyDown(press({ key: "Delete", inTextEntry: true }), idle).command).toBeNull();
   });
 
+  it("deletes with Backspace, preventing the browser's own use of it", () => {
+    expect(keyDown(press({ key: "Backspace" }), idle)).toEqual({ command: "delete", preventDefault: true });
+    expect(keyDown(press({ key: "Backspace", inTextEntry: true }), idle).command).toBeNull();
+  });
+
+  it("chooses a tool with its key, with or without Shift", () => {
+    expect(keyDown(press({ code: "KeyQ", key: "q" }), idle)).toEqual({ command: "choose-tool", tool: "poi", preventDefault: true });
+    expect(keyDown(press({ code: "Digit1", key: "1", shiftKey: true }), idle).tool).toBe("pan");
+    expect(keyDown(press({ code: "KeyE", key: "e" }), idle).tool).toBe("line");
+  });
+
+  it("leaves a tool key with Ctrl, Cmd or Alt, a repeat, or a text field alone", () => {
+    expect(keyDown(press({ code: "KeyQ", key: "q", ctrlKey: true }), idle).command).toBeNull();
+    expect(keyDown(press({ code: "KeyQ", key: "q", metaKey: true }), idle).command).toBeNull();
+    expect(keyDown(press({ code: "KeyQ", key: "q", altKey: true }), idle).command).toBeNull();
+    expect(keyDown(press({ code: "KeyQ", key: "q", repeat: true }), idle).command).toBeNull();
+    expect(keyDown(press({ code: "KeyQ", key: "q", inTextEntry: true }), idle).command).toBeNull();
+  });
+
+  it("finishes the polygon with Shift+Enter", () => {
+    expect(keyDown(press({ key: "Enter", shiftKey: true }), { drawing: true, tool: "room" }).command).toBe("finish-polygon");
+  });
+
   it("undoes with Ctrl+Z or Cmd+Z and redoes with Shift, leaving text fields their own undo", () => {
     expect(keyDown(press({ key: "z", ctrlKey: true }), idle)).toEqual({ command: "undo", preventDefault: true });
     expect(keyDown(press({ key: "z", metaKey: true }), idle).command).toBe("undo");

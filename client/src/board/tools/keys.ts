@@ -1,5 +1,7 @@
 // What a key pressed on the board does, apart from where it was pressed.
 
+import type { Tool } from "../../state/board.svelte";
+
 export interface KeyPress {
   code: string;
   key: string;
@@ -14,15 +16,25 @@ export interface KeyPress {
   inSpaceControl: boolean;
 }
 
+export const TOOL_KEYS: readonly { tool: Tool; code: string; label: string }[] = [
+  { tool: "pan", code: "Digit1", label: "1" },
+  { tool: "select", code: "Digit2", label: "2" },
+  { tool: "room", code: "Digit3", label: "3" },
+  { tool: "poi", code: "KeyQ", label: "Q" },
+  { tool: "note", code: "KeyW", label: "W" },
+  { tool: "line", code: "KeyE", label: "E" },
+];
+
 export interface BoardKeyState {
   drawing: boolean;
   tool: string;
 }
 
-export type KeyCommand = "hold-space" | "finish-polygon" | "abandon-polygon" | "drop-style" | "delete" | "undo" | "redo";
+export type KeyCommand = "hold-space" | "finish-polygon" | "abandon-polygon" | "drop-style" | "choose-tool" | "delete" | "undo" | "redo";
 
 export interface KeyAction {
   command: KeyCommand | null;
+  tool?: Tool;
   preventDefault: boolean;
 }
 
@@ -41,8 +53,13 @@ export function keyDown(press: KeyPress, state: BoardKeyState): KeyAction {
     return { command: "drop-style", preventDefault: false };
   }
 
-  if (press.key === "Delete" && !press.repeat && !press.inTextEntry) {
-    return { command: "delete", preventDefault: false };
+  if ((press.key === "Delete" || press.key === "Backspace") && !press.repeat && !press.inTextEntry) {
+    return { command: "delete", preventDefault: press.key === "Backspace" };
+  }
+
+  const chosen = TOOL_KEYS.find((entry) => entry.code === press.code);
+  if (chosen && !press.ctrlKey && !press.metaKey && !press.altKey && !press.repeat && !press.inTextEntry) {
+    return { command: "choose-tool", tool: chosen.tool, preventDefault: true };
   }
 
   if (isHistoryShortcut(press) && !press.inTextEntry) {
