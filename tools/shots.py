@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run
-"""Screenshot the threshold pages and the board into spec/design/shots/ for design review."""
+"""Screenshot the threshold pages and the board into out/shots/ for design review."""
 
 import argparse
 import json
@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 from steps import objects as objs  # noqa: E402
 from steps.harness import ServerProcess, chromium_executable  # noqa: E402
 
-SHOTS = ROOT / "spec" / "design" / "shots"
+SHOTS = ROOT / "out" / "shots"
 OPS_PATH = re.compile(r"/c/[^/]+/ops$")
 WIDTHS: dict[str, dict[str, int]] = {
     "desktop": {"width": 1440, "height": 900},
