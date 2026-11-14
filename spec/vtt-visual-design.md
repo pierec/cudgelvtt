@@ -178,13 +178,13 @@ name.
 Landing:
 
 - Wordmark: `Cudgel VTT`
-- Create form: label "Chamber name" (no placeholder — empty until a name
-  generator ships in v2), button "Create chamber"
+- Create form: no field; the line "Open a new chamber. It gets a name you can
+  change inside." and button "Create chamber". The page names the chamber
+  `The {Adjective} {Place}` ([UI-10d])
 - Join form: label "Obol"; button "Join"
 - Obol reveal: "Your chamber is …" (chamber link), "obol: …", button "Copy",
   "This obol cannot be shown again. Keep it to let others in."
-- Errors: "Enter a name of 1 to 120 characters." · "This server holds no more
-  chambers." · "That obol does not open this chamber." · generic: "Could not
+- Errors: "This server holds no more chambers." · "That obol does not open this chamber." · generic: "Could not
   create the chamber. Try again." / "Could not join the chamber. Try again."
 
 Join page: heading is the chamber name; label "Obol"; button "Enter"; same
@@ -203,7 +203,8 @@ convertible into the real page.
 - Landing: `form#create` (action `/chambers`) and `form#join` (action
   `/join`); the join page has a single unnamed form posting to `/join`
 - a `p[role="alert"][hidden]` inside every form
-- input `name` attributes `name` (create) / `obol` (FormData serializes them)
+- input `name` attribute `obol` on the join forms (FormData serializes it);
+  the create form has no input
 - the reveal: `section[aria-label="obol"][hidden]` containing
   `a[data-chamber-link]`, `code[data-obol]` and a `button` named "Copy"
 - the accessible names listed under *Copy*
@@ -407,3 +408,10 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     face at 0.7rem. On the pressed tool the chip takes the pale bone text of the
     button. Chips are `aria-hidden`; the shortcut is named by
     `aria-keyshortcuts`, and the accessible name stays the label.
+
+## Decisions taken (2026-11-14, create panel)
+
+38. The create panel has **no name field**, only a one-line explanation and the
+    "Create chamber" button, aligned with the join panel's button. The landing
+    page generates `The {Adjective} {Place}` names ([UI-10d]), superseding 12;
+    the server's "Untitled chamber" default stays for API callers.
