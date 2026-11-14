@@ -4,11 +4,11 @@ import { gridLines, MIN_GRID_SPACING } from "../src/render/grid";
 import { DEFAULT_PALETTE, paletteOf } from "../src/render/palette";
 
 describe("palette from CSS custom properties", () => {
-  it("takes the background from --paper and the grid, outline and text from --ink", () => {
-    const tokens: Record<string, string> = { "--paper": " #000001", "--ink": "#000002 " };
+  it("takes the background from --paper, the grid, outline and text from --ink and the highlight from --flame", () => {
+    const tokens: Record<string, string> = { "--paper": " #000001", "--ink": "#000002 ", "--flame": "#000003" };
     const palette = paletteOf((property) => tokens[property] ?? "");
 
-    expect(palette).toEqual({ background: "#000001", grid: "#000002", outline: "#000002", text: "#000002" });
+    expect(palette).toEqual({ background: "#000001", grid: "#000002", outline: "#000002", text: "#000002", highlight: "#000003" });
   });
 
   it("falls back to the default for a property the page does not define", () => {

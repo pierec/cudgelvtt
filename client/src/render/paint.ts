@@ -6,6 +6,7 @@ import { isPolygon, isResizable } from "../domain/model";
 import type { View } from "../domain/view";
 import type { BoardObject, Point } from "../domain/wire";
 import { gridLines } from "./grid";
+import type { LiveHighlights } from "./highlight";
 import { outlinePoints } from "./layout";
 import type { ItemLabel, LineItem, NoteItem, RenderItem } from "./layout";
 import type { Palette } from "./palette";
@@ -20,6 +21,8 @@ const NOTE_FONT = "sans-serif";
 const HANDLE_SIZE = 8;
 const EDGE_HANDLE_SIZE = 6;
 const CLIP_MARK_SIZE = 6;
+const HALO_WIDTH = 10;
+const GHOST_LINE_WIDTH = 1.5;
 
 export interface ImageSource {
   get(file: string): CanvasImageSource | undefined;
@@ -70,6 +73,7 @@ export function draw(
   images: ImageSource,
   drawing?: readonly Point[] | null,
   sizeReadout?: LabelText | null,
+  highlights?: LiveHighlights,
 ): void {
   const canvas = context.canvas;
 
@@ -83,8 +87,16 @@ export function draw(
   context.lineWidth = 1 / view.zoom;
   context.strokeStyle = palette.outline;
 
+  if (highlights) {
+    drawHalos(context, renderList, highlights, view.zoom, palette.highlight);
+  }
+
   for (const item of renderList) {
     drawItem(context, item, objects.get(item.id), images, palette);
+  }
+
+  if (highlights) {
+    drawGhosts(context, highlights, view.zoom, palette.outline);
   }
 
   for (const item of renderList.filter((candidate) => selection.includes(candidate.id))) {
@@ -164,6 +176,57 @@ function drawHandles(context: CanvasRenderingContext2D, points: readonly Point[]
   }
 }
 
+// Under the objects, so each one covers the inner half of its halo and only a glow around it shows.
+function drawHalos(context: CanvasRenderingContext2D, renderList: readonly RenderItem[], highlights: LiveHighlights, zoom: number, color: string): void {
+  const alphas = new Map(highlights.halos.map((halo) => [halo.id, halo.alpha]));
+
+  context.save();
+  context.lineJoin = "round";
+  context.lineCap = "round";
+  context.strokeStyle = color;
+
+  for (const item of renderList) {
+    const alpha = alphas.get(item.id);
+    if (alpha === undefined) {
+      continue;
+    }
+
+    context.globalAlpha = alpha;
+    context.lineWidth = HALO_WIDTH / zoom + (item.kind === "line" ? item.width : 0);
+    context.beginPath();
+    traceOutline(context, item);
+    context.stroke();
+  }
+
+  context.restore();
+}
+
+function drawGhosts(context: CanvasRenderingContext2D, highlights: LiveHighlights, zoom: number, color: string): void {
+  context.save();
+  context.lineJoin = "round";
+  context.strokeStyle = color;
+
+  for (const ghost of highlights.ghosts) {
+    context.globalAlpha = ghost.alpha;
+    context.lineWidth = GHOST_LINE_WIDTH / zoom + (ghost.item.kind === "line" ? ghost.item.width : 0);
+    context.beginPath();
+    traceOutline(context, ghost.item);
+    context.stroke();
+  }
+
+  context.restore();
+}
+
+function traceOutline(context: CanvasRenderingContext2D, item: RenderItem): void {
+  if (item.kind === "line") {
+    tracePath(context, item.path);
+  } else if ((item.kind === "room" || item.kind === "shape") && item.radii) {
+    context.ellipse(item.center.x, item.center.y, item.radii.x, item.radii.y, (item.rot * Math.PI) / 180, 0, 2 * Math.PI);
+  } else {
+    tracePolygon(context, outlinePoints(item));
+  }
+}
+
 function drawSelectionMark(context: CanvasRenderingContext2D, item: RenderItem, zoom: number): void {
   context.beginPath();
   if (item.kind === "line") {
@@ -188,11 +251,7 @@ function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: B
   }
 
   context.beginPath();
-  if ((item.kind === "room" || item.kind === "shape") && item.radii) {
-    context.ellipse(item.center.x, item.center.y, item.radii.x, item.radii.y, (item.rot * Math.PI) / 180, 0, 2 * Math.PI);
-  } else {
-    tracePolygon(context, outlinePoints(item));
-  }
+  traceOutline(context, item);
 
   context.fillStyle = colorOf(object) || FALLBACK_FILL;
   context.fill();

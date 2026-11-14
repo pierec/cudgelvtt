@@ -31,7 +31,12 @@
       scheduled = true;
       requestAnimationFrame(() => {
         scheduled = false;
-        draw(context, devicePixelRatio, store.view, palette, store.meta.grid_period, store.renderList, store.shown, store.selection, images, store.drawing?.vertices ?? null, store.sizeReadout());
+        const highlights = store.highlights.live(performance.now());
+        draw(context, devicePixelRatio, store.view, palette, store.meta.grid_period, store.renderList, store.shown, store.selection, images, store.drawing?.vertices ?? null, store.sizeReadout(), highlights);
+
+        if (highlights.halos.length > 0 || highlights.ghosts.length > 0) {
+          paint();
+        }
       });
     };
 

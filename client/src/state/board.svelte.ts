@@ -10,7 +10,9 @@ import { createOpQueue, keepEventStream, postName } from "../domain/sync";
 import type { OpQueue, StreamKeeper } from "../domain/sync";
 import { createView } from "../domain/view";
 import type { View } from "../domain/view";
-import type { BoardObject, ChamberMeta, ObjectPatch, OpDraft, Peer, Point, Props, SubmittedOp } from "../domain/wire";
+import type { BoardObject, ChamberMeta, ObjectPatch, OpDraft, OpEvent, Peer, Point, Props, SubmittedOp } from "../domain/wire";
+import { changesOf, createHighlights } from "../render/highlight";
+import type { Highlights } from "../render/highlight";
 import { layout } from "../render/layout";
 import type { Measure, RenderItem } from "../render/layout";
 import type { LabelText } from "../render/paint";
@@ -107,6 +109,7 @@ export class BoardStore {
   brushStyle: Style | null = null;
   gesture: Gesture | null = null;
   previews: Preview[] = [];
+  readonly highlights: Highlights = createHighlights();
 
   private readonly measure: Measure;
   private readonly pendingDeletes = new Set<string>();
@@ -150,6 +153,22 @@ export class BoardStore {
 
   setToolStyle(tool: Tool, change: Style): void {
     this.toolStyles = { ...this.toolStyles, [tool]: { ...this.toolStyles[tool], ...change } };
+  }
+
+  // Marks what a live op changed: fainter and briefer for this tab's own ops, which it has already previewed.
+  private highlightChanges(event: OpEvent, before: string[]): void {
+    const { changed, removed } = changesOf(event, before, this.model.objects);
+    const strength = event.client_id === this.model.clientId ? "own" : "full";
+    const now = performance.now();
+
+    const gone = new Set(removed);
+    for (const item of this.renderList.filter((entry) => gone.has(entry.id))) {
+      this.highlights.ghost(item, strength, now);
+    }
+
+    for (const id of changed) {
+      this.highlights.mark(id, strength, now);
+    }
   }
 
   // The board changed under whatever gesture is in progress, which may have to restate its preview.
@@ -505,6 +524,7 @@ export class BoardStore {
           }
 
           this.synced = true;
+          this.highlights.reset();
           applySnapshot(this.model, snapshot);
           this.ops.resync(snapshot.seq);
           this.peers = this.model.peers;
@@ -520,7 +540,9 @@ export class BoardStore {
 
         op: (event) => {
           this.history.observe(event, this.model.objects);
+          const before = [...this.model.objects.keys()];
           applyOpEvent(this.model, event);
+          this.highlightChanges(event, before);
           if (event.op.type === "clear") {
             this.history.clear();
           }
