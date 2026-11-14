@@ -954,7 +954,7 @@ def _(vtt: Vtt, who: str, color: str):
     helper = vtt.member(OTHER_CHAMBER_HELPER)
     joined = helper.join(other)
     assert joined.status == 200, f"the helper could not join the other chamber: {joined.status} {joined.text}"
-    shape = objs.shape(x=100, y=100, w=20, h=20, shape="hex")
+    shape = objs.shape(x=100, y=100, w=20, h=20, shape="ellipse")
     added = helper.post_op(objs.add_op(shape))
     assert added.status == 200, f"seeding the other chamber failed: {added.status} {added.text}"
 
@@ -1121,6 +1121,11 @@ def _(vtt: Vtt, kind: str, points: str, who: str):
 def _(vtt: Vtt, nick: str, points: str, who: str):
     expected = parse_points(points)
     expect_model(page_of(vtt, who), vtt.objects.id_of(nick), lambda obj: points_match(obj["props"].get("points"), expected, TOLERANCE), f"{nick!r} with points {expected} in {who}'s model")
+
+
+@then(rx("{nick} has {n} points in {who}'s model", nick=QUOTED("nick"), n=INT("n"), who=WHO()))
+def _(vtt: Vtt, nick: str, n: int, who: str):
+    expect_model(page_of(vtt, who), vtt.objects.id_of(nick), lambda obj: len(obj["props"].get("points") or []) == n, f"{nick!r} with {n} points in {who}'s model")
 
 
 @then(rx("{nick} has no points in {who}'s model", nick=QUOTED("nick"), who=WHO()))

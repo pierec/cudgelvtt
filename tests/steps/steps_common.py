@@ -31,7 +31,7 @@ DRAG_INTERMEDIATE = 3
 FORM_BLOCK = re.compile(r"<form\b.*?</form\s*>", re.IGNORECASE | re.DOTALL)
 OBOL_INPUT = re.compile(r"<input\b[^>]*obol", re.IGNORECASE | re.DOTALL)
 STATIC_SCRIPT = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["']/static/[^"']+["']""", re.IGNORECASE | re.DOTALL)
-SHAPE = ENUM("shape", "rect", "ellipse", "triangle", "hex", "poly")
+SHAPE = ENUM("shape", "rect", "ellipse", "poly")
 LOST_SOUL = re.compile(r"Lost soul #[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}")
 
 
