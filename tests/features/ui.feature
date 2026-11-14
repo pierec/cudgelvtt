@@ -346,6 +346,12 @@ Feature: User interface
     Then the obol is displayed
     And a warning says it cannot be shown again
 
+  @UI-10d @ui
+  Scenario: A chamber created from the landing page gets a generated name
+    Given a visitor on the landing page
+    When the visitor creates a chamber
+    Then the created chamber has a generated name
+
   @UI-10c @ui
   Scenario: The shown obol can be copied
     Given a visitor shown the obol of a new chamber

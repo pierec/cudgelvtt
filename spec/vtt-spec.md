@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.29, frozen for the v1 acceptance suite.
+Status: v0.30, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -523,6 +523,7 @@ Selected-room popover:
 - [UI-10] (tombstone) withdrawn: the board has no share panel; the chamber URL in the browser's address bar is the link to share ([CHAM-2]).
 - [UI-10b] After creating a chamber, the obol is shown once, with a warning that it cannot be shown again.
 - [UI-10c] A Copy button beside the shown obol puts exactly the obol on the clipboard.
+- [UI-10d] Creating a chamber from the landing page asks for nothing: the page names the chamber `The {adjective} {place}` from built-in word lists, and any member can rename it later ([CHAM-7]).
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
 - [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as markup, in both server-rendered pages and the client.
 - [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and shapes include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; rooms, shapes, POIs and lines with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices`, `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
@@ -615,6 +616,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.30: the landing page opened on a chamber-name box, and only the button below it said the box was for creating a chamber. Creating now takes one button, and the page names the chamber at random so that nobody collects a pile of "Untitled chamber"s; a name is easy to change inside. The server's default for an unnamed chamber is unchanged. Added [UI-10d].
 - v0.29: a placing tool shows its options before anything is placed, so a room, shape, POI or line comes out shaped, colored and routed as wanted instead of being fixed up afterwards. The options take the popover's place while the tool is active, hold for the tab until changed, and stay apart from the selection's properties. Reworded [UI-22d]; added [UI-33], [UI-33b], [UI-33c], [UI-33d], [UI-33e].
 - v0.28: the toolbar gets quicker to drive. "Feature" read as a software word, so the marker becomes a POI (point of interest), on the wire and in storage too; stored chambers holding features are dev data and are not migrated (ADR 0032). The image tool goes, since images arrive by dropping a file. The tools are reordered and gain keys, `1` `2` `3` for pan, select and room and `Q` `W` `E` for POI, note and line, shown on their buttons. Right-drag pans, Backspace deletes like Delete, and holding Shift replaces the keep-tool toggle. Reworded [OBJ-5b], [OBJ-6], [OBJ-15], [OBJ-17], [OPS-10j], [UI-1], [UI-1c], [UI-7b], [UI-13], [UI-23b], [UI-24f], [UI-24g], [UI-24h], [UI-26] to [UI-26g], [UI-29], [UI-31]; withdrew [UI-24i]; added [UI-1d], [UI-1e], [UI-24j].
 - v0.27: the board drops its share panel, since the browser's address bar already holds the chamber URL, and gains a way back: the wordmark in the top bar links to the landing page. The swatch row offers the selected kind's default color, so a recolored object can be returned to it. Withdrew [UI-10]; added [UI-22d], [UI-32].
