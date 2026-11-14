@@ -506,6 +506,13 @@ objects stops producing strays. Redesigned mid-milestone in spec v0.21
 
 ### M4 - Undo and playtest polish
 - **Selector:** `undo`, then the full suite.
+- [x] POIs absorb shapes (spec v0.34, ADR 0034). The `shape` kind and tool
+      go; a POI is a `point`, `rect` or `poly`, placed and drawn by the POI
+      tool, and POI geometry snaps to the half-grid. New scenarios carry
+      `@poikinds`.
+- [x] Updates name their kind (spec v0.35, ADR 0035). Rooms and POIs keep
+      separate prop types, so an `update` names the kind it patches and a
+      mismatch is `kind_mismatch`.
 
 ### M5 - Look & feel (not BDD-driven)
 The visual identity from `spec/vtt-visual-design.md`, following mock variant
