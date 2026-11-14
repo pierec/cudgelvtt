@@ -809,6 +809,51 @@ def _(vtt: Vtt, ui_memo: JSON, who: str, width: int, height: int, color: str):
     ui_memo["new_image"] = page.new_object_id()
 
 
+@given(rx("{who} has a {width} by {height} image on the clipboard", who=WHO(), width=INT("width"), height=INT("height")))
+def _(vtt: Vtt, who: str, width: int, height: int):
+    page_of(vtt, who).put_image_on_clipboard(images.png_solid(width, height, images.COLORS["red"]))
+
+
+@given(rx("{who} moved to another chamber", who=WHO()))
+def _(vtt: Vtt, who: str):
+    reply = vtt.create_chamber("Other")
+    assert reply.status == 201, f"chamber creation failed: {reply.status} {reply.text}"
+    vtt.open_chamber_page(who)
+
+
+@then(rx("{who} sent no upload during the gesture", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    uploads = [r for r in page.sent_requests() if r["kind"] == "upload"]
+    assert not uploads, f"{who} sent {len(uploads)} upload(s) during the gesture"
+
+
+@then(rx("the new image is centered in {who}'s view", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    object_id = page.new_object_id_of_kind("image")
+    grid = float(page.model_meta().get("grid_period") or 0)
+
+    def centered() -> bool:
+        found = page.model_object(object_id) or {}
+        if "x" not in found:
+            return False
+        view_x, view_y = page.view_center()
+        slack = grid / 2 + 1e-6
+        return abs(found["x"] + found["w"] / 2 - view_x) <= slack and abs(found["y"] + found["h"] / 2 - view_y) <= slack
+
+    expect_eventually(centered, RECEIVE_SECONDS, f"the new image centered in {who}'s view, within snapping by grid period {grid}")
+
+
+@then("the help explains that pasting an image adds it")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    expect_eventually(page.help_visible, RECEIVE_SECONDS, "the help being open")
+    text = " ".join(page.help_text().lower().split())
+    assert "paste an image" in text, f"the help does not explain pasting an image: {text!r}"
+
+
 def expect_canvas_color(page: Chamber, points: Callable[[], list[Point]], color: str, what: str) -> None:
     expected = images.COLORS[color]
 
@@ -1040,7 +1085,7 @@ def _(vtt: Vtt, who: str, other: str, tool: str):
     expect_eventually(lambda: page.tool() == tool, RECEIVE_SECONDS, f"{who}'s {tool} tool becoming active again")
 
 
-@then(rx("the selection is the new {kind}", kind=OBJECT_WORD("kind", "room", "line", "poi", "note")))
+@then(rx("the selection is the new {kind}", kind=OBJECT_WORD("kind", "room", "line", "poi", "note", "image")))
 def _(vtt: Vtt, kind: str):
     page = sole_page(vtt)
     object_id = new_object_of_kind(page, kind)

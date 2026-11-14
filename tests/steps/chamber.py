@@ -221,6 +221,12 @@ def _hit(entry: JSON, point: Point) -> bool:
     return _inside(point, [_point(c) for c in entry["corners"]])
 
 
+def _hit_near(entry: JSON, point: Point, reach: float = 1.0) -> bool:
+    """Whether `point` or a point within `reach` of it hits the entry, so an entry's edge counts as covering its border."""
+    x, y = point
+    return any(_hit(entry, (x + dx, y + dy)) for dx in (-reach, 0, reach) for dy in (-reach, 0, reach))
+
+
 def _grid_over(polygon: list[Point], steps: int = 9) -> list[Point]:
     """Points of a coarse grid over the polygon's bounds that lie inside it, nearest the bounds' center first."""
     left, top, right, bottom = _bounds(polygon)
@@ -277,6 +283,9 @@ class Chamber:
             tab = cls(vtt, who, context, context.new_page())
             tab.joined = True
             tab.load_chamber_page()
+            if not vtt.clipboard_cleared:
+                tab.clear_clipboard()
+                vtt.clipboard_cleared = True
             return tab
         except BaseException:
             context.close()
@@ -854,7 +863,7 @@ class Chamber:
         for candidate, on_path in self._pick_candidates(entry):
             if not (on_path or _hit(entry, candidate)):
                 continue
-            if any(_hit(other, candidate) for other in above) or not self._on_screen(candidate):
+            if any(_hit_near(other, candidate) for other in above) or not self._on_screen(candidate):
                 continue
             return candidate
         raise AssertionError(f"no point of {object_id} is clickable in {self.name}'s view (covered or off-screen)")
@@ -1012,6 +1021,26 @@ class Chamber:
 
     def drop_image(self, width: int, height: int, at: Point | None = None) -> None:
         self.drop_image_file(images.png(width, height), "dropped.png", "image/png", at)
+
+    def clear_clipboard(self) -> None:
+        """The headless browser shares one system clipboard across contexts, so a scenario starts it empty."""
+        self.page.evaluate("() => navigator.clipboard.writeText('')")
+
+    def put_image_on_clipboard(self, content: bytes, mime: str = "image/png") -> None:
+        self.page.evaluate(
+            """async ([data, type]) => {
+              const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+              await navigator.clipboard.write([new ClipboardItem({ [type]: new Blob([bytes], { type }) })]);
+            }""",
+            [base64.b64encode(content).decode(), mime],
+        )
+
+    def view_center(self) -> Point:
+        """The world point at the center of the canvas."""
+        box = self._canvas_box()
+        origin, unit = self.world_to_screen((0, 0)), self.world_to_screen((1, 0))
+        scale = unit[0] - origin[0]
+        return (box["width"] / 2 - origin[0]) / scale, (box["height"] / 2 - origin[1]) / scale
 
     def drop_image_file(self, content: bytes, filename: str, mime: str, at: Point | None = None) -> None:
         """A synthetic `DataTransfer` drop on the canvas; `at` is a world point, default the canvas center."""

@@ -474,11 +474,11 @@ def _(vtt: Vtt, who: str):
     vtt.member(who).fetch_image(vtt.last_upload["reply"].json["file"])
 
 
-@given(rx("an image {nick} referencing that upload{at} sized {size}", nick=QUOTED("nick"), at=OPT(" at ", POINT()), size=SIZE()))
-def _(vtt: Vtt, nick: str, x: float | None, y: float | None, w: float, h: float):
+@given(rx("an image {nick} referencing that upload{at} sized {size}{inside}", nick=QUOTED("nick"), at=OPT(" at ", POINT()), size=SIZE(), inside=OPT(" inside ", QUOTED("parent"))))
+def _(vtt: Vtt, nick: str, x: float | None, y: float | None, w: float, h: float, parent: str | None):
     assert vtt.last_upload is not None, "no upload has been made"
     uploaded = vtt.last_upload["reply"].json
-    fields = object_fields(vtt, x or 0, y or 0, w, h)
+    fields = object_fields(vtt, x or 0, y or 0, w, h, None, None, parent)
     vtt.seed(nick, objs.image(file=uploaded["file"], natural_w=uploaded["natural_w"], natural_h=uploaded["natural_h"], **fields))
 
 

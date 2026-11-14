@@ -87,6 +87,7 @@ class Vtt:
         self.last_upload: JSON | None = None
         self.last_page: Reply | None = None
         self.chamber_pages: dict[str, "Chamber"] = {}
+        self.clipboard_cleared = False
         self._marked = False
         self._log_mark = 0
 
