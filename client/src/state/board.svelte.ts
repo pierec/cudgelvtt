@@ -11,7 +11,7 @@ import type { OpQueue, StreamKeeper } from "../domain/sync";
 import { createView } from "../domain/view";
 import type { View } from "../domain/view";
 import type { BoardObject, ChamberMeta, ObjectPatch, OpDraft, OpEvent, Peer, Point, Props, SubmittedOp } from "../domain/wire";
-import { changesOf, createHighlights } from "../render/highlight";
+import { changesOf, createHighlights, moveOffset } from "../render/highlight";
 import type { Highlights } from "../render/highlight";
 import { layout } from "../render/layout";
 import type { Measure, RenderItem } from "../render/layout";
@@ -155,10 +155,12 @@ export class BoardStore {
     this.toolStyles = { ...this.toolStyles, [tool]: { ...this.toolStyles[tool], ...change } };
   }
 
-  // Marks what a live op changed: fainter and briefer for this tab's own ops, which it has already previewed.
-  private highlightChanges(event: OpEvent, before: string[]): void {
+  // Marks what a live op changed. Another member's new objects fade in and moved ones slide over from where they
+  // were; this tab's own ops, already previewed in place, only get a faint halo.
+  private highlightChanges(event: OpEvent, before: string[], previous: BoardObject | undefined): void {
     const { changed, removed } = changesOf(event, before, this.model.objects);
-    const strength = event.client_id === this.model.clientId ? "own" : "full";
+    const own = event.client_id === this.model.clientId;
+    const strength = own ? "own" : "full";
     const now = performance.now();
 
     const gone = new Set(removed);
@@ -166,8 +168,21 @@ export class BoardStore {
       this.highlights.ghost(item, strength, now);
     }
 
+    if (!own && event.op.type === "update") {
+      const offset = moveOffset(previous, event.op.patch);
+      const origin = this.entryOf(event.op.id);
+      if (offset && origin) {
+        this.highlights.ghost(origin, strength, now);
+        this.highlights.slide(origin.id, offset, now);
+      }
+    }
+
     for (const id of changed) {
-      this.highlights.mark(id, strength, now);
+      if (!own && event.op.type === "add" && event.op.object.id === id) {
+        this.highlights.appear(id, now);
+      } else {
+        this.highlights.mark(id, strength, now);
+      }
     }
   }
 
@@ -541,8 +556,9 @@ export class BoardStore {
         op: (event) => {
           this.history.observe(event, this.model.objects);
           const before = [...this.model.objects.keys()];
+          const previous = event.op.type === "update" ? this.model.objects.get(event.op.id) : undefined;
           applyOpEvent(this.model, event);
-          this.highlightChanges(event, before);
+          this.highlightChanges(event, before, previous);
           if (event.op.type === "clear") {
             this.history.clear();
           }

@@ -92,7 +92,18 @@ export function draw(
   }
 
   for (const item of renderList) {
+    const offset = highlights?.offsets.get(item.id);
+    const opacity = highlights?.opacity.get(item.id);
+    if (offset === undefined && opacity === undefined) {
+      drawItem(context, item, objects.get(item.id), images, palette);
+      continue;
+    }
+
+    context.save();
+    context.translate(offset?.x ?? 0, offset?.y ?? 0);
+    context.globalAlpha = opacity ?? 1;
     drawItem(context, item, objects.get(item.id), images, palette);
+    context.restore();
   }
 
   if (highlights) {
@@ -178,23 +189,25 @@ function drawHandles(context: CanvasRenderingContext2D, points: readonly Point[]
 
 // Under the objects, so each one covers the inner half of its halo and only a glow around it shows.
 function drawHalos(context: CanvasRenderingContext2D, renderList: readonly RenderItem[], highlights: LiveHighlights, zoom: number, color: string): void {
-  const alphas = new Map(highlights.halos.map((halo) => [halo.id, halo.alpha]));
-
   context.save();
   context.lineJoin = "round";
   context.lineCap = "round";
   context.strokeStyle = color;
 
   for (const item of renderList) {
-    const alpha = alphas.get(item.id);
+    const alpha = highlights.halos.get(item.id);
     if (alpha === undefined) {
       continue;
     }
 
+    const offset = highlights.offsets.get(item.id) ?? { x: 0, y: 0 };
     context.globalAlpha = alpha;
     context.lineWidth = HALO_WIDTH / zoom + (item.kind === "line" ? item.width : 0);
     context.beginPath();
+    context.save();
+    context.translate(offset.x, offset.y);
     traceOutline(context, item);
+    context.restore();
     context.stroke();
   }
 
