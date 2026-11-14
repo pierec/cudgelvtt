@@ -532,6 +532,11 @@
   overflow: hidden;
 }
 
+.board #popover [data-part="default-color"] + ul {
+  padding-left: 6px;
+  border-left: 1px solid var(--hairline);
+}
+
 .board #popover .swatch:hover {
   border-color: var(--flame);
 }

@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 272/272. Scenarios passing: 488/488.
+IDs green: 273/273. Scenarios passing: 488/488.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -217,7 +217,6 @@ IDs green: 272/272. Scenarios passing: 488/488.
 | UI-8 | GREEN | 2 | ui |
 | UI-8b | GREEN | 14 | ui |
 | UI-9 | GREEN | 2 | ui |
-| UI-10 | GREEN | 2 | ui |
 | UI-10b | GREEN | 1 | ui |
 | UI-10c | GREEN | 1 | ui |
 | UI-11 | GREEN | 4 | ui |
@@ -240,6 +239,7 @@ IDs green: 272/272. Scenarios passing: 488/488.
 | UI-22 | GREEN | 3 | ui |
 | UI-22b | GREEN | 1 | ui |
 | UI-22c | GREEN | 2 | ui |
+| UI-22d | GREEN | 1 | ui |
 | UI-23 | GREEN | 3 | ui |
 | UI-23b | GREEN | 6 | ui |
 | UI-23c | GREEN | 2 | ui |
@@ -276,6 +276,7 @@ IDs green: 272/272. Scenarios passing: 488/488.
 | UI-31 | GREEN | 2 | ui |
 | UI-31b | GREEN | 2 | ui |
 | UI-31c | GREEN | 2 | ui |
+| UI-32 | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -602,8 +603,6 @@ IDs green: 272/272. Scenarios passing: 488/488.
 | ui.feature | Snapping off keeps exact positions | PASS |
 | ui.feature | Renaming in the top bar reaches other members | PASS |
 | ui.feature | Changing the grid in the top bar reaches other members | PASS |
-| ui.feature | The share panel shows the link | PASS |
-| ui.feature | The share panel withholds the obol | PASS |
 | ui.feature | The obol is displayed once after creation | PASS |
 | ui.feature | The shown obol can be copied | PASS |
 | ui.feature | The landing page admits a visitor with the obol alone | PASS |
@@ -654,6 +653,7 @@ IDs green: 272/272. Scenarios passing: 488/488.
 | ui.feature | A swatch applies its color in one click | PASS |
 | ui.feature | Recent colors survive a reload | PASS |
 | ui.feature | Another chamber keeps its own recent colors | PASS |
+| ui.feature | The default swatch restores a kind's default color | PASS |
 | ui.feature | The paintbrush copies a room's style to another room | PASS |
 | ui.feature | Each later click paints one more object | PASS |
 | ui.feature | Only the shared style fields apply | PASS |
@@ -736,6 +736,7 @@ IDs green: 272/272. Scenarios passing: 488/488.
 | ui.feature | A line label sits at the middle of its drawn path | PASS |
 | ui.feature | A room label with an offset is drawn off its default position | PASS |
 | ui.feature | A line label with an offset is drawn off the middle of its path | PASS |
+| ui.feature | The wordmark leads to the landing page | PASS |
 | undo.feature | A reload empties the history | PASS |
 | undo.feature | A second tab has its own history | PASS |
 | undo.feature | An echoed op enters the history | PASS |

@@ -7,6 +7,7 @@ import {
   changedProps,
   createModel,
   createPreview,
+  defaultColorOf,
   gesturePatch,
   isPolygon,
   isResizable,
@@ -314,5 +315,19 @@ describe("props and style", () => {
 
     expect(styleChange(target, { color: "#c9a66b", shape: "hex" })).toEqual({});
     expect(styleChange(target, { color: "#000000", width: 9 })).toEqual({ color: "#000000" });
+  });
+});
+
+describe("defaultColorOf", () => {
+  it("names each kind's default color", () => {
+    expect(defaultColorOf("room")).toBe("#d9d2c3");
+    expect(defaultColorOf("shape")).toBe("#9fc5e8");
+    expect(defaultColorOf("note")).toBe("#ffd966");
+    expect(defaultColorOf("line")).toBe("#6b5b45");
+    expect(defaultColorOf("feature")).toBe("#c9a66b");
+  });
+
+  it("matches the color of a new object", () => {
+    expect(newBox("room", "a", { x: 0, y: 0 }, { x: 10, y: 10 }).props.color).toBe(defaultColorOf("room"));
   });
 });

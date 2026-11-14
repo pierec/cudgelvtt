@@ -125,7 +125,7 @@ export function sameLineEnd(a: LineEnd | undefined, b: LineEnd | undefined): boo
   return left?.object === right?.object && left?.dx === right?.dx && left?.dy === right?.dy;
 }
 
-const LINE_PROPS = { width: 4, route: "elbow", color: "#6b5b45", label: "" } as const;
+export const LINE_PROPS = { width: 4, route: "elbow", color: "#6b5b45", label: "" } as const;
 
 // The `elbow` line drawn by dragging from one world point to another ([UI-16]), anchored at the first, snapped;
 // null when both ends come to the same.

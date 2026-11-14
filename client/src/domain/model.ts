@@ -2,6 +2,7 @@
 
 import { MIN_POLYGON_POINTS, fittedPolygon, worldAnchor } from "./geometry";
 import type { Objects } from "./geometry";
+import { LINE_PROPS } from "./lines";
 import type {
   BoardObject,
   ChamberMeta,
@@ -41,6 +42,20 @@ const BOX_PROPS: Record<BoxKind, () => OutlineProps> = {
 const IMAGE_LONGER_SIDE = 400;
 
 const FEATURE_DEFAULTS = { period: 10, props: { label: "", color: "#c9a66b" } };
+
+export function defaultColorOf(kind: "room" | "shape" | "note" | "line" | "feature"): string {
+  switch (kind) {
+    case "room":
+    case "shape":
+      return BOX_PROPS[kind]().color;
+    case "note":
+      return NOTE_DEFAULTS.props.color;
+    case "line":
+      return LINE_PROPS.color;
+    case "feature":
+      return FEATURE_DEFAULTS.props.color;
+  }
+}
 
 const RESIZABLE_KINDS = ["note", "image", "room", "shape"];
 

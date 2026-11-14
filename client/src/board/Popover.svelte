@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { defaultColorOf } from "../domain/model";
   import type { BoardObject } from "../domain/wire";
   import type { BoardStore } from "../state/board.svelte";
   import { colorsKey, isHexColor, loadColors, rememberColor } from "../state/colors";
@@ -24,6 +25,8 @@
   const only = $derived(selected.length === 1 ? selected[0] : undefined);
   const current = $derived(only && (BOXED_KINDS.includes(only.kind) || only.kind === "line") ? only : undefined);
   const fields = $derived((current?.props ?? {}) as unknown as Record<string, unknown>);
+
+  const defaultColor = $derived(current && current.kind !== "image" ? defaultColorOf(current.kind) : undefined);
 
   function shownFor(kinds: string): boolean {
     return current !== undefined && kinds.split(" ").includes(current.kind);
@@ -95,6 +98,9 @@
       use:shownValue={isHexColor(fields.color) ? fields.color.toLowerCase() : DEFAULT_PICKER_COLOR}
       onchange={(event) => commitColor(event.currentTarget.value.toLowerCase())}
     />
+    {#if defaultColor}
+      <button type="button" class="swatch" data-part="default-color" aria-label="default color" style:background-color={defaultColor} onclick={() => pickSwatch(defaultColor)}>default color</button>
+    {/if}
     <ul data-part="recent-colors" aria-label="recent colors">
       {#each recentColors as color (color)}
         <li><button type="button" class="swatch" aria-label={color} style:background-color={color} onclick={() => pickSwatch(color)}>{color}</button></li>
