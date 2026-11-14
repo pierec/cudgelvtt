@@ -31,7 +31,7 @@ Feature: Lines
         | shape   |
         | note    |
         | image   |
-        | feature |
+        | poi     |
 
     @LINE-2 @OPS-10y @mapping @http
     Scenario: A line end cannot attach to another line

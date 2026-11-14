@@ -112,7 +112,7 @@ Feature: Object model
       | kind    |
       | room    |
       | line    |
-      | feature |
+      | poi     |
 
   @OBJ-6 @mapping @http
   Scenario Outline: Each kind can be added
@@ -126,7 +126,7 @@ Feature: Object model
       | image   |
       | note    |
       | shape   |
-      | feature |
+      | poi     |
 
   @OBJ-7 @mapping @http
   Scenario Outline: Rooms accept every preset shape
@@ -238,8 +238,8 @@ Feature: Object model
     Then the op is rejected with status 422 and code "invalid_size"
 
   @OBJ-15 @mapping @http
-  Scenario: A feature carries its props
-    When Alice adds a feature "Statue" at (0, 0) sized 10 by 10
+  Scenario: A POI carries its props
+    When Alice adds a POI "Statue" at (0, 0) sized 10 by 10
     Then Bob receives "Statue" with props "label, color"
 
   @OBJ-17 @mapping @http
@@ -251,5 +251,5 @@ Feature: Object model
       | kind    |
       | room    |
       | shape   |
-      | feature |
+      | poi     |
       | line    |

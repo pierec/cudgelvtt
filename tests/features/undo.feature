@@ -126,8 +126,8 @@ Feature: Undo and redo
     Then the last end of "Rope" is attached to "Hall" in Alice's model
 
   @UNDO-7c @mapping @ui
-  Scenario: Undoing a feature delete re-attaches lines
-    Given a feature "Gate" at (200, 200) sized 10 by 10
+  Scenario: Undoing a POI delete re-attaches lines
+    Given a POI "Gate" at (200, 200) sized 10 by 10
     And a line "Rope" from (300, 300) to "Gate"
     And Alice deleted "Gate"
     When Alice presses undo

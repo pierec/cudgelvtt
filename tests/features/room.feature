@@ -145,9 +145,9 @@ Feature: Room semantics
       Then the op is rejected with status 422 and code "room_cannot_have_parent"
 
     @ROOM-1 @OBJ-15 @mapping @http
-    Scenario: A feature can stand in a room
+    Scenario: A POI can stand in a room
       Given a rect room "Hall" at (0, 0) sized 40 by 20
-      When Alice adds a feature "Gate" at (15, 15) sized 10 by 10 with parent "Hall"
+      When Alice adds a POI "Gate" at (15, 15) sized 10 by 10 with parent "Hall"
       And Carol joins the chamber
       And Carol connects
       Then Carol's snapshot has "Gate" at (15, 15) inside "Hall"

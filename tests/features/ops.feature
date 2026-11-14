@@ -154,14 +154,14 @@ Feature: Operations
       | shape | red                             |
 
   @OBJ-13 @OPS-10t @mapping @http
-  Scenario Outline: A line or feature color that is not six hex digits is rejected
+  Scenario Outline: A line or POI color that is not six hex digits is rejected
     When Alice adds a <kind> with color "red"
     Then the op is rejected with status 400 and code "invalid_payload"
 
     Examples:
       | kind    |
       | line    |
-      | feature |
+      | poi     |
 
   @OBJ-13 @OPS-10t @http
   Scenario: A props patch with a malformed color is rejected

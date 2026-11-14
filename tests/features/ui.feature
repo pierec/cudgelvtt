@@ -11,15 +11,15 @@ Feature: User interface
     Then the <tool> tool is active
 
     Examples:
-      | tool     |
-      | select   |
-      | pan      |
-      | room     |
-      | shape    |
-      | line     |
-      | note     |
-      | feature  |
-      | image    |
+      | tool       |
+      | pan        |
+      | select     |
+      | room       |
+      | POI        |
+      | note       |
+      | line       |
+      | shape      |
+      | paintbrush |
 
   @UI-1b @ui
   Scenario: The wheel zooms the view
@@ -42,6 +42,62 @@ Feature: User interface
       | method        |
       | space-drag    |
       | a middle-drag |
+      | a right-drag  |
+
+  @UI-1c @ui
+  Scenario: A right press on the canvas opens no context menu
+    When Alice right-clicks the canvas
+    Then the browser's context menu stays closed
+
+  @UI-1d @ui
+  Scenario Outline: A key chooses a tool
+    Given Alice selected the paintbrush tool
+    When Alice presses the <key> key
+    Then the <tool> tool is active
+
+    Examples:
+      | key | tool   |
+      | 1   | pan    |
+      | 2   | select |
+      | 3   | room   |
+      | Q   | POI    |
+      | W   | note   |
+      | E   | line   |
+
+  @UI-1d @ui
+  Scenario: A tool key typed into a note leaves the tool unchanged
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice double-clicked "A"
+    When Alice presses the Q key
+    Then the select tool is active
+
+  @UI-1d @ui
+  Scenario: A tool key with Ctrl leaves the tool unchanged
+    Given Alice selected the paintbrush tool
+    When Alice presses Ctrl+Q
+    Then the paintbrush tool is active
+
+  @UI-1e @ui
+  Scenario Outline: A tool button shows its key
+    Then the <tool> tool button shows the key <key>
+
+    Examples:
+      | tool   | key |
+      | pan    | 1   |
+      | select | 2   |
+      | room   | 3   |
+      | POI    | Q   |
+      | note   | W   |
+      | line   | E   |
+
+  @UI-1e @ui
+  Scenario Outline: A history button shows its shortcut
+    Then the <button> button shows the shortcut <shortcut>
+
+    Examples:
+      | button | shortcut     |
+      | undo   | Ctrl+Z       |
+      | redo   | Ctrl+Shift+Z |
 
   @UI-2 @ui
   Scenario Outline: Dragging out a box creates one object
@@ -177,6 +233,13 @@ Feature: User interface
     Then Alice sent exactly 2 ops during the gesture
 
   @UI-7b @ui
+  Scenario: The Backspace key deletes the selection
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    When Alice presses Backspace
+    Then "A" is gone from Alice's board
+
+  @UI-7b @ui
   Scenario: The popover deletes the selection
     Given a rect room "Hall" at (100, 100) sized 40 by 20
     And Alice selected "Hall"
@@ -248,8 +311,8 @@ Feature: User interface
     Then "Hall" has points (0, 0) (1, 0) (0, 1) in Alice's model
 
   @UI-8b @mapping @ui
-  Scenario: A moved feature snaps to the grid
-    Given a feature "Gate" at (100, 100) sized 10 by 10
+  Scenario: A moved POI snaps to the grid
+    Given a POI "Gate" at (100, 100) sized 10 by 10
     When Alice drags "Gate" so its anchor lands at (153, 207)
     Then "Gate" is at (150, 210) in Alice's model
 
@@ -663,9 +726,9 @@ Feature: User interface
     And "Cord" has color "#aa0000" in Alice's model
 
   @UI-23b @mapping @ui
-  Scenario: A feature takes only the color of a room's style
+  Scenario: A POI takes only the color of a room's style
     Given a hex room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
-    And a feature "Gate" at (300, 100) sized 10 by 10
+    And a POI "Gate" at (300, 100) sized 10 by 10
     And Alice picked up the style of "Vault" with the paintbrush tool
     When Alice clicks "Gate" with the paintbrush tool
     Then Alice sent exactly 1 op during the gesture
@@ -704,8 +767,8 @@ Feature: User interface
     Then the select tool is active
 
   @UI-24g @mapping @ui
-  Scenario: Placing a feature returns to the select tool
-    When Alice clicks (150, 150) with the feature tool
+  Scenario: Placing a POI returns to the select tool
+    When Alice clicks (150, 150) with the POI tool
     Then the select tool is active
 
   @UI-24g @mapping @ui
@@ -747,31 +810,34 @@ Feature: User interface
       | line  |
 
   @UI-24h @mapping @ui
-  Scenario: A click on a feature with the feature tool returns to the select tool
-    Given a feature "Gate" at (100, 100) sized 10 by 10
-    When Alice clicks "Gate" with the feature tool
+  Scenario: A click on a POI with the POI tool returns to the select tool
+    Given a POI "Gate" at (100, 100) sized 10 by 10
+    When Alice clicks "Gate" with the POI tool
     Then the select tool is active
 
-  @UI-24i @mapping @ui
-  Scenario: A kept room tool stays active after placing a room
-    Given Alice turned on keep tool
-    When Alice drags a box with the room tool from (100, 100) to (200, 160)
+  @UI-24j @mapping @ui
+  Scenario: A room drawn with Shift held keeps the room tool
+    When Alice drags a box with the room tool from (100, 100) to (200, 160) holding Shift
     Then the room tool is active
 
-  @UI-24i @mapping @ui
-  Scenario: A kept room tool stays active after selecting an object
+  @UI-24j @mapping @ui
+  Scenario: A POI placed with Shift held keeps the POI tool
+    When Alice shift-clicks (150, 150) with the POI tool
+    Then Alice's model contains a POI at (145, 145) sized 10 by 10
+    And the POI tool is active
+
+  @UI-24j @mapping @ui
+  Scenario: A polygon finished with Shift held keeps the room tool
+    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the room tool
+    And Alice presses Shift+Enter
+    Then the room tool is active
+
+  @UI-24j @mapping @ui
+  Scenario: A shift-click that selects with a placing tool keeps the tool
     Given a note "A" at (10, 10) sized 40 by 40
-    And Alice turned on keep tool
-    When Alice clicks "A" with the room tool
+    When Alice shift-clicks "A" with the room tool
     Then the selection is "A"
     And the room tool is active
-
-  @UI-24i @mapping @ui
-  Scenario: Keep tool lasts across tool changes
-    Given Alice turned on keep tool
-    And Alice switched to the select tool and back to the feature tool
-    When Alice clicks (150, 150) with the feature tool
-    Then the feature tool is active
 
   @UI-24b @mapping @ui
   Scenario: A placed room becomes the selection
@@ -848,11 +914,11 @@ Feature: User interface
     Then the selection is "Rope, Cord"
 
   @UI-24f @mapping @ui
-  Scenario: Shift-click with the feature tool extends the selection
-    Given a feature "Gate" at (100, 100) sized 10 by 10
-    And a feature "Well" at (200, 100) sized 10 by 10
+  Scenario: Shift-click with the POI tool extends the selection
+    Given a POI "Gate" at (100, 100) sized 10 by 10
+    And a POI "Well" at (200, 100) sized 10 by 10
     And Alice selected "Gate"
-    When Alice shift-clicks "Well" with the feature tool
+    When Alice shift-clicks "Well" with the POI tool
     Then the selection is "Gate, Well"
 
   @UI-25 @mapping @ui
@@ -885,145 +951,145 @@ Feature: User interface
     Then Alice shows no size readout
 
   @UI-26 @mapping @ui
-  Scenario: The feature tool places a feature centered on the click
+  Scenario: The POI tool places a POI centered on the click
     Given Alice turned snapping off
-    When Alice clicks (133, 147) with the feature tool
-    Then Alice's model contains a feature at (128, 142) sized 10 by 10
+    When Alice clicks (133, 147) with the POI tool
+    Then Alice's model contains a POI at (128, 142) sized 10 by 10
 
   @UI-26 @UI-8b @mapping @ui
-  Scenario: A placed feature centers on the nearest grid intersection
-    When Alice clicks (133, 147) with the feature tool
-    Then Alice's model contains a feature at (125, 145) sized 10 by 10
+  Scenario: A placed POI centers on the nearest grid intersection
+    When Alice clicks (133, 147) with the POI tool
+    Then Alice's model contains a POI at (125, 145) sized 10 by 10
 
   @UI-26 @mapping @ui
-  Scenario: A placed feature is one grid period square
+  Scenario: A placed POI is one grid period square
     Given the grid period is 20
-    When Alice clicks (133, 147) with the feature tool
-    Then Alice's model contains a feature at (130, 130) sized 20 by 20
+    When Alice clicks (133, 147) with the POI tool
+    Then Alice's model contains a POI at (130, 130) sized 20 by 20
 
   @UI-26 @UI-26b @ROOM-3 @mapping @ui
-  Scenario: A click inside a room places a feature in it
+  Scenario: A click inside a room places a POI in it
     Given a rect room "Hall" at (100, 100) sized 100 by 100
-    When Alice clicks (150, 150) with the feature tool
-    Then the new feature is a child of "Hall" in Alice's model
+    When Alice clicks (150, 150) with the POI tool
+    Then the new POI is a child of "Hall" in Alice's model
 
   @UI-26b @mapping @ui
-  Scenario: A click on a feature with the feature tool selects it
-    Given a feature "Gate" at (100, 100) sized 10 by 10
-    When Alice clicks "Gate" with the feature tool
+  Scenario: A click on a POI with the POI tool selects it
+    Given a POI "Gate" at (100, 100) sized 10 by 10
+    When Alice clicks "Gate" with the POI tool
     Then the selection is "Gate"
     And Alice sent no op during the gesture
 
   @UI-24b @UI-26 @mapping @ui
-  Scenario: A placed feature becomes the selection
-    When Alice clicks (150, 150) with the feature tool
-    Then the selection is the new feature
+  Scenario: A placed POI becomes the selection
+    When Alice clicks (150, 150) with the POI tool
+    Then the selection is the new POI
 
   @UI-26c @UI-26d @mapping @ui
-  Scenario: A feature placed near a wall lands on the wall
+  Scenario: A POI placed near a wall lands on the wall
     Given a rect room "Hall" at (103, 100) sized 100 by 100
-    When Alice clicks (106, 147) with the feature tool
-    Then Alice's render list has the center of the new feature at (103, 150)
-    And the new feature is a child of "Hall" in Alice's model
+    When Alice clicks (106, 147) with the POI tool
+    Then Alice's render list has the center of the new POI at (103, 150)
+    And the new POI is a child of "Hall" in Alice's model
 
   @UI-26c @UI-26d @mapping @ui
-  Scenario: A feature placed just outside a room lands on its wall
+  Scenario: A POI placed just outside a room lands on its wall
     Given a rect room "Hall" at (103, 100) sized 100 by 100
-    When Alice clicks (100, 152) with the feature tool
-    Then Alice's render list has the center of the new feature at (103, 150)
-    And the new feature is a child of "Hall" in Alice's model
+    When Alice clicks (100, 152) with the POI tool
+    Then Alice's render list has the center of the new POI at (103, 150)
+    And the new POI is a child of "Hall" in Alice's model
 
   @UI-26c @mapping @ui
-  Scenario: A feature placed beyond 0.4 of a grid period from a wall snaps to the grid
+  Scenario: A POI placed beyond 0.4 of a grid period from a wall snaps to the grid
     Given a rect room "Hall" at (103.5, 100) sized 100 by 100
-    When Alice clicks (108, 150) with the feature tool
-    Then Alice's render list has the center of the new feature at (110, 150)
+    When Alice clicks (108, 150) with the POI tool
+    Then Alice's render list has the center of the new POI at (110, 150)
 
   @UI-26c @mapping @ui
-  Scenario: A feature in the cell beside a wall stays on the grid
+  Scenario: A POI in the cell beside a wall stays on the grid
     Given a rect room "Hall" at (100, 100) sized 100 by 100
-    When Alice clicks (110, 150) with the feature tool
-    Then Alice's render list has the center of the new feature at (110, 150)
+    When Alice clicks (110, 150) with the POI tool
+    Then Alice's render list has the center of the new POI at (110, 150)
 
   @UI-26c @mapping @ui
-  Scenario: A feature placed beyond one grid period of every wall snaps to the grid
+  Scenario: A POI placed beyond one grid period of every wall snaps to the grid
     Given a rect room "Hall" at (100, 100) sized 100 by 100
-    When Alice clicks (133, 147) with the feature tool
-    Then Alice's render list has the center of the new feature at (130, 150)
+    When Alice clicks (133, 147) with the POI tool
+    Then Alice's render list has the center of the new POI at (130, 150)
 
   @UI-26c @mapping @ui
-  Scenario: A dragged feature lands on the nearest wall
+  Scenario: A dragged POI lands on the nearest wall
     Given a rect room "Hall" at (100, 100) sized 103 by 100
-    And a feature "Gate" at (140, 140) sized 10 by 10
+    And a POI "Gate" at (140, 140) sized 10 by 10
     When Alice drags "Gate" so its center lands at (200, 163)
     Then Alice's render list has the center of "Gate" at (203, 160)
     And "Gate" is a child of "Hall" in Alice's model
 
   @UI-26c @mapping @ui
-  Scenario: The nearest of two rooms takes the feature
+  Scenario: The nearest of two rooms takes the POI
     Given a rect room "Hall" at (100, 100) sized 101 by 100
     And a rect room "Cell" at (206, 100) sized 100 by 100
-    When Alice clicks (204, 150) with the feature tool
-    Then Alice's render list has the center of the new feature at (206, 150)
-    And the new feature is a child of "Cell" in Alice's model
+    When Alice clicks (204, 150) with the POI tool
+    Then Alice's render list has the center of the new POI at (206, 150)
+    And the new POI is a child of "Cell" in Alice's model
 
   @UI-26c @mapping @ui
-  Scenario: Between two equally near rooms the topmost takes the feature
+  Scenario: Between two equally near rooms the topmost takes the POI
     Given a rect room "Hall" at (107, 100) sized 100 by 100
     And a rect room "Cell" at (213, 100) sized 100 by 100
-    When Alice clicks (210, 150) with the feature tool
-    Then Alice's render list has the center of the new feature at (213, 150)
-    And the new feature is a child of "Cell" in Alice's model
+    When Alice clicks (210, 150) with the POI tool
+    Then Alice's render list has the center of the new POI at (213, 150)
+    And the new POI is a child of "Cell" in Alice's model
 
   @UI-26c @mapping @ui
-  Scenario: Between two equally near rooms the room clicked inside takes the feature
+  Scenario: Between two equally near rooms the room clicked inside takes the POI
     Given a rect room "Hall" at (100, 100) sized 203 by 200
     And a rect room "Closet" at (257, 180) sized 40 by 40
-    When Alice clicks (300, 200) with the feature tool
-    Then Alice's render list has the center of the new feature at (303, 200)
-    And the new feature is a child of "Hall" in Alice's model
+    When Alice clicks (300, 200) with the POI tool
+    Then Alice's render list has the center of the new POI at (303, 200)
+    And the new POI is a child of "Hall" in Alice's model
 
   @UI-26g @mapping @ui
-  Scenario: A feature placed on a shared wall belongs to the room it was aimed at
+  Scenario: A POI placed on a shared wall belongs to the room it was aimed at
     Given a rect room "Hall" at (100, 100) sized 103 by 100
     And a rect room "Closet" at (203, 130) sized 40 by 40
-    When Alice clicks (200, 150) with the feature tool
-    Then Alice's render list has the center of the new feature at (203, 150)
-    And the new feature is a child of "Hall" in Alice's model
+    When Alice clicks (200, 150) with the POI tool
+    Then Alice's render list has the center of the new POI at (203, 150)
+    And the new POI is a child of "Hall" in Alice's model
 
   @UI-26g @mapping @ui
-  Scenario: A feature dropped on a shared wall belongs to the room it was aimed at
+  Scenario: A POI dropped on a shared wall belongs to the room it was aimed at
     Given a rect room "Hall" at (100, 100) sized 103 by 100
     And a rect room "Closet" at (203, 130) sized 40 by 40
-    And a feature "Gate" at (140, 140) sized 10 by 10
+    And a POI "Gate" at (140, 140) sized 10 by 10
     When Alice drags "Gate" so its center lands at (200, 150)
     Then Alice's render list has the center of "Gate" at (203, 150)
     And "Gate" is a child of "Hall" in Alice's model
 
   @UI-26c @mapping @ui
-  Scenario: With snapping off a feature does not snap to a wall
+  Scenario: With snapping off a POI does not snap to a wall
     Given a rect room "Hall" at (100, 100) sized 100 by 100
     And Alice turned snapping off
-    When Alice clicks (104, 147) with the feature tool
-    Then Alice's render list has the center of the new feature at (104, 147)
+    When Alice clicks (104, 147) with the POI tool
+    Then Alice's render list has the center of the new POI at (104, 147)
 
   @UI-26d @mapping @ui
-  Scenario: A feature near an ellipse room lands on its outline
+  Scenario: A POI near an ellipse room lands on its outline
     Given an ellipse room "Tower" at (97, 97) sized 106 by 106
-    When Alice clicks (189, 117) with the feature tool
-    Then Alice's render list has the center of the new feature at (192.4, 118.2)
-    And the new feature is a child of "Tower" in Alice's model
+    When Alice clicks (189, 117) with the POI tool
+    Then Alice's render list has the center of the new POI at (192.4, 118.2)
+    And the new POI is a child of "Tower" in Alice's model
 
   @UI-26e @mapping @ui
-  Scenario: A feature does not snap to a shape's outline
+  Scenario: A POI does not snap to a shape's outline
     Given a rect shape "Crate" at (103, 100) sized 100 by 100
-    When Alice clicks (106, 147) with the feature tool
-    Then Alice's render list has the center of the new feature at (110, 150)
+    When Alice clicks (106, 147) with the POI tool
+    Then Alice's render list has the center of the new POI at (110, 150)
 
   @UI-26f @mapping @ui
-  Scenario: A dragged feature shows where it will land on a wall
+  Scenario: A dragged POI shows where it will land on a wall
     Given a rect room "Hall" at (100, 100) sized 103 by 100
-    And a feature "Gate" at (140, 140) sized 10 by 10
+    And a POI "Gate" at (140, 140) sized 10 by 10
     When Alice holds "Gate" so its center is at (200, 163) without releasing
     Then Alice's render list has the center of "Gate" at (203, 160)
     And Alice sent no op during the gesture
@@ -1140,7 +1206,7 @@ Feature: User interface
       | kind    |
       | room    |
       | shape   |
-      | feature |
+      | poi     |
       | line    |
 
   @UI-29 @mapping @ui
@@ -1161,14 +1227,14 @@ Feature: User interface
 
   @UI-30 @mapping @ui
   Scenario: A second label drag adds to the offset
-    Given a feature "Gate" at (100, 100) sized 10 by 10 labelled "Gate" with label offset (10, 0)
+    Given a POI "Gate" at (100, 100) sized 10 by 10 labelled "Gate" with label offset (10, 0)
     And Alice selected "Gate"
     When Alice drags the label of "Gate" by (20, 10)
     Then "Gate" has label offset (30, 10) in Alice's model
 
   @UI-30b @mapping @ui
-  Scenario: Dragging the label of an unselected feature moves the feature
-    Given a feature "Gate" at (100, 100) sized 10 by 10 labelled "Gate"
+  Scenario: Dragging the label of an unselected POI moves the POI
+    Given a POI "Gate" at (100, 100) sized 10 by 10 labelled "Gate"
     When Alice drags the label of "Gate" by (50, 30)
     Then "Gate" is at (150, 130) in Alice's model
     And "Gate" has no label offset in Alice's model
@@ -1181,13 +1247,13 @@ Feature: User interface
     Then "Hall" has label offset (13, -7) in Alice's model
 
   @UI-31 @mapping @ui
-  Scenario: A feature is drawn as a box filled with its color
-    Given a feature "Statue" at (100, 100) sized 20 by 20 with color "#ff0000"
+  Scenario: A POI is drawn as a box filled with its color
+    Given a POI "Statue" at (100, 100) sized 20 by 20 with color "#ff0000"
     Then Alice's canvas shows red 3 units inside each corner of "Statue"
 
   @UI-31 @mapping @ui
-  Scenario: A feature shows its label below its box
-    Given a feature "Gate" at (100, 100) sized 10 by 10 labelled "Gate"
+  Scenario: A POI shows its label below its box
+    Given a POI "Gate" at (100, 100) sized 10 by 10 labelled "Gate"
     Then Alice's render list labels "Gate" with "Gate" centered below its box
 
   @UI-31b @mapping @ui
