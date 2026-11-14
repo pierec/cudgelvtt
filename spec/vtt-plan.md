@@ -46,76 +46,89 @@ the aggregate's durable log + projection.
 
 ### Domain types (source of truth)
 ```odin
-Object_Kind :: enum { room, corridor, image, note, shape }
-Shape       :: enum { rect, ellipse, triangle, hex }
+// server/src/core: object.odin, op.odin, chamber.odin, live_chamber.odin
+Object_Kind :: enum { room, line, image, note, poi }
+Room_Shape  :: enum { rect, ellipse, poly }
+Poi_Shape   :: enum { rect, point, poly }  // rect first: a POI stored without a shape loads as rect
 
 Object :: struct {
-    id:          string,  // uuid
-    kind:        Object_Kind,
-    parent:      string,  // "" = world; else id of containing room
-    x, y, w, h:  f64,     // parented: offset from parent anchor; else world
-    rot:         f64,     // degrees, around center (rooms & corridors: always 0 in v1)
-    z:           int,     // stacking; bring-to-front = max(z)+1
-    props:       Props,
-    updated_seq: int,     // last op touching it (LWW/debug)
+    id:         string,  // client-generated
+    kind:       Object_Kind,
+    parent:     string,  // "" = world; else id of the containing room
+    x, y, w, h: f64,     // parented: offset from parent anchor; else world.
+                         // A line, and a point POI, has w = h = 0
+    rot:        f64,     // degrees, clockwise around center; 0 on rooms, lines and POIs
+    z:          int,     // stacking; bring-to-front = max(z)+1
+    props:      Props,
 }
 
-Props :: union { Room_Props, Corridor_Props, Image_Props, Note_Props, Shape_Props }
-Room_Props     :: struct { shape: Shape, label: string, color: string, doors: []Door }
-Corridor_Props :: struct { points: []Corridor_Point, width: f64 }
-Image_Props    :: struct { file: string, natural_w, natural_h: int }
-Note_Props     :: struct { text, color: string, size: int }  // w,h on Object: wrap + clip
-Shape_Props    :: struct { shape: Shape, color: string }
+// Each kind has its own prop type, even where two match today (ADR 0035).
+Props :: union { Room_Props, Poi_Props, Line_Props, Image_Props, Note_Props }
+Room_Props  :: struct { shape: Room_Shape, label, color: string, points: Maybe([]Vertex), label_at: Maybe(Label_Offset) }
+Poi_Props   :: struct { shape: Poi_Shape,  label, color: string, points: Maybe([]Vertex), label_at: Maybe(Label_Offset) }
+Line_Props  :: struct { width: f64, route: Line_Route, color, label: string, points: []Line_End, label_at: Maybe(Label_Offset) }
+Image_Props :: struct { file: string, natural_w, natural_h: int }
+Note_Props  :: struct { text, color: string, size: int }  // w,h on Object: wrap + clip
 
-// Corridor points are anchor-relative Free points or Attached references
-// resolved against room geometry at read time (spec §CORR). The projection
-// stores references, never resolved coordinates.
-Corridor_Point :: union { Free_Point, Attached_Point }
-Free_Point     :: struct { dx, dy: f64 }
-Attached_Point :: struct { room: string, side: Compass, t: f64 }
+Vertex       :: struct { x, y: f64 }    // polygon vertex, fractions of the w × h box; only `poly` carries points
+Label_Offset :: struct { dx, dy: f64 }  // drawn label's offset from its default position
 
-// Doors are room features (not objects): they live in room space and follow
-// room geometry. The renderer resolves `side` to an edge/angle per shape.
-// Doors are numbered per room (n = max(live n)+1) so players can say
-// "door #3"; there are no door kinds in v1 (spec [ROOM-11b]).
-Compass   :: enum { N, NE, E, SE, S, SW, W, NW }
-Door :: struct {
-    side: Compass,  // which wall
-    t:    f64,      // 0..1 position along that wall (ignored for ellipse)
-    n:    int,      // per-room number, unique among live doors
-}
+// A line has exactly two ends. The projection stores attachments, never
+// resolved coordinates; outline geometry and line paths exist only in the
+// client ([ARCH-10]). Deleting an object frees the ends attached to it.
+Line_Route   :: enum { straight, elbow }
+Line_End     :: union { Free_End, Attached_End }
+Free_End     :: struct { dx, dy: f64 }      // relative to the line's anchor
+Attached_End :: struct { object: string }   // any live object but a line
 
 Op_Type :: enum { add, update, delete, clear, meta }
 
-Op :: struct {                // client -> server
-    op_id:     string,        // client uuid; idempotency key
-    client_id: string,
-    type:      Op_Type,
-    object:    Maybe(Object), // add
-    id:        string,        // update/delete target
-    patch:     Object_Patch,  // update: partial fields; meta: chamber meta
+Op :: struct {                     // client -> server; client_id comes from the session
+    op_id:    string,              // client-generated; dedupe key with client_id
+    type:     Op_Type,
+    object:   Maybe(Object),       // add
+    id:       string,              // update/delete target
+    kind:     Object_Kind,         // update: the target's kind, its props are read as that kind's
+    patch:    Maybe(Object_Patch), // update
+    meta:     Maybe(Meta_Patch),   // meta
+    assign_z: bool,                // add without z ([OBJ-4])
+}
+Object_Patch :: struct {           // nil = untouched; props replaced wholesale
+    parent: Maybe(string), x, y, w, h, rot: Maybe(f64), z: Maybe(int), props: Props,
+    named_immutable: bit_set[Immutable_Field],  // id/kind named in a patch: rejected
+}
+Meta_Patch :: struct { name: Maybe(string), grid_period: Maybe(f64) }
+
+// Server -> client domain events. A snapshot is sent once per SSE connect,
+// atomically with subscription (spec [SYNC-2]); clients never resume mid-stream.
+Snapshot        :: struct { client_id, name: string, meta: Chamber_Meta, seq: i64, objects: []Object, peers: []Peer }
+Op_Applied      :: struct { seq: i64, client_id: string, op: Op, effects: []Effect }  // the only persisted event
+Effect          :: struct { id: string, patch: Object_Patch }  // delete's changes to others: unparented children, freed line ends
+Presence_Status :: enum { join, leave, rename }
+Presence_Update :: struct { status: Presence_Status, client_id, name: string, count: int }  // ephemeral
+Chamber_Event   :: union { Op_Applied, Presence_Update }
+
+Chamber_Meta   :: struct { name: string, grid_period: f64 }  // mutable via meta ops
+Peer           :: struct { client_id, name: string }
+Stored_Chamber :: struct { id: string, meta: Chamber_Meta, seq: i64, obol_hash: Obol_Hash, salt: Obol_Salt }
+
+Chamber :: struct {                      // aggregate root, authoritative at runtime
+    using stored: Stored_Chamber,
+    objects:      map[string]Object,     // projection of the op log
+    recent_ops:   Recent_Ops,            // per-client dedupe record ([OPS-8])
+    subscribers:  [dynamic]^Subscriber,  // core-owned handles; adapters deliver via Event_Sink
+    connected:    [dynamic]Connected_Client,  // ephemeral presence
+    mutex:        sync.Mutex,            // guards the chamber; residency and load state elided
 }
 
-// Server -> client domain events
-// Snapshot is sent once per SSE connect, atomically with subscription
-// (spec [SYNC-2]); clients never resume mid-stream.
-Snapshot        :: struct { client_id: string, meta: Chamber_Meta, seq: i64, objects: []Object, peers: []Peer }
-Op_Applied      :: struct { seq: i64, client_id: string, op: Op, effects: []Effect }   // the only persisted event
-Effect          :: struct { id: string, patch: Object_Patch }
-Presence_Status :: enum { join, leave }
-Presence_Update :: struct { status: Presence_Status, client_id: string, name: string, count: int } // ephemeral
-
-Chamber_Meta :: struct { name: string, grid_period: f64 }  // mutable via meta ops
-Peer         :: struct { client_id, name: string }
-
-Chamber :: struct {           // aggregate root, authoritative at runtime
-    id:      string,
-    meta:    Chamber_Meta,           // name + grid_period; meta-op target
-    storage: Storage_Port,           // core-owned procs; no SQL types here
-    objects: map[string]Object,      // projection of the op log; event loop only
-    subs:    [dynamic]Subscriber,    // core-owned callback handles
-    clients: map[string]Client_Info, // ephemeral presence
+// The persistence port: core-owned procs, no SQL types. Implemented by store/.
+Storage_Port :: struct {
+    user_data: rawptr,
+    create_chamber, load_chamber, load_objects, load_applied_ops, count_chambers: proc(...),
+    append_op: proc(user_data: rawptr, chamber_id: string, applied: Op_Applied, change: Projection_Change),
+    request_flush, has_unwritten_ops, write_image, open_image, read_image_chunk, close_image: proc(...),
 }
+Projection_Change :: struct { meta: Maybe(Chamber_Meta), cleared: bool, upserted: []Object, removed: []string }
 ```
 Coordinates: float world units. The grid is square; its period is chamber
 meta (`grid_period`, default 10 units), changeable on the fly via a meta
