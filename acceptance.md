@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 295/295. Scenarios passing: 532/532.
+IDs green: 297/297. Scenarios passing: 535/535.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -155,7 +155,7 @@ IDs green: 295/295. Scenarios passing: 532/532.
 | UNDO-11 | GREEN | 2 | ui |
 | UNDO-12 | GREEN | 2 | ui |
 | UNDO-12b | GREEN | 1 | ui |
-| UNDO-13 | GREEN | 4 | ui |
+| UNDO-13 | GREEN | 2 | ui |
 | UNDO-13b | GREEN | 1 | ui |
 | UNDO-14 | GREEN | 4 | ui |
 | UNDO-14b | GREEN | 1 | ui |
@@ -204,7 +204,7 @@ IDs green: 295/295. Scenarios passing: 532/532.
 | UI-1b | GREEN | 2 | ui |
 | UI-1c | GREEN | 2 | ui |
 | UI-1d | GREEN | 3 | ui |
-| UI-1e | GREEN | 2 | ui |
+| UI-1e | GREEN | 1 | ui |
 | UI-2 | GREEN | 1 | ui |
 | UI-2b | GREEN | 3 | ui |
 | UI-2c | GREEN | 2 | ui |
@@ -299,6 +299,8 @@ IDs green: 295/295. Scenarios passing: 532/532.
 | UI-34j | GREEN | 1 | ui |
 | UI-34k | GREEN | 2 | ui |
 | UI-34l | GREEN | 1 | ui |
+| UI-35 | GREEN | 5 | ui |
+| UI-35b | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -594,7 +596,6 @@ IDs green: 295/295. Scenarios passing: 532/532.
 | ui.feature | A tool key typed into a note leaves the tool unchanged | PASS |
 | ui.feature | A tool key with Ctrl leaves the tool unchanged | PASS |
 | ui.feature | A tool button shows its key | PASS |
-| ui.feature | A history button shows its shortcut | PASS |
 | ui.feature | Dragging out a box creates one object | PASS |
 | ui.feature | The popover edits a room size | PASS |
 | ui.feature | The popover changes a room shape | PASS |
@@ -803,6 +804,12 @@ IDs green: 295/295. Scenarios passing: 532/532.
 | ui.feature | Undo removes a pasted room with its contents | PASS |
 | ui.feature | Each paste of a copy adds a new object | PASS |
 | ui.feature | Ctrl+V while editing a note pastes no object | PASS |
+| ui.feature | The toolbar offers help instead of undo and redo | PASS |
+| ui.feature | The help button opens the help | PASS |
+| ui.feature | The help explains dropping an image | PASS |
+| ui.feature | Esc closes the help | PASS |
+| ui.feature | The close button closes the help | PASS |
+| ui.feature | The help lists a shortcut | PASS |
 | undo.feature | A reload empties the history | PASS |
 | undo.feature | A second tab has its own history | PASS |
 | undo.feature | An echoed op enters the history | PASS |
@@ -833,6 +840,4 @@ IDs green: 295/295. Scenarios passing: 532/532.
 | undo.feature | A clear by someone else empties the history | PASS |
 | undo.feature | The keyboard shortcut undoes | PASS |
 | undo.feature | The keyboard shortcut redoes | PASS |
-| undo.feature | The toolbar button undoes | PASS |
-| undo.feature | Undo buttons are disabled with empty lists | PASS |
 | undo.feature | Ctrl+Z during note editing leaves the history alone | PASS |
