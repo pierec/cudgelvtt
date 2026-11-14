@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.31, frozen for the v1 acceptance suite.
+Status: v0.32, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -156,7 +156,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-5] Notes, images and shapes MAY have a non-zero `rot`, clockwise on screen, around the object's center.
 - [OBJ-5b] Rooms, lines and POIs MUST have `rot == 0`.
 - [OBJ-6] Kinds are `room`, `line`, `image`, `note`, `shape`, `poi`.
-- [OBJ-7] `room` props: `shape` (rect | ellipse | triangle | hex | poly), `label`, fill `color`, and `points` when `shape` is `poly` ([OBJ-16]). (Umbrella ID over the prop set.)
+- [OBJ-7] `room` props: `shape` (rect | ellipse | poly), `label`, fill `color`, and `points` when `shape` is `poly` ([OBJ-16]). (Umbrella ID over the prop set.)
 - [OBJ-8] `shape` props: `shape` (same enum), `label`, fill `color`, and `points` when `shape` is `poly` ([OBJ-16]). (Umbrella ID over the prop set.)
 - [OBJ-9] `note` props: `text`, `color`, font `size`. (Umbrella ID over the prop set.)
 - [OBJ-9b] A note's `w,h` are explicit and user-resizable.
@@ -209,7 +209,7 @@ Outlines:
   | W    | W    | NW       | NW  | W       |
   | NW   | N    | NW       | NW  | NW      |
 
-- [ROOM-10b] Outlines of rooms and shapes are defined within the object's `w × h` box, clockwise from the first listed vertex. Rect: its four corners from top-left. Triangle: apex `(w/2, 0)`, `(w, h)`, `(0, h)`. Flat-top hex: `(w/4, 0)`, `(3w/4, 0)`, `(w, h/2)`, `(3w/4, h)`, `(w/4, h)`, `(0, h/2)`.
+- [ROOM-10b] Outlines of rooms and shapes are defined within the object's `w × h` box, clockwise from the first listed vertex. Rect: its four corners from top-left.
 - [ROOM-10c] (tombstone) withdrawn: walls are no longer addressed ([ROOM-10]).
 - [ROOM-10d] (tombstone) withdrawn: walls are no longer addressed ([ROOM-10]).
 - [ROOM-10e] (tombstone) withdrawn: walls are no longer addressed ([ROOM-10]).
@@ -503,7 +503,8 @@ Selected-room popover:
 - [UI-1e] Each tool button with a key shows that key, and the undo and redo buttons show their shortcuts.
 - [UI-2] Dragging a rectangle with the room or shape tool emits one `add` on release.
 - [UI-2b] The selected room or shape exposes typed `w/h` inputs, a shape picker and a fill color in its popover.
-- [UI-2c] The shape picker offers only the preset shapes; picking one for a `poly` room or shape drops its `points`.
+- [UI-2c] The shape picker offers `rect`, `ellipse` and `polygon` (`poly`); picking a preset for a `poly` room or shape drops its `points`.
+- [UI-2d] Picking `polygon` for a preset room or shape gives it the `points` of its outline: a rect's four corners from top-left, an ellipse's 16 vertices evenly spaced by angle, clockwise from the top.
 - [UI-3] (tombstone) withdrawn: a line is drawn by dragging ([UI-16]); clicks draw polygons instead ([UI-27]).
 - [UI-3b] (tombstone) withdrawn: a line is drawn by dragging ([UI-16]).
 - [UI-4] With the note tool, a click places a note and opens editing.
@@ -595,6 +596,7 @@ Selected-room popover:
 - [UI-33c] Each object a tool places takes the options chosen for that tool; a polygon ([UI-27b]) takes the color and stays `poly`.
 - [UI-33d] A tool's options start at its kind's defaults and hold until changed or the page is reloaded; they are never sent or stored, and editing a selected object's properties does not change them.
 - [UI-33e] Choosing a tool option sends no op.
+- [UI-33f] With `polygon` chosen for the room or shape tool, a dragged rectangle places a `poly` through the four corners of its box.
 - [UI-34] Ctrl/Cmd+C with exactly one object selected copies that object, keeping a snapshot of it as it is then; copying sends no op.
 - [UI-34b] The copy is kept only in the tab: it is never sent or stored, and a reload drops it.
 - [UI-34c] Ctrl/Cmd+C with no object or several objects selected leaves the held copy unchanged.
@@ -628,6 +630,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.32: the triangle and hex presets were two fixed polygons in a list that had no way to ask for a polygon. They are withdrawn from the `shape` enum, and the shape picker offers `polygon` in their place: picking it turns a rect or ellipse into an editable polygon through its outline, and a placing tool set to it drags out a four-cornered polygon. Stored triangles and hexes are not migrated (ADR 0033). Reworded [OBJ-7], [ROOM-10b], [UI-2c]; added [UI-2d], [UI-33f].
 - v0.31: an object can be copied and pasted, so a repeated room, token or note need not be redrawn. Ctrl/Cmd+C keeps one selected object in the tab, a room with its contents, and Ctrl/Cmd+V adds a copy centered on the pointer as a drop would place it. A pasted line comes detached, since ends left on the original's objects would pin it in place. The copy never leaves the tab, so pasting into another chamber, and copying several objects at once, are left out. Added [UI-34] to [UI-34l].
 - v0.30: the landing page opened on a chamber-name box, and only the button below it said the box was for creating a chamber. Creating now takes one button, and the page names the chamber at random so that nobody collects a pile of "Untitled chamber"s; a name is easy to change inside. The server's default for an unnamed chamber is unchanged. Added [UI-10d].
 - v0.29: a placing tool shows its options before anything is placed, so a room, shape, POI or line comes out shaped, colored and routed as wanted instead of being fixed up afterwards. The options take the popover's place while the tool is active, hold for the tab until changed, and stay apart from the selection's properties. Reworded [UI-22d]; added [UI-33], [UI-33b], [UI-33c], [UI-33d], [UI-33e].
