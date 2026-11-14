@@ -4,7 +4,7 @@
   import { resetZoomOf } from "./input";
   import Roster from "./Roster.svelte";
 
-  let { store, onshare, onclear }: { store: BoardStore; onshare: () => void; onclear: () => void } = $props();
+  let { store, onclear }: { store: BoardStore; onclear: () => void } = $props();
 
   const MAX_CHAMBER_NAME_LENGTH = 120;
 
@@ -42,7 +42,6 @@
   <span class="wordmark">Cudgel <span class="vtt">VTT</span></span>
   <input id="chamber-name" type="text" aria-label="chamber name" size="20" use:typedValue={String(store.meta.name)} onchange={commitName} />
   <input id="grid-period" type="text" inputmode="decimal" aria-label="grid" size="4" use:typedValue={String(store.meta.grid_period)} onchange={commitGrid} />
-  <button type="button" id="share" onclick={onshare}>share</button>
   <button type="button" id="rename" onclick={() => store.renameSelf()}>rename</button>
   <button type="button" id="reset-zoom" use:keepsKeyboard onclick={resetZoom}>reset zoom</button>
   <button type="button" id="clear" onclick={onclear}>clear</button>

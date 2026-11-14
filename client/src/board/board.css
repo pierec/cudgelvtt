@@ -1,7 +1,6 @@
 html, body { height: 100%; margin: 0; }
 body { display: grid; grid-template-rows: 40px 40px minmax(0, 1fr); }
 header, [role="toolbar"] { display: flex; align-items: center; gap: 4px; padding: 0 8px; overflow: hidden; }
-#share-panel { position: fixed; top: 48px; right: 8px; margin: 0; }
 #roster { display: flex; gap: 8px; margin: 0 0 0 auto; padding: 0; list-style: none; }
 #popover { position: fixed; top: 88px; right: 8px; }
 #popover [data-part="recent-colors"] { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 4px 0 0; padding: 0; }

@@ -140,12 +140,6 @@ def board_name(page: Page, server: ServerProcess) -> None:
     settle(page)
 
 
-def board_share(page: Page, server: ServerProcess) -> None:
-    board_entered(page, server.base)
-    page.get_by_role("button", name="share", exact=True).click()
-    settle(page)
-
-
 def board_clear(page: Page, server: ServerProcess) -> None:
     board_entered(page, server.base)
     page.get_by_role("button", name="clear", exact=True).click()
@@ -195,7 +189,6 @@ SURFACES: dict[str, Capture] = {
     "join-error": join_error,
     "board": board,
     "board-name": board_name,
-    "board-share": board_share,
     "board-clear": board_clear,
     "board-notice": board_notice,
     "board-disconnected": board_disconnected,

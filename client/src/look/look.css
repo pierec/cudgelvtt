@@ -586,17 +586,6 @@
   margin-left: 6px;
 }
 
-.board #share-panel {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  padding: 12px 14px;
-}
-
-.board #share-panel:not([open]) {
-  display: none;
-}
-
 .board #connection-banner {
   padding: 6px 16px;
   border: 1px solid var(--hairline);
