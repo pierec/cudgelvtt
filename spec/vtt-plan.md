@@ -542,6 +542,11 @@ M3/M4 and may run any time; Phase B waits for M3's chrome.
       (`spec/design/605544slsdl.jpg`) as the hero on landing and join, a
       favicon cropped from it, and a root `NOTICE` with its confirmed
       attribution and source URL. Pages read fine with images disabled.
+- [x] Screenshot review, first round (visual design decisions 32–35, spec
+      v0.27): a 4:3 hero at 24rem in the same place on every threshold page,
+      the layout top-aligned; smaller board labels; no tool icons; no share
+      panel ([UI-10] withdrawn); the wordmark links to the landing page
+      ([UI-32]); a default color swatch in the popover ([UI-22d]).
 - **Gate:** human screenshot review of landing (initial, error, reveal),
   join (initial, error), and board, desktop plus one narrow width.
 

@@ -227,13 +227,14 @@ On the board, blood has one meaning: **the active tool** (solid blood). The
 disconnected banner is a state, not a choice, so it is `--void` with a blood
 rule and bone text rather than a second blood block. The resyncing indicator
 and op notices are small hairline-bordered chips (ash and flame text).
-Tools get **icons**: a small inline-SVG set drawn in the hairline style, the
-accessible names (`select`, `room`, …) kept as labels the suite locates.
-Mock A's abbreviations ("Sel", "Rm") are a placeholder and not to be built.
+Tools are labelled by their accessible names (`select`, `room`, …) alone;
+hairline icons were tried and dropped for now (decision 33). Mock A's
+abbreviations ("Sel", "Rm") are a placeholder and not to be built.
 
 The chrome M3 builds: the header (chamber name, grid period, snap checkbox,
-undo/redo, reset zoom, clear, share → a dialog with the chamber URL — never
-the obol — and the roster), the tool rail (select, pan, room, shape, corridor,
+undo/redo, reset zoom, clear, and the roster; the wordmark links to the
+landing page, and there is no share control, since the address bar holds the
+chamber URL), the tool rail (select, pan, room, shape, corridor,
 note, door, image), and the selection popover (width/height, label, shape,
 fill color, delete/back), plus the disconnected banner, the resyncing
 indicator, and transient op notices. Phase B styles all of these. Board-shell
@@ -379,3 +380,18 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
 31. **No grain and no vignette.** Threshold pages and board chrome sit on a
     flat background color, as in the reference mocks. This settles decision
     29 by dropping the grain. The double-rule motif and the hero band stay.
+
+## Decisions taken (2026-11-14, M5 screenshot review)
+
+32. **The hero is a 4:3 vanitas at 24rem**, centred, cropped to show the skull
+    on the inverted crown, at the same size and position on landing, the
+    obol reveal and join. The threshold layout is top-aligned rather than
+    centred vertically, and the landing forms stay above the fold at
+    1440×900. This supersedes decision 22's wide band.
+33. **No tool icons for now.** The tool rail shows the tool names only. This
+    supersedes decision 26; icons may return once a set reads clearly at
+    board size.
+34. **Obols use Courier Prime**, settling decision 28.
+35. **Board labels are small:** rooms, shapes and lines at 11, features at 10
+    and close under their square; the size readout stays at 16. Labels
+    annotate the map and should not compete with it.
