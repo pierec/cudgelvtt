@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.34, frozen for the v1 acceptance suite.
+Status: v0.35, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -263,6 +263,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-2b] An id whose object has been deleted MAY be added again.
 - [OPS-3] `update` carries a patch of top-level fields; listed fields are replaced and unlisted fields are untouched.
 - [OPS-3b] A patch's `props` is replaced wholesale, never deep-merged.
+- [OPS-3c] An `update` names the `kind` of the object it patches beside its `id`, so its `props` are read as that kind's props ([OPS-11]).
 - [OPS-4] `id` and `kind` are immutable ([OPS-10h]).
 - [OPS-5] `update` or `delete` naming an unknown id responds `{seq: null}`: the op is neither persisted nor broadcast.
 - [OPS-6] `clear` removes all objects unconditionally.
@@ -300,6 +301,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-10x] Reject `invalid_line`: a line with other than 2 ends, or a non-positive `width`.
 - [OPS-10y] Reject `invalid_attachment`: an Attached end naming an object that is not live, or a line.
 - [OPS-10z] Reject `invalid_polygon`: a `poly` room or POI with fewer than 3 or more than 64 `points`, a point coordinate outside [0,1], or `points` on any other shape.
+- [OPS-11] Reject `kind_mismatch`: an `update` whose `kind` is not the kind of the live object its `id` names.
 
 ## SYNC — Synchronization
 
@@ -431,7 +433,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 
 ```json
 { "op_id": "uuid", "type": "add",    "object": { "...full object..." } }
-{ "op_id": "uuid", "type": "update", "id": "...", "patch": { "x": 10, "props": { "...complete props..." } } }
+{ "op_id": "uuid", "type": "update", "id": "...", "kind": "room", "patch": { "x": 10, "props": { "...complete props..." } } }
 { "op_id": "uuid", "type": "delete", "id": "..." }
 { "op_id": "uuid", "type": "clear" }
 { "op_id": "uuid", "type": "meta",   "patch": { "name": "The Sunken Vault" } }
@@ -637,6 +639,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.35: since v0.34 a room's props and a POI's props share their names, so an `update` patch no longer shows which kind it patches, and the server had to find out from its own state before it could read the props. An `update` now names the object's `kind`, and one that names the wrong kind is rejected, so each op says what it changes. Reworded [API-2]; added [OPS-3c], [OPS-11].
 - v0.34: shapes and POIs were two kinds of labelled, colored mark that differed mostly in name. The `shape` kind goes, and a POI takes an outline: a `point`, a `rect`, as POIs are now, or a `poly` drawn like a room. Ellipse and rotated marks go with shapes. POIs snap to the half-grid, so a POI can sit in the middle of a cell, on a grid line, or on a corner. Stored shapes are dev data and are not migrated (ADR 0034). Reworded [OBJ-5], [OBJ-6], [OBJ-15], [OBJ-17], [ROOM-10b], [OPS-10n], [OPS-10z], [UI-1], [UI-2], [UI-2b], [UI-2c], [UI-2d], [UI-8b], [UI-13], [UI-15], [UI-15b], [UI-23b], [UI-24c], [UI-24f], [UI-24g], [UI-24h], [UI-25], [UI-25b], [UI-26], [UI-26b], [UI-26c], [UI-26d], [UI-26e], [UI-27], [UI-27b], [UI-28], [UI-28b], [UI-29], [UI-31], [UI-33], [UI-33b], [UI-33f]; withdrew [OBJ-8]; added [OBJ-15b], [UI-8c], [UI-26h], [UI-31d], [UI-31e].
 - v0.33: the toolbar holds tools and help, not history. The undo and redo buttons go, since the keyboard shortcuts are how undo is reached in practice, and a help button opens a list of every shortcut and explains that images arrive by dropping a file, which nothing on screen showed. Reworded [UNDO-13], [UI-1e]; added [UI-35], [UI-35b].
 - v0.32: the triangle and hex presets were two fixed polygons in a list that had no way to ask for a polygon. They are withdrawn from the `shape` enum, and the shape picker offers `polygon` in their place: picking it turns a rect or ellipse into an editable polygon through its outline, and a placing tool set to it drags out a four-cornered polygon. Stored triangles and hexes are not migrated (ADR 0033). Reworded [OBJ-7], [ROOM-10b], [UI-2c]; added [UI-2d], [UI-33f].
