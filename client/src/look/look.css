@@ -231,10 +231,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
-}
-
-.threshold .reveal .obol-label {
-  color: var(--ash);
+  margin: 0;
 }
 
 .threshold .reveal .obol-box {
@@ -262,7 +259,6 @@
 }
 
 .threshold .reveal .warning {
-  margin: 0;
   color: var(--bone);
 }
 
