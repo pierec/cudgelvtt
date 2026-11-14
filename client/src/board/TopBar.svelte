@@ -39,7 +39,7 @@
 </script>
 
 <header>
-  <span class="wordmark">Cudgel <span class="vtt">VTT</span></span>
+  <a class="wordmark" href="/">Cudgel <span class="vtt">VTT</span></a>
   <input id="chamber-name" type="text" aria-label="chamber name" size="20" use:typedValue={String(store.meta.name)} onchange={commitName} />
   <input id="grid-period" type="text" inputmode="decimal" aria-label="grid" size="4" use:typedValue={String(store.meta.grid_period)} onchange={commitGrid} />
   <button type="button" id="rename" onclick={() => store.renameSelf()}>rename</button>
