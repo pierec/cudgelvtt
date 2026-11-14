@@ -297,7 +297,8 @@ def _(vtt: Vtt, who: str, nick: str, shape: str):
     props = {**vtt.objects.object(nick)["props"], "shape": shape}
     if shape == "poly":
         props["points"] = objs.poly_points([(0, 0), (1, 0), (1, 1), (0, 1)])
-    post_applied(vtt, who, vtt.objects.update_of(nick, {"props": props}))
+    reply = post_applied(vtt, who, vtt.objects.update_of(nick, {"props": props}))
+    vtt.await_echo(reply.seq)
 
 
 @when(rx("{who} moves {nick} naming the kind {kind}", who=WHO(), nick=QUOTED("nick"), kind=QUOTED("kind")))
