@@ -180,7 +180,7 @@ Landing:
 - Wordmark: `Cudgel VTT`
 - One panel: the join form on top, then a hairline divider reading "or", then
   the create form
-- Join form: input with placeholder "Obol" and `aria-label="Obol"`, no visible
+- Join form: input with placeholder "OBOL" and `aria-label="Obol"`, no visible
   label; button "Enter the Chamber"
 - Create form: no field, only the button "Open a New Chamber". The page names
   the chamber `The {Adjective} {Place}` ([UI-10d])
@@ -424,7 +424,8 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     panel in the ~26rem column: the obol input and "Enter the Chamber" on top,
     an "or" divider, then "Open a New Chamber". Both buttons are full width and
     the same size. The join page's obol form matches it. The obol input has no
-    visible label: a placeholder "Obol" for sight and `aria-label="Obol"` for
+    visible label: a placeholder "OBOL" for sight and `aria-label="Obol"` for
     assistive technology, with the placeholder in `--ash` for contrast. This
     supersedes 10 and 17 and amends 38. In the narrower column, the revealed
-    obol stays on one line at up to 1.3rem.
+    obol stays on one line at up to 1.3rem. The obol input is as tall as the
+    buttons, and its text and placeholder are centred.
