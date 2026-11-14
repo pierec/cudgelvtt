@@ -32,7 +32,7 @@ uv sync
 make hooks
 ```
 
-Run every Python script and pytest through `uv run` (for example `uv run tools/crash_gate.py`), so it uses the project's locked environment. The Makefile and the pre-commit hook already do.
+Run every Python script and pytest through `uv run` (for example `uv run tools/crash_gate.py`), so it uses the project's locked environment. The Makefiles and the pre-commit hook already do.
 
 `make hooks` installs the pre-commit guard, and needs running once per clone.
 
@@ -40,7 +40,8 @@ Run every Python script and pytest through `uv run` (for example `uv run tools/c
 
 | Path | Contents |
 |---|---|
-| `src/` | Odin source: `core/` is the transport-agnostic domain, and `web/` and `store/` depend on it, never the reverse |
+| `server/` | Odin server: `src/core/` is the transport-agnostic domain, and `src/web/` and `src/store/` depend on it, never the reverse |
+| `client/` | Browser client: strict TypeScript, Svelte 5, and Vite, bundled into `out/client/` and embedded in the binary |
 | `tests/features/` | Gherkin scenarios, the executable definition of v1 |
 | `tests/steps/` | pytest-bdd step definitions and fixtures |
 | `spec/vtt-spec.md` | Intent, rationale, and the ID registry |
@@ -54,7 +55,7 @@ Run every Python script and pytest through `uv run` (for example `uv run tools/c
 
 | Command | Purpose |
 |---|---|
-| `make test` | Odin unit tests |
+| `make test` | Odin and Vitest unit tests |
 | `make test-bdd ARGS='-m "ops and http"'` | Run a narrow set of scenarios |
 | `make check` / `make check-arch` | Type-check / verify package dependencies |
 | `make step-lint` | Find undefined, ambiguous, or non-asserting steps |

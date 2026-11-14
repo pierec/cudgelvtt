@@ -51,9 +51,9 @@ module interiors.
 
 | Surface | File | Current state |
 |---|---|---|
-| Landing (`GET /`) | `src/web/pages/landing.html` | bare forms: create, join, obol reveal |
-| Join (`GET /c/{id}`) | `src/web/pages/join.html` | bare form: obol |
-| Board shell | `src/web/pages/board_shell.html` | no styling — `h1` + `canvas`; **M3 builds the chrome in parallel** |
+| Landing (`GET /`) | `server/src/web/pages/landing.html` | bare forms: create, join, obol reveal |
+| Join (`GET /c/{id}`) | `server/src/web/pages/join.html` | bare form: obol |
+| Board shell | `server/src/web/pages/board_shell.html` | no styling — `h1` + `canvas`; **M3 builds the chrome in parallel** |
 
 All pages are `#load`ed into the binary. The client is a Vite bundle built
 from `client/` into `out/client/` (ADR 0031), and `/static/` picks the content

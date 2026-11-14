@@ -4,8 +4,9 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 
 ## Layout
 
-- `src/` — Odin. `main.odin` wires everything. `core/` is the transport-agnostic domain and owns the persistence port; `web/` (HTTP, SSE, JSON, pages) and `store/` (SQLite, images) depend on it, never the reverse.
+- `server/` — the Odin server. In `server/src/`, `main.odin` wires everything. `core/` is the transport-agnostic domain and owns the persistence port; `web/` (HTTP, SSE, JSON, pages) and `store/` (SQLite, images) depend on it, never the reverse.
 - `client/` — the browser client: strict TypeScript, Svelte 5, Vite (ADR 0031). `src/domain/` is framework-free (no Svelte, no `document`/`window`), `src/render/` turns the model into the render list and paints it, `src/board/` and `src/state/` hold the Svelte widgets and runes store. `make build` bundles it into `out/client/`, which the binary embeds.
+- `client/Makefile` and `server/Makefile` build and test each side; the root `Makefile` orchestrates them and owns the acceptance tooling. Both write into the root `out/`.
 - `tests/features/` — **the executable spec.** One Gherkin file per spec section.
 - `tests/steps/` — pytest-bdd step definitions and fixtures.
 - `spec/vtt-spec.md` — intent, rationale, and the ID registry.
@@ -18,8 +19,8 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 | Command | Purpose |
 |---|---|
 | `make build` | Build `out/cudgelvtt` |
-| `make test` | Odin unit tests |
-| `make client-check` / `make client-test` | Type-check the client (svelte-check, tsc) / run its Vitest unit tests |
+| `make test` | Odin and Vitest unit tests |
+| `make client-check` / `make client-test` | Type-check the client (svelte-check, tsc) / run only its Vitest unit tests |
 | `make lockfile-check` / `make client-audit` | Check the npm lockfile's sources and install scripts / registry signatures and advisories |
 | `make test-bdd` | Acceptance suite; narrow with `ARGS='-m "ops and http"'` |
 | `make spec-coverage` | Check traceability and regenerate `acceptance.md` from the last run; after a narrow run, use `make gate` before committing it |
