@@ -18,7 +18,6 @@ Feature: User interface
       | POI        |
       | note       |
       | line       |
-      | shape      |
       | paintbrush |
 
   @UI-1b @ui
@@ -99,7 +98,7 @@ Feature: User interface
     Examples:
       | tool  | kind  |
       | room  | room  |
-      | shape | shape |
+      | POI   | POI   |
 
   @UI-2b @ui
   Scenario: The popover edits a room size
@@ -117,7 +116,7 @@ Feature: User interface
 
   @UI-2b @ui
   Scenario: The popover changes a fill color
-    Given an ellipse shape "Altar" at (100, 100) sized 20 by 20
+    Given a POI "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     When Alice picks a fill color in the popover
     Then "Altar" has the chosen color in Alice's model
@@ -127,6 +126,12 @@ Feature: User interface
     Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0) (0.5, 1)
     And Alice selected "Hall"
     Then the shape picker offers "rect, ellipse, poly"
+
+  @UI-2c @poikinds @mapping @ui
+  Scenario: The POI shape picker offers point, rect and polygon
+    Given a POI "Gate" at (100, 100) sized 10 by 10
+    And Alice selected "Gate"
+    Then the shape picker offers "point, rect, poly"
 
   @UI-2c @mapping @ui
   Scenario: Picking a preset shape drops a polygon's points
@@ -213,9 +218,9 @@ Feature: User interface
     Then nothing is selected
 
   @UI-7c @mapping @ui
-  Scenario: A click outside a shape's outline hits the object below
+  Scenario: A click outside a POI's outline hits the object below
     Given a rect room "Hall" at (100, 100) sized 100 by 100
-    And an ellipse shape "Pool" at (100, 100) sized 100 by 100
+    And a poly POI "Spire" at (100, 100) sized 100 by 100 with points (0.5, 0) (1, 1) (0, 1)
     When Alice clicks (105, 105) with the select tool
     Then the selection is "Hall"
 
@@ -317,11 +322,26 @@ Feature: User interface
     When Alice drags the vertex of "Hall" at (150, 200) to (103, 297)
     Then "Hall" has points (0, 0) (1, 0) (0, 1) in Alice's model
 
-  @UI-8b @mapping @ui
-  Scenario: A moved POI snaps to the grid
+  @UI-8c @poikinds @mapping @ui
+  Scenario: A moved POI snaps to the half-grid
     Given a POI "Gate" at (100, 100) sized 10 by 10
     When Alice drags "Gate" so its anchor lands at (153, 207)
-    Then "Gate" is at (150, 210) in Alice's model
+    Then "Gate" is at (155, 205) in Alice's model
+
+  @UI-8c @poikinds @mapping @ui
+  Scenario: A POI resize snaps to the half-grid
+    Given a POI "Altar" at (100, 100) sized 20 by 20
+    And Alice selected "Altar"
+    When Alice drags the bottom-right handle of "Altar" to (133, 147)
+    Then "Altar" has size 35 by 45 in Alice's model
+
+  @UI-8c @poikinds @mapping @ui
+  Scenario: POI polygon vertices snap to the half-grid
+    Given Alice selected the POI tool
+    And Alice picked shape "poly" in the popover
+    When Alice clicks points (103, 104), (198, 102), and (152, 197) with the POI tool
+    And Alice presses Enter
+    Then Alice's render list outlines the new POI through (105, 105) (200, 100) (150, 195)
 
   @UI-8b @ui
   Scenario: A dropped image snaps to the grid
@@ -487,11 +507,6 @@ Feature: User interface
     Then Alice's render list outlines "Hall" as an ellipse with radii 100 by 60 around (200, 160)
 
   @UI-15 @ui
-  Scenario: A rotated shape turns its outline
-    Given a poly shape "Peak" at (100, 100) sized 200 by 100 with rot 90 with points (0.5, 0) (1, 1) (0, 1)
-    Then Alice's render list outlines "Peak" through (250, 150) (150, 250) (150, 50)
-
-  @UI-15 @ui
   Scenario: A changed shape is redrawn
     Given a rect room "Hall" at (100, 100) sized 200 by 120
     When another member changes the shape of "Hall" to "ellipse"
@@ -518,10 +533,10 @@ Feature: User interface
     Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (0.1, 0) (0.1, 0.9) (1, 0.9) (1, 1) (0, 1) labelled "Bend"
     Then Alice's render list labels "Hall" with "Bend" at (150, 150)
 
-  @UI-15b @mapping @ui
-  Scenario: A shape shows its label
-    Given an ellipse shape "Altar" at (100, 100) sized 200 by 120 labelled "Altar"
-    Then Alice's render list labels "Altar" with "Altar" at (200, 160)
+  @UI-31 @poikinds @mapping @ui
+  Scenario: A polygon POI shows its label below its box
+    Given a poly POI "Altar" at (100, 100) sized 200 by 120 with points (0.5, 0) (1, 1) (0, 1) labelled "Altar"
+    Then Alice's render list labels "Altar" with "Altar" centered below its box
 
   @UI-15c @ui
   Scenario: A dropped image is drawn
@@ -635,14 +650,14 @@ Feature: User interface
 
   @UI-22 @mapping @ui
   Scenario: A committed color joins the recent colors
-    Given an ellipse shape "Altar" at (100, 100) sized 20 by 20
+    Given a POI "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     When Alice picks the fill color "#aa0000" in the popover
     Then Alice's recent colors are "#aa0000"
 
   @UI-22 @mapping @ui
   Scenario: A recommitted color moves to the front
-    Given an ellipse shape "Altar" at (100, 100) sized 20 by 20
+    Given a POI "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     And Alice picked the fill colors "#111111, #222222, #333333" in the popover
     When Alice picks the fill color "#111111" in the popover
@@ -650,15 +665,15 @@ Feature: User interface
 
   @UI-22 @mapping @ui
   Scenario: Recent colors keep the latest 16
-    Given an ellipse shape "Altar" at (100, 100) sized 20 by 20
+    Given a POI "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     When Alice picks 17 distinct fill colors in the popover
     Then Alice's recent colors are the last 16 picked, newest first
 
   @UI-22b @mapping @ui
   Scenario: A swatch applies its color in one click
-    Given an ellipse shape "Altar" at (100, 100) sized 20 by 20
-    And an ellipse shape "Stone" at (200, 100) sized 20 by 20
+    Given a POI "Altar" at (100, 100) sized 20 by 20
+    And a POI "Stone" at (200, 100) sized 20 by 20
     And Alice selected "Altar"
     And Alice picked the fill color "#aa0000" in the popover
     And Alice selected "Stone"
@@ -668,7 +683,7 @@ Feature: User interface
 
   @UI-22c @mapping @ui
   Scenario: Recent colors survive a reload
-    Given an ellipse shape "Altar" at (100, 100) sized 20 by 20
+    Given a POI "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     And Alice picked the fill color "#aa0000" in the popover
     When Alice reloads the page
@@ -678,17 +693,17 @@ Feature: User interface
   @UI-22c @mapping @ui
   Scenario: Another chamber keeps its own recent colors
     Given Alice picked the fill color "#aa0000" in another chamber
-    And an ellipse shape "Altar" at (100, 100) sized 20 by 20
+    And a POI "Altar" at (100, 100) sized 20 by 20
     When Alice clicks "Altar"
     Then Alice has no recent colors
 
   @UI-22d @mapping @ui
   Scenario: The default swatch restores a kind's default color
-    Given an ellipse shape "Altar" at (100, 100) sized 20 by 20
+    Given a POI "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     And Alice picked the fill color "#aa0000" in the popover
     When Alice clicks the default color swatch
-    Then "Altar" has color "#9fc5e8" in Alice's model
+    Then "Altar" has color "#c9a66b" in Alice's model
 
   @UI-23 @UI-23b @mapping @ui
   Scenario: The paintbrush copies a room's style to another room
@@ -816,7 +831,6 @@ Feature: User interface
     Examples:
       | tool  |
       | room  |
-      | shape |
       | note  |
       | line  |
 
@@ -863,16 +877,11 @@ Feature: User interface
     Then the selection is the new line
 
   @UI-24c @mapping @ui
-  Scenario Outline: A plain click with the room or shape tool selects an object
+  Scenario: A plain click with the room tool selects an object
     Given a note "A" at (10, 10) sized 40 by 40
-    When Alice clicks "A" with the <tool> tool
+    When Alice clicks "A" with the room tool
     Then the selection is "A"
     And Alice sent no op during the gesture
-
-    Examples:
-      | tool  |
-      | room  |
-      | shape |
 
   @UI-24c @UI-27c @mapping @ui
   Scenario: A click on an object while drawing a polygon adds a vertex
@@ -938,16 +947,21 @@ Feature: User interface
     Then Alice's size readout shows "40 × 30"
 
   @UI-25b @mapping @ui
-  Scenario: Resizing a shape shows its size
-    Given an ellipse shape "Altar" at (100, 100) sized 20 by 20
+  Scenario: Resizing a POI shows its size
+    Given a POI "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     When Alice holds the bottom-right handle of "Altar" at (160, 150) without releasing
     Then Alice's size readout shows "60 × 50"
 
   @UI-25c @mapping @ui
   Scenario: The readout shows the snapped size
-    When Alice holds a box with the shape tool from (100, 100) to (143, 127) without releasing
+    When Alice holds a box with the room tool from (100, 100) to (143, 127) without releasing
     Then Alice's size readout shows "40 × 30"
+
+  @UI-25 @UI-8c @poikinds @mapping @ui
+  Scenario: Drawing a POI shows its half-grid size
+    When Alice holds a box with the POI tool from (100, 100) to (143, 127) without releasing
+    Then Alice's size readout shows "45 × 25"
 
   @UI-25c @mapping @ui
   Scenario: An unsnapped size is rounded to whole units
@@ -967,16 +981,40 @@ Feature: User interface
     When Alice clicks (133, 147) with the POI tool
     Then Alice's model contains a POI at (128, 142) sized 10 by 10
 
-  @UI-26 @UI-8b @mapping @ui
-  Scenario: A placed POI centers on the nearest grid intersection
+  @UI-26 @UI-8c @poikinds @mapping @ui
+  Scenario: A placed POI centers on the nearest half-grid intersection
     When Alice clicks (133, 147) with the POI tool
-    Then Alice's model contains a POI at (125, 145) sized 10 by 10
+    Then Alice's model contains a POI at (130, 140) sized 10 by 10
 
-  @UI-26 @mapping @ui
+  @UI-26 @poikinds @mapping @ui
   Scenario: A placed POI is one grid period square
     Given the grid period is 20
     When Alice clicks (133, 147) with the POI tool
-    Then Alice's model contains a POI at (130, 130) sized 20 by 20
+    Then Alice's model contains a POI at (120, 140) sized 20 by 20
+
+  @UI-26h @UI-8c @poikinds @mapping @ui
+  Scenario: The POI tool set to point places a point
+    Given Alice selected the POI tool
+    And Alice picked shape "point" in the popover
+    When Alice clicks (133, 147) with the POI tool
+    Then Alice's model contains a point POI at (135, 145)
+
+  @UI-26h @ROOM-3 @poikinds @mapping @ui
+  Scenario: A point placed inside a room belongs to it
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And Alice selected the POI tool
+    And Alice picked shape "point" in the popover
+    When Alice clicks (150, 150) with the POI tool
+    Then the new POI is a child of "Hall" in Alice's model
+
+  @UI-26b @UI-27 @poikinds @mapping @ui
+  Scenario: The POI tool set to polygon starts a polygon inside a room
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And Alice selected the POI tool
+    And Alice picked shape "poly" in the popover
+    When Alice clicks points (120, 120) and (180, 120) with the POI tool
+    Then Alice is drawing a polygon through (120, 120) (180, 120)
+    And Alice sent no op during the gesture
 
   @UI-26 @UI-26b @ROOM-3 @mapping @ui
   Scenario: A click inside a room places a POI in it
@@ -1000,7 +1038,7 @@ Feature: User interface
   Scenario: A POI placed near a wall lands on the wall
     Given a rect room "Hall" at (103, 100) sized 100 by 100
     When Alice clicks (106, 147) with the POI tool
-    Then Alice's render list has the center of the new POI at (103, 150)
+    Then Alice's render list has the center of the new POI at (103, 145)
     And the new POI is a child of "Hall" in Alice's model
 
   @UI-26c @UI-26d @mapping @ui
@@ -1022,18 +1060,27 @@ Feature: User interface
     When Alice clicks (110, 150) with the POI tool
     Then Alice's render list has the center of the new POI at (110, 150)
 
-  @UI-26c @mapping @ui
-  Scenario: A POI placed beyond one grid period of every wall snaps to the grid
+  @UI-26c @poikinds @mapping @ui
+  Scenario: A POI placed beyond one grid period of every wall snaps to the half-grid
     Given a rect room "Hall" at (100, 100) sized 100 by 100
     When Alice clicks (133, 147) with the POI tool
-    Then Alice's render list has the center of the new POI at (130, 150)
+    Then Alice's render list has the center of the new POI at (135, 145)
 
-  @UI-26c @mapping @ui
+  @UI-26c @UI-26h @poikinds @mapping @ui
+  Scenario: A point placed near a wall lands on the wall
+    Given a rect room "Hall" at (103, 100) sized 100 by 100
+    And Alice selected the POI tool
+    And Alice picked shape "point" in the popover
+    When Alice clicks (106, 147) with the POI tool
+    Then Alice's render list has the center of the new POI at (103, 145)
+    And the new POI is a child of "Hall" in Alice's model
+
+  @UI-26c @poikinds @mapping @ui
   Scenario: A dragged POI lands on the nearest wall
     Given a rect room "Hall" at (100, 100) sized 103 by 100
     And a POI "Gate" at (140, 140) sized 10 by 10
     When Alice drags "Gate" so its center lands at (200, 163)
-    Then Alice's render list has the center of "Gate" at (203, 160)
+    Then Alice's render list has the center of "Gate" at (203, 165)
     And "Gate" is a child of "Hall" in Alice's model
 
   @UI-26c @mapping @ui
@@ -1088,21 +1135,28 @@ Feature: User interface
   Scenario: A POI near an ellipse room lands on its outline
     Given an ellipse room "Tower" at (97, 97) sized 106 by 106
     When Alice clicks (189, 117) with the POI tool
-    Then Alice's render list has the center of the new POI at (192.4, 118.2)
+    Then Alice's render list has the center of the new POI at (189.9, 115.1)
     And the new POI is a child of "Tower" in Alice's model
 
-  @UI-26e @mapping @ui
-  Scenario: A POI does not snap to a shape's outline
-    Given a rect shape "Crate" at (103, 100) sized 100 by 100
-    When Alice clicks (106, 147) with the POI tool
-    Then Alice's render list has the center of the new POI at (110, 150)
+  @UI-26e @poikinds @mapping @ui
+  Scenario: A POI does not snap to another POI's outline
+    Given a POI "Crate" at (103, 100) sized 100 by 100
+    When Alice clicks (100, 152) with the POI tool
+    Then Alice's render list has the center of the new POI at (100, 150)
+
+  @UI-26e @poikinds @mapping @ui
+  Scenario: A polygon POI does not snap to a wall
+    Given a rect room "Hall" at (103, 100) sized 100 by 100
+    And a poly POI "Spire" at (140, 140) sized 10 by 10 with points (0.5, 0) (1, 1) (0, 1)
+    When Alice drags "Spire" so its center lands at (106, 147)
+    Then Alice's render list has the center of "Spire" at (105, 145)
 
   @UI-26f @mapping @ui
   Scenario: A dragged POI shows where it will land on a wall
     Given a rect room "Hall" at (100, 100) sized 103 by 100
     And a POI "Gate" at (140, 140) sized 10 by 10
     When Alice holds "Gate" so its center is at (200, 163) without releasing
-    Then Alice's render list has the center of "Gate" at (203, 160)
+    Then Alice's render list has the center of "Gate" at (203, 165)
     And Alice sent no op during the gesture
 
   @UI-27 @mapping @ui
@@ -1112,16 +1166,20 @@ Feature: User interface
     And Alice sent no op during the gesture
 
   @UI-27b @mapping @ui
-  Scenario Outline: Enter finishes a polygon
-    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the <tool> tool
+  Scenario: Enter finishes a polygon
+    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the room tool
     And Alice presses Enter
     Then Alice sent exactly 1 op during the gesture
-    And Alice's render list outlines the new <tool> through (100, 100) (200, 100) (150, 200)
+    And Alice's render list outlines the new room through (100, 100) (200, 100) (150, 200)
 
-    Examples:
-      | tool  |
-      | room  |
-      | shape |
+  @UI-27b @poikinds @mapping @ui
+  Scenario: Enter finishes a POI polygon
+    Given Alice selected the POI tool
+    And Alice picked shape "poly" in the popover
+    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the POI tool
+    And Alice presses Enter
+    Then Alice sent exactly 1 op during the gesture
+    And Alice's render list outlines the new POI through (100, 100) (200, 100) (150, 200)
 
   @UI-27b @mapping @ui
   Scenario: Clicking the first vertex finishes a polygon
@@ -1158,7 +1216,7 @@ Feature: User interface
 
   @UI-27d @mapping @ui
   Scenario: Choosing another tool abandons a polygon
-    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the shape tool
+    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the room tool
     And Alice selects the select tool
     Then Alice sent no op during the gesture
     And Alice is drawing no polygon
@@ -1216,7 +1274,6 @@ Feature: User interface
     Examples:
       | kind    |
       | room    |
-      | shape   |
       | poi     |
       | line    |
 
@@ -1267,6 +1324,51 @@ Feature: User interface
     Given a POI "Gate" at (100, 100) sized 10 by 10 labelled "Gate"
     Then Alice's render list labels "Gate" with "Gate" centered below its box
 
+  @UI-31 @poikinds @mapping @ui
+  Scenario: A point POI is drawn as a dot of its color
+    Given a point POI "Well" at (150, 150) with color "#ff0000"
+    Then Alice's canvas shows red at the center of "Well"
+
+  @UI-31 @poikinds @mapping @ui
+  Scenario: A point POI shows its label below its dot
+    Given a point POI "Well" at (150, 150) labelled "Well"
+    Then Alice's render list labels "Well" with "Well" centered below its dot
+
+  @UI-13 @OBJ-15b @poikinds @mapping @ui
+  Scenario: A point POI is centered on its point
+    Given a point POI "Well" at (150, 120)
+    Then Alice's render list has the center of "Well" at (150, 120)
+
+  @UI-31d @poikinds @mapping @ui
+  Scenario: A click on a point POI's dot selects it
+    Given a point POI "Well" at (150, 150)
+    When Alice clicks (152, 151) with the select tool
+    Then the selection is "Well"
+
+  @UI-31d @LINE-5 @poikinds @mapping @ui
+  Scenario: A line end released on a point POI's dot attaches to it
+    Given a point POI "Well" at (300, 300)
+    When Alice drags with the line tool from (100, 100) to (301, 302)
+    Then the new line's last end is attached to "Well"
+
+  @UI-31e @poikinds @mapping @ui
+  Scenario: Picking point collapses a POI to the center of its box
+    Given a POI "Altar" at (100, 100) sized 20 by 20
+    And Alice selected "Altar"
+    When Alice picks shape "point" in the popover
+    Then "Altar" has shape "point" in Alice's model
+    And "Altar" is at (110, 110) in Alice's model
+    And "Altar" has size 0 by 0 in Alice's model
+
+  @UI-31e @poikinds @mapping @ui
+  Scenario: Picking rect gives a point POI one grid period square
+    Given a point POI "Well" at (150, 150)
+    And Alice selected "Well"
+    When Alice picks shape "rect" in the popover
+    Then "Well" has shape "rect" in Alice's model
+    And "Well" is at (145, 145) in Alice's model
+    And "Well" has size 10 by 10 in Alice's model
+
   @UI-31b @mapping @ui
   Scenario: A line label sits at the middle of its path
     Given an elbow line "Rope" from (100, 100) to (300, 160) labelled "Bridge"
@@ -1301,8 +1403,7 @@ Feature: User interface
     Examples:
       | tool  | options        |
       | room  | "shape, color" |
-      | shape | "shape, color" |
-      | POI   | "color"        |
+      | POI   | "shape, color" |
       | line  | "route"        |
 
   @UI-33 @mapping @ui
@@ -1331,12 +1432,12 @@ Feature: User interface
     When Alice drags a box with the room tool from (100, 100) to (200, 160)
     Then the new room has shape "ellipse" in Alice's model
 
-  @UI-33c @mapping @ui
-  Scenario: A color chosen for the shape tool fills the drawn shape
-    Given Alice selected the shape tool
-    And Alice picked the fill color "#aa0000" in the popover
-    When Alice drags a box with the shape tool from (100, 100) to (200, 160)
-    Then the new shape has color "#aa0000" in Alice's model
+  @UI-33c @poikinds @mapping @ui
+  Scenario: A shape chosen for the POI tool shapes the placed POI
+    Given Alice selected the POI tool
+    And Alice picked shape "point" in the popover
+    When Alice clicks (150, 150) with the POI tool
+    Then the new POI has shape "point" in Alice's model
 
   @UI-33c @mapping @ui
   Scenario: A color chosen for the POI tool colors the placed POI
@@ -1371,17 +1472,17 @@ Feature: User interface
       | tool  | option | value     |
       | room  | shape  | "rect"    |
       | room  | color  | "#d9d2c3" |
-      | shape | color  | "#9fc5e8" |
+      | POI   | shape  | "rect"    |
       | POI   | color  | "#c9a66b" |
       | line  | route  | "elbow"   |
 
   @UI-33d @mapping @ui
   Scenario: A tool option holds for later placements
-    Given Alice selected the shape tool
-    And Alice picked shape "ellipse" in the popover
-    And Alice dragged a box with the shape tool from (100, 100) to (200, 160)
-    When Alice drags a box with the shape tool from (300, 100) to (400, 160)
-    Then the new shape has shape "ellipse" in Alice's model
+    Given Alice selected the POI tool
+    And Alice picked shape "point" in the popover
+    And Alice clicked (100, 100) with the POI tool
+    When Alice clicks (300, 100) with the POI tool
+    Then the new POI has shape "point" in Alice's model
 
   @UI-33d @mapping @ui
   Scenario: A tool option survives switching tools
@@ -1427,6 +1528,14 @@ Feature: User interface
     When Alice drags a box with the room tool from (100, 100) to (200, 160)
     Then the new room has shape "poly" in Alice's model
     And the new room has points (0, 0) (1, 0) (1, 1) (0, 1) in Alice's model
+
+  @UI-33f @poikinds @mapping @ui
+  Scenario: A box dragged with the POI tool set to polygon becomes a four-cornered polygon
+    Given Alice selected the POI tool
+    And Alice picked shape "poly" in the popover
+    When Alice drags a box with the POI tool from (100, 100) to (200, 160)
+    Then the new POI has shape "poly" in Alice's model
+    And the new POI has points (0, 0) (1, 0) (1, 1) (0, 1) in Alice's model
 
   @UI-22 @UI-33 @mapping @ui
   Scenario: A color chosen for a tool joins the recent colors

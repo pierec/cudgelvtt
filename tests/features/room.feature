@@ -213,14 +213,10 @@ Feature: Room semantics
     Background:
       Given a board open for Alice in a new chamber
 
-    @ROOM-10b @UI-15 @mapping @ui
-    Scenario Outline: A shape is drawn by its outline
-      Given a <shape> shape "Altar" at (100, 100) sized 200 by 120
-      Then Alice's render list outlines "Altar" through <vertices>
-
-      Examples:
-        | shape    | vertices                                                          |
-        | rect     | (100, 100) (300, 100) (300, 220) (100, 220)                       |
+    @ROOM-10b @UI-31 @poikinds @mapping @ui
+    Scenario: A rect POI is drawn by its outline
+      Given a POI "Altar" at (100, 100) sized 200 by 120
+      Then Alice's render list outlines "Altar" through (100, 100) (300, 100) (300, 220) (100, 220)
 
     @ROOM-10f @UI-15 @mapping @ui
     Scenario: A polygon room is drawn through its points
@@ -233,7 +229,7 @@ Feature: Room semantics
       When another member resizes "Hall" to 100 by 50
       Then Alice's render list outlines "Hall" through (100, 100) (200, 100) (150, 150)
 
-    @ROOM-10f @mapping @ui
-    Scenario: A polygon shape is drawn through its points
-      Given a poly shape "Altar" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0.5) (0, 1)
+    @ROOM-10f @UI-31 @poikinds @mapping @ui
+    Scenario: A polygon POI is drawn through its points
+      Given a poly POI "Altar" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0.5) (0, 1)
       Then Alice's render list outlines "Altar" through (100, 100) (200, 150) (100, 200)

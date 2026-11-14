@@ -96,7 +96,6 @@ Feature: Object model
       | kind  |
       | note  |
       | image |
-      | shape |
 
   @OBJ-5 @ui
   Scenario: Rotation pivots clockwise on the center
@@ -125,7 +124,6 @@ Feature: Object model
       | line    |
       | image   |
       | note    |
-      | shape   |
       | poi     |
 
   @OBJ-7 @mapping @http
@@ -145,16 +143,6 @@ Feature: Object model
     Then Bob receives "Hall" with props "shape, label, color, points"
     And "Hall" has points (0, 0) (1, 0) (0.5, 1)
 
-  @OBJ-8 @mapping @http
-  Scenario: A preset shape carries its props
-    When Alice adds an ellipse shape "Altar" at (0, 0) sized 20 by 20
-    Then Bob receives "Altar" with props "shape, label, color"
-
-  @OBJ-8 @OBJ-16 @mapping @http
-  Scenario: A polygon shape carries its points
-    When Alice adds a poly shape "Altar" at (0, 0) sized 20 by 20 with points (0, 0) (1, 0.5) (0, 1)
-    Then Bob receives "Altar" with props "shape, label, color, points"
-    And "Altar" has points (0, 0) (1, 0.5) (0, 1)
 
   @OBJ-9 @http
   Scenario: A note carries its props
@@ -235,10 +223,28 @@ Feature: Object model
     When Alice adds a line "Rope" sized 5 by 5
     Then the op is rejected with status 422 and code "invalid_size"
 
-  @OBJ-15 @mapping @http
+  @OBJ-15 @poikinds @mapping @http
   Scenario: A POI carries its props
     When Alice adds a POI "Statue" at (0, 0) sized 10 by 10
-    Then Bob receives "Statue" with props "label, color"
+    Then Bob receives "Statue" with props "shape, label, color"
+    And "Statue" has shape "rect"
+
+  @OBJ-15 @OBJ-16 @poikinds @mapping @http
+  Scenario: A polygon POI carries its points
+    When Alice adds a poly POI "Altar" at (0, 0) sized 20 by 20 with points (0, 0) (1, 0.5) (0, 1)
+    Then Bob receives "Altar" with props "shape, label, color, points"
+    And "Altar" has points (0, 0) (1, 0.5) (0, 1)
+
+  @OBJ-15 @OBJ-15b @poikinds @mapping @http
+  Scenario: A point POI has no size
+    When Alice adds a point POI "Well" at (40, 30)
+    Then Bob receives "Well" at (40, 30) sized 0 by 0
+    And "Well" has shape "point"
+
+  @OBJ-15b @OPS-10n @poikinds @mapping @http
+  Scenario: A point POI with a size is rejected
+    When Alice adds a point POI "Well" at (40, 30) sized 10 by 10
+    Then the op is rejected with status 422 and code "invalid_size"
 
   @OBJ-17 @mapping @http
   Scenario Outline: A labelled object keeps its label offset
@@ -248,6 +254,5 @@ Feature: Object model
     Examples:
       | kind    |
       | room    |
-      | shape   |
       | poi     |
       | line    |

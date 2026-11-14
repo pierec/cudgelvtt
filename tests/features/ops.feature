@@ -151,7 +151,6 @@ Feature: Operations
       | note  | 123456                          |
       | note  | url(http://example.test/x.png)  |
       | room  | red                             |
-      | shape | red                             |
 
   @OBJ-13 @OPS-10t @mapping @http
   Scenario Outline: A line or POI color that is not six hex digits is rejected
@@ -258,6 +257,11 @@ Feature: Operations
       | 10 | 0  |
       | -1 | 10 |
 
+  @OPS-10n @poikinds @mapping @http
+  Scenario: A rect POI without a size is rejected
+    When Alice adds a rect POI "Gate" at (40, 30) sized 0 by 0
+    Then the op is rejected with status 422 and code "invalid_size"
+
   @OPS-10o @http
   Scenario Outline: A malformed op is rejected
     When Alice posts the op body <body>
@@ -272,6 +276,16 @@ Feature: Operations
       | with a string for x              |
       | with an unknown shape            |
       | with the non-finite number 1e999 |
+
+  @OPS-10o @poikinds @mapping @http
+  Scenario: A point room is rejected
+    When Alice adds a point room "Hall" at (0, 0) sized 40 by 20
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+  @OPS-10o @poikinds @mapping @http
+  Scenario: An ellipse POI is rejected
+    When Alice adds an ellipse POI "Altar" at (0, 0) sized 20 by 20
+    Then the op is rejected with status 400 and code "invalid_payload"
 
   @OPS-10o @mapping @http
   Scenario Outline: An unknown line route is rejected
@@ -317,8 +331,8 @@ Feature: Operations
       | kind  | n  |
       | room  | 2  |
       | room  | 65 |
-      | shape | 2  |
-      | shape | 65 |
+      | poi   | 2  |
+      | poi   | 65 |
 
   @OPS-10z @mapping @http
   Scenario Outline: A polygon may have 3 to 64 points

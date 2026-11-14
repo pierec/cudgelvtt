@@ -28,7 +28,6 @@ Feature: Lines
       Examples:
         | kind    |
         | room    |
-        | shape   |
         | note    |
         | image   |
         | poi     |
