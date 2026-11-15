@@ -11,7 +11,7 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from pytest_bdd import given, then, when
 
@@ -22,11 +22,14 @@ from steps.members import Reply, StreamEvent
 from steps.rx import COMPOSITE, END, ENUM, INT, NAMES, NUM, OBJECT_WORD, OPT, POINT, QUOTED, S, SIZE, VERTICES, WHO, Fragment, parse_points, rx, split_names
 from steps.vtt import Vtt
 
+JSON = dict[str, Any]
+
 if TYPE_CHECKING:
     from steps.chamber import Chamber
 
 SETTLE_SECONDS = 0.3
 RECEIVE_SECONDS = 5.0
+PRESENCE_QUIET_SECONDS = 1.0
 DRAG_INTERMEDIATE = 3
 FORM_BLOCK = re.compile(r"<form\b.*?</form\s*>", re.IGNORECASE | re.DOTALL)
 OBOL_INPUT = re.compile(r"<input\b[^>]*obol", re.IGNORECASE | re.DOTALL)
@@ -890,6 +893,70 @@ def _(vtt: Vtt, who: str, n: int):
     if n == 0:
         vtt.chamber_page(who).barrier()
     expect_eventually(lambda: len(vtt.chamber_page(who).notices()) == n, RECEIVE_SECONDS, f"{who} having {n} notice(s)")
+
+
+@then(rx("{who} has no notices", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    page.barrier()
+    assert page.notices() == [], f"{who} has notices: {page.notices()}"
+
+
+@when(rx("{who} presses {key}", who=WHO(), key=ENUM("key", "Enter", "Esc")))
+def _(vtt: Vtt, who: str, key: str):
+    page = vtt.chamber_page(who)
+    page.press_key("Escape" if key == "Esc" else key)
+    page.settle()
+
+
+@given(rx("{who}'s connection was lost", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    page.lose_connection()
+    expect_eventually(page.disconnected_banner_visible, RECEIVE_SECONDS, f"{who}'s disconnected banner appearing")
+
+
+@when("the connection returns")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    before = page.snapshots_received()
+    page.restore_connection()
+    expect_eventually(lambda: page.snapshots_received() > before, RECEIVE_SECONDS, "the resync snapshot arriving")
+
+
+def presence_notices(vtt: Vtt, who: str) -> list[JSON]:
+    notices = vtt.chamber_page(who).presence_notices()
+    assert isinstance(notices, list), f"window.__vtt.presenceNotices is not a list in {who}'s board: {notices!r}"
+    return notices
+
+
+def expect_presence_notice(vtt: Vtt, who: str, status: str, name: str, also_named: str | None = None) -> None:
+    def shown() -> bool:
+        return any(
+            notice.get("status") == status and notice.get("name") == name and name in str(notice.get("text", "")) and (also_named is None or also_named in str(notice.get("text", "")))
+            for notice in presence_notices(vtt, who)
+        )
+
+    expect_eventually(shown, RECEIVE_SECONDS, f"{who} seeing a {status} notice naming {name!r}" + ("" if also_named is None else f" and {also_named!r}"))
+
+
+@then(rx("{who} sees a {status} notice naming {name}", who=WHO(), status=ENUM("status", "join", "leave"), name=QUOTED("name")))
+def _(vtt: Vtt, who: str, status: str, name: str):
+    expect_presence_notice(vtt, who, status, name)
+
+
+@then(rx("{who} sees a rename notice naming {old} and {new}", who=WHO(), old=QUOTED("old"), new=QUOTED("new")))
+def _(vtt: Vtt, who: str, old: str, new: str):
+    expect_presence_notice(vtt, who, "rename", new, also_named=old)
+
+
+@then(rx("{who} sees no presence notice", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    page.barrier()
+    page.page.wait_for_timeout(PRESENCE_QUIET_SECONDS * 1000)
+    shown = presence_notices(vtt, who)
+    assert shown == [], f"{who} sees presence notices: {shown}"
 
 
 @then(rx("{who} sent exactly {n} op{s} during the gesture", who=WHO(), n=INT("n"), s=S()))

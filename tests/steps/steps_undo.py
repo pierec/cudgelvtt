@@ -250,13 +250,6 @@ def _(vtt: Vtt, who: str, history: str, n: int):
     expect_eventually(lambda: history_depth(page, history) == n, RECEIVE_SECONDS, f"{who}'s {history} depth being {n}")
 
 
-@then(rx("{who} has no notices", who=WHO()))
-def _(vtt: Vtt, who: str):
-    page = vtt.chamber_page(who)
-    page.barrier()
-    assert page.notices() == [], f"{who} has notices: {page.notices()}"
-
-
 @then(rx("{nick} remains on {who}'s board", nick=QUOTED("nick"), who=WHO()))
 def _(vtt: Vtt, nick: str, who: str):
     expect_still_shown(vtt, who, nick)

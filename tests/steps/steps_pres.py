@@ -107,4 +107,28 @@ def _(vtt: Vtt, who: str, names: str):
 @then(rx("{who}'s roster count is {n}", who=WHO(), n=INT("n")))
 def _(vtt: Vtt, who: str, n: int):
     page = vtt.chamber_page(who)
-    expect_eventually(lambda: len(page.roster()) == n, RECEIVE_SECONDS, f"{who}'s roster listing {n} member(s)")
+    expect_eventually(lambda: page.roster_count() == n, RECEIVE_SECONDS, f"{who}'s top bar showing the button \"{n} connected\"")
+
+
+@then(rx("{who}'s roster is closed", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    page.barrier()
+    assert page.roster_count() is not None, f"{who}'s top bar has no \"N connected\" button"
+    assert not page.roster_open(), f"{who}'s roster is open"
+
+
+@given(rx("{who} opened the roster", who=WHO()))
+@when(rx("{who} opens the roster", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.chamber_page(who).open_roster()
+
+
+@when(rx("{who} clicks the roster count", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.chamber_page(who).click_roster_count()
+
+
+@when(rx("a board opens for {who} in the same chamber", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.open_chamber_page(who)

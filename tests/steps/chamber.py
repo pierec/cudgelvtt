@@ -79,6 +79,8 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "chamber_name": lambda page: page.get_by_label("chamber name", exact=True),
     "grid": lambda page: page.get_by_label("grid", exact=True),
     "snap": _name("checkbox", "snap"),
+    "roster_count": lambda page: page.get_by_role("button", name=re.compile(r"^\d+ connected$")),
+    "roster": _name("list", "roster"),
     "roster_item": lambda page: page.get_by_role("list", name="roster", exact=True).get_by_role("listitem"),
     "popover": _name("form", "properties"),
     "popover.w": lambda page: page.get_by_label("w", exact=True),
@@ -1138,7 +1140,38 @@ class Chamber:
         self.loc("snap").set_checked(on)
 
     def roster(self) -> list[str]:
+        """The names in the roster, opening it first when it is closed and the count can open it."""
+        if not self.roster_open() and self.loc("roster_count").count() == 1:
+            self.click_roster_count()
         return [text.strip() for text in self.loc("roster_item").all_inner_texts()]
+
+    def roster_open(self) -> bool:
+        return self.loc("roster").is_visible()
+
+    def roster_count(self) -> int | None:
+        """The member count the top bar's count button shows; None without that button."""
+        count = self.loc("roster_count")
+        if count.count() != 1:
+            return None
+        return int(count.inner_text().split()[0])
+
+    def click_roster_count(self) -> None:
+        count = self.loc("roster_count")
+        expect_eventually(lambda: count.count() == 1, ECHO_SECONDS, f"{self.name}'s top bar showing an \"N connected\" button")
+        count.click()
+
+    def open_roster(self) -> None:
+        expect_eventually(lambda: self.roster_count() is not None, ECHO_SECONDS, f"{self.name}'s top bar showing an \"N connected\" button")
+        if not self.roster_open():
+            self.click_roster_count()
+        expect_eventually(self.roster_open, ECHO_SECONDS, f"{self.name}'s roster opening")
+
+    def presence_notices(self) -> list[JSON] | None:
+        """The shown presence notices; None when the seam does not expose them."""
+        return self._seam("presenceNotices")
+
+    def snapshots_received(self) -> int:
+        return int(self._eval("() => window.__probe.snapshots"))
 
     def set_popover_size(self, field: Literal["w", "h"], value: float) -> None:
         box = self.loc(f"popover.{field}")

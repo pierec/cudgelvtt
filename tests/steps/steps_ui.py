@@ -608,13 +608,6 @@ def _(vtt: Vtt, who: str):
     page_of(vtt, who).lose_connection()
 
 
-@given(rx("{who}'s connection was lost", who=WHO()))
-def _(vtt: Vtt, who: str):
-    page = page_of(vtt, who)
-    page.lose_connection()
-    expect_eventually(page.disconnected_banner_visible, RECEIVE_SECONDS, f"{who}'s disconnected banner appearing")
-
-
 @then("the disconnected banner is visible")
 def _(vtt: Vtt):
     page = sole_page(vtt)
@@ -1143,13 +1136,6 @@ def _(vtt: Vtt, who: str, clicked: str, tool: str):
 @when(rx("{who} double-clicks {at} with the {tool} tool", who=WHO(), at=POINT(), tool=BOX_TOOL))
 def _(vtt: Vtt, who: str, x: float, y: float, tool: str):
     page_of(vtt, who).double_click_with_tool(tool, (x, y))
-
-
-@when(rx("{who} presses {key}", who=WHO(), key=ENUM("key", "Enter", "Esc")))
-def _(vtt: Vtt, who: str, key: str):
-    page = page_of(vtt, who)
-    page.press_key("Escape" if key == "Esc" else key)
-    page.settle()
 
 
 @then(rx("{who} is drawing a polygon through {points}", who=WHO(), points=POINTS))
