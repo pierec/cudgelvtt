@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  aspectResizePatch,
   dragPosition,
   dropParent,
   dropPatch,
@@ -365,5 +366,102 @@ describe("view", () => {
 
     panBy(view, 4, -1);
     expect(view).toEqual({ x: 55, y: 50, zoom: 1 });
+  });
+});
+
+describe("aspectResizePatch", () => {
+  const file = { w: 300, h: 200 };
+  const none = { w: 0, h: 0 };
+  const origin = { x: 0, y: 0 };
+
+  it("takes the larger proportional size that reaches the pointer", () => {
+    expect(aspectResizePatch({ x: 100, y: 100, w: 300, h: 200, rot: 0 }, 2, { x: -150, y: 100 }, file, none, 0, origin)).toEqual({ x: 100, y: 100, w: 450, h: 300 });
+    expect(aspectResizePatch({ x: 100, y: 100, w: 300, h: 200, rot: 0 }, 2, { x: 0, y: -50 }, file, none, 0, origin)).toEqual({ x: 100, y: 100, w: 300, h: 200 });
+  });
+
+  it("restores the ratio of a distorted image", () => {
+    expect(aspectResizePatch({ x: 100, y: 100, w: 300, h: 300, rot: 0 }, 2, { x: 0, y: -50 }, file, none, 0, origin)).toEqual({ x: 100, y: 100, w: 375, h: 250 });
+  });
+
+  it("keeps the opposite corner fixed from the top-left", () => {
+    expect(aspectResizePatch({ x: 100, y: 100, w: 300, h: 200, rot: 0 }, 0, { x: -150, y: 0 }, file, none, 0, origin)).toEqual({ x: -50, y: 0, w: 450, h: 300 });
+  });
+
+  it("snaps the moving edge of the longer side and follows the ratio", () => {
+    expect(aspectResizePatch({ x: 100, y: 100, w: 400, h: 100, rot: 0 }, 2, { x: -223, y: -59 }, { w: 400, h: 100 }, none, 20, origin)).toEqual({ x: 100, y: 100, w: 180, h: 45 });
+  });
+
+  it("snaps the height of a tall file", () => {
+    const patch = aspectResizePatch({ x: 0, y: 0, w: 100, h: 400, rot: 0 }, 2, { x: -50, y: -123 }, { w: 100, h: 400 }, none, 20, origin);
+    expect(patch).toEqual({ x: 0, y: 0, w: 70, h: 280 });
+  });
+
+  it("snaps the width of a square file", () => {
+    const patch = aspectResizePatch({ x: 0, y: 0, w: 100, h: 100, rot: 0 }, 2, { x: 33, y: 80 }, { w: 50, h: 50 }, none, 20, origin);
+    expect(patch).toEqual({ x: 0, y: 0, w: 180, h: 180 });
+  });
+
+  it("resizes in its own frame when rotated", () => {
+    const patch = aspectResizePatch({ x: 0, y: 0, w: 300, h: 200, rot: 90 }, 2, { x: -100, y: 150 }, file, none, 0, origin);
+    expect(patch.w).toBeCloseTo(450);
+    expect(patch.h).toBeCloseTo(300);
+  });
+
+  it("stops at one scale floor", () => {
+    const patch = aspectResizePatch({ x: 0, y: 0, w: 300, h: 200, rot: 0 }, 2, { x: -900, y: -900 }, file, { w: 8, h: 8 }, 0, origin);
+    expect(patch).toEqual({ x: 0, y: 0, w: 12, h: 8 });
+  });
+
+  it("keeps every corner of a snapped rotated image above the floor", () => {
+    for (const rot of [90, 180, 270, 30]) {
+      for (const corner of [0, 1, 2, 3] as const) {
+        for (const drag of [{ x: 40, y: 30 }, { x: -900, y: -900 }, { x: 900, y: 900 }]) {
+          const patch = aspectResizePatch({ x: 0, y: 0, w: 300, h: 200, rot }, corner, drag, file, { w: 8, h: 8 }, 20, origin);
+          expect(patch.w).toBeGreaterThanOrEqual(12);
+          expect(patch.h).toBeGreaterThanOrEqual(8);
+          expect(patch.w / patch.h).toBeCloseTo(1.5);
+        }
+      }
+    }
+  });
+
+  it("puts the moving edge of a quarter-turned image on a world grid line", () => {
+    const patch = aspectResizePatch({ x: 100, y: 100, w: 300, h: 200, rot: 90 }, 2, { x: -30, y: 41 }, file, none, 20, origin);
+    const center = { x: patch.x + patch.w / 2, y: patch.y + patch.h / 2 };
+    const movingEdge = center.y + patch.w / 2;
+
+    expect(patch.w).toBe(350);
+    expect(movingEdge).toBe(400);
+  });
+
+  it("lands an upright edge exactly on the grid", () => {
+    const patch = aspectResizePatch({ x: -3.7, y: 11.3, w: 300, h: 200, rot: 0 }, 0, { x: -423.456, y: 7 }, file, none, 25, { x: 0.1, y: 0 });
+
+    expect(patch.x + 0.1).toBe(-425);
+  });
+
+  it("keeps the fixed sides of an on-grid upright image exact", () => {
+    const object = { x: 450, y: 425, w: 300, h: 200, rot: 0 };
+
+    for (const drag of [{ x: 53.3, y: 17.1 }, { x: 190.7, y: 211.9 }, { x: -41.3, y: 9.3 }]) {
+      const patch = aspectResizePatch(object, 2, drag, file, none, 25, origin);
+
+      expect(patch.x).toBe(450);
+      expect(patch.y).toBe(425);
+      expect(patch.w % 25).toBe(0);
+    }
+  });
+
+  it("keeps the fixed sides exact from the top-right and bottom-left corners", () => {
+    const object = { x: 450, y: 425, w: 300, h: 200, rot: 0 };
+    const topRight = aspectResizePatch(object, 1, { x: 190.7, y: -211.9 }, file, none, 25, origin);
+    const bottomLeft = aspectResizePatch(object, 3, { x: -190.7, y: 211.9 }, file, none, 25, origin);
+
+    expect(topRight.x).toBe(450);
+    expect(topRight.w % 25).toBe(0);
+    expect(topRight.y + topRight.h).toBe(625);
+    expect(bottomLeft.y).toBe(425);
+    expect(bottomLeft.x + bottomLeft.w).toBe(750);
+    expect(bottomLeft.x % 25).toBe(0);
   });
 });

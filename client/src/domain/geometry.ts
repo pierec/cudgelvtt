@@ -110,8 +110,110 @@ export function resizePatch(object: Box & { rot?: number }, corner: Corner, drag
   };
 }
 
-// The grid line nearest `edge` along one axis of an upright resize, short of `limit`: not below it when the edge
-// is on the side that grows with the pointer (`sign` 1), not above it otherwise.
+// The geometry of an image after one corner is dragged by `drag` with the opposite corner fixed, keeping the file's
+// `natural` proportions ([UI-38]). Of the two proportional sizes whose width or height reaches the pointer, the
+// larger is taken; a distorted image regains its proportions ([UI-38b]). A single scale floor keeps each side at
+// least `smallest`. With a grid `period`, only the moving edge of the longer natural side (the width of a square)
+// snaps, and the other side follows the ratio ([UI-38c]); `origin` is the world anchor of the object's parent.
+export function aspectResizePatch(object: Box & { rot?: number }, corner: Corner, drag: Point, natural: Size, smallest: Size, period: number, origin: Point): Box {
+  const grown = growth(object, corner, drag);
+  const floor = Math.max(smallest.w / natural.w, smallest.h / natural.h);
+  const reach = Math.max((object.w + grown.w) / natural.w, (object.h + grown.h) / natural.h);
+  const scale = Math.max(floor, reach);
+
+  if (!(period > 0)) {
+    return scaledPatch(object, corner, natural, scale);
+  }
+
+  if (Number.isInteger((object.rot || 0) / 90)) {
+    return gridLineAspectResize(object, corner, natural, scale, floor, period, origin);
+  }
+
+  const side = Math.max(natural.w, natural.h);
+
+  return scaledPatch(object, corner, natural, gridEdge(side * scale, side * floor, 1, period) / side);
+}
+
+function scaledPatch(object: Box & { rot?: number }, corner: Corner, natural: Size, scale: number): Box {
+  const sized = { w: natural.w * scale, h: natural.h * scale };
+  const patch = resizePatch(object, corner, dragFor(object, corner, { w: sized.w - object.w, h: sized.h - object.h }), { w: 0, h: 0 });
+
+  return { ...patch, w: sized.w, h: sized.h };
+}
+
+// Aspect resize on a quarter turn, upright included, where the moving edge of the longer side stays parallel to a
+// world axis: that edge goes exactly onto a world grid line and is stored as such; the other side follows the ratio.
+function gridLineAspectResize(object: Box & { rot?: number }, corner: Corner, natural: Size, scale: number, floor: number, period: number, origin: Point): Box {
+  const { cos, sin } = turnOf(object.rot);
+  const sign = CORNER_SIGNS[corner];
+  const turned = (point: Point): Point => ({ x: point.x * cos - point.y * sin, y: point.x * sin + point.y * cos });
+  const horizontal = natural.w >= natural.h;
+  const side = horizontal ? natural.w : natural.h;
+
+  if (cos === 1 && sin === 0) {
+    return uprightAspectResize(object, corner, natural, scale, floor, period, origin);
+  }
+
+  const center = { x: origin.x + object.x + object.w / 2, y: origin.y + object.y + object.h / 2 };
+  const half = turned({ x: (sign.x * object.w) / 2, y: (sign.y * object.h) / 2 });
+  const fixed = { x: center.x - half.x, y: center.y - half.y };
+
+  const longer = turned(horizontal ? { x: sign.x, y: 0 } : { x: 0, y: sign.y });
+  const axis = longer.x !== 0 ? "x" : "y";
+  const direction = longer[axis];
+  const edge = gridEdge(fixed[axis] + direction * side * scale, fixed[axis] + direction * side * floor, direction, period);
+  const length = direction * (edge - fixed[axis]);
+
+  const sized = horizontal
+    ? { w: length, h: (length * natural.h) / natural.w }
+    : { w: (length * natural.w) / natural.h, h: length };
+  const delta = turned({ x: sign.x * sized.w, y: sign.y * sized.h });
+  const nearest = { x: fixed.x + Math.min(0, delta.x), y: fixed.y + Math.min(0, delta.y) };
+  nearest[axis] = Math.min(fixed[axis], edge);
+
+  return {
+    x: nearest.x - origin.x + (Math.abs(delta.x) - sized.w) / 2,
+    y: nearest.y - origin.y + (Math.abs(delta.y) - sized.h) / 2,
+    w: sized.w,
+    h: sized.h,
+  };
+}
+
+// The upright case of [gridLineAspectResize]: the fixed sides keep the object's own values and the snapped edge is
+// assigned from its grid line, as in [uprightGridResize], so nothing drifts by a rounding error.
+function uprightAspectResize(object: Box, corner: Corner, natural: Size, scale: number, floor: number, period: number, origin: Point): Box {
+  const sign = CORNER_SIGNS[corner];
+  const horizontal = natural.w >= natural.h;
+  const side = horizontal ? natural.w : natural.h;
+  const [along, across] = horizontal ? (["x", "y"] as const) : (["y", "x"] as const);
+  const [alongSize, acrossSize] = horizontal ? (["w", "h"] as const) : (["h", "w"] as const);
+  const start = origin[along] + object[along];
+  const end = start + object[alongSize];
+  let position = object[along];
+  let length: number;
+
+  if (sign[along] > 0) {
+    const edge = gridEdge(start + side * scale, start + side * floor, 1, period);
+    length = edge - origin[along] - object[along];
+  } else {
+    const edge = gridEdge(end - side * scale, end - side * floor, -1, period);
+    position = edge - origin[along];
+    length = object[along] + object[alongSize] - position;
+  }
+
+  const other = (length * (horizontal ? natural.h : natural.w)) / side;
+  const otherPosition = sign[across] > 0 ? object[across] : object[across] + object[acrossSize] - other;
+  const patch = { x: 0, y: 0, w: 0, h: 0 };
+  patch[along] = position;
+  patch[across] = otherPosition;
+  patch[alongSize] = length;
+  patch[acrossSize] = other;
+
+  return patch;
+}
+
+// The grid line nearest `edge` along one world axis, short of `limit`: not below it when the edge is on the side
+// that grows with the pointer (`sign` 1), not above it otherwise.
 function gridEdge(edge: number, limit: number, sign: number, period: number): number {
   const nearest = Math.round(edge / period) * period;
 

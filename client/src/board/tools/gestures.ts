@@ -1,6 +1,6 @@
 // The gestures a press on the board starts, from the press to the release.
 
-import { dragPosition, dropPatch, gridPoint, gridResizePatch, polygonVertices, reshapedPolygon, resizePatch, snapPeriod, worldAnchor } from "../../domain/geometry";
+import { aspectResizePatch, dragPosition, dropPatch, gridPoint, gridResizePatch, polygonVertices, reshapedPolygon, resizePatch, snapPeriod, worldAnchor } from "../../domain/geometry";
 import type { Objects, Size } from "../../domain/geometry";
 import { groupDragPatches, groupDropPatches, groupMovers, groupOffset } from "../../domain/group";
 import { lineEndAt, newLine, sameLineEnd } from "../../domain/lines";
@@ -9,7 +9,7 @@ import { createPreview, gesturePatch, hasArea, newBox, pendingPlacement, poiShap
 import type { BoxKind } from "../../domain/model";
 import { panBy } from "../../domain/view";
 import { newId } from "../../domain/sync";
-import type { BoardObject, LabelOffset, LineProps, NewObject, ObjectPatch, OutlineProps, PatchField, Point, UpdateOpDraft } from "../../domain/wire";
+import type { BoardObject, ImageProps, LabelOffset, LineProps, NewObject, ObjectPatch, OutlineProps, PatchField, Point, UpdateOpDraft } from "../../domain/wire";
 import { updateOf } from "../../domain/wire";
 import { HANDLE_REACH } from "../../render/pick";
 import type { BoardStore, Gesture, PointerAt, Tool } from "../../state/board.svelte";
@@ -279,6 +279,13 @@ function resizeGesture(store: BoardStore, pressed: Point): Gesture | null {
   const grid = snapPeriod(object.kind, store.gestureGrid());
 
   function resizedTo(basis: BoardObject, to: Point): ObjectPatch {
+    if (basis.kind === "image") {
+      const { natural_w, natural_h } = basis.props as ImageProps;
+      const origin = grid > 0 ? worldAnchor({ parent: basis.parent, x: 0, y: 0 }, store.shown) : { x: 0, y: 0 };
+
+      return aspectResizePatch(basis, corner, { x: to.x - at.x, y: to.y - at.y }, { w: natural_w, h: natural_h }, smallest, grid, origin);
+    }
+
     if (grid > 0) {
       return gridResizePatch(basis, corner, at, to, smallest, grid, worldAnchor({ parent: basis.parent, x: 0, y: 0 }, store.shown));
     }
