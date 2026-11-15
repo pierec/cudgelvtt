@@ -11,8 +11,6 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from _pytest.mark.expression import Expression
-
 from spec_coverage import load_scenarios
 
 ROOT =Path(__file__).resolve().parents[1]
@@ -22,18 +20,6 @@ DEFECTS = ROOT / "spec" / "vtt-defects.md"
 
 ScenarioKey = tuple[str, str]
 Statuses = dict[ScenarioKey, str]
-
-ALL_SCENARIOS = None
-CUMULATIVE_SELECTORS: dict[str, str | None] = {
-    "M1": "http and (conf or cham or api)",
-    "M2": "http",
-    "M3": "http or (ui and not undo)",
-    "M3b": "http or (ui and not undo)",
-    "M3c": "http or (ui and not undo)",
-    "M4": ALL_SCENARIOS,
-    "M5": ALL_SCENARIOS,
-    "M6": ALL_SCENARIOS,
-}
 
 PROTECTED = ("tests/features", "spec/vtt-spec.md")
 FEATURE_ESCAPE_RE = re.compile(r"(?<!\S)@(wip|skip|xfail)\b")
@@ -140,9 +126,9 @@ def run_scenarios(args: list[str], env: dict[str, str] | None = None) -> int:
     return subprocess.run([sys.executable, "-m", "pytest", *args], cwd=ROOT, env=env).returncode
 
 
-def run_selector(selector: str | None) -> None:
+def run_suite() -> None:
     RESULTS.unlink(missing_ok=True)
-    returncode = run_scenarios(["-n", WORKERS, "--dist", "worksteal", *(["-m", selector] if selector else [])])
+    returncode = run_scenarios(["-n", WORKERS, "--dist", "worksteal"])
 
     if returncode not in (pytest.ExitCode.OK, pytest.ExitCode.TESTS_FAILED) or not RESULTS.exists():
         raise GateFailure(f"the acceptance suite did not complete (pytest exit code {returncode})")
@@ -180,9 +166,8 @@ def record_flake(key: ScenarioKey) -> None:
             queue.write(f"\n- {date.today()} | flake | {label} | failed, then passed on retry | open\n")
 
 
-def require_no_regressions(selector: str | None) -> None:
-    selected = set(selected_scenarios(selector))
-    baseline = {key: status for key, status in baseline_statuses().items() if key in selected}
+def require_no_regressions() -> None:
+    baseline = baseline_statuses()
     current = parse_statuses(ACCEPTANCE.read_text())
     lost = regressions(baseline, current)
 
@@ -198,14 +183,9 @@ def require_no_regressions(selector: str | None) -> None:
         raise GateFailure("regressions: " + describe(lost))
 
 
-def selected_scenarios(selector: str | None) -> list[ScenarioKey]:
-    expression = None if selector is None else Expression.compile(selector)
-    return [(s.file, s.name) for s in load_scenarios() if expression is None or expression.evaluate(s.tags.__contains__)]
-
-
-def require_all_green(selector: str | None) -> None:
+def require_all_green() -> None:
     statuses = parse_statuses(ACCEPTANCE.read_text())
-    not_green = [key for key in selected_scenarios(selector) if statuses.get(key) != "PASS"]
+    not_green = [(s.file, s.name) for s in load_scenarios() if statuses.get((s.file, s.name)) != "PASS"]
 
     if not_green:
         raise GateFailure(f"{len(not_green)} scenarios are not green: " + describe(not_green[:10]))
@@ -220,7 +200,7 @@ def fast_gate() -> None:
     require_make("step-lint")
 
 
-def full_gate(milestone: str, final: bool) -> None:
+def full_gate(final: bool) -> None:
     require_hooks_installed()
     require_contract_intact(changed_protected_paths())
 
@@ -230,27 +210,22 @@ def full_gate(milestone: str, final: bool) -> None:
     if final:
         require_make("client-audit")
 
-    selector = CUMULATIVE_SELECTORS[milestone]
-    run_selector(selector)
+    run_suite()
     require_make("spec-coverage")
-    require_no_regressions(selector)
+    require_no_regressions()
 
     if final:
-        require_all_green(selector)
+        require_all_green()
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--milestone", choices=sorted(CUMULATIVE_SELECTORS))
-    parser.add_argument("--final", action="store_true", help="also require every selected scenario to pass")
+    parser.add_argument("--final", action="store_true", help="also require every scenario to pass and no parked work to be open")
     parser.add_argument("--fast", action="store_true", help="run only the pre-commit checks on staged files")
     args = parser.parse_args()
 
-    if not args.fast and not args.milestone:
-        parser.error("--milestone is required unless --fast is given")
-
     try:
-        fast_gate() if args.fast else full_gate(args.milestone, args.final)
+        fast_gate() if args.fast else full_gate(args.final)
     except GateFailure as failure:
         print(f"gate: FAIL: {failure}", file=sys.stderr)
         return 1

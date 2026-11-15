@@ -62,7 +62,7 @@ spec-coverage:
 	uv run tools/spec_coverage.py
 
 gate:
-	uv run tools/gate.py --milestone $(MILESTONE) $(if $(FINAL),--final)
+	uv run tools/gate.py $(if $(FINAL),--final)
 
 hooks:
 	git config core.hooksPath .githooks
