@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.36, frozen for the v1 acceptance suite.
+Status: v0.37, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -44,7 +44,7 @@ Non-goals for v1 (the explicit cut line):
 - Obol display after creation, obol recovery, obol rotation. A lost obol means no new member can join that chamber.
 - Chamber deletion in the app (the operator removes the chamber's data directory). Admin API (administration is config file + filesystem).
 - In-app TLS (a reverse proxy handles it). Op rate limiting (a reverse proxy handles it).
-- POI open/closed state. Room nesting. Room, line or POI rotation. Line arrowheads and line styles. Shape flip/variant fields. Ellipse POIs. Marquee selection.
+- POI open/closed state. Room nesting. Room, line or POI rotation. Line arrowheads and line styles. Shape flip/variant fields. Ellipse POIs.
 - Undo of `clear` or `meta` ops. Undo history that survives a page reload.
 - Unit conversion: "1 square = 5 ft" is a display annotation at most.
 
@@ -69,6 +69,8 @@ Non-goals for v1 (the explicit cut line):
 | presence   | Ephemeral set of connected members; never persisted               |
 | seq        | Server-assigned monotonic sequence number of an applied op        |
 | client     | One join: a `client_id` issued at join and kept by its cookie     |
+| selection  | The objects one tab has selected; never sent or stored            |
+| batch      | One op carrying several `add`, `update` and `delete` ops that apply together |
 
 ---
 
@@ -258,7 +260,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 
 ## OPS — Operations
 
-- [OPS-1] Op types are `add`, `update`, `delete`, `clear`, `meta`.
+- [OPS-1] Op types are `add`, `update`, `delete`, `clear`, `meta`, `batch`.
 - [OPS-2] `add` carries a full object with a client-generated id. An id equal to a live object's id is rejected with `duplicate_id`.
 - [OPS-2b] An id whose object has been deleted MAY be added again.
 - [OPS-3] `update` carries a patch of top-level fields; listed fields are replaced and unlisted fields are untouched.
@@ -302,6 +304,12 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-10y] Reject `invalid_attachment`: an Attached end naming an object that is not live, or a line.
 - [OPS-10z] Reject `invalid_polygon`: a `poly` room or POI with fewer than 3 or more than 64 `points`, a point coordinate outside [0,1], or `points` on any other shape.
 - [OPS-11] Reject `kind_mismatch`: an `update` whose `kind` is not the kind of the live object its `id` names.
+- [OPS-12] A `batch` carries an ordered list `ops` of `add`, `update` and `delete` ops, applied in list order as one op with one `seq`.
+- [OPS-12b] Each op in a batch is validated per [OPS-10] against the state the ops before it in the batch left.
+- [OPS-12c] If any op in a batch is rejected, the batch is rejected with that op's code, and none of its ops is applied, persisted or broadcast.
+- [OPS-12d] An `update` or `delete` in a batch naming an unknown id is skipped and the rest of the batch applies; a batch whose every op is skipped responds `{seq: null}` ([OPS-5]).
+- [OPS-12e] [OPS-8] and [OPS-8c] apply to a batch as a whole: its `op_id` and `age_ms` belong to the batch, and its ops carry neither.
+- [OPS-12f] Reject `invalid_payload`: a `batch` whose `ops` is empty, that holds a `clear`, `meta` or `batch` op, or that holds an op carrying `op_id`, `age_ms` or `effects`.
 
 ## SYNC — Synchronization
 
@@ -309,18 +317,21 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [SYNC-2] On connect the first event is `snapshot`: `{client_id, meta: {name, grid_period}, seq, objects[], peers[]}`. `seq` is 0 before any op has applied, and `peers` includes the connecting client.
 - [SYNC-2b] Each applied op appears in the snapshot or as a later event for a connecting subscriber, exactly one of the two.
 - [SYNC-3b] An `op` event's `op` is the op as applied, including any server-assigned `z`.
-- [SYNC-3] Subsequent `op` events arrive in seq order without gaps, each with SSE `id: <seq>` and data `{seq, client_id, op, effects}`; `effects` is an empty array unless the op is a delete of a room with children ([ROOM-6b]) or of an object with attached line ends ([LINE-4b]).
+- [SYNC-3] Subsequent `op` events arrive in seq order without gaps, each with SSE `id: <seq>` and data `{seq, client_id, op, effects}`; `effects` is an empty array unless the op is a delete of a room with children ([ROOM-6b]) or of an object with attached line ends ([LINE-4b]); a batch carries its effects in its ops ([SYNC-11b]).
 - [SYNC-4] `presence` events carry `{status, client_id, name, count}`; `status` is `join`, `leave`, or `rename`.
 - [SYNC-5] The server emits an SSE comment line roughly every `keepalive_seconds`.
 - [SYNC-6] A reconnect performs a fresh full handshake with a new snapshot; `Last-Event-ID` is not consulted.
 - [SYNC-6b] A reconnecting client keeps its `client_id`.
 - [SYNC-7] A client changes committed board state only from events, including for its own ops, which it matches by `op_id`.
 - [SYNC-7b] A client renders its gesture in progress as a local preview that is not board state and is discarded when the gesture's echo or rejection arrives.
-- [SYNC-8] A drag emits no ops while moving and exactly one `update` on release.
+- [SYNC-8] A drag emits no ops while moving and exactly one op on release.
 - [SYNC-8b] A release with no net movement emits no op.
 - [SYNC-9] A subscriber that stops reading is disconnected within `sse_write_timeout_seconds` of its stream filling up, and delivery to the other subscribers continues.
 - [SYNC-9b] A dropped client resyncs via [SYNC-6].
 - [SYNC-10] A client submits its ops one at a time, in the order issued, awaiting each response.
+- [SYNC-11] The `op` event of a batch lists in `op.ops` only the ops that applied, in the order they applied.
+- [SYNC-11b] Each `delete` in a batch's `op` event carries its own `effects`, as that delete alone would ([ROOM-6b], [LINE-4b]).
+- [SYNC-12] A user action, undo or redo that comes to several ops sends them as one `batch`; one that comes to a single op sends it plain.
 
 ## UNDO — Undo & redo
 
@@ -345,9 +356,10 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [UNDO-12b] Receipt of a `clear` event empties the undo and redo lists on every client.
 - [UNDO-13] Undo and redo are Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z.
 - [UNDO-13b] While a note's text is being edited, the keyboard shortcuts act on the text and not on the history.
-- [UNDO-14] A step is superseded once an op from another client, this member's other tabs included, changes or deletes any object the step changed, counting both ops' `effects`. Undoing a superseded step sends no ops, discards the step, and shows a transient notice. An undo op that responds `{seq: null}` ends its step the same way.
+- [UNDO-14] A step is superseded once an op from another client, this member's other tabs included, changes or deletes any object the step changed, counting every op of a batch and every op's `effects`. Undoing a superseded step sends no ops, discards the step, and shows a transient notice. An undo op that responds `{seq: null}` ends its step the same way.
 - [UNDO-14b] Redo is superseded by the same rule as undo.
 - [UNDO-14c] Supersession is per object: another member's edits to objects the step did not change leave it undoable.
+- [UNDO-15] A step of one `batch` is undone and redone by one `batch` holding the inverses of its applied ops, ordered per [UNDO-3b].
 
 ## PER — Persistence & projections
 
@@ -372,7 +384,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | ID       | Quota                 | Config key                       | Default | Rejection code          |
   |----------|-----------------------|----------------------------------|---------|-------------------------|
   | [MEM-1a] | objects per chamber   | `quotas.objects_per_chamber`     | 10000   | `object_quota_exceeded` |
-  | [MEM-1b] | op body bytes         | `quotas.op_payload_bytes`        | 65536   | `payload_too_large`     |
+  | [MEM-1b] | op body bytes         | `quotas.op_payload_bytes`        | 262144  | `payload_too_large`     |
   | [MEM-1c] | image file bytes      | `quotas.image_bytes`             | 10485760 | `image_too_large`      |
   | [MEM-1d] | image bytes per chamber | `quotas.chamber_images_bytes`  | 524288000 | `image_quota_exceeded` |
   | [MEM-1e] | SSE connections per chamber | `quotas.subscribers_per_chamber` | 32 | `subscriber_limit`      |
@@ -429,7 +441,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 | `POST /c/{id}/img`       | yes     | 201 `{file, natural_w, natural_h}`; raw image bytes as body  |
 | `GET /c/{id}/img/{file}` | yes     | 200 image bytes                                              |
 
-- [API-2] The op envelopes below are normative (umbrella ID over the five shapes):
+- [API-2] The op envelopes below are normative (umbrella ID over the six shapes):
 
 ```json
 { "op_id": "uuid", "type": "add",    "object": { "...full object..." } }
@@ -437,6 +449,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 { "op_id": "uuid", "type": "delete", "id": "..." }
 { "op_id": "uuid", "type": "clear" }
 { "op_id": "uuid", "type": "meta",   "patch": { "name": "The Sunken Vault" } }
+{ "op_id": "uuid", "type": "batch",  "ops": [ { "type": "update", "id": "...", "kind": "note", "patch": { "x": 10 } }, { "type": "delete", "id": "..." } ] }
 ```
 
 - [API-3] Routes marked "yes" in [API-1] require the session cookie ([CHAM-6]).
@@ -519,9 +532,10 @@ Selected-room popover:
 - [UI-6] (tombstone) withdrawn: doors are replaced by features ([UI-26]).
 - [UI-6b] (tombstone) withdrawn: a feature is deleted like any object ([UI-7b]).
 - [UI-6c] (tombstone) withdrawn: doors are replaced by features, which need no preview.
-- [UI-7] A click selects an object, and shift-click extends the selection.
+- [UI-7] A click selects an object, and shift-click on an unselected object adds it to the selection.
+- [UI-7d] Shift-click on a selected object removes it from the selection.
 - [UI-7c] A click hits the topmost object whose drawn outline contains the point; a point inside an object's box but outside its outline does not hit it.
-- [UI-7b] The Delete or Backspace key and the popover delete the selection, emitting one op per object.
+- [UI-7b] The Delete or Backspace key and the popover delete the selection, with one `delete` per object ([SYNC-12]).
 - [UI-8] Grid snapping is a per-client preference: on by default, toggleable, not synced.
 - [UI-8b] With snapping on, creating, moving and resizing any object, Free line ends, and polygon vertices snap to grid intersections, except as [UI-8c] says for POIs.
 - [UI-8c] With snapping on, creating, moving and resizing a POI, and moving its polygon vertices, snap to the half-grid: the grid lines and the lines halfway between them.
@@ -565,11 +579,11 @@ Selected-room popover:
 - [UI-24c] With the room tool, a click on an object without a drag selects it and adds nothing, unless a polygon is being drawn ([UI-27c]).
 - [UI-24d] With the note tool, a click on a note selects it and adds nothing; a click anywhere else, including inside a room, still places a note.
 - [UI-24e] With the line tool, a click without a drag adds nothing; a click on an object selects that object.
-- [UI-24f] With the room, note, line or POI tool, a shift-click on an object that a click would select extends the selection ([UI-7]).
+- [UI-24f] With the room, note, line or POI tool, a shift-click on an object that a click would select adds it to or removes it from the selection ([UI-7], [UI-7d]).
 - [UI-24g] After the room, line, note or POI tool places an object, the select tool becomes active. A finished polygon counts as placed; an abandoned one, or a gesture that adds nothing, leaves the tool active.
 - [UI-24h] When a click with the room, note, line or POI tool selects an object ([UI-24c] to [UI-24e]), the select tool becomes active.
 - [UI-24i] (tombstone) withdrawn: the `keep tool` toggle is replaced by holding Shift ([UI-24j]).
-- [UI-24j] A placement or selection made with Shift held keeps the active tool, so [UI-24g] and [UI-24h] do not apply to it; a shift-click on an object still extends the selection ([UI-24f]).
+- [UI-24j] A placement or selection made with Shift held keeps the active tool, so [UI-24g] and [UI-24h] do not apply to it; a shift-click on an object still changes the selection ([UI-24f]).
 - [UI-25] While a room or POI is being drawn with the room or POI tool, the client shows a size readout next to it.
 - [UI-25b] While a room or POI is being resized with its handles, the client shows a size readout next to it.
 - [UI-25c] The size readout reads `<w> × <h>` in world units, each rounded to the nearest whole unit, after any grid snapping (`40 × 30`).
@@ -605,22 +619,32 @@ Selected-room popover:
 - [UI-33d] A tool's options start at its kind's defaults and hold until changed or the page is reloaded; they are never sent or stored, and editing a selected object's properties does not change them.
 - [UI-33e] Choosing a tool option sends no op.
 - [UI-33f] With `polygon` chosen for the room or POI tool, a dragged rectangle places a `poly` through the four corners of its box.
-- [UI-34] Ctrl/Cmd+C with exactly one object selected copies a snapshot of that object as it is then to the system clipboard, replacing what the clipboard held; copying sends no op.
+- [UI-34] Ctrl/Cmd+C with one or more objects selected copies a snapshot of the selected objects as they are then to the system clipboard, replacing what the clipboard held; copying sends no op.
 - [UI-34b] (tombstone) withdrawn: the copy lives on the system clipboard, so a reload keeps it ([UI-34m]).
-- [UI-34c] Ctrl/Cmd+C with no object or several objects selected leaves the clipboard unchanged.
-- [UI-34d] Ctrl/Cmd+V adds a new object with a new id and the copy's kind, size, rotation and props, centered on the last pointer position over the board; a line's center is the midpoint of its ends.
-- [UI-34e] A pasted object lands as a dropped one does: snapped per [UI-8b] and [UI-26c], and parented per [ROOM-3].
-- [UI-34f] When the pointer is not over the board, the paste lands one grid period right of and below the copied object, or 20 world units with no grid.
+- [UI-34c] Ctrl/Cmd+C with nothing selected leaves the clipboard unchanged.
+- [UI-34d] Ctrl/Cmd+V adds each copied object as a new object with a new id and the copy's kind, size, rotation and props, keeping their arrangement, with the center of the box bounding the copied objects on the last pointer position over the board; a line is bounded by its ends.
+- [UI-34e] A pasted object lands as a dropped one does: snapped per [UI-8b] and [UI-26c], and parented per [ROOM-3]. Several pasted objects land as a group move drops them ([UI-37c], [UI-37d], [UI-37f]), with the first object copied as the dragged one.
+- [UI-34f] When the pointer is not over the board, the paste lands one grid period right of and below the copied objects, or 20 world units with no grid.
 - [UI-34g] Ctrl/Cmd+V with neither a copied object nor an image on the clipboard sends no op.
-- [UI-34h] A pasted object becomes the only selection when its `add` event arrives.
+- [UI-34h] The pasted objects become the only selection when the paste is echoed, except children pasted with their room ([UI-34i]).
 - [UI-34i] A copied room carries its children as they were when copied; pasting adds the room, then each child under the new room at its copied relative position.
-- [UI-34j] A pasted line is detached: each end Attached when copied is Free at the attached object's world center at copy time, moved with the line.
+- [UI-34j] A pasted line end that was Attached, when copied, to an object outside the copy is Free at that object's world center at copy time, moved with the line.
 - [UI-34k] One paste is one undo step ([UNDO-3]), and each paste of the same copy adds new objects.
 - [UI-34l] During text entry, Ctrl/Cmd+C and Ctrl/Cmd+V act on the text, never on the board.
 - [UI-34m] Ctrl/Cmd+V pastes whatever was copied last, an object or an image: the copy is never sent or stored by the server, and it outlasts a reload.
-- [UI-34n] A copied object pastes into any chamber, except that a copy holding an image, itself or as a room's child, pasted in a chamber other than the one it was copied from sends no op and shows a transient notice.
+- [UI-34n] A copy pastes into any chamber, except that a copy holding an image, among its objects or as a room's child, pasted in a chamber other than the one it was copied from sends no op and shows a transient notice.
+- [UI-34o] A pasted line end that was Attached, when copied, to an object in the copy, a room's children included, is attached to that object's pasted copy.
+- [UI-34p] A selected child whose room is also selected is copied only as that room's child.
 - [UI-35] A help button at the end of the toolbar opens a dialog that lists the keyboard shortcuts and explains that dropping an image file on the canvas or pasting an image adds it to the board ([UI-5], [UI-5b]); Esc or its close button dismisses it.
 - [UI-35b] The help lists the tool keys ([UI-1d]), Space-, middle- and right-drag to pan and the wheel to zoom ([UI-1b], [UI-1c]), Delete or Backspace to delete, Shift held to keep the tool ([UI-24j]), Enter and Esc to finish and abandon a polygon, Esc to drop a picked-up style ([UI-23c]), Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo ([UNDO-13]), and Ctrl/Cmd+C and Ctrl/Cmd+V to copy and paste ([UI-34], [UI-34d]).
+- [UI-36] With the select tool, a drag that starts where a click would hit no object ([UI-7c]) selects exactly the objects whose drawn outline, or a line's drawn path, lies wholly inside the dragged rectangle.
+- [UI-36b] Such a drag with Shift held adds those objects to the selection.
+- [UI-37] Dragging a selected object moves every selected object by the offset the dragged object moves.
+- [UI-37b] Dragging an object that is not selected moves only that object and makes it the only selection.
+- [UI-37c] In a group move, the dragged object snaps to the grid as it would if moved alone ([UI-8b], [UI-8c]), and the others keep their offsets from it.
+- [UI-37d] No object in a group move snaps to a room's outline ([UI-26c]).
+- [UI-37e] An object that follows another moved object gets no patch of its own: a child whose room is in the moved selection ([ROOM-5]), and a line with no Free end ([LINE-3b]).
+- [UI-37f] When a group move drops, each object it patches is parented per [ROOM-3] where it lands, with every moved room at its new position.
 
 ## TRACE — Traceability
 
@@ -642,6 +666,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.37: several objects can be selected, moved, copied and deleted together. Shift-click adds or removes an object and a drag on empty board selects by rectangle, so marquee selection leaves the non-goals. Dragging a selected object moves the whole selection: the dragged object snaps and the rest keep their places around it. A copy holds the whole selection, and lines between copied objects stay attached to the pasted copies (ADR 0037). Every action of several ops now goes as one `batch` op, applied all or nothing as one `seq`, so other members see a group change land at once and an undo is never left half done; an op naming an object deleted meanwhile is skipped rather than failing the batch (ADR 0038). The op body limit rises to 256 KiB so a large group fits in one batch. Reworded [OPS-1], [SYNC-3], [SYNC-8], [UNDO-14], [API-2], [MEM-1b], [UI-7], [UI-7b], [UI-24f], [UI-24j], [UI-34], [UI-34c], [UI-34d], [UI-34e], [UI-34f], [UI-34h], [UI-34j], [UI-34n]; added [OPS-12], [OPS-12b] to [OPS-12f], [SYNC-11], [SYNC-11b], [SYNC-12], [UNDO-15], [UI-7d], [UI-34o], [UI-34p], [UI-36], [UI-36b], [UI-37], [UI-37b] to [UI-37f].
 - v0.36: an image can be pasted, so a part of a module grabbed with a screenshot tool goes straight onto the board without saving a file to drop. Ctrl/Cmd+V takes an image from the system clipboard, centered on the pointer as a paste is. A copied object now goes to the system clipboard too, so whichever was copied last is what Ctrl/Cmd+V pastes, and the in-tab copy of v0.31 would have competed with it. The copy now outlasts a reload and reaches other chambers; an image's file is stored only in its own chamber, so a copy holding one is refused elsewhere (ADR 0036). Reworded [UI-34], [UI-34c], [UI-34g], [UI-35]; withdrew [UI-34b]; added [UI-5b], [UI-34m], [UI-34n].
 - v0.35: since v0.34 a room's props and a POI's props share their names, so an `update` patch no longer shows which kind it patches, and the server had to find out from its own state before it could read the props. An `update` now names the object's `kind`, and one that names the wrong kind is rejected, so each op says what it changes. Reworded [API-2], [API-4]; added [OPS-3c], [OPS-11].
 - v0.34: shapes and POIs were two kinds of labelled, colored mark that differed mostly in name. The `shape` kind goes, and a POI takes an outline: a `point`, a `rect`, as POIs are now, or a `poly` drawn like a room. Ellipse and rotated marks go with shapes. POIs snap to the half-grid, so a POI can sit in the middle of a cell, on a grid line, or on a corner. Stored shapes are dev data and are not migrated (ADR 0034). Reworded [OBJ-5], [OBJ-6], [OBJ-15], [OBJ-17], [ROOM-10b], [OPS-10n], [OPS-10z], [UI-1], [UI-2], [UI-2b], [UI-2c], [UI-2d], [UI-8b], [UI-13], [UI-15], [UI-15b], [UI-23b], [UI-24c], [UI-24f], [UI-24g], [UI-24h], [UI-25], [UI-25b], [UI-26], [UI-26b], [UI-26c], [UI-26d], [UI-26e], [UI-27], [UI-27b], [UI-28], [UI-28b], [UI-29], [UI-31], [UI-33], [UI-33b], [UI-33f]; withdrew [OBJ-8]; added [OBJ-15b], [UI-8c], [UI-26h], [UI-31d], [UI-31e].
