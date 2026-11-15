@@ -1,17 +1,21 @@
 // This tab's undo history ([UNDO-1]): steps of applied ops, undone and redone by sending ordinary ops ([UNDO-4]).
 //
-// A step is the list of records of the ops one user action applied, in the order they applied ([UNDO-3]). A record
-// holds the op as applied and the objects it changed as they were just before, which is what its inverse is built
-// from. Undoing a step sends the inverses of its records in reverse order, one at a time; the ops of that undo are
-// recorded as they apply, and their records form the step that redo sends the inverses of in turn, so redo restores
-// the original order ([UNDO-3b]).
+// A step is the list of records of the ops one user action applied, in the order they applied, each op of a batch
+// a record of its own ([UNDO-3]). A record holds the op as applied and the objects it changed as they were just
+// before, which is what its inverse is built from. Undoing a step sends the inverses of its records in reverse order
+// as one op, a batch when there are several ([SYNC-12], [UNDO-15]); the ops of that undo are recorded as they apply,
+// and their records form the step that redo sends the inverses of in turn, so redo restores the original order
+// ([UNDO-3b]).
 //
 // Undo never overwrites another member's edit ([UNDO-14]): a step is superseded once an op from anywhere but this tab
 // changes an object the step changed, and a superseded step is discarded unsent. So an inverse can restore what was
 // there before without looking at the board: nobody has changed it since.
 
+import { appliedOps, batched } from "./batch";
+import type { AppliedOp } from "./batch";
 import type { Objects } from "./geometry";
-import type { BoardObject, Effect, ObjectPatch, Op, OpDraft, OpEvent } from "./wire";
+import { applyToObjects } from "./model";
+import type { BoardObject, Effect, ObjectOpDraft, ObjectPatch, Op, OpDraft, OpEvent } from "./wire";
 import { updateOf } from "./wire";
 
 export const HISTORY_LIMIT = 100;
@@ -22,7 +26,7 @@ export interface RecordedEffect extends Effect {
 
 // An applied op and what it changed, as it was just before.
 export interface OpRecord {
-  op: Op;
+  op: AppliedOp;
   before: BoardObject | null;
   effects: RecordedEffect[];
 }
@@ -67,8 +71,6 @@ interface StepList {
 interface Step {
   serial: number;
   into: StepList;
-  pending: OpRecord[];
-  outbox: OpDraft[];
   records: OpRecord[];
   awaiting: Set<string>;
   discarded: boolean;
@@ -91,8 +93,8 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
   let started = 0;
   let collecting: Step | null = null;
 
-  function newStep(into: StepList, pending: OpRecord[], { open = false, byAction = false } = {}): Step {
-    const step: Step = { serial: started++, into, pending, outbox: [], records: [], awaiting: new Set(), discarded: false, superseded: false, open, byAction };
+  function newStep(into: StepList, { open = false, byAction = false } = {}): Step {
+    const step: Step = { serial: started++, into, records: [], awaiting: new Set(), discarded: false, superseded: false, open, byAction };
     inFlight.add(step);
 
     return step;
@@ -101,7 +103,7 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
   // An op sent for a user action; every op sent within the same task belongs to the same action.
   function action(opId: string): void {
     if (!collecting) {
-      collecting = newStep(undoList, [], { open: true, byAction: true });
+      collecting = newStep(undoList, { open: true, byAction: true });
       const step = collecting;
 
       queueMicrotask(() => {
@@ -116,22 +118,18 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
   }
 
   // Told of every op event before the model applies it, with the model's objects as they still are. An op this tab
-  // sent is recorded in its step; any other supersedes every step that changed or is about to change one of the
-  // same objects.
+  // sent is recorded in its step; any other supersedes every step that changed one of the same objects.
   function observe(event: OpEvent, objects: Objects): void {
     const step = steps.get(event.op.op_id);
     if (step) {
-      step.records.push(recordOf(event, objects));
+      step.records.push(...recordsOf(event, objects));
       return;
     }
 
     const touched = new Set(changedIds([event]));
-    const overlaps = (ids: string[]): boolean => ids.some((id) => touched.has(id));
 
     for (const candidate of [...inFlight, ...undoList.steps, ...redoList.steps]) {
-      if (isReplaying(candidate) && overlaps(unsentIds(candidate))) {
-        stopSuperseded(candidate);
-      } else if (overlaps(changedIds(candidate.records))) {
+      if (changedIds(candidate.records).some((id) => touched.has(id))) {
         candidate.superseded = true;
       }
     }
@@ -140,22 +138,8 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
   // Told when this tab may have missed op events, as on a resync: no step can be trusted not to be touched.
   function supersedeAll(): void {
     for (const candidate of [...inFlight, ...undoList.steps, ...redoList.steps]) {
-      if (isReplaying(candidate) && unsentIds(candidate).length > 0) {
-        stopSuperseded(candidate);
-      } else {
-        candidate.superseded = true;
-      }
+      candidate.superseded = true;
     }
-  }
-
-  function isReplaying(step: Step | LandedStep): step is Step {
-    return inFlight.has(step as Step) && !(step as Step).byAction && !(step as Step).discarded;
-  }
-
-  // A replay that would go on to change an object someone else has changed sends nothing more ([UNDO-14]).
-  function stopSuperseded(step: Step): void {
-    discard(step);
-    onDiscarded();
   }
 
   // Told once per op this tab sent, when it stops pending: echoed, without effect (`ignored`), refused, or never
@@ -170,13 +154,12 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
     step.awaiting.delete(op.op_id);
 
     if (!step.byAction && !step.discarded && (refusal !== null || unsent || ignored)) {
-      discard(step);
+      step.discarded = true;
       if (ignored) {
         onDiscarded();
       }
     }
 
-    sendNextOf(step);
     finish(step);
   }
 
@@ -201,35 +184,20 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
       return;
     }
 
-    const step = newStep(into, [...source.records]);
+    const step = newStep(into);
+    const op = batched([...source.records].reverse().flatMap(inverseOps));
+    if (op) {
+      const opId = send(op);
+      step.awaiting.add(opId);
+      steps.set(opId, step);
+    }
+
     onChange();
-    sendNextOf(step);
     finish(step);
   }
 
-  // Ops go one at a time, each once the one before has settled, so a refusal stops the rest ([UNDO-11]).
-  function sendNextOf(step: Step): void {
-    while (step.awaiting.size === 0 && step.outbox.length === 0 && step.pending.length > 0) {
-      step.outbox.push(...inverseOps(step.pending.pop()!));
-    }
-
-    if (step.awaiting.size > 0 || step.outbox.length === 0) {
-      return;
-    }
-
-    const opId = send(step.outbox.shift()!);
-    step.awaiting.add(opId);
-    steps.set(opId, step);
-  }
-
-  function discard(step: Step): void {
-    step.discarded = true;
-    step.pending = [];
-    step.outbox = [];
-  }
-
   function finish(step: Step): void {
-    if (step.open || step.awaiting.size > 0 || step.outbox.length > 0 || step.pending.length > 0) {
+    if (step.open || step.awaiting.size > 0) {
       return;
     }
 
@@ -268,7 +236,7 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
   function clear(): void {
     for (const step of inFlight) {
       if (!step.byAction) {
-        discard(step);
+        step.discarded = true;
       }
     }
 
@@ -300,10 +268,27 @@ function lastIndexBefore(steps: readonly LandedStep[], serial: number): number {
   return -1;
 }
 
-// The record of an op event: the op as applied, its target as it was just before, and each of its effects with the
-// object that effect changed as it was just before.
-export function recordOf(event: { op: Op; effects?: readonly Effect[] }, objects: Objects): OpRecord {
-  const { op, effects } = event;
+// The records of an op event, one per op it applied: each op as applied, its target as it was just before, and each
+// of its effects with the object that effect changed as it was just before. The ops of a batch apply one after the
+// other, so each is recorded against the objects the ops before it left.
+export function recordsOf(event: OpEvent, objects: Objects): OpRecord[] {
+  const applied = appliedOps(event);
+  if (applied.length === 1) {
+    return [recordOf(applied[0]!, objects)];
+  }
+
+  const scratch = new Map(objects);
+
+  return applied.map((each) => {
+    const record = recordOf(each, scratch);
+    applyToObjects(scratch, each.op, each.effects);
+
+    return record;
+  });
+}
+
+export function recordOf(applied: { op: AppliedOp; effects?: readonly Effect[] }, objects: Objects): OpRecord {
+  const { op, effects } = applied;
   const target = op.type === "add" ? undefined : "id" in op ? objects.get(op.id) : undefined;
 
   return {
@@ -313,26 +298,20 @@ export function recordOf(event: { op: Op; effects?: readonly Effect[] }, objects
   };
 }
 
-// The ids of the objects some op events or records changed: each op's target and each of its effects' ([UNDO-14]).
-// A `clear` or `meta` op changes no object by id.
-export function changedIds(events: readonly { op: OpDraft; effects?: readonly Effect[] }[]): string[] {
-  return events.flatMap(({ op, effects }) => {
+// The ids of the objects some op events or records changed: each op's target and each of its effects', every op of
+// a batch counted ([UNDO-14]). A `clear` or `meta` op changes no object by id.
+export function changedIds(events: readonly { op: Op | AppliedOp; effects?: readonly Effect[] }[]): string[] {
+  return events.flatMap(appliedOps).flatMap(({ op, effects }) => {
     const target = op.type === "add" ? [op.object.id] : "id" in op && op.id ? [op.id] : [];
 
-    return [...target, ...(effects ?? []).map((effect) => effect.id)];
+    return [...target, ...effects.map((effect) => effect.id)];
   });
-}
-
-// The objects a replay has still to change: those of the records it has not taken back yet and of the ops it has not
-// sent yet.
-function unsentIds(step: Step): string[] {
-  return [...changedIds(step.pending), ...changedIds(step.outbox.map((op) => ({ op, effects: [] })))];
 }
 
 // The ops that take one record's op back ([UNDO-5], [UNDO-6], [UNDO-7]). A delete's effects are taken back too, which
 // puts each child back into the re-added room where it is in the world ([UNDO-7b]) and attaches each freed line end
 // again ([UNDO-7c]).
-export function inverseOps(record: OpRecord): OpDraft[] {
+export function inverseOps(record: OpRecord): ObjectOpDraft[] {
   const { op, before } = record;
 
   switch (op.type) {
@@ -349,7 +328,7 @@ export function inverseOps(record: OpRecord): OpDraft[] {
   return [];
 }
 
-function restoredEffect(effect: RecordedEffect): OpDraft {
+function restoredEffect(effect: RecordedEffect): ObjectOpDraft {
   return updateOf(effect.before!, restoredFields(effect.before!, effect.patch));
 }
 

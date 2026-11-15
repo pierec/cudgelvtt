@@ -11,24 +11,28 @@ import type { BoardStore, Tool } from "../../state/board.svelte";
 import { entryUnder, polygonHandleUnder, resizeHandleUnder } from "./handles";
 import { polygonClick } from "./polygon";
 
-function selectAt(store: BoardStore, point: Point, extend: boolean): boolean {
+// A click selects the object it hits, or nothing; with Shift held it adds the object to the selection or removes it
+// ([UI-7], [UI-7d]).
+function selectAt(store: BoardStore, point: Point, shift: boolean): boolean {
   const hit = entryUnder(store, point);
 
   if (!hit) {
-    if (!extend) {
+    if (!shift) {
       store.selection = [];
     }
-  } else if (!extend) {
+  } else if (!shift) {
     store.selection = [hit.id];
-  } else if (!store.selection.includes(hit.id)) {
+  } else if (store.selection.includes(hit.id)) {
+    store.selection = store.selection.filter((id) => id !== hit.id);
+  } else {
     store.selection = [...store.selection, hit.id];
   }
 
   return hit !== undefined;
 }
 
-function selectWithTool(store: BoardStore, point: Point, extend: boolean): void {
-  if (selectAt(store, point, extend)) {
+function selectWithTool(store: BoardStore, point: Point, shift: boolean): void {
+  if (selectAt(store, point, shift)) {
     store.returnToSelect();
   }
 }
@@ -43,7 +47,7 @@ function place(store: BoardStore, object: NewObject): void {
   const preview = createPreview();
 
   preview.adds.set(object.id, object);
-  store.submitPreviewed({ type: "add", object }, preview);
+  store.submitPreviewed([{ type: "add", object }], preview);
 }
 
 // A polygon is drawn one click at a time: a click that does not select starts one and each later click adds a vertex,

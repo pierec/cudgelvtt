@@ -40,7 +40,7 @@ export const BOARD_SHORTCUTS: readonly { keys: readonly string[]; action: string
   { keys: ["Esc"], action: "drop the picked-up style" },
   { keys: ["Ctrl/Cmd+Z"], action: "undo" },
   { keys: ["Ctrl/Cmd+Shift+Z"], action: "redo" },
-  { keys: ["Ctrl/Cmd+C"], action: "copy the selected object" },
+  { keys: ["Ctrl/Cmd+C"], action: "copy the selection" },
   { keys: ["Ctrl/Cmd+V"], action: "paste at the pointer" },
 ];
 

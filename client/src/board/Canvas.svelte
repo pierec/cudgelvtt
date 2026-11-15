@@ -3,6 +3,7 @@
   import { isIdle } from "../render/highlight";
   import { createImageCache, draw } from "../render/paint";
   import { paletteOf } from "../render/palette";
+  import type { Point } from "../domain/wire";
   import type { BoardStore } from "../state/board.svelte";
   import { createInput } from "./input";
   import type { BoardInput } from "./input";
@@ -33,13 +34,15 @@
       requestAnimationFrame(() => {
         scheduled = false;
         const highlights = store.highlights.live(performance.now());
-        draw(context, devicePixelRatio, store.view, palette, store.meta.grid_period, store.renderList, store.shown, store.selection, images, store.drawing?.vertices ?? null, store.sizeReadout(), highlights);
+        draw(context, devicePixelRatio, store.view, palette, store.meta.grid_period, store.renderList, store.shown, store.selection, images, store.drawing?.vertices ?? null, store.sizeReadout(), highlights, marqueeCorners());
 
         if (!isIdle(highlights)) {
           paint();
         }
       });
     };
+
+    const marqueeCorners = (): [Point, Point] | null => (store.marquee ? [store.marquee.from, store.marquee.to] : null);
 
     input = createInput(store, canvas);
     store.canvas = canvas;
@@ -61,7 +64,7 @@
   });
 
   $effect(() => {
-    void [store.view, store.meta.grid_period, store.renderList, store.shown, store.selection, store.drawing];
+    void [store.view, store.meta.grid_period, store.renderList, store.shown, store.selection, store.drawing, store.marquee];
     paint();
   });
 </script>

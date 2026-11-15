@@ -98,7 +98,7 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
     store.beginGesture(gesture);
     canvas.setPointerCapture(event.pointerId);
 
-    if (!gesture.preview) {
+    if (!gesture.preview && !gesture.passive) {
       event.preventDefault();
     }
   }

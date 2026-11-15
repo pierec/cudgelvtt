@@ -1,6 +1,7 @@
 // Brief marks on what an op just changed: a halo around updated objects, a fade-in of added ones, a slide of
 // moved ones from where they were, and a fading ghost of deleted ones.
 
+import { appliedOps } from "../domain/batch";
 import type { Objects } from "../domain/geometry";
 import type { BoardObject, ObjectPatch, OpEvent, Point } from "../domain/wire";
 import type { RenderItem } from "./layout";
@@ -90,14 +91,14 @@ export function slideRemaining(elapsed: number): number | undefined {
   return t === undefined ? undefined : (1 - t) ** 3;
 }
 
-// The objects an op event left changed, and those it removed, given the ids before it and the objects after.
+// The objects an op event left changed, every op of a batch counted, and those it removed, given the ids before it
+// and the objects after.
 export function changesOf(event: OpEvent, before: Iterable<string>, after: Objects): Changes {
-  const touched = event.effects.map((effect) => effect.id);
-  if (event.op.type === "add") {
-    touched.push(event.op.object.id);
-  } else if (event.op.type === "update") {
-    touched.push(event.op.id);
-  }
+  const touched = appliedOps(event).flatMap(({ op, effects }) => {
+    const target = op.type === "add" ? [op.object.id] : op.type === "update" ? [op.id] : [];
+
+    return [...target, ...effects.map((effect) => effect.id)];
+  });
 
   return {
     changed: [...new Set(touched)].filter((id) => after.has(id)),

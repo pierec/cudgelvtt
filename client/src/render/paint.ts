@@ -23,6 +23,7 @@ const EDGE_HANDLE_SIZE = 6;
 const CLIP_MARK_SIZE = 6;
 const HALO_WIDTH = 10;
 const GHOST_LINE_WIDTH = 1.5;
+const MARQUEE_DASH = 4;
 
 export interface ImageSource {
   get(file: string): CanvasImageSource | undefined;
@@ -60,7 +61,8 @@ export function createImageCache(directory: string, onLoad: () => void): ImageSo
   };
 }
 
-// `drawing` is the vertices of the polygon being drawn, if any; `sizeReadout` the size text to show, if any.
+// `drawing` is the vertices of the polygon being drawn, if any; `sizeReadout` the size text to show, if any;
+// `marquee` the two corners of the rectangle being dragged to select by, if any ([UI-36]).
 export function draw(
   context: CanvasRenderingContext2D,
   pixelRatio: number,
@@ -74,6 +76,7 @@ export function draw(
   drawing?: readonly Point[] | null,
   sizeReadout?: LabelText | null,
   highlights?: LiveHighlights,
+  marquee?: readonly [Point, Point] | null,
 ): void {
   const canvas = context.canvas;
 
@@ -126,6 +129,19 @@ export function draw(
   if (sizeReadout) {
     drawLabel(context, { ...sizeReadout, size: SIZE_READOUT_SIZE }, palette);
   }
+
+  if (marquee) {
+    drawMarquee(context, marquee, view.zoom);
+  }
+}
+
+function drawMarquee(context: CanvasRenderingContext2D, [from, to]: readonly [Point, Point], zoom: number): void {
+  context.save();
+  context.setLineDash([MARQUEE_DASH / zoom, MARQUEE_DASH / zoom]);
+  context.lineWidth = 1 / zoom;
+  context.strokeStyle = SELECTION_COLOR;
+  context.strokeRect(Math.min(from.x, to.x), Math.min(from.y, to.y), Math.abs(to.x - from.x), Math.abs(to.y - from.y));
+  context.restore();
 }
 
 // In device pixels, each line centered on a pixel so it stays one pixel wide and crisp.

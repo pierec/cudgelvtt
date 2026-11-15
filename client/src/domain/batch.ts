@@ -1,0 +1,37 @@
+// The ops of one action sent as one `batch` ([SYNC-12], [OPS-12]), and an op event taken apart into the ops it applied.
+
+import type { BatchedOp, ClearOpDraft, Effect, MetaOpDraft, ObjectOpDraft, Op, OpDraft } from "./wire";
+
+// An op as applied on its own, outside any batch.
+export type AppliedOp = BatchedOp | ClearOpDraft | MetaOpDraft;
+
+export interface Applied {
+  op: AppliedOp;
+  effects: Effect[];
+}
+
+// The op that sends `ops`: nothing for none, the op itself for one, and one batch of them all, in order, for several.
+export function batched(ops: readonly ObjectOpDraft[]): OpDraft | null {
+  if (ops.length <= 1) {
+    return ops[0] ?? null;
+  }
+
+  return { type: "batch", ops: [...ops] };
+}
+
+// The ops an op event applied, in the order they applied, each with its own effects: a batch's ops, each delete with
+// the effects it carries ([SYNC-11b]), or the op alone with the event's.
+export function appliedOps(event: { op: Op | AppliedOp; effects?: readonly Effect[] }): Applied[] {
+  const { op } = event;
+
+  if (op.type === "batch") {
+    return op.ops.map((inner) => ({ op: inner, effects: inner.type === "delete" ? [...(inner.effects ?? [])] : [] }));
+  }
+
+  return [{ op, effects: [...(event.effects ?? [])] }];
+}
+
+// The ops an op sends: a batch's, or the op alone.
+export function sentOps(op: OpDraft): OpDraft[] {
+  return op.type === "batch" ? op.ops : [op];
+}

@@ -1,20 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { changedIds, createHistory, inverseOps, recordOf } from "../src/domain/history";
+import { changedIds, createHistory, inverseOps, recordOf, recordsOf } from "../src/domain/history";
 import { applyOpEvent, applySnapshot, createModel, newNote } from "../src/domain/model";
-import type { Effect, Op, OpDraft, SubmittedOp } from "../src/domain/wire";
+import type { BatchedOp, Effect, ObjectOpDraft, Op, OpDraft, SubmittedOp } from "../src/domain/wire";
 import { line, note, objectsOf, opEvent, room } from "./domain-fixtures";
 
 const nextTask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
+// An op as the server applies it: each `add` given the next `z` when it has none.
 function asApplied(op: SubmittedOp, model: ReturnType<typeof createModel>): Op {
-  if (op.type !== "add") {
-    return op;
+  let top = Math.max(0, ...[...model.objects.values()].map((object) => object.z));
+  const withZ = (inner: ObjectOpDraft): BatchedOp => (inner.type === "add" ? ({ ...inner, object: { z: ++top, ...inner.object } } as BatchedOp) : inner);
+
+  if (op.type === "batch") {
+    return { ...op, ops: op.ops.map(withZ) };
   }
 
-  const top = Math.max(0, ...[...model.objects.values()].map((object) => object.z));
-
-  return { ...op, object: { z: top + 1, ...op.object } } as Op;
+  return (op.type === "add" ? { ...withZ(op), op_id: op.op_id } : op) as Op;
 }
 
 function board(...objects: Parameters<typeof applySnapshot>[1]["objects"]) {
@@ -61,6 +63,15 @@ function board(...objects: Parameters<typeof applySnapshot>[1]["objects"]) {
     }
   }
 
+  // A user action sent as one batch of several ops, echoed after the action's task ends ([SYNC-12]).
+  async function actBatch(...drafts: ObjectOpDraft[]): Promise<void> {
+    const op = { op_id: `act-${serial++}`, type: "batch", ops: drafts } as SubmittedOp;
+    history.action(op.op_id);
+
+    await nextTask();
+    echo(op);
+  }
+
   // Echoes every undo or redo op as it is sent, until the replay is over.
   function replayAll(): void {
     while (sent.length > 0) {
@@ -72,7 +83,7 @@ function board(...objects: Parameters<typeof applySnapshot>[1]["objects"]) {
     applied(op, effects, "other");
   }
 
-  return { model, history, sent, counts, act, echo, replayAll, fromOther };
+  return { model, history, sent, counts, act, actBatch, echo, replayAll, fromOther };
 }
 
 describe("undo and redo", () => {
@@ -121,41 +132,83 @@ describe("undo and redo", () => {
     ]);
 
     history.undo();
-    expect(sent.map((op) => op.type)).toEqual(["add"]);
-    expect(sent[0]).toMatchObject({ object: room("r", 100, 100, 200, 200) });
-
-    echo(sent.shift()!);
-    expect(sent[0]).toMatchObject({ type: "update", id: "n", kind: "note", patch: { parent: "r", x: 10, y: 10 } });
-
-    echo(sent.shift()!);
-    expect(sent[0]).toMatchObject({ type: "update", id: "l", kind: "line", patch: { props: { points: [{ dx: 0, dy: 0 }, { object: "r" }] } } });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      type: "batch",
+      ops: [
+        { type: "add", object: room("r", 100, 100, 200, 200) },
+        { type: "update", id: "n", kind: "note", patch: { parent: "r", x: 10, y: 10 } },
+        { type: "update", id: "l", kind: "line", patch: { props: { points: [{ dx: 0, dy: 0 }, { object: "r" }] } } },
+      ],
+    });
   });
 
-  it("sends a step's inverses in reverse, one at a time", async () => {
-    const { history, sent, act, echo } = board(note("a", 0, 0), note("b", 0, 0));
+  it("sends a step's inverses in reverse as one batch", async () => {
+    const { history, sent, act } = board(note("a", 0, 0), note("b", 0, 0));
     await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } }, { type: "update", id: "b", kind: "note", patch: { x: 2 } });
 
     expect(history.undoDepth()).toBe(1);
 
     history.undo();
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ id: "b", patch: { x: 0 } });
+    expect(sent[0]).toMatchObject({ type: "batch", ops: [{ id: "b", patch: { x: 0 } }, { id: "a", patch: { x: 0 } }] });
+  });
 
-    echo(sent.shift()!);
+  it("undoes a batch step by one batch of its inverses in reverse", async () => {
+    const { history, sent, model, actBatch, replayAll } = board(note("a", 0, 0), note("b", 0, 0));
+    await actBatch({ type: "update", id: "a", kind: "note", patch: { x: 1 } }, { type: "update", id: "b", kind: "note", patch: { x: 2 } });
+
+    expect(history.undoDepth()).toBe(1);
+
+    history.undo();
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ id: "a", patch: { x: 0 } });
+    expect(sent[0]).toMatchObject({ type: "batch", ops: [{ id: "b", patch: { x: 0 } }, { id: "a", patch: { x: 0 } }] });
+
+    replayAll();
+    expect([model.objects.get("a")?.x, model.objects.get("b")?.x]).toEqual([0, 0]);
+    expect([history.undoDepth(), history.redoDepth()]).toEqual([0, 1]);
   });
 
   it("redoes in the original order", async () => {
-    const { history, sent, act, replayAll, echo } = board(note("a", 0, 0), note("b", 0, 0));
-    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } }, { type: "update", id: "b", kind: "note", patch: { x: 2 } });
+    const { history, sent, actBatch, replayAll } = board(note("a", 0, 0), note("b", 0, 0));
+    await actBatch({ type: "update", id: "a", kind: "note", patch: { x: 1 } }, { type: "update", id: "b", kind: "note", patch: { x: 2 } });
     history.undo();
     replayAll();
 
     history.redo();
-    expect(sent[0]).toMatchObject({ id: "a", patch: { x: 1 } });
-    echo(sent.shift()!);
-    expect(sent[0]).toMatchObject({ id: "b", patch: { x: 2 } });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ type: "batch", ops: [{ id: "a", patch: { x: 1 } }, { id: "b", patch: { x: 2 } }] });
+  });
+
+  it("sends the inverse of a step of one op plain", async () => {
+    const { history, sent, act } = board(note("a", 0, 0));
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } });
+    history.undo();
+
+    expect(sent).toEqual([{ op_id: "undo-1", type: "update", id: "a", kind: "note", patch: { x: 0 } }]);
+  });
+
+  it("restores a bulk delete of a room and its child with the child inside", async () => {
+    const { history, sent, model, echo, replayAll } = board(room("r", 100, 100, 200, 200), note("n", 10, 10, { parent: "r" }));
+
+    const deletion = { op_id: "act-x", type: "batch", ops: [{ type: "delete", id: "r", effects: [{ id: "n", patch: { parent: "", x: 110, y: 110 } }] }, { type: "delete", id: "n" }] };
+    history.action(deletion.op_id);
+    await nextTask();
+    echo(deletion as unknown as SubmittedOp);
+    expect(model.objects.size).toBe(0);
+
+    history.undo();
+    expect(sent[0]).toMatchObject({
+      type: "batch",
+      ops: [
+        { type: "add", object: { id: "n", parent: "", x: 110, y: 110 } },
+        { type: "add", object: { id: "r" } },
+        { type: "update", id: "n", patch: { parent: "r", x: 10, y: 10 } },
+      ],
+    });
+
+    replayAll();
+    expect(model.objects.get("n")).toMatchObject({ parent: "r", x: 10, y: 10 });
   });
 
   it("waits for the step under way before another undo", async () => {
@@ -256,26 +309,43 @@ describe("superseded steps", () => {
     expect(counts.discarded).toBe(1);
   });
 
-  it("stops a replay before the op that would overwrite someone else's change", async () => {
-    const { history, sent, counts, act, echo, fromOther } = board(note("a", 0, 0), note("b", 0, 0));
-    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } }, { type: "update", id: "b", kind: "note", patch: { x: 2 } });
+  it("counts every op of someone else's batch and its effects", async () => {
+    const { history, sent, counts, act, fromOther } = board(room("r", 0, 0, 100, 100), note("a", 0, 0, { parent: "r" }), note("b", 200, 0));
+    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } });
+    fromOther({
+      op_id: "theirs",
+      type: "batch",
+      ops: [
+        { type: "update", id: "b", kind: "note", patch: { x: 9 } },
+        { type: "delete", id: "r", effects: [{ id: "a", patch: { parent: "", x: 1, y: 0 } }] },
+      ],
+    });
+
     history.undo();
-    fromOther({ op_id: "theirs", type: "update", id: "a", kind: "note", patch: { y: 9 } });
-    echo(sent.shift()!);
 
     expect(sent).toEqual([]);
     expect(counts.discarded).toBe(1);
-    expect([history.undoDepth(), history.redoDepth()]).toEqual([0, 0]);
+  });
+
+  it("supersedes a batch step when someone else touches any of its objects", async () => {
+    const { history, sent, actBatch, fromOther } = board(note("a", 0, 0), note("b", 0, 0));
+    await actBatch({ type: "update", id: "a", kind: "note", patch: { x: 1 } }, { type: "update", id: "b", kind: "note", patch: { x: 2 } });
+    fromOther({ op_id: "theirs", type: "update", id: "b", kind: "note", patch: { y: 9 } });
+
+    history.undo();
+
+    expect(sent).toEqual([]);
   });
 
   it("ends a replay whose op had no effect", async () => {
-    const { history, sent, counts, act } = board(note("a", 0, 0), note("b", 0, 0));
-    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } }, { type: "update", id: "b", kind: "note", patch: { x: 2 } });
+    const { history, sent, counts, actBatch } = board(note("a", 0, 0), note("b", 0, 0));
+    await actBatch({ type: "update", id: "a", kind: "note", patch: { x: 1 } }, { type: "update", id: "b", kind: "note", patch: { x: 2 } });
     history.undo();
     history.settled(sent.shift()!, { refusal: null, unsent: false, ignored: true });
 
     expect(sent).toEqual([]);
     expect(counts.discarded).toBe(1);
+    expect([history.undoDepth(), history.redoDepth()]).toEqual([0, 0]);
   });
 
   it("ends a replay whose op was refused, leaving the notice to the refusal", async () => {
@@ -302,7 +372,7 @@ describe("superseded steps", () => {
 describe("records", () => {
   it("records an op with its target and effects as they were", () => {
     const objects = objectsOf(room("r", 0, 0, 10, 10), note("n", 1, 1, { parent: "r" }));
-    const record = recordOf({ op: { op_id: "d", type: "delete", id: "r" }, effects: [{ id: "n", patch: { parent: "", x: 1, y: 1 } }] }, objects);
+    const record = recordOf({ op: { type: "delete", id: "r" }, effects: [{ id: "n", patch: { parent: "", x: 1, y: 1 } }] }, objects);
 
     expect(record.before).toEqual(room("r", 0, 0, 10, 10));
     expect(record.before).not.toBe(objects.get("r"));
@@ -310,37 +380,61 @@ describe("records", () => {
   });
 
   it("records an add without a target, and an unknown target as null", () => {
-    expect(recordOf({ op: { op_id: "a", type: "add", object: note("n", 0, 0) }, effects: [] }, new Map()).before).toBeNull();
-    expect(recordOf({ op: { op_id: "u", type: "update", id: "x", kind: "note", patch: {} }, effects: [] }, new Map()).before).toBeNull();
+    expect(recordOf({ op: { type: "add", object: note("n", 0, 0) }, effects: [] }, new Map()).before).toBeNull();
+    expect(recordOf({ op: { type: "update", id: "x", kind: "note", patch: {} }, effects: [] }, new Map()).before).toBeNull();
   });
 
   it("inverts an update to null for a field the object lacked", () => {
     const before = note("n", 0, 0);
     const { z: _z, ...withoutZ } = before;
 
-    expect(inverseOps({ op: { op_id: "u", type: "update", id: "n", kind: "note", patch: { z: 5, x: 1 } }, before: withoutZ as never, effects: [] })).toEqual([{ type: "update", id: "n", kind: "note", patch: { z: null, x: 0 } }]);
+    expect(inverseOps({ op: { type: "update", id: "n", kind: "note", patch: { z: 5, x: 1 } }, before: withoutZ as never, effects: [] })).toEqual([{ type: "update", id: "n", kind: "note", patch: { z: null, x: 0 } }]);
   });
 
   it("inverts nothing it cannot restore", () => {
-    expect(inverseOps({ op: { op_id: "u", type: "update", id: "n", kind: "note", patch: { x: 1 } }, before: null, effects: [] })).toEqual([]);
-    expect(inverseOps({ op: { op_id: "d", type: "delete", id: "n" }, before: null, effects: [] })).toEqual([]);
-    expect(inverseOps({ op: { op_id: "m", type: "meta", patch: { name: "x" } }, before: null, effects: [] })).toEqual([]);
+    expect(inverseOps({ op: { type: "update", id: "n", kind: "note", patch: { x: 1 } }, before: null, effects: [] })).toEqual([]);
+    expect(inverseOps({ op: { type: "delete", id: "n" }, before: null, effects: [] })).toEqual([]);
+    expect(inverseOps({ op: { type: "meta", patch: { name: "x" } }, before: null, effects: [] })).toEqual([]);
   });
 
   it("skips effects on objects that were not there", () => {
     const before = note("n", 0, 0);
 
-    expect(inverseOps({ op: { op_id: "d", type: "delete", id: "n" }, before, effects: [{ id: "gone", patch: { x: 1 }, before: null }] })).toEqual([{ type: "add", object: before }]);
+    expect(inverseOps({ op: { type: "delete", id: "n" }, before, effects: [{ id: "gone", patch: { x: 1 }, before: null }] })).toEqual([{ type: "add", object: before }]);
   });
 
   it("names the objects ops changed, never for a clear or meta", () => {
     expect(
       changedIds([
-        { op: { type: "add", object: newNote("a", 0, 0) } },
+        { op: { type: "add", object: note("a", 0, 0) } },
         { op: { type: "delete", id: "b" }, effects: [{ id: "c", patch: {} }] },
         { op: { type: "clear" } },
         { op: { type: "meta", patch: { name: "x" } } },
       ]),
     ).toEqual(["a", "b", "c"]);
+  });
+
+  it("names every object a batch changed, with each delete's effects", () => {
+    const batch: Op = {
+      op_id: "b",
+      type: "batch",
+      ops: [
+        { type: "update", id: "a", kind: "note", patch: { x: 1 } },
+        { type: "delete", id: "r", effects: [{ id: "c", patch: {} }] },
+      ],
+    };
+
+    expect(changedIds([{ op: batch }])).toEqual(["a", "r", "c"]);
+  });
+
+  it("records each op of a batch against the objects the ops before it left", () => {
+    const objects = objectsOf(room("r", 0, 0, 10, 10), note("n", 1, 1, { parent: "r" }));
+    const event = opEvent(1, { op_id: "b", type: "batch", ops: [{ type: "delete", id: "r", effects: [{ id: "n", patch: { parent: "", x: 1, y: 1 } }] }, { type: "delete", id: "n" }] });
+    const [first, second] = recordsOf(event, objects);
+
+    expect(first?.before).toEqual(room("r", 0, 0, 10, 10));
+    expect(first?.effects[0]?.before).toEqual(note("n", 1, 1, { parent: "r" }));
+    expect(second?.before).toEqual(note("n", 1, 1, { parent: "" }));
+    expect(objects.size).toBe(2);
   });
 });

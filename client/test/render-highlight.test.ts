@@ -152,6 +152,21 @@ describe("changes of an op event", () => {
     expect(changesOf(event, ["r", "q"], objectsOf())).toEqual({ changed: [], removed: ["r", "q"] });
   });
 
+  it("names what every op of a batch changed and removed", () => {
+    const after = objectsOf(poi("p", 5, 0), poi("q", 0, 0), poi("n", 0, 0));
+    const event = opEvent(1, {
+      op_id: "o",
+      type: "batch",
+      ops: [
+        { type: "update", id: "p", kind: "poi", patch: { x: 5 } },
+        { type: "delete", id: "r", effects: [{ id: "q", patch: { x: 0 } }] },
+        { type: "add", object: poi("n", 0, 0) },
+      ],
+    });
+
+    expect(changesOf(event, ["p", "q", "r"], after)).toEqual({ changed: ["p", "q", "n"], removed: ["r"] });
+  });
+
   it("names nothing for a meta change", () => {
     const after = objectsOf(poi("p", 0, 0));
     const event = opEvent(1, { op_id: "o", type: "meta", patch: { name: "Crypt" } });

@@ -1,6 +1,7 @@
 // One tab's board: the committed model and what this tab alone holds around it (previews, selection, tool,
 // view, notices), the op queue, the undo history and the event stream. Widgets read its runes; tools call it.
 
+import { appliedOps, batched, sentOps } from "../domain/batch";
 import { copyOf, holdsImage, pasted } from "../domain/clipboard";
 import type { Clipping } from "../domain/clipboard";
 import type { Objects } from "../domain/geometry";
@@ -12,7 +13,7 @@ import { createOpQueue, keepEventStream, newId, postName } from "../domain/sync"
 import type { OpQueue, StreamKeeper } from "../domain/sync";
 import { createView } from "../domain/view";
 import type { View } from "../domain/view";
-import type { BoardObject, ChamberMeta, ObjectPatch, OpDraft, OpEvent, Peer, Point, Props, SubmittedOp } from "../domain/wire";
+import type { BoardObject, ChamberMeta, ObjectOpDraft, ObjectPatch, OpEvent, Peer, Point, Props, SubmittedOp } from "../domain/wire";
 import { updateOf } from "../domain/wire";
 import { changesOf, createHighlights, moveOffset } from "../render/highlight";
 import type { Highlights } from "../render/highlight";
@@ -49,20 +50,34 @@ export interface PointerAt {
 }
 
 // A gesture runs from a press to its release. `move` follows the pointer and may fill `preview`; `release`
-// returns the ops the gesture comes to, none when it changed nothing. `reshow` restates the preview when the
-// board changes under it; `sizedId` names the room or POI whose size it shows.
+// returns the ops the gesture comes to, none when it changed nothing, sent as one op ([SYNC-8], [SYNC-12]).
+// `reshow` restates the preview when the board changes under it; `sizedId` names the room or POI whose size it
+// shows. A gesture without a preview takes over the press, which then does nothing else, unless it is `passive`.
 export interface Gesture {
   preview?: Preview;
+  passive?: boolean;
   sizedId?: string;
   reshow?: () => void;
   move(at: PointerAt): void;
-  release(): OpDraft[];
+  release(): ObjectOpDraft[];
 }
 
 export interface NamePrompt {
   open: boolean;
   name: string;
   refusal: string;
+}
+
+// The rectangle a drag on empty board selects by, between the press and the pointer ([UI-36]).
+export interface Marquee {
+  from: Point;
+  to: Point;
+}
+
+// An object and the patch a change gives it.
+export interface Patching {
+  object: BoardObject;
+  patch: ObjectPatch;
 }
 
 export interface NoteEdit {
@@ -96,6 +111,7 @@ export class BoardStore {
   notices = $state.raw<Notice[]>([]);
   connection = $state<Connection>("connecting");
   drawing = $state.raw<Drawing | null>(null);
+  marquee = $state.raw<Marquee | null>(null);
   view = $state.raw<View>(createView());
   meta = $state.raw<ChamberMeta>(this.model.meta);
   peers = $state.raw<Peer[]>([]);
@@ -157,30 +173,35 @@ export class BoardStore {
     this.toolStyles = { ...this.toolStyles, [tool]: { ...this.toolStyles[tool], ...change } };
   }
 
-  // Marks what a live op changed. Another member's new objects fade in and moved ones slide over from where they
-  // were; this tab's own ops, already previewed in place, only get a faint halo.
-  private highlightChanges(event: OpEvent, before: string[], previous: BoardObject | undefined): void {
-    const { changed, removed } = changesOf(event, before, this.model.objects);
+  // Marks what a live op changed, every op of a batch included. Another member's new objects fade in and moved ones
+  // slide over from where they were; this tab's own ops, already previewed in place, only get a faint halo.
+  private highlightChanges(event: OpEvent, before: ReadonlyMap<string, BoardObject>): void {
+    const { changed, removed } = changesOf(event, before.keys(), this.model.objects);
     const own = event.client_id === this.model.clientId;
     const strength = own ? "own" : "full";
     const now = performance.now();
+    const applied = appliedOps(event);
 
     const gone = new Set(removed);
     for (const item of this.renderList.filter((entry) => gone.has(entry.id))) {
       this.highlights.ghost(item, strength, now);
     }
 
-    if (!own && event.op.type === "update") {
-      const offset = moveOffset(previous, event.op.patch);
-      const origin = this.entryOf(event.op.id);
-      if (offset && origin) {
-        this.highlights.ghost(origin, strength, now);
-        this.highlights.slide(origin.id, offset, now);
+    const added = new Set(applied.flatMap(({ op }) => (op.type === "add" ? [op.object.id] : [])));
+
+    if (!own) {
+      for (const { op } of applied) {
+        const offset = op.type === "update" ? moveOffset(before.get(op.id), op.patch) : undefined;
+        const origin = op.type === "update" ? this.entryOf(op.id) : undefined;
+        if (offset && origin) {
+          this.highlights.ghost(origin, strength, now);
+          this.highlights.slide(origin.id, offset, now);
+        }
       }
     }
 
     for (const id of changed) {
-      if (!own && event.op.type === "add" && event.op.object.id === id) {
+      if (!own && added.has(id)) {
         this.highlights.appear(id, now);
       } else {
         this.highlights.mark(id, strength, now);
@@ -274,21 +295,20 @@ export class BoardStore {
     }
   }
 
-  endGesture(issued: OpDraft[]): void {
+  endGesture(issued: ObjectOpDraft[]): void {
     const preview = this.gesture?.preview;
     this.gesture = null;
+    this.marquee = null;
 
-    const opIds = issued.map((op) => {
-      this.expectSelectionOnEcho(op);
-      return this.submitAction(op);
-    });
+    this.expectSelectionOnEcho(issued);
+    const opId = this.submitAction(issued);
 
     if (issued.some((op) => op.type === "add")) {
       this.returnToSelect();
     }
 
     if (preview) {
-      preview.awaiting = new Set(opIds);
+      preview.awaiting = new Set(opId === null ? [] : [opId]);
       this.dropSettledPreviews();
     }
 
@@ -312,8 +332,14 @@ export class BoardStore {
     return dropped;
   }
 
-  // An op of a user action: every one sent while handling the same event is one undo step ([UNDO-3]).
-  submitAction(op: OpDraft): string {
+  // The ops of one user action, sent as one op and recorded as one undo step ([SYNC-12], [UNDO-3]); null when
+  // there are none.
+  submitAction(ops: readonly ObjectOpDraft[]): string | null {
+    const op = batched(ops);
+    if (op === null) {
+      return null;
+    }
+
     const opId = this.ops.submit(op);
     this.history.action(opId);
 
@@ -328,25 +354,43 @@ export class BoardStore {
     this.ops.submit({ type: "clear" });
   }
 
-  private expectSelectionOnEcho(op: OpDraft): void {
-    if (op.type === "add") {
-      this.selectOnEcho.add(op.object.id);
+  private expectSelectionOnEcho(ops: readonly ObjectOpDraft[]): void {
+    for (const op of ops) {
+      if (op.type === "add") {
+        this.selectOnEcho.add(op.object.id);
+      }
     }
   }
 
-  // Sends an op and shows its effect until it is echoed or refused, as a gesture's preview does.
-  submitPreviewed(op: OpDraft, preview: Preview): void {
-    this.expectSelectionOnEcho(op);
-    preview.awaiting.add(this.submitAction(op));
+  // Sends the ops of one action and shows their effect until they are echoed or refused, as a gesture's preview does.
+  submitPreviewed(ops: readonly ObjectOpDraft[], preview: Preview): void {
+    const opId = this.submitAction(ops);
+    if (opId === null) {
+      return;
+    }
+
+    this.expectSelectionOnEcho(ops);
+    preview.awaiting.add(opId);
     this.previews.push(preview);
     this.boardChanged();
   }
 
   submitPatch(object: BoardObject, patch: ObjectPatch): void {
+    this.submitPatches([{ object, patch }]);
+  }
+
+  // Patches several objects as one action ([SYNC-12]).
+  submitPatches(changes: readonly Patching[]): void {
     const preview = createPreview();
 
-    preview.patches.set(object.id, patch);
-    this.submitPreviewed(updateOf(object, patch), preview);
+    for (const { object, patch } of changes) {
+      preview.patches.set(object.id, patch);
+    }
+
+    this.submitPreviewed(
+      changes.map(({ object, patch }) => updateOf(object, patch)),
+      preview,
+    );
   }
 
   commitProps(id: string, change: object): void {
@@ -365,20 +409,24 @@ export class BoardStore {
     }
   }
 
-  // Brings the selection above everything else, or sends it below, as one `z` patch per object ([OBJ-4d]).
+  // Brings the selection above everything else, or sends it below, with a `z` patch per object in one action
+  // ([OBJ-4d], [SYNC-12]).
   reorderSelection(toFront: boolean): void {
     const selected = this.selectedObjects();
+    const reordered = reorderedZ(selected, [...this.shown.values()], toFront);
 
-    for (const { id, z } of reorderedZ(selected, [...this.shown.values()], toFront)) {
-      this.submitPatch(selected.find((object) => object.id === id)!, { z });
-    }
+    this.submitPatches(reordered.map(({ id, z }) => ({ object: selected.find((object) => object.id === id)!, patch: { z } })));
   }
 
+  // Deletes the selection with one `delete` per object, in one action ([UI-7b], [SYNC-12]).
   deleteSelection(): void {
-    for (const id of this.selection.filter((selected) => !this.pendingDeletes.has(selected))) {
+    const ids = this.selection.filter((selected) => !this.pendingDeletes.has(selected));
+
+    for (const id of ids) {
       this.pendingDeletes.add(id);
-      this.submitAction({ type: "delete", id });
     }
+
+    this.submitAction(ids.map((id) => ({ type: "delete", id })));
   }
 
   // The one selected object as a copy; with any other selection there is none and the clipboard stays ([UI-34],
@@ -399,9 +447,7 @@ export class BoardStore {
 
     const [copy, ...children] = pasted(clipping, at, this.shown, this.gestureGrid(), this.model.meta.grid_period, newId);
     this.selectOnEcho.add(copy.id);
-    for (const object of [copy, ...children]) {
-      this.submitAction({ type: "add", object });
-    }
+    this.submitAction([copy, ...children].map((object) => ({ type: "add", object })));
   }
 
   undo(): void {
@@ -469,12 +515,12 @@ export class BoardStore {
       this.connectionLost();
     }
 
-    if (op.type === "delete") {
-      this.pendingDeletes.delete(op.id);
-    }
-
-    if (op.type === "add") {
-      this.selectOnEcho.delete(op.object.id);
+    for (const sent of sentOps(op)) {
+      if (sent.type === "delete") {
+        this.pendingDeletes.delete(sent.id);
+      } else if (sent.type === "add") {
+        this.selectOnEcho.delete(sent.object.id);
+      }
     }
 
     for (const preview of this.previews) {
@@ -589,16 +635,16 @@ export class BoardStore {
 
         op: (event) => {
           this.history.observe(event, this.model.objects);
-          const before = [...this.model.objects.keys()];
-          const previous = event.op.type === "update" ? this.model.objects.get(event.op.id) : undefined;
+          const before = new Map(this.model.objects);
           applyOpEvent(this.model, event);
-          this.highlightChanges(event, before, previous);
+          this.highlightChanges(event, before);
           if (event.op.type === "clear") {
             this.history.clear();
           }
 
-          if (event.op.type === "add" && this.selectOnEcho.delete(event.op.object.id)) {
-            this.selection = [event.op.object.id];
+          const echoed = appliedOps(event).flatMap(({ op }) => (op.type === "add" && this.selectOnEcho.delete(op.object.id) ? [op.object.id] : []));
+          if (echoed.length > 0) {
+            this.selection = echoed;
           }
 
           this.ops.acknowledge(event.op.op_id);

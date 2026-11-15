@@ -1,11 +1,14 @@
 // Committed board state: it changes only by applying events from the server ([SYNC-7]).
 
+import { appliedOps } from "./batch";
+import type { AppliedOp } from "./batch";
 import { MIN_POLYGON_POINTS, fittedPolygon, presetPoints, worldAnchor } from "./geometry";
 import type { Objects } from "./geometry";
 import { LINE_PROPS } from "./lines";
 import type {
   BoardObject,
   ChamberMeta,
+  Effect,
   NewObject,
   ObjectPatch,
   OpEvent,
@@ -134,41 +137,46 @@ export function ownName(model: Model): string {
 }
 
 export function applyOpEvent(model: Model, event: OpEvent): void {
-  const { op, effects } = event;
-
-  switch (op.type) {
-    case "add":
-      model.objects.set(op.object.id, op.object);
-      break;
-
-    case "update":
-      patchObject(model, op.id, op.patch);
-      break;
-
-    case "delete":
-      model.objects.delete(op.id);
-      break;
-
-    case "clear":
-      model.objects.clear();
-      break;
-
-    case "meta":
+  for (const { op, effects } of appliedOps(event)) {
+    if (op.type === "meta") {
       model.meta = { ...model.meta, ...op.patch };
-      break;
-  }
-
-  for (const effect of effects) {
-    patchObject(model, effect.id, effect.patch);
+    } else {
+      applyToObjects(model.objects, op, effects);
+    }
   }
 
   model.seq = event.seq;
 }
 
-function patchObject(model: Model, id: string, patch: ObjectPatch): void {
-  const object = model.objects.get(id);
+// Applies one op as applied, outside any batch, and its effects to `objects` ([ROOM-6b], [LINE-4b]).
+export function applyToObjects(objects: Map<string, BoardObject>, op: AppliedOp, effects: readonly Effect[]): void {
+  switch (op.type) {
+    case "add":
+      objects.set(op.object.id, op.object);
+      break;
+
+    case "update":
+      patchObject(objects, op.id, op.patch);
+      break;
+
+    case "delete":
+      objects.delete(op.id);
+      break;
+
+    case "clear":
+      objects.clear();
+      break;
+  }
+
+  for (const effect of effects) {
+    patchObject(objects, effect.id, effect.patch);
+  }
+}
+
+function patchObject(objects: Map<string, BoardObject>, id: string, patch: ObjectPatch): void {
+  const object = objects.get(id);
   if (object) {
-    model.objects.set(id, { ...object, ...patch } as BoardObject);
+    objects.set(id, { ...object, ...patch } as BoardObject);
   }
 }
 

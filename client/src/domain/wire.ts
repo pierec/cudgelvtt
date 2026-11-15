@@ -149,7 +149,11 @@ export type DeleteOpDraft = { type: "delete"; id: string };
 export type ClearOpDraft = { type: "clear" };
 export type MetaOpDraft = { type: "meta"; patch: MetaPatch };
 
-export type OpDraft = AddOpDraft | UpdateOpDraft | DeleteOpDraft | ClearOpDraft | MetaOpDraft;
+// The ops a `batch` may hold ([OPS-12]).
+export type ObjectOpDraft = AddOpDraft | UpdateOpDraft | DeleteOpDraft;
+export type BatchOpDraft = { type: "batch"; ops: ObjectOpDraft[] };
+
+export type OpDraft = ObjectOpDraft | ClearOpDraft | MetaOpDraft | BatchOpDraft;
 
 export type SubmittedOp = OpDraft & { op_id: string };
 
@@ -160,7 +164,11 @@ export type DeleteOp = DeleteOpDraft & { op_id: string };
 export type ClearOp = ClearOpDraft & { op_id: string };
 export type MetaOp = MetaOpDraft & { op_id: string };
 
-export type Op = AddOp | UpdateOp | DeleteOp | ClearOp | MetaOp;
+// An op of a batch as applied: an `add` with its `z`, and a `delete` with its own effects ([SYNC-11b]).
+export type BatchedOp = { type: "add"; object: BoardObject } | UpdateOpDraft | (DeleteOpDraft & { effects?: Effect[] });
+export type BatchOp = { op_id: string; type: "batch"; ops: BatchedOp[] };
+
+export type Op = AddOp | UpdateOp | DeleteOp | ClearOp | MetaOp | BatchOp;
 
 export interface OpEvent {
   seq: number;

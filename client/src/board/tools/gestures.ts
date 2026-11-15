@@ -1,13 +1,15 @@
 // The gestures a press on the board starts, from the press to the release.
 
 import { dragPosition, dropPatch, gridPoint, gridResizePatch, polygonVertices, reshapedPolygon, resizePatch, snapPeriod, worldAnchor } from "../../domain/geometry";
-import type { Size } from "../../domain/geometry";
+import type { Objects, Size } from "../../domain/geometry";
+import { groupDragPatches, groupDropPatches, groupMovers, groupOffset } from "../../domain/group";
 import { lineEndAt, newLine, sameLineEnd } from "../../domain/lines";
-import { createPreview, gesturePatch, hasArea, newBox, pendingPlacement, poiShapeOf, reframed } from "../../domain/model";
+import { objectsInside } from "../../domain/marquee";
+import { createPreview, gesturePatch, hasArea, newBox, pendingPlacement, poiShapeOf, previewedObjects, reframed } from "../../domain/model";
 import type { BoxKind } from "../../domain/model";
 import { panBy } from "../../domain/view";
 import { newId } from "../../domain/sync";
-import type { BoardObject, LabelOffset, LineProps, NewObject, ObjectPatch, OutlineProps, PatchField, Point } from "../../domain/wire";
+import type { BoardObject, LabelOffset, LineProps, NewObject, ObjectPatch, OutlineProps, PatchField, Point, UpdateOpDraft } from "../../domain/wire";
 import { updateOf } from "../../domain/wire";
 import { HANDLE_REACH } from "../../render/pick";
 import type { BoardStore, Gesture, PointerAt, Tool } from "../../state/board.svelte";
@@ -172,7 +174,52 @@ function labelGesture(store: BoardStore, pressed: Point): Gesture | null {
   return editGesture(store, pressed, label.object, at, ["props"], draggedTo);
 }
 
-// An unselected object is moved by its label as by its body, whichever is drawn later ([UI-30b]).
+// Dragging one of several selected objects moves them all by as much as it moves, snapped as it alone would be
+// ([UI-37], [UI-37c], [UI-37d]); the objects that follow others get no patch ([UI-37e]), and the rest are parented
+// where they land ([UI-37f]). The patches go as one op on release ([SYNC-8], [SYNC-12]).
+// The offset is fixed by the press; each object is moved from where the board, without this gesture's preview, has it
+// by then, so one another member moves or reparents meanwhile still lands where the preview shows it.
+function groupMoveGesture(store: BoardStore, pressed: Point, dragged: BoardObject): Gesture {
+  const grid = store.gestureGrid();
+  const pressedOn = store.shown;
+  const moverIds = groupMovers(store.selection, pressedOn).map((object) => object.id);
+  const preview = createPreview();
+  let offset: Point = { x: 0, y: 0 };
+
+  const board = (): Objects =>
+    previewedObjects(
+      store.model.objects,
+      store.previews.filter((each) => each !== preview),
+    );
+  const moversOn = (objects: Objects): BoardObject[] => moverIds.map((id) => objects.get(id)).filter((object): object is BoardObject => object !== undefined);
+
+  function reshow(): void {
+    preview.patches = groupDragPatches(moversOn(board()), offset);
+  }
+
+  return {
+    preview,
+    reshow,
+
+    move(moved) {
+      offset = groupOffset(dragged, { x: moved.world.x - pressed.x, y: moved.world.y - pressed.y }, pressedOn, grid);
+      reshow();
+    },
+
+    release() {
+      const objects = board();
+      const movers = moversOn(objects);
+      const patches = groupDropPatches(movers, offset, objects);
+      preview.patches = patches;
+
+      return movers.filter((object) => patches.has(object.id)).map((object): UpdateOpDraft => updateOf(object, patches.get(object.id)!));
+    },
+  };
+}
+
+// An unselected object is moved by its label as by its body, whichever is drawn later ([UI-30b]). A selected one
+// moves the whole selection with it ([UI-37]); an unselected one moves alone and becomes the only selection
+// ([UI-37b]).
 function moveGesture(store: BoardStore, pressed: Point): Gesture | null {
   const body = entryUnder(store, pressed);
   const label = labelEntryUnder(store, pressed);
@@ -182,11 +229,40 @@ function moveGesture(store: BoardStore, pressed: Point): Gesture | null {
     return null;
   }
 
+  if (store.selection.length > 1 && store.selection.includes(object.id)) {
+    return groupMoveGesture(store, pressed, object);
+  }
+
   const grid = store.gestureGrid();
   const movedTo = (basis: BoardObject, anchor: Point): ObjectPatch => dragPosition(basis, anchor, store.shown, grid);
   const droppedAt = (basis: BoardObject, anchor: Point): ObjectPatch => dropPatch(basis, anchor, store.shown, grid);
 
   return editGesture(store, pressed, object, worldAnchor(object, store.shown), ["x", "y"], movedTo, droppedAt);
+}
+
+// A drag that starts where a click hits no object selects the objects it encloses, or with Shift held adds them to
+// the selection ([UI-36], [UI-36b]); a press released in place leaves the click to select ([UI-7c]).
+function marqueeGesture(store: BoardStore, pressed: Point): Gesture {
+  let corner: Point | null = null;
+
+  return {
+    passive: true,
+
+    move(moved) {
+      corner = moved.world;
+      store.marquee = { from: pressed, to: corner };
+    },
+
+    release() {
+      if (corner) {
+        const enclosed = objectsInside(store.shown, pressed, corner, store.dotRadius());
+        const kept = store.shiftHeld ? store.selection.filter((id) => !enclosed.includes(id)) : [];
+        store.selection = [...kept, ...enclosed];
+      }
+
+      return [];
+    },
+  };
 }
 
 // Dragging a corner of the one selected object resizes it, snapped as its kind snaps ([UI-8b], [UI-8c]); the
@@ -281,7 +357,14 @@ export function toolGesture(store: BoardStore, tool: Tool, at: PointerAt): Gestu
 
   switch (tool) {
     case "select":
-      return polygonGesture(store, pressed) ?? resizeGesture(store, pressed) ?? lineEndGesture(store, pressed) ?? labelGesture(store, pressed) ?? moveGesture(store, pressed);
+      return (
+        polygonGesture(store, pressed) ??
+        resizeGesture(store, pressed) ??
+        lineEndGesture(store, pressed) ??
+        labelGesture(store, pressed) ??
+        moveGesture(store, pressed) ??
+        marqueeGesture(store, pressed)
+      );
     case "pan":
       return panGesture(store, at);
     case "line":
