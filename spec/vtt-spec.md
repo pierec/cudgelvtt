@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.39, frozen for the v1 acceptance suite.
+Status: v0.40, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -545,8 +545,9 @@ Selected-room popover:
 - [UI-7c] A click hits the topmost object whose drawn outline contains the point; a point inside an object's box but outside its outline does not hit it.
 - [UI-7b] The Delete or Backspace key and the popover delete the selection, with one `delete` per object ([SYNC-12]).
 - [UI-8] Grid snapping is a per-client preference: on by default, toggleable, not synced.
-- [UI-8b] With snapping on, creating, moving and resizing any object, Free line ends, and polygon vertices snap to grid intersections, except as [UI-8c] says for POIs and [UI-38c] for resized images.
+- [UI-8b] With snapping on, creating, moving and resizing any object, Free line ends, and polygon vertices snap to grid intersections, except as [UI-8c] says for POIs, [UI-8d] for images, and [UI-38c] for resized images.
 - [UI-8c] With snapping on, creating, moving and resizing a POI, and moving its polygon vertices, snap to the half-grid: the grid lines and the lines halfway between them.
+- [UI-8d] With snapping on, creating and moving an image snap to the half-grid, as a POI does ([UI-8c]).
 - [UI-9] The chamber name and grid period are editable in the top bar, emitting a `meta` op.
 - [UI-10] (tombstone) withdrawn: the board has no share panel; the chamber URL in the browser's address bar is the link to share ([CHAM-2]).
 - [UI-10b] After creating a chamber, the obol is shown once, with a warning that it cannot be shown again.
@@ -656,7 +657,7 @@ Selected-room popover:
 - [UI-37f] When a group move drops, each object it patches is parented per [ROOM-3] where it lands, with every moved room at its new position.
 - [UI-38] Dragging a resize handle of an image keeps the aspect ratio of its file, `natural_w : natural_h`, with the opposite corner in place: of the two sizes with that ratio whose width or whose height reaches the pointer, the image takes the larger.
 - [UI-38b] An image whose box has lost its file's aspect ratio takes that ratio again when resized with its handles.
-- [UI-38c] With snapping on, an image resize snaps the moving edge of the image's longer side, or of its width when the file is square, to the grid ([UI-8b]); the other side follows the ratio and may lie off the grid.
+- [UI-38c] With snapping on, an image resize snaps the moving edge of the image's longer side, or of its width when the file is square, to the half-grid ([UI-8d]); the other side follows the ratio and may lie off the grid.
 
 ## TRACE — Traceability
 
@@ -678,6 +679,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.40: images snap to the half-grid like POIs, so a map or handout can sit on a grid line or halfway between two, when placed, pasted, moved or resized. Rooms, notes and lines keep the full grid. Reworded [UI-8b], [UI-38c]; added [UI-8d].
 - v0.39: the roster moves behind the top bar's count: clicking "N connected" opens the list of names, so the bar stays short however many members are present. The board announces other members joining, leaving and renaming with transient notices, their playful messages picked from built-in lists; a reload or network blip is announced as a leave and a join, with no grace period. Presence notices are kept apart from the other notices, so a member arriving never counts as a refused change. A member's first visit to a chamber is announced under their lost-soul name, followed by a rename once the board applies a remembered or chosen name; naming stays on the board rather than moving into the join forms. The wire is unchanged. Reworded [PRES-2], [UI-13]; added [PRES-2b], [PRES-2c], [PRES-8], [PRES-8b] to [PRES-8e]; withdrew [UI-14e].
 - v0.38: an image always keeps its proportions. Its resize handles scale it to its file's aspect ratio, so a picture is never stretched by accident, and an image already stretched takes its true ratio again when next resized. With snapping on, the edge of its longer side snaps to the grid and the other side follows the ratio. The rule lives in the client; the server still accepts any positive size, so the wire is unchanged. Reworded [OBJ-10b], [UI-8b]; added [UI-38], [UI-38b], [UI-38c].
 - v0.37: several objects can be selected, moved, copied and deleted together. Shift-click adds or removes an object and a drag on empty board selects by rectangle, so marquee selection leaves the non-goals. Dragging a selected object moves the whole selection: the dragged object snaps and the rest keep their places around it. A copy holds the whole selection, and lines between copied objects stay attached to the pasted copies (ADR 0037). Every action of several ops now goes as one `batch` op, applied all or nothing as one `seq`, so other members see a group change land at once and an undo is never left half done; an op naming an object deleted meanwhile is skipped rather than failing the batch (ADR 0038). The op body limit rises to 256 KiB so a large group fits in one batch. Reworded [OPS-1], [SYNC-3], [SYNC-8], [UNDO-14], [API-2], [MEM-1b], [UI-7], [UI-7b], [UI-24f], [UI-24j], [UI-34], [UI-34c], [UI-34d], [UI-34e], [UI-34f], [UI-34h], [UI-34j], [UI-34n]; added [OPS-12], [OPS-12b] to [OPS-12f], [SYNC-11], [SYNC-11b], [SYNC-12], [UNDO-15], [UI-7d], [UI-34o], [UI-34p], [UI-36], [UI-36b], [UI-37], [UI-37b] to [UI-37f].
