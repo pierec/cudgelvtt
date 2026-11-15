@@ -1,4 +1,5 @@
 BIN := out/cudgelvtt
+BDD_WORKERS ?= 3
 
 .PHONY: all build release run test client client-check client-test client-audit client-signatures lockfile-check test-bdd test-transport step-lint spec-coverage check check-arch gate hooks vet clean deps
 
@@ -46,7 +47,7 @@ lockfile-check:
 	uv run tools/lockfile_check.py
 
 test-bdd:
-	uv run pytest $(ARGS)
+	uv run pytest -n $(BDD_WORKERS) --dist worksteal $(ARGS)
 
 test-transport: build
 	uv run pytest tests/transport $(ARGS)

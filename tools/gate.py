@@ -40,6 +40,7 @@ FEATURE_ESCAPE_RE = re.compile(r"(?<!\S)@(wip|skip|xfail)\b")
 PYTHON_ESCAPE_RE = re.compile(r"pytest\.(skip|xfail|importorskip)|mark\.(skip|skipif|xfail)|collect_ignore|--deselect|--ignore\b")
 SCENARIO_ROW_RE = re.compile(r"^\| (\S+\.feature) \| (.+) \| (PASS|FAIL|NOT RUN) \|$", re.M)
 RETRY_ENV = "GATE_RETRY_SCENARIOS"
+WORKERS = os.environ.get("BDD_WORKERS", "3")
 
 
 class GateFailure(Exception):
@@ -141,7 +142,7 @@ def run_scenarios(args: list[str], env: dict[str, str] | None = None) -> int:
 
 def run_selector(selector: str | None) -> None:
     RESULTS.unlink(missing_ok=True)
-    returncode = run_scenarios(["-m", selector] if selector else [])
+    returncode = run_scenarios(["-n", WORKERS, "--dist", "worksteal", *(["-m", selector] if selector else [])])
 
     if returncode not in (pytest.ExitCode.OK, pytest.ExitCode.TESTS_FAILED) or not RESULTS.exists():
         raise GateFailure(f"the acceptance suite did not complete (pytest exit code {returncode})")
