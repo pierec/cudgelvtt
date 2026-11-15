@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.37, frozen for the v1 acceptance suite.
+Status: v0.38, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -47,6 +47,7 @@ Non-goals for v1 (the explicit cut line):
 - POI open/closed state. Room nesting. Room, line or POI rotation. Line arrowheads and line styles. Shape flip/variant fields. Ellipse POIs.
 - Undo of `clear` or `meta` ops. Undo history that survives a page reload.
 - Unit conversion: "1 square = 5 ft" is a display annotation at most.
+- Stretching an image out of its aspect ratio; the server still accepts any positive image size ([OPS-10n]).
 
 ---
 
@@ -165,7 +166,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-9c] Note text MUST wrap within the box.
 - [OBJ-9d] Note text overflow MUST be clipped, with a visual indicator.
 - [OBJ-10] `image` props: `file` reference, `natural_w`, `natural_h`. (Umbrella ID over the prop set.)
-- [OBJ-10b] A dropped image's initial size preserves its aspect ratio and fits within 400 world units on its longer side; the user MAY resize it freely afterwards.
+- [OBJ-10b] A dropped image's initial size preserves its aspect ratio and fits within 400 world units on its longer side; resizing it keeps that ratio ([UI-38]).
 - [OBJ-11] (tombstone) withdrawn: corridors are replaced by lines ([OBJ-14]).
 - [OBJ-11b] (tombstone) withdrawn: corridors are replaced by lines ([OBJ-14b]).
 - [OBJ-12] (tombstone) withdrawn: doors are replaced by features ([OBJ-15]).
@@ -537,7 +538,7 @@ Selected-room popover:
 - [UI-7c] A click hits the topmost object whose drawn outline contains the point; a point inside an object's box but outside its outline does not hit it.
 - [UI-7b] The Delete or Backspace key and the popover delete the selection, with one `delete` per object ([SYNC-12]).
 - [UI-8] Grid snapping is a per-client preference: on by default, toggleable, not synced.
-- [UI-8b] With snapping on, creating, moving and resizing any object, Free line ends, and polygon vertices snap to grid intersections, except as [UI-8c] says for POIs.
+- [UI-8b] With snapping on, creating, moving and resizing any object, Free line ends, and polygon vertices snap to grid intersections, except as [UI-8c] says for POIs and [UI-38c] for resized images.
 - [UI-8c] With snapping on, creating, moving and resizing a POI, and moving its polygon vertices, snap to the half-grid: the grid lines and the lines halfway between them.
 - [UI-9] The chamber name and grid period are editable in the top bar, emitting a `meta` op.
 - [UI-10] (tombstone) withdrawn: the board has no share panel; the chamber URL in the browser's address bar is the link to share ([CHAM-2]).
@@ -645,6 +646,9 @@ Selected-room popover:
 - [UI-37d] No object in a group move snaps to a room's outline ([UI-26c]).
 - [UI-37e] An object that follows another moved object gets no patch of its own: a child whose room is in the moved selection ([ROOM-5]), and a line with no Free end ([LINE-3b]).
 - [UI-37f] When a group move drops, each object it patches is parented per [ROOM-3] where it lands, with every moved room at its new position.
+- [UI-38] Dragging a resize handle of an image keeps the aspect ratio of its file, `natural_w : natural_h`, with the opposite corner in place: of the two sizes with that ratio whose width or whose height reaches the pointer, the image takes the larger.
+- [UI-38b] An image whose box has lost its file's aspect ratio takes that ratio again when resized with its handles.
+- [UI-38c] With snapping on, an image resize snaps the moving edge of the image's longer side, or of its width when the file is square, to the grid ([UI-8b]); the other side follows the ratio and may lie off the grid.
 
 ## TRACE — Traceability
 
@@ -666,6 +670,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.38: an image always keeps its proportions. Its resize handles scale it to its file's aspect ratio, so a picture is never stretched by accident, and an image already stretched takes its true ratio again when next resized. With snapping on, the edge of its longer side snaps to the grid and the other side follows the ratio. The rule lives in the client; the server still accepts any positive size, so the wire is unchanged. Reworded [OBJ-10b], [UI-8b]; added [UI-38], [UI-38b], [UI-38c].
 - v0.37: several objects can be selected, moved, copied and deleted together. Shift-click adds or removes an object and a drag on empty board selects by rectangle, so marquee selection leaves the non-goals. Dragging a selected object moves the whole selection: the dragged object snaps and the rest keep their places around it. A copy holds the whole selection, and lines between copied objects stay attached to the pasted copies (ADR 0037). Every action of several ops now goes as one `batch` op, applied all or nothing as one `seq`, so other members see a group change land at once and an undo is never left half done; an op naming an object deleted meanwhile is skipped rather than failing the batch (ADR 0038). The op body limit rises to 256 KiB so a large group fits in one batch. Reworded [OPS-1], [SYNC-3], [SYNC-8], [UNDO-14], [API-2], [MEM-1b], [UI-7], [UI-7b], [UI-24f], [UI-24j], [UI-34], [UI-34c], [UI-34d], [UI-34e], [UI-34f], [UI-34h], [UI-34j], [UI-34n]; added [OPS-12], [OPS-12b] to [OPS-12f], [SYNC-11], [SYNC-11b], [SYNC-12], [UNDO-15], [UI-7d], [UI-34o], [UI-34p], [UI-36], [UI-36b], [UI-37], [UI-37b] to [UI-37f].
 - v0.36: an image can be pasted, so a part of a module grabbed with a screenshot tool goes straight onto the board without saving a file to drop. Ctrl/Cmd+V takes an image from the system clipboard, centered on the pointer as a paste is. A copied object now goes to the system clipboard too, so whichever was copied last is what Ctrl/Cmd+V pastes, and the in-tab copy of v0.31 would have competed with it. The copy now outlasts a reload and reaches other chambers; an image's file is stored only in its own chamber, so a copy holding one is refused elsewhere (ADR 0036). Reworded [UI-34], [UI-34c], [UI-34g], [UI-35]; withdrew [UI-34b]; added [UI-5b], [UI-34m], [UI-34n].
 - v0.35: since v0.34 a room's props and a POI's props share their names, so an `update` patch no longer shows which kind it patches, and the server had to find out from its own state before it could read the props. An `update` now names the object's `kind`, and one that names the wrong kind is rejected, so each op says what it changes. Reworded [API-2], [API-4]; added [OPS-3c], [OPS-11].
