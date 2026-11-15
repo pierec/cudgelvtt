@@ -11,11 +11,36 @@ Feature: Presence
     Then Carol's snapshot lists only "Carol" as a peer
 
   @PRES-2 @ui
+  Scenario: The top bar counts connected members
+    Given a board open for Alice
+    And a board open for Bob in the same chamber
+    Then Alice's roster count is 2
+
+  @PRES-2b @ui
+  Scenario: The roster starts closed
+    Given a board open for Alice
+    Then Alice's roster is closed
+
+  @PRES-2b @ui
   Scenario: The roster lists connected members
     Given a board open for Alice
     And a board open for Bob in the same chamber
+    When Alice opens the roster
     Then Alice's roster shows "Alice, Bob"
-    And Alice's roster count is 2
+
+  @PRES-2c @ui
+  Scenario: Clicking the count again closes the roster
+    Given a board open for Alice
+    And Alice opened the roster
+    When Alice clicks the roster count
+    Then Alice's roster is closed
+
+  @PRES-2c @ui
+  Scenario: Esc closes the roster
+    Given a board open for Alice
+    And Alice opened the roster
+    When Alice presses Esc
+    Then Alice's roster is closed
 
   @PRES-3 @SYNC-4 @http
   Scenario: A new connection announces a join
@@ -88,3 +113,44 @@ Feature: Presence
     And Carol joins the chamber
     And Carol connects
     Then Carol's snapshot lists "Ann" once
+
+  @PRES-8 @ui
+  Scenario: Another member's arrival is announced
+    Given a board open for Alice
+    When Bob joins the chamber
+    And Bob connects
+    Then Alice sees a join notice naming "Bob"
+
+  @PRES-8b @ui
+  Scenario: Another member's departure is announced
+    Given a chamber with Bob connected
+    And a board open for Alice in the same chamber
+    When Bob disconnects
+    Then Alice sees a leave notice naming "Bob"
+
+  @PRES-8c @ui
+  Scenario: Another member's rename is announced
+    Given a chamber with Bob connected
+    And a board open for Alice in the same chamber
+    When Bob changes the display name to "Ann"
+    Then Alice sees a rename notice naming "Bob" and "Ann"
+
+  @PRES-8d @ui
+  Scenario: A member's own rename is not announced to them
+    Given a board open for Alice
+    When Alice renames on the board to "Ann"
+    Then Alice sees no presence notice
+
+  @PRES-8e @ui
+  Scenario: Members present on entry are not announced
+    Given a chamber with Bob connected
+    When a board opens for Alice in the same chamber
+    Then Alice sees no presence notice
+
+  @PRES-8e @ui
+  Scenario: Members present after a reconnect are not announced
+    Given a chamber with Bob connected
+    And a board open for Alice in the same chamber
+    And Alice's connection was lost
+    When the connection returns
+    Then Alice sees no presence notice
