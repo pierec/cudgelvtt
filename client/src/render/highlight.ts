@@ -2,8 +2,8 @@
 // moved ones from where they were, and a fading ghost of deleted ones.
 
 import { appliedOps } from "../domain/batch";
-import type { Objects } from "../domain/geometry";
-import type { BoardObject, ObjectPatch, OpEvent, Point } from "../domain/wire";
+import { type Objects, worldAnchor } from "../domain/geometry";
+import type { ObjectPatch, OpEvent, Point } from "../domain/wire";
 import type { RenderItem } from "./layout";
 
 export type Strength = "full" | "own";
@@ -106,13 +106,21 @@ export function changesOf(event: OpEvent, before: Iterable<string>, after: Objec
   };
 }
 
-// From where an object now is back to where it was, when a patch only moved it; undefined otherwise.
-export function moveOffset(previous: BoardObject | undefined, patch: ObjectPatch): Point | undefined {
-  if (!previous || (patch.x === undefined && patch.y === undefined) || patch.w !== undefined || patch.h !== undefined) {
+// From where an object now is back to where it was in the world, when a patch only moved it; undefined otherwise.
+// The anchor before the op is resolved against the objects before it, the anchor after against the objects after.
+export function moveOffset(id: string, patch: ObjectPatch, before: Objects, after: Objects): Point | undefined {
+  const previous = before.get(id);
+  const current = after.get(id);
+  const moves = patch.x !== undefined || patch.y !== undefined || patch.parent !== undefined;
+
+  if (!previous || !current || !moves || patch.w !== undefined || patch.h !== undefined) {
     return undefined;
   }
 
-  const offset = { x: previous.x - (patch.x ?? previous.x), y: previous.y - (patch.y ?? previous.y) };
+  const from = worldAnchor(previous, before);
+  const to = worldAnchor(current, after);
+  const offset = { x: from.x - to.x, y: from.y - to.y };
+
   return offset.x === 0 && offset.y === 0 ? undefined : offset;
 }
 

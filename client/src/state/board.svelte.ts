@@ -194,7 +194,7 @@ export class BoardStore {
 
     if (!own) {
       for (const { op } of applied) {
-        const offset = op.type === "update" ? moveOffset(before.get(op.id), op.patch) : undefined;
+        const offset = op.type === "update" ? moveOffset(op.id, op.patch, before, this.model.objects) : undefined;
         const origin = op.type === "update" ? this.entryOf(op.id) : undefined;
         if (offset && origin) {
           this.highlights.ghost(origin, strength, now);

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { APPEAR_DURATION, appearAlpha, changesOf, createHighlights, fadeAlpha, GHOST_FADES, HALO_FADES, isIdle, moveOffset, SLIDE_DURATION, slideRemaining } from "../src/render/highlight";
 import { layout } from "../src/render/layout";
+import type { BoardObject, ObjectPatch } from "../src/domain/wire";
 import { objectsOf, opEvent, poi, room } from "./domain-fixtures";
 
 const measure = (text: string, size: number): number => text.length * size * 0.5;
@@ -105,22 +106,59 @@ describe("appearing and sliding", () => {
 });
 
 describe("move offset", () => {
+  // The object as the patch leaves it, against the objects after the op.
+  const slide = (before: BoardObject[], patch: ObjectPatch, id = "p", after = before.map((o) => (o.id === id ? ({ ...o, ...patch } as BoardObject) : o))) =>
+    moveOffset(id, patch, objectsOf(...before), objectsOf(...after));
+
   it("points from where a moved object is back to where it was", () => {
-    expect(moveOffset(poi("p", 10, 20), { x: 50, y: 0 })).toEqual({ x: -40, y: 20 });
+    expect(slide([poi("p", 10, 20)], { x: 50, y: 0 })).toEqual({ x: -40, y: 20 });
   });
 
   it("keeps the axis a patch leaves alone", () => {
-    expect(moveOffset(poi("p", 10, 20), { x: 30 })).toEqual({ x: -20, y: 0 });
+    expect(slide([poi("p", 10, 20)], { x: 30 })).toEqual({ x: -20, y: 0 });
   });
 
   it("is undefined for a resize, which also moves the corner", () => {
-    expect(moveOffset(poi("p", 10, 20), { x: 0, w: 40 })).toBeUndefined();
+    expect(slide([poi("p", 10, 20)], { x: 0, w: 40 })).toBeUndefined();
   });
 
   it("is undefined for a change that does not move", () => {
-    expect(moveOffset(poi("p", 10, 20), { z: 3 })).toBeUndefined();
-    expect(moveOffset(poi("p", 10, 20), { x: 10, y: 20 })).toBeUndefined();
-    expect(moveOffset(undefined, { x: 10 })).toBeUndefined();
+    expect(slide([poi("p", 10, 20)], { z: 3 })).toBeUndefined();
+    expect(slide([poi("p", 10, 20)], { x: 10, y: 20 })).toBeUndefined();
+    expect(moveOffset("p", { x: 10 }, objectsOf(), objectsOf())).toBeUndefined();
+  });
+
+  it("starts from the room's anchor when an object leaves it for the world", () => {
+    const r = room("r", 100, 200, 300, 300);
+
+    expect(slide([r, poi("p", 10, 20, { parent: "r" })], { parent: "", x: 300, y: 400 })).toEqual({ x: -190, y: -180 });
+  });
+
+  it("ends at the room's anchor when an object enters it from the world", () => {
+    const r = room("r", 100, 200, 300, 300);
+
+    expect(slide([r, poi("p", 300, 400)], { parent: "r", x: 10, y: 20 })).toEqual({ x: 190, y: 180 });
+  });
+
+  it("goes between the anchors of two rooms", () => {
+    const a = room("a", 100, 0, 300, 300);
+    const b = room("b", 0, 500, 300, 300);
+
+    expect(slide([a, b, poi("p", 10, 20, { parent: "a" })], { parent: "b", x: 5, y: 5 })).toEqual({ x: 105, y: -485 });
+  });
+
+  it("is undefined when a new parent keeps the world position", () => {
+    const r = room("r", 100, 200, 300, 300);
+
+    expect(slide([r, poi("p", 110, 220)], { parent: "r", x: 10, y: 20 })).toBeUndefined();
+    expect(slide([r, poi("p", 10, 20, { parent: "r" })], { parent: "", x: 110, y: 220 })).toBeUndefined();
+  });
+
+  it("resolves the new anchor against the objects after the op", () => {
+    const before = [room("r", 0, 0, 300, 300), poi("p", 10, 10, { parent: "r" })];
+    const after = [room("r", 50, 0, 300, 300), poi("p", 20, 10, { parent: "r" })];
+
+    expect(moveOffset("p", { x: 20 }, objectsOf(...before), objectsOf(...after))).toEqual({ x: -60, y: 0 });
   });
 });
 
