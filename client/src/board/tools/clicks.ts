@@ -250,5 +250,5 @@ export async function pasteImage(store: BoardStore, file: File, at: Point): Prom
   const object = newImage(newId(), 0, 0, image);
   const center = { x: object.w / 2, y: object.h / 2 };
 
-  store.paste({ object, center, children: [] }, store.chamberPath, at);
+  store.paste({ objects: [object], center }, store.chamberPath, at);
 }

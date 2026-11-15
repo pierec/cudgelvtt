@@ -1,17 +1,24 @@
-// Copying one object to the system clipboard and pasting it as new ones ([UI-34] to [UI-34n]).
+// Copying the selected objects to the system clipboard and pasting them as new ones ([UI-34] to [UI-34p], ADR 0037).
 
 import { dropPatch, worldAnchor } from "./geometry";
 import type { Objects } from "./geometry";
+import { groupLandingPatches, groupOffset } from "./group";
 import { lineEnds } from "./lines";
 import { byZThenId } from "./order";
-import type { BoardObject, NewObject, ObjectKind, Point } from "./wire";
+import type { BoardObject, LineEnd, LineObject, NewObject, ObjectKind, Point } from "./wire";
 
-// A snapshot of a copied object as it was when copied: world-parented at its world anchor, a line's ends all Free
-// ([UI-34j]), and a room's children kept against the room ([UI-34i]).
+// A snapshot of copied objects as they were when copied, in the order to add them: each top-level object
+// world-parented at its world anchor, a room's children after it and against it ([UI-34i]), and lines after the
+// objects they stay attached to ([UI-34o]). `center` is the center of the box bounding them ([UI-34d]).
 export interface Clipping {
-  object: NewObject;
+  objects: NewObject[];
   center: Point;
-  children: NewObject[];
+}
+
+// What one paste adds, in the order to send it, and the objects it selects once echoed ([UI-34h]).
+export interface Paste {
+  objects: NewObject[];
+  selection: string[];
 }
 
 export const CLIPPING_TYPE = "application/x-cudgelvtt+json";
@@ -26,65 +33,146 @@ function withoutZ(object: BoardObject): NewObject {
   return rest as NewObject;
 }
 
-function detached(line: Extract<BoardObject, { kind: "line" }>, objects: Objects): { object: NewObject; center: Point } {
+function worldParented(object: BoardObject, objects: Objects): NewObject {
+  const anchor = worldAnchor(object, objects);
+
+  return { ...withoutZ(object), parent: "", x: anchor.x, y: anchor.y } as NewObject;
+}
+
+function childrenOf(object: BoardObject, objects: Objects): NewObject[] {
+  if (object.kind !== "room") {
+    return [];
+  }
+
+  return [...objects.values()].filter((child) => child.parent === object.id).sort(byZThenId).map(withoutZ);
+}
+
+// A line whose ends stay attached to the objects in the copy, any other end Free where it was ([UI-34j], [UI-34o]).
+function lineCopy(line: LineObject, copied: ReadonlySet<string>, objects: Objects): NewObject {
   const ends = lineEnds(line, objects);
-  const anchor = worldAnchor(line, objects);
-  const points = ends.map((end) => ({ dx: end.x - anchor.x, dy: end.y - anchor.y }));
-  const first = ends.at(0) ?? anchor;
-  const last = ends.at(-1) ?? anchor;
-  const center = { x: (first.x + last.x) / 2, y: (first.y + last.y) / 2 };
+  const points = line.props.points.map((end, index): LineEnd => {
+    if ("object" in end && copied.has(end.object)) {
+      return end;
+    }
 
-  return { object: { ...withoutZ(line), parent: "", x: anchor.x, y: anchor.y, props: { ...line.props, points } } as NewObject, center };
+    const at = ends[index] ?? line;
+
+    return { dx: at.x - line.x, dy: at.y - line.y };
+  });
+
+  return { ...withoutZ(line), props: { ...line.props, points } } as NewObject;
 }
 
-export function copyOf(id: string, objects: Objects): Clipping | null {
-  const original = objects.get(id);
-  if (!original) {
-    return null;
-  }
-
-  if (original.kind === "line") {
-    return { ...detached(original, objects), children: [] };
-  }
-
-  const anchor = worldAnchor(original, objects);
-  const children = original.kind === "room" ? [...objects.values()].filter((child) => child.parent === id).sort(byZThenId).map(withoutZ) : [];
-
-  return {
-    object: { ...withoutZ(original), parent: "", x: anchor.x, y: anchor.y },
-    center: { x: anchor.x + original.w / 2, y: anchor.y + original.h / 2 },
-    children,
-  };
+function placedAmong(objects: readonly NewObject[]): Objects {
+  return new Map(objects.map((object) => [object.id, object])) as unknown as Objects;
 }
 
-// Where the pasted copy's world anchor goes: its center on the pointer ([UI-34d]), or one grid step right of and
-// below the copied object when the pointer is off the board ([UI-34f]).
-function pastedAnchor(clipping: Clipping, at: Point | null, gridPeriod: number): Point {
-  const { object, center } = clipping;
+// The center of the box bounding the copied objects, a line bounded by its ends ([UI-34d]).
+function boundingCenter(objects: readonly NewObject[]): Point {
+  const placed = placedAmong(objects);
+  const corners = objects.flatMap((object): Point[] => {
+    if (object.kind === "line") {
+      return lineEnds(object, placed);
+    }
 
+    const anchor = worldAnchor(object, placed);
+
+    return [anchor, { x: anchor.x + object.w, y: anchor.y + object.h }];
+  });
+
+  const xs = corners.map((corner) => corner.x);
+  const ys = corners.map((corner) => corner.y);
+
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+}
+
+// The selected objects as a copy, or none when nothing is selected ([UI-34], [UI-34c]). A selected child whose room
+// is selected too comes only as that room's child ([UI-34p]).
+export function copyOf(selection: readonly string[], objects: Objects): Clipping | null {
+  const chosen = selection.map((id) => objects.get(id)).filter((object): object is BoardObject => object !== undefined);
+  const chosenIds = new Set(chosen.map((object) => object.id));
+  const topLevel = chosen.filter((object) => !chosenIds.has(object.parent));
+  const copied = topLevel.filter((object) => object.kind !== "line").flatMap((object) => [worldParented(object, objects), ...childrenOf(object, objects)]);
+  const copiedIds = new Set(copied.map((object) => object.id));
+  const lines = topLevel.filter((object): object is LineObject => object.kind === "line").map((line) => lineCopy(line, copiedIds, objects));
+  const all = [...copied, ...lines];
+
+  return all.length > 0 ? { objects: all, center: boundingCenter(all) } : null;
+}
+
+// The copy under new ids, each `parent` and Attached end renamed with it ([UI-34o]).
+function renamed(objects: readonly NewObject[], newId: () => string): NewObject[] {
+  const names = new Map(objects.map((object) => [object.id, newId()]));
+  const rename = (id: string): string => names.get(id) ?? id;
+
+  return objects.map((object) => {
+    const copy = { ...object, id: rename(object.id), parent: object.parent === "" ? "" : rename(object.parent) } as NewObject;
+
+    if (copy.kind !== "line") {
+      return copy;
+    }
+
+    const points = copy.props.points.map((end) => ("object" in end ? { object: rename(end.object) } : end));
+
+    return { ...copy, props: { ...copy.props, points } };
+  });
+}
+
+// How far the paste carries the copy: its center onto the pointer ([UI-34d]), or one grid step right and down when
+// the pointer is off the board ([UI-34f]).
+function pasteTravel(center: Point, at: Point | null, gridPeriod: number): Point {
   if (at) {
-    return { x: at.x - (center.x - object.x), y: at.y - (center.y - object.y) };
+    return { x: at.x - center.x, y: at.y - center.y };
   }
 
   const step = gridPeriod > 0 ? gridPeriod : NO_GRID_STEP;
 
-  return { x: object.x + step, y: object.y + step };
+  return { x: step, y: step };
 }
 
-// The objects one paste adds, in the order to send them: the copy, then its children under it ([UI-34i]). The copy
-// lands as a dropped object does, snapped to `grid` and parented by where it lands ([UI-34e]).
-export function pasted(clipping: Clipping, at: Point | null, objects: Objects, grid: number, gridPeriod: number, newId: () => string): [NewObject, ...NewObject[]] {
-  const anchor = pastedAnchor(clipping, at, gridPeriod);
-  const moved = { ...clipping.object, id: newId(), x: anchor.x, y: anchor.y } as NewObject;
-  const copy = { ...moved, ...dropPatch(moved, anchor, objects, grid) } as NewObject;
-  const children = clipping.children.map((child) => ({ ...child, id: newId(), parent: copy.id }) as NewObject);
+// One object lands as a dropped one does ([UI-34e]).
+function landedAlone(object: NewObject, travel: Point, objects: Objects, grid: number): NewObject {
+  const anchor = { x: object.x + travel.x, y: object.y + travel.y };
+  const moved = { ...object, ...anchor } as NewObject;
 
-  return [copy, ...children];
+  return { ...moved, ...dropPatch(moved, anchor, objects, grid) } as NewObject;
+}
+
+// Several objects land as a group move drops them, the first copied being the dragged one ([UI-34e]).
+function landedTogether(topLevel: readonly NewObject[], travel: Point, objects: Objects, grid: number): NewObject[] {
+  const movers = topLevel as unknown as BoardObject[];
+  const offset = groupOffset(movers[0]!, travel, objects, grid);
+  const patches = groupLandingPatches(movers, offset, objects);
+
+  return topLevel.map((object) => ({ ...object, ...patches.get(object.id) }) as NewObject);
+}
+
+// Where an object goes among a paste's adds: rooms before anything that may be parented to them, lines after the
+// objects they attach to, and otherwise in copy order, which keeps the copied stacking.
+function addRank(object: NewObject): number {
+  return object.kind === "room" ? 0 : object.kind === "line" ? 2 : 1;
+}
+
+function addOrder(a: NewObject, b: NewObject): number {
+  return addRank(a) - addRank(b);
+}
+
+// The objects one paste adds and selects ([UI-34d] to [UI-34p]). Rooms go first, as a pasted object may land in a
+// pasted room, and lines last, after the objects they are attached to.
+export function pasted(clipping: Clipping, at: Point | null, objects: Objects, grid: number, gridPeriod: number, newId: () => string): Paste {
+  const copy = renamed(clipping.objects, newId);
+  const topLevel = copy.filter((object) => object.parent === "");
+  const travel = pasteTravel(clipping.center, at, gridPeriod);
+  const landed = topLevel.length === 1 ? [landedAlone(topLevel[0]!, travel, objects, grid)] : landedTogether(topLevel, travel, objects, grid);
+  const landedById = new Map(landed.map((object) => [object.id, object]));
+  const added = copy.map((object) => landedById.get(object.id) ?? object).sort(addOrder);
+
+  return { objects: added, selection: topLevel.map((object) => object.id) };
 }
 
 // The clipboard text for a copy made in `chamber` ([UI-34m]).
 export function clippingText(clipping: Clipping, chamber: string): string {
-  return JSON.stringify({ v: 1, chamber, clipping });
+  return JSON.stringify({ v: 2, chamber, clipping });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -95,9 +183,11 @@ function isFiniteNumber(value: unknown): boolean {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-function isNewObject(value: unknown): boolean {
+function isNewObject(value: unknown): value is Record<string, unknown> & { props: Record<string, unknown> } {
   return (
     isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.parent === "string" &&
     typeof value.kind === "string" &&
     OBJECT_KINDS.includes(value.kind) &&
     OBJECT_NUMBERS.every((key) => isFiniteNumber(value[key])) &&
@@ -107,6 +197,45 @@ function isNewObject(value: unknown): boolean {
 
 function isPoint(value: unknown): value is Point {
   return isRecord(value) && isFiniteNumber(value.x) && isFiniteNumber(value.y);
+}
+
+function endsNameOnly(points: unknown, earlier: ReadonlySet<string>): boolean {
+  return Array.isArray(points) && points.every((end) => isRecord(end) && (!("object" in end) || (typeof end.object === "string" && earlier.has(end.object))));
+}
+
+// Whether `objects` is a copy that adds as one batch: unique ids, every `parent` and Attached end naming an earlier
+// object of the copy.
+function isCopy(objects: unknown): objects is NewObject[] {
+  if (!Array.isArray(objects) || objects.length === 0) {
+    return false;
+  }
+
+  const earlier = new Set<string>();
+
+  for (const object of objects) {
+    if (!isNewObject(object) || earlier.has(object.id as string)) {
+      return false;
+    }
+
+    if (object.parent !== "" && !earlier.has(object.parent as string)) {
+      return false;
+    }
+
+    if (object.kind === "line" && !endsNameOnly(object.props.points, earlier)) {
+      return false;
+    }
+
+    earlier.add(object.id as string);
+  }
+
+  return true;
+}
+
+// A copy of one object with its children, as written before several objects could be copied (ADR 0036).
+function singleObjectCopy(clipping: Record<string, unknown>): unknown[] | null {
+  const { object, children } = clipping;
+
+  return Array.isArray(children) ? [object, ...children] : null;
 }
 
 // Clipboard text is untrusted: only a well-formed clipping of this client's format is accepted.
@@ -119,18 +248,19 @@ export function clippingFrom(text: string): { clipping: Clipping; chamber: strin
     return null;
   }
 
-  if (!isRecord(parsed) || parsed.v !== 1 || typeof parsed.chamber !== "string" || !isRecord(parsed.clipping)) {
+  if (!isRecord(parsed) || (parsed.v !== 1 && parsed.v !== 2) || typeof parsed.chamber !== "string" || !isRecord(parsed.clipping)) {
     return null;
   }
 
-  const { object, center, children } = parsed.clipping;
-  if (!isNewObject(object) || !isPoint(center) || !Array.isArray(children) || !children.every(isNewObject)) {
+  const { center } = parsed.clipping;
+  const objects = parsed.v === 1 ? singleObjectCopy(parsed.clipping) : parsed.clipping.objects;
+  if (!isPoint(center) || !isCopy(objects)) {
     return null;
   }
 
-  return { clipping: parsed.clipping as unknown as Clipping, chamber: parsed.chamber };
+  return { clipping: { objects, center }, chamber: parsed.chamber };
 }
 
 export function holdsImage(clipping: Clipping): boolean {
-  return clipping.object.kind === "image" || clipping.children.some((child) => child.kind === "image");
+  return clipping.objects.some((object) => object.kind === "image");
 }

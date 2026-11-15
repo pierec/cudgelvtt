@@ -47,10 +47,12 @@ export function groupDragPatches(movers: readonly BoardObject[], offset: Point):
 // names its parent with the coordinates against that parent's anchor or the world ([ROOM-4]), so it lands where it
 // was shown even if someone else reparents it before the patch applies. None when nothing moved ([SYNC-8b]).
 export function groupDropPatches(movers: readonly BoardObject[], offset: Point, objects: Objects): Map<string, ObjectPatch> {
-  if (isStill(offset)) {
-    return new Map();
-  }
+  return isStill(offset) ? new Map() : groupLandingPatches(movers, offset, objects);
+}
 
+// The patches landing `movers` moved by `offset`, as a group move drops them, even when they did not move: a paste
+// lands its objects so ([UI-34e]).
+export function groupLandingPatches(movers: readonly BoardObject[], offset: Point, objects: Objects): Map<string, ObjectPatch> {
   const landed = new Map(objects);
   for (const object of movers) {
     landed.set(object.id, shifted(object, offset));

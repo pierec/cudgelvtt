@@ -429,25 +429,25 @@ export class BoardStore {
     this.submitAction(ids.map((id) => ({ type: "delete", id })));
   }
 
-  // The one selected object as a copy; with any other selection there is none and the clipboard stays ([UI-34],
-  // [UI-34c]).
+  // The selected objects as a copy; with nothing selected there is none and the clipboard stays ([UI-34], [UI-34c]).
   copySelection(): Clipping | null {
-    const [only, ...others] = this.selection;
-
-    return only !== undefined && others.length === 0 ? copyOf(only, this.shown) : null;
+    return copyOf(this.selection, this.shown);
   }
 
-  // Adds a copy made in chamber `from` as new objects, one undo step selecting the copy alone ([UI-34h], [UI-34k]);
-  // a copy holding an image is refused in any other chamber, whose images it cannot reach ([UI-34n]).
+  // Adds a copy made in chamber `from` as new objects, one undo step selecting the pasted objects ([UI-34h],
+  // [UI-34k]); a copy holding an image is refused in any other chamber, whose images it cannot reach ([UI-34n]).
   paste(clipping: Clipping, from: string, at: Point | null): void {
     if (from !== this.chamberPath && holdsImage(clipping)) {
       this.refused("image_from_another_chamber");
       return;
     }
 
-    const [copy, ...children] = pasted(clipping, at, this.shown, this.gestureGrid(), this.model.meta.grid_period, newId);
-    this.selectOnEcho.add(copy.id);
-    this.submitAction([copy, ...children].map((object) => ({ type: "add", object })));
+    const paste = pasted(clipping, at, this.shown, this.gestureGrid(), this.model.meta.grid_period, newId);
+    for (const id of paste.selection) {
+      this.selectOnEcho.add(id);
+    }
+
+    this.submitAction(paste.objects.map((object) => ({ type: "add", object })));
   }
 
   undo(): void {
