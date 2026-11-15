@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 326/326. Scenarios passing: 609/609.
+IDs green: 329/329. Scenarios passing: 611/611.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -56,7 +56,7 @@ IDs green: 326/326. Scenarios passing: 609/609.
 | OBJ-9c | GREEN | 1 | ui |
 | OBJ-9d | GREEN | 2 | ui |
 | OBJ-10 | GREEN | 1 | http |
-| OBJ-10b | GREEN | 2 | http, ui |
+| OBJ-10b | GREEN | 2 | ui |
 | OBJ-13 | GREEN | 4 | http |
 | OBJ-14 | GREEN | 3 | http |
 | OBJ-14b | GREEN | 1 | http |
@@ -232,7 +232,7 @@ IDs green: 326/326. Scenarios passing: 609/609.
 | UI-7c | GREEN | 4 | ui |
 | UI-7b | GREEN | 3 | ui |
 | UI-8 | GREEN | 2 | ui |
-| UI-8b | GREEN | 12 | ui |
+| UI-8b | GREEN | 13 | ui |
 | UI-8c | GREEN | 6 | ui |
 | UI-9 | GREEN | 2 | ui |
 | UI-10b | GREEN | 1 | ui |
@@ -330,6 +330,9 @@ IDs green: 326/326. Scenarios passing: 609/609.
 | UI-37d | GREEN | 1 | ui |
 | UI-37e | GREEN | 2 | ui |
 | UI-37f | GREEN | 1 | ui |
+| UI-38 | GREEN | 1 | ui |
+| UI-38b | GREEN | 1 | ui |
+| UI-38c | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -480,7 +483,6 @@ IDs green: 326/326. Scenarios passing: 609/609.
 | obj.feature | Fitting note text is not clipped | PASS |
 | obj.feature | An image references its uploaded file | PASS |
 | obj.feature | A dropped image fits the default size | PASS |
-| obj.feature | An image can be stretched freely | PASS |
 | obj.feature | A line carries its props | PASS |
 | obj.feature | A line can mix a free end and an attached end | PASS |
 | obj.feature | A line keeps its route | PASS |
@@ -663,6 +665,9 @@ IDs green: 326/326. Scenarios passing: 609/609.
 | ui.feature | Note text is sent when editing ends | PASS |
 | ui.feature | Ending an unchanged edit sends nothing | PASS |
 | ui.feature | A drag handle resizes a note | PASS |
+| ui.feature | A drag handle resizes an image in proportion | PASS |
+| ui.feature | A stretched image regains its proportions when resized | PASS |
+| ui.feature | An image resize snaps its longer side to the grid | PASS |
 | ui.feature | Dropping an image uploads it then adds it | PASS |
 | ui.feature | Pasting an image uploads it then adds it | PASS |
 | ui.feature | A pasted image is centered on the pointer | PASS |
