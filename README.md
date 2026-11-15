@@ -25,12 +25,15 @@ Development is driven by the acceptance suite. The scenarios in `tests/features/
 
 ### Setup
 
-The test suite also needs Python 3.11 or later, [uv](https://docs.astral.sh/uv/), and Chromium at `/usr/bin/chromium` (set `VTT_CHROMIUM` to use another path).
+The test suite also needs Python 3.11 or later, [uv](https://docs.astral.sh/uv/), and a browser. `make browser` downloads Playwright's headless shell, which runs the UI scenarios on about half the CPU of a full Chromium; without it the suite uses Chromium at `/usr/bin/chromium`. Set `VTT_CHROMIUM` to use another binary.
 
 ```
 uv sync
+make browser
 make hooks
 ```
+
+`make test-bdd` and the gate run scenarios on three workers; set `BDD_WORKERS` to change that, or to `0` to run serially.
 
 Run every Python script and pytest through `uv run` (for example `uv run tools/crash_gate.py`), so it uses the project's locked environment. The Makefiles and the pre-commit hook already do.
 
