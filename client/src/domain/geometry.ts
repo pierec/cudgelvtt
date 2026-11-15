@@ -58,10 +58,10 @@ interface Turn {
 
 const QUARTER_TURNS: readonly Turn[] = [{ cos: 1, sin: 0 }, { cos: 0, sin: 1 }, { cos: -1, sin: 0 }, { cos: 0, sin: -1 }];
 
-// The period an object of `kind` snaps to on a grid of `grid`: half of it for a POI ([UI-8c]), the grid itself for
-// anything else ([UI-8b]); 0 without a grid.
+// The period an object of `kind` snaps to on a grid of `grid`: half of it for a POI ([UI-8c]) or an image ([UI-8d]),
+// the grid itself for anything else ([UI-8b]); 0 without a grid.
 export function snapPeriod(kind: string, grid: number): number {
-  return kind === "poi" ? grid / 2 : grid;
+  return kind === "poi" || kind === "image" ? grid / 2 : grid;
 }
 
 // The grid intersection nearest a world point ([UI-8b]); the point itself without a grid (`period` 0).

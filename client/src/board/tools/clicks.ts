@@ -227,9 +227,9 @@ async function uploaded(store: BoardStore, file: File): Promise<UploadedImage | 
   return null;
 }
 
-// A dropped image is uploaded, then added where it was dropped ([UI-5]).
+// A dropped image is uploaded, then added where it was dropped, snapped to the half-grid ([UI-5], [UI-8d]).
 export async function placeImage(store: BoardStore, file: File, dropped: Point): Promise<void> {
-  const at = gridPoint(dropped, store.gestureGrid());
+  const at = gridPoint(dropped, snapPeriod("image", store.gestureGrid()));
   const image = await uploaded(store, file);
   if (!image) {
     return;

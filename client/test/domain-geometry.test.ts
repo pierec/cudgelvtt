@@ -271,8 +271,9 @@ describe("walls", () => {
     expect(dropPatch(spire, { x: 101, y: 142 }, objectsOf(hall), 10)).toEqual({ parent: "hall", x: -3, y: 40 });
   });
 
-  it("snaps a POI to half the grid and anything else to the whole grid", () => {
+  it("snaps a POI or an image to half the grid and anything else to the whole grid", () => {
     expect(snapPeriod("poi", 10)).toBe(5);
+    expect(snapPeriod("image", 10)).toBe(5);
     expect(snapPeriod("room", 10)).toBe(10);
     expect(dragPosition(poi("g", 100, 100), { x: 153, y: 207 }, new Map(), 10)).toEqual({ x: 155, y: 205 });
   });
