@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 336/336. Scenarios passing: 622/622.
+IDs green: 337/337. Scenarios passing: 624/624.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -233,14 +233,15 @@ IDs green: 336/336. Scenarios passing: 622/622.
 | UI-4d | GREEN | 1 | ui |
 | UI-4c | GREEN | 1 | ui |
 | UI-5 | GREEN | 1 | ui |
-| UI-5b | GREEN | 4 | ui |
+| UI-5b | GREEN | 5 | ui |
 | UI-7 | GREEN | 2 | ui |
 | UI-7d | GREEN | 1 | ui |
 | UI-7c | GREEN | 4 | ui |
 | UI-7b | GREEN | 3 | ui |
 | UI-8 | GREEN | 2 | ui |
-| UI-8b | GREEN | 13 | ui |
+| UI-8b | GREEN | 11 | ui |
 | UI-8c | GREEN | 6 | ui |
+| UI-8d | GREEN | 3 | ui |
 | UI-9 | GREEN | 2 | ui |
 | UI-10b | GREEN | 1 | ui |
 | UI-10c | GREEN | 1 | ui |
@@ -684,7 +685,7 @@ IDs green: 336/336. Scenarios passing: 622/622.
 | ui.feature | A drag handle resizes a note | PASS |
 | ui.feature | A drag handle resizes an image in proportion | PASS |
 | ui.feature | A stretched image regains its proportions when resized | PASS |
-| ui.feature | An image resize snaps its longer side to the grid | PASS |
+| ui.feature | An image resize snaps its longer side to the half-grid | PASS |
 | ui.feature | Dropping an image uploads it then adds it | PASS |
 | ui.feature | Pasting an image uploads it then adds it | PASS |
 | ui.feature | A pasted image is centered on the pointer | PASS |
@@ -714,7 +715,9 @@ IDs green: 336/336. Scenarios passing: 622/622.
 | ui.feature | A moved POI snaps to the half-grid | PASS |
 | ui.feature | A POI resize snaps to the half-grid | PASS |
 | ui.feature | POI polygon vertices snap to the half-grid | PASS |
-| ui.feature | A dropped image snaps to the grid | PASS |
+| ui.feature | A dropped image snaps to the half-grid | PASS |
+| ui.feature | A moved image snaps to the half-grid | PASS |
+| ui.feature | A pasted image snaps to the half-grid | PASS |
 | ui.feature | Snapping off keeps exact positions | PASS |
 | ui.feature | Renaming in the top bar reaches other members | PASS |
 | ui.feature | Changing the grid in the top bar reaches other members | PASS |
