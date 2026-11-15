@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.38, frozen for the v1 acceptance suite.
+Status: v0.39, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -134,12 +134,19 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 ## PRES — Presence
 
 - [PRES-1] Presence is ephemeral: held in memory only, and empty after a server restart.
-- [PRES-2] The UI shows a roster: the display names of connected members and a count.
+- [PRES-2] The top bar shows the count of connected members.
+- [PRES-2b] Clicking the count opens the roster: the display names of the connected members.
+- [PRES-2c] Clicking the count again, or pressing Esc, closes the roster.
 - [PRES-3] A client's first connection broadcasts a `join` presence event and its last connection's end broadcasts a `leave` presence event, to all other connections.
 - [PRES-5] A client with several simultaneous connections appears once in `peers` and counts once in `count`.
 - [PRES-6] A connection reset by the peer produces its `leave` within two keepalive intervals.
 - [PRES-7] A display name change broadcasts a `rename` presence event, carrying the new name, to every connection of the chamber, including the renaming member's own.
 - [PRES-7b] After a display name change, `peers` in later snapshots carry the new name.
+- [PRES-8] When another member joins, the board shows a transient presence notice naming them, its message picked at random from a built-in list of join messages.
+- [PRES-8b] When another member leaves, the board shows a transient presence notice naming them, its message picked at random from a built-in list of leave messages.
+- [PRES-8c] When another member changes their display name, the board shows a transient presence notice naming both the old and the new name, its message picked at random from a built-in list of rename messages.
+- [PRES-8d] A member's own rename shows them no presence notice.
+- [PRES-8e] Members already connected when the board receives a snapshot, on entry or on resync, are not announced.
 
 ---
 
@@ -493,7 +500,7 @@ Join screen (also the "session expired" rejoin overlay):
 Chamber shell:
 
 +----------------------------------------------------------------------+
-| Cudgel VTT  The Sunken Vault ✎   Ann, Brego +2  [grid: 10] [snap ✓]  |
+| Cudgel VTT  The Sunken Vault ✎   3 connected    [grid: 10] [snap ✓]  |
 +----------------------------------------------------------------------+
 | [pan][select][room][poi][note][line][paint]                     100% |
 +----------------------------------------------------------------------+
@@ -547,11 +554,12 @@ Selected-room popover:
 - [UI-10d] Creating a chamber from the landing page asks for nothing: the page names the chamber `The {adjective} {place}` from built-in word lists, and any member can rename it later ([CHAM-7]).
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
 - [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as markup, in both server-rendered pages and the client.
-- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; rooms, POIs and lines with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices`, `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
+- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; rooms, POIs and lines with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices` (every transient notice except presence notices), `presenceNotices` (the shown presence notices of [PRES-8] to [PRES-8c], each `{status, name, text}` with `status` `join`, `leave` or `rename` and `name` the member's current display name), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
 - [UI-14] Entering the board under a lost-soul name ([CHAM-4f]) prompts for a display name unless the browser remembers one; dismissing the prompt keeps the current name.
 - [UI-14b] Entering the board under a lost-soul name applies the display name last chosen in the same browser, in any chamber, without a prompt; if that name is taken ([CHAM-5c]), the board prompts instead.
 - [UI-14d] A name refused as taken shows a message in the name prompt, which stays open.
 - [UI-14c] A member can change their display name from the board at any time.
+- [UI-14e] A display name remembered by the browser is applied before the board opens its event stream, so other members see the newcomer arrive under that name.
 - [UI-15] The client draws each room with the outline of its `shape` prop ([ROOM-10b]), filled with its `color`; an ellipse is inscribed in its `w × h` box.
 - [UI-15b] The client draws the `label` of a room as text centered on the centroid of its outline's area, or on the center of its box when that centroid lies outside the outline.
 - [UI-15c] The client draws an image object's file stretched to the object's box and rotated with it ([OBJ-5]).
@@ -670,6 +678,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.39: the roster moves behind the top bar's count: clicking "N connected" opens the list of names, so the bar stays short however many members are present. The board announces other members joining, leaving and renaming with transient notices, their playful messages picked from built-in lists; a reload or network blip is announced as a leave and a join, with no grace period. Presence notices are kept apart from the other notices, so a member arriving never counts as a refused change. A remembered name is applied right after the join, before the board connects, so newcomers are announced under their real name rather than as lost souls. The wire is unchanged. Reworded [PRES-2], [UI-13]; added [PRES-2b], [PRES-2c], [PRES-8], [PRES-8b] to [PRES-8e], [UI-14e].
 - v0.38: an image always keeps its proportions. Its resize handles scale it to its file's aspect ratio, so a picture is never stretched by accident, and an image already stretched takes its true ratio again when next resized. With snapping on, the edge of its longer side snaps to the grid and the other side follows the ratio. The rule lives in the client; the server still accepts any positive size, so the wire is unchanged. Reworded [OBJ-10b], [UI-8b]; added [UI-38], [UI-38b], [UI-38c].
 - v0.37: several objects can be selected, moved, copied and deleted together. Shift-click adds or removes an object and a drag on empty board selects by rectangle, so marquee selection leaves the non-goals. Dragging a selected object moves the whole selection: the dragged object snaps and the rest keep their places around it. A copy holds the whole selection, and lines between copied objects stay attached to the pasted copies (ADR 0037). Every action of several ops now goes as one `batch` op, applied all or nothing as one `seq`, so other members see a group change land at once and an undo is never left half done; an op naming an object deleted meanwhile is skipped rather than failing the batch (ADR 0038). The op body limit rises to 256 KiB so a large group fits in one batch. Reworded [OPS-1], [SYNC-3], [SYNC-8], [UNDO-14], [API-2], [MEM-1b], [UI-7], [UI-7b], [UI-24f], [UI-24j], [UI-34], [UI-34c], [UI-34d], [UI-34e], [UI-34f], [UI-34h], [UI-34j], [UI-34n]; added [OPS-12], [OPS-12b] to [OPS-12f], [SYNC-11], [SYNC-11b], [SYNC-12], [UNDO-15], [UI-7d], [UI-34o], [UI-34p], [UI-36], [UI-36b], [UI-37], [UI-37b] to [UI-37f].
 - v0.36: an image can be pasted, so a part of a module grabbed with a screenshot tool goes straight onto the board without saving a file to drop. Ctrl/Cmd+V takes an image from the system clipboard, centered on the pointer as a paste is. A copied object now goes to the system clipboard too, so whichever was copied last is what Ctrl/Cmd+V pastes, and the in-tab copy of v0.31 would have competed with it. The copy now outlasts a reload and reaches other chambers; an image's file is stored only in its own chamber, so a copy holding one is refused elsewhere (ADR 0036). Reworded [UI-34], [UI-34c], [UI-34g], [UI-35]; withdrew [UI-34b]; added [UI-5b], [UI-34m], [UI-34n].
