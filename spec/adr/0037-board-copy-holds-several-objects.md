@@ -14,7 +14,7 @@ ADR 0036 put a copied object on the system clipboard as `{v: 1, chamber, clippin
 - `objects` keeps the selection's order, except that lines come after every other object; the first entry is the "first object copied" that a paste of several objects lands as the dragged one ([UI-34e]).
 - `center` is the center of the box bounding the copied objects, a room's children included, a line bounded by its ends ([UI-34d]).
 - On paste, every id in the copy is replaced by a new one, and `parent` and attached ends are rewritten to the new ids, so the adds form one valid `batch` ([OPS-12b]). The batch adds rooms first, since a pasted object may land in a pasted room, and lines last, after the objects they attach to; otherwise it keeps the copy's order, so a room's children keep their stacking ([OBJ-4]).
-- Paste still reads `v: 1` and treats it as a copy of one object with its children, so a copy made before the upgrade still pastes.
+- Paste reads only `v: 2`. A `v: 1` copy made before the upgrade is ignored, like any other foreign clipboard content.
 - Clipboard text stays untrusted. Its structure is checked before pasting, including that every `parent` and attached end names an earlier object in the copy, and the server validates the resulting ops.
 
 ## Alternatives
@@ -25,4 +25,4 @@ ADR 0036 put a copied object on the system clipboard as `{v: 1, chamber, clippin
 ## Consequences
 
 - The clipboard holds whole areas of a map, joined lines included.
-- The reader keeps a small `v: 1` branch. It can be dropped once no copy from before v0.37 could still sit on a clipboard.
+- A copy made before v0.37 no longer pastes; the member copies it again.

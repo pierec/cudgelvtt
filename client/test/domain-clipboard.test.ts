@@ -217,12 +217,10 @@ describe("clippingText and clippingFrom", () => {
     expect(clippingFrom(clippingText(clipping, "/c/x"))).toEqual({ clipping, chamber: "/c/x" });
   });
 
-  it("reads a copy of one object with its children, as written before several could be copied", () => {
-    const child = { ...object, id: "n", parent: "r" };
-    const parent = { ...object, id: "r", kind: "room" };
-    const text = JSON.stringify({ v: 1, chamber: "c", clipping: { object: parent, center: { x: 5, y: 5 }, children: [child] } });
+  it("rejects a copy of one object, as written before several could be copied", () => {
+    const text = JSON.stringify({ v: 1, chamber: "c", clipping: { object, center: { x: 5, y: 5 }, children: [] } });
 
-    expect(clippingFrom(text)).toEqual({ clipping: { objects: [parent, child], center: { x: 5, y: 5 } }, chamber: "c" });
+    expect(clippingFrom(text)).toBeNull();
   });
 
   it("rejects text that is not a clipping", () => {

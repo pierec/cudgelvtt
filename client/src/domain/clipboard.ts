@@ -231,13 +231,6 @@ function isCopy(objects: unknown): objects is NewObject[] {
   return true;
 }
 
-// A copy of one object with its children, as written before several objects could be copied (ADR 0036).
-function singleObjectCopy(clipping: Record<string, unknown>): unknown[] | null {
-  const { object, children } = clipping;
-
-  return Array.isArray(children) ? [object, ...children] : null;
-}
-
 // Clipboard text is untrusted: only a well-formed clipping of this client's format is accepted.
 export function clippingFrom(text: string): { clipping: Clipping; chamber: string } | null {
   let parsed: unknown;
@@ -248,12 +241,11 @@ export function clippingFrom(text: string): { clipping: Clipping; chamber: strin
     return null;
   }
 
-  if (!isRecord(parsed) || (parsed.v !== 1 && parsed.v !== 2) || typeof parsed.chamber !== "string" || !isRecord(parsed.clipping)) {
+  if (!isRecord(parsed) || parsed.v !== 2 || typeof parsed.chamber !== "string" || !isRecord(parsed.clipping)) {
     return null;
   }
 
-  const { center } = parsed.clipping;
-  const objects = parsed.v === 1 ? singleObjectCopy(parsed.clipping) : parsed.clipping.objects;
+  const { objects, center } = parsed.clipping;
   if (!isPoint(center) || !isCopy(objects)) {
     return null;
   }
