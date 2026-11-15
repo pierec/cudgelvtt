@@ -48,7 +48,7 @@ Run every Python script and pytest through `uv run` (for example `uv run tools/c
 | `tests/features/` | Gherkin scenarios, the executable definition of v1 |
 | `tests/steps/` | pytest-bdd step definitions and fixtures |
 | `spec/vtt-spec.md` | Intent, rationale, and the ID registry |
-| `spec/vtt-plan.md` | Architecture and milestones |
+| `spec/vtt-plan.md` | Architecture, and the history of the milestones that built v1 |
 | `spec/vtt-testing.md` | Test decisions and step conventions |
 | `spec/adr/` | Records of hard-to-reverse decisions |
 | `spec/vtt-defects.md` | Work parked for a human decision |
@@ -63,20 +63,22 @@ Run every Python script and pytest through `uv run` (for example `uv run tools/c
 | `make check` / `make check-arch` | Type-check / verify package dependencies |
 | `make step-lint` | Find undefined, ambiguous, or non-asserting steps |
 | `uv run tools/spec_coverage.py --todo` | List spec IDs that are not green |
-| `make gate MILESTONE=M2` | Decide whether the tree may be committed |
-| `make gate MILESTONE=M2 FINAL=1` | Decide whether the milestone is done |
+| `make gate` | Decide whether the tree may be committed |
+| `make gate FINAL=1` | Decide whether a branch may merge |
 
 ### The development loop
 
-Work proceeds milestone by milestone, as set out in [`spec/vtt-plan.md`](spec/vtt-plan.md). M0 is a de-risking spike, and M1 to M4 are each done when their scenarios are green.
+v1 was built milestone by milestone, as recorded in [`spec/vtt-plan.md`](spec/vtt-plan.md). Each change now gets its own `feat/` or `fix/` branch off `main`.
 
-With [Claude Code](https://claude.com/claude-code), `/milestone M1` runs the loop below, then stops at the end of the milestone. By hand, for each small group of failing scenarios:
+With [Claude Code](https://claude.com/claude-code), `/change <description>` runs the loop below and stops when the branch is ready to merge. By hand:
 
-1. Confirm the scenario fails for the right reason: missing behavior, not harness noise.
-2. Implement the smallest change that makes it pass.
-3. Run the scenario, its feature file, then the whole milestone.
-4. Have someone independent review the diff.
-5. Run `make gate MILESTONE=<current>`, then commit the change along with the regenerated `acceptance.md`.
+1. Agree on the change, then write its spec statements, scenarios, and step definitions.
+2. Confirm the new scenarios fail for the right reason: missing behavior, not harness noise.
+3. Implement the smallest change that makes them pass.
+4. Run the scenarios, then their feature file.
+5. Have someone independent review the diff.
+6. Run `make gate`, then commit the change and the regenerated `acceptance.md`.
+7. Before merging, run `make gate FINAL=1`, which also requires every scenario green and nothing parked.
 
 Run `make gate` rather than `make spec-coverage` before committing. A narrow test run covers only part of the suite, and the pre-commit hook rejects a matrix that drops earlier passes.
 

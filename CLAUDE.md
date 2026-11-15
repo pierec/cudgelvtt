@@ -10,7 +10,7 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 - `tests/features/` — **the executable spec.** One Gherkin file per spec section.
 - `tests/steps/` — pytest-bdd step definitions and fixtures.
 - `spec/vtt-spec.md` — intent, rationale, and the ID registry.
-- `spec/vtt-plan.md` — architecture and milestones. `spec/vtt-testing.md` — test decisions and step conventions.
+- `spec/vtt-plan.md` — architecture, and the history of the milestones that built v1. `spec/vtt-testing.md` — test decisions and step conventions.
 - `spec/adr/` — why a hard-to-reverse choice was made. `spec/vtt-defects.md` — work parked for a human decision.
 - `acceptance.md` — generated status matrix. Never edit it by hand.
 
@@ -26,9 +26,10 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 | `make spec-coverage` | Check traceability and regenerate `acceptance.md` from the last run; after a narrow run, use `make gate` before committing it |
 | `uv run tools/spec_coverage.py --todo` | List spec IDs that are not green |
 | `make check` / `make check-arch` | Type-check / verify package dependencies |
-| `make gate MILESTONE=M2` | Decide whether the tree may be committed; `FINAL=1` also requires the milestone fully green |
+| `make gate` | Decide whether the tree may be committed: the full suite, with no scenario lost since `HEAD` |
+| `make gate FINAL=1` | Decide whether a branch may merge: also every scenario green and nothing open in `spec/vtt-defects.md` |
 | `make hooks` | Install the pre-commit guard (once per clone) |
-| `/milestone M2` | Run a milestone through the agents, the gate, and the parked queue |
+| `/change <description>` | Take one change from an idea to a branch ready to merge, through the agents and the gate |
 
 ## Sources of truth
 
@@ -40,20 +41,20 @@ Step definitions in `tests/steps/` are ordinary code that may change, but a `The
 
 ## Development loop
 
-Work milestone by milestone, in the order and using the selectors in `spec/vtt-plan.md`. M0 is a spike and is not BDD-driven.
+v1's milestones are done. Work now arrives as small, independent changes, each on its own `feat/` or `fix/` branch off `main`, with no tracked backlog.
 
-1. Pick the next failing scenario in the current milestone, or a small related group.
-2. Confirm it fails for the right reason: missing behavior, not harness noise. Step definitions already exist, so change one only for a genuine harness bug.
-3. Implement the smallest change that makes it pass. Use Odin unit tests as an inner loop for pure logic.
-4. Run the scenario, then its feature file, then everything in the milestone. A scenario that passed earlier must still pass.
+1. Shape the contract with the user: ask, weigh the options, and agree on the spec statements and scenario titles before writing them.
+2. Write the spec lines, the scenarios, and their step definitions. Confirm the new scenarios fail for the right reason: missing behavior, not harness noise. The user commits the spec and the scenarios, since they are protected.
+3. Implement the smallest change that makes them pass. Use Odin unit tests and Vitest as inner loops for pure logic.
+4. Run the scenarios, then their feature file. A scenario that passed earlier must still pass.
 5. Have an independent reviewer check the diff: behavior really implemented, steps really asserting, no protected files touched, no architecture violations.
-6. Run `make gate MILESTONE=<current>`, then commit.
+6. Run `make gate`, then commit. Before the branch merges, `make gate FINAL=1` must pass.
 
-Use subagents for implementation and independent review; the parent session orchestrates and integrates. `/milestone` is the operational form of this loop. A milestone is done when `make gate MILESTONE=<current> FINAL=1` passes.
+Use subagents for shaping the contract, implementation, and independent review; the parent session orchestrates and integrates. `/change` is the operational form of this loop. Chores with no behavior change skip steps 1 and 2.
 
 ## Architectural decisions
 
-Write a one-page record in `spec/adr/`, from `0000-template.md`, when an M0 gate resolves, a dependency is chosen, the package dependency rule or a storage or wire format changes, or the implementation deviates from the plan. Agents write `Proposed` and continue if the choice is reversible; the user accepts at the milestone gate. Accepted records are immutable, so a change of mind is a new record that supersedes the old one.
+Write a one-page record in `spec/adr/`, from `0000-template.md`, when a dependency is chosen, the package dependency rule or a storage or wire format changes, or the implementation deviates from the plan. Agents write `Proposed` and continue if the choice is reversible; the user accepts them before the branch merges. Accepted records are immutable, so a change of mind is a new record that supersedes the old one.
 
 ## Commits
 
