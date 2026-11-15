@@ -306,6 +306,10 @@ self-host is tens of MB.
 
 ## Milestones
 
+Milestones closed on 2026-11-15, and this section is now history. Changes
+since then are small, independent branches driven by `/change`, with no
+tracked backlog, and `make gate` always runs the full suite.
+
 Each milestone is done when its scenarios are green. Selectors are pytest
 marker expressions: `make test-bdd ARGS='-m "<selector>"'`.
 

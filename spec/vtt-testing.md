@@ -8,7 +8,7 @@ Companion to `./vtt-spec.md` (§TRACE) and `./vtt-plan.md`. The scenarios in `te
 - **Two layers, one per scenario.**
   - `@http`: drives the real binary over HTTP and SSE, as a black box.
   - `@ui`: drives a real browser with Playwright (Python), observing the canvas only through `window.__vtt` ([UI-13]).
-- **Selection tags.** Each feature file carries a tag named after itself (`@ops`, `@undo`; `ui.feature` uses `@interface` because `@ui` is a layer), so milestones can be selected with marker expressions. `@slow` marks scenarios that wait on real time.
+- **Selection tags.** Each feature file carries a tag named after itself (`@ops`, `@undo`; `ui.feature` uses `@interface` because `@ui` is a layer), so a change can run its feature file with a marker expression. `@slow` marks scenarios that wait on real time.
 - **Black-box only.** Scenarios never read storage files or mint cookies. Time-based behavior uses config knobs in seconds. Invisible state (unloaded, evicted) is observed through the `event=` log lines of [MEM-3c]. "No readable obol on disk" is a byte search of the data directory.
 - **One server per scenario.** An Odin binary starts in milliseconds; a per-scenario server on a free port with a temporary `data_dir` isolates each scenario, and `xdist` runs scenarios on `BDD_WORKERS` workers (three by default). Server stdout is captured and shown on failure.
 - **Undefined steps fail.** There are no catch-all steps; pytest-bdd reports the first undefined step. A missing binary fails rather than skips.
