@@ -1,6 +1,6 @@
 # 0038. A batch op applies several ops atomically
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-15
 
 ## Context
