@@ -196,13 +196,6 @@ Feature: Object model
       | 400   | 800    | 200 | 400 |
       | 100   | 50     | 100 | 50  |
 
-  @OBJ-10b @http
-  Scenario: An image can be stretched freely
-    Given Alice uploaded a 300 by 200 PNG
-    And an image "Map" referencing that upload sized 300 by 200
-    When Alice resizes "Map" to 50 by 500
-    Then Bob receives an update of "Map" to 50 by 500
-
   @OBJ-14 @mapping @http
   Scenario: A line carries its props
     When Alice adds a line "Rope" from (0, 0) to (40, 20)

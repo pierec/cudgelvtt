@@ -191,6 +191,32 @@ Feature: User interface
     When Alice drags the bottom-right handle of "Scrap" to (260, 200)
     Then "Scrap" has size 160 by 100 in Alice's model
 
+  @UI-38 @OBJ-10b @ui
+  Scenario: A drag handle resizes an image in proportion
+    Given Alice turned snapping off
+    And Alice uploaded a 300 by 200 PNG
+    And an image "Map" referencing that upload at (100, 100) sized 300 by 200
+    And Alice selected "Map"
+    When Alice drags the bottom-right handle of "Map" to (250, 400)
+    Then "Map" has size 450 by 300 in Alice's model
+
+  @UI-38b @ui
+  Scenario: A stretched image regains its proportions when resized
+    Given Alice turned snapping off
+    And Alice uploaded a 300 by 200 PNG
+    And an image "Map" referencing that upload at (100, 100) sized 300 by 300
+    And Alice selected "Map"
+    When Alice drags the bottom-right handle of "Map" to (400, 350)
+    Then "Map" has size 375 by 250 in Alice's model
+
+  @UI-38c @UI-8b @ui
+  Scenario: An image resize snaps its longer side to the grid
+    Given Alice uploaded a 400 by 100 PNG
+    And an image "Map" referencing that upload at (100, 100) sized 400 by 100
+    And Alice selected "Map"
+    When Alice drags the bottom-right handle of "Map" to (277, 141)
+    Then "Map" has size 180 by 45 in Alice's model
+
   @UI-5 @ui
   Scenario: Dropping an image uploads it then adds it
     When Alice drops a 300 by 200 image on the canvas
