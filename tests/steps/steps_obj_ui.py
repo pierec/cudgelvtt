@@ -69,24 +69,19 @@ def _(vtt: Vtt, who: str, nick: str):
     page.settle()
 
 
+@when(rx("{who} clicks front in the popover", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    page.popover_front()
+    page.settle()
+
+
 @when(rx("{who} sends {nick} to the back", who=WHO(), nick=QUOTED("nick")))
 def _(vtt: Vtt, who: str, nick: str):
     page = vtt.chamber_page(who)
     page.select([vtt.objects.id_of(nick)])
     page.popover_back()
     page.settle()
-
-
-@then(rx("{who}'s render list has the first corner of {nick} at {at}", who=WHO(), nick=QUOTED("nick"), at=POINT()))
-def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
-    page = vtt.chamber_page(who)
-    object_id = vtt.objects.id_of(nick)
-
-    def cornered() -> bool:
-        cx, cy = page.render_corners(object_id)[0]
-        return approx(cx, x) and approx(cy, y)
-
-    expect_eventually(cornered, RECEIVE_SECONDS, f"the first corner of {nick!r} at ({x}, {y}) in {who}'s render list")
 
 
 @then(rx("{nick} renders more than one line", nick=QUOTED("nick")))

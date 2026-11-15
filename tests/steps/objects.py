@@ -144,6 +144,17 @@ def meta_op(op_id: str | None = None, **patch: Any) -> JSON:
     return {"op_id": op_id or new_id(), "type": "meta", "patch": patch}
 
 
+def batch_op(ops: list[JSON], op_id: str | None = None) -> JSON:
+    """A `batch` of `ops` ([OPS-12]); their own op ids are dropped, since a batch's ops carry none ([OPS-12e])."""
+    inner = [{key: value for key, value in copy.deepcopy(op).items() if key != "op_id"} for op in ops]
+    return {"op_id": op_id or new_id(), "type": "batch", "ops": inner}
+
+
+def flattened(ops: list[JSON]) -> list[JSON]:
+    """The ops a list stands for, each batch replaced by the ops it holds."""
+    return [inner for op in ops for inner in (op.get("ops", []) if op.get("type") == "batch" else [op])]
+
+
 def apply_to_known(known: JSON, op: JSON) -> JSON | None:
     """The client-side expectation of an object after an add or update op, for bookkeeping."""
     if op["type"] == "add":

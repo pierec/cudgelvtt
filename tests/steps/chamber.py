@@ -30,6 +30,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import Browser, BrowserContext, Dialog, Error as PlaywrightError, Locator, Page, Playwright, Request, Response, sync_playwright
 
 from steps import images
+from steps import objects as objs
 from steps.harness import expect_eventually, launch_chromium
 from steps.members import Reply
 
@@ -628,8 +629,12 @@ class Chamber:
             default=0,
         )
 
+    def sent_object_ops(self, since_mark: bool = True) -> list[JSON]:
+        """The object ops this tab sent, each batch counted as the ops it holds."""
+        return objs.flattened(self.sent_ops(since_mark))
+
     def _added_ids(self) -> list[str]:
-        return [op["object"]["id"] for op in self.sent_ops(since_mark=False) if op["type"] == "add"]
+        return [op["object"]["id"] for op in self.sent_object_ops(since_mark=False) if op["type"] == "add"]
 
     def new_object_id(self) -> str:
         """The id of the object in the newest `add` op this tab sent."""
@@ -639,7 +644,7 @@ class Chamber:
         """The id of the object in the newest `add` op of that kind this tab sent."""
 
         def newest() -> str | None:
-            ids = [op["object"]["id"] for op in self.sent_ops(since_mark=False) if op["type"] == "add" and op["object"]["kind"] == kind]
+            ids = [op["object"]["id"] for op in self.sent_object_ops(since_mark=False) if op["type"] == "add" and op["object"]["kind"] == kind]
             return ids[-1] if ids else None
 
         return expect_eventually(newest, ECHO_SECONDS, f"{self.name} sending an add of a {kind}")

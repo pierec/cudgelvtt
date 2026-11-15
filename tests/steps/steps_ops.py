@@ -11,7 +11,7 @@ from steps import objects as objs
 from steps.harness import ECHO_TOLERANCE, expect_close, expect_eventually
 from steps.members import Reply
 from steps.rx import ENUM, INT, NUM, POINT, QUOTED, SIZE, WHO, Fragment, rx
-from steps.steps_common import expect_applied, expect_rejected, expect_snapshot_object, op_events_since_mark, post_applied, sole_page
+from steps.steps_common import batch_of_two_notes, expect_applied, expect_rejected, expect_snapshot_object, op_events_since_mark, post_applied, sole_page
 from steps.vtt import Vtt
 
 RECEIVE_SECONDS = 5.0
@@ -345,3 +345,66 @@ def _(vtt: Vtt):
     page.barrier()
     clears = [op for op in page.sent_ops() if op["type"] == "clear"]
     assert not clears, f"a clear op was sent: {clears}"
+
+
+def malformed_batches() -> dict[str, dict]:
+    note = objs.add_op(objs.note(x=0, y=0))
+    inner_note = {key: value for key, value in note.items() if key != "op_id"}
+    nested = objs.batch_op([objs.add_op(objs.note(x=0, y=0))])
+
+    return {
+        "with no ops": {**objs.batch_op([]), "ops": []},
+        "holding a clear": objs.batch_op([objs.clear_op()]),
+        "holding a meta": objs.batch_op([objs.meta_op(name="Elsewhere")]),
+        "holding a batch": objs.batch_op([nested]),
+        "holding an op with an op id": {**objs.batch_op([]), "ops": [{**inner_note, "op_id": objs.new_id()}]},
+        "holding an op with an age": {**objs.batch_op([]), "ops": [{**inner_note, "age_ms": 0}]},
+        "holding an op with effects": {**objs.batch_op([]), "ops": [{**inner_note, "effects": []}]},
+    }
+
+
+MALFORMED_BATCHES = tuple(malformed_batches())
+
+
+@when(rx("{who} sends a batch adding a room {room} at {at} and a note {nick} at {inner} inside it", who=WHO(), room=QUOTED("room"), at=POINT(), nick=QUOTED("nick"), inner=POINT("ix", "iy")))
+def _(vtt: Vtt, who: str, room: str, x: float, y: float, nick: str, ix: float, iy: float):
+    hall = objs.room(x=x, y=y)
+    hall["id"] = vtt.objects.id_of(room)
+    note = objs.note(x=ix, y=iy, w=20, h=20, parent=hall["id"])
+    note["id"] = vtt.objects.id_of(nick)
+    vtt.post_op(who, objs.batch_op([objs.add_op(hall), objs.add_op(note)]))
+
+
+@when(rx("{who} sends a batch adding a note {nick} at {at} and a note {other} inside the missing room {room}", who=WHO(), nick=QUOTED("nick"), at=POINT(), other=QUOTED("other"), room=QUOTED("room")))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, other: str, room: str):
+    first = objs.note(x=x, y=y)
+    first["id"] = vtt.objects.id_of(nick)
+    orphan = objs.note(x=0, y=0, parent=vtt.objects.id_of(room))
+    orphan["id"] = vtt.objects.id_of(other)
+    vtt.post_op(who, objs.batch_op([objs.add_op(first), objs.add_op(orphan)]))
+
+
+@when(rx("{who} sends a batch deleting {n} unknown ids", who=WHO(), n=INT("n")))
+def _(vtt: Vtt, who: str, n: int):
+    vtt.post_op(who, objs.batch_op([objs.delete_op(unknown_id()) for _ in range(n)]))
+
+
+@when(
+    rx(
+        "{who} sends a batch with op id {op_id} adding a note {nick} at {at} and a note {other} at {other_at}",
+        who=WHO(),
+        op_id=QUOTED("op_id"),
+        nick=QUOTED("nick"),
+        at=POINT(),
+        other=QUOTED("other"),
+        other_at=POINT("ox", "oy"),
+    )
+)
+def _(vtt: Vtt, sent_ops: dict, who: str, op_id: str, nick: str, x: float, y: float, other: str, ox: float, oy: float):
+    batch = batch_of_two_notes(vtt, nick, (x, y), other, (ox, oy))
+    post_remembered(vtt, sent_ops, who, {**batch, "op_id": op_id})
+
+
+@when(rx("{who} sends a batch {content}", who=WHO(), content=ENUM("content", *MALFORMED_BATCHES)))
+def _(vtt: Vtt, who: str, content: str):
+    vtt.post_op(who, malformed_batches()[content])

@@ -1360,7 +1360,7 @@ def press_paste(vtt: Vtt, who: str, at: Point | None) -> None:
         page.move(at)
     page.press_key("Control+v")
     page.settle()
-    for op in page.sent_ops(since_mark=False)[before:]:
+    for op in objs.flattened(page.sent_ops(since_mark=False)[before:]):
         if op["type"] == "add":
             vtt.objects.adopt(f"the new {op['object']['kind']}", op["object"]["id"])
 
@@ -1481,3 +1481,40 @@ def _(vtt: Vtt, keys: str, action: str):
     shortcuts = page.help_shortcuts()
     listed = any(keys in chips and action in text for chips, text in shortcuts)
     assert listed, f"the help lists no {keys} for {action!r}: {shortcuts}"
+
+
+@when(rx("{who} shift-drags from {start} to {end}", who=WHO(), start=POINT("sx", "sy"), end=POINT("ex", "ey")))
+def _(vtt: Vtt, who: str, sx: float, sy: float, ex: float, ey: float):
+    page = page_of(vtt, who)
+    page.page.keyboard.down("Shift")
+    try:
+        page.drag((sx, sy), (ex, ey), intermediate=DRAG_INTERMEDIATE)
+    finally:
+        page.page.keyboard.up("Shift")
+
+
+def new_ids_of_kind(page: Chamber, kind: str) -> list[str]:
+    """The ids of the objects of `kind` this tab added since the scenario's `When`."""
+    return [op["object"]["id"] for op in page.sent_object_ops() if op["type"] == "add" and op["object"]["kind"] == kind]
+
+
+@then(rx("the selection is the {n} new notes", n=INT("n")))
+def _(vtt: Vtt, n: int):
+    page = sole_page(vtt)
+    expect_eventually(lambda: len(new_ids_of_kind(page, "note")) == n, RECEIVE_SECONDS, f"the paste adding {n} notes")
+    expected = sorted(new_ids_of_kind(page, "note"))
+    expect_eventually(lambda: sorted(page.selection()) == expected, RECEIVE_SECONDS, f"the selection being the {n} new notes")
+
+
+@then(rx("both ends of the new line are attached to new notes in {who}'s model", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    line_id = new_object_of_kind(page, "line")
+
+    def attached_to_new_notes() -> bool:
+        line = page.model_object(line_id)
+        notes = set(new_ids_of_kind(page, "note"))
+        ends = (line or {}).get("props", {}).get("points", [])
+        return len(ends) == 2 and all(end.get("object") in notes for end in ends)
+
+    expect_eventually(attached_to_new_notes, RECEIVE_SECONDS, f"both ends of the new line attached to new notes in {who}'s model")

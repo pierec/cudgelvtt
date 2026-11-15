@@ -9,9 +9,9 @@ import pytest
 from pytest_bdd import given, then, when
 
 from steps import objects as objs
-from steps.harness import expect_eventually
+from steps.harness import TOLERANCE, expect_close, expect_eventually
 from steps.members import Member
-from steps.rx import INT, QUOTED, WHO, rx
+from steps.rx import INT, POINT, QUOTED, WHO, rx
 from steps.steps_common import RECEIVE_SECONDS, SETTLE_SECONDS, expect_applied, expect_fields, expect_op_event
 from steps.vtt import Vtt
 
@@ -218,3 +218,63 @@ def _(vtt: Vtt, added_notes: list[str], who: str, author: str):
     ids = {o["id"] for o in snapshot["objects"]}
     missing = [i for i in added_notes if i not in ids]
     assert not missing, f"{who}'s snapshot lacks {len(missing)} of {len(added_notes)} note(s)"
+
+
+def batch_event_ops(vtt: Vtt, who: str) -> list[dict]:
+    """The ops of the first batch event `who` received since the scenario's `When`."""
+    data = expect_op_event(vtt, who).data
+    op = data["op"]
+    assert op["type"] == "batch", f"{who}'s op event is not a batch: {op}"
+    return op["ops"]
+
+
+@when(rx("{who} sends a batch deleting {nick} and {other}", who=WHO(), nick=QUOTED("nick"), other=QUOTED("other")))
+def _(vtt: Vtt, who: str, nick: str, other: str):
+    vtt.post_op(who, objs.batch_op([objs.delete_op(vtt.objects.id_of(nick)), objs.delete_op(vtt.objects.id_of(other))]))
+
+
+@when(rx("{who} sends a batch adding notes {nick} and {other} without a z", who=WHO(), nick=QUOTED("nick"), other=QUOTED("other")))
+def _(vtt: Vtt, who: str, nick: str, other: str):
+    adds = []
+    for index, name in enumerate((nick, other)):
+        note = objs.note(x=index * 50, y=0, omit=("z",))
+        note["id"] = vtt.objects.id_of(name)
+        adds.append(objs.add_op(note))
+    vtt.post_op(who, objs.batch_op(adds))
+
+
+@then(rx("{who}'s op event holds the adds of {nick} and {other}", who=WHO(), nick=QUOTED("nick"), other=QUOTED("other")))
+def _(vtt: Vtt, who: str, nick: str, other: str):
+    ops = batch_event_ops(vtt, who)
+    added = [(op["type"], op.get("object", {}).get("id")) for op in ops]
+    expected = [("add", vtt.objects.id_of(nick)), ("add", vtt.objects.id_of(other))]
+    assert added == expected, f"{who}'s batch event holds {added}, expected the adds of {nick!r} then {other!r}"
+
+
+@then(rx("{who}'s op event holds only an update of {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    ops = batch_event_ops(vtt, who)
+    held = [(op["type"], op.get("id")) for op in ops]
+    assert held == [("update", vtt.objects.id_of(nick))], f"{who}'s batch event holds {held}, expected only an update of {nick!r}"
+
+
+@then(rx("the delete of {target} in {who}'s op event unparents {nick} to {at}", target=QUOTED("target"), who=WHO(), nick=QUOTED("nick"), at=POINT()))
+def _(vtt: Vtt, target: str, who: str, nick: str, x: float, y: float):
+    ops = batch_event_ops(vtt, who)
+    target_id = vtt.objects.id_of(target)
+    delete = next((op for op in ops if op["type"] == "delete" and op["id"] == target_id), None)
+    assert delete is not None, f"{who}'s batch event holds no delete of {target!r}: {ops}"
+    effects = [effect for effect in delete.get("effects", []) if effect["id"] == vtt.objects.id_of(nick)]
+    assert len(effects) == 1, f"the delete of {target!r} carries no single effect on {nick!r}: {delete}"
+    patch = effects[0]["patch"]
+    assert patch.get("parent") == "", f"the effect on {nick!r} does not unparent it: {patch}"
+    expect_close(patch["x"], x, f"{nick} x", TOLERANCE)
+    expect_close(patch["y"], y, f"{nick} y", TOLERANCE)
+
+
+@then(rx("{who}'s op event gives {nick} z {z} and {other} z {other_z}", who=WHO(), nick=QUOTED("nick"), z=INT("z"), other=QUOTED("other"), other_z=INT("other_z")))
+def _(vtt: Vtt, who: str, nick: str, z: int, other: str, other_z: int):
+    ops = batch_event_ops(vtt, who)
+    given = {op["object"]["id"]: op["object"].get("z") for op in ops if op["type"] == "add"}
+    expected = {vtt.objects.id_of(nick): z, vtt.objects.id_of(other): other_z}
+    assert given == expected, f"{who}'s batch event assigns z {given}, expected {expected}"

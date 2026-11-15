@@ -7,7 +7,7 @@ from pytest_bdd import given, then, when
 from steps import images
 from steps import objects as objs
 from steps.chamber import Chamber
-from steps.harness import expect_eventually
+from steps.harness import approx, expect_eventually
 from steps.rx import ENUM, INT, POINT, QUOTED, WHO, rx
 from steps.steps_common import RECEIVE_SECONDS, expect_model_object, expect_still_shown, post_by_another_member, upload_recorded
 from steps.vtt import Vtt
@@ -106,6 +106,22 @@ def _(vtt: Vtt, who: str, nick: str, room: str):
 @given(rx("{who} dragged the selection out of {room}", who=WHO(), room=QUOTED("room")))
 def _(vtt: Vtt, who: str, room: str):
     drag_selection_out(vtt, who)
+
+
+@given(rx("{who} dragged the selection by {delta}", who=WHO(), delta=POINT("dx", "dy")))
+def _(vtt: Vtt, who: str, dx: float, dy: float):
+    page = vtt.chamber_page(who)
+    selected = page.selection()
+    assert selected, f"{who} has nothing selected to drag"
+    before = {object_id: page.model_object(object_id) for object_id in selected}
+    grabbed = before[selected[0]]
+    assert grabbed is not None, f"{selected[0]} is not in {who}'s model"
+    page.drag_object(selected[0], anchor_to=(grabbed["x"] + dx, grabbed["y"] + dy))
+    await_sent_ops_echoed(vtt, page)
+    for object_id, was in before.items():
+        now = page.model_object(object_id)
+        moved = was is not None and now is not None and approx(now["x"], was["x"] + dx) and approx(now["y"], was["y"] + dy)
+        assert moved, f"dragging the selection did not move {object_id} by ({dx}, {dy}) in {who}'s model: {was} -> {now}"
 
 
 @given(rx("a note {nick} at {at} with z {z} and text {text}", nick=QUOTED("nick"), at=POINT(), z=INT("z"), text=QUOTED("text")))

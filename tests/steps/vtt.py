@@ -57,7 +57,10 @@ class ObjectRegistry:
 
     def note_op(self, op: JSON) -> None:
         """Track the expected effect of an applied op on the nicknamed objects."""
-        if op["type"] == "add":
+        if op["type"] == "batch":
+            for inner in op["ops"]:
+                self.note_op(inner)
+        elif op["type"] == "add":
             nick = self.nick_of(op["object"]["id"])
             if nick is not None:
                 self.remember(nick, objs.apply_to_known({}, op) or {})
@@ -268,6 +271,14 @@ def _replay(state: JSON | None, name: str, data: JSON, object_id: str) -> JSON |
         return state
 
     op = data["op"]
+    applied = [(inner, inner.get("effects", [])) for inner in op["ops"]] if op["type"] == "batch" else [(op, data.get("effects", []))]
+    for inner, effects in applied:
+        state = _replay_op(state, inner, effects, object_id)
+
+    return state
+
+
+def _replay_op(state: JSON | None, op: JSON, effects: list[JSON], object_id: str) -> JSON | None:
     if op["type"] == "add" and op["object"]["id"] == object_id:
         state = dict(op["object"])
     elif op["type"] == "update" and op["id"] == object_id and state is not None:
@@ -277,7 +288,7 @@ def _replay(state: JSON | None, name: str, data: JSON, object_id: str) -> JSON |
     elif op["type"] == "clear":
         state = None
 
-    for effect in data.get("effects", []):
+    for effect in effects:
         if effect["id"] == object_id and state is not None:
             state = {**state, **effect["patch"]}
 

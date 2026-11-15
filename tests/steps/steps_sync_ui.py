@@ -34,6 +34,28 @@ def _(vtt: Vtt, who: str):
     vtt.open_chamber_page(who).pause_events()
 
 
+def row_note(index: int) -> str:
+    return f"Row note {index + 1}"
+
+
+@given(rx("a board open for {who} containing {n} notes", who=WHO(), n=INT("n")))
+def _(vtt: Vtt, who: str, n: int):
+    vtt.open_chamber_page(who)
+    left, top = NOTE_ROW
+    for index in range(n):
+        vtt.seed(row_note(index), objs.note(x=left + index * NOTE_SPACING, y=top))
+
+
+@when(rx("{who} deletes the {n} notes one by one", who=WHO(), n=INT("n")))
+def _(vtt: Vtt, who: str, n: int):
+    page = vtt.chamber_page(who)
+    for index in range(n):
+        object_id = vtt.objects.id_of(row_note(index))
+        page.click_object(object_id)
+        expect_eventually(lambda: page.selection() == [object_id], RECEIVE_SECONDS, f"{who} selecting {row_note(index)!r}")
+        page.delete_selection()
+
+
 @given(rx("a board open for {who} containing {n} selected notes", who=WHO(), n=INT("n")))
 def _(vtt: Vtt, who: str, n: int):
     page = vtt.open_chamber_page(who)

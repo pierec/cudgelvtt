@@ -26,7 +26,7 @@ def expect_update_sent(vtt: Vtt, who: str, nick: str) -> None:
     page = vtt.chamber_page(who)
     object_id = vtt.objects.id_of(nick)
     expect_eventually(
-        lambda: any(op["type"] == "update" and op["id"] == object_id for op in page.sent_ops()),
+        lambda: any(op["type"] == "update" and op["id"] == object_id for op in page.sent_object_ops()),
         RECEIVE_SECONDS,
         f"{who}'s drag sending an update of {nick!r}",
     )

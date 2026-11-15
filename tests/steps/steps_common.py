@@ -1012,3 +1012,53 @@ def _(vtt: Vtt, who: str, which: str, nick: str, x: float, y: float):
         return approx(ex, x) and approx(ey, y)
 
     expect_eventually(placed, RECEIVE_SECONDS, f"the {which} end of {nick!r} at world ({x}, {y}) in {who}'s render list")
+
+
+@then(rx("{who}'s render list has the first corner of {nick} at {at}", who=WHO(), nick=QUOTED("nick"), at=POINT()))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
+    page = vtt.chamber_page(who)
+    object_id = vtt.objects.id_of(nick)
+
+    def cornered() -> bool:
+        cx, cy = page.render_corners(object_id)[0]
+        return approx(cx, x) and approx(cy, y)
+
+    expect_eventually(cornered, RECEIVE_SECONDS, f"the first corner of {nick!r} at ({x}, {y}) in {who}'s render list")
+
+
+def batch_of_two_notes(vtt: Vtt, nick: str, at: tuple[float, float], other: str, other_at: tuple[float, float]) -> dict:
+    adds = []
+    for name, (x, y) in ((nick, at), (other, other_at)):
+        note = objs.note(x=x, y=y)
+        note["id"] = vtt.objects.id_of(name)
+        adds.append(objs.add_op(note))
+    return objs.batch_op(adds)
+
+
+@when(rx("{who} sends a batch adding a note {nick} at {at} and a note {other} at {other_at}", who=WHO(), nick=QUOTED("nick"), at=POINT(), other=QUOTED("other"), other_at=POINT("ox", "oy")))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, other: str, ox: float, oy: float):
+    vtt.post_op(who, batch_of_two_notes(vtt, nick, (x, y), other, (ox, oy)))
+
+
+@when(rx("{who} sends a batch moving {nick} to {to} and deleting an unknown id", who=WHO(), nick=QUOTED("nick"), to=POINT()))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
+    vtt.post_op(who, objs.batch_op([vtt.objects.update_of(nick, {"x": x, "y": y}), objs.delete_op(objs.new_id())]))
+
+
+BATCHED = {"adds": "add", "updates": "update", "deletes": "delete"}
+
+
+@then(rx("{who}'s last op sent is a batch of {n} {kind}", who=WHO(), n=INT("n"), kind=ENUM("kind", *BATCHED)))
+def _(vtt: Vtt, who: str, n: int, kind: str):
+    page = vtt.chamber_page(who)
+
+    def last_batch() -> dict | None:
+        ops = page.sent_ops()
+        return ops[-1] if ops and ops[-1].get("type") == "batch" else None
+
+    batch = expect_eventually(last_batch, RECEIVE_SECONDS, f"{who} sending a batch")
+    page.barrier()
+    batch = page.sent_ops()[-1]
+    assert batch.get("type") == "batch", f"{who}'s last op sent is not a batch: {batch}"
+    types = [op.get("type") for op in batch.get("ops", [])]
+    assert types == [BATCHED[kind]] * n, f"{who}'s last batch holds {types}, expected {n} {kind}"
