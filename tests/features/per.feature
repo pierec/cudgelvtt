@@ -23,6 +23,14 @@ Feature: Persistence
     And Alice resubmits the first op after the server restarts
     Then the response carries seq 1
 
+  @PER-3 @OPS-12 @http
+  Scenario: A batch survives a restart
+    Given a chamber with Alice connected
+    When Alice sends a batch adding a note "A" at (10, 10) and a note "B" at (50, 10)
+    And the server restarts
+    And Alice reconnects
+    Then Alice's snapshot has "B" at (50, 10)
+
   @PER-2b @PER-2d @http
   Scenario: A flushed op survives a crash
     Given a chamber with Alice connected

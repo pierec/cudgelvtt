@@ -143,6 +143,16 @@ Feature: Synchronization
     When Alice drags "Scrap" to (200, 200) through 10 intermediate positions
     Then Alice sent exactly 1 op during the gesture
 
+  @SYNC-8 @SYNC-12 @ui
+  Scenario: A group drag emits one op on release
+    Given a board open for Alice
+    And a note "A" at (40, 40)
+    And a note "B" at (200, 40)
+    And Alice selected "A, B"
+    When Alice drags "A" to (100, 200) through 10 intermediate positions
+    Then Alice sent exactly 1 op during the gesture
+    And Alice's last op sent is a batch of 2 updates
+
   @SYNC-8b @ui
   Scenario: A release in place emits no op
     Given a board open for Alice containing a note "Scrap" at (40, 40)
@@ -178,7 +188,38 @@ Feature: Synchronization
 
   @SYNC-10 @ui
   Scenario: A client sends ops one at a time
-    Given a board open for Alice containing 3 selected notes
+    Given a board open for Alice containing 3 notes
     And the server delays op responses by 200 milliseconds
-    When Alice deletes the selection
+    When Alice deletes the 3 notes one by one
     Then Alice never has more than 1 op request in flight
+
+  @SYNC-11 @http
+  Scenario: A batch arrives as one op event
+    Given a chamber with Alice and Bob connected
+    When Alice sends a batch adding a note "A" at (10, 10) and a note "B" at (50, 10)
+    Then Bob receives exactly 1 op
+    And Bob's op event holds the adds of "A" and "B"
+
+  @SYNC-11 @http
+  Scenario: A batch event omits skipped ops
+    Given a chamber with Alice and Bob connected
+    And a note "Scrap" at (1, 2)
+    When Alice sends a batch moving "Scrap" to (30, 40) and deleting an unknown id
+    Then Bob's op event holds only an update of "Scrap"
+
+  @SYNC-11b @http
+  Scenario: A delete in a batch carries its own effects
+    Given a chamber with Alice and Bob connected
+    And a rect room "Hall" at (100, 100) sized 40 by 20
+    And a note "Scrap" at (5, 6) inside "Hall"
+    And a note "Stool" at (300, 300)
+    When Alice sends a batch deleting "Hall" and "Stool"
+    Then the delete of "Hall" in Bob's op event unparents "Scrap" to (105, 106)
+    And Bob's op event has empty effects
+
+  @SYNC-3b @http
+  Scenario: A batch event carries the assigned z of each add
+    Given a chamber with Alice and Bob connected
+    And a note "Scrap" at (1, 2) with z 5
+    When Alice sends a batch adding notes "A" and "B" without a z
+    Then Bob's op event gives "A" z 6 and "B" z 7

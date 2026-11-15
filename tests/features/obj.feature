@@ -87,6 +87,13 @@ Feature: Object model
     When Alice sends "C" to the back
     Then "C" has z 0 in Alice's model
 
+  @OBJ-4d @SYNC-12 @ui
+  Scenario: Bringing several objects to the front sends one op
+    Given a board open for Alice containing notes "A" with z 1, "B" with z 2, and "C" with z 5
+    And Alice selected "A, B"
+    When Alice clicks front in the popover
+    Then Alice sent exactly 1 op during the gesture
+
   @OBJ-5 @http
   Scenario Outline: Non-structural kinds may rotate
     When Alice adds a <kind> "Thing" with rot 45

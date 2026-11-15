@@ -392,3 +392,62 @@ Feature: Operations
   Scenario: A meta rename obeys the name limits
     When Alice renames the chamber to an empty name
     Then the op is rejected with status 422 and code "invalid_name"
+
+  @OPS-12 @API-2 @http
+  Scenario: A batch applies its ops as one op
+    When Alice sends a batch adding a note "A" at (10, 10) and a note "B" at (50, 10)
+    Then the op is applied
+    And Bob receives "B" at (50, 10)
+
+  @OPS-12b @http
+  Scenario: A batch validates each op after the ones before it
+    When Alice sends a batch adding a room "Hall" at (100, 100) and a note "Scrap" at (5, 6) inside it
+    And Carol joins the chamber
+    And Carol connects
+    Then Carol's snapshot has "Scrap" at (5, 6) inside "Hall"
+
+  @OPS-12c @http
+  Scenario: A batch is rejected with the code of its rejected op
+    When Alice sends a batch adding a note "A" at (10, 10) and a note "B" inside the missing room "Nowhere"
+    Then the op is rejected with status 422 and code "parent_not_room"
+
+  @OPS-12c @http
+  Scenario: A rejected op rejects the whole batch
+    When Alice sends a batch adding a note "A" at (10, 10) and a note "B" inside the missing room "Nowhere"
+    And Carol joins the chamber
+    And Carol connects
+    Then Carol's snapshot has 0 objects
+
+  @OPS-12d @http
+  Scenario: A batch skips an op on a vanished object
+    Given a note "Scrap" at (1, 2)
+    When Alice sends a batch moving "Scrap" to (30, 40) and deleting an unknown id
+    Then the op is applied
+    And Bob receives "Scrap" at (30, 40)
+
+  @OPS-12d @http
+  Scenario: A batch of only vanished objects is a no-op
+    When Alice sends a batch deleting 2 unknown ids
+    Then the response is status 200 with a null seq
+    And Bob receives no op within 1 second
+
+  @OPS-12e @http
+  Scenario: A resubmitted batch applies once
+    When Alice sends a batch with op id "b-1" adding a note "A" at (10, 10) and a note "B" at (50, 10)
+    And Alice resubmits op id "b-1"
+    Then both responses carry the same seq
+
+  @OPS-12f @http
+  Scenario Outline: A malformed batch is rejected
+    When Alice sends a batch <content>
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+    Examples:
+      | content                     |
+      | with no ops                 |
+      | holding a clear             |
+      | holding a meta              |
+      | holding a batch             |
+      | holding an op with an op id |
+      | holding an op with an age   |
+      | holding an op with effects  |

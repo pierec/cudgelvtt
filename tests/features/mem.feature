@@ -11,6 +11,17 @@ Feature: Resource limits and eviction
     When Alice adds a note "Extra" at (1, 2)
     Then the op is rejected with status 422 and code "object_quota_exceeded"
 
+  @OPS-12c @MEM-1a @http
+  Scenario: A batch over the object quota adds nothing
+    Given a server configured with:
+      | quotas.objects_per_chamber | 3 |
+    And a chamber with Alice connected
+    And Alice added 2 notes
+    When Alice sends a batch adding a note "A" at (10, 10) and a note "B" at (50, 10)
+    And Carol joins the chamber
+    And Carol connects
+    Then Carol's snapshot has 2 objects
+
   @MEM-1a @http
   Scenario: Deleting an object frees quota
     Given a server configured with:
@@ -35,6 +46,12 @@ Feature: Resource limits and eviction
       | quotas.op_payload_bytes | 4096 |
     And a chamber with Alice connected
     When Alice adds a note with 2000 characters of text
+    Then the op is applied
+
+  @MEM-1b @http
+  Scenario: An op body under the default limit applies
+    Given a chamber with Alice connected
+    When Alice adds a note with 200000 characters of text
     Then the op is applied
 
   @MEM-1c @http

@@ -237,6 +237,14 @@ Feature: User interface
     When Alice shift-clicks "B"
     Then the selection is "A, B"
 
+  @UI-7d @ui
+  Scenario: Shift-click on a selected object deselects it
+    Given a note "A" at (10, 10) sized 40 by 40
+    And a note "B" at (100, 10) sized 40 by 40
+    And Alice selected "A, B"
+    When Alice shift-clicks "A"
+    Then the selection is "B"
+
   @UI-7c @mapping @ui
   Scenario: A click in an ellipse's box corner selects nothing
     Given an ellipse room "Pool" at (100, 100) sized 100 by 100
@@ -262,13 +270,13 @@ Feature: User interface
     When Alice clicks (150, 150) with the select tool
     Then nothing is selected
 
-  @UI-7b @ui
-  Scenario: The Del key deletes with one op per object
+  @UI-7b @SYNC-12 @ui
+  Scenario: The Del key deletes the selection with one op
     Given a note "A" at (10, 10) sized 40 by 40
     And a note "B" at (100, 10) sized 40 by 40
     And Alice selected "A, B"
     When Alice presses Del
-    Then Alice sent exactly 2 ops during the gesture
+    Then Alice sent exactly 1 op during the gesture
 
   @UI-7b @ui
   Scenario: The Backspace key deletes the selection
@@ -1594,12 +1602,11 @@ Feature: User interface
     And the new room has shape "ellipse" in Alice's model
 
   @UI-34c @ui
-  Scenario: Copying several objects keeps the earlier copy
+  Scenario: Copying with nothing selected keeps the earlier copy
     Given a note "A" at (100, 100) sized 40 by 40
-    And a note "B" at (200, 100) sized 60 by 60
     And Alice selected "A"
     And Alice pressed Ctrl+C
-    And Alice selected "A, B"
+    And Alice clicked (500, 500) with the select tool
     And Alice pressed Ctrl+C
     When Alice presses Ctrl+V with the pointer at (300, 300)
     Then the new note has size 40 by 40 in Alice's model
@@ -1645,14 +1652,14 @@ Feature: User interface
     When Alice presses Ctrl+V with the pointer at (300, 200)
     Then the selection is the new note
 
-  @UI-34i @ui
+  @UI-34i @SYNC-12 @ui
   Scenario: A pasted room brings its contents
     Given a rect room "Hall" at (100, 100) sized 100 by 100
     And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
     And Alice selected "Hall"
     And Alice pressed Ctrl+C
     When Alice presses Ctrl+V with the pointer at (450, 250)
-    Then Alice sent exactly 2 ops during the gesture
+    Then Alice sent exactly 1 op during the gesture
     And the new room is at (400, 200) in Alice's model
     And the new note is a child of the new room in Alice's model
     And the new note is at (10, 10) in Alice's model
@@ -1830,3 +1837,154 @@ Feature: User interface
       | Ctrl/Cmd+Shift+Z | redo                     |
       | Ctrl/Cmd+C       | copy                     |
       | Ctrl/Cmd+V       | paste                    |
+
+  @UI-34d @ui
+  Scenario: Pasting several objects keeps their arrangement
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (200, 100) sized 40 by 40
+    And Alice selected "A, B"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (500, 300)
+    Then a note exists at (430, 280) in Alice's model
+    And a note exists at (530, 280) in Alice's model
+
+  @UI-34 @SYNC-12 @ui
+  Scenario: A paste of several objects sends one op
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (200, 100) sized 40 by 40
+    And Alice selected "A, B"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (500, 300)
+    Then Alice sent exactly 1 op during the gesture
+
+  @UI-34e @ui
+  Scenario: A paste of several objects snaps the first copied object
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (203, 100) sized 40 by 40
+    And Alice selected "A, B"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (503, 304)
+    Then a note exists at (430, 280) in Alice's model
+    And a note exists at (533, 280) in Alice's model
+
+  @UI-34h @ui
+  Scenario: Pasted objects become the selection
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (200, 100) sized 40 by 40
+    And Alice selected "A, B"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (500, 300)
+    Then the selection is the 2 new notes
+
+  @UI-34o @ui
+  Scenario: A line between copied objects stays attached to their copies
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (300, 100) sized 40 by 40
+    And a straight line "Rope" from "A" to "B"
+    And Alice selected "A, B, Rope"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (300, 400)
+    Then both ends of the new line are attached to new notes in Alice's model
+
+  @UI-34p @ui
+  Scenario: A child copied with its room is pasted once
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
+    And Alice selected "Hall, A"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (450, 250)
+    Then Alice's model holds 4 objects
+
+  @UI-36 @ui
+  Scenario: A drag on empty board selects the objects inside
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (200, 100) sized 40 by 40
+    And a note "C" at (400, 100) sized 40 by 40
+    When Alice drags from (80, 80) to (260, 160)
+    Then the selection is "A, B"
+
+  @UI-36 @ui
+  Scenario: An object partly inside the rectangle stays unselected
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (200, 100) sized 40 by 40
+    When Alice drags from (80, 80) to (220, 160)
+    Then the selection is "A"
+
+  @UI-36 @ui
+  Scenario: A drag around nothing clears the selection
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    When Alice drags from (300, 300) to (400, 400)
+    Then nothing is selected
+
+  @UI-36b @ui
+  Scenario: A shift-drag on empty board adds to the selection
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (300, 100) sized 40 by 40
+    And Alice selected "A"
+    When Alice shift-drags from (280, 80) to (360, 160)
+    Then the selection is "A, B"
+
+  @UI-37 @ui
+  Scenario: Dragging a selected object moves the whole selection
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (200, 100) sized 40 by 40
+    And Alice selected "A, B"
+    When Alice drags "A" so its anchor lands at (100, 300)
+    Then "B" is at (200, 300) in Alice's model
+
+  @UI-37b @ui
+  Scenario: Dragging an unselected object moves it alone
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (200, 100) sized 40 by 40
+    And a note "C" at (300, 100) sized 40 by 40
+    And Alice selected "A, B"
+    When Alice drags "C" so its anchor lands at (300, 300)
+    Then "A" is at (100, 100) in Alice's model
+    And the selection is "C"
+
+  @UI-37c @mapping @ui
+  Scenario: A group move snaps the dragged object
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (203, 100) sized 40 by 40
+    And Alice selected "A, B"
+    When Alice drags "A" so its anchor lands at (153, 207)
+    Then "A" is at (150, 210) in Alice's model
+    And "B" is at (253, 210) in Alice's model
+
+  @UI-37d @poikinds @mapping @ui
+  Scenario: A group move snaps no POI to a room's outline
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And a POI "Gate" at (302, 100) sized 10 by 10
+    And a note "A" at (400, 100) sized 40 by 40
+    And Alice selected "A, Gate"
+    When Alice drags "A" so its anchor lands at (290, 100)
+    Then Alice's render list has the first corner of "Gate" at (192, 100)
+
+  @UI-37e @mapping @ui
+  Scenario: A child moves with its selected room
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
+    And Alice selected "Hall, A"
+    When Alice drags "Hall" so its anchor lands at (300, 100)
+    Then "A" is at (10, 10) in Alice's model
+    And "A" is a child of "Hall" in Alice's model
+
+  @UI-37e @mapping @ui
+  Scenario: A group move leaves a fully attached line unpatched
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (300, 100) sized 40 by 40
+    And a straight line "Rope" from "A" to "B"
+    And Alice selected "A, B, Rope"
+    When Alice drags "A" so its anchor lands at (100, 300)
+    Then Alice's last op sent is a batch of 2 updates
+
+  @UI-37f @mapping @ui
+  Scenario: A group move parents each object where it lands
+    Given a rect room "Hall" at (300, 100) sized 100 by 100
+    And a note "A" at (100, 300) sized 20 by 20
+    And a note "B" at (100, 100) sized 20 by 20
+    And Alice selected "A, B"
+    When Alice drags "A" so its anchor lands at (340, 340)
+    Then "B" is a child of "Hall" in Alice's model
+    And "A" has no parent in Alice's model

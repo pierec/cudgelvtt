@@ -254,3 +254,43 @@ Feature: Undo and redo
     And Alice presses Ctrl+Z
     Then "Scrap" remains on Alice's board
     And Alice's undo depth is 1
+
+  @UNDO-15 @ui
+  Scenario: Undoing a group move sends one batch
+    Given a note "A" at (10, 10)
+    And a note "B" at (200, 10)
+    And Alice selected "A, B"
+    And Alice dragged the selection by (0, 190)
+    When Alice presses undo
+    Then Alice sent exactly 1 op during the gesture
+    And Alice's last op sent is a batch of 2 updates
+
+  @UNDO-6 @UNDO-15 @ui
+  Scenario: Undoing a group move returns every object
+    Given a note "A" at (10, 10)
+    And a note "B" at (200, 10)
+    And Alice selected "A, B"
+    And Alice dragged the selection by (0, 190)
+    When Alice presses undo
+    Then "B" is at (200, 10) in Alice's model
+
+  @UNDO-8 @UNDO-15 @ui
+  Scenario: Redo re-applies a group move
+    Given a note "A" at (10, 10)
+    And a note "B" at (200, 10)
+    And Alice selected "A, B"
+    And Alice dragged the selection by (0, 190)
+    And Alice pressed undo
+    When Alice presses redo
+    Then "B" is at (200, 200) in Alice's model
+
+  @UNDO-14 @ui
+  Scenario: A group move by someone else blocks the undo
+    Given a board open for Bob in the same chamber
+    And a note "Scrap" at (40, 40)
+    And a note "Other" at (200, 40)
+    And Alice dragged "Scrap" to (100, 100)
+    And Bob selected "Other, Scrap"
+    And Bob dragged the selection by (0, 200)
+    When Alice presses undo
+    Then Alice has 1 notice
