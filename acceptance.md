@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 337/337. Scenarios passing: 623/623.
+IDs green: 336/336. Scenarios passing: 622/622.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -252,7 +252,6 @@ IDs green: 337/337. Scenarios passing: 623/623.
 | UI-14b | GREEN | 2 | ui |
 | UI-14d | GREEN | 1 | ui |
 | UI-14c | GREEN | 1 | ui |
-| UI-14e | GREEN | 1 | ui |
 | UI-15 | GREEN | 4 | ui |
 | UI-15b | GREEN | 4 | ui |
 | UI-15c | GREEN | 3 | ui |
@@ -736,7 +735,6 @@ IDs green: 337/337. Scenarios passing: 623/623.
 | ui.feature | A dismissed prompt keeps the lost-soul name | PASS |
 | ui.feature | A remembered name is applied without a prompt | PASS |
 | ui.feature | A taken remembered name falls back to the prompt | PASS |
-| ui.feature | A remembered name arrives with the newcomer | PASS |
 | ui.feature | The name prompt refuses a taken name | PASS |
 | ui.feature | A member renames from the board | PASS |
 | ui.feature | A room is drawn by its shape | PASS |
