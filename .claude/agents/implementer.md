@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Implements one slice of acceptance scenarios for cudgelvtt in Odin and TypeScript/Svelte. Use from the /milestone orchestrator with a selector and spec IDs.
+description: Implements one slice of acceptance scenarios for cudgelvtt in Odin and TypeScript/Svelte. Use from the /change orchestrator with a selector and spec IDs, after the spec-writer has written the scenarios and steps.
 tools: Read, Edit, Write, Bash
 model: sonnet
 maxTurns: 150
