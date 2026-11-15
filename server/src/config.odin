@@ -89,7 +89,7 @@ config_default :: proc() -> Config {
 		public_base_url = "",
 		quotas = core.Quotas {
 			objects_per_chamber = 10000,
-			op_payload_bytes = 65536,
+			op_payload_bytes = 262144,
 			image_bytes = 10485760,
 			chamber_images_bytes = 524288000,
 			subscribers_per_chamber = 32,

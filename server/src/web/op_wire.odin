@@ -1,5 +1,7 @@
 package web
 
+import "base:runtime"
+
 import "../core"
 
 // The [API-2] envelopes, one per op type, as sent in `op` events.
@@ -9,6 +11,7 @@ Op_Wire :: union {
 	Delete_Op_Wire,
 	Clear_Op_Wire,
 	Meta_Op_Wire,
+	Batch_Op_Wire,
 }
 
 Add_Op_Wire :: struct {
@@ -40,6 +43,38 @@ Meta_Op_Wire :: struct {
 	op_id: string,
 	type:  core.Op_Type,
 	patch: Meta_Patch_Wire,
+}
+
+Batch_Op_Wire :: struct {
+	op_id: string,
+	type:  core.Op_Type,
+	ops:   []Batched_Op_Wire,
+}
+
+// An op within a batch: its plain envelope without `op_id`, and a delete with its own effects
+// ([SYNC-11b]).
+Batched_Op_Wire :: union {
+	Batched_Add_Wire,
+	Batched_Update_Wire,
+	Batched_Delete_Wire,
+}
+
+Batched_Add_Wire :: struct {
+	type:   core.Op_Type,
+	object: core.Object,
+}
+
+Batched_Update_Wire :: struct {
+	type:  core.Op_Type,
+	id:    string,
+	kind:  core.Object_Kind,
+	patch: Object_Patch_Wire,
+}
+
+Batched_Delete_Wire :: struct {
+	type:    core.Op_Type,
+	id:      string,
+	effects: []Effect_Wire,
 }
 
 // Only the fields a patch lists appear on the wire ([OPS-3]).
@@ -76,7 +111,8 @@ effects_wire :: proc(effects: []core.Effect, allocator := context.allocator) -> 
 	return wire
 }
 
-op_wire :: proc(op: core.Op) -> Op_Wire {
+// Only a batch allocates; delete_op_wire frees what it took.
+op_wire :: proc(op: core.Op, allocator := context.allocator) -> Op_Wire {
 	switch op.type {
 	case .add:
 		return Add_Op_Wire{op.op_id, op.type, op.object.? or_else {}}
@@ -94,9 +130,47 @@ op_wire :: proc(op: core.Op) -> Op_Wire {
 	case .meta:
 		patch := op.meta.? or_else {}
 		return Meta_Op_Wire{op.op_id, op.type, Meta_Patch_Wire{patch.name, patch.grid_period}}
+
+	case .batch:
+		return Batch_Op_Wire{op.op_id, op.type, batched_ops_wire(op.ops, allocator)}
 	}
 
 	return nil
+}
+
+delete_op_wire :: proc(wire: Op_Wire, allocator := context.allocator) {
+	batch, is_batch := wire.(Batch_Op_Wire)
+	if !is_batch {
+		return
+	}
+
+	for batched in batch.ops {
+		if deleted, is_delete := batched.(Batched_Delete_Wire); is_delete {
+			delete(deleted.effects, allocator)
+		}
+	}
+
+	delete(batch.ops, allocator)
+}
+
+@(private = "file")
+batched_ops_wire :: proc(ops: []core.Op, allocator: runtime.Allocator) -> []Batched_Op_Wire {
+	wire := make([]Batched_Op_Wire, len(ops), allocator)
+
+	for op, index in ops {
+		#partial switch op.type {
+		case .add:
+			wire[index] = Batched_Add_Wire{op.type, op.object.? or_else {}}
+
+		case .update:
+			wire[index] = Batched_Update_Wire{op.type, op.id, op.kind, object_patch_wire(op.patch.? or_else {})}
+
+		case .delete:
+			wire[index] = Batched_Delete_Wire{op.type, op.id, effects_wire(op.effects, allocator)}
+		}
+	}
+
+	return wire
 }
 
 @(private = "file")

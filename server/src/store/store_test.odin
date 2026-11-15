@@ -1067,3 +1067,13 @@ a_chamber_that_lost_ops_stays_unwritten :: proc(t: ^testing.T) {
 	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1)), Chamber_Commit_Outcome.lost)
 	testing.expect(t, port.has_unwritten_ops(port.user_data, "AAAAAAAA"))
 }
+
+@(test)
+a_stored_batch_payload_holds_its_ops_with_their_effects :: proc(t: ^testing.T) {
+	effects := []core.Effect{{"scrap", core.Object_Patch{parent = "", x = 105, y = 106}}}
+	ops := []core.Op{{type = .update, id = "a", kind = .note, patch = core.Object_Patch{x = 9}}, {type = .delete, id = "hall", effects = effects}}
+	pending := pending_op_record("AAAAAAAA", core.Op_Applied{1, "client", core.Op{op_id = "b", type = .batch, ops = ops}, nil}, {}, 0, context.temp_allocator)
+
+	testing.expect_value(t, pending.type, core.Op_Type.batch)
+	testing.expect_value(t, pending.payload, `{"op_id":"b","type":"batch","ops":[{"type":"update","id":"a","kind":"note","patch":{"x":9}},{"type":"delete","id":"hall","effects":[{"id":"scrap","patch":{"parent":"","x":105,"y":106}}]}]}`)
+}

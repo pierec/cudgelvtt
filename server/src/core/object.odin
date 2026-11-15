@@ -205,6 +205,20 @@ clone_object :: proc(object: Object, allocator: runtime.Allocator) -> Object {
 	return cloned
 }
 
+clone_patch :: proc(patch: Object_Patch, allocator: runtime.Allocator) -> Object_Patch {
+	cloned := patch
+
+	if parent, listed := patch.parent.?; listed {
+		cloned.parent = strings.clone(parent, allocator)
+	}
+
+	if patch.props != nil {
+		cloned.props = clone_props(patch.props, allocator)
+	}
+
+	return cloned
+}
+
 free_object :: proc(object: Object, allocator: runtime.Allocator) {
 	delete(object.id, allocator)
 	delete(object.parent, allocator)

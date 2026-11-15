@@ -176,7 +176,10 @@ deliver_chamber_event :: proc(user_data: rawptr, event: core.Chamber_Event) {
 		effects := effects_wire(typed.effects, runtime.heap_allocator())
 		defer delete(effects, runtime.heap_allocator())
 
-		body := Op_Event_Body{typed.seq, typed.client_id, op_wire(typed.op), effects}
+		op := op_wire(typed.op, runtime.heap_allocator())
+		defer delete_op_wire(op, runtime.heap_allocator())
+
+		body := Op_Event_Body{typed.seq, typed.client_id, op, effects}
 		sse_stream_queue(stream, sse_render_frame(&stream.scratch, "op", typed.seq, body))
 
 	case core.Presence_Update:

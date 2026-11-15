@@ -227,3 +227,48 @@ an_op_id_longer_than_64_bytes_is_malformed :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, failure, Op_Parse_Failure.invalid_payload)
 }
+
+@(test)
+a_batch_carries_its_ops_in_order :: proc(t: ^testing.T) {
+	op, failure := parsed_op(t, `{"op_id":"b","type":"batch","age_ms":5,"ops":[{"type":"update","id":"a","kind":"note","patch":{"x":10}},{"type":"delete","id":"c"}]}`)
+
+	testing.expect_value(t, failure, Op_Parse_Failure.none)
+	testing.expect_value(t, op.op_id, "b")
+	testing.expect_value(t, len(op.ops), 2)
+	testing.expect_value(t, op.ops[0].type, core.Op_Type.update)
+	testing.expect_value(t, op.ops[0].patch.?.x.?, 10.0)
+	testing.expect_value(t, op.ops[1].id, "c")
+}
+
+@(test)
+malformed_batches_are_invalid_payloads :: proc(t: ^testing.T) {
+	bodies := []string {
+		`{"op_id":"b","type":"batch","ops":[]}`,
+		`{"op_id":"b","type":"batch","ops":{}}`,
+		`{"op_id":"b","type":"batch","ops":[{"type":"clear"}]}`,
+		`{"op_id":"b","type":"batch","ops":[{"type":"meta","patch":{"name":"Hall"}}]}`,
+		`{"op_id":"b","type":"batch","ops":[{"type":"batch","ops":[{"type":"delete","id":"a"}]}]}`,
+		`{"op_id":"b","type":"batch","ops":[{"op_id":"x","type":"delete","id":"a"}]}`,
+		`{"op_id":"b","type":"batch","ops":[{"type":"delete","id":"a","age_ms":0}]}`,
+		`{"op_id":"b","type":"batch","ops":[{"type":"delete","id":"a","effects":[]}]}`,
+		`{"op_id":"b","type":"batch","ops":[3]}`,
+		`{"type":"batch","ops":[{"type":"delete","id":"a"}]}`,
+	}
+
+	for body in bodies {
+		_, failure := parsed_op(t, body)
+		testing.expectf(t, failure == .invalid_payload, "%s parsed as %v", body, failure)
+	}
+}
+
+@(test)
+a_batch_event_lists_its_ops_without_op_ids :: proc(t: ^testing.T) {
+	effects := []core.Effect{{"scrap", core.Object_Patch{parent = "", x = 105, y = 106}}}
+	ops := []core.Op{{type = .update, id = "a", kind = .note, patch = core.Object_Patch{x = 10}}, {type = .delete, id = "hall", effects = effects}, {type = .delete, id = "stool"}}
+
+	wire := op_wire(core.Op{op_id = "b", type = .batch, ops = ops}, context.temp_allocator)
+	encoded, _ := json.marshal(wire, {use_enum_names = true}, context.temp_allocator)
+
+	expected := `{"op_id":"b","type":"batch","ops":[{"type":"update","id":"a","kind":"note","patch":{"x":10}},{"type":"delete","id":"hall","effects":[{"id":"scrap","patch":{"parent":"","x":105,"y":106}}]},{"type":"delete","id":"stool","effects":[]}]}`
+	testing.expect_value(t, string(encoded), expected)
+}

@@ -81,7 +81,7 @@ Line_End     :: union { Free_End, Attached_End }
 Free_End     :: struct { dx, dy: f64 }      // relative to the line's anchor
 Attached_End :: struct { object: string }   // any live object but a line
 
-Op_Type :: enum { add, update, delete, clear, meta }
+Op_Type :: enum { add, update, delete, clear, meta, batch }
 
 Op :: struct {                     // client -> server; client_id comes from the session
     op_id:    string,              // client-generated; dedupe key with client_id
@@ -92,6 +92,8 @@ Op :: struct {                     // client -> server; client_id comes from the
     patch:    Maybe(Object_Patch), // update
     meta:     Maybe(Meta_Patch),   // meta
     assign_z: bool,                // add without z ([OBJ-4])
+    ops:      []Op,                // batch: its add/update/delete ops, in order ([OPS-12])
+    effects:  []Effect,            // a delete within an applied batch: its own effects ([SYNC-11b])
 }
 Object_Patch :: struct {           // nil = untouched; props replaced wholesale
     parent: Maybe(string), x, y, w, h, rot: Maybe(f64), z: Maybe(int), props: Props,
@@ -198,6 +200,11 @@ in-memory chamber -> queue the record for the writer thread -> broadcast ->
 respond. The writer thread batches each chamber's records into one tx (INSERT
 ops; upsert objects) every `flush_interval_seconds`. `clear` deletes all object
 rows as one op; `meta` updates the chamber meta table in the same tx.
+A `batch` applies its ops in order against the live chamber, restoring every
+object it touched if one op is rejected, and is then recorded as one op with
+one seq, one `ops` row of type `batch` and one combined projection change
+(ADR 0038). The op body limit ([MEM-1b]) is 256 KiB, up from 64 KiB, so a
+large group fits in one batch; other JSON bodies keep their 64 KiB limit.
 
 **Apply-on-echo** ([SYNC-7], [SYNC-7b]): committed state changes only from
 events; a gesture in progress is a local preview. Drags send one op on

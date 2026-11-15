@@ -109,7 +109,7 @@ pending_op_record :: proc(chamber_id: string, applied: core.Op_Applied, change: 
 		op_id      = strings.clone(applied.op.op_id, allocator),
 		client_id  = strings.clone(applied.client_id, allocator),
 		type       = applied.op.type,
-		payload    = marshal_stored(stored_op(applied), allocator),
+		payload    = marshal_stored(stored_op(applied.op, applied.effects), allocator),
 		ts         = ts,
 		change     = Pending_Change{cleared = change.cleared},
 	}
@@ -166,10 +166,11 @@ free_pending_op :: proc(pending: Pending_Op, allocator: runtime.Allocator) {
 	delete(pending.change.removed, allocator)
 }
 
-// The `ops.payload` format: the op's set fields, with only the listed fields of a patch.
+// The `ops.payload` format: the op's set fields, with only the listed fields of a patch. A batch
+// holds its applied ops, each without an `op_id` and a delete with its own effects.
 @(private = "file")
 Stored_Op :: struct {
-	op_id:   string,
+	op_id:   string `json:",omitempty"`,
 	type:    core.Op_Type,
 	object:  Maybe(core.Object) `json:",omitempty"`,
 	id:      string `json:",omitempty"`,
@@ -177,6 +178,7 @@ Stored_Op :: struct {
 	patch:   Maybe(Stored_Patch) `json:",omitempty"`,
 	meta:    Maybe(Stored_Meta_Patch) `json:",omitempty"`,
 	effects: []Stored_Effect `json:",omitempty"`,
+	ops:     []Stored_Op `json:",omitempty"`,
 }
 
 @(private = "file")
@@ -204,8 +206,7 @@ Stored_Patch :: struct {
 }
 
 @(private = "file")
-stored_op :: proc(applied: core.Op_Applied) -> Stored_Op {
-	op := applied.op
+stored_op :: proc(op: core.Op, effects: []core.Effect) -> Stored_Op {
 	stored := Stored_Op{op_id = op.op_id, type = op.type, object = op.object, id = op.id}
 
 	if meta, listed := op.meta.?; listed {
@@ -217,9 +218,16 @@ stored_op :: proc(applied: core.Op_Applied) -> Stored_Op {
 		stored.patch = stored_patch(patch)
 	}
 
-	stored.effects = make([]Stored_Effect, len(applied.effects), context.temp_allocator)
-	for effect, index in applied.effects {
+	stored.effects = make([]Stored_Effect, len(effects), context.temp_allocator)
+	for effect, index in effects {
 		stored.effects[index] = Stored_Effect{effect.id, stored_patch(effect.patch)}
+	}
+
+	if op.type == .batch {
+		stored.ops = make([]Stored_Op, len(op.ops), context.temp_allocator)
+		for batched, index in op.ops {
+			stored.ops[index] = stored_op(batched, batched.effects)
+		}
 	}
 
 	return stored

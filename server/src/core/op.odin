@@ -10,6 +10,7 @@ Op_Type :: enum {
 	delete,
 	clear,
 	meta,
+	batch,
 }
 
 Meta_Patch :: struct {
@@ -19,6 +20,8 @@ Meta_Patch :: struct {
 
 // Only the fields of the op's type are set; `kind` is set on an `update`, naming the kind of the
 // object it patches ([OPS-3c]). `assign_z` marks an `add` whose object came without a `z` ([OBJ-4]).
+// A `batch` holds its ops in `ops` ([OPS-12]), which carry no `op_id`. `effects` is set only on a
+// delete within an applied batch: the effects that delete made ([SYNC-11b]).
 Op :: struct {
 	op_id:    string,
 	type:     Op_Type,
@@ -28,6 +31,8 @@ Op :: struct {
 	patch:    Maybe(Object_Patch),
 	meta:     Maybe(Meta_Patch),
 	assign_z: bool,
+	ops:      []Op,
+	effects:  []Effect,
 }
 
 // Effects are the changes a delete makes to other objects: a room delete unparents its children
@@ -92,23 +97,177 @@ submit_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op
 	}
 
 	switch op.type {
-	case .add:
-		return add_object(chambers, chamber, client, op)
-
-	case .update:
-		return update_object(chambers, chamber, client, op)
-
-	case .delete:
-		return delete_object(chambers, chamber, client, op)
+	case .add, .update, .delete:
+		return submit_object_op(chambers, chamber, client, op)
 
 	case .clear:
 		return clear_objects(chambers, chamber, client, op), .none
 
 	case .meta:
 		return update_meta(chambers, chamber, client, op)
+
+	case .batch:
+		return submit_batch(chambers, chamber, client, op)
 	}
 
 	return nil, .invalid_payload
+}
+
+// The ops a batch may hold ([OPS-12f]).
+BATCHED_OP_TYPES :: bit_set[Op_Type]{.add, .update, .delete}
+
+// The objects touched by the ops being applied, each as it was before its first touch, so a
+// rejected batch can be put back ([OPS-12c]) and the projection change read off the touched objects.
+// Everything it holds lives in the temp allocator.
+@(private = "file")
+Touched :: struct {
+	ids:   [dynamic]string,
+	prior: map[string]Maybe(Object),
+}
+
+@(private = "file")
+make_touched :: proc() -> Touched {
+	return Touched{make([dynamic]string, context.temp_allocator), make(map[string]Maybe(Object), context.temp_allocator)}
+}
+
+@(private = "file")
+touch :: proc(touched: ^Touched, chamber: ^Chamber, id: string) {
+	if id in touched.prior {
+		return
+	}
+
+	prior: Maybe(Object)
+	if object, live := chamber.objects[id]; live {
+		prior = clone_object(object, context.temp_allocator)
+	}
+
+	key := strings.clone(id, context.temp_allocator)
+	touched.prior[key] = prior
+	append(&touched.ids, key)
+}
+
+@(private = "file")
+roll_back :: proc(chambers: ^Chambers, chamber: ^Chamber, touched: Touched) {
+	for id in touched.ids {
+		if current, live := chamber.objects[id]; live {
+			drop_object(chambers, chamber, current)
+		}
+
+		if prior, existed := touched.prior[id].?; existed {
+			place_object(chamber, clone_object(prior, chambers.allocator))
+		}
+	}
+}
+
+// Borrows the live objects, so it is recorded before anything else changes the chamber.
+@(private = "file")
+touched_change :: proc(chamber: ^Chamber, touched: Touched) -> Projection_Change {
+	upserted := make([dynamic]Object, context.temp_allocator)
+	removed := make([dynamic]string, context.temp_allocator)
+
+	for id in touched.ids {
+		if object, live := chamber.objects[id]; live {
+			append(&upserted, object)
+		} else if touched.prior[id] != nil {
+			append(&removed, id)
+		}
+	}
+
+	return Projection_Change{upserted = upserted[:], removed = removed[:]}
+}
+
+@(private = "file")
+submit_object_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: Maybe(i64), rejection: Op_Rejection) {
+	touched := make_touched()
+
+	applied, effects, skipped, rejected := apply_object_op(chambers, chamber, op, &touched)
+	if rejected != .none {
+		roll_back(chambers, chamber, touched)
+		return nil, rejected
+	}
+
+	if skipped {
+		return nil, .none
+	}
+
+	return record_op(chambers, chamber, client, applied, touched_change(chamber, touched), effects), .none
+}
+
+// Applies the ops in order, each against the state the ones before it left ([OPS-12b]); a rejected
+// op puts every touched object back ([OPS-12c]), and an op on an unknown id is left out ([OPS-12d]).
+@(private = "file")
+submit_batch :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: Maybe(i64), rejection: Op_Rejection) {
+	if len(op.ops) == 0 {
+		return nil, .invalid_payload
+	}
+
+	for batched in op.ops {
+		if batched.type not_in BATCHED_OP_TYPES {
+			return nil, .invalid_payload
+		}
+	}
+
+	touched := make_touched()
+	applied_ops := make([dynamic]Op, 0, len(op.ops), context.temp_allocator)
+
+	for batched in op.ops {
+		applied, effects, skipped, rejected := apply_object_op(chambers, chamber, batched, &touched)
+		if rejected != .none {
+			roll_back(chambers, chamber, touched)
+			return nil, rejected
+		}
+
+		if !skipped {
+			append(&applied_ops, batch_entry(applied, effects))
+		}
+	}
+
+	if len(applied_ops) == 0 {
+		return nil, .none
+	}
+
+	applied := op
+	applied.ops = applied_ops[:]
+
+	return record_op(chambers, chamber, client, applied, touched_change(chamber, touched)), .none
+}
+
+// A later op in the batch may replace or drop the objects an earlier one stored, so its applied
+// form keeps its own copies.
+@(private = "file")
+batch_entry :: proc(applied: Op, effects: []Effect) -> Op {
+	entry := applied
+	entry.op_id = ""
+
+	if object, carried := applied.object.?; carried {
+		entry.object = clone_object(object, context.temp_allocator)
+	}
+
+	if applied.type == .delete {
+		entry.effects = make([]Effect, len(effects), context.temp_allocator)
+		for effect, index in effects {
+			entry.effects[index] = Effect{strings.clone(effect.id, context.temp_allocator), clone_patch(effect.patch, context.temp_allocator)}
+		}
+	}
+
+	return entry
+}
+
+@(private = "file")
+apply_object_op :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^Touched) -> (applied: Op, effects: []Effect, skipped: bool, rejection: Op_Rejection) {
+	#partial switch op.type {
+	case .add:
+		applied, rejection = add_object(chambers, chamber, op, touched)
+		return applied, nil, false, rejection
+
+	case .update:
+		return update_object(chambers, chamber, op, touched)
+
+	case .delete:
+		return delete_object(chambers, chamber, op, touched)
+	}
+
+	return {}, nil, false, .invalid_payload
 }
 
 validate_object :: proc(object: Object) -> Op_Rejection {
@@ -308,18 +467,18 @@ is_point :: proc(object: Object) -> bool {
 }
 
 @(private = "file")
-add_object :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: Maybe(i64), rejection: Op_Rejection) {
+add_object :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^Touched) -> (applied: Op, rejection: Op_Rejection) {
 	object, carried := op.object.?
 	if !carried {
-		return nil, .invalid_payload
+		return {}, .invalid_payload
 	}
 
 	if object.id in chamber.objects {
-		return nil, .duplicate_id
+		return {}, .duplicate_id
 	}
 
 	if len(chamber.objects) >= chambers.quotas.objects_per_chamber {
-		return nil, .object_quota_exceeded
+		return {}, .object_quota_exceeded
 	}
 
 	if op.assign_z {
@@ -327,79 +486,76 @@ add_object :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: O
 	}
 
 	if rejection = validate_placed_object(chambers, chamber, object, true); rejection != .none {
-		return nil, rejection
+		return {}, rejection
 	}
 
+	touch(touched, chamber, object.id)
 	stored := clone_object(object, chambers.allocator)
 	place_object(chamber, stored)
 
-	applied := op
+	applied = op
 	applied.object = stored
 	applied.assign_z = false
 
-	return record_op(chambers, chamber, client, applied, Projection_Change{upserted = {stored}}), .none
+	return applied, .none
 }
 
 @(private = "file")
-update_object :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: Maybe(i64), rejection: Op_Rejection) {
+update_object :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^Touched) -> (applied: Op, effects: []Effect, skipped: bool, rejection: Op_Rejection) {
 	patch, carried := op.patch.?
 	if !carried {
-		return nil, .invalid_payload
+		return {}, nil, false, .invalid_payload
 	}
 
 	current, found := chamber.objects[op.id]
 	if !found {
-		return nil, .none
+		return {}, nil, true, .none
 	}
 
 	if op.kind != current.kind {
-		return nil, .kind_mismatch
+		return {}, nil, false, .kind_mismatch
 	}
 
 	if patch.named_immutable != {} {
-		return nil, .immutable_field
+		return {}, nil, false, .immutable_field
 	}
 
 	if _, reparented := patch.parent.?; reparented && (patch.x == nil || patch.y == nil) {
-		return nil, .parent_without_coordinates
+		return {}, nil, false, .parent_without_coordinates
 	}
 
 	candidate := patched_object(current, patch)
 	if rejection = validate_placed_object(chambers, chamber, candidate, patch.props != nil); rejection != .none {
-		return nil, rejection
+		return {}, nil, false, rejection
 	}
 
+	touch(touched, chamber, op.id)
 	stored := clone_object(candidate, chambers.allocator)
 	drop_object(chambers, chamber, current)
 	place_object(chamber, stored)
 
-	return record_op(chambers, chamber, client, op, Projection_Change{upserted = {stored}}), .none
+	return op, nil, false, .none
 }
 
 @(private = "file")
-delete_object :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: Maybe(i64), rejection: Op_Rejection) {
+delete_object :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^Touched) -> (applied: Op, effects: []Effect, skipped: bool, rejection: Op_Rejection) {
 	current, found := chamber.objects[op.id]
 	if !found {
-		return nil, .none
+		return {}, nil, true, .none
 	}
 
-	effects := release_object(chambers, chamber, current)
-
-	upserted := make([]Object, len(effects), context.temp_allocator)
-	for effect, index in effects {
-		upserted[index] = chamber.objects[effect.id]
-	}
-
+	touch(touched, chamber, op.id)
+	effects = release_object(chambers, chamber, current, touched)
 	drop_object(chambers, chamber, current)
 
-	return record_op(chambers, chamber, client, op, Projection_Change{upserted = upserted, removed = {op.id}}, effects), .none
+	return op, effects, false, .none
 }
 
 // Unparents a deleted room's children to world coordinates ([ROOM-6]) and frees the line ends
 // attached to the deleted object at its world center ([LINE-4]), returning one effect per changed
 // object, ordered by id.
 @(private = "file")
-release_object :: proc(chambers: ^Chambers, chamber: ^Chamber, deleted: Object) -> []Effect {
+release_object :: proc(chambers: ^Chambers, chamber: ^Chamber, deleted: Object, touched: ^Touched) -> []Effect {
 	effects := make([dynamic]Effect, context.temp_allocator)
 	center := world_center(chamber, deleted)
 
@@ -417,17 +573,18 @@ release_object :: proc(chambers: ^Chambers, chamber: ^Chamber, deleted: Object) 
 		}
 	}
 
-	return apply_effects(chambers, chamber, effects[:])
+	return apply_effects(chambers, chamber, effects[:], touched)
 }
 
 // Applies each effect to the object it names, in id order, so the effects carry the props as stored.
 @(private = "file")
-apply_effects :: proc(chambers: ^Chambers, chamber: ^Chamber, effects: []Effect) -> []Effect {
+apply_effects :: proc(chambers: ^Chambers, chamber: ^Chamber, effects: []Effect, touched: ^Touched) -> []Effect {
 	slice.sort_by(effects, proc(a, b: Effect) -> bool {
 		return a.id < b.id
 	})
 
 	for &effect in effects {
+		touch(touched, chamber, effect.id)
 		current := chamber.objects[effect.id]
 		stored := clone_object(patched_object(current, effect.patch), chambers.allocator)
 		drop_object(chambers, chamber, current)

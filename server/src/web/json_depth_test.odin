@@ -79,3 +79,12 @@ a_nul_byte_does_not_end_the_body_early :: proc(t: ^testing.T) {
 an_empty_body_has_no_depth :: proc(t: ^testing.T) {
 	testing.expect(t, json_within_depth(""))
 }
+
+@(test)
+the_deepest_batch_op_is_within_the_limit :: proc(t: ^testing.T) {
+	body := `{"op_id":"b","type":"batch","ops":[{"type":"add","object":{"id":"r","kind":"room","x":0,"y":0,"w":1,"h":1,"props":{"shape":"poly","label":"","color":"#000000","points":[{"x":0,"y":0}],"label_at":{"dx":0,"dy":0}}}}]}`
+
+	testing.expect(t, json_within_depth(body))
+	testing.expect(t, json_within_depth(body, BATCHED_OP_DEPTH))
+	testing.expect(t, !json_within_depth(body, BATCHED_OP_DEPTH - 1))
+}

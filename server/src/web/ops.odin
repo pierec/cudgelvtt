@@ -73,22 +73,41 @@ handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.
 // Every op type may carry `age_ms`, which parse_op_age reads.
 parse_op :: proc(fields: json.Object) -> (op: core.Op, failure: Op_Parse_Failure) {
 	op_id, has_op_id := fields["op_id"].(json.String)
+	if !has_op_id || !core.valid_op_id(op_id) {
+		return {}, .invalid_payload
+	}
+
+	op, failure = parse_op_fields(fields, .submitted)
+	op.op_id = op_id
+
+	return op, failure
+}
+
+// A submitted op carries `op_id` and may carry `age_ms`; an op within a batch carries neither ([OPS-12e]).
+@(private = "file")
+Op_Envelope :: enum {
+	submitted,
+	batched,
+}
+
+@(private = "file")
+parse_op_fields :: proc(fields: json.Object, envelope: Op_Envelope) -> (op: core.Op, failure: Op_Parse_Failure) {
 	type_name, has_type := fields["type"].(json.String)
-	if !has_op_id || !core.valid_op_id(op_id) || !has_type {
+	if !has_type {
 		return {}, .invalid_payload
 	}
 
 	type, known_type := reflect.enum_from_name(core.Op_Type, type_name)
-	if !known_type {
+	if !known_type || (envelope == .batched && type not_in core.BATCHED_OP_TYPES) {
 		return {}, .invalid_payload
 	}
 
-	op = core.Op{op_id = op_id, type = type}
+	op = core.Op{type = type}
 
 	switch type {
 	case .add:
 		object_fields, has_object := fields["object"].(json.Object)
-		if !has_op_fields(fields, "object") || !has_object {
+		if !has_op_fields(fields, envelope, "object") || !has_object {
 			return {}, .invalid_payload
 		}
 
@@ -100,7 +119,7 @@ parse_op :: proc(fields: json.Object) -> (op: core.Op, failure: Op_Parse_Failure
 		id, has_id := fields["id"].(json.String)
 		kind_name, has_kind := fields["kind"].(json.String)
 		patch_fields, has_patch := fields["patch"].(json.Object)
-		if !has_op_fields(fields, "id", "kind", "patch") || !has_id || !has_kind || !has_patch {
+		if !has_op_fields(fields, envelope, "id", "kind", "patch") || !has_id || !has_kind || !has_patch {
 			return {}, .invalid_payload
 		}
 
@@ -115,7 +134,7 @@ parse_op :: proc(fields: json.Object) -> (op: core.Op, failure: Op_Parse_Failure
 
 	case .delete:
 		id, has_id := fields["id"].(json.String)
-		if !has_op_fields(fields, "id") || !has_id {
+		if !has_op_fields(fields, envelope, "id") || !has_id {
 			return {}, .invalid_payload
 		}
 
@@ -123,11 +142,11 @@ parse_op :: proc(fields: json.Object) -> (op: core.Op, failure: Op_Parse_Failure
 		return op, .none
 
 	case .clear:
-		return op, .none if has_op_fields(fields) else .invalid_payload
+		return op, .none if has_op_fields(fields, envelope) else .invalid_payload
 
 	case .meta:
 		patch_fields, has_patch := fields["patch"].(json.Object)
-		if !has_op_fields(fields, "patch") || !has_patch || len(patch_fields) == 0 || !has_only(patch_fields, {"name", "grid_period"}) {
+		if !has_op_fields(fields, envelope, "patch") || !has_patch || len(patch_fields) == 0 || !has_only(patch_fields, {"name", "grid_period"}) {
 			return {}, .invalid_payload
 		}
 
@@ -139,9 +158,37 @@ parse_op :: proc(fields: json.Object) -> (op: core.Op, failure: Op_Parse_Failure
 
 		op.meta = core.Meta_Patch{name, optional_number(patch_fields, "grid_period", &ok)}
 		return op, .none if ok else .invalid_payload
+
+	case .batch:
+		entries, has_ops := fields["ops"].(json.Array)
+		if !has_op_fields(fields, envelope, "ops") || !has_ops || len(entries) == 0 {
+			return {}, .invalid_payload
+		}
+
+		op.ops, failure = parse_batched_ops(entries)
+		return op, failure
 	}
 
 	return {}, .invalid_payload
+}
+
+@(private = "file")
+parse_batched_ops :: proc(entries: json.Array) -> (ops: []core.Op, failure: Op_Parse_Failure) {
+	ops = make([]core.Op, len(entries), context.temp_allocator)
+
+	for entry, index in entries {
+		fields, is_object := entry.(json.Object)
+		if !is_object {
+			return nil, .invalid_payload
+		}
+
+		ops[index], failure = parse_op_fields(fields, .batched)
+		if failure != .none {
+			return nil, failure
+		}
+	}
+
+	return ops, .none
 }
 
 // `age_ms` is a non-negative integer of milliseconds, absent meaning 0 ([OPS-8c]). Any age past
@@ -409,10 +456,18 @@ has_names :: proc(fields: json.Object, required: []string, optional: []string = 
 }
 
 @(private = "file")
-has_op_fields :: proc(fields: json.Object, names: ..string) -> bool {
-	optional := 1 if "age_ms" in fields else 0
-	if len(fields) != 2 + len(names) + optional || "op_id" not_in fields || "type" not_in fields {
-		return false
+has_op_fields :: proc(fields: json.Object, envelope: Op_Envelope, names: ..string) -> bool {
+	switch envelope {
+	case .submitted:
+		optional := 1 if "age_ms" in fields else 0
+		if len(fields) != 2 + len(names) + optional || "op_id" not_in fields || "type" not_in fields {
+			return false
+		}
+
+	case .batched:
+		if len(fields) != 1 + len(names) || "type" not_in fields {
+			return false
+		}
 	}
 
 	for name in names {

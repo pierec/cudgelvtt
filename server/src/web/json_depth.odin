@@ -2,7 +2,11 @@ package web
 
 import "core:encoding/json"
 
+// The deepest nesting a valid body reaches: a polygon vertex of an object added in a batch
+// ([OPS-12]), one level deeper than in a plain `add`.
+BATCHED_OP_DEPTH :: 7
 MAX_JSON_DEPTH :: 64
+#assert(MAX_JSON_DEPTH >= BATCHED_OP_DEPTH)
 JSON_BODY_SPECIFICATION :: json.Specification.JSON
 
 json_within_depth :: proc(body: string, limit := MAX_JSON_DEPTH) -> bool {
