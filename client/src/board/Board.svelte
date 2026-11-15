@@ -6,6 +6,7 @@
   import NamePrompt from "./NamePrompt.svelte";
   import NoteEditor from "./NoteEditor.svelte";
   import Notices from "./Notices.svelte";
+  import PresenceNotices from "./PresenceNotices.svelte";
   import Popover from "./Popover.svelte";
   import RejoinDialog from "./RejoinDialog.svelte";
   import Toolbar from "./Toolbar.svelte";
@@ -24,5 +25,6 @@
 <RejoinDialog {store} />
 <ConnectionStatus connection={store.connection} />
 <Notices notices={store.notices} />
+<PresenceNotices notices={store.presenceNotices} />
 <Canvas {store} />
 <NoteEditor {store} />

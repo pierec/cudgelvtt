@@ -1,4 +1,5 @@
-export {};
+import { takeRememberedName } from "../state/naming";
+import type { Joined } from "../state/naming";
 
 const form = document.querySelector<HTMLFormElement>("form");
 const failure = document.querySelector<HTMLElement>('[role="alert"]');
@@ -31,7 +32,8 @@ async function join(target: HTMLFormElement, obol: string): Promise<void> {
   });
 
   if (response.ok) {
-    const joined: { url: string } = await response.json();
+    const joined: Joined = await response.json();
+    await takeRememberedName(joined);
     location.assign(joined.url);
     return;
   }

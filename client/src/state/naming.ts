@@ -1,4 +1,6 @@
-// The display name this browser remembers, in any chamber ([UI-14], [UI-14b], [UI-14d]).
+// The display name this browser remembers, in any chamber ([UI-14], [UI-14b], [UI-14d], [UI-14e]).
+
+import { postName } from "../domain/sync";
 
 const REMEMBERED_NAME_KEY = "cudgelvtt.name";
 const MAX_DISPLAY_NAME_LENGTH = 40;
@@ -39,5 +41,21 @@ export function rememberName(name: string): void {
     localStorage.setItem(REMEMBERED_NAME_KEY, name);
   } catch {
     return;
+  }
+}
+
+export interface Joined {
+  id: string;
+  name: string;
+  url: string;
+}
+
+// A member joining under a lost-soul name takes the remembered name before the board connects, so others see
+// them arrive under it; a refusal is left to the board, which prompts.
+export async function takeRememberedName(joined: Joined): Promise<void> {
+  const remembered = rememberedName();
+
+  if (isLostSoul(joined.name) && isValidDisplayName(remembered)) {
+    await postName(`/c/${encodeURIComponent(joined.id)}/name`, remembered);
   }
 }

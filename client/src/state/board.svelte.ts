@@ -9,6 +9,8 @@ import { createHistory } from "../domain/history";
 import type { History, Outcome } from "../domain/history";
 import { applyOpEvent, applyPresence, applySnapshot, changedProps, createModel, createPreview, ownName, previewedObjects } from "../domain/model";
 import type { BoxKind, Model, Preview, Style } from "../domain/model";
+import { presenceNoticeOf } from "../domain/presence-notices";
+import type { PresenceNotice } from "../domain/presence-notices";
 import { createOpQueue, keepEventStream, newId, postName } from "../domain/sync";
 import type { OpQueue, StreamKeeper } from "../domain/sync";
 import { createView } from "../domain/view";
@@ -109,6 +111,7 @@ export class BoardStore {
   snapping = $state(true);
   selection = $state.raw<string[]>([]);
   notices = $state.raw<Notice[]>([]);
+  presenceNotices = $state.raw<PresenceNotice[]>([]);
   connection = $state<Connection>("connecting");
   drawing = $state.raw<Drawing | null>(null);
   marquee = $state.raw<Marquee | null>(null);
@@ -506,6 +509,15 @@ export class BoardStore {
     }, NOTICE_MS);
   }
 
+  // Another member joining, leaving or renaming is announced for as long as any other notice ([PRES-8]).
+  announce(notice: PresenceNotice): void {
+    this.presenceNotices = [...this.presenceNotices, notice];
+
+    setTimeout(() => {
+      this.presenceNotices = this.presenceNotices.filter((shown) => shown !== notice);
+    }, NOTICE_MS);
+  }
+
   private opSettled(op: SubmittedOp, outcome: Required<Outcome>): void {
     this.history.settled(op, outcome);
 
@@ -629,6 +641,11 @@ export class BoardStore {
         },
 
         presence: (presence) => {
+          const notice = presenceNoticeOf(this.model.peers, this.model.clientId, presence);
+          if (notice) {
+            this.announce(notice);
+          }
+
           applyPresence(this.model, presence);
           this.peers = this.model.peers;
         },

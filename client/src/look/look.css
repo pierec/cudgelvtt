@@ -494,14 +494,16 @@
 }
 
 .board #roster {
-  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--hairline);
+  background: var(--panel);
   color: var(--bone);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.5);
 }
 
-.board #roster li + li::before {
-  content: "\b7";
-  margin-right: 8px;
-  color: var(--ash);
+.board #roster li {
+  padding: 2px 0;
+  white-space: nowrap;
 }
 
 .board #roster-count {
@@ -639,7 +641,8 @@
 }
 
 .board #resyncing,
-.board #notices li {
+.board #notices li,
+.board #presence-notices li {
   padding: 4px 10px;
   border: 1px solid var(--hairline);
   font-size: 0.85rem;
@@ -654,6 +657,12 @@
   margin-top: 4px;
   background: var(--ink);
   color: var(--flame);
+}
+
+.board #presence-notices li {
+  margin-top: 4px;
+  background: var(--panel);
+  color: var(--bone);
 }
 
 @media (max-width: 40rem) {

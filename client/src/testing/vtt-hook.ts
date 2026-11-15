@@ -21,6 +21,9 @@ export function installVttHook(store: BoardStore): void {
     get notices() {
       return structuredClone(store.notices);
     },
+    get presenceNotices() {
+      return structuredClone(store.presenceNotices);
+    },
     get undoDepth() {
       return store.history.undoDepth();
     },

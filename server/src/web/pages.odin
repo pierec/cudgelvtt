@@ -13,6 +13,7 @@ BOARD_SHELL_PAGE :: #load("pages/board_shell.html", string)
 LANDING_SCRIPT :: #load("../../../out/client/landing.js", string)
 JOIN_SCRIPT :: #load("../../../out/client/join.js", string)
 BOARD_SCRIPT :: #load("../../../out/client/board.js", string)
+SHARED_SCRIPT :: #load("../../../out/client/shared.js", string)
 BOARD_STYLESHEET :: #load("../../../out/client/board.css", string)
 LOOK_STYLESHEET :: #load("../../../out/client/look.css", string)
 PIRATA_ONE_FONT :: #load("../../../out/client/pirata-one.woff2", string)
@@ -88,6 +89,9 @@ static_asset :: proc(name: string) -> (content: string, known: bool) {
 
 	case "board.js":
 		return BOARD_SCRIPT, true
+
+	case "shared.js":
+		return SHARED_SCRIPT, true
 
 	case "board.css":
 		return BOARD_STYLESHEET, true
