@@ -209,13 +209,13 @@ Feature: User interface
     When Alice drags the bottom-right handle of "Map" to (400, 350)
     Then "Map" has size 375 by 250 in Alice's model
 
-  @UI-38c @UI-8b @ui
-  Scenario: An image resize snaps its longer side to the grid
-    Given Alice uploaded a 400 by 100 PNG
-    And an image "Map" referencing that upload at (100, 100) sized 400 by 100
+  @UI-38c @ui
+  Scenario: An image resize snaps its longer side to the half-grid
+    Given Alice uploaded a 500 by 100 PNG
+    And an image "Map" referencing that upload at (100, 100) sized 500 by 100
     And Alice selected "Map"
-    When Alice drags the bottom-right handle of "Map" to (277, 141)
-    Then "Map" has size 180 by 45 in Alice's model
+    When Alice drags the bottom-right handle of "Map" to (277, 130)
+    Then "Map" has size 175 by 35 in Alice's model
 
   @UI-5 @ui
   Scenario: Dropping an image uploads it then adds it
@@ -403,10 +403,23 @@ Feature: User interface
     And Alice presses Enter
     Then Alice's render list outlines the new POI through (105, 105) (200, 100) (150, 195)
 
-  @UI-8b @ui
-  Scenario: A dropped image snaps to the grid
+  @UI-8d @ui
+  Scenario: A dropped image snaps to the half-grid
     When Alice drops a 300 by 200 image on the canvas at (103, 104)
-    Then the new image is at (100, 100) in Alice's model
+    Then the new image is at (105, 105) in Alice's model
+
+  @UI-8d @ui
+  Scenario: A moved image snaps to the half-grid
+    Given Alice uploaded a 300 by 200 PNG
+    And an image "Map" referencing that upload at (100, 100) sized 300 by 200
+    When Alice drags "Map" so its anchor lands at (153, 207)
+    Then "Map" is at (155, 205) in Alice's model
+
+  @UI-8d @UI-5b @ui
+  Scenario: A pasted image snaps to the half-grid
+    Given Alice has a 400 by 200 image on the clipboard
+    When Alice presses Ctrl+V with the pointer at (503, 302)
+    Then the new image is at (305, 200) in Alice's model
 
   @UI-8b @ui
   Scenario: Snapping off keeps exact positions
