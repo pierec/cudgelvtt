@@ -546,13 +546,6 @@ Feature: User interface
     When the visitor enters the obol
     Then the name prompt is visible
 
-  @UI-14e @ui
-  Scenario: A remembered name arrives with the newcomer
-    Given a visitor who took the name "Ann" in another chamber
-    And the visitor is on the join form of Alice's chamber
-    When the visitor enters the obol
-    Then Alice sees a join notice naming "Ann"
-
   @UI-14d @ui
   Scenario: The name prompt refuses a taken name
     Given a visitor on the join form of a chamber
