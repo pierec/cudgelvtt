@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 319/326. Scenarios passing: 603/609.
+IDs green: 326/326. Scenarios passing: 609/609.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -149,7 +149,7 @@ IDs green: 319/326. Scenarios passing: 603/609.
 | SYNC-10 | GREEN | 1 | ui |
 | SYNC-11 | GREEN | 2 | http |
 | SYNC-11b | GREEN | 1 | http |
-| SYNC-12 | RED | 5 | ui |
+| SYNC-12 | GREEN | 5 | ui |
 | UNDO-1 | GREEN | 2 | ui |
 | UNDO-2 | GREEN | 2 | ui |
 | UNDO-3 | GREEN | 1 | ui |
@@ -305,21 +305,21 @@ IDs green: 319/326. Scenarios passing: 603/609.
 | UI-33d | GREEN | 6 | ui |
 | UI-33e | GREEN | 1 | ui |
 | UI-33f | GREEN | 2 | ui |
-| UI-34 | RED | 2 | ui |
+| UI-34 | GREEN | 2 | ui |
 | UI-34c | GREEN | 1 | ui |
-| UI-34d | RED | 2 | ui |
-| UI-34e | RED | 3 | ui |
+| UI-34d | GREEN | 2 | ui |
+| UI-34e | GREEN | 3 | ui |
 | UI-34f | GREEN | 1 | ui |
 | UI-34g | GREEN | 1 | ui |
-| UI-34h | RED | 3 | ui |
+| UI-34h | GREEN | 3 | ui |
 | UI-34i | GREEN | 2 | ui |
 | UI-34j | GREEN | 1 | ui |
 | UI-34k | GREEN | 2 | ui |
 | UI-34l | GREEN | 2 | ui |
 | UI-34m | GREEN | 3 | ui |
 | UI-34n | GREEN | 3 | ui |
-| UI-34o | RED | 1 | ui |
-| UI-34p | RED | 1 | ui |
+| UI-34o | GREEN | 1 | ui |
+| UI-34p | GREEN | 1 | ui |
 | UI-35 | GREEN | 6 | ui |
 | UI-35b | GREEN | 1 | ui |
 | UI-36 | GREEN | 3 | ui |
@@ -892,12 +892,12 @@ IDs green: 319/326. Scenarios passing: 603/609.
 | ui.feature | Esc closes the help | PASS |
 | ui.feature | The close button closes the help | PASS |
 | ui.feature | The help lists a shortcut | PASS |
-| ui.feature | Pasting several objects keeps their arrangement | FAIL |
-| ui.feature | A paste of several objects sends one op | FAIL |
-| ui.feature | A paste of several objects snaps the first copied object | FAIL |
-| ui.feature | Pasted objects become the selection | FAIL |
-| ui.feature | A line between copied objects stays attached to their copies | FAIL |
-| ui.feature | A child copied with its room is pasted once | FAIL |
+| ui.feature | Pasting several objects keeps their arrangement | PASS |
+| ui.feature | A paste of several objects sends one op | PASS |
+| ui.feature | A paste of several objects snaps the first copied object | PASS |
+| ui.feature | Pasted objects become the selection | PASS |
+| ui.feature | A line between copied objects stays attached to their copies | PASS |
+| ui.feature | A child copied with its room is pasted once | PASS |
 | ui.feature | A drag on empty board selects the objects inside | PASS |
 | ui.feature | An object partly inside the rectangle stays unselected | PASS |
 | ui.feature | A drag around nothing clears the selection | PASS |
