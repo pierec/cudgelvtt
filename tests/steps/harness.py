@@ -18,11 +18,18 @@ TOLERANCE = 0.01
 ECHO_TOLERANCE = 1e-9
 HOST = "127.0.0.1"
 START_TIMEOUT_SECONDS = 5.0
+PORT_ATTEMPTS = 5
+LISTENING = "cudgelvtt: listening on"
+CANNOT_LISTEN = "cannot listen on"
 CHROMIUM_DEFAULT = "/usr/bin/chromium"
 
 
 class ServerStartError(AssertionError):
     """The server exited, or never became ready, when it was expected to serve."""
+
+
+class PortTaken(ServerStartError):
+    """Another process bound the free port between our probe and the server's bind."""
 
 
 def approx(actual: float, expected: float, tolerance: float = TOLERANCE) -> bool:
@@ -200,15 +207,32 @@ class ServerProcess:
         env = {k: v for k, v in os.environ.items() if not k.startswith("VTT_")}
         env.update(self.env)
 
-        if free_port_env:
-            self.port = self.port or int(self.env.get(env_name("listen.port"), 0)) or free_port()
-            env[env_name("listen.host")] = HOST
-            env[env_name("listen.port")] = str(self.port)
+        picks_port = free_port_env and self.port is None and env_name("listen.port") not in self.env
 
+        for attempt in range(PORT_ATTEMPTS if picks_port else 1):
+            if free_port_env:
+                self.port = self.port or int(self.env.get(env_name("listen.port"), 0)) or free_port()
+                env[env_name("listen.host")] = HOST
+                env[env_name("listen.port")] = str(self.port)
+
+            since = self._spawn(env)
+            if not wait_ready:
+                return
+
+            try:
+                self._wait_ready(since)
+                return
+            except PortTaken:
+                if attempt == PORT_ATTEMPTS - 1 or not picks_port:
+                    raise
+                self.port = None
+
+    def _spawn(self, env: dict[str, str]) -> int:
         if not os.path.exists(self.binary):
             raise ServerStartError(f"VTT binary not found at {self.binary}; run `make build`")
 
         self.log.append(f"--- starting {self.binary} {' '.join(self.args)} in {self.workdir}")
+        since = self.log.mark()
         self.proc = subprocess.Popen(
             [self.binary, *self.args],
             cwd=self.workdir,
@@ -220,9 +244,7 @@ class ServerProcess:
         )
         self._reader = threading.Thread(target=self._drain, args=(self.proc,), daemon=True)
         self._reader.start()
-
-        if wait_ready:
-            self._wait_ready()
+        return since
 
     def ensure_started(self) -> None:
         if not self.running:
@@ -234,17 +256,17 @@ class ServerProcess:
             self.log.append(raw.decode("utf-8", errors="replace").rstrip("\n"))
         self.log.append(f"--- process {proc.pid} output closed")
 
-    def _wait_ready(self) -> None:
+    def _wait_ready(self, since: int) -> None:
+        """Ready once this process announced its own bind and answers, so a neighbour on the port can't pass for it."""
         assert self.proc is not None
         deadline = time.monotonic() + float(os.environ.get("VTT_START_TIMEOUT", START_TIMEOUT_SECONDS))
 
         while time.monotonic() < deadline:
             if self.proc.poll() is not None:
                 self._join_reader()
-                raise ServerStartError(
-                    f"server exited early with status {self.proc.returncode}:\n{self.output}"
-                )
-            if self._answers():
+                error = PortTaken if self.log.find(CANNOT_LISTEN, since) else ServerStartError
+                raise error(f"server exited early with status {self.proc.returncode}:\n{self.output}")
+            if self.log.find(LISTENING, since) and self._answers():
                 return
             time.sleep(0.02)
 
