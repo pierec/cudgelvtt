@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 329/329. Scenarios passing: 611/611.
+IDs green: 337/337. Scenarios passing: 623/623.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -31,11 +31,18 @@ IDs green: 329/329. Scenarios passing: 611/611.
 | CHAM-7 | GREEN | 1 | http |
 | PRES-1 | GREEN | 1 | http |
 | PRES-2 | GREEN | 1 | ui |
+| PRES-2b | GREEN | 2 | ui |
+| PRES-2c | GREEN | 2 | ui |
 | PRES-3 | GREEN | 3 | http |
 | PRES-5 | GREEN | 3 | http |
 | PRES-6 | GREEN | 1 | http |
 | PRES-7 | GREEN | 2 | http |
 | PRES-7b | GREEN | 1 | http |
+| PRES-8 | GREEN | 1 | ui |
+| PRES-8b | GREEN | 1 | ui |
+| PRES-8c | GREEN | 1 | ui |
+| PRES-8d | GREEN | 1 | ui |
+| PRES-8e | GREEN | 2 | ui |
 | OBJ-1 | GREEN | 1 | http |
 | OBJ-1c | GREEN | 1 | http |
 | OBJ-1b | GREEN | 1 | ui |
@@ -240,11 +247,12 @@ IDs green: 329/329. Scenarios passing: 611/611.
 | UI-10d | GREEN | 1 | ui |
 | UI-11 | GREEN | 4 | ui |
 | UI-12 | GREEN | 2 | http, ui |
-| UI-13 | GREEN | 3 | ui |
+| UI-13 | GREEN | 4 | ui |
 | UI-14 | GREEN | 3 | ui |
 | UI-14b | GREEN | 2 | ui |
 | UI-14d | GREEN | 1 | ui |
 | UI-14c | GREEN | 1 | ui |
+| UI-14e | GREEN | 1 | ui |
 | UI-15 | GREEN | 4 | ui |
 | UI-15b | GREEN | 4 | ui |
 | UI-15c | GREEN | 3 | ui |
@@ -573,7 +581,11 @@ IDs green: 329/329. Scenarios passing: 611/611.
 | per.feature | SIGTERM exits cleanly | PASS |
 | per.feature | Unwritable ops at SIGTERM fail the exit status | PASS |
 | pres.feature | Presence is empty after a restart | PASS |
+| pres.feature | The top bar counts connected members | PASS |
+| pres.feature | The roster starts closed | PASS |
 | pres.feature | The roster lists connected members | PASS |
+| pres.feature | Clicking the count again closes the roster | PASS |
+| pres.feature | Esc closes the roster | PASS |
 | pres.feature | A new connection announces a join | PASS |
 | pres.feature | A closed connection announces a leave | PASS |
 | pres.feature | A second connection announces nothing | PASS |
@@ -583,6 +595,12 @@ IDs green: 329/329. Scenarios passing: 611/611.
 | pres.feature | A rename is announced to the chamber | PASS |
 | pres.feature | A rename is announced to the renaming member | PASS |
 | pres.feature | A later snapshot carries the new name | PASS |
+| pres.feature | Another member's arrival is announced | PASS |
+| pres.feature | Another member's departure is announced | PASS |
+| pres.feature | Another member's rename is announced | PASS |
+| pres.feature | A member's own rename is not announced to them | PASS |
+| pres.feature | Members present on entry are not announced | PASS |
+| pres.feature | Members present after a reconnect are not announced | PASS |
 | room.feature | A note dropped in a room becomes its child | PASS |
 | room.feature | A drop into a room keeps the object where it was dropped | PASS |
 | room.feature | A drop out of a room keeps the object where it was dropped | PASS |
@@ -712,11 +730,13 @@ IDs green: 329/329. Scenarios passing: 611/611.
 | ui.feature | A rejected op shows a transient notice | PASS |
 | ui.feature | The client renders user text literally | PASS |
 | ui.feature | The test seam is available | PASS |
+| ui.feature | A presence notice is kept apart from other notices | PASS |
 | ui.feature | A lost soul is asked for a name | PASS |
 | ui.feature | A name given in the prompt reaches the roster | PASS |
 | ui.feature | A dismissed prompt keeps the lost-soul name | PASS |
 | ui.feature | A remembered name is applied without a prompt | PASS |
 | ui.feature | A taken remembered name falls back to the prompt | PASS |
+| ui.feature | A remembered name arrives with the newcomer | PASS |
 | ui.feature | The name prompt refuses a taken name | PASS |
 | ui.feature | A member renames from the board | PASS |
 | ui.feature | A room is drawn by its shape | PASS |
