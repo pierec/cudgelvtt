@@ -18,4 +18,4 @@ pytest.register_assert_rewrite(
     "steps.steps_common",
 )
 
-pytest_plugins = [f"steps.{path.stem}" for path in sorted(STEPS.glob("steps_*.py"))]
+pytest_plugins = ["steps.results", *(f"steps.{path.stem}" for path in sorted(STEPS.glob("steps_*.py")))]
