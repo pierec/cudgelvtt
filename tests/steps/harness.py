@@ -12,6 +12,8 @@ from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from typing import TypeVar
 
+from playwright.sync_api import Browser, Error as PlaywrightError, Playwright
+
 T = TypeVar("T")
 
 TOLERANCE = 0.01
@@ -22,6 +24,7 @@ PORT_ATTEMPTS = 5
 LISTENING = "cudgelvtt: listening on"
 CANNOT_LISTEN = "cannot listen on"
 CHROMIUM_DEFAULT = "/usr/bin/chromium"
+MISSING_BROWSER = "Executable doesn't exist"
 
 
 class ServerStartError(AssertionError):
@@ -79,8 +82,18 @@ def free_port() -> int:
         return probe.getsockname()[1]
 
 
-def chromium_executable() -> str:
-    return os.environ.get("VTT_CHROMIUM", CHROMIUM_DEFAULT)
+def launch_chromium(playwright: Playwright, *, headless: bool = True, slow_mo: float = 0) -> Browser:
+    """VTT_CHROMIUM if set; otherwise Playwright's headless shell, which costs about half the CPU, or the system Chromium."""
+    configured = os.environ.get("VTT_CHROMIUM")
+
+    if configured is None and headless:
+        try:
+            return playwright.chromium.launch(headless=True, slow_mo=slow_mo)
+        except PlaywrightError as error:
+            if MISSING_BROWSER not in error.message:
+                raise
+
+    return playwright.chromium.launch(executable_path=configured or CHROMIUM_DEFAULT, headless=headless, slow_mo=slow_mo)
 
 
 def binary_path() -> str:

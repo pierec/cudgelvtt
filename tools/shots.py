@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 
 from steps import objects as objs  # noqa: E402
-from steps.harness import ServerProcess, chromium_executable  # noqa: E402
+from steps.harness import ServerProcess, launch_chromium  # noqa: E402
 
 SHOTS = ROOT / "out" / "shots"
 OPS_PATH = re.compile(r"/c/[^/]+/ops$")
@@ -241,7 +241,7 @@ def main() -> int:
 
         try:
             with sync_playwright() as playwright:
-                browser = playwright.chromium.launch(executable_path=chromium_executable())
+                browser = launch_chromium(playwright)
                 try:
                     written = capture_all(browser, server, options.out, options.surfaces)
                 finally:
