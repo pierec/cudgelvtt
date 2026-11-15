@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 305/305. Scenarios passing: 570/570.
+IDs green: 319/326. Scenarios passing: 603/609.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -46,7 +46,7 @@ IDs green: 305/305. Scenarios passing: 570/570.
 | OBJ-4 | GREEN | 2 | http |
 | OBJ-4b | GREEN | 1 | http |
 | OBJ-4c | GREEN | 1 | ui |
-| OBJ-4d | GREEN | 2 | ui |
+| OBJ-4d | GREEN | 3 | ui |
 | OBJ-5 | GREEN | 2 | http, ui |
 | OBJ-5b | GREEN | 1 | http |
 | OBJ-6 | GREEN | 1 | http |
@@ -125,10 +125,16 @@ IDs green: 305/305. Scenarios passing: 570/570.
 | OPS-10y | GREEN | 3 | http |
 | OPS-10z | GREEN | 5 | http |
 | OPS-11 | GREEN | 1 | http |
+| OPS-12 | GREEN | 2 | http |
+| OPS-12b | GREEN | 1 | http |
+| OPS-12c | GREEN | 3 | http |
+| OPS-12d | GREEN | 2 | http |
+| OPS-12e | GREEN | 1 | http |
+| OPS-12f | GREEN | 1 | http |
 | SYNC-1 | GREEN | 2 | http |
 | SYNC-2 | GREEN | 3 | http |
 | SYNC-2b | GREEN | 1 | http |
-| SYNC-3b | GREEN | 1 | http |
+| SYNC-3b | GREEN | 2 | http |
 | SYNC-3 | GREEN | 5 | http |
 | SYNC-4 | GREEN | 3 | http |
 | SYNC-5 | GREEN | 1 | http |
@@ -136,22 +142,25 @@ IDs green: 305/305. Scenarios passing: 570/570.
 | SYNC-6b | GREEN | 1 | http |
 | SYNC-7 | GREEN | 3 | ui |
 | SYNC-7b | GREEN | 2 | ui |
-| SYNC-8 | GREEN | 1 | ui |
+| SYNC-8 | GREEN | 2 | ui |
 | SYNC-8b | GREEN | 1 | ui |
 | SYNC-9 | GREEN | 2 | http |
 | SYNC-9b | GREEN | 1 | http |
 | SYNC-10 | GREEN | 1 | ui |
+| SYNC-11 | GREEN | 2 | http |
+| SYNC-11b | GREEN | 1 | http |
+| SYNC-12 | RED | 5 | ui |
 | UNDO-1 | GREEN | 2 | ui |
 | UNDO-2 | GREEN | 2 | ui |
 | UNDO-3 | GREEN | 1 | ui |
 | UNDO-3b | GREEN | 1 | ui |
 | UNDO-4 | GREEN | 1 | ui |
 | UNDO-5 | GREEN | 1 | ui |
-| UNDO-6 | GREEN | 1 | ui |
+| UNDO-6 | GREEN | 2 | ui |
 | UNDO-7 | GREEN | 2 | ui |
 | UNDO-7b | GREEN | 1 | ui |
 | UNDO-7c | GREEN | 2 | ui |
-| UNDO-8 | GREEN | 1 | ui |
+| UNDO-8 | GREEN | 2 | ui |
 | UNDO-8b | GREEN | 1 | ui |
 | UNDO-9 | GREEN | 1 | ui |
 | UNDO-11 | GREEN | 2 | ui |
@@ -159,16 +168,17 @@ IDs green: 305/305. Scenarios passing: 570/570.
 | UNDO-12b | GREEN | 1 | ui |
 | UNDO-13 | GREEN | 2 | ui |
 | UNDO-13b | GREEN | 1 | ui |
-| UNDO-14 | GREEN | 4 | ui |
+| UNDO-14 | GREEN | 5 | ui |
 | UNDO-14b | GREEN | 1 | ui |
 | UNDO-14c | GREEN | 1 | ui |
+| UNDO-15 | GREEN | 3 | ui |
 | PER-1 | GREEN | 2 | http |
 | PER-2 | GREEN | 1 | http |
 | PER-2b | GREEN | 3 | http |
 | PER-2c | GREEN | 1 | http |
 | PER-2d | GREEN | 1 | http |
 | PER-2e | GREEN | 1 | http |
-| PER-3 | GREEN | 4 | http |
+| PER-3 | GREEN | 5 | http |
 | PER-4 | GREEN | 2 | http |
 | PER-5 | GREEN | 2 | http |
 | PER-5b | GREEN | 2 | http, ui |
@@ -176,8 +186,8 @@ IDs green: 305/305. Scenarios passing: 570/570.
 | PER-7 | GREEN | 1 | http |
 | PER-7b | GREEN | 1 | http |
 | MEM-1 | GREEN | 1 | http |
-| MEM-1a | GREEN | 2 | http |
-| MEM-1b | GREEN | 2 | http |
+| MEM-1a | GREEN | 3 | http |
+| MEM-1b | GREEN | 3 | http |
 | MEM-1c | GREEN | 1 | http |
 | MEM-1d | GREEN | 1 | http |
 | MEM-1e | GREEN | 1 | http |
@@ -195,7 +205,7 @@ IDs green: 305/305. Scenarios passing: 570/570.
 | CONF-2c | GREEN | 2 | http |
 | CONF-3 | GREEN | 3 | http |
 | API-1 | GREEN | 7 | http |
-| API-2 | GREEN | 4 | http |
+| API-2 | GREEN | 5 | http |
 | API-3 | GREEN | 1 | http |
 | API-4 | GREEN | 1 | http |
 | API-5 | GREEN | 3 | http |
@@ -218,6 +228,7 @@ IDs green: 305/305. Scenarios passing: 570/570.
 | UI-5 | GREEN | 1 | ui |
 | UI-5b | GREEN | 4 | ui |
 | UI-7 | GREEN | 2 | ui |
+| UI-7d | GREEN | 1 | ui |
 | UI-7c | GREEN | 4 | ui |
 | UI-7b | GREEN | 3 | ui |
 | UI-8 | GREEN | 2 | ui |
@@ -294,21 +305,31 @@ IDs green: 305/305. Scenarios passing: 570/570.
 | UI-33d | GREEN | 6 | ui |
 | UI-33e | GREEN | 1 | ui |
 | UI-33f | GREEN | 2 | ui |
-| UI-34 | GREEN | 1 | ui |
+| UI-34 | RED | 2 | ui |
 | UI-34c | GREEN | 1 | ui |
-| UI-34d | GREEN | 1 | ui |
-| UI-34e | GREEN | 2 | ui |
+| UI-34d | RED | 2 | ui |
+| UI-34e | RED | 3 | ui |
 | UI-34f | GREEN | 1 | ui |
 | UI-34g | GREEN | 1 | ui |
-| UI-34h | GREEN | 2 | ui |
+| UI-34h | RED | 3 | ui |
 | UI-34i | GREEN | 2 | ui |
 | UI-34j | GREEN | 1 | ui |
 | UI-34k | GREEN | 2 | ui |
 | UI-34l | GREEN | 2 | ui |
 | UI-34m | GREEN | 3 | ui |
 | UI-34n | GREEN | 3 | ui |
+| UI-34o | RED | 1 | ui |
+| UI-34p | RED | 1 | ui |
 | UI-35 | GREEN | 6 | ui |
 | UI-35b | GREEN | 1 | ui |
+| UI-36 | GREEN | 3 | ui |
+| UI-36b | GREEN | 1 | ui |
+| UI-37 | GREEN | 1 | ui |
+| UI-37b | GREEN | 1 | ui |
+| UI-37c | GREEN | 1 | ui |
+| UI-37d | GREEN | 1 | ui |
+| UI-37e | GREEN | 2 | ui |
+| UI-37f | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -414,9 +435,11 @@ IDs green: 305/305. Scenarios passing: 570/570.
 | line.feature | A free end keeps its exact position with snapping off | PASS |
 | line.feature | Dragging an attached end away detaches it | PASS |
 | mem.feature | The object quota rejects further objects | PASS |
+| mem.feature | A batch over the object quota adds nothing | PASS |
 | mem.feature | Deleting an object frees quota | PASS |
 | mem.feature | An op body over the limit is rejected | PASS |
 | mem.feature | An op within the size limit applies | PASS |
+| mem.feature | An op body under the default limit applies | PASS |
 | mem.feature | An oversized image is rejected | PASS |
 | mem.feature | The chamber image quota rejects a further upload | PASS |
 | mem.feature | A repeated image counts once | PASS |
@@ -443,6 +466,7 @@ IDs green: 305/305. Scenarios passing: 570/570.
 | obj.feature | Equal z ties draw in ascending id order | PASS |
 | obj.feature | Bring to front places the object on top | PASS |
 | obj.feature | Send to back places the object at the bottom | PASS |
+| obj.feature | Bringing several objects to the front sends one op | PASS |
 | obj.feature | Non-structural kinds may rotate | PASS |
 | obj.feature | Rotation pivots clockwise on the center | PASS |
 | obj.feature | Structural kinds cannot rotate | PASS |
@@ -517,9 +541,18 @@ IDs green: 305/305. Scenarios passing: 570/570.
 | ops.feature | A shape changed away from a polygon must drop its points | PASS |
 | ops.feature | An image must reference a stored upload | PASS |
 | ops.feature | A meta rename obeys the name limits | PASS |
+| ops.feature | A batch applies its ops as one op | PASS |
+| ops.feature | A batch validates each op after the ones before it | PASS |
+| ops.feature | A batch is rejected with the code of its rejected op | PASS |
+| ops.feature | A rejected op rejects the whole batch | PASS |
+| ops.feature | A batch skips an op on a vanished object | PASS |
+| ops.feature | A batch of only vanished objects is a no-op | PASS |
+| ops.feature | A resubmitted batch applies once | PASS |
+| ops.feature | A malformed batch is rejected | PASS |
 | per.feature | Each chamber has its own directory | PASS |
 | per.feature | Removing a chamber's directory removes the chamber | PASS |
 | per.feature | Applied ops are retained in a log | PASS |
+| per.feature | A batch survives a restart | PASS |
 | per.feature | A flushed op survives a crash | PASS |
 | per.feature | A graceful stop writes pending ops | PASS |
 | per.feature | An unloaded chamber keeps its ops through a crash | PASS |
@@ -597,11 +630,16 @@ IDs green: 305/305. Scenarios passing: 570/570.
 | sync.feature | A gesture shows a local preview | PASS |
 | sync.feature | A rejected gesture discards its preview | PASS |
 | sync.feature | A drag emits one op on release | PASS |
+| sync.feature | A group drag emits one op on release | PASS |
 | sync.feature | A release in place emits no op | PASS |
 | sync.feature | A stalled subscriber is disconnected | PASS |
 | sync.feature | A stalled subscriber does not delay the others | PASS |
 | sync.feature | A dropped subscriber catches up on reconnect | PASS |
 | sync.feature | A client sends ops one at a time | PASS |
+| sync.feature | A batch arrives as one op event | PASS |
+| sync.feature | A batch event omits skipped ops | PASS |
+| sync.feature | A delete in a batch carries its own effects | PASS |
+| sync.feature | A batch event carries the assigned z of each add | PASS |
 | ui.feature | Each tool can be selected | PASS |
 | ui.feature | The wheel zooms the view | PASS |
 | ui.feature | The reset control restores the zoom | PASS |
@@ -632,11 +670,12 @@ IDs green: 305/305. Scenarios passing: 570/570.
 | ui.feature | A pasted image becomes the selection | PASS |
 | ui.feature | A click selects an object | PASS |
 | ui.feature | Shift-click extends the selection | PASS |
+| ui.feature | Shift-click on a selected object deselects it | PASS |
 | ui.feature | A click in an ellipse's box corner selects nothing | PASS |
 | ui.feature | A click outside a POI's outline hits the object below | PASS |
 | ui.feature | A click inside a polygon's outline selects it | PASS |
 | ui.feature | A click inside a polygon's box but outside its outline selects nothing | PASS |
-| ui.feature | The Del key deletes with one op per object | PASS |
+| ui.feature | The Del key deletes the selection with one op | PASS |
 | ui.feature | The Backspace key deletes the selection | PASS |
 | ui.feature | The popover deletes the selection | PASS |
 | ui.feature | Snapping starts on | PASS |
@@ -827,7 +866,7 @@ IDs green: 305/305. Scenarios passing: 570/570.
 | ui.feature | The tool options' default swatch restores the kind's default color | PASS |
 | ui.feature | Copying an object sends nothing | PASS |
 | ui.feature | A paste centers the copy on the pointer | PASS |
-| ui.feature | Copying several objects keeps the earlier copy | PASS |
+| ui.feature | Copying with nothing selected keeps the earlier copy | PASS |
 | ui.feature | A paste snaps to the grid | PASS |
 | ui.feature | A paste inside a room joins that room | PASS |
 | ui.feature | A paste with the pointer off the board lands beside the original | PASS |
@@ -853,6 +892,23 @@ IDs green: 305/305. Scenarios passing: 570/570.
 | ui.feature | Esc closes the help | PASS |
 | ui.feature | The close button closes the help | PASS |
 | ui.feature | The help lists a shortcut | PASS |
+| ui.feature | Pasting several objects keeps their arrangement | FAIL |
+| ui.feature | A paste of several objects sends one op | FAIL |
+| ui.feature | A paste of several objects snaps the first copied object | FAIL |
+| ui.feature | Pasted objects become the selection | FAIL |
+| ui.feature | A line between copied objects stays attached to their copies | FAIL |
+| ui.feature | A child copied with its room is pasted once | FAIL |
+| ui.feature | A drag on empty board selects the objects inside | PASS |
+| ui.feature | An object partly inside the rectangle stays unselected | PASS |
+| ui.feature | A drag around nothing clears the selection | PASS |
+| ui.feature | A shift-drag on empty board adds to the selection | PASS |
+| ui.feature | Dragging a selected object moves the whole selection | PASS |
+| ui.feature | Dragging an unselected object moves it alone | PASS |
+| ui.feature | A group move snaps the dragged object | PASS |
+| ui.feature | A group move snaps no POI to a room's outline | PASS |
+| ui.feature | A child moves with its selected room | PASS |
+| ui.feature | A group move leaves a fully attached line unpatched | PASS |
+| ui.feature | A group move parents each object where it lands | PASS |
 | undo.feature | A reload empties the history | PASS |
 | undo.feature | A second tab has its own history | PASS |
 | undo.feature | An echoed op enters the history | PASS |
@@ -884,3 +940,7 @@ IDs green: 305/305. Scenarios passing: 570/570.
 | undo.feature | The keyboard shortcut undoes | PASS |
 | undo.feature | The keyboard shortcut redoes | PASS |
 | undo.feature | Ctrl+Z during note editing leaves the history alone | PASS |
+| undo.feature | Undoing a group move sends one batch | PASS |
+| undo.feature | Undoing a group move returns every object | PASS |
+| undo.feature | Redo re-applies a group move | PASS |
+| undo.feature | A group move by someone else blocks the undo | PASS |
