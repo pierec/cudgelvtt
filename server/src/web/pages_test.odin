@@ -64,7 +64,7 @@ the_board_shell_loads_its_bundle_and_stylesheet :: proc(t: ^testing.T) {
 	testing.expect(t, strings.contains(BOARD_SHELL_PAGE, `<script type="module" src="/static/board.js"></script>`))
 	testing.expect(t, strings.contains(BOARD_SHELL_PAGE, `<link rel="stylesheet" href="/static/board.css">`))
 
-	for name in ([]string{"board.js", "board.css", "shared.js"}) {
+	for name in ([]string{"board.js", "board.css"}) {
 		_, known := static_asset(name)
 
 		testing.expectf(t, known, "%s is not a static asset", name)

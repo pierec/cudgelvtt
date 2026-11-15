@@ -1,6 +1,4 @@
 import { generateChamberName } from "../domain/chamber-names";
-import { takeRememberedName } from "../state/naming";
-import type { Joined } from "../state/naming";
 
 function required<T extends Element>(root: ParentNode, selector: string): T {
   const found = root.querySelector<T>(selector);
@@ -89,8 +87,7 @@ async function join(obol: string): Promise<void> {
   });
 
   if (response.ok) {
-    const joined: Joined = await response.json();
-    await takeRememberedName(joined);
+    const joined: { url: string } = await response.json();
     location.assign(joined.url);
     return;
   }
