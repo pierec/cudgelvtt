@@ -1,7 +1,7 @@
 BIN := out/cudgelvtt
 BDD_WORKERS ?= 3
 
-.PHONY: all build release run test client client-check client-test client-audit client-signatures lockfile-check test-bdd test-transport step-lint spec-coverage check check-arch gate hooks vet clean deps
+.PHONY: all build release run test client client-check client-test client-audit client-signatures lockfile-check browser test-bdd test-transport step-lint spec-coverage check check-arch gate hooks vet clean deps
 
 all: build
 
@@ -45,6 +45,9 @@ client-signatures:
 
 lockfile-check:
 	uv run tools/lockfile_check.py
+
+browser:
+	uv run playwright install chromium-headless-shell
 
 test-bdd:
 	uv run pytest -n $(BDD_WORKERS) --dist worksteal $(ARGS)
