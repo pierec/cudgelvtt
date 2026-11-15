@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 303/303. Scenarios passing: 559/559.
+IDs green: 305/305. Scenarios passing: 570/570.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -216,6 +216,7 @@ IDs green: 303/303. Scenarios passing: 559/559.
 | UI-4d | GREEN | 1 | ui |
 | UI-4c | GREEN | 1 | ui |
 | UI-5 | GREEN | 1 | ui |
+| UI-5b | GREEN | 4 | ui |
 | UI-7 | GREEN | 2 | ui |
 | UI-7c | GREEN | 4 | ui |
 | UI-7b | GREEN | 3 | ui |
@@ -294,7 +295,6 @@ IDs green: 303/303. Scenarios passing: 559/559.
 | UI-33e | GREEN | 1 | ui |
 | UI-33f | GREEN | 2 | ui |
 | UI-34 | GREEN | 1 | ui |
-| UI-34b | GREEN | 1 | ui |
 | UI-34c | GREEN | 1 | ui |
 | UI-34d | GREEN | 1 | ui |
 | UI-34e | GREEN | 2 | ui |
@@ -304,8 +304,10 @@ IDs green: 303/303. Scenarios passing: 559/559.
 | UI-34i | GREEN | 2 | ui |
 | UI-34j | GREEN | 1 | ui |
 | UI-34k | GREEN | 2 | ui |
-| UI-34l | GREEN | 1 | ui |
-| UI-35 | GREEN | 5 | ui |
+| UI-34l | GREEN | 2 | ui |
+| UI-34m | GREEN | 3 | ui |
+| UI-34n | GREEN | 3 | ui |
+| UI-35 | GREEN | 6 | ui |
 | UI-35b | GREEN | 1 | ui |
 
 ## Scenarios
@@ -624,6 +626,10 @@ IDs green: 303/303. Scenarios passing: 559/559.
 | ui.feature | Ending an unchanged edit sends nothing | PASS |
 | ui.feature | A drag handle resizes a note | PASS |
 | ui.feature | Dropping an image uploads it then adds it | PASS |
+| ui.feature | Pasting an image uploads it then adds it | PASS |
+| ui.feature | A pasted image is centered on the pointer | PASS |
+| ui.feature | A pasted image with the pointer off the board lands in the middle of the view | PASS |
+| ui.feature | A pasted image becomes the selection | PASS |
 | ui.feature | A click selects an object | PASS |
 | ui.feature | Shift-click extends the selection | PASS |
 | ui.feature | A click in an ellipse's box corner selects nothing | PASS |
@@ -821,7 +827,6 @@ IDs green: 303/303. Scenarios passing: 559/559.
 | ui.feature | The tool options' default swatch restores the kind's default color | PASS |
 | ui.feature | Copying an object sends nothing | PASS |
 | ui.feature | A paste centers the copy on the pointer | PASS |
-| ui.feature | A reload drops the copy | PASS |
 | ui.feature | Copying several objects keeps the earlier copy | PASS |
 | ui.feature | A paste snaps to the grid | PASS |
 | ui.feature | A paste inside a room joins that room | PASS |
@@ -834,9 +839,17 @@ IDs green: 303/303. Scenarios passing: 559/559.
 | ui.feature | Undo removes a pasted room with its contents | PASS |
 | ui.feature | Each paste of a copy adds a new object | PASS |
 | ui.feature | Ctrl+V while editing a note pastes no object | PASS |
+| ui.feature | Ctrl+V while editing a note pastes no image | PASS |
+| ui.feature | A copy outlasts a reload | PASS |
+| ui.feature | An image copied after an object is pasted instead of it | PASS |
+| ui.feature | An object copied after an image is pasted instead of it | PASS |
+| ui.feature | A copied note pastes into another chamber | PASS |
+| ui.feature | A copied image is refused in another chamber | PASS |
+| ui.feature | A copied room holding an image is refused in another chamber | PASS |
 | ui.feature | The toolbar offers help instead of undo and redo | PASS |
 | ui.feature | The help button opens the help | PASS |
 | ui.feature | The help explains dropping an image | PASS |
+| ui.feature | The help explains pasting an image | PASS |
 | ui.feature | Esc closes the help | PASS |
 | ui.feature | The close button closes the help | PASS |
 | ui.feature | The help lists a shortcut | PASS |
