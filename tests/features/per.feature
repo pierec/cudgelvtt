@@ -16,8 +16,8 @@ Feature: Persistence
     And a visitor requests the chamber page
     Then the request is rejected with status 404 and code "unknown_chamber"
 
-  @PER-2 @http
-  Scenario: Applied ops are retained in a log
+  @PER-3b @OPS-8 @http
+  Scenario: A retry after a restart returns the original seq
     Given a chamber with Alice connected
     When Alice adds 3 notes
     And Alice resubmits the first op after the server restarts
@@ -122,19 +122,68 @@ Feature: Persistence
     Given a server configured with:
       | op_log_retain | 5 |
     And a chamber with Alice connected
-    When Alice adds 20 notes
+    And Alice added 70 notes
+    And the server log recorded "event=op_log_truncated" for the chamber
+    When the server restarts
     And Alice reconnects
-    Then Alice's snapshot has 20 objects
+    Then Alice's snapshot has 70 objects
 
-  @PER-4 @http
+  @PER-4 @PER-3 @http
   Scenario: Truncation keeps seq numbering
     Given a server configured with:
       | op_log_retain | 5 |
     And a chamber with Alice connected
-    And Alice added 20 notes
+    And Alice added 70 notes
+    And the server log recorded "event=op_log_truncated" for the chamber
     When the server restarts
     And Alice adds a note "Next" at (1, 2)
-    Then the response carries seq 21
+    Then the response carries seq 71
+
+  @PER-2 @PER-4b @PER-4c @http
+  Scenario: Truncation removes the ops past the newest op_log_retain
+    Given a server configured with:
+      | op_log_retain | 5 |
+    And a chamber with Alice connected
+    When Alice adds 70 notes
+    Then the server log records "event=op_log_truncated" at debug for the chamber with count 65
+
+  @PER-4b @http
+  Scenario: An op log within the slack is not truncated
+    Given a server configured with:
+      | op_log_retain | 5 |
+    And a chamber with Alice connected
+    When Alice adds 69 notes
+    And the chamber has been flushed
+    Then the server log has no "event=op_log_truncated" for the chamber
+
+  @PER-4d @http
+  Scenario: A zero op_log_retain removes every op
+    Given a server configured with:
+      | op_log_retain | 0 |
+    And a chamber with Alice connected
+    When Alice adds 65 notes
+    Then the server log records "event=op_log_truncated" at debug for the chamber with count 65
+
+  @PER-3 @PER-4d @http
+  Scenario: A restart after an emptied op log continues the seq sequence
+    Given a server configured with:
+      | op_log_retain | 0 |
+    And a chamber with Alice connected
+    And Alice added 65 notes
+    And the server log recorded "event=op_log_truncated" for the chamber
+    When the server restarts
+    And Alice adds a note "Next" at (1, 2)
+    Then the response carries seq 66
+
+  @PER-3b @OPS-8 @http
+  Scenario: A retry after a restart is recognized with an emptied op log
+    Given a server configured with:
+      | op_log_retain | 0 |
+    And a chamber with Alice connected
+    And Alice added 65 notes
+    And the server log recorded "event=op_log_truncated" for the chamber
+    When Alice resubmits the op with seq 65 after the server restarts
+    Then the response carries seq 65
 
   @PER-5 @http
   Scenario: An image is named by its content hash
