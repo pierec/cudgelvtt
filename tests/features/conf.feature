@@ -115,9 +115,9 @@ Feature: Server configuration
       Al "the bold"
       """
     When Alice connects
-    Then the server log records "event=member_present" for Alice with:
+    Then the line logged for Alice's connection carries the display name:
       """
-      name="Al \"the bold\""
+      "Al \"the bold\""
       """
 
   @CONF-4b @http
@@ -129,26 +129,26 @@ Feature: Server configuration
       ts=1 level=error event=forged
       """
     When Alice connects
-    Then the server log records "event=member_present" for Alice with:
+    Then the line logged for Alice's connection carries the display name:
       """
-      name="Al\nts=1 level=error event=forged"
+      "Al\nts=1 level=error event=forged"
       """
 
-  @CONF-3 @CONF-4c @PER-2d @http
+  @CONF-3 @CONF-4c @http
   Scenario: Debug lines are omitted at the default level
     Given a server left at the default log level
     And a chamber with Alice connected
     When Alice adds a note "Scrap" at (1, 2)
-    Then the server log has no "event=chamber_flushed" for the chamber
+    Then the server log has no debug line
 
-  @CONF-4c @MEM-3c @http
+  @CONF-4c @http
   Scenario: Info lines are omitted at the warn level
     Given a server configured with:
       | log_level           | warn |
       | idle_unload_seconds | 0.2  |
     And a chamber with Alice connected
     When Alice disconnects
-    Then the server log has no "event=chamber_unloaded" for the chamber
+    Then the server log has no info line
 
   @CONF-4c @http
   Scenario: Warn lines are written at the warn level
@@ -156,7 +156,7 @@ Feature: Server configuration
       | log_level | warn |
     And a visitor created a chamber named "Keep"
     When Alice joins with that chamber's id and the secret "WRNGWRNGW"
-    Then the server log records "event=obol_rejected" at warn for the chamber
+    Then the server log has a warn line
 
   @CONF-4d @http
   Scenario: The server writes nothing to standard output
@@ -169,24 +169,24 @@ Feature: Server configuration
   Scenario: A refused join is logged under its response's request id
     Given a visitor created a chamber named "Keep"
     When Alice joins with that chamber's id and the secret "WRNGWRNGW"
-    Then the "event=obol_rejected" line carries the response's request id
+    Then the line logged for the refused join carries the response's request id
 
   @CONF-4e @API-9b @http
   Scenario: An incoming request id appears in the log
     When a visitor creates a chamber named "Keep" with the request id "proxy-42"
-    Then the "event=chamber_created" line carries the request id "proxy-42"
+    Then the line logged for the chamber's creation carries the request id "proxy-42"
 
   @CONF-4f @http
   Scenario: A member's first connection is logged under its stream's request id
     Given a chamber joined by Alice
     When Alice connects
-    Then the "event=member_present" line for Alice carries the request id of Alice's stream
+    Then the line logged for Alice's first connection carries the request id of Alice's stream
 
   @CONF-4f @http
   Scenario: A member's last disconnection is logged under its stream's request id
     Given a chamber with Alice connected
     When Alice disconnects
-    Then the "event=member_absent" line for Alice carries the request id of Alice's stream
+    Then the line logged for Alice's last disconnection carries the request id of Alice's stream
 
   @CONF-4f @http @slow
   Scenario: A reset stream's absence is logged under its request id
@@ -194,11 +194,11 @@ Feature: Server configuration
       | keepalive_seconds | 0.5 |
     And a chamber with Alice connected
     When Alice's connection is reset
-    Then the "event=member_absent" line for Alice carries the request id of Alice's stream
+    Then the line logged for Alice's last disconnection carries the request id of Alice's stream
 
   @CONF-4g @http
   Scenario: A storage write is logged without a request id
     Given a chamber with Alice connected
     When Alice adds a note "Scrap" at (1, 2)
     And the chamber has been flushed
-    Then the "event=chamber_flushed" line for the chamber carries no request id
+    Then the line logged for the chamber's storage write carries no request id

@@ -105,13 +105,13 @@ Feature: Resource limits and eviction
     When Alice places a note "Extra"
     Then Alice has 1 notice
 
-  @MEM-3 @MEM-3c @http @slow
+  @MEM-3 @http @slow
   Scenario: An idle chamber is unloaded
     Given a server configured with:
       | idle_unload_seconds | 0.5 |
     And a chamber with Alice connected
     When Alice disconnects
-    Then the server log records "event=chamber_unloaded" for the chamber within 2 seconds
+    Then the chamber is unloaded within 2 seconds
 
   @MEM-3 @http @slow
   Scenario: A connected chamber stays loaded
@@ -119,27 +119,27 @@ Feature: Resource limits and eviction
       | idle_unload_seconds | 0.5 |
     And a chamber with Alice connected
     When 2 seconds pass
-    Then the server log has no "event=chamber_unloaded" for the chamber
+    Then the chamber is not unloaded
 
-  @MEM-3b @MEM-3c @http @slow
+  @MEM-3b @http @slow
   Scenario: Reconnecting after an unload restores identical state
     Given a server configured with:
       | idle_unload_seconds | 0.5 |
     And a chamber with Alice connected
     And a note "Scrap" at (1, 2)
     And Alice disconnected
-    And the server log recorded "event=chamber_unloaded" for the chamber
+    And the chamber has been unloaded
     When Alice reconnects
-    Then the server log records "event=chamber_loaded" for the chamber within 2 seconds
+    Then the chamber is loaded within 2 seconds
     And Alice's snapshot has "Scrap" at (1, 2)
 
-  @MEM-4 @MEM-3c @http
+  @MEM-4 @http
   Scenario: The least recently used idle chamber is evicted
     Given a server configured with:
       | max_loaded_chambers | 1 |
     And a chamber "First" that has been used and left idle
     When Alice joins and connects to a new chamber
-    Then the server log records "event=chamber_evicted" for chamber "First" within 2 seconds
+    Then chamber "First" is evicted within 2 seconds
 
   @MEM-4 @http
   Scenario: The byte limit also triggers eviction
@@ -147,7 +147,7 @@ Feature: Resource limits and eviction
       | max_loaded_bytes | 1 |
     And a chamber "First" that has been used and left idle
     When Alice joins and connects to a new chamber
-    Then the server log records "event=chamber_evicted" for chamber "First" within 2 seconds
+    Then chamber "First" is evicted within 2 seconds
 
   @MEM-4b @http
   Scenario: A chamber with subscribers is never evicted
@@ -155,4 +155,4 @@ Feature: Resource limits and eviction
       | max_loaded_chambers | 1 |
     And a chamber "First" with Bob connected
     When Alice joins and connects to a new chamber
-    Then the server log has no "event=chamber_evicted" for chamber "First"
+    Then chamber "First" is not evicted

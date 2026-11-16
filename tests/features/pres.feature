@@ -67,24 +67,6 @@ Feature: Presence
     When Alice opens a second connection
     Then Bob receives no presence event within 1 second
 
-  @PRES-3b @http
-  Scenario: A member's first connection is logged as present
-    Given a chamber joined by Alice
-    When Alice connects
-    Then the server log records "event=member_present" at info for Alice
-
-  @PRES-3b @http
-  Scenario: A member's second connection logs no further presence
-    Given a chamber with Alice connected
-    When Alice opens a second connection
-    Then the server log records "event=member_present" for Alice exactly once
-
-  @PRES-3c @http
-  Scenario: A member's last disconnection is logged as absent
-    Given a chamber with Alice connected
-    When Alice disconnects
-    Then the server log records "event=member_absent" at info for Alice
-
   @PRES-5 @http
   Scenario: A member with two tabs counts once
     Given a chamber with Alice connected

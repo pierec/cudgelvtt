@@ -31,7 +31,7 @@ Feature: Persistence
     And Alice reconnects
     Then Alice's snapshot has "B" at (50, 10)
 
-  @PER-2b @PER-2d @http
+  @PER-2b @http
   Scenario: A flushed op survives a crash
     Given a chamber with Alice connected
     When Alice adds a note "Scrap" at (1, 2)
@@ -59,7 +59,7 @@ Feature: Persistence
     And a chamber with Alice connected
     And a note "Scrap" at (1, 2)
     And Alice disconnected
-    And the server log recorded "event=chamber_unloaded" for the chamber
+    And the chamber has been unloaded
     When the server is killed with SIGKILL
     And the server is started again
     And Alice reconnects
@@ -77,6 +77,13 @@ Feature: Persistence
     And the server is started again
     And Alice reconnects
     Then Alice's snapshot has "Scrap" at (1, 2)
+
+  @PER-2f @http
+  Scenario: A write that drops ops is reported at error
+    Given a chamber with Alice connected
+    And the chamber's directory has been removed
+    When Alice adds a note "Scrap" at (1, 2)
+    Then the server reports at error 1 op lost from the chamber within 2 seconds
 
   @PER-2c @http @slow
   Scenario: A crash under load leaves consistent state
@@ -123,7 +130,7 @@ Feature: Persistence
       | op_log_retain | 5 |
     And a chamber with Alice connected
     And Alice added 70 notes
-    And the server log recorded "event=op_log_truncated" for the chamber
+    And the chamber's op log has been truncated
     When the server restarts
     And Alice reconnects
     Then Alice's snapshot has 70 objects
@@ -134,18 +141,18 @@ Feature: Persistence
       | op_log_retain | 5 |
     And a chamber with Alice connected
     And Alice added 70 notes
-    And the server log recorded "event=op_log_truncated" for the chamber
+    And the chamber's op log has been truncated
     When the server restarts
     And Alice adds a note "Next" at (1, 2)
     Then the response carries seq 71
 
-  @PER-2 @PER-4b @PER-4c @http
+  @PER-2 @PER-4b @http
   Scenario: Truncation removes the ops past the newest op_log_retain
     Given a server configured with:
       | op_log_retain | 5 |
     And a chamber with Alice connected
     When Alice adds 70 notes
-    Then the server log records "event=op_log_truncated" at debug for the chamber with count 65
+    Then 65 ops are removed from the chamber's op log
 
   @PER-4b @http
   Scenario: An op log within the slack is not truncated
@@ -154,7 +161,7 @@ Feature: Persistence
     And a chamber with Alice connected
     When Alice adds 69 notes
     And the chamber has been flushed
-    Then the server log has no "event=op_log_truncated" for the chamber
+    Then the chamber's op log is not truncated
 
   @PER-4d @http
   Scenario: A zero op_log_retain removes every op
@@ -162,7 +169,7 @@ Feature: Persistence
       | op_log_retain | 0 |
     And a chamber with Alice connected
     When Alice adds 65 notes
-    Then the server log records "event=op_log_truncated" at debug for the chamber with count 65
+    Then 65 ops are removed from the chamber's op log
 
   @PER-3 @PER-4d @http
   Scenario: A restart after an emptied op log continues the seq sequence
@@ -170,7 +177,7 @@ Feature: Persistence
       | op_log_retain | 0 |
     And a chamber with Alice connected
     And Alice added 65 notes
-    And the server log recorded "event=op_log_truncated" for the chamber
+    And the chamber's op log has been truncated
     When the server restarts
     And Alice adds a note "Next" at (1, 2)
     Then the response carries seq 66
@@ -181,7 +188,7 @@ Feature: Persistence
       | op_log_retain | 0 |
     And a chamber with Alice connected
     And Alice added 65 notes
-    And the server log recorded "event=op_log_truncated" for the chamber
+    And the chamber's op log has been truncated
     When Alice resubmits the op with seq 65 after the server restarts
     Then the response carries seq 65
 
@@ -232,4 +239,4 @@ Feature: Persistence
     And a note "Scrap" at (1, 2)
     When the server receives SIGTERM
     Then the server process exits with a non-zero status within 10 seconds
-    And the server log records "event=chamber_ops_lost" at error for the chamber within 1 seconds
+    And the server reports at error 1 op lost from the chamber within 1 seconds
