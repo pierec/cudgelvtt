@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.40, frozen for the v1 acceptance suite.
+Status: v0.41, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -48,6 +48,7 @@ Non-goals for v1 (the explicit cut line):
 - Undo of `clear` or `meta` ops. Undo history that survives a page reload.
 - Unit conversion: "1 square = 5 ft" is a display annotation at most.
 - Stretching an image out of its aspect ratio; the server still accepts any positive image size ([OPS-10n]).
+- Client addresses in the server log; a reverse proxy logs them.
 
 ---
 
@@ -106,6 +107,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [CHAM-1] Anyone who can reach the server MAY create a chamber via `POST /chambers`; creation is unauthenticated.
 - [CHAM-1b] The chamber name is optional at creation and defaults to "Untitled chamber".
 - [CHAM-1c] A chamber name MUST be 1 to 120 characters after trimming; otherwise the request is rejected with `invalid_name`.
+- [CHAM-1d] Creating a chamber is logged at info as one line containing `event=chamber_created` and `id=<chamber id>`.
 - [CHAM-2] Chamber ids are server-generated 8-character codes from the alphabet `23456789ABCDEFGHJKMNPQRSTUVWXYZ`. The share URL is `/c/{id}`.
 - [CHAM-2b] `GET /c/{id}` with a non-canonical case MUST respond 308 redirecting to the canonical uppercase id, so a code read aloud and typed in lowercase works.
 - [CHAM-2c] (tombstone) withdrawn: joining no longer names the chamber in its path; the obol carries the id ([CHAM-3]) and the cookie path is canonical per [CHAM-4b].
@@ -114,6 +116,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [CHAM-3c] The readable obol is returned exactly once, in the `POST /chambers` response; no other response ever contains it.
 - [CHAM-3e] Obol comparison is case-insensitive.
 - [CHAM-3f] Hyphens and whitespace in a submitted obol are ignored, so an obol read aloud or regrouped still opens its chamber.
+- [CHAM-3g] Neither a chamber's readable obol nor a submitted obol, nor the secret part of either, MUST appear in the server log at any level.
 - [CHAM-4] Joining requires only the obol, via `POST /join`. An obol that is malformed, names no chamber, or carries a wrong secret is rejected with `invalid_obol`.
 - [CHAM-4b] On join success the server issues a signed session cookie that is `HttpOnly`, `SameSite=Lax`, path-scoped to `/c/{canonical id}`, with `Max-Age` equal to `session_ttl_seconds`, and `Secure` when `public_base_url` starts with `https://`.
 - [CHAM-4c] Each successful join mints a new `client_id`; the cookie carries that `client_id` and the display name.
@@ -122,6 +125,10 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [CHAM-4f] A join gives the member a lost-soul display name: `Lost soul #` followed by 4 random characters from the [CHAM-2] alphabet (`Lost soul #K7QM`), drawn again while a connected member of the chamber holds it.
 - [CHAM-4g] A member changes their display name via `POST /c/{id}/name`; the server re-issues the session cookie, with the same `client_id` and attributes, carrying the new name.
 - [CHAM-4h] `POST /c/{id}/join` joins like `POST /join` ([CHAM-4]), but only into the chamber named in its path: an obol for any other chamber is rejected with `invalid_obol`, and no session is issued. The join form at `GET /c/{id}` uses it.
+- [CHAM-4i] An accepted join is logged at info as one line containing `event=member_joined`, `id=<chamber id>`, `client_id=<the new client_id>`, and `name=<the member's display name>`.
+- [CHAM-4j] A `POST /join` refused with `invalid_obol` is logged at warn as one line containing `event=obol_rejected`, plus `id=<chamber id>` when the obol's id part names an existing chamber. A malformed obol, or one whose id part names no chamber, is logged without `id`.
+- [CHAM-4k] A `POST /c/{id}/join` refused with `invalid_obol` is logged at warn as one line containing `event=obol_rejected` and `id=<the chamber in the path>`, whichever chamber the obol names. A join through the path of a chamber that does not exist is refused with `unknown_chamber` and is not logged as `obol_rejected`.
+- [CHAM-4l] The value of a session cookie MUST NOT appear in the server log at any level.
 - [CHAM-5] (tombstone) withdrawn: display names are unique among connected members ([CHAM-5b]).
 - [CHAM-5b] No two connected members of a chamber share a display name; names compare ignoring case.
 - [CHAM-5c] A rename to a name that another connected member holds is rejected with `name_taken`; a member may change the case of their own name.
@@ -138,6 +145,8 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [PRES-2b] Clicking the count opens the roster: the display names of the connected members.
 - [PRES-2c] Clicking the count again, or pressing Esc, closes the roster.
 - [PRES-3] A client's first connection broadcasts a `join` presence event and its last connection's end broadcasts a `leave` presence event, to all other connections.
+- [PRES-3b] A client's first connection to a chamber is logged at info as one line containing `event=member_present`, `id=<chamber id>`, `client_id=<client_id>`, and `name=<the display name it is connected under>`.
+- [PRES-3c] The end of a client's last connection to a chamber is logged at info as one line containing `event=member_absent`, `id=<chamber id>`, `client_id=<client_id>`, and `name=<display name>`.
 - [PRES-5] A client with several simultaneous connections appears once in `peers` and counts once in `count`.
 - [PRES-6] A connection reset by the peer produces its `leave` within two keepalive intervals.
 - [PRES-7] A display name change broadcasts a `rename` presence event, carrying the new name, to every connection of the chamber, including the renaming member's own.
@@ -375,7 +384,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [PER-2] Every applied op is recorded in an op log with its seq, op_id, client_id, type, payload, and timestamp.
 - [PER-2b] An applied op MUST be written to storage within `flush_interval_seconds`, and before its chamber unloads or the server stops gracefully. A server process crash MAY lose ops not yet written.
 - [PER-2c] After a crash, storage MUST hold each chamber's state as of some seq, with the projection and that seq agreeing. The op log holds a contiguous prefix of the seq sequence, except where a permanent write failure dropped ops: the chamber's full in-memory state is then written to storage, and the op log keeps the gap.
-- [PER-2d] Each write of a chamber's ops to storage is logged as one line containing `event=chamber_flushed`, `id=<chamber id>`, and `seq=<highest seq written>`.
+- [PER-2d] Each write of a chamber's ops to storage is logged at debug as one line containing `event=chamber_flushed`, `id=<chamber id>`, and `seq=<highest seq written>`.
 - [PER-2e] When a chamber's last subscriber disconnects, its unwritten ops MUST be written without waiting for `flush_interval_seconds`.
 - [PER-3] A restarted server serves the same chamber state and continues the same `seq` sequence.
 - [PER-4] The op log MAY be truncated to the latest `op_log_retain` ops; truncation has no client-visible effect.
@@ -383,7 +392,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [PER-5b] Image files are never auto-deleted in v1, which is what lets [UNDO-7] restore a deleted image.
 - [PER-6] A copy of the data directory taken while the server is stopped is a complete backup.
 - [PER-7] On SIGTERM the server closes its streams and storage and exits with status 0 once every acknowledged op is written.
-- [PER-7b] If acknowledged ops still cannot be written when the server stops, it logs one line per affected chamber containing `event=chamber_ops_lost`, `id=<chamber id>`, and `count=<ops>`, and exits with a non-zero status.
+- [PER-7b] If acknowledged ops still cannot be written when the server stops, it logs at error one line per affected chamber containing `event=chamber_ops_lost`, `id=<chamber id>`, and `count=<ops>`, and exits with a non-zero status.
 
 ## MEM — Resource limits & eviction
 
@@ -402,7 +411,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [MEM-2] A quota violation is rejected with its machine-readable code, and the client surfaces a transient notice.
 - [MEM-3] A chamber with no subscribers for `idle_unload_seconds` is unloaded.
 - [MEM-3b] Unloading and reloading MUST be transparent: the next request reloads the chamber and returns identical state.
-- [MEM-3c] Loads, idle unloads, and pressure evictions are each logged as one line containing `event=chamber_loaded`, `event=chamber_unloaded`, or `event=chamber_evicted`, and `id=<chamber id>`.
+- [MEM-3c] Loads, idle unloads, and pressure evictions are each logged at info as one line containing `event=chamber_loaded`, `event=chamber_unloaded`, or `event=chamber_evicted`, and `id=<chamber id>`.
 - [MEM-4] When loaded chambers exceed `max_loaded_chambers` or estimated loaded bytes exceed `max_loaded_bytes`, the server evicts least-recently-used idle chambers.
 - [MEM-4b] A chamber with live subscribers MUST NOT be evicted.
 
@@ -429,7 +438,15 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | `session_ttl_seconds`       | `2592000`   | [CHAM-4b]; 30 days                              |
   | `op_log_retain`             | `100000`    | [PER-4]                                         |
   | `flush_interval_seconds`    | `0.1`       | [PER-2b]; fractions allowed                     |
-  | `log_level`                 | `info`      | debug, info, warn, error                        |
+  | `log_level`                 | `info`      | debug, info, warn, error; [CONF-4c]             |
+
+- [CONF-4] Each server log line, startup errors included, is a sequence of space-separated `key=value` fields that begins with `ts=<UTC timestamp in RFC 3339 form with millisecond precision and a Z suffix>`, `level=<debug|info|warn|error>`, and `event=<event name>`.
+- [CONF-4b] A field value that is empty, or holds whitespace, a double quote, an equals sign, a backslash, a control character, a line or paragraph separator, or bytes that are not UTF-8, is written double-quoted with backslash escapes, so each logged event is exactly one line.
+- [CONF-4c] The server writes a log line only when its level is at or above `log_level`, in the order debug, info, warn, error.
+- [CONF-4d] The server writes its log to standard error and nothing to standard output.
+- [CONF-4e] Every log line written while the server handles a request carries `request_id=<the request's id>`, whatever code writes it.
+- [CONF-4f] `member_present` and `member_absent` carry the `request_id` of the event stream request whose connection began or ended, however that connection ends.
+- [CONF-4g] A log line written outside any request carries no `request_id`. This covers storage writes, idle unloads and evictions, startup, and `server_listening`.
 
 ## API — API surface
 
@@ -479,6 +496,9 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [API-6] Image responses carry the sniffed `Content-Type` and `X-Content-Type-Options: nosniff`.
 - [API-8] `POST /chambers` takes a JSON body `{name?}`, `POST /join` and `POST /c/{id}/join` take `{obol}`, and `POST /c/{id}/name` takes `{name}`.
 - [API-7] An image path that is not a stored file of this chamber, including any traversal attempt, responds 404 `not_found`.
+- [API-9] Every response carries an `X-Request-Id` header naming the request's id. That includes error responses, redirects, and the response head of an event stream.
+- [API-9b] A request that carries exactly one `X-Request-Id` header takes that header's value as its id, when the value is 1 to 64 characters from `A-Z`, `a-z`, `0-9`, `.`, `_`, `:` and `-`. Otherwise, the server generates the id.
+- [API-9c] A generated request id is 16 characters from the [CHAM-2] alphabet, drawn from a cryptographic random source.
 
 ## UI — User interface
 
@@ -679,6 +699,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.41: the server logs through one logger, in logfmt: every line, startup errors included, starts with a UTC timestamp, a level and an event name, member-supplied text is quoted so a line cannot be broken or forged, and `log_level` finally filters what is written. The log goes to standard error. Chamber creation, accepted and refused joins, and members appearing and leaving are logged. A refused join through a chamber's path names that chamber; one through `POST /join` names the chamber its obol names, if any. Obols, secrets and session cookies are never logged, and neither are client addresses. A write of ops to storage drops to debug, since it fires up to ten times a second per active chamber. Every response names its request with `X-Request-Id`, and every line logged while handling that request carries the id, so a member can report one and an operator can find its lines; an id set by a reverse proxy is kept when well-formed, tying our log to the proxy's, which alone records client addresses (ADR 0040). Reworded [MEM-3c], [PER-2d], [PER-7b]; added [CHAM-1d], [CHAM-3g], [CHAM-4i], [CHAM-4j], [CHAM-4k], [CHAM-4l], [PRES-3b], [PRES-3c], [CONF-4], [CONF-4b], [CONF-4c], [CONF-4d], [CONF-4e], [CONF-4f], [CONF-4g], [API-9], [API-9b], [API-9c].
 - v0.40: images snap to the half-grid like POIs, so a map or handout can sit on a grid line or halfway between two, when placed, pasted, moved or resized. Rooms, notes and lines keep the full grid. Reworded [UI-8b], [UI-38c]; added [UI-8d].
 - v0.39: the roster moves behind the top bar's count: clicking "N connected" opens the list of names, so the bar stays short however many members are present. The board announces other members joining, leaving and renaming with transient notices, their playful messages picked from built-in lists; a reload or network blip is announced as a leave and a join, with no grace period. Presence notices are kept apart from the other notices, so a member arriving never counts as a refused change. A member's first visit to a chamber is announced under their lost-soul name, followed by a rename once the board applies a remembered or chosen name; naming stays on the board rather than moving into the join forms. The wire is unchanged. Reworded [PRES-2], [UI-13]; added [PRES-2b], [PRES-2c], [PRES-8], [PRES-8b] to [PRES-8e]; withdrew [UI-14e].
 - v0.38: an image always keeps its proportions. Its resize handles scale it to its file's aspect ratio, so a picture is never stretched by accident, and an image already stretched takes its true ratio again when next resized. With snapping on, the edge of its longer side snaps to the grid and the other side follows the ratio. The rule lives in the client; the server still accepts any positive size, so the wire is unchanged. Reworded [OBJ-10b], [UI-8b]; added [UI-38], [UI-38b], [UI-38c].
