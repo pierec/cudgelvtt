@@ -7,6 +7,12 @@ import "../logfmt"
 
 CHAMBER_SWEEP_INTERVAL :: 250 * time.Millisecond
 
+report_residency :: proc(change: core.Residency_Change, chamber_id: string) {
+	log_residency(change, chamber_id)
+	count_residency(change)
+}
+
+@(private)
 log_residency :: proc(change: core.Residency_Change, chamber_id: string) {
 	switch change {
 	case .loaded:

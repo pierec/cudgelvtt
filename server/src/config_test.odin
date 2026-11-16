@@ -11,6 +11,23 @@ defaults_match_the_key_table :: proc(t: ^testing.T) {
 	testing.expect_value(t, config.quotas.chambers, 1000)
 	testing.expect_value(t, config.flush_interval_seconds, 0.1)
 	testing.expect_value(t, config.log_level, Log_Level.info)
+	testing.expect_value(t, config.metrics_enable, false)
+	testing.expect_value(t, config.metrics_host, "127.0.0.1")
+	testing.expect_value(t, config.metrics_port, 9464)
+}
+
+@(test)
+metrics_enable_takes_true_or_false_alone :: proc(t: ^testing.T) {
+	config := config_default()
+
+	testing.expect_value(t, config_set(&config, "metrics.enable", "true").problem, Config_Problem.none)
+	testing.expect_value(t, config.metrics_enable, true)
+	testing.expect_value(t, config_set(&config, "metrics.enable", "false").problem, Config_Problem.none)
+	testing.expect_value(t, config.metrics_enable, false)
+
+	for refused in ([]string{"", "1", "yes", "TRUE", "on"}) {
+		testing.expect_value(t, config_set(&config, "metrics.enable", refused).problem, Config_Problem.invalid_value)
+	}
 }
 
 @(test)
@@ -21,6 +38,9 @@ every_key_is_settable :: proc(t: ^testing.T) {
 		#partial switch entry.kind {
 		case .log_level:
 			value = "debug"
+
+		case .boolean:
+			value = "true"
 		}
 
 		config := config_default()

@@ -28,6 +28,9 @@ Config :: struct {
 	op_log_retain:             int,
 	flush_interval_seconds:    f64,
 	log_level:                 Log_Level,
+	metrics_enable:            bool,
+	metrics_host:              string,
+	metrics_port:              int,
 }
 
 Config_Value_Kind :: enum {
@@ -37,6 +40,7 @@ Config_Value_Kind :: enum {
 	count,
 	seconds,
 	log_level,
+	boolean,
 }
 
 Config_Key :: struct {
@@ -65,6 +69,9 @@ CONFIG_KEYS := [?]Config_Key {
 	{"op_log_retain", offset_of(Config, op_log_retain), .count},
 	{"flush_interval_seconds", offset_of(Config, flush_interval_seconds), .seconds},
 	{"log_level", offset_of(Config, log_level), .log_level},
+	{"metrics.enable", offset_of(Config, metrics_enable), .boolean},
+	{"metrics.host", offset_of(Config, metrics_host), .required_text},
+	{"metrics.port", offset_of(Config, metrics_port), .port},
 }
 
 Config_Problem :: enum {
@@ -104,6 +111,9 @@ config_default :: proc() -> Config {
 		op_log_retain = 100000,
 		flush_interval_seconds = 0.1,
 		log_level = .info,
+		metrics_enable = false,
+		metrics_host = "127.0.0.1",
+		metrics_port = 9464,
 	}
 }
 
@@ -185,6 +195,17 @@ config_store_value :: proc(target: rawptr, kind: Config_Value_Kind, value: strin
 		level, ok := config_parse_log_level(value)
 		(^Log_Level)(target)^ = level
 		return ok
+
+	case .boolean:
+		switch value {
+		case "true":
+			(^bool)(target)^ = true
+			return true
+		case "false":
+			(^bool)(target)^ = false
+			return true
+		}
+		return false
 	}
 
 	return false

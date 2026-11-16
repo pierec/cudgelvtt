@@ -83,7 +83,7 @@ serve :: proc(chambers: ^core.Chambers, config: Web_Config, endpoint: net.Endpoi
 }
 
 // Drawn from the cryptographic source, so ids neither repeat nor tell anything ([API-9c]).
-@(private = "file")
+@(private)
 new_request_id :: proc(allocator: runtime.Allocator) -> string {
 	return core.random_code(crypto.rand_bytes, REQUEST_ID_LENGTH, allocator)
 }

@@ -84,7 +84,11 @@ handle_events :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: co
 		response.close = true
 		return
 	}
-	defer core.unsubscribe(state.chambers, subscriber)
+	count_subscribers(1)
+	defer {
+		core.unsubscribe(state.chambers, subscriber)
+		count_subscribers(-1)
+	}
 
 	if snapshot.name != client.name {
 		issue_session_cookie(state.config, response, core.Client{client.chamber_id, client.client_id, snapshot.name}, time.now())

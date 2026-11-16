@@ -215,3 +215,41 @@ a_chamber_with_unwritten_ops_never_leaves_memory :: proc(t: ^testing.T) {
 	testing.expect(t, !recorded(.unloaded, id))
 	testing.expect_value(t, double.flushes, 1)
 }
+
+@(test)
+residency_stats_count_the_loaded_chambers :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chambers.residency.max_loaded_chambers = 1
+	testing.expect_value(t, residency_stats(&chambers), Residency_Stats{})
+
+	idle_chamber(t, &double, &chambers, "FIRST222")
+	pass_time(time.Second)
+	idle_chamber(t, &double, &chambers, "SECOND22")
+	testing.expect_value(t, residency_stats(&chambers).chambers_loaded, 2)
+
+	sweep_chambers(&chambers)
+	testing.expect_value(t, residency_stats(&chambers).chambers_loaded, 1)
+
+	pass_time(TEST_IDLE_UNLOAD)
+	sweep_chambers(&chambers)
+	testing.expect_value(t, residency_stats(&chambers).chambers_loaded, 0)
+}
+
+@(test)
+residency_stats_sum_the_loaded_bytes :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
+
+	testing.expect_value(t, residency_stats(&chambers).loaded_bytes, 0)
+
+	held, ok := hold_chamber(&chambers, chamber.id)
+	testing.expect(t, ok)
+	release_chamber(&chambers, held)
+
+	testing.expect_value(t, residency_stats(&chambers).loaded_bytes, estimated_bytes(chamber))
+	testing.expect(t, estimated_bytes(chamber) > 0)
+}

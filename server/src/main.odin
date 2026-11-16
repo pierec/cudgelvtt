@@ -9,6 +9,7 @@ import "core:time"
 
 import "core"
 import "logfmt"
+import "metrics"
 import "store"
 import "web"
 
@@ -33,6 +34,11 @@ main :: proc() {
 		exit_config_error({"listen.host", .invalid_value})
 	}
 
+	metrics_address := net.parse_address(config.metrics_host)
+	if config.metrics_enable && metrics_address == nil {
+		exit_config_error({"metrics.host", .invalid_value})
+	}
+
 	chamber_store: store.Store
 	store.store_init(&chamber_store, config.data_dir)
 	chamber_store.read_busy_timeout_ms = LOAD_BUSY_TIMEOUT_MS
@@ -43,7 +49,7 @@ main :: proc() {
 		max_loaded_chambers = config.max_loaded_chambers,
 		max_loaded_bytes    = config.max_loaded_bytes,
 		clock               = time.now,
-		report              = web.log_residency,
+		report              = web.report_residency,
 	}
 
 	chambers: core.Chambers
@@ -56,10 +62,22 @@ main :: proc() {
 		exit_with("server_secret_unreadable", {"data_dir", config.data_dir})
 	}
 
+	if config.metrics_enable {
+		collectors := []metrics.Collector{{web.collect_metrics, &chambers}, {store.collect_metrics, nil}}
+		serve_metrics(collectors, net.Endpoint{metrics_address, config.metrics_port})
+	}
+
 	web_config := web.Web_Config{config.public_base_url, session_secret, config.session_ttl_seconds, config.keepalive_seconds, config.sse_write_timeout_seconds}
 	endpoint := net.Endpoint{address, config.listen_port}
 	if err := web.serve(&chambers, web_config, endpoint, web.Stop_Handler{&chamber_store, stop_server}); err != nil {
 		exit_with("server_listen_failed", {"reason", fmt.tprintf("cannot listen on %s:%d: %v", config.listen_host, config.listen_port, err)})
+	}
+}
+
+// Bound before the public listener, so a server that cannot expose its metrics never serves.
+serve_metrics :: proc(collectors: []metrics.Collector, endpoint: net.Endpoint) {
+	if err := web.serve_metrics(collectors, endpoint); err != nil {
+		exit_with("metrics_listen_failed", {"reason", fmt.tprintf("cannot listen on %s: %v", net.endpoint_to_string(endpoint, context.temp_allocator), err)})
 	}
 }
 

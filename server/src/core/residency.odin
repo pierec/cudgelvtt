@@ -50,6 +50,25 @@ sweep_chambers :: proc(chambers: ^Chambers) {
 	}
 }
 
+Residency_Stats :: struct {
+	chambers_loaded: int,
+	loaded_bytes:    int,
+}
+
+// Reads the registry under its lock alone and each chamber's size from its atomic estimate, so a
+// reading never waits for a chamber in use.
+residency_stats :: proc(chambers: ^Chambers) -> (stats: Residency_Stats) {
+	sync.lock(&chambers.mutex)
+	defer sync.unlock(&chambers.mutex)
+
+	stats.chambers_loaded = len(chambers.loaded)
+	for _, chamber in chambers.loaded {
+		stats.loaded_bytes += sync.atomic_load(&chamber.resident_bytes)
+	}
+
+	return stats
+}
+
 @(private = "file")
 Departed_Chamber :: struct {
 	chamber: ^Chamber,

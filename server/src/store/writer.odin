@@ -332,16 +332,38 @@ writer_loop :: proc(store: ^Store) {
 
 	for {
 		stopping := writer_take(store, &pending)
-		lost_in_pass := writer_pass(&pending, commit_chamber_ops, store)
+		written_in_pass, lost_in_pass := counted_pass(&pending, commit_chamber_ops, store)
+		count_settled_ops(written_in_pass, lost_in_pass)
 		writer_release_settled(store, pending[:])
 		free_all(context.temp_allocator)
 
 		if stopping {
-			lost_in_retries := writer_retry_failed(&pending, commit_chamber_ops, store, WRITER_STOP_RETRIES, WRITER_STOP_RETRY_DELAY)
-			store.writer.ops_lost_at_stop = lost_in_pass + lost_in_retries + report_lost_ops(pending[:])
+			written_at_stop, lost_at_stop := counted_stop(&pending, commit_chamber_ops, store, WRITER_STOP_RETRIES, WRITER_STOP_RETRY_DELAY)
+			count_settled_ops(written_at_stop, lost_at_stop)
+			store.writer.ops_lost_at_stop = lost_in_pass + lost_at_stop
 			return
 		}
 	}
+}
+
+// Each pending op is one applied op, so an op that leaves `pending` without being lost was written.
+@(private)
+counted_pass :: proc(pending: ^[dynamic]Pending_Op, commit: Chamber_Commit, user_data: rawptr) -> (written_ops, lost_ops: int) {
+	queued := len(pending)
+	lost_ops = writer_pass(pending, commit, user_data)
+
+	return queued - len(pending) - lost_ops, lost_ops
+}
+
+// Ops still unwritten after the last retries are lost with the process.
+@(private)
+counted_stop :: proc(pending: ^[dynamic]Pending_Op, commit: Chamber_Commit, user_data: rawptr, retries: int, delay: time.Duration) -> (written_ops, lost_ops: int) {
+	queued := len(pending)
+	lost_ops = writer_retry_failed(pending, commit, user_data, retries, delay)
+	written_ops = queued - len(pending) - lost_ops
+	lost_ops += report_lost_ops(pending[:])
+
+	return written_ops, lost_ops
 }
 
 @(private = "file")

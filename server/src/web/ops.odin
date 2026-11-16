@@ -46,8 +46,15 @@ handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.
 		return
 	}
 
+	// A retry answers the seq it took before without applying again, so only a new seq counts.
+	seq_before := chamber.seq
 	seq, rejection := core.submit_op(state.chambers, chamber, client, op, age)
+	applied := chamber.seq != seq_before
 	core.release_chamber(state.chambers, chamber)
+
+	if applied {
+		count_applied_op()
+	}
 
 	switch rejection {
 	case .none:

@@ -320,6 +320,61 @@ a_refused_chamber_loses_its_ops_while_the_others_keep_flushing :: proc(t: ^testi
 }
 
 @(test)
+written_lost_and_retried_ops_are_counted_apart :: proc(t: ^testing.T) {
+	pending := make([dynamic]Pending_Op, context.temp_allocator)
+	defer release_queued(&pending)
+
+	queue_op(&pending, "AAAAAAAA", 1)
+	queue_op(&pending, "BBBBBBBB", 1)
+	queue_op(&pending, "BBBBBBBB", 2)
+	queue_op(&pending, "CCCCCCCC", 1)
+
+	double := Commit_Double{failing = "AAAAAAAA", refusing = "CCCCCCCC"}
+	double.written = make([dynamic]i64, context.temp_allocator)
+
+	logged := Logged_Lines{make([dynamic]string, context.temp_allocator)}
+	runner_logger := context.logger
+	context.logger = capturing_logger(&logged)
+
+	written, lost := counted_pass(&pending, double_commit, &double)
+
+	context.logger = runner_logger
+	testing.expect_value(t, written, 2)
+	testing.expect_value(t, lost, 1)
+
+	double.failing = ""
+	written, lost = counted_pass(&pending, double_commit, &double)
+
+	testing.expect_value(t, written, 1)
+	testing.expect_value(t, lost, 0)
+}
+
+@(test)
+ops_unwritten_at_stop_are_counted_lost :: proc(t: ^testing.T) {
+	pending := make([dynamic]Pending_Op)
+	defer release_queued(&pending)
+
+	queue_op(&pending, "AAAAAAAA", 1)
+	queue_op(&pending, "AAAAAAAA", 2)
+	queue_op(&pending, "BBBBBBBB", 1)
+
+	double := Commit_Double{failing = "AAAAAAAA"}
+	double.written = make([dynamic]i64)
+	defer delete(double.written)
+
+	logged := Logged_Lines{make([dynamic]string, context.temp_allocator)}
+	runner_logger := context.logger
+	context.logger = capturing_logger(&logged)
+
+	written, lost := counted_stop(&pending, double_commit, &double, 1, 0)
+
+	context.logger = runner_logger
+	testing.expect_value(t, written, 1)
+	testing.expect_value(t, lost, 2)
+	testing.expect_value(t, len(pending), 2)
+}
+
+@(test)
 only_environmental_sqlite_failures_are_transient :: proc(t: ^testing.T) {
 	SQLITE_ERROR :: 1
 	SQLITE_CORRUPT :: 11

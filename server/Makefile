@@ -2,7 +2,7 @@ OUT        := ../out
 DEPS       := ../deps
 BIN        := $(OUT)/cudgelvtt
 SRC        := src
-PACKAGES   := $(SRC) $(SRC)/core $(SRC)/web $(SRC)/store $(SRC)/json_number $(SRC)/json_text $(SRC)/httpd $(SRC)/logfmt
+PACKAGES   := $(SRC) $(SRC)/core $(SRC)/web $(SRC)/store $(SRC)/json_number $(SRC)/json_text $(SRC)/httpd $(SRC)/logfmt $(SRC)/metrics
 LINK       := -extra-linker-flags:-static
 SQLITE_LIB := $(OUT)/libsqlite3.a
 
@@ -23,11 +23,12 @@ check:
 	odin check $(SRC)
 
 check-arch:
-	! grep -nE 'import .*"(core:net|core:encoding/json|core:log|.*http.*|.*sqlite.*|\.\./web|\.\./store|\.\./json_number|\.\./json_text|\.\./logfmt)"' $(SRC)/core/*.odin
+	! grep -nE 'import .*"(core:net|core:encoding/json|core:log|.*http.*|.*sqlite.*|\.\./web|\.\./store|\.\./json_number|\.\./json_text|\.\./logfmt|\.\./metrics)"' $(SRC)/core/*.odin
 	! grep -nE 'import .*"\.\./web"' $(SRC)/store/*.odin
 	! grep -nE 'import .*"\.\./store"' $(SRC)/web/*.odin
 	! grep -nE 'import .*"\.\./(core|web|store)"' $(SRC)/httpd/*.odin
 	! grep -nE 'import .*"\.\./' $(SRC)/logfmt/*.odin
+	! grep -nE 'import .*"\.\./' $(SRC)/metrics/*.odin
 	uv run ../tools/thread_context_check.py
 
 vet:
