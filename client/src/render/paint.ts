@@ -297,7 +297,7 @@ function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: B
     drawNoteText(context, item, object);
   }
 
-  if (item.kind !== "note" && item.kind !== "image" && item.label) {
+  if (item.kind !== "note" && item.label) {
     drawLabel(context, item.label, palette);
   }
 }

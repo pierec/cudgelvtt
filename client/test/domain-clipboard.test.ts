@@ -6,7 +6,7 @@ import type { ImageObject, NewObject } from "../src/domain/wire";
 import { line, note, objectsOf, poi, room } from "./domain-fixtures";
 
 function image(id: string, x: number, y: number, extra: Partial<ImageObject> = {}): ImageObject {
-  return { id, kind: "image", parent: "", x, y, w: 40, h: 20, rot: 0, z: 1, props: { file: "f", natural_w: 40, natural_h: 20 }, ...extra };
+  return { id, kind: "image", parent: "", x, y, w: 40, h: 20, rot: 0, z: 1, props: { file: "f", natural_w: 40, natural_h: 20, label: "" }, ...extra };
 }
 
 function ids(): () => string {

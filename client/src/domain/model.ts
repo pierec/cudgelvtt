@@ -187,7 +187,7 @@ export function newNote(id: string, x: number, y: number): NewOf<"note"> {
 // A dropped image keeps its aspect ratio and never exceeds the default longer side ([OBJ-10b]).
 export function newImage(id: string, x: number, y: number, uploaded: UploadedImage): NewOf<"image"> {
   const scale = Math.min(1, IMAGE_LONGER_SIDE / Math.max(uploaded.natural_w, uploaded.natural_h));
-  const props = { file: uploaded.file, natural_w: uploaded.natural_w, natural_h: uploaded.natural_h };
+  const props = { file: uploaded.file, natural_w: uploaded.natural_w, natural_h: uploaded.natural_h, label: "" };
 
   return { id, kind: "image", parent: "", x, y, w: uploaded.natural_w * scale, h: uploaded.natural_h * scale, rot: 0, props };
 }

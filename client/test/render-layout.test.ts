@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { layout } from "../src/render/layout";
-import type { LineItem, NoteItem, OutlinedItem, RenderItem } from "../src/render/layout";
+import type { ImageItem, LineItem, NoteItem, OutlinedItem, RenderItem } from "../src/render/layout";
 import type { ImageObject } from "../src/domain/wire";
 import { poi, line, note, objectsOf, point, room } from "./domain-fixtures";
 
@@ -183,11 +183,39 @@ describe("layout of notes", () => {
 });
 
 describe("layout of images", () => {
-  it("carries only the box", () => {
-    const image: ImageObject = { id: "i", kind: "image", parent: "", x: 0, y: 0, w: 40, h: 20, rot: 0, z: 1, props: { file: "a.png", natural_w: 40, natural_h: 20 } };
-    const item = only<RenderItem>(layout(objectsOf(image), measure));
+  function image(extra: Partial<ImageObject> = {}, label = ""): ImageObject {
+    return { id: "i", kind: "image", parent: "", x: 0, y: 0, w: 40, h: 20, rot: 0, z: 1, props: { file: "a.png", natural_w: 40, natural_h: 20, label }, ...extra };
+  }
+
+  it("carries only the box when unlabelled", () => {
+    const item = only<RenderItem>(layout(objectsOf(image()), measure));
 
     expect(Object.keys(item).sort()).toEqual(["center", "corners", "id", "kind"]);
     expect(item.center).toEqual({ x: 20, y: 10 });
+  });
+
+  it("puts the label centered just below the box", () => {
+    const item = only<ImageItem>(layout(objectsOf(image({}, "Cellar")), measure));
+
+    expect(item.label).toMatchObject({ text: "Cellar", x: 20 });
+    expect(item.label!.y).toBeGreaterThan(20);
+    expect(item.label!.y).toBeLessThan(20 + item.label!.size * 1.5);
+  });
+
+  it("puts a rotated image's label below its rotated corners, unrotated", () => {
+    const item = only<ImageItem>(layout(objectsOf(image({ rot: 90 }, "Cellar")), measure));
+    const bottom = Math.max(...item.corners.map((corner) => corner.y));
+
+    expect(bottom).toBeCloseTo(30);
+    expect(item.label!.x).toBeCloseTo(20);
+    expect(item.label!.y).toBeGreaterThan(bottom);
+  });
+
+  it("moves the label by its offset", () => {
+    const plain = only<ImageItem>(layout(objectsOf(image({}, "Cellar")), measure));
+    const offset = only<ImageItem>(layout(objectsOf({ ...image({}, "Cellar"), props: { file: "a.png", natural_w: 40, natural_h: 20, label: "Cellar", label_at: { dx: 5, dy: -3 } } }), measure));
+
+    expect(offset.label!.x).toBeCloseTo(plain.label!.x + 5);
+    expect(offset.label!.y).toBeCloseTo(plain.label!.y - 3);
   });
 });

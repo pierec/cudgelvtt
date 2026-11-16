@@ -7,8 +7,9 @@
 
   // While a placing tool is active the popover shows that tool's options, whatever is selected ([UI-33]); otherwise
   // it is the popover of the selection: sizes, shape, fill color and label for a lone room or POI, a `point` POI
-  // having no size ([UI-2b]), the route picker for a lone line ([UI-18]), and the reordering and delete buttons for
-  // any selection. A swatch row under the color input shows the recent colors ([UI-22b]).
+  // having no size ([UI-2b]), the label for a lone image ([UI-29]), the route picker for a lone line ([UI-18]), and
+  // the reordering and delete buttons for any selection. A swatch row under the color input shows the recent colors
+  // ([UI-22b]).
 
   let { store }: { store: BoardStore } = $props();
 
@@ -29,7 +30,7 @@
 
   const selected = $derived(store.selection.map((id) => store.shown.get(id)).filter((object): object is BoardObject => object !== undefined));
   const only = $derived(selected.length === 1 ? selected[0] : undefined);
-  const current = $derived(only && (BOXED_KINDS.includes(only.kind) || only.kind === "line") ? only : undefined);
+  const current = $derived(only && (BOXED_KINDS.includes(only.kind) || only.kind === "line" || only.kind === "image") ? only : undefined);
   const toolKind = $derived(TOOL_KINDS.find((kind) => kind === store.tool));
   const shownKind = $derived(toolKind ?? current?.kind);
   const fields = $derived(
@@ -133,7 +134,7 @@
       {/each}
     </ul>
   </div>
-  <span hidden={!shownFor("room poi line", true)}
+  <span hidden={!shownFor("room poi line image", true)}
     ><label for="popover-label">label</label>
     <input id="popover-label" data-part="label" type="text" use:typedValue={propText("label")} onchange={(event) => commitProp("label", event.currentTarget.value)} /></span
   >

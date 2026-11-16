@@ -5,7 +5,7 @@ import type { Objects, Outline } from "../domain/geometry";
 import { lineEnds, linePath } from "../domain/lines";
 import { drawOrder } from "../domain/order";
 import type { BoardObject, PoiObject, ImageObject, LabelOffset, LineObject, NoteObject, Point, RoomObject } from "../domain/wire";
-import { DEFAULT_NOTE_SIZE, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
+import { DEFAULT_NOTE_SIZE, IMAGE_LABEL_GAP_RATIO, IMAGE_LABEL_SIZE, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
 
 export type Measure = (text: string, size: number) => number;
 
@@ -40,7 +40,7 @@ export interface OutlinedItem extends ItemBase, Labelled {
   radii?: Point;
 }
 
-export interface ImageItem extends ItemBase {
+export interface ImageItem extends ItemBase, Labelled {
   kind: "image";
 }
 
@@ -102,12 +102,16 @@ function renderItem(object: BoardObject, objects: Objects, measure: Measure, dot
     case "note":
       return noteItem(base, object, measure);
     case "image":
-      return imageItem(base, object);
+      return imageItem(base, object, measure);
   }
 }
 
-function imageItem(base: ItemBase, object: ImageObject): ImageItem {
-  return { ...base, kind: object.kind };
+// An image's label is centered just below the upright box bounding its rotated corners, and is never rotated ([UI-39]).
+function imageItem(base: ItemBase, object: ImageObject, measure: Measure): ImageItem {
+  const bottom = Math.max(...base.corners.map((corner) => corner.y));
+  const below = { x: base.center.x, y: bottom + IMAGE_LABEL_SIZE * IMAGE_LABEL_GAP_RATIO };
+
+  return { ...base, kind: object.kind, ...labelOf(object.props, below, IMAGE_LABEL_SIZE, measure) };
 }
 
 function outlinedItem(base: ItemBase, object: RoomObject | PoiObject, outline: Outline, label: Labelled): OutlinedItem {

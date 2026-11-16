@@ -348,11 +348,13 @@ parse_props :: proc(fields: json.Object, kind: core.Object_Kind) -> (props: core
 		}
 
 	case .image:
-		ok = has_names(fields, {"file", "natural_w", "natural_h"})
+		ok = has_names(fields, {"file", "natural_w", "natural_h", "label"}, {"label_at"})
 		props = core.Image_Props {
 			file      = required_string(fields, "file", &ok),
 			natural_w = required_integer(fields, "natural_w", &ok),
 			natural_h = required_integer(fields, "natural_h", &ok),
+			label     = required_string(fields, "label", &ok),
+			label_at  = parse_label_offset(fields, &ok),
 		}
 
 	case .line:

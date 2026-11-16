@@ -89,6 +89,8 @@ Image_Props :: struct {
 	file:      string,
 	natural_w: int,
 	natural_h: int,
+	label:     string,
+	label_at:  Maybe(Label_Offset) `json:",omitempty"`,
 }
 
 Note_Props :: struct {
@@ -257,6 +259,7 @@ clone_props :: proc(props: Props, allocator: runtime.Allocator) -> Props {
 	case Image_Props:
 		cloned := typed
 		cloned.file = strings.clone(typed.file, allocator)
+		cloned.label = strings.clone(typed.label, allocator)
 		return cloned
 
 	case Note_Props:
@@ -294,6 +297,7 @@ free_props :: proc(props: Props, allocator: runtime.Allocator) {
 
 	case Image_Props:
 		delete(typed.file, allocator)
+		delete(typed.label, allocator)
 
 	case Note_Props:
 		delete(typed.text, allocator)

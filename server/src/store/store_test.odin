@@ -1165,7 +1165,7 @@ projected_objects_load_back_with_their_props :: proc(t: ^testing.T) {
 	written := []core.Object {
 		{id = "hall", kind = .room, x = 10, y = 20, w = 30, h = 40, z = 1, props = core.Room_Props{.ellipse, "Hall", "#d9d2c3", nil, core.Label_Offset{5, -3}}},
 		{id = "path", kind = .line, z = 2, props = core.Line_Props{2, .elbow, "#6b5b45", "Path", ends, nil}},
-		{id = "map", kind = .image, parent = "hall", x = 1, y = 2, w = 300, h = 200, rot = 90, z = 3, props = core.Image_Props{"abc.png", 300, 200}},
+		{id = "map", kind = .image, parent = "hall", x = 1, y = 2, w = 300, h = 200, rot = 90, z = 3, props = core.Image_Props{"abc.png", 300, 200, "Cellar", core.Label_Offset{0, 12}}},
 		{id = "scrap", kind = .note, x = 1, y = 2, w = 30, h = 40, z = 4, props = core.Note_Props{"Scrap", "red", 12}},
 		{id = "altar", kind = .poi, x = 5, y = 6, w = 7, h = 8, z = 5, props = core.Poi_Props{.poly, "", "#9fc5e8", vertices, nil}},
 		{id = "gate", kind = .poi, parent = "hall", x = 5, y = 5, w = 10, h = 10, z = 6, props = core.Poi_Props{.rect, "Gate", "#c9a66b", nil, core.Label_Offset{0, 8}}},
@@ -1244,6 +1244,16 @@ a_poi_stored_without_a_shape_loads_as_a_rect :: proc(t: ^testing.T) {
 	testing.expect(t, ok)
 	testing.expect_value(t, object.props.(core.Poi_Props).shape, core.Poi_Shape.rect)
 	testing.expect_value(t, object.props.(core.Poi_Props).label, "Gate")
+}
+
+@(test)
+an_image_stored_without_a_label_loads_with_an_empty_label :: proc(t: ^testing.T) {
+	row := Object_Row{id = "map", kind = .image, w = 300, h = 200, props = `{"file":"abc.png","natural_w":300,"natural_h":200}`}
+
+	object, ok := object_from_row(row, context.temp_allocator)
+
+	testing.expect(t, ok)
+	testing.expect_value(t, object.props.(core.Image_Props), core.Image_Props{"abc.png", 300, 200, "", nil})
 }
 
 @(test)

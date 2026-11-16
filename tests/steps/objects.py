@@ -111,8 +111,8 @@ def poi(**fields: Any) -> JSON:
     return build_object("poi", **fields)
 
 
-def image(*, file: str, natural_w: int = 100, natural_h: int = 100, **fields: Any) -> JSON:
-    return build_object("image", file=file, natural_w=natural_w, natural_h=natural_h, **fields)
+def image(*, file: str, natural_w: int = 100, natural_h: int = 100, label: str = "", **fields: Any) -> JSON:
+    return build_object("image", file=file, natural_w=natural_w, natural_h=natural_h, label=label, **fields)
 
 
 def valid_object(kind: str, **fields: Any) -> JSON:

@@ -200,7 +200,7 @@ object_bytes :: proc(object: Object) -> int {
 		}
 
 	case Image_Props:
-		bytes += len(props.file)
+		bytes += len(props.file) + len(props.label)
 
 	case Note_Props:
 		bytes += len(props.text) + len(props.color)

@@ -550,7 +550,7 @@ an_image_needs_a_stored_upload_and_storage_to_answer :: proc(t: ^testing.T) {
 	chamber, client := op_chamber(t, &double, &chambers)
 
 	file := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png"
-	image := Object{id = "i", kind = .image, w = 10, h = 10, props = Image_Props{file, 10, 10}}
+	image := Object{id = "i", kind = .image, w = 10, h = 10, props = Image_Props{file, 10, 10, "", nil}}
 
 	double.image_outcome = .missing
 	_, rejection := submit_op(&chambers, chamber, client, add_op("op-1", image))

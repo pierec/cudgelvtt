@@ -145,7 +145,7 @@ describe("new objects", () => {
 
   it("fits a dropped image within 400 on its longer side, keeping its aspect", () => {
     expect(newImage("i", 0, 0, { file: "f.png", natural_w: 800, natural_h: 200 })).toMatchObject({ w: 400, h: 100 });
-    expect(newImage("i", 0, 0, { file: "f.png", natural_w: 40, natural_h: 20 })).toMatchObject({ w: 40, h: 20, props: { file: "f.png", natural_w: 40, natural_h: 20 } });
+    expect(newImage("i", 0, 0, { file: "f.png", natural_w: 40, natural_h: 20 })).toMatchObject({ w: 40, h: 20, props: { file: "f.png", natural_w: 40, natural_h: 20, label: "" } });
   });
 
   it("builds a box from any two corners", () => {
@@ -327,7 +327,7 @@ describe("props and style", () => {
     expect(styleOf(room("r", 0, 0, 1, 1, {}, { shape: "ellipse", color: "#123456" }))).toEqual({ color: "#123456", shape: "ellipse" });
     expect(styleOf(room("r", 0, 0, 1, 1, {}, { shape: "poly" }))).toEqual({ color: "#d9d2c3" });
     expect(styleOf(line("l", 0, 0, []))).toEqual({ color: "#6b5b45", width: 4, route: "straight" });
-    expect(styleOf({ ...newNote("n", 0, 0), kind: "image", props: { file: "f", natural_w: 1, natural_h: 1 } })).toEqual({});
+    expect(styleOf({ ...newNote("n", 0, 0), kind: "image", props: { file: "f", natural_w: 1, natural_h: 1, label: "" } })).toEqual({});
   });
 
   it("passes on only a POI's color", () => {

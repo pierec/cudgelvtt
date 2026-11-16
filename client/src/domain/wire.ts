@@ -70,6 +70,8 @@ export interface ImageProps {
   file: string;
   natural_w: number;
   natural_h: number;
+  label: string;
+  label_at?: LabelOffset;
 }
 
 export interface NoteProps {
