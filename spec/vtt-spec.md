@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.45, frozen for the v1 acceptance suite.
+Status: v0.46, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -178,10 +178,18 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-6] Kinds are `room`, `line`, `image`, `note`, `poi`.
 - [OBJ-7] `room` props: `shape` (rect | ellipse | poly), `label`, fill `color`, and `points` when `shape` is `poly` ([OBJ-16]). (Umbrella ID over the prop set.)
 - [OBJ-8] (tombstone) withdrawn: shapes are POIs ([OBJ-15]).
-- [OBJ-9] `note` props: `text`, `color`, font `size`. (Umbrella ID over the prop set.)
+- [OBJ-9] `note` props: `text`, `color`, font `size`, `wrap` (boolean). (Umbrella ID over the prop set.)
 - [OBJ-9b] A note's `w,h` are explicit and user-resizable.
-- [OBJ-9c] Note text MUST wrap within the box.
+- [OBJ-9c] A note with `wrap` on MUST wrap its text within the box: a line too long for the box breaks after the last space that fits, every other space is kept, and a word wider than the box breaks between characters.
 - [OBJ-9d] Note text overflow MUST be clipped, with a visual indicator.
+- [OBJ-9e] Note text is drawn in a monospace font with every space kept; a tab advances to the next multiple of 4 columns.
+- [OBJ-9f] A note line that starts with one to three `#` and a space is a heading: it is drawn without that prefix, in bold, larger than body text, and so are its wrapped continuations. A `#` not followed by a space is drawn as written.
+- [OBJ-9g] Note text of at least one character between a `**` and the next `**` on the same line is drawn bold, without the markers, also across a wrap. A `**` with no closing `**` on its line is drawn as written.
+- [OBJ-9h] A note line holding only three or more `-`, apart from trailing spaces, is drawn as a horizontal rule across the text width, one line high.
+- [OBJ-9i] In note text, a `\` directly before a heading's `#`, a `**`, or a rule's first `-` makes that marker drawn as written, without the `\`; any other `\` is drawn as written.
+- [OBJ-9j] Nothing else in note text is interpreted: HTML tags, links, `*` or `_` emphasis, lists and pipe tables are drawn as written.
+- [OBJ-9k] Note wrapping and clipping are measured on the drawn text: a heading takes its larger line height, and removed markers take no width.
+- [OBJ-9l] A note with `wrap` off breaks its text only at its line breaks; a line wider than the box is overflow ([OBJ-9d]).
 - [OBJ-10] `image` props: `file` reference, `natural_w`, `natural_h`, `label`. (Umbrella ID over the prop set.)
 - [OBJ-10b] A dropped image's initial size preserves its aspect ratio and fits within 400 world units on its longer side; resizing it keeps that ratio ([UI-38]).
 - [OBJ-11] (tombstone) withdrawn: corridors are replaced by lines ([OBJ-14]).
@@ -604,8 +612,8 @@ Selected-room popover:
 - [UI-10c] A Copy button beside the shown obol puts exactly the obol on the clipboard.
 - [UI-10d] Creating a chamber from the landing page asks for nothing: the page names the chamber `The {adjective} {place}` from built-in word lists, and any member can rename it later ([CHAM-7]).
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
-- [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as markup, in both server-rendered pages and the client.
-- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; rooms, POIs, lines and images with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices` (every transient notice except presence notices), `presenceNotices` (the shown presence notices of [PRES-8] to [PRES-8c], each `{status, name, text}` with `status` `join`, `leave` or `rename` and `name` the member's current display name), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
+- [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as HTML, in both server-rendered pages and the client; note text is interpreted only as [OBJ-9f] to [OBJ-9i] say.
+- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; rooms, POIs, lines and images with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines`, the available `textWidth` and `textHeight`, and `clipped`, each line `{text, width, height}` with `text` the drawn text without markers, plus `heading: true` on a heading line, `rule: true` on a rule line, and `bold` as `[from, to]` character ranges of the drawn text, end exclusive, on a line with bold text), `worldToScreen(x, y)`, `notices` (every transient notice except presence notices), `presenceNotices` (the shown presence notices of [PRES-8] to [PRES-8c], each `{status, name, text}` with `status` `join`, `leave` or `rename` and `name` the member's current display name), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`), and `reader` (the reading view as `{id, editing, size, lines}`, with `size` its on-screen font size in CSS pixels and `lines` laid out like a note's, or `null` when it is closed).
 - [UI-14] Entering the board under a lost-soul name ([CHAM-4f]) prompts for a display name unless the browser remembers one; dismissing the prompt keeps the current name.
 - [UI-14b] Entering the board under a lost-soul name applies the display name last chosen in the same browser, in any chamber, without a prompt; if that name is taken ([CHAM-5c]), the board prompts instead.
 - [UI-14d] A name refused as taken shows a message in the name prompt, which stays open.
@@ -632,7 +640,7 @@ Selected-room popover:
 - [UI-22c] Remembered colors are kept per chamber in the browser's `localStorage`, keyed by chamber id, so they survive a reload and do not appear in other chambers.
 - [UI-22d] Every swatch row begins with a `default color` swatch, kept apart from the remembered colors, showing the default color of the kind whose color the row sets, the selected object's or the active tool's ([UI-33]); clicking it commits that color as any swatch does.
 - [UI-23] With the paintbrush tool, the first click on an object picks up its style, and each later click on an object applies that style with one `update`.
-- [UI-23b] A style is `color` and `shape` for rooms, `color` and `size` for notes, `color`, `width` and `route` for lines, and `color` for POIs; applying it sets only the fields both styles have, and sends nothing when they share none. A `poly` shape is not applied: a room picked up as `poly` gives only its `color`.
+- [UI-23b] A style is `color` and `shape` for rooms, `color`, `size` and `wrap` for notes, `color`, `width` and `route` for lines, and `color` for POIs; applying it sets only the fields both styles have, and sends nothing when they share none. A `poly` shape is not applied: a room picked up as `poly` gives only its `color`.
 - [UI-23c] Esc or choosing another tool drops the picked-up style.
 - [UI-24] (tombstone) withdrawn: placing returns to the select tool ([UI-24g]) unless the tool is kept ([UI-24i]).
 - [UI-24b] An object this tab placed becomes the only selection when its `add` event arrives; a placed note still opens for editing ([UI-4]).
@@ -709,6 +717,15 @@ Selected-room popover:
 - [UI-38b] An image whose box has lost its file's aspect ratio takes that ratio again when resized with its handles.
 - [UI-38c] With snapping on, an image resize snaps the moving edge of the image's longer side, or of its width when the file is square, to the half-grid ([UI-8d]); the other side follows the ratio and may lie off the grid.
 - [UI-39] The client draws an image's `label` as text centered just below the upright box bounding its drawn, rotated outline, and never rotates the label with the image.
+- [UI-40] The popover of one selected note offers a `read` button, which opens that note in the reading view.
+- [UI-40b] The reading view is a panel beside the board that draws its note's whole text as the board does ([OBJ-9c] to [OBJ-9l]), never clipped, at an on-screen size independent of the zoom; it wraps at the panel's width when the note's `wrap` is on, and scrolls in whichever direction the text does not fit.
+- [UI-40c] The reading view belongs to its tab and is never sent or stored: opening it sends no op, the note keeps its size on the board, and a reload closes it.
+- [UI-40d] The reading view follows every member's changes to its note, and closes when the note is deleted.
+- [UI-40e] Double-clicking the text in the reading view edits the note's source text there; ending the edit sends the text as [UI-4b] and [UI-4d] say, and starting an edit on the board or in the reading view ends any edit open in the other.
+- [UI-40f] Esc or the reading view's close button closes it; Esc while editing ends the edit first.
+- [UI-40g] A tab shows at most one reading view, and opening it on another note replaces it; the board stays usable while it is open.
+- [UI-41] The popover of one selected note offers a `wrap` checkbox, which changes the note's `wrap` with one `update`.
+- [UI-41b] The note tool places notes with `wrap` on.
 
 ## TRACE — Traceability
 
@@ -730,6 +747,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.46: a note can hold a character sheet. Note text is drawn in a monospace font with every space kept, so hand-aligned columns and pipe tables line up. A new `wrap` prop, a checkbox in the popover and part of a note's style, chooses between wrapping at spaces within the box, as notes did, and breaking only where a line ends, so a wide sheet stays intact and its overflow is clipped. A tiny markdown subset is drawn on the canvas: `#` headings, `**bold**` and `---` rules, with `\` to keep a marker as written; nothing else is interpreted, and HTML never is. The editor always shows the source. Existing notes change appearance: they turn monospace, and a line starting `# `, a `**…**` pair or a `---` line in them is now drawn as markup. A per-tab reading view, opened from a selected note's popover, shows the whole text at a readable size, scrolls, and can edit it without resizing the note for everyone. `wrap` is required on the wire like every other prop, so a note add without it is rejected, including one pasted from a copy made before this change; notes stored before this change load with `wrap` on (ADR 0046). Two members editing one note still resolve last-write-wins on the whole text. Reworded [OBJ-9], [OBJ-9c], [UI-12], [UI-13], [UI-23b]; added [OBJ-9e] to [OBJ-9l], [UI-40] to [UI-40g], [UI-41], [UI-41b].
 - v0.45: an image carries a label like a room, POI or line, so a map or handout can be captioned on the board. The label is drawn centered just below the image, below the upright box around it when the image is rotated, so it never covers the picture. It is edited in the popover and can be dragged off its default position. `label` is required on image props like on the other labelled kinds, so an image add without it is rejected, including one pasted from a copy made before this change. Images stored before this change load with an empty label (ADR 0045). Reworded [OBJ-10], [OBJ-17], [UI-13], [UI-29]; added [UI-39].
 - v0.44: operators can read the server's state through metrics instead of its log. With `metrics.enable` on, a second listener, which binds loopback on port 9464 by default and is never the public one, serves `GET /metrics` in the Prometheus text format: chambers loaded, loads, unloads and evictions, estimated loaded bytes, subscribers, and ops applied, written and lost. Every metric is a server-wide aggregate, so no chamber, obol, member or address can leak through it. The metric names are contract, because dashboards depend on them, unlike log events (ADR 0043). The listener is off by default, and a listener that cannot bind stops startup (ADR 0044). Reworded [ARCH-3], [CONF-3]; added [CONF-5], [CONF-5b], [CONF-5c], [CONF-5d], [CONF-5e], [CONF-6], [CONF-6b], [CONF-6c].
 - v0.43: the server log's event catalog leaves the spec. Which events are logged, and their names, levels and fields, live in the code and are tested by its unit tests, so adding or renaming a log line needs no spec change. The spec keeps the log's form, filtering and request ids, what must never be logged, and the operator's right to hear of lost ops: a graceful stop that cannot write acknowledged ops, and a write that drops them, by a permanent failure or because the chamber's directory was removed, are each logged at error with the chamber and the count (ADR 0043). Reworded [PER-7b], [CONF-4f], [CONF-4g]; added [PER-2f]; withdrew [CHAM-1d], [CHAM-4i], [CHAM-4j], [CHAM-4k], [CHAM-4m], [PRES-3b], [PRES-3c], [PER-2d], [PER-4c], [MEM-3c].
