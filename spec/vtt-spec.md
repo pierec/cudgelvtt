@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.43, frozen for the v1 acceptance suite.
+Status: v0.44, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -90,7 +90,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 
 - [ARCH-1] Adapters depend on the core; the core imports neither adapter. Nothing in the core references HTTP, SSE, JSON, cookies, files, pages, or SQL.
 - [ARCH-2] The core exposes the behavioral surface of this document as plain operations and event streams over domain types.
-- [ARCH-3] The core operation set is: `create_chamber(name?) → {id, obol}`; `authenticate(id, obol) → ok?`; `submit_op(client, op) → {seq?} | rejection`; `subscribe(client) → snapshot + ordered event stream`; `unsubscribe(client)`; `store_image(bytes) → {file, dims}`; `load_image(file) → {format, size, reader}`, read in chunks so an image is never held whole in memory; plus chamber load/unload and eviction.
+- [ARCH-3] The core operation set is: `create_chamber(name?) → {id, obol}`; `authenticate(id, obol) → ok?`; `submit_op(client, op) → {seq?} | rejection`; `subscribe(client) → snapshot + ordered event stream`; `unsubscribe(client)`; `store_image(bytes) → {file, dims}`; `load_image(file) → {format, size, reader}`, read in chunks so an image is never held whole in memory; `residency_stats() → {chambers loaded, estimated loaded bytes}`; plus chamber load/unload and eviction. The core counts no metrics: each adapter counts what it observes.
 - [ARCH-4] Events originate in the core; adapters render them onto a wire.
 - [ARCH-5] The web adapter contains no domain rules: routing, session cookies, JSON mapping, SSE framing and keepalives, server-rendered pages, and dropping slow consumers only.
 - [ARCH-6] Persistence is a port: a small struct of procedures owned by the core, implemented by the storage adapter, and wired in `main`. One production implementation exists; a test double MAY exist.
@@ -445,6 +445,9 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | `op_log_retain`             | `100000`    | [PER-4]; ops kept after a truncation, 0 keeps none |
   | `flush_interval_seconds`    | `0.1`       | [PER-2b]; fractions allowed                     |
   | `log_level`                 | `info`      | debug, info, warn, error; [CONF-4c]             |
+  | `metrics.enable`            | `false`     | [CONF-5]; `true` or `false`                     |
+  | `metrics.host`              | `127.0.0.1` | [CONF-5b]; metrics bind address                 |
+  | `metrics.port`              | `9464`      | [CONF-5b]; metrics bind port                    |
 
 - [CONF-4] Each server log line, startup errors included, is a sequence of space-separated `key=value` fields that begins with `ts=<UTC timestamp in RFC 3339 form with millisecond precision and a Z suffix>`, `level=<debug|info|warn|error>`, and `event=<event name>`.
 - [CONF-4b] A field value that is empty, or holds whitespace, a double quote, an equals sign, a backslash, a control character, a line or paragraph separator, or bytes that are not UTF-8, is written double-quoted with backslash escapes, so each logged event is exactly one line.
@@ -453,6 +456,27 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [CONF-4e] Every log line written while the server handles a request carries `request_id=<the request's id>`, whatever code writes it.
 - [CONF-4f] A line logged when a client's first connection to a chamber begins, or its last one ends, carries the `request_id` of that event stream request, however the connection ends.
 - [CONF-4g] A log line written outside any request carries no `request_id`. This covers storage writes, idle unloads and evictions, and startup, including the line announcing the listening address.
+- [CONF-5] With `metrics.enable` false, the server listens only on `listen.host`:`listen.port`.
+- [CONF-5b] With `metrics.enable` true, the server also listens on `metrics.host`:`metrics.port` and answers `GET /metrics` there with 200, `Content-Type: text/plain; version=0.0.4; charset=utf-8`, and the metrics of [CONF-6] in the Prometheus text exposition format. Any other route on that listener responds 404.
+- [CONF-5c] The public listener never serves metrics: `GET /metrics` there responds 404 `not_found`.
+- [CONF-5d] With `metrics.enable` true, a metrics listener that cannot bind makes the server exit non-zero at startup.
+- [CONF-5e] Metrics are aggregates over the whole server. They carry no labels and never contain a chamber id, an obol, a client id, a display name or a client address.
+- [CONF-6] The server's metrics (umbrella ID over the table):
+
+  | Metric                              | Type    | Meaning                                                                          |
+  |-------------------------------------|---------|----------------------------------------------------------------------------------|
+  | `cudgelvtt_chambers_loaded`         | gauge   | chambers in memory now                                                           |
+  | `cudgelvtt_chamber_loads_total`     | counter | chambers loaded from storage, the first load after creation included ([MEM-3b]) |
+  | `cudgelvtt_chamber_unloads_total`   | counter | idle chambers unloaded ([MEM-3])                                                 |
+  | `cudgelvtt_chamber_evictions_total` | counter | idle chambers evicted over a limit ([MEM-4])                                     |
+  | `cudgelvtt_loaded_bytes`            | gauge   | the estimated loaded bytes [MEM-4] compares with `max_loaded_bytes`              |
+  | `cudgelvtt_subscribers`             | gauge   | open event streams across all chambers                                           |
+  | `cudgelvtt_ops_applied_total`       | counter | ops given a seq; a batch counts once, a no-op not at all                         |
+  | `cudgelvtt_ops_written_total`       | counter | applied ops written to storage ([PER-2b])                                        |
+  | `cudgelvtt_ops_lost_total`          | counter | applied ops dropped without being written ([PER-2f], [PER-7b])                   |
+
+- [CONF-6b] Each metric has one `# HELP` line, one `# TYPE` line, and one sample without labels. Counters start at 0 when the server starts.
+- [CONF-6c] Once every applied op has been written or dropped, `cudgelvtt_ops_written_total` plus `cudgelvtt_ops_lost_total` equals `cudgelvtt_ops_applied_total`.
 
 ## API — API surface
 
@@ -705,6 +729,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.44: operators can read the server's state through metrics instead of its log. With `metrics.enable` on, a second listener, which binds loopback on port 9464 by default and is never the public one, serves `GET /metrics` in the Prometheus text format: chambers loaded, loads, unloads and evictions, estimated loaded bytes, subscribers, and ops applied, written and lost. Every metric is a server-wide aggregate, so no chamber, obol, member or address can leak through it. The metric names are contract, because dashboards depend on them, unlike log events (ADR 0043). The listener is off by default, and a listener that cannot bind stops startup (ADR 0044). Reworded [ARCH-3], [CONF-3]; added [CONF-5], [CONF-5b], [CONF-5c], [CONF-5d], [CONF-5e], [CONF-6], [CONF-6b], [CONF-6c].
 - v0.43: the server log's event catalog leaves the spec. Which events are logged, and their names, levels and fields, live in the code and are tested by its unit tests, so adding or renaming a log line needs no spec change. The spec keeps the log's form, filtering and request ids, what must never be logged, and the operator's right to hear of lost ops: a graceful stop that cannot write acknowledged ops, and a write that drops them, by a permanent failure or because the chamber's directory was removed, are each logged at error with the chamber and the count (ADR 0043). Reworded [PER-7b], [CONF-4f], [CONF-4g]; added [PER-2f]; withdrew [CHAM-1d], [CHAM-4i], [CHAM-4j], [CHAM-4k], [CHAM-4m], [PRES-3b], [PRES-3c], [PER-2d], [PER-4c], [MEM-3c].
 - v0.42: the op log is finally truncated. Each client's recent ops for [OPS-8] are stored apart from the op log, so a retry after a restart is still recognized whatever the op log holds, and nothing reads the op log any more. A write truncates it to the newest `op_log_retain` seqs once it holds `max(64, op_log_retain / 10)` more, so deletes come in batches, and each truncation is logged at debug. `op_log_retain` 0 keeps no ops. Databases give freed pages back to the file system, and chambers stored before this change are refused (ADR 0042). Reworded [PER-2c], [PER-4] and [CONF-3]; added [PER-3b], [PER-4b], [PER-4c], [PER-4d].
 - v0.41: the server logs through one logger, in logfmt: every line, startup errors included, starts with a UTC timestamp, a level and an event name, member-supplied text is quoted so a line cannot be broken or forged, and `log_level` finally filters what is written. The log goes to standard error. Chamber creation, accepted and refused joins, members appearing and leaving, and accepted renames with the name they replace are logged; a name redrawn on connecting is not a rename. A refused join through a chamber's path names that chamber; one through `POST /join` names the chamber its obol names, if any. Obols, secrets and session cookies are never logged, and neither are client addresses. A write of ops to storage drops to debug, since it fires up to ten times a second per active chamber. Every response names its request with `X-Request-Id`, and every line logged while handling that request carries the id, so a member can report one and an operator can find its lines; an id set by a reverse proxy is kept when well-formed, tying our log to the proxy's, which alone records client addresses (ADR 0040). Reworded [MEM-3c], [PER-2d], [PER-7b]; added [CHAM-1d], [CHAM-3g], [CHAM-4i], [CHAM-4j], [CHAM-4k], [CHAM-4l], [CHAM-4m], [PRES-3b], [PRES-3c], [CONF-4], [CONF-4b], [CONF-4c], [CONF-4d], [CONF-4e], [CONF-4f], [CONF-4g], [API-9], [API-9b], [API-9c].
