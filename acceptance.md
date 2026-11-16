@@ -1,12 +1,13 @@
 # Acceptance matrix (generated)
 
-IDs green: 337/337. Scenarios passing: 624/624.
+IDs green: 355/355. Scenarios passing: 659/659.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
 | CHAM-1 | GREEN | 1 | http |
 | CHAM-1b | GREEN | 1 | http |
 | CHAM-1c | GREEN | 2 | http |
+| CHAM-1d | GREEN | 1 | http |
 | CHAM-2 | GREEN | 2 | http |
 | CHAM-2b | GREEN | 1 | http |
 | CHAM-3 | GREEN | 3 | http |
@@ -14,6 +15,7 @@ IDs green: 337/337. Scenarios passing: 624/624.
 | CHAM-3c | GREEN | 1 | http |
 | CHAM-3e | GREEN | 2 | http |
 | CHAM-3f | GREEN | 1 | http |
+| CHAM-3g | GREEN | 2 | http |
 | CHAM-4 | GREEN | 5 | http, ui |
 | CHAM-4b | GREEN | 6 | http |
 | CHAM-4c | GREEN | 2 | http |
@@ -22,6 +24,10 @@ IDs green: 337/337. Scenarios passing: 624/624.
 | CHAM-4f | GREEN | 1 | http |
 | CHAM-4g | GREEN | 4 | http |
 | CHAM-4h | GREEN | 3 | http, ui |
+| CHAM-4i | GREEN | 1 | http |
+| CHAM-4j | GREEN | 3 | http |
+| CHAM-4k | GREEN | 2 | http |
+| CHAM-4l | GREEN | 1 | http |
 | CHAM-5b | GREEN | 2 | http |
 | CHAM-5c | GREEN | 3 | http |
 | CHAM-5d | GREEN | 2 | http |
@@ -34,6 +40,8 @@ IDs green: 337/337. Scenarios passing: 624/624.
 | PRES-2b | GREEN | 2 | ui |
 | PRES-2c | GREEN | 2 | ui |
 | PRES-3 | GREEN | 3 | http |
+| PRES-3b | GREEN | 2 | http |
+| PRES-3c | GREEN | 1 | http |
 | PRES-5 | GREEN | 3 | http |
 | PRES-6 | GREEN | 1 | http |
 | PRES-7 | GREEN | 2 | http |
@@ -183,7 +191,7 @@ IDs green: 337/337. Scenarios passing: 624/624.
 | PER-2 | GREEN | 1 | http |
 | PER-2b | GREEN | 3 | http |
 | PER-2c | GREEN | 1 | http |
-| PER-2d | GREEN | 1 | http |
+| PER-2d | GREEN | 2 | http |
 | PER-2e | GREEN | 1 | http |
 | PER-3 | GREEN | 5 | http |
 | PER-4 | GREEN | 2 | http |
@@ -203,14 +211,21 @@ IDs green: 337/337. Scenarios passing: 624/624.
 | MEM-2 | GREEN | 2 | ui |
 | MEM-3 | GREEN | 2 | http |
 | MEM-3b | GREEN | 1 | http |
-| MEM-3c | GREEN | 3 | http |
+| MEM-3c | GREEN | 4 | http |
 | MEM-4 | GREEN | 2 | http |
 | MEM-4b | GREEN | 1 | http |
 | CONF-1 | GREEN | 2 | http |
 | CONF-2 | GREEN | 2 | http |
 | CONF-2b | GREEN | 3 | http |
 | CONF-2c | GREEN | 2 | http |
-| CONF-3 | GREEN | 3 | http |
+| CONF-3 | GREEN | 4 | http |
+| CONF-4 | GREEN | 2 | http |
+| CONF-4b | GREEN | 2 | http |
+| CONF-4c | GREEN | 3 | http |
+| CONF-4d | GREEN | 1 | http |
+| CONF-4e | GREEN | 2 | http |
+| CONF-4f | GREEN | 3 | http |
+| CONF-4g | GREEN | 1 | http |
 | API-1 | GREEN | 7 | http |
 | API-2 | GREEN | 5 | http |
 | API-3 | GREEN | 1 | http |
@@ -219,6 +234,9 @@ IDs green: 337/337. Scenarios passing: 624/624.
 | API-6 | GREEN | 2 | http |
 | API-8 | GREEN | 4 | http |
 | API-7 | GREEN | 2 | http |
+| API-9 | GREEN | 4 | http |
+| API-9b | GREEN | 4 | http |
+| API-9c | GREEN | 1 | http |
 | UI-1 | GREEN | 2 | ui |
 | UI-1b | GREEN | 2 | ui |
 | UI-1c | GREEN | 2 | ui |
@@ -356,10 +374,19 @@ IDs green: 337/337. Scenarios passing: 624/624.
 | api.feature | Image responses forbid content sniffing | PASS |
 | api.feature | A bad image path is not found | PASS |
 | api.feature | Another chamber's image is not found | PASS |
+| api.feature | A created chamber's response names its request id | PASS |
+| api.feature | A refused join's response names its request id | PASS |
+| api.feature | A redirect names its request id | PASS |
+| api.feature | An event stream's response names its request id | PASS |
+| api.feature | An incoming request id is kept | PASS |
+| api.feature | A malformed incoming request id is replaced with a generated one | PASS |
+| api.feature | Repeated incoming request ids are replaced with a generated one | PASS |
+| api.feature | Two requests get different generated request ids | PASS |
 | cham.feature | Creating a chamber needs no credentials | PASS |
 | cham.feature | An unnamed chamber gets the default name | PASS |
 | cham.feature | An out-of-range chamber name is rejected at creation | PASS |
 | cham.feature | A 120-character chamber name is accepted | PASS |
+| cham.feature | Creating a chamber is logged | PASS |
 | cham.feature | Chamber ids use the unambiguous alphabet | PASS |
 | cham.feature | The share URL contains the chamber id | PASS |
 | cham.feature | A lowercase chamber link redirects to the canonical id | PASS |
@@ -369,6 +396,8 @@ IDs green: 337/337. Scenarios passing: 624/624.
 | cham.feature | Obols differ between chambers | PASS |
 | cham.feature | The readable obol never reaches disk | PASS |
 | cham.feature | The obol appears only in the creation response | PASS |
+| cham.feature | The readable obol stays out of the server log | PASS |
+| cham.feature | A refused secret stays out of the server log | PASS |
 | cham.feature | The obol matches regardless of case | PASS |
 | cham.feature | Separators in the obol are ignored | PASS |
 | cham.feature | Joining with the correct obol succeeds | PASS |
@@ -377,6 +406,13 @@ IDs green: 337/337. Scenarios passing: 624/624.
 | cham.feature | Joining with a malformed obol is refused | PASS |
 | cham.feature | Joining through a chamber's path with its obol succeeds | PASS |
 | cham.feature | Joining through a chamber's path with another chamber's obol is refused | PASS |
+| cham.feature | An accepted join is logged | PASS |
+| cham.feature | A wrong secret is logged against the obol's chamber | PASS |
+| cham.feature | An obol naming no chamber is logged without a chamber id | PASS |
+| cham.feature | A malformed obol is logged without a chamber id | PASS |
+| cham.feature | Another chamber's obol at a chamber's path is logged against the path's chamber | PASS |
+| cham.feature | A join through the path of no chamber logs no rejected obol | PASS |
+| cham.feature | The session cookie stays out of the server log | PASS |
 | cham.feature | The session cookie carries its protective attributes | PASS |
 | cham.feature | The session cookie is scoped to its chamber | PASS |
 | cham.feature | An HTTPS deployment marks the cookie Secure | PASS |
@@ -416,6 +452,20 @@ IDs green: 337/337. Scenarios passing: 624/624.
 | conf.feature | An invalid value stops startup | PASS |
 | conf.feature | The listen port comes from configuration | PASS |
 | conf.feature | An unsupported log level stops startup | PASS |
+| conf.feature | Every server log line starts with a timestamp, a level and an event | PASS |
+| conf.feature | A startup error is a log line | PASS |
+| conf.feature | A display name with spaces and quotes is quoted in the log | PASS |
+| conf.feature | A display name with a line break stays on one log line | PASS |
+| conf.feature | Debug lines are omitted at the default level | PASS |
+| conf.feature | Info lines are omitted at the warn level | PASS |
+| conf.feature | Warn lines are written at the warn level | PASS |
+| conf.feature | The server writes nothing to standard output | PASS |
+| conf.feature | A refused join is logged under its response's request id | PASS |
+| conf.feature | An incoming request id appears in the log | PASS |
+| conf.feature | A member's first connection is logged under its stream's request id | PASS |
+| conf.feature | A member's last disconnection is logged under its stream's request id | PASS |
+| conf.feature | A reset stream's absence is logged under its request id | PASS |
+| conf.feature | A storage write is logged without a request id | PASS |
 | line.feature | A line cannot be added with a parent | PASS |
 | line.feature | A line cannot be moved into a room | PASS |
 | line.feature | A line end can attach to any other kind of object | PASS |
@@ -589,6 +639,9 @@ IDs green: 337/337. Scenarios passing: 624/624.
 | pres.feature | A new connection announces a join | PASS |
 | pres.feature | A closed connection announces a leave | PASS |
 | pres.feature | A second connection announces nothing | PASS |
+| pres.feature | A member's first connection is logged as present | PASS |
+| pres.feature | A member's second connection logs no further presence | PASS |
+| pres.feature | A member's last disconnection is logged as absent | PASS |
 | pres.feature | A member with two tabs counts once | PASS |
 | pres.feature | Closing one of two tabs announces nothing | PASS |
 | pres.feature | A vanished connection produces a leave within two keepalives | PASS |
