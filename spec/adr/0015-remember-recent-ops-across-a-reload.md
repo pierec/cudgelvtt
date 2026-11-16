@@ -1,6 +1,6 @@
 # 0015. Remember recent ops across a reload
 
-- **Status:** Accepted
+- **Status:** Accepted; the rebuild of recent ops from the op log is superseded by 0042, the window, the per-client cap and the memory bounds stand
 - **Date:** 2026-11-10
 
 ## Context

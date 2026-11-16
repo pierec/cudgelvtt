@@ -36,5 +36,5 @@ Deleting rows also does not shrink an SQLite file. Freed pages are reused, so a 
 - Chambers stored before this change are refused after the upgrade, and nothing in the log says why.
 - The op log is write-only. Between truncations it holds up to `op_log_retain` + slack ops, and with `op_log_retain` at 0 a truncation empties it ([PER-4d]). An empty op log with a non-zero seq is now reachable in an acceptance scenario, which is what ADR 0041 asked to revisit.
 - Dedupe across a restart no longer depends on `op_log_retain`.
-- Odin unit tests in `store_test.odin` cover the shrinking of a file after truncation (a free-page count near zero and a smaller file), not the acceptance suite, since scenarios never read storage files.
+- Odin unit tests in `server/src/store/op_log_test.odin` cover the shrinking of a file after truncation (a free-page count near zero and a smaller file), not the acceptance suite, since scenarios never read storage files.
 - Revisit when real data needs a migration policy, or when failed loads need logging.

@@ -182,16 +182,27 @@ Per-chamber `chamber.db`:
 - `ops` = serialized `Op_Applied` rows: `seq INTEGER PRIMARY KEY` (the
   broadcast seq, assigned by the core), `op_id`, `client_id`, `type`,
   `payload` (JSON of the op), `ts`. No uniqueness constraint: the core alone
-  deduplicates ops (ADR 0009). The dedupe check is an in-memory record of each
-  client's last 16 applied ops from the last 2 minutes, rebuilt at load from
-  the rows whose `ts` falls in that window, so retried POSTs return the
-  original seq (ADR 0015).
+  deduplicates ops (ADR 0009). Nothing reads it back; it is kept for
+  operators and truncated per [PER-4b].
+- `recent_ops` = one row per applied op, a batch included: `seq INTEGER
+  PRIMARY KEY`, `client_id`, `op_id`, `applied_at` (milliseconds on the
+  server clock, rounded up). Each flush inserts its ops' rows and deletes
+  those older than 2 minutes in the same transaction. The dedupe check is an
+  in-memory record of each client's last 16 applied ops from the last 2
+  minutes, rebuilt at load from this table, never from `ops`, so retried
+  POSTs return the original seq whatever the op log holds (ADR 0015, ADR 0042).
 - `objects` = flattened `Object` projection: one column per field (`parent`
   included, empty = world), `props` stored as JSON of the union payload.
 - `PRAGMA user_version` tracks the model version; bump it when an Odin type
   changes. v1 migration policy: none - dev databases are disposable, recreate.
-  It is written but never read back; a model-8 build refuses a model-7
-  database because it lacks `meta.seq` (ADR 0041).
+  It is written but never read back; a model-9 build refuses a model-8
+  database because it lacks `recent_ops` (ADR 0042), as model 8 refused
+  model 7 for lacking `meta.seq` (ADR 0041).
+- New databases set `PRAGMA auto_vacuum = INCREMENTAL` before creating their
+  tables, and the writer runs `PRAGMA incremental_vacuum` after a write that
+  truncated the op log commits, so freed pages go back to the file system; a
+  failed vacuum is only logged, and the next truncation frees the pages
+  (ADR 0042).
 
 ### Wire mapping (derived from the types)
 Ops and events serialize to JSON with the field names above; the normative
@@ -303,14 +314,19 @@ playtest and adjust to reality.
 - `PRAGMA journal_mode = WAL`, `synchronous = NORMAL`: a written op survives
   a process crash, and ops not yet written may be lost ([PER-2b], ADR 0004);
   power-loss durability is not a v1 goal.
-- Full-state resync (not ops-tail) means the op log serves idempotency and
-  audit only, so v1 truncates it at checkpoints: `DELETE FROM ops WHERE seq <= (SELECT
-  MAX(seq) FROM ops) - 100_000`. The core assigns `seq`, so it stays
-  monotonic, and clients never see it - resync is full-state. Trade: the log can no
-  longer rebuild the projection from scratch - fine, the projection is
-  written in the same tx as each op and v1 dbs are disposable anyway.
-  Truncation does not touch the `(client_id, op_id)` dedupe window, which
-  covers only each client's last 16 ops from the last 2 minutes ([OPS-8]).
+- Full-state resync (not ops-tail) means the op log is write-only, kept for
+  operators. Each write truncates it inside its own transaction per [PER-4b]:
+  with `seq` the chamber's seq and `slack = max(64, op_log_retain / 10)`, once
+  `MIN(seq)` of `ops` is at most `seq - op_log_retain - slack`, it deletes
+  every op whose seq is at most `seq - op_log_retain`, and the writer logs
+  `op_log_truncated` before that write's `chamber_flushed` ([PER-4c]). The
+  slack batches the deletes. The core assigns `seq` and `meta.seq` keeps it,
+  so it stays monotonic even with an empty op log, and clients never see the
+  truncation - resync is full-state. Trade: the log can no longer rebuild the
+  projection from scratch - fine, the projection is written in the same tx
+  as each op and v1 dbs are disposable anyway. Truncation does not touch the
+  `(client_id, op_id)` dedupe window, which lives in `recent_ops` ([OPS-8],
+  ADR 0042).
 
 Outer rail: `MemoryMax=1G` in the systemd unit. Worst case with every quota
 hit: 64 x (5 MB objects + 0.25 MB SQLite + slack) ~ 400 MB; realistic
