@@ -276,19 +276,22 @@ write_chamber_ops :: proc(path: string, chamber_id: string, batch: []Pending_Op)
 	db: rawptr
 	defer sqlite3_close(db)
 
+	reason: string
+
 	opened := sqlite3_open_v2(strings.clone_to_cstring(path, context.temp_allocator), &db, SQLITE_OPEN_READWRITE, nil)
 	if opened == SQLITE_OK {
 		sqlite3_busy_timeout(db, BUSY_TIMEOUT_MS)
-		write = write_ops_transaction(db, batch)
+		write, reason = write_ops_transaction(db, batch)
 	} else {
 		write = ops_write_failure(opened)
+		reason = string(sqlite3_errmsg(db))
 	}
 
 	if write == .written {
 		return
 	}
 
-	logfmt.warn("chamber_flush_failed", {"id", chamber_id}, {"count", len(batch)}, {"reason", string(sqlite3_errmsg(db))}, {"transient", write == .transient_failure})
+	logfmt.warn("chamber_flush_failed", {"id", chamber_id}, {"count", len(batch)}, {"reason", reason}, {"transient", write == .transient_failure})
 
 	if db != nil && sqlite3_get_autocommit(db) == 0 {
 		exec(db, "ROLLBACK")
@@ -319,7 +322,20 @@ Op_Statements :: struct {
 }
 
 @(private = "file")
-write_ops_transaction :: proc(db: rawptr, batch: []Pending_Op) -> Ops_Write {
+write_ops_transaction :: proc(db: rawptr, batch: []Pending_Op) -> (write: Ops_Write, reason: string) {
+	statements: Op_Statements
+
+	write = write_batch(db, &statements, batch)
+	if write != .written {
+		reason = strings.clone(string(sqlite3_errmsg(db)), context.temp_allocator)
+	}
+
+	finalize_op_statements(statements)
+	return
+}
+
+@(private = "file")
+write_batch :: proc(db: rawptr, statements: ^Op_Statements, batch: []Pending_Op) -> Ops_Write {
 	if write := exec_write(db, "PRAGMA synchronous = NORMAL"); write != .written {
 		return write
 	}
@@ -328,15 +344,12 @@ write_ops_transaction :: proc(db: rawptr, batch: []Pending_Op) -> Ops_Write {
 		return write
 	}
 
-	statements: Op_Statements
-	defer finalize_op_statements(statements)
-
-	if prepared := prepare_op_statements(db, &statements); prepared != SQLITE_OK {
+	if prepared := prepare_op_statements(db, statements); prepared != SQLITE_OK {
 		return ops_write_failure(prepared)
 	}
 
 	for pending in batch {
-		if write := write_op(statements, pending); write != .written {
+		if write := write_op(statements^, pending); write != .written {
 			return write
 		}
 	}

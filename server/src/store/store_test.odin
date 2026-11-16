@@ -495,6 +495,28 @@ a_created_database_records_model_version_8 :: proc(t: ^testing.T) {
 }
 
 @(test)
+a_failed_flush_logs_the_database_error :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "constraint-reason")
+	defer os.remove_all(root)
+
+	created_chamber_db(t, &store, "AAAAAAAA")
+	commit_chamber_ops(&store, "AAAAAAAA", applied_at(1))
+
+	batch := make([]Pending_Op, 2, context.temp_allocator)
+	batch[0] = rename_record("AAAAAAAA", 2, context.temp_allocator)
+	batch[1] = rename_record("AAAAAAAA", 1, context.temp_allocator)
+
+	logged := Logged_Lines{make([dynamic]string, context.temp_allocator)}
+	runner_logger := context.logger
+	context.logger = capturing_logger(&logged)
+
+	commit_chamber_ops(&store, "AAAAAAAA", batch)
+
+	context.logger = runner_logger
+	expect_logged_line(t, logged, "below error event=chamber_flush_failed id=AAAAAAAA count=2 reason=\"UNIQUE constraint failed: ops.seq\" transient=false")
+}
+
+@(test)
 a_locked_database_keeps_the_batch_for_a_retry :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "locked")
 	defer os.remove_all(root)
