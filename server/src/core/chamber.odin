@@ -40,13 +40,15 @@ Activity :: enum {
 	obol_rejected,
 	member_present,
 	member_absent,
+	member_renamed,
 }
 
-// Tells the operator what happened in a chamber ([CHAM-1d], [CHAM-4i], [CHAM-4j], [PRES-3b]).
-// `chamber_id` is empty for a refused obol that names no chamber, and `member` is empty for
-// activity that concerns no member. It runs on the thread that acted, at times with the chamber
-// held, so it must neither block for long nor call back into the core.
-Activity_Report :: #type proc(activity: Activity, chamber_id: string, member: Peer)
+// Tells the operator what happened in a chamber ([CHAM-1d], [CHAM-4i], [CHAM-4j], [CHAM-4m],
+// [PRES-3b]). `chamber_id` is empty for a refused obol that names no chamber, and `member` is
+// empty for activity that concerns no member. A rename carries the new name in `member` and the
+// one it replaces in `previous_name`, which is otherwise empty. It runs on the thread that acted,
+// at times with the chamber held, so it must neither block for long nor call back into the core.
+Activity_Report :: #type proc(activity: Activity, chamber_id: string, member: Peer, previous_name: string)
 
 Chamber_Creation :: enum {
 	created,
@@ -330,9 +332,9 @@ admitting_chamber :: proc(chambers: ^Chambers, written_obol: string, expected_ch
 }
 
 @(private)
-report_activity :: proc(chambers: ^Chambers, activity: Activity, chamber_id: string, member := Peer{}) {
+report_activity :: proc(chambers: ^Chambers, activity: Activity, chamber_id: string, member := Peer{}, previous_name := "") {
 	if chambers.report != nil {
-		chambers.report(activity, chamber_id, member)
+		chambers.report(activity, chamber_id, member, previous_name)
 	}
 }
 
@@ -381,6 +383,8 @@ rename_member :: proc(chambers: ^Chambers, client: Client, name: string, allocat
 	if rejection != .none {
 		return {}, rejection
 	}
+
+	report_activity(chambers, .member_renamed, client.chamber_id, Peer{client.client_id, display_name}, client.name)
 
 	renamed.name = strings.clone(display_name, allocator)
 
