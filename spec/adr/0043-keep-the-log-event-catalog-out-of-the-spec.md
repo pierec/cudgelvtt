@@ -1,6 +1,6 @@
 # 0043. Keep the log event catalog out of the spec
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-16
 
 ## Context
