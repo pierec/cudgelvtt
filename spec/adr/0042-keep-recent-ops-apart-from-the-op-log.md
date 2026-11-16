@@ -1,6 +1,6 @@
 # 0042. Keep recent ops apart from the op log
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-16
 
 ## Context
