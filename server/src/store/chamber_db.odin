@@ -3,7 +3,6 @@ package store
 import "base:runtime"
 import "core:c"
 import "core:fmt"
-import "core:slice"
 import "core:strings"
 import "core:time"
 
@@ -24,21 +23,28 @@ SQLITE_FULL :: 13
 SQLITE_CANTOPEN :: 14
 SQLITE_PROTOCOL :: 15
 SQLITE_SCHEMA :: 17
+SQLITE_NULL :: 5
 SQLITE_ROW :: 100
 SQLITE_DONE :: 101
 SQLITE_OPEN_READONLY :: 0x00000001
 SQLITE_OPEN_READWRITE :: 0x00000002
 SQLITE_PRIMARY_RESULT_MASK :: 0xff
 
-MODEL_VERSION :: 8
+MODEL_VERSION :: 9
+OP_LOG_TRUNCATION_MIN_SLACK :: 64
 CREATE_OPS_TABLE :: "CREATE TABLE ops (seq INTEGER PRIMARY KEY, op_id TEXT NOT NULL, client_id TEXT NOT NULL, type TEXT NOT NULL, payload TEXT NOT NULL, ts INTEGER NOT NULL)"
 CREATE_OBJECTS_TABLE :: "CREATE TABLE objects (id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, parent TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, w REAL NOT NULL, h REAL NOT NULL, rot REAL NOT NULL, z INTEGER NOT NULL, props TEXT NOT NULL) WITHOUT ROWID"
+CREATE_RECENT_OPS_TABLE :: "CREATE TABLE recent_ops (seq INTEGER PRIMARY KEY, client_id TEXT NOT NULL, op_id TEXT NOT NULL, applied_at INTEGER NOT NULL)"
 CREATE_META_TABLE :: "CREATE TABLE meta (key TEXT PRIMARY KEY NOT NULL, value NOT NULL) WITHOUT ROWID"
 INSERT_META :: "INSERT INTO meta (key, value) VALUES (?1, ?2)"
 SELECT_META :: "SELECT key, value FROM meta"
 SELECT_OBJECTS :: "SELECT id, kind, parent, x, y, w, h, rot, z, props FROM objects"
-SELECT_LATEST_OPS :: "SELECT client_id, op_id, seq, ts FROM ops ORDER BY seq DESC"
+SELECT_RECENT_OPS :: "SELECT client_id, op_id, seq, applied_at FROM recent_ops WHERE applied_at >= ?1 ORDER BY seq"
 INSERT_OP :: "INSERT INTO ops (seq, op_id, client_id, type, payload, ts) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"
+INSERT_RECENT_OP :: "INSERT INTO recent_ops (seq, client_id, op_id, applied_at) VALUES (?1, ?2, ?3, ?4)"
+DELETE_EXPIRED_RECENT_OPS :: "DELETE FROM recent_ops WHERE applied_at < ?1"
+SELECT_OLDEST_OP :: "SELECT MIN(seq) FROM ops"
+DELETE_OPS_THROUGH :: "DELETE FROM ops WHERE seq <= ?1"
 UPDATE_META :: "UPDATE meta SET value = ?2 WHERE key = ?1"
 UPSERT_OBJECT :: "INSERT OR REPLACE INTO objects (id, kind, parent, x, y, w, h, rot, z, props) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
 DELETE_OBJECT :: "DELETE FROM objects WHERE id = ?1"
@@ -67,6 +73,8 @@ foreign sqlite {
 	sqlite3_column_bytes :: proc(statement: rawptr, column: c.int) -> c.int ---
 	sqlite3_column_double :: proc(statement: rawptr, column: c.int) -> f64 ---
 	sqlite3_column_int64 :: proc(statement: rawptr, column: c.int) -> i64 ---
+	sqlite3_column_type :: proc(statement: rawptr, column: c.int) -> c.int ---
+	sqlite3_changes :: proc(db: rawptr) -> c.int ---
 }
 
 Ops_Write :: enum {
@@ -102,10 +110,12 @@ write_chamber_db :: proc(path: string, chamber: core.Stored_Chamber) -> bool {
 
 	salt, obol_hash := chamber.salt, chamber.obol_hash
 
+	exec(db, "PRAGMA auto_vacuum = INCREMENTAL") or_return
 	exec(db, "PRAGMA journal_mode = WAL") or_return
 	exec(db, "BEGIN IMMEDIATE") or_return
 	exec(db, CREATE_META_TABLE) or_return
 	exec(db, CREATE_OPS_TABLE) or_return
+	exec(db, CREATE_RECENT_OPS_TABLE) or_return
 	exec(db, CREATE_OBJECTS_TABLE) or_return
 	insert_meta(db, "name", chamber.meta.name) or_return
 	insert_meta(db, "grid_period", chamber.meta.grid_period) or_return
@@ -172,9 +182,8 @@ read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: 
 	return found == ~bit_set[Meta_Key]{}
 }
 
-// Reads back from the newest op and stops at the first one older than `since`, so the read costs
-// only the recent ops; `ts` follows the server's clock, which normally only moves forward. `ts`
-// has one-second resolution, so an op reports the end of its second and never expires early.
+// The op log is never read: each client's recent ops of [OPS-8] come from `recent_ops`, which
+// every write keeps to the ops applied within RECENT_OP_LIFETIME (ADR 0042).
 read_applied_ops :: proc(path: string, since: time.Time, allocator: runtime.Allocator, busy_timeout_ms: c.int = 0) -> (applied: []core.Applied_Op_Id, ok: bool) {
 	db: rawptr
 	defer sqlite3_close(db)
@@ -188,38 +197,40 @@ read_applied_ops :: proc(path: string, since: time.Time, allocator: runtime.Allo
 	statement: rawptr
 	defer sqlite3_finalize(statement)
 
-	if sqlite3_prepare_v2(db, SELECT_LATEST_OPS, -1, &statement, nil) != SQLITE_OK {
+	if sqlite3_prepare_v2(db, SELECT_RECENT_OPS, -1, &statement, nil) != SQLITE_OK {
 		return nil, false
 	}
 
-	since_ts := time.to_unix_seconds(since)
+	sqlite3_bind_int64(statement, 1, unix_milliseconds(since))
 	read := make([dynamic]core.Applied_Op_Id, allocator)
 
 	for {
 		step := sqlite3_step(statement)
-		if step != SQLITE_ROW && step != SQLITE_DONE {
-			return nil, false
-		}
-
 		if step == SQLITE_DONE {
-			break
+			return read[:], true
 		}
-
-		ts := sqlite3_column_int64(statement, 3)
-		if ts < since_ts {
-			break
+		if step != SQLITE_ROW {
+			return nil, false
 		}
 
 		append(&read, core.Applied_Op_Id {
 			client_id  = strings.clone(column_string(statement, 0), allocator),
 			op_id      = strings.clone(column_string(statement, 1), allocator),
 			seq        = sqlite3_column_int64(statement, 2),
-			applied_at = time.unix(ts + 1, 0),
+			applied_at = time.unix(0, sqlite3_column_int64(statement, 3) * i64(time.Millisecond)),
 		})
 	}
+}
 
-	slice.reverse(read[:])
-	return read[:], true
+@(private)
+unix_milliseconds :: proc(moment: time.Time) -> i64 {
+	return time.to_unix_nanoseconds(moment) / i64(time.Millisecond)
+}
+
+// A stored time is rounded up to the millisecond, so a recent op never expires early.
+@(private)
+unix_milliseconds_rounded_up :: proc(moment: time.Time) -> i64 {
+	return (time.to_unix_nanoseconds(moment) + i64(time.Millisecond) - 1) / i64(time.Millisecond)
 }
 
 read_objects :: proc(path: string, allocator: runtime.Allocator, busy_timeout_ms: c.int = 0) -> (objects: []core.Object, ok: bool) {
@@ -272,7 +283,10 @@ object_from_columns :: proc(statement: rawptr, allocator: runtime.Allocator) -> 
 	return object_from_row(row, allocator)
 }
 
-write_chamber_ops :: proc(path: string, chamber_id: string, batch: []Pending_Op) -> (write: Ops_Write) {
+// `truncated` counts the ops removed from the op log ([PER-4b]). The pages they freed go back to
+// the file system after the commit; if that fails, `vacuum_failure` says why, and the next
+// truncation frees them.
+write_chamber_ops :: proc(path: string, chamber_id: string, batch: []Pending_Op, op_log_retain: int, now: time.Time) -> (write: Ops_Write, truncated: int, vacuum_failure: Maybe(string)) {
 	db: rawptr
 	defer sqlite3_close(db)
 
@@ -281,13 +295,17 @@ write_chamber_ops :: proc(path: string, chamber_id: string, batch: []Pending_Op)
 	opened := sqlite3_open_v2(strings.clone_to_cstring(path, context.temp_allocator), &db, SQLITE_OPEN_READWRITE, nil)
 	if opened == SQLITE_OK {
 		sqlite3_busy_timeout(db, BUSY_TIMEOUT_MS)
-		write, reason = write_ops_transaction(db, batch)
+		write, truncated, reason = write_ops_transaction(db, batch, op_log_retain, now)
 	} else {
 		write = ops_write_failure(opened)
 		reason = string(sqlite3_errmsg(db))
 	}
 
 	if write == .written {
+		if truncated > 0 && !exec(db, "PRAGMA incremental_vacuum") {
+			vacuum_failure = strings.clone(string(sqlite3_errmsg(db)), context.temp_allocator)
+		}
+
 		return
 	}
 
@@ -314,18 +332,22 @@ ops_write_failure :: proc(result: c.int) -> Ops_Write {
 
 @(private = "file")
 Op_Statements :: struct {
-	insert_op:   rawptr,
-	update_meta: rawptr,
-	upsert:      rawptr,
-	remove:      rawptr,
-	remove_all:  rawptr,
+	insert_op:      rawptr,
+	insert_recent:  rawptr,
+	expire_recent:  rawptr,
+	update_meta:    rawptr,
+	upsert:         rawptr,
+	remove:         rawptr,
+	remove_all:     rawptr,
+	oldest_op:      rawptr,
+	remove_through: rawptr,
 }
 
 @(private = "file")
-write_ops_transaction :: proc(db: rawptr, batch: []Pending_Op) -> (write: Ops_Write, reason: string) {
+write_ops_transaction :: proc(db: rawptr, batch: []Pending_Op, op_log_retain: int, now: time.Time) -> (write: Ops_Write, truncated: int, reason: string) {
 	statements: Op_Statements
 
-	write = write_batch(db, &statements, batch)
+	write, truncated = write_batch(db, &statements, batch, op_log_retain, now)
 	if write != .written {
 		reason = strings.clone(string(sqlite3_errmsg(db)), context.temp_allocator)
 	}
@@ -335,32 +357,85 @@ write_ops_transaction :: proc(db: rawptr, batch: []Pending_Op) -> (write: Ops_Wr
 }
 
 @(private = "file")
-write_batch :: proc(db: rawptr, statements: ^Op_Statements, batch: []Pending_Op) -> Ops_Write {
-	if write := exec_write(db, "PRAGMA synchronous = NORMAL"); write != .written {
-		return write
+write_batch :: proc(db: rawptr, statements: ^Op_Statements, batch: []Pending_Op, op_log_retain: int, now: time.Time) -> (write: Ops_Write, truncated: int) {
+	if write = exec_write(db, "PRAGMA synchronous = NORMAL"); write != .written {
+		return
 	}
 
-	if write := exec_write(db, "BEGIN IMMEDIATE"); write != .written {
-		return write
+	if write = exec_write(db, "BEGIN IMMEDIATE"); write != .written {
+		return
 	}
 
 	if prepared := prepare_op_statements(db, statements); prepared != SQLITE_OK {
-		return ops_write_failure(prepared)
+		return ops_write_failure(prepared), 0
 	}
 
 	for pending in batch {
-		if write := write_op(statements^, pending); write != .written {
-			return write
+		if write = write_op(statements^, pending); write != .written {
+			return
 		}
+	}
+
+	if write = expire_recent_ops(statements.expire_recent, now); write != .written {
+		return
 	}
 
 	if len(batch) > 0 {
-		if write := write_meta(statements.update_meta, "seq", highest_seq(batch)); write != .written {
-			return write
+		seq := highest_seq(batch)
+
+		if write = write_meta(statements.update_meta, "seq", seq); write != .written {
+			return
+		}
+
+		if write, truncated = truncate_op_log(db, statements^, seq, op_log_retain); write != .written {
+			return
 		}
 	}
 
-	return exec_write(db, "COMMIT")
+	return exec_write(db, "COMMIT"), truncated
+}
+
+@(private = "file")
+expire_recent_ops :: proc(expire: rawptr, now: time.Time) -> Ops_Write {
+	sqlite3_reset(expire)
+	sqlite3_bind_int64(expire, 1, unix_milliseconds(time.time_add(now, -core.RECENT_OP_LIFETIME)))
+
+	return step_write(expire)
+}
+
+// [PER-4b]: the slack lets deletes come in batches, so a busy chamber does not truncate on every write.
+@(private)
+op_log_truncation_due :: proc(oldest: i64, seq: i64, op_log_retain: int) -> bool {
+	slack := max(OP_LOG_TRUNCATION_MIN_SLACK, op_log_retain / 10)
+
+	return oldest <= seq - i64(op_log_retain) - i64(slack)
+}
+
+@(private = "file")
+truncate_op_log :: proc(db: rawptr, statements: Op_Statements, seq: i64, op_log_retain: int) -> (write: Ops_Write, truncated: int) {
+	oldest := statements.oldest_op
+	sqlite3_reset(oldest)
+
+	stepped := sqlite3_step(oldest)
+	if stepped != SQLITE_ROW {
+		return ops_write_failure(stepped), 0
+	}
+
+	empty := sqlite3_column_type(oldest, 0) == SQLITE_NULL
+	oldest_seq := sqlite3_column_int64(oldest, 0)
+	sqlite3_reset(oldest)
+
+	if empty || !op_log_truncation_due(oldest_seq, seq, op_log_retain) {
+		return .written, 0
+	}
+
+	sqlite3_reset(statements.remove_through)
+	sqlite3_bind_int64(statements.remove_through, 1, seq - i64(op_log_retain))
+	if write = step_write(statements.remove_through); write != .written {
+		return
+	}
+
+	return .written, int(sqlite3_changes(db))
 }
 
 @(private = "file")
@@ -380,10 +455,14 @@ prepare_op_statements :: proc(db: rawptr, statements: ^Op_Statements) -> c.int {
 		statement: ^rawptr,
 	} {
 		{INSERT_OP, &statements.insert_op},
+		{INSERT_RECENT_OP, &statements.insert_recent},
+		{DELETE_EXPIRED_RECENT_OPS, &statements.expire_recent},
 		{UPDATE_META, &statements.update_meta},
 		{UPSERT_OBJECT, &statements.upsert},
 		{DELETE_OBJECT, &statements.remove},
 		{DELETE_ALL_OBJECTS, &statements.remove_all},
+		{SELECT_OLDEST_OP, &statements.oldest_op},
+		{DELETE_OPS_THROUGH, &statements.remove_through},
 	}
 
 	for source in sources {
@@ -398,10 +477,14 @@ prepare_op_statements :: proc(db: rawptr, statements: ^Op_Statements) -> c.int {
 @(private = "file")
 finalize_op_statements :: proc(statements: Op_Statements) {
 	sqlite3_finalize(statements.insert_op)
+	sqlite3_finalize(statements.insert_recent)
+	sqlite3_finalize(statements.expire_recent)
 	sqlite3_finalize(statements.update_meta)
 	sqlite3_finalize(statements.upsert)
 	sqlite3_finalize(statements.remove)
 	sqlite3_finalize(statements.remove_all)
+	sqlite3_finalize(statements.oldest_op)
+	sqlite3_finalize(statements.remove_through)
 }
 
 @(private = "file")
@@ -423,8 +506,18 @@ write_op :: proc(statements: Op_Statements, pending: Pending_Op) -> Ops_Write {
 	bind_text(insert, 3, pending.client_id)
 	bind_text(insert, 4, fmt.tprint(pending.type))
 	bind_text(insert, 5, pending.payload)
-	sqlite3_bind_int64(insert, 6, pending.ts)
+	sqlite3_bind_int64(insert, 6, time.to_unix_seconds(pending.applied_at))
 	if write := step_write(insert); write != .written {
+		return write
+	}
+
+	recent := statements.insert_recent
+	sqlite3_reset(recent)
+	sqlite3_bind_int64(recent, 1, pending.seq)
+	bind_text(recent, 2, pending.client_id)
+	bind_text(recent, 3, pending.op_id)
+	sqlite3_bind_int64(recent, 4, unix_milliseconds_rounded_up(pending.applied_at))
+	if write := step_write(recent); write != .written {
 		return write
 	}
 

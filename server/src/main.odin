@@ -36,7 +36,7 @@ main :: proc() {
 	chamber_store: store.Store
 	store.store_init(&chamber_store, config.data_dir)
 	chamber_store.read_busy_timeout_ms = LOAD_BUSY_TIMEOUT_MS
-	store.writer_start(&chamber_store, config.flush_interval_seconds)
+	store.writer_start(&chamber_store, config.flush_interval_seconds, config.op_log_retain)
 
 	residency := core.Residency {
 		idle_unload         = time.Duration(config.idle_unload_seconds * f64(time.Second)),

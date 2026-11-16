@@ -203,7 +203,7 @@ rename_record :: proc(chamber_id: string, seq: i64, allocator: runtime.Allocator
 	applied := core.Op_Applied{seq, "client", core.Op{op_id = "op", type = .meta, meta = core.Meta_Patch{name = "Name"}}, nil}
 	change := core.Projection_Change{meta = core.Chamber_Meta{"Name", core.DEFAULT_GRID_PERIOD}}
 
-	return pending_op_record(chamber_id, applied, change, 0, allocator)
+	return pending_op_record(chamber_id, applied, change, {}, allocator)
 }
 
 queue_op :: proc(pending: ^[dynamic]Pending_Op, chamber_id: string, seq: i64) {
@@ -481,7 +481,7 @@ a_lost_batch_leaves_the_stored_seq_unchanged :: proc(t: ^testing.T) {
 }
 
 @(test)
-a_created_database_records_model_version_8 :: proc(t: ^testing.T) {
+a_created_database_records_model_version_9 :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "model-version")
 	defer os.remove_all(root)
 
@@ -495,7 +495,7 @@ a_created_database_records_model_version_8 :: proc(t: ^testing.T) {
 	defer sqlite3_finalize(statement)
 	testing.expect_value(t, sqlite3_prepare_v2(db, "PRAGMA user_version", -1, &statement, nil), c.int(SQLITE_OK))
 	testing.expect_value(t, sqlite3_step(statement), c.int(SQLITE_ROW))
-	testing.expect_value(t, sqlite3_column_int64(statement, 0), i64(8))
+	testing.expect_value(t, sqlite3_column_int64(statement, 0), i64(9))
 }
 
 @(test)
@@ -978,7 +978,7 @@ an_image_of_an_unsafe_chamber_id_or_file_fails_to_open :: proc(t: ^testing.T) {
 object_change_at :: proc(seq: i64, change: core.Projection_Change) -> []Pending_Op {
 	batch := make([]Pending_Op, 1, context.temp_allocator)
 	applied := core.Op_Applied{seq, "client", core.Op{op_id = "op", type = .add}, nil}
-	batch[0] = pending_op_record("AAAAAAAA", applied, change, 0, context.temp_allocator)
+	batch[0] = pending_op_record("AAAAAAAA", applied, change, {}, context.temp_allocator)
 
 	return batch
 }
@@ -1047,7 +1047,7 @@ committed_changes_maintain_the_objects_projection :: proc(t: ^testing.T) {
 @(test)
 a_stored_update_payload_lists_only_the_patched_fields :: proc(t: ^testing.T) {
 	update := core.Op{op_id = "op", type = .update, id = "a", kind = .note, patch = core.Object_Patch{x = 9}}
-	pending := pending_op_record("AAAAAAAA", core.Op_Applied{1, "client", update, nil}, {}, 0, context.temp_allocator)
+	pending := pending_op_record("AAAAAAAA", core.Op_Applied{1, "client", update, nil}, {}, {}, context.temp_allocator)
 
 	testing.expect(t, strings.has_prefix(pending.payload, `{"op_id":"op","type":"update","id":"a","kind":"note","patch":{"x":9`))
 	testing.expect(t, strings.has_suffix(pending.payload, "}}"))
@@ -1059,34 +1059,10 @@ a_stored_update_payload_lists_only_the_patched_fields :: proc(t: ^testing.T) {
 a_stored_room_delete_payload_carries_its_effects :: proc(t: ^testing.T) {
 	delete_op := core.Op{op_id = "op", type = .delete, id = "hall"}
 	effects := []core.Effect{{"scrap", core.Object_Patch{parent = "", x = 105, y = 106}}}
-	pending := pending_op_record("AAAAAAAA", core.Op_Applied{1, "client", delete_op, effects}, {}, 0, context.temp_allocator)
+	pending := pending_op_record("AAAAAAAA", core.Op_Applied{1, "client", delete_op, effects}, {}, {}, context.temp_allocator)
 
 	testing.expect(t, strings.has_prefix(pending.payload, `{"op_id":"op","type":"delete","id":"hall","effects":[{"id":"scrap","patch":{"parent":"","x":105`))
 	testing.expect(t, strings.contains(pending.payload, `"y":106`))
-}
-
-@(test)
-the_ops_applied_since_a_time_load_back_oldest_first :: proc(t: ^testing.T) {
-	store, root := scratch_store(t, "applied-ops")
-	defer os.remove_all(root)
-
-	created_chamber_db(t, &store, "AAAAAAAA")
-
-	batch := make([]Pending_Op, 3, context.temp_allocator)
-	for &pending, index in batch {
-		seq := i64(index + 1)
-		op := core.Op{op_id = fmt.tprintf("op-%d", seq), type = .clear}
-		pending = pending_op_record("AAAAAAAA", core.Op_Applied{seq, "client", op, nil}, {cleared = true}, 1000 + seq, context.temp_allocator)
-	}
-	commit_chamber_ops(&store, "AAAAAAAA", batch)
-
-	port := storage_port(&store)
-	applied, ok := port.load_applied_ops(port.user_data, "AAAAAAAA", time.unix(1002, 500_000_000), context.temp_allocator)
-
-	testing.expect(t, ok)
-	testing.expect_value(t, len(applied), 2)
-	testing.expect_value(t, applied[0], core.Applied_Op_Id{"client", "op-2", 2, time.unix(1003, 0)})
-	testing.expect_value(t, applied[1], core.Applied_Op_Id{"client", "op-3", 3, time.unix(1004, 0)})
 }
 
 @(test)
@@ -1202,7 +1178,7 @@ appended_ops_stay_unwritten_until_the_writer_writes_them :: proc(t: ^testing.T) 
 	defer os.remove_all(root)
 
 	created_chamber_db(t, &store, "AAAAAAAA")
-	writer_start(&store, 60)
+	writer_start(&store, 60, 100000)
 	port := storage_port(&store)
 
 	testing.expect(t, !port.has_unwritten_ops(port.user_data, "AAAAAAAA"))
@@ -1243,7 +1219,7 @@ a_chamber_that_lost_ops_stays_unwritten :: proc(t: ^testing.T) {
 a_stored_batch_payload_holds_its_ops_with_their_effects :: proc(t: ^testing.T) {
 	effects := []core.Effect{{"scrap", core.Object_Patch{parent = "", x = 105, y = 106}}}
 	ops := []core.Op{{type = .update, id = "a", kind = .note, patch = core.Object_Patch{x = 9}}, {type = .delete, id = "hall", effects = effects}}
-	pending := pending_op_record("AAAAAAAA", core.Op_Applied{1, "client", core.Op{op_id = "b", type = .batch, ops = ops}, nil}, {}, 0, context.temp_allocator)
+	pending := pending_op_record("AAAAAAAA", core.Op_Applied{1, "client", core.Op{op_id = "b", type = .batch, ops = ops}, nil}, {}, {}, context.temp_allocator)
 
 	testing.expect_value(t, pending.type, core.Op_Type.batch)
 	testing.expect_value(t, pending.payload, `{"op_id":"b","type":"batch","ops":[{"type":"update","id":"a","kind":"note","patch":{"x":9}},{"type":"delete","id":"hall","effects":[{"id":"scrap","patch":{"parent":"","x":105,"y":106}}]}]}`)

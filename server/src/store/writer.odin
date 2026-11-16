@@ -21,7 +21,7 @@ Pending_Op :: struct {
 	client_id:  string,
 	type:       core.Op_Type,
 	payload:    string,
-	ts:         i64,
+	applied_at: time.Time,
 	change:     Pending_Change,
 }
 
@@ -65,12 +65,14 @@ Writer :: struct {
 	flush_requested:  bool,
 	stopping:         bool,
 	interval:         time.Duration,
+	op_log_retain:    int,
 	thread:           ^thread.Thread,
 	ops_lost_at_stop: int,
 }
 
-writer_start :: proc(store: ^Store, flush_interval_seconds: f64) {
+writer_start :: proc(store: ^Store, flush_interval_seconds: f64, op_log_retain: int) {
 	store.writer.interval = time.Duration(flush_interval_seconds * f64(time.Second))
+	store.writer.op_log_retain = op_log_retain
 	store.writer.queue = make([dynamic]Pending_Op, runtime.heap_allocator())
 	store.writer.held = make([dynamic]string, runtime.heap_allocator())
 	store.writer.behind = make([dynamic]string, runtime.heap_allocator())
@@ -112,7 +114,7 @@ writer_release :: proc(writer: ^Writer) {
 @(private)
 append_op :: proc(user_data: rawptr, chamber_id: string, applied: core.Op_Applied, change: core.Projection_Change) {
 	store := (^Store)(user_data)
-	pending := pending_op_record(chamber_id, applied, change, time.to_unix_seconds(time.now()), runtime.heap_allocator())
+	pending := pending_op_record(chamber_id, applied, change, time.now(), runtime.heap_allocator())
 
 	sync.lock(&store.writer.mutex)
 	defer sync.unlock(&store.writer.mutex)
@@ -122,7 +124,7 @@ append_op :: proc(user_data: rawptr, chamber_id: string, applied: core.Op_Applie
 
 // The record is rendered on the caller's stack, as the applied op and change borrow chamber and request memory.
 @(private)
-pending_op_record :: proc(chamber_id: string, applied: core.Op_Applied, change: core.Projection_Change, ts: i64, allocator: runtime.Allocator) -> Pending_Op {
+pending_op_record :: proc(chamber_id: string, applied: core.Op_Applied, change: core.Projection_Change, applied_at: time.Time, allocator: runtime.Allocator) -> Pending_Op {
 	pending := Pending_Op {
 		chamber_id = strings.clone(chamber_id, allocator),
 		seq        = applied.seq,
@@ -130,7 +132,7 @@ pending_op_record :: proc(chamber_id: string, applied: core.Op_Applied, change: 
 		client_id  = strings.clone(applied.client_id, allocator),
 		type       = applied.op.type,
 		payload    = marshal_stored(stored_op(applied.op, applied.effects), allocator),
-		ts         = ts,
+		applied_at = applied_at,
 		change     = Pending_Change{cleared = change.cleared},
 	}
 
@@ -482,9 +484,18 @@ commit_chamber_ops :: proc(user_data: rawptr, chamber_id: string, batch: []Pendi
 		return .retry
 	}
 
-	write := write_chamber_ops(db_path, chamber_id, batch)
+	write, truncated, vacuum_failure := write_chamber_ops(db_path, chamber_id, batch, store.writer.op_log_retain, time.now())
 	if write == .written {
+		if truncated > 0 {
+			logfmt.debug("op_log_truncated", {"id", chamber_id}, {"count", truncated})
+		}
+
 		logfmt.debug("chamber_flushed", {"id", chamber_id}, {"seq", batch[len(batch) - 1].seq})
+
+		if reason, failed := vacuum_failure.?; failed {
+			logfmt.warn("op_log_vacuum_failed", {"id", chamber_id}, {"reason", reason})
+		}
+
 		return .settled
 	}
 
