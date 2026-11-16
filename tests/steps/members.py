@@ -74,6 +74,11 @@ class Reply:
         return json.loads(self.body)
 
     @property
+    def request_id(self) -> str | None:
+        """The `X-Request-Id` the server answered with ([API-9])."""
+        return self.headers.get("x-request-id")
+
+    @property
     def content_type(self) -> str:
         return self.headers.get("content-type", "").split(";")[0].strip()
 
@@ -366,10 +371,11 @@ class Member:
 
     def request(self, method: str, path: str, **kwargs: Any) -> Reply:
         kwargs.setdefault("follow_redirects", False)
-        headers = dict(kwargs.pop("headers", None) or {})
+        given = kwargs.pop("headers", None) or {}
+        headers = list(given.items()) if isinstance(given, dict) else list(given)
         cookie = self.cookies.header(path)
-        if cookie and "Cookie" not in headers:
-            headers["Cookie"] = cookie
+        if cookie and not any(name.lower() == "cookie" for name, _ in headers):
+            headers.append(("Cookie", cookie))
         reply = Reply.from_response(self.client.request(method, self.url(path), headers=headers, **kwargs))
         self.cookies.store(reply.set_cookies, path)
         return self._record(reply)
@@ -380,9 +386,10 @@ class Member:
     def post(self, path: str, **kwargs: Any) -> Reply:
         return self.request("POST", path, **kwargs)
 
-    def create_chamber(self, name: str | None = None, raw_body: dict[str, Any] | None = None) -> Reply:
+    def create_chamber(self, name: str | None = None, raw_body: dict[str, Any] | None = None, headers: list[tuple[str, str]] | None = None) -> Reply:
+        """POST /chambers; `headers` may repeat a name, so a step can send one header twice."""
         body = raw_body if raw_body is not None else ({} if name is None else {"name": name})
-        return self.post("/chambers", json=body)
+        return self.post("/chambers", json=body, headers=headers)
 
     def join(self, chamber: ChamberAccess, name: str | None = None, obol: str | None = None, take_name: bool = True, via_path: bool = False) -> Reply:
         """POST /join, or with `via_path` POST /c/{id}/join, with the obol, then, with `take_name`, POST /c/{id}/name; returns and records the join reply."""

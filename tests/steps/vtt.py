@@ -86,6 +86,7 @@ class Vtt:
         self.chamber: ChamberAccess | None = None
         self.objects = ObjectRegistry()
         self.last_reply: Reply | None = None
+        self.replies: list[Reply] = []
         self.op_replies: list[Reply] = []
         self.last_upload: JSON | None = None
         self.last_page: Reply | None = None
@@ -117,6 +118,7 @@ class Vtt:
 
     def note_reply(self, reply: Reply) -> None:
         self.last_reply = reply
+        self.replies.append(reply)
 
     @property
     def reply(self) -> Reply:
@@ -128,9 +130,9 @@ class Vtt:
         assert self.chamber is not None, "no chamber exists yet"
         return self.chamber
 
-    def create_chamber(self, name: str | None = DEFAULT_CHAMBER_NAME, **body: Any) -> Reply:
+    def create_chamber(self, name: str | None = DEFAULT_CHAMBER_NAME, headers: list[tuple[str, str]] | None = None, **body: Any) -> Reply:
         self.server.ensure_started()
-        reply = self.visitor.create_chamber(name, raw_body=body or None)
+        reply = self.visitor.create_chamber(name, raw_body=body or None, headers=headers)
         if reply.status == 201:
             created = reply.json
             self.chamber = ChamberAccess(created["id"], created["obol"], created["url"], name)

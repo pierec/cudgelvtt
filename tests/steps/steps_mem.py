@@ -4,14 +4,12 @@ from pytest_bdd import given, then, when
 
 from steps import images
 from steps import objects as objs
-from steps.harness import line_with
 from steps.members import ChamberAccess
 from steps.rx import INT, NUM, QUOTED, WHO, rx
+from steps.server_log import LOG_WAIT_SECONDS, expect_logged, expect_not_logged
 from steps.steps_common import upload_recorded
 from steps.vtt import Vtt
 
-LOG_WAIT_SECONDS = 5.0
-ABSENCE_SECONDS = 1.0
 SECOND_CHAMBER = "Second"
 
 
@@ -19,20 +17,6 @@ def chamber_named(vtt: Vtt, name: str) -> ChamberAccess:
     found = next((c for c in vtt.chambers if c.name == name), None)
     assert found is not None, f"no chamber named {name!r} was created"
     return found
-
-
-def log_line_for(vtt: Vtt, event: str, chamber: ChamberAccess, seconds: float, since: int) -> str | None:
-    return vtt.server.log.wait_for(line_with(event, f"id={chamber.id}"), seconds, since=since)
-
-
-def expect_logged(vtt: Vtt, event: str, chamber: ChamberAccess, seconds: float, since: int) -> None:
-    line = log_line_for(vtt, event, chamber, seconds, since)
-    assert line is not None, f"no {event!r} line for chamber {chamber.id} within {seconds} seconds:\n{vtt.server.output}"
-
-
-def expect_not_logged(vtt: Vtt, event: str, chamber: ChamberAccess, since: int) -> None:
-    line = log_line_for(vtt, event, chamber, ABSENCE_SECONDS, since)
-    assert line is None, f"unexpected log line: {line}"
 
 
 def upload_png_of_size(vtt: Vtt, who: str, byte_count: int, seed: int) -> None:
@@ -67,27 +51,22 @@ def _(vtt: Vtt, who: str):
 
 @given(rx("the server log recorded {event} for the chamber", event=QUOTED("event")))
 def _(vtt: Vtt, event: str):
-    expect_logged(vtt, event, vtt.current_chamber, LOG_WAIT_SECONDS, 0)
+    expect_logged(vtt.server.log, event, vtt.current_chamber.id, LOG_WAIT_SECONDS, 0)
 
 
 @then(rx("the server log records {event} for the chamber within {seconds} seconds", event=QUOTED("event"), seconds=NUM("seconds")))
 def _(vtt: Vtt, event: str, seconds: float):
-    expect_logged(vtt, event, vtt.current_chamber, seconds, vtt.log_mark)
+    expect_logged(vtt.server.log, event, vtt.current_chamber.id, seconds, vtt.log_mark)
 
 
 @then(rx("the server log records {event} for chamber {name} within {seconds} seconds", event=QUOTED("event"), name=QUOTED("name"), seconds=NUM("seconds")))
 def _(vtt: Vtt, event: str, name: str, seconds: float):
-    expect_logged(vtt, event, chamber_named(vtt, name), seconds, 0)
-
-
-@then(rx("the server log has no {event} for the chamber", event=QUOTED("event")))
-def _(vtt: Vtt, event: str):
-    expect_not_logged(vtt, event, vtt.current_chamber, vtt.log_mark)
+    expect_logged(vtt.server.log, event, chamber_named(vtt, name).id, seconds, 0)
 
 
 @then(rx("the server log has no {event} for chamber {name}", event=QUOTED("event"), name=QUOTED("name")))
 def _(vtt: Vtt, event: str, name: str):
-    expect_not_logged(vtt, event, chamber_named(vtt, name), 0)
+    expect_not_logged(vtt.server.log, event, chamber_named(vtt, name).id, 0)
 
 
 @given(rx("a chamber {name} that has been used and left idle", name=QUOTED("name")))

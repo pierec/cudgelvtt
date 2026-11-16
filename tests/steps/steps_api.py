@@ -21,6 +21,14 @@ UPLOADS = {
     "a text file named image.png": (b"just some words, nothing to see\n", "image/png"),
 }
 IMAGE_FORMAT = ENUM("format", "PNG", "JPEG", "WebP", "GIF")
+GENERATED_REQUEST_ID = re.compile(r"[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{16}")
+REQUEST_ID_SHAPE = re.compile(r"[A-Za-z0-9._:-]{1,64}")
+MALFORMED_REQUEST_IDS = {
+    "of 65 characters": "a" * 65,
+    "holding a space": "proxy 42",
+    "holding a slash": "proxy/42",
+    "that is empty": "",
+}
 
 
 def get_unnormalized(member: Member, path: str) -> Reply:
@@ -137,3 +145,44 @@ def _(vtt: Vtt, extension: str):
     reply = vtt.last_upload["reply"]
     assert reply.status == 201, f"upload answered {reply.status}: {reply.text}"
     assert reply.json["file"].rsplit(".", 1)[-1] == extension, f"stored file is named {reply.json['file']!r}"
+
+
+def expect_generated_request_id(reply: Reply) -> str:
+    request_id = reply.request_id
+    assert request_id is not None, f"the response carries no X-Request-Id: {reply.status} {reply.headers}"
+    assert GENERATED_REQUEST_ID.fullmatch(request_id), f"the X-Request-Id {request_id!r} is not 16 characters of the chamber alphabet"
+    return request_id
+
+
+@when(rx("a visitor creates a chamber named {name} with a request id {malformed}", name=QUOTED("name"), malformed=ENUM("malformed", *MALFORMED_REQUEST_IDS)))
+def _(vtt: Vtt, name: str, malformed: str):
+    vtt.create_chamber(name, headers=[("X-Request-Id", MALFORMED_REQUEST_IDS[malformed])])
+
+
+@when(rx("a visitor creates a chamber named {name} with the request ids {first} and {second}", name=QUOTED("name"), first=QUOTED("first"), second=QUOTED("second")))
+def _(vtt: Vtt, name: str, first: str, second: str):
+    vtt.create_chamber(name, headers=[("X-Request-Id", first), ("X-Request-Id", second)])
+
+
+@then("the response names a request id")
+def _(vtt: Vtt):
+    request_id = vtt.reply.request_id
+    assert request_id is not None, f"the response carries no X-Request-Id: {vtt.reply.status} {vtt.reply.headers}"
+    assert REQUEST_ID_SHAPE.fullmatch(request_id), f"the X-Request-Id {request_id!r} is not 1 to 64 request id characters"
+
+
+@then(rx("the response names the request id {request_id}", request_id=QUOTED("request_id")))
+def _(vtt: Vtt, request_id: str):
+    assert vtt.reply.request_id == request_id, f"the response names the request id {vtt.reply.request_id!r}, expected {request_id!r}"
+
+
+@then("the response names a generated request id")
+def _(vtt: Vtt):
+    expect_generated_request_id(vtt.reply)
+
+
+@then("the last two responses name different generated request ids")
+def _(vtt: Vtt):
+    assert len(vtt.replies) >= 2, f"only {len(vtt.replies)} responses were received"
+    first, second = (expect_generated_request_id(reply) for reply in vtt.replies[-2:])
+    assert first != second, f"both responses name the request id {first!r}"

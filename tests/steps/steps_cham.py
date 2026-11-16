@@ -1,6 +1,7 @@
 """Step definitions: cham."""
 
 import json
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -14,6 +15,7 @@ from steps.cookies import StoredCookie, parse_set_cookie
 from steps.harness import expect_eventually
 from steps.members import ChamberAccess, Member, Reply
 from steps.rx import ENUM, INT, QUOTED, WHO, Fragment, rx
+from steps.server_log import ABSENCE_SECONDS, LEVELS, expect_absent, expect_logged_entry, server_lines
 from steps.steps_common import LOST_SOUL, RECEIVE_SECONDS, STATIC_SCRIPT, expect_presence, forms_of, has_obol_input, sole_page
 from steps.vtt import Vtt
 
@@ -158,6 +160,11 @@ def _(vtt: Vtt, who: str):
 @when(rx("{who} joins {chamber} through its path with the obol of {obol_of}", who=WHO(), chamber=QUOTED("chamber"), obol_of=QUOTED("obol_of")))
 def _(vtt: Vtt, who: str, chamber: str, obol_of: str):
     vtt.join(who, chamber=named_chamber(vtt, chamber), obol=named_chamber(vtt, obol_of).obol, via_path=True, take_name=False)
+
+
+@when(rx("{who} joins through the path of a chamber that does not exist with the obol of {obol_of}", who=WHO(), obol_of=QUOTED("obol_of")))
+def _(vtt: Vtt, who: str, obol_of: str):
+    vtt.join(who, chamber=NONEXISTENT_CHAMBER, obol=named_chamber(vtt, obol_of).obol, via_path=True, take_name=False)
 
 
 @when("a newcomer joins the chamber")
@@ -400,3 +407,47 @@ def _(vtt: Vtt, who: str):
 def _(vtt: Vtt):
     page = sole_page(vtt)
     expect_eventually(page.rejoin_overlay_visible, RECEIVE_SECONDS, "the rejoin overlay appearing")
+
+
+def expect_log_free_of(vtt: Vtt, secrets: list[str], what: str) -> None:
+    """After ABSENCE_SECONDS, no server line contains any of `secrets`, ignoring case."""
+    time.sleep(ABSENCE_SECONDS)
+    lines = server_lines(vtt.server.log)
+    assert lines, "the server logged nothing to search"
+    assert secrets and all(secrets), f"no {what} to search for"
+
+    leaking = [line for line in lines if any(secret.upper() in line.upper() for secret in secrets)]
+    assert not leaking, f"{what} appears in the server log: {leaking}"
+
+
+@then(rx("the server log records {event} at {level} without a chamber id", event=QUOTED("event"), level=ENUM("level", *LEVELS)))
+def _(vtt: Vtt, event: str, level: str):
+    fields = expect_logged_entry(vtt.server.log, event, level, vtt.log_mark)
+    assert "id" not in fields, f"the {event!r} line names a chamber: {fields}"
+
+
+@then(rx("the server log records {event} at {level} for chamber {name}", event=QUOTED("event"), level=ENUM("level", *LEVELS), name=QUOTED("name")))
+def _(vtt: Vtt, event: str, level: str, name: str):
+    expect_logged_entry(vtt.server.log, event, level, vtt.log_mark, id=named_chamber(vtt, name).id)
+
+
+@then(rx("the server log has no {event} line", event=QUOTED("event")))
+def _(vtt: Vtt, event: str):
+    expect_absent(vtt.server.log, event, vtt.log_mark)
+
+
+@then("no server log line contains the obol")
+def _(vtt: Vtt):
+    expect_log_free_of(vtt, [vtt.current_chamber.secret], "the obol's secret")
+
+
+@then(rx("no server log line contains {text}", text=QUOTED("text")))
+def _(vtt: Vtt, text: str):
+    expect_log_free_of(vtt, [text], repr(text))
+
+
+@then(rx("no server log line contains a session cookie issued to {who}", who=WHO()))
+def _(vtt: Vtt, who: str):
+    issued = vtt.member(who).cookies.issued
+    assert issued, f"{who} was issued no session cookie"
+    expect_log_free_of(vtt, issued, f"a session cookie issued to {who}")

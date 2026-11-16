@@ -10,7 +10,7 @@ import time
 from collections.abc import Callable
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
-from typing import TypeVar
+from typing import IO, TypeVar
 
 from playwright.sync_api import Browser, Error as PlaywrightError, Playwright
 
@@ -21,8 +21,10 @@ ECHO_TOLERANCE = 1e-9
 HOST = "127.0.0.1"
 START_TIMEOUT_SECONDS = 5.0
 PORT_ATTEMPTS = 5
-LISTENING = "cudgelvtt: listening on"
 CANNOT_LISTEN = "cannot listen on"
+DEFAULT_CONFIG_FILE = "cudgelvtt.conf"
+HARNESS_LOG_LEVEL = "debug"
+TCP_LISTEN_STATE = "0A"
 CHROMIUM_DEFAULT = "/usr/bin/chromium"
 MISSING_BROWSER = "Executable doesn't exist"
 
@@ -82,6 +84,39 @@ def free_port() -> int:
         return probe.getsockname()[1]
 
 
+def port_in_use(port: int) -> bool:
+    with socket.socket() as probe:
+        try:
+            probe.bind((HOST, port))
+        except OSError:
+            return True
+        return False
+
+
+def listening_ports(pid: int) -> set[int]:
+    """TCP ports on which a socket owned by process `pid` listens, read from /proc."""
+    proc = Path("/proc") / str(pid)
+    try:
+        links = [os.readlink(fd) for fd in (proc / "fd").iterdir()]
+    except OSError:
+        return set()
+
+    inodes = {link[len("socket:["):-1] for link in links if link.startswith("socket:[")}
+    ports: set[int] = set()
+
+    for table in ("tcp", "tcp6"):
+        try:
+            rows = (proc / "net" / table).read_text().splitlines()[1:]
+        except OSError:
+            continue
+        for row in rows:
+            columns = row.split()
+            if len(columns) > 9 and columns[3] == TCP_LISTEN_STATE and columns[9] in inodes:
+                ports.add(int(columns[1].rsplit(":", 1)[1], 16))
+
+    return ports
+
+
 def launch_chromium(playwright: Playwright, *, headless: bool = True, slow_mo: float = 0) -> Browser:
     """VTT_CHROMIUM if set; otherwise Playwright's headless shell, which costs about half the CPU, or the system Chromium."""
     configured = os.environ.get("VTT_CHROMIUM")
@@ -111,7 +146,7 @@ def line_with(*needles: str) -> re.Pattern[str]:
 
 
 class LogBuffer:
-    """Thread-safe, searchable record of the server's combined output."""
+    """Thread-safe, searchable record of lines a server wrote."""
 
     def __init__(self) -> None:
         self._lines: list[str] = []
@@ -154,6 +189,11 @@ class ServerProcess:
 
     Nothing runs until `start()`. Configuration (`configure`, `set_env`, `write_file`,
     `args`) is applied at the next start, so restarts reuse it.
+
+    `log` records standard error and standard output together, in arrival order, with the
+    harness's `---` markers; `stdout` records standard output alone ([CONF-4d]). Unless the
+    scenario sets `log_level`, the server runs at `forced_log_level`, so steps can wait on
+    debug lines such as `chamber_flushed`.
     """
 
     def __init__(self, binary: str, workdir: Path) -> None:
@@ -163,9 +203,11 @@ class ServerProcess:
         self.env: dict[str, str] = {}
         self.args: list[str] = []
         self.log = LogBuffer()
+        self.stdout = LogBuffer()
+        self.forced_log_level: str | None = HARNESS_LOG_LEVEL
         self.port: int | None = None
         self.proc: subprocess.Popen[bytes] | None = None
-        self._reader: threading.Thread | None = None
+        self._readers: list[threading.Thread] = []
 
     @property
     def base(self) -> str:
@@ -219,6 +261,8 @@ class ServerProcess:
 
         env = {k: v for k, v in os.environ.items() if not k.startswith("VTT_")}
         env.update(self.env)
+        if self.forced_log_level is not None and not self._log_level_configured():
+            env[env_name("log_level")] = self.forced_log_level
 
         picks_port = free_port_env and self.port is None and env_name("listen.port") not in self.env
 
@@ -240,6 +284,15 @@ class ServerProcess:
                     raise
                 self.port = None
 
+    def _log_level_configured(self) -> bool:
+        """Whether the scenario sets `log_level` itself, through the environment or the config file the server reads."""
+        if env_name("log_level") in self.env:
+            return True
+
+        name = self.args[self.args.index("--config") + 1] if "--config" in self.args[:-1] else DEFAULT_CONFIG_FILE
+        path = self.workdir / name
+        return path.is_file() and re.search(r"^\s*log_level\s*=", path.read_text(errors="replace"), re.MULTILINE) is not None
+
     def _spawn(self, env: dict[str, str]) -> int:
         if not os.path.exists(self.binary):
             raise ServerStartError(f"VTT binary not found at {self.binary}; run `make build`")
@@ -252,34 +305,45 @@ class ServerProcess:
             env=env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
+            stderr=subprocess.PIPE,
             start_new_session=True,
         )
-        self._reader = threading.Thread(target=self._drain, args=(self.proc,), daemon=True)
-        self._reader.start()
+        assert self.proc.stdout is not None and self.proc.stderr is not None
+        self._readers = [
+            threading.Thread(target=self._drain, args=(self.proc.pid, self.proc.stdout, "stdout", self.stdout), daemon=True),
+            threading.Thread(target=self._drain, args=(self.proc.pid, self.proc.stderr, "stderr", None), daemon=True),
+        ]
+        for reader in self._readers:
+            reader.start()
         return since
 
     def ensure_started(self) -> None:
         if not self.running:
             self.start()
 
-    def _drain(self, proc: subprocess.Popen[bytes]) -> None:
-        assert proc.stdout is not None
-        for raw in iter(proc.stdout.readline, b""):
-            self.log.append(raw.decode("utf-8", errors="replace").rstrip("\n"))
-        self.log.append(f"--- process {proc.pid} output closed")
+    def _drain(self, pid: int, stream: IO[bytes], name: str, also: LogBuffer | None) -> None:
+        for raw in iter(stream.readline, b""):
+            line = raw.decode("utf-8", errors="replace").rstrip("\n")
+            self.log.append(line)
+            if also is not None:
+                also.append(line)
+        self.log.append(f"--- process {pid} {name} closed")
 
     def _wait_ready(self, since: int) -> None:
-        """Ready once this process announced its own bind and answers, so a neighbour on the port can't pass for it."""
+        """Ready once this process holds the listening socket and answers, so a neighbour on the port can't pass for it.
+
+        Readiness never reads the log, which `log_level` may silence.
+        """
         assert self.proc is not None
         deadline = time.monotonic() + float(os.environ.get("VTT_START_TIMEOUT", START_TIMEOUT_SECONDS))
 
         while time.monotonic() < deadline:
             if self.proc.poll() is not None:
                 self._join_reader()
-                error = PortTaken if self.log.find(CANNOT_LISTEN, since) else ServerStartError
+                taken = self.log.find(CANNOT_LISTEN, since) is not None or (self.port is not None and port_in_use(self.port))
+                error = PortTaken if taken else ServerStartError
                 raise error(f"server exited early with status {self.proc.returncode}:\n{self.output}")
-            if self.log.find(LISTENING, since) and self._answers():
+            if self.port is not None and self.port in listening_ports(self.proc.pid) and self._answers():
                 return
             time.sleep(0.02)
 
@@ -298,8 +362,8 @@ class ServerProcess:
             return False
 
     def _join_reader(self) -> None:
-        if self._reader is not None:
-            self._reader.join(timeout=2)
+        for reader in self._readers:
+            reader.join(timeout=2)
 
     def wait_for_exit(self, seconds: float = 5.0) -> int | None:
         """Wait for the process to exit; returns its status, or None if it is still running."""

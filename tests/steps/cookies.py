@@ -40,10 +40,12 @@ def parse_set_cookie(header: str, request_path: str) -> StoredCookie:
 class CookieStore:
     def __init__(self) -> None:
         self.cookies: list[StoredCookie] = []
+        self.issued: list[str] = []
 
     def store(self, set_cookie_headers: list[str], request_path: str) -> None:
         for header in set_cookie_headers:
             cookie = parse_set_cookie(header, request_path)
+            self.issued.append(cookie.value)
             self.cookies = [c for c in self.cookies if (c.name, c.path) != (cookie.name, cookie.path)]
             if cookie.attributes.get("max-age") != "0":
                 self.cookies.append(cookie)

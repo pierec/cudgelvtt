@@ -14,15 +14,15 @@ from pytest_bdd import given, then, when
 
 from steps import images
 from steps import objects as objs
-from steps.harness import ServerProcess, expect_eventually, line_with
+from steps.harness import ServerProcess, expect_eventually
 from steps.members import Member
-from steps.rx import NUM, QUOTED, WHO, rx
+from steps.rx import ENUM, NUM, QUOTED, WHO, rx
+from steps.server_log import LEVELS, wait_for_logged, with_fields
 from steps.steps_common import upload_recorded
 from steps.vtt import Vtt
 
 KILL_AFTER_ACKNOWLEDGED = 5
 LOAD_SECONDS = 10.0
-FLUSH_WAIT_SECONDS = 5.0
 BACKUP_DIRECTORY = "backup"
 CHAMBER_DATABASE = "chamber.db"
 
@@ -91,16 +91,6 @@ def _(vtt: Vtt):
     assert "op_id" in first, f"the op event does not carry its op_id: {first}"
     vtt.server.restart()
     vtt.post_op("Alice", {key: first[key] for key in ("op_id", "type", "object")})
-
-
-@when("the chamber has been flushed")
-def _(vtt: Vtt):
-    seq = vtt.reply.seq
-    assert seq is not None, f"the last op was not applied: {vtt.reply.status} {vtt.reply.text}"
-
-    flushed = line_with("event=chamber_flushed", f"id={vtt.current_chamber.id}", f"seq={seq}")
-    line = vtt.server.log.wait_for(flushed, FLUSH_WAIT_SECONDS, since=0)
-    assert line is not None, f"seq {seq} was not flushed within {FLUSH_WAIT_SECONDS} seconds:\n{vtt.server.output}"
 
 
 @when("Alice adds notes while the server is killed with SIGKILL")
@@ -193,3 +183,11 @@ def _(vtt: Vtt, seconds: float):
     status = vtt.server.wait_for_exit(seconds)
     assert status is not None, f"server still running after {seconds} seconds\n{vtt.server.output}"
     assert status > 0, f"server exit status is {status}\n{vtt.server.output}"
+
+
+@then(rx("the server log records {event} at {level} for the chamber within {seconds} seconds", event=QUOTED("event"), level=ENUM("level", *LEVELS), seconds=NUM("seconds")))
+def _(vtt: Vtt, event: str, level: str, seconds: float):
+    log = vtt.server.log
+    fields = wait_for_logged(log, event, with_fields({"id": vtt.current_chamber.id}), seconds, vtt.log_mark)
+    assert fields is not None, f"no logfmt {event!r} line for the chamber within {seconds} seconds:\n{log.text()}"
+    assert fields.get("level") == level, f"the {event!r} line is logged at {fields.get('level')!r}, expected {level!r}: {fields}"

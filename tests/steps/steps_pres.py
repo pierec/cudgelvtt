@@ -6,6 +6,7 @@ from pytest_bdd import given, then, when
 
 from steps.harness import expect_eventually
 from steps.rx import INT, NUM, QUOTED, WHO, rx
+from steps.server_log import ABSENCE_SECONDS, LOG_WAIT_SECONDS, current_display_name, logfmt_value, logged, member_identity, wait_for_logged, with_fields
 from steps.steps_common import RECEIVE_SECONDS
 from steps.vtt import Vtt
 
@@ -64,11 +65,6 @@ def _(vtt: Vtt, who: str):
     member = vtt.member(who)
     assert len(member.live_connections) >= 2, f"{who} has no second connection"
     member.disconnect(member.stream)
-
-
-@when(rx("{who}'s connection is reset", who=WHO()))
-def _(vtt: Vtt, who: str):
-    vtt.member(who).stream.reset()
 
 
 @then(rx("{who} receives a presence event with:", who=WHO()))
@@ -132,3 +128,16 @@ def _(vtt: Vtt, who: str):
 @when(rx("a board opens for {who} in the same chamber", who=WHO()))
 def _(vtt: Vtt, who: str):
     vtt.open_chamber_page(who)
+
+
+@then(rx("the server log records {event} for {who} exactly once", event=QUOTED("event"), who=WHO()))
+def _(vtt: Vtt, event: str, who: str):
+    member = vtt.member(who)
+    log = vtt.server.log
+    matches = with_fields({**member_identity(member), "name": logfmt_value(current_display_name(member))})
+
+    assert wait_for_logged(log, event, matches) is not None, f"no logfmt {event!r} line for {who} within {LOG_WAIT_SECONDS} seconds:\n{log.text()}"
+    time.sleep(ABSENCE_SECONDS)
+
+    found = logged(log, event, matches)
+    assert len(found) == 1, f"{len(found)} {event!r} lines for {who}, expected 1: {found}"
