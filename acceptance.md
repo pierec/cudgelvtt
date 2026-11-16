@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 359/359. Scenarios passing: 663/663.
+IDs green: 360/360. Scenarios passing: 668/668.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -64,7 +64,7 @@ IDs green: 359/359. Scenarios passing: 663/663.
 | OBJ-9b | GREEN | 1 | http |
 | OBJ-9c | GREEN | 1 | ui |
 | OBJ-9d | GREEN | 2 | ui |
-| OBJ-10 | GREEN | 1 | http |
+| OBJ-10 | GREEN | 2 | http |
 | OBJ-10b | GREEN | 2 | ui |
 | OBJ-13 | GREEN | 4 | http |
 | OBJ-14 | GREEN | 3 | http |
@@ -124,7 +124,7 @@ IDs green: 359/359. Scenarios passing: 663/663.
 | OPS-10j | GREEN | 1 | http |
 | OPS-10l | GREEN | 1 | http |
 | OPS-10n | GREEN | 4 | http |
-| OPS-10o | GREEN | 7 | http |
+| OPS-10o | GREEN | 8 | http |
 | OPS-10q | GREEN | 1 | http |
 | OPS-10r | GREEN | 1 | http |
 | OPS-10s | GREEN | 2 | http |
@@ -270,7 +270,7 @@ IDs green: 359/359. Scenarios passing: 663/663.
 | UI-10d | GREEN | 1 | ui |
 | UI-11 | GREEN | 4 | ui |
 | UI-12 | GREEN | 2 | http, ui |
-| UI-13 | GREEN | 4 | ui |
+| UI-13 | GREEN | 5 | ui |
 | UI-14 | GREEN | 3 | ui |
 | UI-14b | GREEN | 2 | ui |
 | UI-14d | GREEN | 1 | ui |
@@ -320,14 +320,14 @@ IDs green: 359/359. Scenarios passing: 663/663.
 | UI-28b | GREEN | 1 | ui |
 | UI-28c | GREEN | 2 | ui |
 | UI-29 | GREEN | 2 | ui |
-| UI-30 | GREEN | 2 | ui |
+| UI-30 | GREEN | 3 | ui |
 | UI-30b | GREEN | 1 | ui |
 | UI-30c | GREEN | 1 | ui |
 | UI-31 | GREEN | 7 | ui |
 | UI-31d | GREEN | 2 | ui |
 | UI-31e | GREEN | 2 | ui |
 | UI-31b | GREEN | 2 | ui |
-| UI-31c | GREEN | 2 | ui |
+| UI-31c | GREEN | 3 | ui |
 | UI-32 | GREEN | 1 | ui |
 | UI-33 | GREEN | 5 | ui |
 | UI-33b | GREEN | 1 | ui |
@@ -363,6 +363,7 @@ IDs green: 359/359. Scenarios passing: 663/663.
 | UI-38 | GREEN | 1 | ui |
 | UI-38b | GREEN | 1 | ui |
 | UI-38c | GREEN | 1 | ui |
+| UI-39 | GREEN | 2 | ui |
 
 ## Scenarios
 
@@ -605,6 +606,7 @@ IDs green: 359/359. Scenarios passing: 663/663.
 | ops.feature | Only a polygon carries points | PASS |
 | ops.feature | A shape changed away from a polygon must drop its points | PASS |
 | ops.feature | An image must reference a stored upload | PASS |
+| ops.feature | An image without a label is rejected | PASS |
 | ops.feature | A meta rename obeys the name limits | PASS |
 | ops.feature | A batch applies its ops as one op | PASS |
 | ops.feature | A batch validates each op after the ones before it | PASS |
@@ -812,6 +814,8 @@ IDs green: 359/359. Scenarios passing: 663/663.
 | ui.feature | A dropped image is drawn | PASS |
 | ui.feature | Another member sees a dropped image | PASS |
 | ui.feature | A stretched image fills its box | PASS |
+| ui.feature | An image shows its label below its box | PASS |
+| ui.feature | A rotated image shows its label below its drawn extent | PASS |
 | ui.feature | The paintbrush tool can be selected | PASS |
 | ui.feature | The test seam exposes the mapping hooks | PASS |
 | ui.feature | Dragging with the line tool draws an elbow line | PASS |
@@ -915,6 +919,7 @@ IDs green: 359/359. Scenarios passing: 663/663.
 | ui.feature | The popover edits a label | PASS |
 | ui.feature | An unchanged label sends nothing | PASS |
 | ui.feature | Dragging a selected room's label moves only the label | PASS |
+| ui.feature | Dragging a selected image's label moves only the label | PASS |
 | ui.feature | A second label drag adds to the offset | PASS |
 | ui.feature | Dragging the label of an unselected POI moves the POI | PASS |
 | ui.feature | A dragged label keeps its exact offset with snapping on | PASS |
@@ -930,6 +935,7 @@ IDs green: 359/359. Scenarios passing: 663/663.
 | ui.feature | A line label sits at the middle of its path | PASS |
 | ui.feature | A line label sits at the middle of its drawn path | PASS |
 | ui.feature | A room label with an offset is drawn off its default position | PASS |
+| ui.feature | An image label with an offset is drawn off its default position | PASS |
 | ui.feature | A line label with an offset is drawn off the middle of its path | PASS |
 | ui.feature | The wordmark leads to the landing page | PASS |
 | ui.feature | A placing tool shows its options | PASS |
