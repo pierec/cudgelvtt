@@ -2,6 +2,7 @@
 // block and a slow peer only ever holds up itself (ADR 0020). It knows nothing of the domain.
 package httpd
 
+import "base:runtime"
 import "core:fmt"
 import "core:net"
 import "core:strconv"
@@ -10,6 +11,8 @@ import "core:sync"
 import "core:sys/linux"
 import "core:thread"
 import "core:time"
+
+import "../logfmt"
 
 MAX_HEAD_BYTES :: 16 * 1024
 MAX_CONNECTIONS :: 1024
@@ -21,6 +24,8 @@ REFUSED_BODY_DRAIN_TIMEOUT :: 1 * time.Second
 BIND_ATTEMPTS :: 20
 BIND_RETRY_DELAY :: 100 * time.Millisecond
 HEAD_END :: "\r\n\r\n"
+REQUEST_ID_HEADER :: "x-request-id"
+MAX_REQUEST_ID_LENGTH :: 64
 
 Connection :: struct {
 	socket:   net.TCP_Socket,
@@ -60,16 +65,20 @@ Request :: struct {
 	is_chunked:     bool,
 	body_was_read:  bool,
 	connection:     ^Connection,
+	// The request's id ([API-9]); `id_repeated` tells parsing found more than one X-Request-Id.
+	id:             string,
+	id_repeated:    bool,
 }
 
 // Headers and body live in the request's temp allocator. A handler that streams calls
 // begin_stream and writes the body to the socket itself; `sent` then tells the server so.
 Response :: struct {
-	status:  Status,
-	headers: [dynamic]Header,
-	body:    strings.Builder,
-	close:   bool,
-	sent:    bool,
+	status:     Status,
+	headers:    [dynamic]Header,
+	body:       strings.Builder,
+	close:      bool,
+	sent:       bool,
+	request_id: string,
 }
 
 Send_End :: enum {
@@ -87,11 +96,15 @@ Body_Error :: enum {
 
 Handler :: #type proc(user_data: rawptr, request: ^Request, response: ^Response)
 
+// Draws the id of a request that brings no usable one of its own ([API-9c]).
+Request_Id_Source :: #type proc(allocator: runtime.Allocator) -> string
+
 Server :: struct {
-	listener:    net.TCP_Socket,
-	handler:     Handler,
-	user_data:   rawptr,
-	connections: int,
+	listener:       net.TCP_Socket,
+	handler:        Handler,
+	user_data:      rawptr,
+	new_request_id: Request_Id_Source,
+	connections:    int,
 }
 
 @(private)
@@ -131,7 +144,7 @@ serve :: proc(server: ^Server) {
 			continue
 		}
 
-		thread.create_and_start_with_poly_data2(server, socket, serve_connection, self_cleanup = true)
+		thread.create_and_start_with_poly_data2(server, socket, serve_connection, init_context = context, self_cleanup = true)
 	}
 }
 
@@ -143,7 +156,7 @@ serve_connection :: proc(server: ^Server, socket: net.TCP_Socket) {
 		net.close(socket)
 		delete(connection.received)
 		sync.atomic_sub(&server.connections, 1)
-		free_all(context.temp_allocator)
+		release_thread_temp_allocator()
 	}
 
 	net.set_option(socket, .TCP_Nodelay, true)
@@ -154,41 +167,97 @@ serve_connection :: proc(server: ^Server, socket: net.TCP_Socket) {
 		free_all(context.temp_allocator)
 
 		request, read := read_head(&connection)
-		response := Response {
-			status  = .OK,
-			headers = make([dynamic]Header, context.temp_allocator),
-			body    = strings.builder_make(context.temp_allocator),
-		}
-
-		switch read {
-		case .parsed:
-			server.handler(server.user_data, &request, &response)
-
-		case .closed:
-			return
-
-		case .malformed:
-			response.status, response.close = .Bad_Request, true
-
-		case .too_large:
-			response.status, response.close = .Request_Header_Fields_Too_Large, true
-
-		case .unsupported_encoding:
-			response.status, response.close = .Not_Implemented, true
-		}
-
-		if must_close(request) {
-			response.close = true
-		}
-
-		if !response.sent && !write_response(socket, request, &response) {
+		if read == .closed || !serve_request(server, &connection, &request, read) {
 			return
 		}
+	}
+}
 
-		if response.close {
-			drain_refused_body(socket)
-			return
+// Every line logged while the request is served names its id ([CONF-4e]). Returns whether the
+// connection carries another request.
+@(private = "file")
+serve_request :: proc(server: ^Server, connection: ^Connection, request: ^Request, read: Head_Read) -> (keep_open: bool) {
+	request.id = request_id(server, request^, read)
+
+	log_scope: logfmt.Scope
+	context.logger = logfmt.with_request(context.logger, &log_scope, request.id)
+
+	response := Response {
+		status     = .OK,
+		headers    = make([dynamic]Header, context.temp_allocator),
+		body       = strings.builder_make(context.temp_allocator),
+		request_id = request.id,
+	}
+
+	switch read {
+	case .parsed:
+		server.handler(server.user_data, request, &response)
+
+	case .closed:
+		return false
+
+	case .malformed:
+		response.status, response.close = .Bad_Request, true
+
+	case .too_large:
+		response.status, response.close = .Request_Header_Fields_Too_Large, true
+
+	case .unsupported_encoding:
+		response.status, response.close = .Not_Implemented, true
+	}
+
+	if must_close(request^) {
+		response.close = true
+	}
+
+	socket := connection.socket
+	if !response.sent && !write_response(socket, request^, &response) {
+		return false
+	}
+
+	if response.close {
+		drain_refused_body(socket)
+		return false
+	}
+
+	return true
+}
+
+// A request's own id is kept when it brings exactly one well-formed X-Request-Id ([API-9b]).
+@(private)
+request_id :: proc(server: ^Server, request: Request, read: Head_Read) -> string {
+	if read == .parsed && !request.id_repeated {
+		if given, present := request.headers[REQUEST_ID_HEADER]; present && is_request_id(given) {
+			return given
 		}
+	}
+
+	return server.new_request_id(context.temp_allocator)
+}
+
+@(private)
+is_request_id :: proc(text: string) -> bool {
+	if len(text) == 0 || len(text) > MAX_REQUEST_ID_LENGTH {
+		return false
+	}
+
+	for character in transmute([]byte)text {
+		switch character {
+		case 'A' ..= 'Z', 'a' ..= 'z', '0' ..= '9', '.', '_', ':', '-':
+
+		case:
+			return false
+		}
+	}
+
+	return true
+}
+
+// A thread started with an init context keeps its temp allocator past its end unless it frees it.
+@(private = "file")
+release_thread_temp_allocator :: proc() {
+	if context.temp_allocator.data == &runtime.global_default_temp_allocator_data {
+		runtime.default_temp_allocator_destroy(&runtime.global_default_temp_allocator_data)
 	}
 }
 
@@ -262,6 +331,10 @@ parse_head :: proc(head: string) -> (request: Request, read: Head_Read) {
 
 		if _, repeated := request.headers[name]; repeated && name == "transfer-encoding" {
 			repeated_coding = true
+		}
+
+		if _, repeated := request.headers[name]; repeated && name == REQUEST_ID_HEADER {
+			request.id_repeated = true
 		}
 
 		if earlier, repeated := request.headers[name]; repeated && name == "content-length" && earlier != value {
@@ -553,6 +626,10 @@ response_head :: proc(response: Response, content_length: Maybe(int)) -> []byte 
 
 	for header in response.headers {
 		fmt.sbprintf(&head, "%s: %s\r\n", header.name, header.value)
+	}
+
+	if response.request_id != "" {
+		fmt.sbprintf(&head, "%s: %s\r\n", REQUEST_ID_HEADER, response.request_id)
 	}
 
 	if response.close {

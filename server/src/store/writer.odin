@@ -2,7 +2,6 @@ package store
 
 import "base:runtime"
 import "core:encoding/json"
-import "core:fmt"
 import "core:os"
 import "core:path/filepath"
 import "core:strings"
@@ -13,6 +12,7 @@ import "core:time"
 import "../core"
 import _ "../json_number"
 import _ "../json_text"
+import "../logfmt"
 
 Pending_Op :: struct {
 	chamber_id: string,
@@ -74,7 +74,7 @@ writer_start :: proc(store: ^Store, flush_interval_seconds: f64) {
 	store.writer.queue = make([dynamic]Pending_Op, runtime.heap_allocator())
 	store.writer.held = make([dynamic]string, runtime.heap_allocator())
 	store.writer.behind = make([dynamic]string, runtime.heap_allocator())
-	store.writer.thread = thread.create_and_start_with_poly_data(store, writer_loop)
+	store.writer.thread = thread.create_and_start_with_poly_data(store, writer_loop, init_context = context)
 }
 
 writer_stop :: proc(store: ^Store) -> (ops_lost_at_stop: int) {
@@ -306,6 +306,7 @@ request_flush :: proc(user_data: rawptr) {
 @(private = "file")
 writer_loop :: proc(store: ^Store) {
 	pending := make([dynamic]Pending_Op, runtime.heap_allocator())
+	defer release_thread_temp_allocator()
 
 	for {
 		stopping := writer_take(store, &pending)
@@ -425,7 +426,7 @@ report_chamber_ops_lost :: proc(pending: []Pending_Op, chamber_id: string) -> (l
 		}
 	}
 
-	fmt.eprintfln("event=chamber_ops_lost id=%s count=%d", loggable_chamber_id(chamber_id), lost)
+	logfmt.error("chamber_ops_lost", {"id", chamber_id}, {"count", lost})
 
 	return
 }
@@ -452,7 +453,7 @@ commit_chamber_ops :: proc(user_data: rawptr, chamber_id: string, batch: []Pendi
 	store := (^Store)(user_data)
 
 	if !safe_segment(chamber_id) {
-		fmt.eprintfln("event=chamber_flush_failed id=%s count=%d reason=unsafe_chamber_id", loggable_chamber_id(chamber_id), len(batch))
+		logfmt.warn("chamber_flush_failed", {"id", chamber_id}, {"count", len(batch)}, {"reason", "unsafe_chamber_id"})
 		return .lost
 	}
 
@@ -463,13 +464,13 @@ commit_chamber_ops :: proc(user_data: rawptr, chamber_id: string, batch: []Pendi
 
 	write := write_chamber_ops(db_path, chamber_id, batch)
 	if write == .written {
-		fmt.printfln("event=chamber_flushed id=%s seq=%d", loggable_chamber_id(chamber_id), batch[len(batch) - 1].seq)
+		logfmt.debug("chamber_flushed", {"id", chamber_id}, {"seq", batch[len(batch) - 1].seq})
 		return .settled
 	}
 
 	entries, listing_err := os.read_all_directory_by_path(store.chambers_path, context.temp_allocator)
 	if chamber_entry_removed(entries, listing_err, chamber_id) {
-		fmt.eprintfln("event=chamber_flush_failed id=%s reason=chamber_directory_removed dropped=%d", loggable_chamber_id(chamber_id), len(batch))
+		logfmt.warn("chamber_flush_failed", {"id", chamber_id}, {"reason", "chamber_directory_removed"}, {"dropped", len(batch)})
 		return .settled
 	}
 
@@ -481,19 +482,12 @@ commit_chamber_ops :: proc(user_data: rawptr, chamber_id: string, batch: []Pendi
 	return .retry
 }
 
-// A chamber id is logged bare, as log readers match `id=<chamber id>`, unless it could break the key=value line.
-@(private)
-loggable_chamber_id :: proc(chamber_id: string) -> string {
-	for character in transmute([]byte)chamber_id {
-		switch character {
-		case 'A' ..= 'Z', 'a' ..= 'z', '0' ..= '9', '-', '_':
-			continue
-		}
-
-		return fmt.tprintf("%q", chamber_id)
+// The writer runs with an init context, so its temp allocator outlives it unless it is freed.
+@(private = "file")
+release_thread_temp_allocator :: proc() {
+	if context.temp_allocator.data == &runtime.global_default_temp_allocator_data {
+		runtime.default_temp_allocator_destroy(&runtime.global_default_temp_allocator_data)
 	}
-
-	return chamber_id if chamber_id != "" else `""`
 }
 
 // An operator may delete a chamber's directory ([PER-1]), but a failed lookup, a missing or

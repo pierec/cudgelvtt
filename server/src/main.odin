@@ -2,19 +2,31 @@ package main
 
 import "core:crypto"
 import "core:fmt"
+import "core:log"
 import "core:net"
 import "core:os"
 import "core:time"
 
 import "core"
+import "logfmt"
 import "store"
 import "web"
 
 DEFAULT_CONFIG_PATH :: "cudgelvtt.conf"
 LOAD_BUSY_TIMEOUT_MS :: 1000
 
+// The one sink and the logger every thread starts with, installed before any thread starts.
+// Until the config names its level, only startup errors are written.
+log_sink := logfmt.Sink{lowest_level = .Error}
+log_background := logfmt.Scope{sink = &log_sink}
+
 main :: proc() {
+	log_sink.output = os.stderr
+	context.logger = logfmt.logger(&log_background)
+
 	config := load_config()
+	log_sink.lowest_level = logger_level(config.log_level)
+	context.logger = logfmt.logger(&log_background)
 
 	address := net.parse_address(config.listen_host)
 	if address == nil {
@@ -35,19 +47,19 @@ main :: proc() {
 	}
 
 	chambers: core.Chambers
-	if !core.chambers_init(&chambers, store.storage_port(&chamber_store), config.quotas, crypto.rand_bytes, residency) {
-		exit_with("cudgelvtt: cannot read the data directory %q", config.data_dir)
+	if !core.chambers_init(&chambers, store.storage_port(&chamber_store), config.quotas, crypto.rand_bytes, residency, report = web.log_activity) {
+		exit_with("data_dir_unreadable", {"data_dir", config.data_dir})
 	}
 
 	session_secret, secret_ok := store.load_server_secret(config.data_dir, crypto.rand_bytes)
 	if !secret_ok {
-		exit_with("cudgelvtt: cannot read or create the server secret in %q", config.data_dir)
+		exit_with("server_secret_unreadable", {"data_dir", config.data_dir})
 	}
 
 	web_config := web.Web_Config{config.public_base_url, session_secret, config.session_ttl_seconds, config.keepalive_seconds, config.sse_write_timeout_seconds}
 	endpoint := net.Endpoint{address, config.listen_port}
 	if err := web.serve(&chambers, web_config, endpoint, web.Stop_Handler{&chamber_store, stop_server}); err != nil {
-		exit_with("cudgelvtt: cannot listen on %s:%d: %v", config.listen_host, config.listen_port, err)
+		exit_with("server_listen_failed", {"reason", fmt.tprintf("cannot listen on %s:%d: %v", config.listen_host, config.listen_port, err)})
 	}
 }
 
@@ -84,11 +96,11 @@ config_path :: proc() -> string {
 
 	for index := 0; index < len(args); index += 1 {
 		if args[index] != "--config" {
-			exit_with("cudgelvtt: unknown argument %q", args[index])
+			exit_with("argument_unknown", {"argument", args[index]})
 		}
 
 		if index + 1 == len(args) {
-			exit_with("cudgelvtt: --config needs a path")
+			exit_with("config_path_missing", {"argument", "--config"})
 		}
 
 		index += 1
@@ -106,7 +118,7 @@ read_config_file :: proc(path: string) -> (text: string, found: bool) {
 	}
 
 	if err != nil {
-		exit_with("cudgelvtt: cannot read config file %q: %v", path, err)
+		exit_with("config_unreadable", {"path", path}, {"reason", fmt.tprint(err)})
 	}
 
 	return string(data), true
@@ -114,13 +126,32 @@ read_config_file :: proc(path: string) -> (text: string, found: bool) {
 
 exit_config_error :: proc(failure: Config_Error) -> ! {
 	if failure.problem == .unknown_key {
-		exit_with("cudgelvtt: unknown config key %q", failure.key)
+		exit_with("config_key_unknown", {"key", failure.key})
 	}
 
-	exit_with("cudgelvtt: invalid value for config key %q", failure.key)
+	exit_with("config_value_invalid", {"key", failure.key})
 }
 
-exit_with :: proc(format: string, args: ..any) -> ! {
-	fmt.eprintfln(format, ..args)
+// Startup errors are logged at error, so they are written whatever the configured level.
+exit_with :: proc(event: string, fields: ..logfmt.Field) -> ! {
+	logfmt.error(event, ..fields)
 	os.exit(1)
+}
+
+logger_level :: proc(level: Log_Level) -> log.Level {
+	switch level {
+	case .debug:
+		return .Debug
+
+	case .info:
+		return .Info
+
+	case .warn:
+		return .Warning
+
+	case .error:
+		return .Error
+	}
+
+	return .Info
 }

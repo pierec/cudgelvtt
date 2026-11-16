@@ -3,7 +3,9 @@
 // Depends on core; core must never depend on web.
 package web
 
+import "base:runtime"
 import "core:c/libc"
+import "core:crypto"
 import "core:encoding/json"
 import "core:fmt"
 import "core:net"
@@ -14,8 +16,10 @@ import "core:time"
 
 import "../core"
 import "../httpd"
+import "../logfmt"
 
 STOP_SIGNAL_POLL_INTERVAL :: 50 * time.Millisecond
+REQUEST_ID_LENGTH :: 16
 
 Web_Config :: struct {
 	public_base_url:           string,
@@ -61,21 +65,27 @@ Error_Body :: struct {
 serve :: proc(chambers: ^core.Chambers, config: Web_Config, endpoint: net.Endpoint, on_stop: Stop_Handler) -> net.Network_Error {
 	state := Web_State{chambers, config}
 
-	server := httpd.Server{handler = handle_request, user_data = &state}
+	server := httpd.Server{handler = handle_request, user_data = &state, new_request_id = new_request_id}
 	httpd.listen(&server, endpoint) or_return
 
 	watch_stop_signals()
 	core.sweep_start(chambers, CHAMBER_SWEEP_INTERVAL)
 
-	fmt.printfln("cudgelvtt: listening on %s", net.endpoint_to_string(endpoint, context.temp_allocator))
+	logfmt.info("server_listening", {"address", net.endpoint_to_string(endpoint, context.temp_allocator)})
 
-	thread.create_and_start_with_poly_data(&server, httpd.serve)
+	thread.create_and_start_with_poly_data(&server, httpd.serve, init_context = context)
 
 	for !sync.atomic_load(&stop_requested) {
 		time.sleep(STOP_SIGNAL_POLL_INTERVAL)
 	}
 
 	on_stop.stop(on_stop.user_data)
+}
+
+// Drawn from the cryptographic source, so ids neither repeat nor tell anything ([API-9c]).
+@(private = "file")
+new_request_id :: proc(allocator: runtime.Allocator) -> string {
+	return core.random_code(crypto.rand_bytes, REQUEST_ID_LENGTH, allocator)
 }
 
 @(private = "file")

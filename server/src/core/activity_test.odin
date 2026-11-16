@@ -1,0 +1,114 @@
+package core
+
+import "core:strings"
+import "core:testing"
+
+Activity_Record :: struct {
+	activity:   Activity,
+	chamber_id: string,
+	member:     Peer,
+}
+
+@(thread_local)
+activity_records: [dynamic]Activity_Record
+
+reporting_chambers :: proc(double: ^Storage_Double) -> Chambers {
+	chambers := test_chambers(double, 10)
+	activity_records = make([dynamic]Activity_Record, context.temp_allocator)
+	chambers.report = proc(activity: Activity, chamber_id: string, member: Peer) {
+		copied := Peer{strings.clone(member.client_id, context.temp_allocator), strings.clone(member.name, context.temp_allocator)}
+		append(&activity_records, Activity_Record{activity, strings.clone(chamber_id, context.temp_allocator), copied})
+	}
+
+	return chambers
+}
+
+@(test)
+creating_a_chamber_is_reported :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := reporting_chambers(&double)
+	created, _ := created_chamber(t, &double, &chambers)
+
+	testing.expect_value(t, len(activity_records), 1)
+	testing.expect_value(t, activity_records[0], Activity_Record{.chamber_created, created.id, {}})
+}
+
+@(test)
+an_accepted_join_is_reported_with_the_new_member :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := reporting_chambers(&double)
+	created, _ := created_chamber(t, &double, &chambers)
+
+	client, _ := join_chamber(&chambers, created.obol, allocator = context.temp_allocator)
+
+	testing.expect_value(t, len(activity_records), 2)
+	testing.expect_value(t, activity_records[1], Activity_Record{.member_joined, created.id, Peer{client.client_id, client.name}})
+}
+
+@(test)
+a_refused_obol_names_the_chamber_it_was_refused_for :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := reporting_chambers(&double)
+	created, _ := created_chamber(t, &double, &chambers)
+	lowercase_id := strings.to_lower(created.id, context.temp_allocator)
+
+	Refusal :: struct {
+		obol:     string,
+		expected: Maybe(string),
+		named:    string,
+	}
+
+	refusals := []Refusal {
+		{strings.concatenate({created.id, "-222222222"}, context.temp_allocator), nil, created.id},
+		{strings.concatenate({created.id, "-WRONGWRNG"}, context.temp_allocator), nil, ""},
+		{"WRONGWRNG", nil, ""},
+		{"22222222-222222222", nil, ""},
+		{strings.concatenate({created.id, "-222222222"}, context.temp_allocator), lowercase_id, created.id},
+		{"WRONGWRNG", lowercase_id, created.id},
+		{"22222222-222222222", lowercase_id, created.id},
+	}
+
+	for refusal in refusals {
+		clear(&activity_records)
+
+		_, rejection := join_chamber(&chambers, refusal.obol, refusal.expected, context.temp_allocator)
+
+		testing.expect_value(t, rejection, Join_Rejection.invalid_obol)
+		testing.expect_value(t, len(activity_records), 1)
+		testing.expectf(t, activity_records[0] == Activity_Record{.obol_rejected, refusal.named, {}}, "%v reported %v", refusal, activity_records[0])
+	}
+}
+
+@(test)
+a_join_through_an_unknown_chamber_reports_no_refused_obol :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := reporting_chambers(&double)
+	created, _ := created_chamber(t, &double, &chambers)
+	clear(&activity_records)
+
+	_, rejection := join_chamber(&chambers, created.obol, "22222222", context.temp_allocator)
+
+	testing.expect_value(t, rejection, Join_Rejection.unknown_chamber)
+	testing.expect_value(t, len(activity_records), 0)
+}
+
+@(test)
+only_a_members_first_and_last_connections_are_reported :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := reporting_chambers(&double)
+	chamber := joined_chamber(t, &double, &chambers)
+	alice := Client{chamber.id, "client-a", "Al \"the bold\""}
+
+	clear(&activity_records)
+	_, first, _ := subscribe(&chambers, chamber, alice, Event_Sink{}, context.temp_allocator)
+	_, second, _ := subscribe(&chambers, chamber, alice, Event_Sink{}, context.temp_allocator)
+	unsubscribe(&chambers, first)
+
+	testing.expect_value(t, len(activity_records), 1)
+	testing.expect_value(t, activity_records[0], Activity_Record{.member_present, chamber.id, Peer{alice.client_id, alice.name}})
+
+	unsubscribe(&chambers, second)
+
+	testing.expect_value(t, len(activity_records), 2)
+	testing.expect_value(t, activity_records[1], Activity_Record{.member_absent, chamber.id, Peer{alice.client_id, alice.name}})
+}

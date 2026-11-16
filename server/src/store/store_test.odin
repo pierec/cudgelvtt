@@ -3,6 +3,7 @@ package store
 import "base:runtime"
 import "core:c"
 import "core:fmt"
+import "core:log"
 import "core:os"
 import "core:path/filepath"
 import "core:slice"
@@ -296,7 +297,11 @@ a_refused_chamber_loses_its_ops_while_the_others_keep_flushing :: proc(t: ^testi
 	double := Commit_Double{refusing = "AAAAAAAA"}
 	double.written = make([dynamic]i64, context.temp_allocator)
 
+	logged := Logged_Lines{make([dynamic]string, context.temp_allocator)}
+	context.logger = capturing_logger(&logged)
+
 	testing.expect_value(t, writer_pass(&pending, double_commit, &double), 2)
+	expect_logged_line(t, logged, "error event=chamber_ops_lost id=AAAAAAAA count=2")
 	testing.expect_value(t, double.attempts, 1)
 	testing.expect_value(t, len(pending), 0)
 
@@ -342,14 +347,6 @@ only_environmental_sqlite_failures_are_transient :: proc(t: ^testing.T) {
 	for permanent in ([]c.int{SQLITE_ERROR, SQLITE_CORRUPT, SQLITE_CONSTRAINT, SQLITE_CONSTRAINT_PRIMARYKEY, SQLITE_MISMATCH}) {
 		testing.expect_value(t, ops_write_failure(permanent), Ops_Write.permanent_failure)
 	}
-}
-
-@(test)
-only_plain_chamber_ids_are_logged_bare :: proc(t: ^testing.T) {
-	testing.expect_value(t, loggable_chamber_id("ABCDEFGH"), "ABCDEFGH")
-	testing.expect_value(t, loggable_chamber_id("a\nevent=forged"), `"a\nevent=forged"`)
-	testing.expect_value(t, loggable_chamber_id("a b"), `"a b"`)
-	testing.expect_value(t, loggable_chamber_id(""), `""`)
 }
 
 applied_at :: proc(seq: i64) -> []Pending_Op {
@@ -420,9 +417,37 @@ a_refused_chamber_does_not_stop_another_from_flushing :: proc(t: ^testing.T) {
 	queue_op(&pending, "BBBBBBBB", 1)
 	queue_op(&pending, "BBBBBBBB", 2)
 
+	logged := Logged_Lines{make([dynamic]string, context.temp_allocator)}
+	context.logger = capturing_logger(&logged)
+
 	testing.expect_value(t, writer_pass(&pending, commit_chamber_ops, &store), 1)
+	expect_logged_line(t, logged, "error event=chamber_ops_lost id=AAAAAAAA count=1")
 	testing.expect_value(t, len(pending), 0)
 	testing.expect_value(t, loaded_seq(&store, "BBBBBBBB"), 2)
+}
+
+// Each line as `<level> <text>`, so a test that expects ops to be lost can check it says so.
+Logged_Lines :: struct {
+	lines: [dynamic]string,
+}
+
+capturing_logger :: proc(logged: ^Logged_Lines) -> log.Logger {
+	capture :: proc(data: rawptr, level: log.Level, text: string, _: log.Options, _ := #caller_location) {
+		level_name := "error" if level >= .Error else "below error"
+		append(&(^Logged_Lines)(data).lines, fmt.tprintf("%s %s", level_name, text))
+	}
+
+	return log.Logger{capture, logged, .Debug, nil}
+}
+
+expect_logged_line :: proc(t: ^testing.T, logged: Logged_Lines, expected: string, location := #caller_location) {
+	for line in logged.lines {
+		if line == expected {
+			return
+		}
+	}
+
+	testing.expectf(t, false, "no logged line %q among %v", expected, logged.lines, loc = location)
 }
 
 loaded_chamber :: proc(store: ^Store, id: string) -> (core.Stored_Chamber, core.Chamber_Load) {

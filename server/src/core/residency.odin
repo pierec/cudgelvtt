@@ -109,7 +109,7 @@ sweep_start :: proc(chambers: ^Chambers, interval: time.Duration) {
 			sweep_chambers(chambers)
 			free_all(context.temp_allocator)
 		}
-	})
+	}, init_context = context)
 }
 
 @(private = "file")

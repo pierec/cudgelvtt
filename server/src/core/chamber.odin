@@ -34,6 +34,20 @@ Quotas :: struct {
 
 Random_Bytes :: #type proc(buffer: []byte)
 
+Activity :: enum {
+	chamber_created,
+	member_joined,
+	obol_rejected,
+	member_present,
+	member_absent,
+}
+
+// Tells the operator what happened in a chamber ([CHAM-1d], [CHAM-4i], [CHAM-4j], [PRES-3b]).
+// `chamber_id` is empty for a refused obol that names no chamber, and `member` is empty for
+// activity that concerns no member. It runs on the thread that acted, at times with the chamber
+// held, so it must neither block for long nor call back into the core.
+Activity_Report :: #type proc(activity: Activity, chamber_id: string, member: Peer)
+
 Chamber_Creation :: enum {
 	created,
 	id_taken,
@@ -88,6 +102,7 @@ Chambers :: struct {
 	quotas:       Quotas,
 	random_bytes: Random_Bytes,
 	residency:    Residency,
+	report:       Activity_Report,
 	count:        int,
 	loaded:       map[string]^Chamber,
 	allocator:    runtime.Allocator,
@@ -130,12 +145,13 @@ Obol :: struct {
 	secret:     string,
 }
 
-chambers_init :: proc(chambers: ^Chambers, storage: Storage_Port, quotas: Quotas, random_bytes: Random_Bytes, residency: Residency, allocator := context.allocator) -> (ok: bool) {
+chambers_init :: proc(chambers: ^Chambers, storage: Storage_Port, quotas: Quotas, random_bytes: Random_Bytes, residency: Residency, allocator := context.allocator, report: Activity_Report = nil) -> (ok: bool) {
 	chambers^ = Chambers {
 		storage      = storage,
 		quotas       = quotas,
 		random_bytes = random_bytes,
 		residency    = residency,
+		report       = report,
 		loaded       = make(map[string]^Chamber, allocator),
 		allocator    = allocator,
 	}
@@ -167,6 +183,7 @@ create_chamber :: proc(chambers: ^Chambers, name: Maybe(string) = nil, allocator
 
 		switch chambers.storage.create_chamber(chambers.storage.user_data, chamber) {
 		case .created:
+			report_activity(chambers, .chamber_created, chamber.id)
 			return {chamber.id, strings.concatenate({chamber.id, OBOL_SEPARATOR, secret}, allocator)}, .none
 
 		case .id_taken:
@@ -259,29 +276,15 @@ authenticate :: proc(chamber: Stored_Chamber, secret: string) -> (ok: bool) {
 // other than the expected one are refused alike. Only an expected chamber that does not
 // exist is told apart, since it names a chamber of its own rather than the obol's.
 join_chamber :: proc(chambers: ^Chambers, written_obol: string, expected_chamber_id: Maybe(string) = nil, allocator := context.allocator) -> (client: Client, rejection: Join_Rejection) {
-	expected: Maybe(Stored_Chamber)
-	if id, scoped := expected_chamber_id.?; scoped {
-		expected = find_join_chamber(chambers, id, .unknown_chamber) or_return
-	}
-
-	obol, parsed := parse_obol(written_obol, context.temp_allocator)
-	if !parsed {
-		return {}, .invalid_obol
-	}
-
 	chamber: Stored_Chamber
-	if scoped_chamber, scoped := expected.?; scoped {
-		if scoped_chamber.id != obol.chamber_id {
-			return {}, .invalid_obol
-		}
+	chamber, rejection = admitting_chamber(chambers, written_obol, expected_chamber_id)
 
-		chamber = scoped_chamber
-	} else {
-		chamber = find_join_chamber(chambers, obol.chamber_id, .invalid_obol) or_return
+	if rejection == .invalid_obol {
+		report_activity(chambers, .obol_rejected, chamber.id)
 	}
 
-	if !authenticate(chamber, obol.secret) {
-		return {}, .invalid_obol
+	if rejection != .none {
+		return {}, rejection
 	}
 
 	client = Client {
@@ -289,8 +292,48 @@ join_chamber :: proc(chambers: ^Chambers, written_obol: string, expected_chamber
 		client_id  = random_code(chambers.random_bytes, CLIENT_ID_LENGTH, allocator),
 		name       = lost_soul_name(chambers, chamber.id, allocator),
 	}
+	report_activity(chambers, .member_joined, client.chamber_id, Peer{client.client_id, client.name})
 
 	return client, .none
+}
+
+// The chamber the obol opens. A refusal with `invalid_obol` still names the chamber it was
+// refused for, when there is one: the expected chamber, or else the existing one a well-formed
+// obol names ([CHAM-4j], [CHAM-4k]).
+@(private = "file")
+admitting_chamber :: proc(chambers: ^Chambers, written_obol: string, expected_chamber_id: Maybe(string)) -> (chamber: Stored_Chamber, rejection: Join_Rejection) {
+	expected: Maybe(Stored_Chamber)
+	if id, scoped := expected_chamber_id.?; scoped {
+		expected = find_join_chamber(chambers, id, .unknown_chamber) or_return
+	}
+
+	obol, parsed := parse_obol(written_obol, context.temp_allocator)
+	if !parsed {
+		return expected.? or_else {}, .invalid_obol
+	}
+
+	if scoped_chamber, scoped := expected.?; scoped {
+		chamber = scoped_chamber
+
+		if scoped_chamber.id != obol.chamber_id {
+			return chamber, .invalid_obol
+		}
+	} else {
+		chamber = find_join_chamber(chambers, obol.chamber_id, .invalid_obol) or_return
+	}
+
+	if !authenticate(chamber, obol.secret) {
+		return chamber, .invalid_obol
+	}
+
+	return chamber, .none
+}
+
+@(private)
+report_activity :: proc(chambers: ^Chambers, activity: Activity, chamber_id: string, member := Peer{}) {
+	if chambers.report != nil {
+		chambers.report(activity, chamber_id, member)
+	}
 }
 
 @(private = "file")
@@ -435,7 +478,7 @@ canonical_code :: proc(code: string, length: int, allocator := context.allocator
 	return string(buffer), true
 }
 
-@(private = "file")
+// A code of `length` characters drawn evenly from the alphabet of chamber ids ([CHAM-2]).
 random_code :: proc(random_bytes: Random_Bytes, length: int, allocator := context.allocator) -> string {
 	alphabet := CODE_ALPHABET
 	unbiased_limit := 256 - 256 % len(alphabet)

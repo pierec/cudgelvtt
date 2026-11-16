@@ -8,6 +8,7 @@ import "core:strings"
 import "core:time"
 
 import "../core"
+import "../logfmt"
 
 foreign import sqlite "../../../out/libsqlite3.a"
 
@@ -285,7 +286,7 @@ write_chamber_ops :: proc(path: string, chamber_id: string, batch: []Pending_Op)
 		return
 	}
 
-	fmt.eprintfln("event=chamber_flush_failed id=%s count=%d reason=%q transient=%v", loggable_chamber_id(chamber_id), len(batch), sqlite3_errmsg(db), write == .transient_failure)
+	logfmt.warn("chamber_flush_failed", {"id", chamber_id}, {"count", len(batch)}, {"reason", string(sqlite3_errmsg(db))}, {"transient", write == .transient_failure})
 
 	if db != nil && sqlite3_get_autocommit(db) == 0 {
 		exec(db, "ROLLBACK")

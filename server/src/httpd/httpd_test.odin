@@ -1,5 +1,6 @@
 package httpd
 
+import "base:runtime"
 import "core:strings"
 import "core:testing"
 
@@ -327,4 +328,40 @@ a_stream_of_unknown_length_has_no_content_length :: proc(t: ^testing.T) {
 	head := string(response_head(Response{status = .OK, close = true}, nil))
 
 	testing.expect(t, !strings.contains(head, "content-length"))
+}
+
+@(test)
+a_single_well_formed_request_id_is_kept :: proc(t: ^testing.T) {
+	server := Server{new_request_id = proc(_: runtime.Allocator) -> string { return "GENERATED" }}
+
+	Case :: struct {
+		head:     string,
+		expected: string,
+	}
+
+	cases := []Case {
+		{"GET / HTTP/1.1\r\nX-Request-Id: proxy-42:a.b_C", "proxy-42:a.b_C"},
+		{"GET / HTTP/1.1\r\nx-request-id:  nginx.0123456789abcdef ", "nginx.0123456789abcdef"},
+		{"GET / HTTP/1.1", "GENERATED"},
+		{"GET / HTTP/1.1\r\nX-Request-Id: ", "GENERATED"},
+		{"GET / HTTP/1.1\r\nX-Request-Id: proxy 42", "GENERATED"},
+		{"GET / HTTP/1.1\r\nX-Request-Id: proxy/42", "GENERATED"},
+		{strings.concatenate({"GET / HTTP/1.1\r\nX-Request-Id: ", strings.repeat("a", 65, context.temp_allocator)}, context.temp_allocator), "GENERATED"},
+		{"GET / HTTP/1.1\r\nX-Request-Id: proxy-1\r\nX-Request-Id: proxy-2", "GENERATED"},
+		{"GET / HTTP/1.1\r\nX-Request-Id: proxy-1\r\nX-Request-Id: proxy-1", "GENERATED"},
+	}
+
+	for test_case in cases {
+		request, read := parse_head(test_case.head)
+		testing.expectf(t, request_id(&server, request, read) == test_case.expected, "%q gives %q", test_case.head, request_id(&server, request, read))
+	}
+
+	testing.expect(t, is_request_id(strings.repeat("a", 64, context.temp_allocator)))
+}
+
+@(test)
+a_response_head_names_its_request :: proc(t: ^testing.T) {
+	head := string(response_head(Response{status = .Permanent_Redirect, request_id = "proxy-42"}, 0))
+
+	testing.expect(t, strings.contains(head, "\r\nx-request-id: proxy-42\r\n"), head)
 }

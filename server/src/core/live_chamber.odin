@@ -251,6 +251,7 @@ subscribe :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, sink: 
 
 	if first_connection {
 		broadcast_except(chamber, subscriber, presence_update(.join, client.client_id, name, chamber))
+		report_activity(chambers, .member_present, chamber.id, Peer{client.client_id, name})
 	}
 
 	return snapshot, subscriber, .none
@@ -272,6 +273,7 @@ unsubscribe :: proc(chambers: ^Chambers, subscriber: ^Subscriber) {
 	client_id := subscriber.client_id
 	if leaving, last_connection := disconnect_client(chamber, client_id); last_connection {
 		broadcast_except(chamber, nil, presence_update(.leave, leaving.client_id, leaving.name, chamber))
+		report_activity(chambers, .member_absent, chamber.id, leaving)
 		delete(leaving.client_id, chambers.allocator)
 		delete(leaving.name, chambers.allocator)
 	}
