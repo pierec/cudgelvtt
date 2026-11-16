@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.44, frozen for the v1 acceptance suite.
+Status: v0.45, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -182,7 +182,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-9b] A note's `w,h` are explicit and user-resizable.
 - [OBJ-9c] Note text MUST wrap within the box.
 - [OBJ-9d] Note text overflow MUST be clipped, with a visual indicator.
-- [OBJ-10] `image` props: `file` reference, `natural_w`, `natural_h`. (Umbrella ID over the prop set.)
+- [OBJ-10] `image` props: `file` reference, `natural_w`, `natural_h`, `label`. (Umbrella ID over the prop set.)
 - [OBJ-10b] A dropped image's initial size preserves its aspect ratio and fits within 400 world units on its longer side; resizing it keeps that ratio ([UI-38]).
 - [OBJ-11] (tombstone) withdrawn: corridors are replaced by lines ([OBJ-14]).
 - [OBJ-11b] (tombstone) withdrawn: corridors are replaced by lines ([OBJ-14b]).
@@ -194,7 +194,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-15] `poi` props: `shape` (point | rect | poly), `label`, fill `color`, and `points` when `shape` is `poly` ([OBJ-16]). (Umbrella ID over the prop set.)
 - [OBJ-15b] A `point` POI has `w` and `h` of 0; its `x`, `y` is the point.
 - [OBJ-16] A polygon's `points` are its vertices in drawing order, each `{"x", "y"}` a fraction in [0,1] of the object's `w × h` box: 3 to 64 of them ([OPS-10z]).
-- [OBJ-17] Rooms, POIs and lines MAY carry `label_at` `{"dx", "dy"}`, the offset in world units of their drawn label from its default position; omitted means no offset.
+- [OBJ-17] Rooms, POIs, lines and images MAY carry `label_at` `{"dx", "dy"}`, the offset in world units of their drawn label from its default position; omitted means no offset.
 
 ## ROOM — Room semantics
 
@@ -605,7 +605,7 @@ Selected-room popover:
 - [UI-10d] Creating a chamber from the landing page asks for nothing: the page names the chamber `The {adjective} {place}` from built-in word lists, and any member can rename it later ([CHAM-7]).
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
 - [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as markup, in both server-rendered pages and the client.
-- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; rooms, POIs and lines with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices` (every transient notice except presence notices), `presenceNotices` (the shown presence notices of [PRES-8] to [PRES-8c], each `{status, name, text}` with `status` `join`, `leave` or `rename` and `name` the member's current display name), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
+- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; rooms, POIs, lines and images with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines` as `{text, width}`, the available `textWidth`, and `clipped`), `worldToScreen(x, y)`, `notices` (every transient notice except presence notices), `presenceNotices` (the shown presence notices of [PRES-8] to [PRES-8c], each `{status, name, text}` with `status` `join`, `leave` or `rename` and `name` the member's current display name), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
 - [UI-14] Entering the board under a lost-soul name ([CHAM-4f]) prompts for a display name unless the browser remembers one; dismissing the prompt keeps the current name.
 - [UI-14b] Entering the board under a lost-soul name applies the display name last chosen in the same browser, in any chamber, without a prompt; if that name is taken ([CHAM-5c]), the board prompts instead.
 - [UI-14d] A name refused as taken shows a message in the name prompt, which stays open.
@@ -663,7 +663,7 @@ Selected-room popover:
 - [UI-28] Dragging a vertex handle of the one selected `poly` room or POI moves that vertex, emitting one `update` of its `x`, `y`, `w`, `h` and `props` with the box refitted to its vertices.
 - [UI-28b] Dragging the handle at the middle of an edge of the one selected `poly` room or POI inserts a vertex there and moves it, emitting one `update`.
 - [UI-28c] Double-clicking a vertex handle removes that vertex, emitting one `update`; a polygon with 3 vertices keeps them all.
-- [UI-29] The popover of one selected room, POI or line offers a label field; a changed label is sent as one `update`.
+- [UI-29] The popover of one selected room, POI, line or image offers a label field; a changed label is sent as one `update`.
 - [UI-30] Dragging the drawn label of the one selected object moves only the label, emitting one `update` that sets `label_at` ([OBJ-17]).
 - [UI-30b] A drag that starts on the label of an object that is not selected moves the object.
 - [UI-30c] A dragged label does not snap to the grid.
@@ -708,6 +708,7 @@ Selected-room popover:
 - [UI-38] Dragging a resize handle of an image keeps the aspect ratio of its file, `natural_w : natural_h`, with the opposite corner in place: of the two sizes with that ratio whose width or whose height reaches the pointer, the image takes the larger.
 - [UI-38b] An image whose box has lost its file's aspect ratio takes that ratio again when resized with its handles.
 - [UI-38c] With snapping on, an image resize snaps the moving edge of the image's longer side, or of its width when the file is square, to the half-grid ([UI-8d]); the other side follows the ratio and may lie off the grid.
+- [UI-39] The client draws an image's `label` as text centered just below the upright box bounding its drawn, rotated outline, and never rotates the label with the image.
 
 ## TRACE — Traceability
 
@@ -729,6 +730,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.45: an image carries a label like a room, POI or line, so a map or handout can be captioned on the board. The label is drawn centered just below the image, below the upright box around it when the image is rotated, so it never covers the picture. It is edited in the popover and can be dragged off its default position. `label` is required on image props like on the other labelled kinds, so an image add without it is rejected, including one pasted from a copy made before this change. Images stored before this change load with an empty label (ADR 0045). Reworded [OBJ-10], [OBJ-17], [UI-13], [UI-29]; added [UI-39].
 - v0.44: operators can read the server's state through metrics instead of its log. With `metrics.enable` on, a second listener, which binds loopback on port 9464 by default and is never the public one, serves `GET /metrics` in the Prometheus text format: chambers loaded, loads, unloads and evictions, estimated loaded bytes, subscribers, and ops applied, written and lost. Every metric is a server-wide aggregate, so no chamber, obol, member or address can leak through it. The metric names are contract, because dashboards depend on them, unlike log events (ADR 0043). The listener is off by default, and a listener that cannot bind stops startup (ADR 0044). Reworded [ARCH-3], [CONF-3]; added [CONF-5], [CONF-5b], [CONF-5c], [CONF-5d], [CONF-5e], [CONF-6], [CONF-6b], [CONF-6c].
 - v0.43: the server log's event catalog leaves the spec. Which events are logged, and their names, levels and fields, live in the code and are tested by its unit tests, so adding or renaming a log line needs no spec change. The spec keeps the log's form, filtering and request ids, what must never be logged, and the operator's right to hear of lost ops: a graceful stop that cannot write acknowledged ops, and a write that drops them, by a permanent failure or because the chamber's directory was removed, are each logged at error with the chamber and the count (ADR 0043). Reworded [PER-7b], [CONF-4f], [CONF-4g]; added [PER-2f]; withdrew [CHAM-1d], [CHAM-4i], [CHAM-4j], [CHAM-4k], [CHAM-4m], [PRES-3b], [PRES-3c], [PER-2d], [PER-4c], [MEM-3c].
 - v0.42: the op log is finally truncated. Each client's recent ops for [OPS-8] are stored apart from the op log, so a retry after a restart is still recognized whatever the op log holds, and nothing reads the op log any more. A write truncates it to the newest `op_log_retain` seqs once it holds `max(64, op_log_retain / 10)` more, so deletes come in batches, and each truncation is logged at debug. `op_log_retain` 0 keeps no ops. Databases give freed pages back to the file system, and chambers stored before this change are refused (ADR 0042). Reworded [PER-2c], [PER-4] and [CONF-3]; added [PER-3b], [PER-4b], [PER-4c], [PER-4d].
