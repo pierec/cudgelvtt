@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 356/356. Scenarios passing: 663/663.
+IDs green: 360/360. Scenarios passing: 668/668.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -116,7 +116,7 @@ IDs green: 356/356. Scenarios passing: 663/663.
 | OPS-6 | GREEN | 1 | http |
 | OPS-6b | GREEN | 1 | ui |
 | OPS-7 | GREEN | 1 | http |
-| OPS-8 | GREEN | 2 | http |
+| OPS-8 | GREEN | 4 | http |
 | OPS-8b | GREEN | 1 | http |
 | OPS-8c | GREEN | 2 | http |
 | OPS-9 | GREEN | 2 | http |
@@ -194,8 +194,12 @@ IDs green: 356/356. Scenarios passing: 663/663.
 | PER-2c | GREEN | 1 | http |
 | PER-2d | GREEN | 2 | http |
 | PER-2e | GREEN | 1 | http |
-| PER-3 | GREEN | 5 | http |
+| PER-3 | GREEN | 7 | http |
+| PER-3b | GREEN | 2 | http |
 | PER-4 | GREEN | 2 | http |
+| PER-4b | GREEN | 2 | http |
+| PER-4c | GREEN | 1 | http |
+| PER-4d | GREEN | 2 | http |
 | PER-5 | GREEN | 2 | http |
 | PER-5b | GREEN | 2 | http, ui |
 | PER-6 | GREEN | 1 | http |
@@ -616,7 +620,7 @@ IDs green: 356/356. Scenarios passing: 663/663.
 | ops.feature | A malformed batch is rejected | PASS |
 | per.feature | Each chamber has its own directory | PASS |
 | per.feature | Removing a chamber's directory removes the chamber | PASS |
-| per.feature | Applied ops are retained in a log | PASS |
+| per.feature | A retry after a restart returns the original seq | PASS |
 | per.feature | A batch survives a restart | PASS |
 | per.feature | A flushed op survives a crash | PASS |
 | per.feature | A graceful stop writes pending ops | PASS |
@@ -629,6 +633,11 @@ IDs green: 356/356. Scenarios passing: 663/663.
 | per.feature | A session survives a restart | PASS |
 | per.feature | Truncation leaves the board intact | PASS |
 | per.feature | Truncation keeps seq numbering | PASS |
+| per.feature | Truncation removes the ops past the newest op_log_retain | PASS |
+| per.feature | An op log within the slack is not truncated | PASS |
+| per.feature | A zero op_log_retain removes every op | PASS |
+| per.feature | A restart after an emptied op log continues the seq sequence | PASS |
+| per.feature | A retry after a restart is recognized with an emptied op log | PASS |
 | per.feature | An image is named by its content hash | PASS |
 | per.feature | Identical uploads return the same file | PASS |
 | per.feature | Deleting an image object keeps its file | PASS |
