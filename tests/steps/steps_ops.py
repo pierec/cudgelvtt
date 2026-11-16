@@ -26,8 +26,11 @@ def sent_ops() -> dict[tuple[str, str], dict]:
     return {}
 
 
-def note_props(text: str, color: str, size: int) -> dict:
-    return {"text": text, "color": color, "size": size}
+def note_props(text: str, color: str, size: int, wrap: bool = True) -> dict:
+    return {"text": text, "color": color, "size": size, "wrap": wrap}
+
+
+WRAP = ENUM("wrap", "on", "off")
 
 
 def post_remembered(vtt: Vtt, sent_ops: dict[tuple[str, str], dict], who: str, op: dict) -> Reply:
@@ -118,6 +121,21 @@ def _(vtt: Vtt, who: str, nick: str, text: str, color: str, size: int):
     vtt.post_op(who, vtt.objects.update_of(nick, {"props": note_props(text, color, size)}))
 
 
+@when(
+    rx(
+        "{who} patches the props of {nick} with text {text}, color {color}, size {size}, and wrap {wrap}",
+        who=WHO(),
+        nick=QUOTED("nick"),
+        text=QUOTED("text"),
+        color=QUOTED("color"),
+        size=INT("size"),
+        wrap=WRAP,
+    )
+)
+def _(vtt: Vtt, who: str, nick: str, text: str, color: str, size: int, wrap: str):
+    vtt.post_op(who, vtt.objects.update_of(nick, {"props": note_props(text, color, size, wrap == "on")}))
+
+
 @when(rx("{who} patches the props of {nick} with only text {text}", who=WHO(), nick=QUOTED("nick"), text=QUOTED("text")))
 def _(vtt: Vtt, who: str, nick: str, text: str):
     vtt.post_op(who, vtt.objects.update_of(nick, {"props": {"text": text}}))
@@ -125,20 +143,21 @@ def _(vtt: Vtt, who: str, nick: str, text: str):
 
 @then(
     rx(
-        "{who} receives an update of {nick} with exactly props text {text}, color {color}, size {size}",
+        "{who} receives an update of {nick} with exactly props text {text}, color {color}, size {size}, wrap {wrap}",
         who=WHO(),
         nick=QUOTED("nick"),
         text=QUOTED("text"),
         color=QUOTED("color"),
         size=INT("size"),
+        wrap=WRAP,
     )
 )
-def _(vtt: Vtt, who: str, nick: str, text: str, color: str, size: int):
+def _(vtt: Vtt, who: str, nick: str, text: str, color: str, size: int, wrap: str):
     def with_props() -> dict | None:
         return next((e.data for e in op_events_since_mark(vtt, who, "update", nick) if "props" in e.data["op"]["patch"]), None)
 
     event = expect_eventually(with_props, RECEIVE_SECONDS, f"{who} receiving a props update of {nick!r}")
-    assert event["op"]["patch"]["props"] == note_props(text, color, size), f"props patch is {event['op']['patch']}"
+    assert event["op"]["patch"]["props"] == note_props(text, color, size, wrap == "on"), f"props patch is {event['op']['patch']}"
 
 
 @when(rx("{who} patches {nick} with field {field}", who=WHO(), nick=QUOTED("nick"), field=QUOTED("field")))

@@ -15,7 +15,7 @@ JSON = dict[str, Any]
 TOP_LEVEL = ("id", "kind", "parent", "x", "y", "w", "h", "rot", "z")
 
 PROP_NAMES = {
-    "note": ("text", "color", "size"),
+    "note": ("text", "color", "size", "wrap"),
     "room": ("shape", "label", "color", "points", "label_at"),
     "image": ("file", "natural_w", "natural_h", "label", "label_at"),
     "line": ("width", "route", "color", "label", "points", "label_at"),
@@ -45,7 +45,7 @@ def poly_points(points: list[tuple[float, float]]) -> list[JSON]:
 
 def default_props(kind: str) -> JSON:
     if kind == "note":
-        return {"text": "", "color": "#ffd966", "size": 14}
+        return {"text": "", "color": "#ffd966", "size": 14, "wrap": True}
     if kind == "room":
         return {"shape": "rect", "label": "", "color": "#d9d2c3"}
     if kind == "line":

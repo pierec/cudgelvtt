@@ -13,7 +13,7 @@ from steps import objects as objs
 from steps.chamber import Chamber
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_eventually
 from steps.members import ChamberAccess
-from steps.rx import CLICKED, ENUM, INT, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, Fragment, parse_points, rx
+from steps.rx import CLICKED, ENUM, INT, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, Fragment, S, parse_points, rx
 from steps.steps_common import DRAG_INTERMEDIATE, END_WORD, LOST_SOUL, RECEIVE_SECONDS, expect_line_end, is_attached_to, is_free, label_offset_of, points_match, post_by_another_member, sole_page
 from steps.vtt import VISITOR, Vtt
 
@@ -30,7 +30,7 @@ TOOL_KEY_CODES = ("1", "2", "3", "Q", "W", "E")
 TOOL = OBJECT_WORD("tool", *TOOLS)
 KIND = OBJECT_WORD("kind", "room", "poi")
 ARTICLE = ENUM("article", "a", "an")
-NULLABLE_SEAM_MEMBERS = ("drawing", "sizeReadout")
+NULLABLE_SEAM_MEMBERS = ("drawing", "sizeReadout", "reader")
 SEAM_MEMBER = ENUM("member", "model", "renderList", "worldToScreen", "notices", "undoDepth", "redoDepth", "selection", "tool", "view", "snapping", *NULLABLE_SEAM_MEMBERS)
 PAN_METHODS = {"space-drag": "space-drag", "a middle-drag": "middle-drag", "a right-drag": "right-drag"}
 WRONG_OBOL = "WRONG0000"
@@ -1516,3 +1516,156 @@ def _(vtt: Vtt, who: str):
         return len(ends) == 2 and all(end.get("object") in notes for end in ends)
 
     expect_eventually(attached_to_new_notes, RECEIVE_SECONDS, f"both ends of the new line attached to new notes in {who}'s model")
+
+
+WRAP_STATE = ENUM("wrap", "on", "off")
+
+
+@pytest.fixture
+def reader_sizes() -> dict[str, tuple[float, float]]:
+    """Per member, the reading view's text size and the zoom when the member started reading."""
+    return {}
+
+
+def reading_view(page: Chamber) -> JSON | None:
+    exposed, reader = page.reader()
+    assert exposed, "UI-13: window.__vtt exposes no reader"
+    return reader
+
+
+def expect_reading_view(page: Chamber, check: Callable[[JSON], bool], what: str) -> JSON:
+    def matching() -> JSON | None:
+        reader = reading_view(page)
+        return reader if reader is not None and check(reader) else None
+
+    return expect_eventually(matching, RECEIVE_SECONDS, f"{page.name}'s reading view {what}; it is {reading_view(page)}")
+
+
+def read_note(vtt: Vtt, who: str, nick: str, reader_sizes: dict[str, tuple[float, float]]) -> None:
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+    if object_id not in page.selection() or len(page.selection()) != 1:
+        page.select([object_id])
+    page.popover_read()
+    reader = expect_reading_view(page, lambda found: found.get("id") == object_id, f"showing {nick!r}")
+    reader_sizes[who] = (float(reader.get("size", float("nan"))), float(page.view()["zoom"]))
+
+
+def edit_in_reading_view(vtt: Vtt, who: str, text: str) -> None:
+    page = page_of(vtt, who)
+    page.double_click_reader()
+    expect_reading_view(page, lambda found: found.get("editing") is True, "editing")
+    page.type_in_reader(text)
+
+
+@given(rx("{who} is reading {nick}", who=WHO(), nick=QUOTED("nick")))
+@when(rx("{who} reads {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str, reader_sizes: dict[str, tuple[float, float]]):
+    read_note(vtt, who, nick, reader_sizes)
+
+
+@when(rx("{who} clicks read in the popover", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).popover_read()
+
+
+@when(rx("{who} double-clicks the reading view", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).double_click_reader()
+
+
+@given(rx("{who} edited the reading view typing {text}", who=WHO(), text=QUOTED("text")))
+@when(rx("{who} edits the reading view typing {text}", who=WHO(), text=QUOTED("text")))
+def _(vtt: Vtt, who: str, text: str):
+    edit_in_reading_view(vtt, who, text)
+
+
+@when(rx("{who} closes the reading view", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).close_reader()
+
+
+@when(rx("another member changes the text of {nick} to {text}", nick=QUOTED("nick"), text=QUOTED("text")))
+def _(vtt: Vtt, nick: str, text: str):
+    props = {**vtt.objects.object(nick)["props"], "text": text}
+    post_by_another_member(vtt, vtt.objects.update_of(nick, {"props": props}))
+
+
+@when(rx("{who} unchecks wrap in the popover", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    page.set_popover_wrap(False)
+    page.settle()
+
+
+@then(rx("{who}'s reading view shows {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    object_id = vtt.objects.id_of(nick)
+    expect_reading_view(page_of(vtt, who), lambda found: found.get("id") == object_id, f"showing {nick!r}")
+
+
+@then(rx("{who}'s reading view shows {nick} without editing", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    object_id = vtt.objects.id_of(nick)
+    expect_reading_view(page_of(vtt, who), lambda found: found.get("id") == object_id and found.get("editing") is False, f"showing {nick!r} without editing")
+
+
+@then(rx("{who}'s reading view is editing", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    expect_reading_view(page, lambda found: found.get("editing") is True, "editing")
+    assert page.loc("reader.editor").is_visible(), f"{who}'s reading view is editing without a visible `note text` textbox inside it"
+
+
+@then(rx("{who}'s reading view is closed", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    expect_eventually(lambda: reading_view(page) is None, RECEIVE_SECONDS, f"{who}'s reading view closing; it is {reading_view(page)}")
+
+
+@then(rx("{who}'s reading view shows the whole text of {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    text = vtt.objects.object(nick)["props"]["text"]
+    object_id = vtt.objects.id_of(nick)
+
+    def whole(found: JSON) -> bool:
+        return found.get("id") == object_id and "".join(str(line.get("text", "")) for line in found.get("lines") or []) == text
+
+    expect_reading_view(page_of(vtt, who), whole, f"showing the whole text {text!r} of {nick!r}")
+
+
+@then(rx("{who}'s reading view shows exactly {n} line{s}", who=WHO(), n=INT("n"), s=S()))
+def _(vtt: Vtt, who: str, n: int):
+    page = page_of(vtt, who)
+    page.barrier()
+    reader = expect_reading_view(page, lambda found: bool(found.get("lines")), "showing lines")
+    assert len(reader["lines"]) == n, f"{who}'s reading view shows {len(reader['lines'])} lines, expected {n}: {reader['lines']}"
+
+
+@then(rx("{who}'s reading view shows the line {text}", who=WHO(), text=QUOTED("text")))
+def _(vtt: Vtt, who: str, text: str):
+    expect_reading_view(page_of(vtt, who), lambda found: any(line.get("text") == text for line in found.get("lines") or []), f"showing the line {text!r}")
+
+
+@then(rx("{who}'s reading view text keeps its size", who=WHO()))
+def _(vtt: Vtt, who: str, reader_sizes: dict[str, tuple[float, float]]):
+    page = page_of(vtt, who)
+    assert who in reader_sizes, f"{who} never opened the reading view"
+    size, zoom = reader_sizes[who]
+    expect_eventually(lambda: not approx(page.view()["zoom"], zoom, ZOOM_TOLERANCE), RECEIVE_SECONDS, f"{who}'s zoom leaving {zoom}")
+    page.barrier()
+    reader = reading_view(page)
+    assert reader is not None, f"{who}'s reading view closed when the board zoomed"
+    assert approx(float(reader.get("size", float("nan"))), size), f"{who}'s reading view text is {reader.get('size')} px at zoom {page.view()['zoom']}, was {size} px at zoom {zoom}"
+
+
+@then(rx("{nick} has wrap {wrap} in {who}'s model", nick=QUOTED("nick"), wrap=WRAP_STATE, who=WHO()))
+def _(vtt: Vtt, nick: str, wrap: str, who: str):
+    expect_model(page_of(vtt, who), vtt.objects.id_of(nick), lambda obj: obj["props"].get("wrap") is (wrap == "on"), f"{nick!r} with wrap {wrap} in {who}'s model")
+
+
+@then(rx("the new note has wrap {wrap} in {who}'s model", wrap=WRAP_STATE, who=WHO()))
+def _(vtt: Vtt, wrap: str, who: str):
+    page = page_of(vtt, who)
+    expect_model(page, new_object_of_kind(page, "note"), lambda obj: obj["props"].get("wrap") is (wrap == "on"), f"the new note with wrap {wrap} in {who}'s model")

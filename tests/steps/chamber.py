@@ -94,6 +94,12 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "popover.front": _name("button", "front"),
     "popover.back": _name("button", "back"),
     "popover.delete": _name("button", "delete"),
+    "popover.read": _name("button", "read"),
+    "popover.wrap": _name("checkbox", "wrap"),
+    "reader": _name("region", "reading view"),
+    "reader.text": lambda page: page.get_by_role("region", name="reading view", exact=True).get_by_role("article"),
+    "reader.editor": lambda page: page.get_by_role("region", name="reading view", exact=True).get_by_role("textbox", name="note text", exact=True),
+    "reader.close": lambda page: page.get_by_role("region", name="reading view", exact=True).get_by_role("button", name="close", exact=True),
     "note_editor": _name("textbox", "note text"),
     "rejoin_overlay": _name("dialog", "rejoin"),
     "disconnected_banner": lambda page: page.get_by_role("alert").filter(has_text=re.compile("disconnected", re.IGNORECASE)).first,
@@ -1243,6 +1249,29 @@ class Chamber:
 
     def popover_delete(self) -> None:
         self.loc("popover.delete").click()
+
+    def popover_read(self) -> None:
+        button = self.loc("popover.read")
+        expect_eventually(button.is_visible, ECHO_SECONDS, "UI-40: the popover of one selected note offering a `read` button")
+        button.click()
+
+    def set_popover_wrap(self, on: bool) -> None:
+        checkbox = self.loc("popover.wrap")
+        expect_eventually(checkbox.is_visible, ECHO_SECONDS, "UI-41: the popover of one selected note offering a `wrap` checkbox")
+        checkbox.set_checked(on)
+
+    def reader(self) -> tuple[bool, JSON | None]:
+        """Whether `window.__vtt` exposes `reader`, and the reading view it describes, or None when closed."""
+        return self.nullable_seam("reader")
+
+    def double_click_reader(self) -> None:
+        self.loc("reader.text").dblclick()
+
+    def type_in_reader(self, text: str) -> None:
+        self.loc("reader.editor").press_sequentially(text)
+
+    def close_reader(self) -> None:
+        self.loc("reader.close").click()
 
     def disconnected_banner_visible(self) -> bool:
         return self.loc("disconnected_banner").is_visible()

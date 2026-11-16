@@ -124,6 +124,13 @@ def _(vtt: Vtt, who: str, nick: str):
     vtt.add_object(who, nick, image)
 
 
+@when(rx("{who} adds a note {nick} without wrap", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    note = objs.note()
+    note["props"].pop("wrap")
+    vtt.add_object(who, nick, note)
+
+
 @then(rx("{who} receives {nick} with label offset {offset}", who=WHO(), nick=QUOTED("nick"), offset=POINT("dx", "dy")))
 def _(vtt: Vtt, who: str, nick: str, dx: float, dy: float):
     def offset_by(obj: JSON) -> bool:

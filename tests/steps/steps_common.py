@@ -323,6 +323,8 @@ def valid_object_of(vtt: Vtt, who: str, kind: str, **fields) -> dict:
 
 
 NOTE_TAIL = dict(at=POINT(), size=OPT(" sized ", SIZE()), z=OPT(" with z ", INT("z")), rot=OPT(" with rot ", NUM("rot")), inside=OPT(" inside ", QUOTED("parent")))
+UNWRAPPED = OPT(" with wrap off", Fragment("(?P<unwrapped>)"))
+NOTE_TEXT = Fragment(r'(?:(?:(?<=wrap off) and| with) text "(?P<text>[^"]*)")?')
 
 
 
@@ -527,9 +529,10 @@ def _(vtt: Vtt, nick: str, x: float | None, y: float | None, w: float, h: float,
 
 
 
-@given(rx("a note {nick} at {at}{size}{z}{rot}{inside}", nick=QUOTED("nick"), **NOTE_TAIL))
-def _(vtt: Vtt, nick: str, x: float, y: float, w: float | None, h: float | None, z: int | None, rot: float | None, parent: str | None):
-    vtt.seed(nick, objs.note(**object_fields(vtt, x, y, w, h, z, rot, parent)))
+@given(rx("a note {nick} at {at}{size}{z}{rot}{inside}{unwrapped}{text}", nick=QUOTED("nick"), unwrapped=UNWRAPPED, text=NOTE_TEXT, **NOTE_TAIL))
+def _(vtt: Vtt, nick: str, x: float, y: float, w: float | None, h: float | None, z: int | None, rot: float | None, parent: str | None, unwrapped: str | None, text: str | None):
+    props = {"wrap": unwrapped is None, **({} if text is None else {"text": text})}
+    vtt.seed(nick, objs.note(**object_fields(vtt, x, y, w, h, z, rot, parent), **props))
 
 
 @given(
