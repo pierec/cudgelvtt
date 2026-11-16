@@ -43,11 +43,11 @@ Activity :: enum {
 	member_renamed,
 }
 
-// Tells the operator what happened in a chamber ([CHAM-1d], [CHAM-4i], [CHAM-4j], [CHAM-4m],
-// [PRES-3b]). `chamber_id` is empty for a refused obol that names no chamber, and `member` is
-// empty for activity that concerns no member. A rename carries the new name in `member` and the
-// one it replaces in `previous_name`, which is otherwise empty. It runs on the thread that acted,
-// at times with the chamber held, so it must neither block for long nor call back into the core.
+// Tells the operator what happened in a chamber. `chamber_id` is empty for a refused obol that
+// names no chamber, and `member` is empty for activity that concerns no member. A rename carries
+// the new name in `member` and the one it replaces in `previous_name`, which is otherwise empty.
+// It runs on the thread that acted, at times with the chamber held, so it must neither block for
+// long nor call back into the core.
 Activity_Report :: #type proc(activity: Activity, chamber_id: string, member: Peer, previous_name: string)
 
 Chamber_Creation :: enum {
@@ -301,7 +301,7 @@ join_chamber :: proc(chambers: ^Chambers, written_obol: string, expected_chamber
 
 // The chamber the obol opens. A refusal with `invalid_obol` still names the chamber it was
 // refused for, when there is one: the expected chamber, or else the existing one a well-formed
-// obol names ([CHAM-4j], [CHAM-4k]).
+// obol names.
 @(private = "file")
 admitting_chamber :: proc(chambers: ^Chambers, written_obol: string, expected_chamber_id: Maybe(string)) -> (chamber: Stored_Chamber, rejection: Join_Rejection) {
 	expected: Maybe(Stored_Chamber)

@@ -501,8 +501,7 @@ commit_chamber_ops :: proc(user_data: rawptr, chamber_id: string, batch: []Pendi
 
 	entries, listing_err := os.read_all_directory_by_path(store.chambers_path, context.temp_allocator)
 	if chamber_entry_removed(entries, listing_err, chamber_id) {
-		logfmt.warn("chamber_flush_failed", {"id", chamber_id}, {"reason", "chamber_directory_removed"}, {"dropped", len(batch)})
-		return .settled
+		return .lost
 	}
 
 	if write == .permanent_failure {
@@ -521,8 +520,9 @@ release_thread_temp_allocator :: proc() {
 	}
 }
 
-// An operator may delete a chamber's directory ([PER-1]), but a failed lookup, a missing or
-// unreadable chambers directory, or an unmounted volume must not read as removal.
+// An operator may delete a chamber's directory ([PER-1]), which loses its unwritten ops ([PER-2f]),
+// but a failed lookup, a missing or unreadable chambers directory, or an unmounted volume must not
+// read as removal.
 @(private)
 chamber_entry_removed :: proc(entries: []os.File_Info, listing_err: os.Error, chamber_id: string) -> bool {
 	if listing_err != nil {

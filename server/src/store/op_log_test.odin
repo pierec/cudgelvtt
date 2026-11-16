@@ -257,15 +257,21 @@ a_truncation_is_logged_before_its_write :: proc(t: ^testing.T) {
 	store.writer.op_log_retain = 5
 
 	logged := Logged_Lines{make([dynamic]string, context.temp_allocator)}
+	runner_logger := context.logger
 	context.logger = capturing_logger(&logged)
 
-	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_seqs(1, 69, time.now())), Chamber_Commit_Outcome.settled)
-	testing.expect_value(t, len(logged.lines), 1)
+	below_slack := commit_chamber_ops(&store, "AAAAAAAA", applied_seqs(1, 69, time.now()))
+	lines_below_slack := len(logged.lines)
+	past_slack := commit_chamber_ops(&store, "AAAAAAAA", applied_seqs(70, 70, time.now()))
 
-	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_seqs(70, 70, time.now())), Chamber_Commit_Outcome.settled)
+	context.logger = runner_logger
+	testing.expect_value(t, below_slack, Chamber_Commit_Outcome.settled)
+	testing.expect_value(t, past_slack, Chamber_Commit_Outcome.settled)
+	testing.expect_value(t, lines_below_slack, 1)
+	testing.expect_value(t, logged.lines[0], "debug event=chamber_flushed id=AAAAAAAA seq=69")
 	testing.expect_value(t, len(logged.lines), 3)
-	testing.expect_value(t, logged.lines[1], "below error event=op_log_truncated id=AAAAAAAA count=65")
-	testing.expect_value(t, logged.lines[2], "below error event=chamber_flushed id=AAAAAAAA seq=70")
+	testing.expect_value(t, logged.lines[1], "debug event=op_log_truncated id=AAAAAAAA count=65")
+	testing.expect_value(t, logged.lines[2], "debug event=chamber_flushed id=AAAAAAAA seq=70")
 }
 
 @(test)

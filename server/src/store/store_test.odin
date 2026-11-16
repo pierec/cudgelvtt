@@ -14,6 +14,7 @@ import "core:thread"
 import "core:time"
 
 import "../core"
+import "../logfmt"
 
 scratch_store :: proc(t: ^testing.T, label: string) -> (store: Store, root: string) {
 	root = fmt.tprintf("%s/cudgelvtt-store-test-%s-%d", os.temp_directory(context.temp_allocator) or_else "/tmp", label, time.now()._nsec)
@@ -518,7 +519,7 @@ a_failed_flush_logs_the_database_error :: proc(t: ^testing.T) {
 	commit_chamber_ops(&store, "AAAAAAAA", batch)
 
 	context.logger = runner_logger
-	expect_logged_line(t, logged, "below error event=chamber_flush_failed id=AAAAAAAA count=2 reason=\"UNIQUE constraint failed: ops.seq\" transient=false")
+	expect_logged_line(t, logged, "warn event=chamber_flush_failed id=AAAAAAAA count=2 reason=\"UNIQUE constraint failed: ops.seq\" transient=false")
 }
 
 @(test)
@@ -571,15 +572,14 @@ a_refused_chamber_does_not_stop_another_from_flushing :: proc(t: ^testing.T) {
 	testing.expect_value(t, loaded_seq(&store, "BBBBBBBB"), 2)
 }
 
-// Each line as `<level> <text>`, so a test that expects ops to be lost can check it says so.
+// Each line as `<level> <text>`, the level named as the log names it.
 Logged_Lines :: struct {
 	lines: [dynamic]string,
 }
 
 capturing_logger :: proc(logged: ^Logged_Lines) -> log.Logger {
 	capture :: proc(data: rawptr, level: log.Level, text: string, _: log.Options, _ := #caller_location) {
-		level_name := "error" if level >= .Error else "below error"
-		append(&(^Logged_Lines)(data).lines, fmt.tprintf("%s %s", level_name, text))
+		append(&(^Logged_Lines)(data).lines, fmt.tprintf("%s %s", logfmt.level_name(level), text))
 	}
 
 	return log.Logger{capture, logged, .Debug, nil}
@@ -749,13 +749,46 @@ queued_applied :: proc() -> []Pending_Op {
 }
 
 @(test)
-a_chamber_removed_under_a_readable_store_is_settled :: proc(t: ^testing.T) {
+a_chamber_removed_under_a_readable_store_loses_its_ops :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "removed")
 	defer os.remove_all(root)
+	defer writer_release(&store.writer)
 
 	testing.expect(t, os.make_directory_all(store.chambers_path) == nil)
 
-	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", queued_applied()), Chamber_Commit_Outcome.settled)
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", queued_applied()), Chamber_Commit_Outcome.lost)
+	testing.expect(t, !has_unwritten_ops(&store, "AAAAAAAA"))
+}
+
+@(test)
+a_removed_chamber_reports_its_dropped_ops_at_error :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "removed-reported")
+	defer os.remove_all(root)
+	defer writer_release(&store.writer)
+
+	created_chamber_db(t, &store, "AAAAAAAA")
+	created_chamber_db(t, &store, "BBBBBBBB")
+	testing.expect(t, os.remove_all(fmt.tprintf("%s/AAAAAAAA", store.chambers_path)) == nil)
+
+	pending := make([dynamic]Pending_Op, context.temp_allocator)
+	defer release_queued(&pending)
+
+	queue_op(&pending, "AAAAAAAA", 1)
+	queue_op(&pending, "AAAAAAAA", 2)
+	queue_op(&pending, "BBBBBBBB", 1)
+
+	logged := Logged_Lines{make([dynamic]string, context.temp_allocator)}
+	runner_logger := context.logger
+	context.logger = capturing_logger(&logged)
+
+	lost := writer_pass(&pending, commit_chamber_ops, &store)
+
+	context.logger = runner_logger
+	testing.expect_value(t, lost, 2)
+	expect_logged_line(t, logged, "error event=chamber_ops_lost id=AAAAAAAA count=2")
+	testing.expect_value(t, len(pending), 0)
+	testing.expect_value(t, loaded_seq(&store, "BBBBBBBB"), 1)
+	testing.expect(t, !has_unwritten_ops(&store, "AAAAAAAA"))
 }
 
 @(test)

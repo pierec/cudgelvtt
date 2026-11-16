@@ -81,6 +81,28 @@ a_refused_obol_names_the_chamber_it_was_refused_for :: proc(t: ^testing.T) {
 }
 
 @(test)
+another_chambers_obol_at_a_chambers_path_is_refused_for_the_paths_chamber :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := reporting_chambers(&double)
+	chambers.random_bytes = counting_random
+	counted_draws = 0
+	keep, keep_rejection := create_chamber(&chambers, nil, context.temp_allocator)
+	hall, hall_rejection := create_chamber(&chambers, nil, context.temp_allocator)
+	testing.expect_value(t, keep_rejection, Rejection.none)
+	testing.expect_value(t, hall_rejection, Rejection.none)
+	testing.expect(t, keep.id != hall.id)
+	clear(&activity_records)
+
+	_, rejection := join_chamber(&chambers, hall.obol, keep.id, context.temp_allocator)
+
+	testing.expect_value(t, rejection, Join_Rejection.invalid_obol)
+	testing.expect_value(t, len(activity_records), 1)
+	if len(activity_records) == 1 {
+		testing.expect_value(t, activity_records[0], Activity_Record{.obol_rejected, keep.id, {}, ""})
+	}
+}
+
+@(test)
 a_join_through_an_unknown_chamber_reports_no_refused_obol :: proc(t: ^testing.T) {
 	double: Storage_Double
 	chambers := reporting_chambers(&double)
@@ -115,7 +137,7 @@ only_a_members_first_and_last_connections_are_reported :: proc(t: ^testing.T) {
 }
 
 @(test)
-an_accepted_rename_is_reported_with_both_names :: proc(t: ^testing.T) {
+a_rename_while_away_is_reported_with_both_names :: proc(t: ^testing.T) {
 	double: Storage_Double
 	chambers := reporting_chambers(&double)
 	chamber := joined_chamber(t, &double, &chambers)
@@ -128,6 +150,27 @@ an_accepted_rename_is_reported_with_both_names :: proc(t: ^testing.T) {
 	testing.expect_value(t, len(activity_records), 2)
 	testing.expect_value(t, activity_records[0], Activity_Record{.member_renamed, chamber.id, Peer{"client-a", "Ann"}, "Alice"})
 	testing.expect_value(t, activity_records[1], Activity_Record{.member_renamed, chamber.id, Peer{"client-a", "ALICE"}, "Alice"})
+}
+
+@(test)
+a_connected_members_rename_is_reported_even_to_the_same_name :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := reporting_chambers(&double)
+	chamber := joined_chamber(t, &double, &chambers)
+	sink_log: Sink_Log
+	sink_log.presence = make([dynamic]Presence_Update, context.temp_allocator)
+	alice := Client{chamber.id, "client-a", "Alice"}
+	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{&sink_log, record_event}, context.temp_allocator)
+
+	clear(&activity_records)
+	alicia, _ := rename_member(&chambers, alice, "Alicia", context.temp_allocator)
+	rename_member(&chambers, alicia, "Alicia", context.temp_allocator)
+	unsubscribe(&chambers, alice_sub)
+
+	testing.expect_value(t, len(activity_records), 3)
+	testing.expect_value(t, activity_records[0], Activity_Record{.member_renamed, chamber.id, Peer{"client-a", "Alicia"}, "Alice"})
+	testing.expect_value(t, activity_records[1], Activity_Record{.member_renamed, chamber.id, Peer{"client-a", "Alicia"}, "Alicia"})
+	testing.expect_value(t, activity_records[2].activity, Activity.member_absent)
 }
 
 @(test)
