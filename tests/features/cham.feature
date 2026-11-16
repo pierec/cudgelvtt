@@ -197,6 +197,30 @@ Feature: Chamber lifecycle and sessions
     When Alice connects
     Then no server log line contains a session cookie issued to Alice
 
+  @CHAM-4m @http
+  Scenario: A rename is logged
+    Given a chamber with Alice connected
+    When Alice changes the display name to "Alicia"
+    Then the server log records Alice renamed from "Alice" to "Alicia" at info
+
+  @CHAM-4m @http
+  Scenario: A rename while away is logged
+    Given a chamber joined by Alice
+    When Alice changes the display name to "Alicia"
+    Then the server log records Alice renamed from "Alice" to "Alicia" at info
+
+  @CHAM-4m @http
+  Scenario: A rename to the same name is logged
+    Given a chamber with Alice connected
+    When Alice changes the display name to "Alice"
+    Then the server log records Alice renamed from "Alice" to "Alice" at info
+
+  @CHAM-4m @http
+  Scenario: A refused rename is not logged
+    Given a chamber with Alice and Bob connected
+    When Bob changes the display name to "alice"
+    Then the server log records no rename of Bob
+
   @CHAM-4b @http
   Scenario Outline: The session cookie carries its protective attributes
     When Alice joins a new chamber
