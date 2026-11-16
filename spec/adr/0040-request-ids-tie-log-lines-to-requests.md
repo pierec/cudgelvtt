@@ -1,6 +1,6 @@
 # 0040. Request ids tie log lines to requests
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-16
 
 ## Context

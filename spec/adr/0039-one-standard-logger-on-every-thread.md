@@ -1,6 +1,6 @@
 # 0039. One standard logger on every thread
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-16
 
 ## Context
