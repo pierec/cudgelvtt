@@ -1,4 +1,7 @@
-"""Reading the server's log: logfmt lines ([CONF-4], [CONF-4b]) searched for logged events."""
+"""Reading the server's log: logfmt lines ([CONF-4], [CONF-4b]) searched for logged events.
+
+Event names live here and in step code only; scenario text names the behavior a line reveals.
+"""
 
 import re
 import time
@@ -14,10 +17,19 @@ POLL_SECONDS = 0.05
 HARNESS_MARK = "--- "
 REQUEST_ID = "request_id"
 
+CHAMBER_CREATED = "event=chamber_created"
+CHAMBER_FLUSHED = "event=chamber_flushed"
+CHAMBER_LOADED = "event=chamber_loaded"
+CHAMBER_UNLOADED = "event=chamber_unloaded"
+CHAMBER_EVICTED = "event=chamber_evicted"
+CHAMBER_OPS_LOST = "event=chamber_ops_lost"
+OP_LOG_TRUNCATED = "event=op_log_truncated"
+OBOL_REJECTED = "event=obol_rejected"
+MEMBER_PRESENT = "event=member_present"
+MEMBER_ABSENT = "event=member_absent"
+
 HEAD = re.compile(r"ts=\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z level=(?:debug|info|warn|error) event=[^\s=\"\\]+(?: |$)")
 FIELD = re.compile(r'([^\s=\"\\]+)=("(?:[^"\\]|\\.)*"|[^\s"=\\]+)(?: |$)')
-NEEDS_QUOTES = re.compile(r'[\s"=\\\x00-\x1f\x7f  ]')
-ESCAPES = {"\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r", "\t": "\\t"}
 
 Fields = dict[str, str]
 Matcher = Callable[[Fields], bool]
@@ -43,21 +55,6 @@ def parse_fields(line: str) -> Fields | None:
     return fields or None
 
 
-def logfmt_value(value: str) -> str:
-    """A value as [CONF-4b] writes it: bare when safe, otherwise double-quoted with backslash escapes."""
-    if value and not NEEDS_QUOTES.search(value):
-        return value
-
-    def escape(char: str) -> str:
-        if char in ESCAPES:
-            return ESCAPES[char]
-        if ord(char) < 0x20 or ord(char) == 0x7F:
-            return f"\\x{ord(char):02x}"
-        if char in "  ":
-            return f"\\u{ord(char):04x}"
-        return char
-
-    return '"' + "".join(escape(char) for char in value) + '"'
 
 
 def is_logfmt_line(line: str) -> bool:
@@ -108,12 +105,6 @@ def expect_logged_entry(log: LogBuffer, event: str, level: str | None, since: in
     return fields
 
 
-def expect_absent(log: LogBuffer, event: str, since: int, **expected: str) -> None:
-    """After ABSENCE_SECONDS, no line mentions `event` with `expected` fields, whatever its format."""
-    time.sleep(ABSENCE_SECONDS)
-    needles = [event, *(f"{key}={value}" for key, value in expected.items())]
-    found = log.find(line_with(*needles), since)
-    assert found is None, f"unexpected log line: {found}"
 
 
 def member_identity(member: Member) -> Fields:
@@ -121,11 +112,6 @@ def member_identity(member: Member) -> Fields:
     return {"id": member.chamber.id, "client_id": member.client_id}
 
 
-def current_display_name(member: Member) -> str:
-    """The member's name as their latest snapshot lists it among the peers."""
-    own = [peer for peer in member.snapshot["peers"] if peer.get("client_id") == member.client_id]
-    assert len(own) == 1, f"{member.name}'s snapshot lists {len(own)} peers with client id {member.client_id!r}"
-    return own[0]["name"]
 
 
 def expect_logged(log: LogBuffer, event: str, chamber_id: str, seconds: float, since: int) -> None:
@@ -136,3 +122,21 @@ def expect_logged(log: LogBuffer, event: str, chamber_id: str, seconds: float, s
 def expect_not_logged(log: LogBuffer, event: str, chamber_id: str, since: int) -> None:
     line = log.wait_for(line_with(event, f"id={chamber_id}"), ABSENCE_SECONDS, since=since)
     assert line is None, f"unexpected log line: {line}"
+
+
+def lines_at(log: LogBuffer, level: str, since: int = 0) -> list[str]:
+    return [line for line in server_lines(log, since) if is_logfmt_line(line) and (parse_fields(line) or {}).get("level") == level]
+
+
+def expect_level_logged(log: LogBuffer, level: str, since: int) -> None:
+    deadline = time.monotonic() + LOG_WAIT_SECONDS
+    while not lines_at(log, level, since):
+        assert time.monotonic() < deadline, f"no {level} line within {LOG_WAIT_SECONDS} seconds:\n{log.text()}"
+        time.sleep(POLL_SECONDS)
+
+
+def expect_level_absent(log: LogBuffer, level: str) -> None:
+    """After ABSENCE_SECONDS, no server line, since the server started, is at `level`."""
+    time.sleep(ABSENCE_SECONDS)
+    found = lines_at(log, level)
+    assert not found, f"{len(found)} {level} lines were written: {found}"

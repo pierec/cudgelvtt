@@ -6,7 +6,7 @@ from steps import images
 from steps import objects as objs
 from steps.members import ChamberAccess
 from steps.rx import INT, NUM, QUOTED, WHO, rx
-from steps.server_log import LOG_WAIT_SECONDS, expect_logged, expect_not_logged
+from steps.server_log import CHAMBER_EVICTED, CHAMBER_LOADED, CHAMBER_UNLOADED, expect_logged, expect_not_logged
 from steps.steps_common import upload_recorded
 from steps.vtt import Vtt
 
@@ -49,24 +49,29 @@ def _(vtt: Vtt, who: str):
     vtt.member(who).disconnect()
 
 
-@given(rx("the server log recorded {event} for the chamber", event=QUOTED("event")))
-def _(vtt: Vtt, event: str):
-    expect_logged(vtt.server.log, event, vtt.current_chamber.id, LOG_WAIT_SECONDS, 0)
+@then(rx("the chamber is unloaded within {seconds} seconds", seconds=NUM("seconds")))
+def _(vtt: Vtt, seconds: float):
+    expect_logged(vtt.server.log, CHAMBER_UNLOADED, vtt.current_chamber.id, seconds, vtt.log_mark)
 
 
-@then(rx("the server log records {event} for the chamber within {seconds} seconds", event=QUOTED("event"), seconds=NUM("seconds")))
-def _(vtt: Vtt, event: str, seconds: float):
-    expect_logged(vtt.server.log, event, vtt.current_chamber.id, seconds, vtt.log_mark)
+@then("the chamber is not unloaded")
+def _(vtt: Vtt):
+    expect_not_logged(vtt.server.log, CHAMBER_UNLOADED, vtt.current_chamber.id, 0)
 
 
-@then(rx("the server log records {event} for chamber {name} within {seconds} seconds", event=QUOTED("event"), name=QUOTED("name"), seconds=NUM("seconds")))
-def _(vtt: Vtt, event: str, name: str, seconds: float):
-    expect_logged(vtt.server.log, event, chamber_named(vtt, name).id, seconds, 0)
+@then(rx("the chamber is loaded within {seconds} seconds", seconds=NUM("seconds")))
+def _(vtt: Vtt, seconds: float):
+    expect_logged(vtt.server.log, CHAMBER_LOADED, vtt.current_chamber.id, seconds, vtt.log_mark)
 
 
-@then(rx("the server log has no {event} for chamber {name}", event=QUOTED("event"), name=QUOTED("name")))
-def _(vtt: Vtt, event: str, name: str):
-    expect_not_logged(vtt.server.log, event, chamber_named(vtt, name).id, 0)
+@then(rx("chamber {name} is evicted within {seconds} seconds", name=QUOTED("name"), seconds=NUM("seconds")))
+def _(vtt: Vtt, name: str, seconds: float):
+    expect_logged(vtt.server.log, CHAMBER_EVICTED, chamber_named(vtt, name).id, seconds, 0)
+
+
+@then(rx("chamber {name} is not evicted", name=QUOTED("name")))
+def _(vtt: Vtt, name: str):
+    expect_not_logged(vtt.server.log, CHAMBER_EVICTED, chamber_named(vtt, name).id, 0)
 
 
 @given(rx("a chamber {name} that has been used and left idle", name=QUOTED("name")))

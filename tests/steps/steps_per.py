@@ -17,7 +17,7 @@ from steps import objects as objs
 from steps.harness import ServerProcess, expect_eventually
 from steps.members import Member
 from steps.rx import ENUM, INT, NUM, QUOTED, WHO, rx
-from steps.server_log import LEVELS, expect_logged_entry, wait_for_logged, with_fields
+from steps.server_log import CHAMBER_OPS_LOST, LOG_WAIT_SECONDS, OP_LOG_TRUNCATED, expect_logged, expect_logged_entry, expect_not_logged, wait_for_logged, with_fields
 from steps.steps_common import upload_recorded
 from steps.vtt import Vtt
 
@@ -72,12 +72,21 @@ def _(vtt: Vtt, prefix: str):
     expect_eventually(lambda: expected.is_dir(), 2.0, f"{expected} existing")
 
 
-@when("the chamber's directory is removed")
-def _(vtt: Vtt):
+def remove_chamber_directory(vtt: Vtt) -> None:
     directory = vtt.server.data_dir / "chambers" / vtt.current_chamber.id
     assert directory.is_dir(), f"{directory} does not exist before removal"
     shutil.rmtree(directory)
     assert not directory.exists()
+
+
+@when("the chamber's directory is removed")
+def _(vtt: Vtt):
+    remove_chamber_directory(vtt)
+
+
+@given("the chamber's directory has been removed")
+def _(vtt: Vtt):
+    remove_chamber_directory(vtt)
 
 
 def resubmit_after_restart(vtt: Vtt, who: str, seq: int) -> None:
@@ -194,14 +203,25 @@ def _(vtt: Vtt, seconds: float):
     assert status > 0, f"server exit status is {status}\n{vtt.server.output}"
 
 
-@then(rx("the server log records {event} at {level} for the chamber within {seconds} seconds", event=QUOTED("event"), level=ENUM("level", *LEVELS), seconds=NUM("seconds")))
-def _(vtt: Vtt, event: str, level: str, seconds: float):
+@then(rx("the server reports at error {count} {ops} lost from the chamber within {seconds} seconds", count=INT("count"), ops=ENUM("ops", "op", "ops"), seconds=NUM("seconds")))
+def _(vtt: Vtt, count: int, ops: str, seconds: float):
     log = vtt.server.log
-    fields = wait_for_logged(log, event, with_fields({"id": vtt.current_chamber.id}), seconds, vtt.log_mark)
-    assert fields is not None, f"no logfmt {event!r} line for the chamber within {seconds} seconds:\n{log.text()}"
-    assert fields.get("level") == level, f"the {event!r} line is logged at {fields.get('level')!r}, expected {level!r}: {fields}"
+    fields = wait_for_logged(log, CHAMBER_OPS_LOST, with_fields({"id": vtt.current_chamber.id}), seconds, vtt.log_mark)
+    assert fields is not None, f"no lost ops reported for the chamber within {seconds} seconds:\n{log.text()}"
+    assert fields.get("level") == "error", f"the lost ops are reported at {fields.get('level')!r}, expected error: {fields}"
+    assert fields.get("count") == str(count), f"{fields.get('count')} ops are reported lost, expected {count}: {fields}"
 
 
-@then(rx("the server log records {event} at {level} for the chamber with count {count}", event=QUOTED("event"), level=ENUM("level", *LEVELS), count=INT("count")))
-def _(vtt: Vtt, event: str, level: str, count: int):
-    expect_logged_entry(vtt.server.log, event, level, vtt.log_mark, id=vtt.current_chamber.id, count=str(count))
+@given("the chamber's op log has been truncated")
+def _(vtt: Vtt):
+    expect_logged(vtt.server.log, OP_LOG_TRUNCATED, vtt.current_chamber.id, LOG_WAIT_SECONDS, 0)
+
+
+@then(rx("{count} ops are removed from the chamber's op log", count=INT("count")))
+def _(vtt: Vtt, count: int):
+    expect_logged_entry(vtt.server.log, OP_LOG_TRUNCATED, None, vtt.log_mark, id=vtt.current_chamber.id, count=str(count))
+
+
+@then("the chamber's op log is not truncated")
+def _(vtt: Vtt):
+    expect_not_logged(vtt.server.log, OP_LOG_TRUNCATED, vtt.current_chamber.id, 0)

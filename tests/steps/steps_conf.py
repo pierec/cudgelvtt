@@ -5,8 +5,23 @@ from http.client import HTTPConnection
 from pytest_bdd import given, then, when
 
 from steps.harness import HOST
-from steps.rx import QUOTED, WHO, rx
-from steps.server_log import REQUEST_ID, Fields, expect_logged_entry, is_logfmt_line, member_identity, server_lines
+from steps.rx import ENUM, QUOTED, WHO, rx
+from steps.server_log import (
+    CHAMBER_CREATED,
+    CHAMBER_FLUSHED,
+    LEVELS,
+    MEMBER_ABSENT,
+    MEMBER_PRESENT,
+    OBOL_REJECTED,
+    REQUEST_ID,
+    Fields,
+    expect_level_absent,
+    expect_level_logged,
+    expect_logged_entry,
+    is_logfmt_line,
+    member_identity,
+    server_lines,
+)
 from steps.vtt import Vtt
 
 
@@ -111,11 +126,21 @@ def _(vtt: Vtt):
     assert not malformed, f"{len(malformed)} of {len(lines)} server log lines are not logfmt lines starting with ts, level and event: {malformed}"
 
 
-@then(rx("the server log records {event} for {who} with:", event=QUOTED("event"), who=WHO()))
-def _(vtt: Vtt, event: str, who: str, docstring: str):
-    key, _, value = docstring.strip("\n").partition("=")
-    fields = expect_logged_entry(vtt.server.log, event, None, vtt.log_mark, **member_identity(vtt.member(who)))
-    assert fields.get(key) == value, f"the {event!r} line has {key}={fields.get(key)}, expected {key}={value}"
+@then(rx("the line logged for {who}'s connection carries the display name:", who=WHO()))
+def _(vtt: Vtt, who: str, docstring: str):
+    expected = docstring.strip("\n")
+    fields = expect_logged_entry(vtt.server.log, MEMBER_PRESENT, None, vtt.log_mark, **member_identity(vtt.member(who)))
+    assert fields.get("name") == expected, f"the line logged for {who}'s connection carries the name {fields.get('name')}, expected {expected}: {fields}"
+
+
+@then(rx("the server log has no {level} line", level=ENUM("level", *LEVELS)))
+def _(vtt: Vtt, level: str):
+    expect_level_absent(vtt.server.log, level)
+
+
+@then(rx("the server log has a {level} line", level=ENUM("level", *LEVELS)))
+def _(vtt: Vtt, level: str):
+    expect_level_logged(vtt.server.log, level, vtt.log_mark)
 
 
 @then("the server has written nothing to standard output")
@@ -125,27 +150,28 @@ def _(vtt: Vtt):
     assert not written, f"the server wrote {len(written)} lines to standard output: {written}"
 
 
-@then(rx("the {event} line carries the response's request id", event=QUOTED("event")))
-def _(vtt: Vtt, event: str):
+@then("the line logged for the refused join carries the response's request id")
+def _(vtt: Vtt):
     request_id = vtt.reply.request_id
-    fields = expect_logged_entry(vtt.server.log, event, None, vtt.log_mark, id=vtt.current_chamber.id)
-    expect_request_id(fields, event, request_id)
+    fields = expect_logged_entry(vtt.server.log, OBOL_REJECTED, None, vtt.log_mark, id=vtt.current_chamber.id)
+    expect_request_id(fields, OBOL_REJECTED, request_id)
 
 
-@then(rx("the {event} line carries the request id {request_id}", event=QUOTED("event"), request_id=QUOTED("request_id")))
-def _(vtt: Vtt, event: str, request_id: str):
-    fields = expect_logged_entry(vtt.server.log, event, None, vtt.log_mark, id=vtt.current_chamber.id)
-    expect_request_id(fields, event, request_id)
+@then(rx("the line logged for the chamber's creation carries the request id {request_id}", request_id=QUOTED("request_id")))
+def _(vtt: Vtt, request_id: str):
+    fields = expect_logged_entry(vtt.server.log, CHAMBER_CREATED, None, vtt.log_mark, id=vtt.current_chamber.id)
+    expect_request_id(fields, CHAMBER_CREATED, request_id)
 
 
-@then(rx("the {event} line for {who} carries the request id of {owner}'s stream", event=QUOTED("event"), who=WHO(), owner=WHO("owner")))
-def _(vtt: Vtt, event: str, who: str, owner: str):
+@then(rx("the line logged for {who}'s {moment} carries the request id of {owner}'s stream", who=WHO(), moment=ENUM("moment", "first connection", "last disconnection"), owner=WHO("owner")))
+def _(vtt: Vtt, who: str, moment: str, owner: str):
+    event = MEMBER_PRESENT if moment == "first connection" else MEMBER_ABSENT
     request_id = vtt.member(owner).stream.headers.get("x-request-id")
     fields = expect_logged_entry(vtt.server.log, event, None, vtt.log_mark, **member_identity(vtt.member(who)))
     expect_request_id(fields, event, request_id)
 
 
-@then(rx("the {event} line for the chamber carries no request id", event=QUOTED("event")))
-def _(vtt: Vtt, event: str):
-    fields = expect_logged_entry(vtt.server.log, event, None, 0, id=vtt.current_chamber.id)
-    assert REQUEST_ID not in fields, f"the {event!r} line carries a request id: {fields}"
+@then("the line logged for the chamber's storage write carries no request id")
+def _(vtt: Vtt):
+    fields = expect_logged_entry(vtt.server.log, CHAMBER_FLUSHED, None, 0, id=vtt.current_chamber.id)
+    assert REQUEST_ID not in fields, f"the line logged for the chamber's storage write carries a request id: {fields}"

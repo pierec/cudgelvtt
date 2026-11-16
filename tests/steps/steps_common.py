@@ -20,7 +20,7 @@ from steps import objects as objs
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_close, expect_eventually, line_with
 from steps.members import Reply, StreamEvent
 from steps.rx import COMPOSITE, END, ENUM, INT, NAMES, NUM, OBJECT_WORD, OPT, POINT, QUOTED, S, SIZE, VERTICES, WHO, Fragment, parse_points, rx, split_names
-from steps.server_log import LEVELS, current_display_name, expect_logged_entry, expect_not_logged, logfmt_value, member_identity
+from steps.server_log import CHAMBER_FLUSHED, CHAMBER_UNLOADED, LOG_WAIT_SECONDS, expect_logged
 from steps.vtt import Vtt
 
 JSON = dict[str, Any]
@@ -450,9 +450,14 @@ def _(vtt: Vtt):
     seq = vtt.reply.seq
     assert seq is not None, f"the last op was not applied: {vtt.reply.status} {vtt.reply.text}"
 
-    flushed = line_with("event=chamber_flushed", f"id={vtt.current_chamber.id}", f"seq={seq}")
+    flushed = line_with(CHAMBER_FLUSHED, f"id={vtt.current_chamber.id}", f"seq={seq}")
     line = vtt.server.log.wait_for(flushed, FLUSH_WAIT_SECONDS, since=0)
     assert line is not None, f"seq {seq} was not flushed within {FLUSH_WAIT_SECONDS} seconds:\n{vtt.server.output}"
+
+
+@given("the chamber has been unloaded")
+def _(vtt: Vtt):
+    expect_logged(vtt.server.log, CHAMBER_UNLOADED, vtt.current_chamber.id, LOG_WAIT_SECONDS, 0)
 
 
 @when("a visitor requests the chamber page")
@@ -1151,22 +1156,3 @@ def _(vtt: Vtt, who: str, n: int, kind: str):
     assert batch.get("type") == "batch", f"{who}'s last op sent is not a batch: {batch}"
     types = [op.get("type") for op in batch.get("ops", [])]
     assert types == [BATCHED[kind]] * n, f"{who}'s last batch holds {types}, expected {n} {kind}"
-
-
-@then(rx("the server log has no {event} for the chamber", event=QUOTED("event")))
-def _(vtt: Vtt, event: str):
-    expect_not_logged(vtt.server.log, event, vtt.current_chamber.id, vtt.log_mark)
-
-
-@then(rx("the server log records {event} at {level} for the chamber", event=QUOTED("event"), level=ENUM("level", *LEVELS)))
-def _(vtt: Vtt, event: str, level: str):
-    expect_logged_entry(vtt.server.log, event, level, vtt.log_mark, id=vtt.current_chamber.id)
-
-
-@then(rx("the server log records {event} at {level} for {who}", event=QUOTED("event"), level=ENUM("level", *LEVELS), who=WHO()))
-def _(vtt: Vtt, event: str, level: str, who: str):
-    """The line names the member's chamber, client id and display name: the one given at join for `member_joined`, else the current one."""
-    member = vtt.member(who)
-    display_name = member.joined_as if event == "event=member_joined" else current_display_name(member)
-    assert display_name is not None, f"{who} has no display name to look for"
-    expect_logged_entry(vtt.server.log, event, level, vtt.log_mark, **member_identity(member), name=logfmt_value(display_name))
