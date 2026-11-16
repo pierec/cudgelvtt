@@ -463,6 +463,7 @@ a_database_without_a_stored_seq_fails_to_load :: proc(t: ^testing.T) {
 a_lost_batch_leaves_the_stored_seq_unchanged :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "seq-lost")
 	defer os.remove_all(root)
+	defer writer_release(&store.writer)
 
 	created_chamber_db(t, &store, "AAAAAAAA")
 
