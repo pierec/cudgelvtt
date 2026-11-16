@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 351/351. Scenarios passing: 655/655.
+IDs green: 359/359. Scenarios passing: 663/663.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -214,7 +214,7 @@ IDs green: 351/351. Scenarios passing: 655/655.
 | CONF-2 | GREEN | 2 | http |
 | CONF-2b | GREEN | 3 | http |
 | CONF-2c | GREEN | 2 | http |
-| CONF-3 | GREEN | 4 | http |
+| CONF-3 | GREEN | 5 | http |
 | CONF-4 | GREEN | 2 | http |
 | CONF-4b | GREEN | 2 | http |
 | CONF-4c | GREEN | 3 | http |
@@ -222,6 +222,14 @@ IDs green: 351/351. Scenarios passing: 655/655.
 | CONF-4e | GREEN | 2 | http |
 | CONF-4f | GREEN | 3 | http |
 | CONF-4g | GREEN | 1 | http |
+| CONF-5 | GREEN | 1 | http |
+| CONF-5b | GREEN | 2 | http |
+| CONF-5c | GREEN | 1 | http |
+| CONF-5d | GREEN | 1 | http |
+| CONF-5e | GREEN | 1 | http |
+| CONF-6 | GREEN | 2 | http |
+| CONF-6b | GREEN | 1 | http |
+| CONF-6c | GREEN | 1 | http |
 | API-1 | GREEN | 7 | http |
 | API-2 | GREEN | 5 | http |
 | API-3 | GREEN | 1 | http |
@@ -455,6 +463,14 @@ IDs green: 351/351. Scenarios passing: 655/655.
 | conf.feature | A member's last disconnection is logged under its stream's request id | PASS |
 | conf.feature | A reset stream's absence is logged under its request id | PASS |
 | conf.feature | A storage write is logged without a request id | PASS |
+| conf.feature | The metrics listener is off by default | PASS |
+| conf.feature | An enabled server serves metrics on its own port | PASS |
+| conf.feature | The metrics listener binds to loopback by default | PASS |
+| conf.feature | The public port does not serve metrics | PASS |
+| conf.feature | An occupied metrics port stops startup | PASS |
+| conf.feature | The metrics reveal no chamber or member | PASS |
+| conf.feature | Every metric is listed with its help and type | PASS |
+| conf.feature | The metrics count a member's ops and connection | PASS |
 | line.feature | A line cannot be added with a parent | PASS |
 | line.feature | A line cannot be moved into a room | PASS |
 | line.feature | A line end can attach to any other kind of object | PASS |
