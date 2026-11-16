@@ -97,6 +97,7 @@ Note_Props :: struct {
 	text:  string,
 	color: string,
 	size:  int,
+	wrap:  bool,
 }
 
 Props :: union {

@@ -24,6 +24,15 @@ Stored_Line_Props :: struct {
 	label_at: Maybe(core.Label_Offset),
 }
 
+// Notes stored before [OBJ-9] gained `wrap` lack it and were drawn wrapped (ADR 0046).
+@(private = "file")
+Stored_Note_Props :: struct {
+	text:  string,
+	color: string,
+	size:  int,
+	wrap:  Maybe(bool),
+}
+
 @(private)
 object_from_row :: proc(row: Object_Row, allocator: runtime.Allocator) -> (object: core.Object, ok: bool) {
 	props := props_from_stored(row.kind, row.props, allocator) or_return
@@ -52,7 +61,7 @@ props_from_stored :: proc(kind: core.Object_Kind, text: string, allocator: runti
 		return unmarshal_props(core.Image_Props, text, allocator)
 
 	case .note:
-		return unmarshal_props(core.Note_Props, text, allocator)
+		return note_props_from_stored(text, allocator)
 	}
 
 	return nil, false
@@ -85,4 +94,14 @@ line_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (p
 	}
 
 	return core.Line_Props{stored.width, stored.route, stored.color, stored.label, ends, stored.label_at}, true
+}
+
+@(private = "file")
+note_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (props: core.Props, ok: bool) {
+	stored: Stored_Note_Props
+	if json.unmarshal_string(text, &stored, allocator = allocator) != nil {
+		return nil, false
+	}
+
+	return core.Note_Props{stored.text, stored.color, stored.size, stored.wrap.? or_else true}, true
 }

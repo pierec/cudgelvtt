@@ -48,6 +48,9 @@ export function installVttHook(store: BoardStore): void {
     get drawing() {
       return store.drawing ? structuredClone(store.drawing.vertices) : null;
     },
+    get reader() {
+      return null;
+    },
     worldToScreen: (x: number, y: number): Point => worldToScreen(store.view, x, y),
   };
 

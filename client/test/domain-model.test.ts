@@ -91,8 +91,8 @@ describe("applying events", () => {
     const model = createModel();
     applySnapshot(model, snapshot());
 
-    applyOpEvent(model, opEvent(5, { op_id: "1", type: "update", id: "n", kind: "note", patch: { x: 30, props: { text: "first", color: "#000000", size: 20 } } }));
-    applyOpEvent(model, opEvent(6, { op_id: "2", type: "update", id: "n", kind: "note", patch: { y: 40, props: { text: "second", color: "#ffffff", size: 14 } } }));
+    applyOpEvent(model, opEvent(5, { op_id: "1", type: "update", id: "n", kind: "note", patch: { x: 30, props: { text: "first", color: "#000000", size: 20, wrap: true } } }));
+    applyOpEvent(model, opEvent(6, { op_id: "2", type: "update", id: "n", kind: "note", patch: { y: 40, props: { text: "second", color: "#ffffff", size: 14, wrap: true } } }));
 
     expect(model.objects.get("n")).toMatchObject({ x: 30, y: 40, props: { text: "second", color: "#ffffff", size: 14 } });
   });
@@ -140,7 +140,7 @@ describe("presence", () => {
 
 describe("new objects", () => {
   it("builds a note with its defaults", () => {
-    expect(newNote("n", 3, 4)).toEqual({ id: "n", kind: "note", parent: "", x: 3, y: 4, w: 100, h: 60, rot: 0, props: { text: "", color: "#ffd966", size: 14 } });
+    expect(newNote("n", 3, 4)).toEqual({ id: "n", kind: "note", parent: "", x: 3, y: 4, w: 100, h: 60, rot: 0, props: { text: "", color: "#ffd966", size: 14, wrap: true } });
   });
 
   it("fits a dropped image within 400 on its longer side, keeping its aspect", () => {
@@ -328,6 +328,13 @@ describe("props and style", () => {
     expect(styleOf(room("r", 0, 0, 1, 1, {}, { shape: "poly" }))).toEqual({ color: "#d9d2c3" });
     expect(styleOf(line("l", 0, 0, []))).toEqual({ color: "#6b5b45", width: 4, route: "straight" });
     expect(styleOf({ ...newNote("n", 0, 0), kind: "image", props: { file: "f", natural_w: 1, natural_h: 1, label: "" } })).toEqual({});
+  });
+
+  it("passes on a note's color, size and wrap", () => {
+    const sheet = note("s", 0, 0, { props: { text: "HP", color: "#123456", size: 12, wrap: false } });
+
+    expect(styleOf(sheet)).toEqual({ color: "#123456", size: 12, wrap: false });
+    expect(styleChange(note("n", 0, 0), styleOf(sheet))).toEqual({ color: "#123456", size: 12, wrap: false });
   });
 
   it("passes on only a POI's color", () => {

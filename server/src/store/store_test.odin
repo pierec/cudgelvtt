@@ -1107,7 +1107,7 @@ committed_changes_maintain_the_objects_projection :: proc(t: ^testing.T) {
 
 	db_path := created_chamber_db(t, &store, "AAAAAAAA")
 
-	note := core.Object{id = "a", kind = .note, x = 1, y = 2, w = 30, h = 40, z = 1, props = core.Note_Props{"t", "red", 12}}
+	note := core.Object{id = "a", kind = .note, x = 1, y = 2, w = 30, h = 40, z = 1, props = core.Note_Props{"t", "red", 12, true}}
 	moved := note
 	moved.x = 9
 	other := note
@@ -1116,7 +1116,7 @@ committed_changes_maintain_the_objects_projection :: proc(t: ^testing.T) {
 	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(1, {upserted = {note}}))
 	added := projected_objects(db_path)
 	testing.expect_value(t, added.count, 1)
-	testing.expect_value(t, added.props, `{"text":"t","color":"red","size":12}`)
+	testing.expect_value(t, added.props, `{"text":"t","color":"red","size":12,"wrap":true}`)
 
 	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(2, {upserted = {moved}}))
 	updated := projected_objects(db_path)
@@ -1166,7 +1166,7 @@ projected_objects_load_back_with_their_props :: proc(t: ^testing.T) {
 		{id = "hall", kind = .room, x = 10, y = 20, w = 30, h = 40, z = 1, props = core.Room_Props{.ellipse, "Hall", "#d9d2c3", nil, core.Label_Offset{5, -3}}},
 		{id = "path", kind = .line, z = 2, props = core.Line_Props{2, .elbow, "#6b5b45", "Path", ends, nil}},
 		{id = "map", kind = .image, parent = "hall", x = 1, y = 2, w = 300, h = 200, rot = 90, z = 3, props = core.Image_Props{"abc.png", 300, 200, "Cellar", core.Label_Offset{0, 12}}},
-		{id = "scrap", kind = .note, x = 1, y = 2, w = 30, h = 40, z = 4, props = core.Note_Props{"Scrap", "red", 12}},
+		{id = "scrap", kind = .note, x = 1, y = 2, w = 30, h = 40, z = 4, props = core.Note_Props{"Scrap", "red", 12, false}},
 		{id = "altar", kind = .poi, x = 5, y = 6, w = 7, h = 8, z = 5, props = core.Poi_Props{.poly, "", "#9fc5e8", vertices, nil}},
 		{id = "gate", kind = .poi, parent = "hall", x = 5, y = 5, w = 10, h = 10, z = 6, props = core.Poi_Props{.rect, "Gate", "#c9a66b", nil, core.Label_Offset{0, 8}}},
 		{id = "statue", kind = .poi, x = 15, y = 5, z = 7, props = core.Poi_Props{.point, "Statue", "#c9a66b", nil, nil}},
@@ -1254,6 +1254,16 @@ an_image_stored_without_a_label_loads_with_an_empty_label :: proc(t: ^testing.T)
 
 	testing.expect(t, ok)
 	testing.expect_value(t, object.props.(core.Image_Props), core.Image_Props{"abc.png", 300, 200, "", nil})
+}
+
+@(test)
+a_note_stored_without_wrap_loads_wrapped :: proc(t: ^testing.T) {
+	row := Object_Row{id = "scrap", kind = .note, w = 30, h = 40, props = `{"text":"Scrap","color":"#ffd966","size":14}`}
+
+	object, ok := object_from_row(row, context.temp_allocator)
+
+	testing.expect(t, ok)
+	testing.expect_value(t, object.props.(core.Note_Props), core.Note_Props{"Scrap", "#ffd966", 14, true})
 }
 
 @(test)

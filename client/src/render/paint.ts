@@ -8,7 +8,8 @@ import type { BoardObject, Point } from "../domain/wire";
 import { gridLines } from "./grid";
 import type { LiveHighlights } from "./highlight";
 import { outlinePoints } from "./layout";
-import type { ItemLabel, LineItem, NoteItem, RenderItem } from "./layout";
+import type { ItemLabel, LineItem, Measure, NoteItem, NoteLine, RenderItem } from "./layout";
+import { headingSize, weightRuns } from "./note-text";
 import type { Palette } from "./palette";
 import { FALLBACK_FILL, NOTE_PADDING, SELECTION_COLOR, SIZE_READOUT_SIZE } from "./style";
 
@@ -17,7 +18,9 @@ const NOTE_TEXT_COLOR = "#1a1a1a";
 const LABEL_HALO_RATIO = 0.25;
 const GRID_ALPHA = 0.08;
 const CLIP_MARK_COLOR = "#c0392b";
-const NOTE_FONT = "sans-serif";
+const LABEL_FONT = "sans-serif";
+const NOTE_FONT = "ui-monospace, monospace";
+const RULE_WIDTH_RATIO = 0.08;
 const HANDLE_SIZE = 8;
 const EDGE_HANDLE_SIZE = 6;
 const CLIP_MARK_SIZE = 6;
@@ -33,9 +36,9 @@ export interface LabelText extends Point {
   text: string;
 }
 
-export function noteMeasurer(context: CanvasRenderingContext2D): (text: string, size: number) => number {
-  return (text, size) => {
-    context.font = `${size}px ${NOTE_FONT}`;
+export function noteMeasurer(context: CanvasRenderingContext2D): Measure {
+  return (text, size, face) => {
+    context.font = `${size}px ${face === "mono" ? NOTE_FONT : LABEL_FONT}`;
     return context.measureText(text).width;
   };
 }
@@ -336,7 +339,7 @@ function drawLabel(context: CanvasRenderingContext2D, label: Pick<ItemLabel, "te
   const size = label.size;
 
   context.save();
-  context.font = `${size}px ${NOTE_FONT}`;
+  context.font = `${size}px ${LABEL_FONT}`;
   context.textAlign = "center";
   context.textBaseline = "middle";
 
@@ -370,6 +373,21 @@ function drawLine(context: CanvasRenderingContext2D, item: LineItem, object: Boa
   }
 }
 
+function drawRule(context: CanvasRenderingContext2D, left: number, y: number, width: number, thickness: number): void {
+  context.beginPath();
+  context.moveTo(left, y);
+  context.lineTo(left + width, y);
+  context.lineWidth = thickness;
+  context.stroke();
+}
+
+function drawNoteLine(context: CanvasRenderingContext2D, line: NoteLine, left: number, top: number, size: number, advance: number): void {
+  for (const run of weightRuns(line, advance)) {
+    context.font = `${run.bold || line.heading ? "bold " : ""}${size}px ${NOTE_FONT}`;
+    context.fillText(run.text, left + run.x, top);
+  }
+}
+
 function drawNoteText(context: CanvasRenderingContext2D, item: NoteItem, object: BoardObject): void {
   context.save();
   context.translate(item.center.x, item.center.y);
@@ -383,12 +401,19 @@ function drawNoteText(context: CanvasRenderingContext2D, item: NoteItem, object:
   context.rect(-halfW + NOTE_PADDING, -halfH + NOTE_PADDING, item.textWidth, item.textHeight);
   context.clip();
 
+  const left = -halfW + NOTE_PADDING;
+  let top = -halfH + NOTE_PADDING;
   context.fillStyle = NOTE_TEXT_COLOR;
-  context.font = `${item.size}px ${NOTE_FONT}`;
+  context.strokeStyle = NOTE_TEXT_COLOR;
   context.textBaseline = "top";
-  item.lines.forEach((line, index) => {
-    context.fillText(line.text, -halfW + NOTE_PADDING, -halfH + NOTE_PADDING + index * item.lineHeight);
-  });
+  for (const line of item.lines) {
+    if (line.rule) {
+      drawRule(context, left, top + line.height / 2, item.textWidth, item.size * RULE_WIDTH_RATIO);
+    } else {
+      drawNoteLine(context, line, left, top, line.heading ? headingSize(item.size) : item.size, line.heading ? item.headingAdvance : item.advance);
+    }
+    top += line.height;
+  }
   context.restore();
 
   if (item.clipped) {

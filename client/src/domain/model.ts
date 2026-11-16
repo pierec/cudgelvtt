@@ -43,7 +43,7 @@ interface BoxPropsOf {
   poi: PoiProps;
 }
 
-const NOTE_DEFAULTS = { w: 100, h: 60, props: { text: "", color: "#ffd966", size: 14 } };
+const NOTE_DEFAULTS = { w: 100, h: 60, props: { text: "", color: "#ffd966", size: 14, wrap: true } };
 
 const BOX_PROPS: { [K in BoxKind]: () => BoxPropsOf[K] } = {
   room: () => ({ shape: "rect", label: "", color: "#d9d2c3" }),
@@ -98,7 +98,7 @@ const PLACEMENT = ["parent", "x", "y", "w", "h"] as const;
 
 const STYLE_FIELDS: Partial<Record<BoardObject["kind"], readonly string[]>> = {
   room: ["color", "shape"],
-  note: ["color", "size"],
+  note: ["color", "size", "wrap"],
   line: ["color", "width", "route"],
   poi: ["color"],
 };

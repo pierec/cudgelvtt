@@ -320,11 +320,12 @@ parse_props :: proc(fields: json.Object, kind: core.Object_Kind) -> (props: core
 
 	switch kind {
 	case .note:
-		ok = has_names(fields, {"text", "color", "size"})
+		ok = has_names(fields, {"text", "color", "size", "wrap"})
 		props = core.Note_Props {
 			text  = required_string(fields, "text", &ok),
 			color = required_string(fields, "color", &ok),
 			size  = required_integer(fields, "size", &ok),
+			wrap  = required_bool(fields, "wrap", &ok),
 		}
 
 	case .room:
@@ -509,6 +510,14 @@ required_string :: proc(fields: json.Object, name: string, ok: ^bool) -> string 
 	ok^ &&= is_string
 
 	return text
+}
+
+@(private = "file")
+required_bool :: proc(fields: json.Object, name: string, ok: ^bool) -> bool {
+	value, is_bool := fields[name].(json.Boolean)
+	ok^ &&= is_bool
+
+	return value
 }
 
 @(private = "file")

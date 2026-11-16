@@ -33,6 +33,7 @@
       fontSize: (Number(note.props?.size) || DEFAULT_NOTE_SIZE) * zoom,
       color: note.props?.color || FALLBACK_FILL,
       rotation: Number(note.rot) || 0,
+      whiteSpace: note.props?.wrap === false ? "pre" : "pre-wrap",
     };
   });
 
@@ -66,6 +67,7 @@
       style:padding="{placement.padding}px"
       style:font-size="{placement.fontSize}px"
       style:line-height={LINE_HEIGHT_RATIO}
+      style:white-space={placement.whiteSpace}
       style:border-color={SELECTION_COLOR}
       style:background-color={placement.color}
       style:transform="rotate({placement.rotation}deg)"

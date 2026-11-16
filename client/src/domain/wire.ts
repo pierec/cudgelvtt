@@ -78,6 +78,7 @@ export interface NoteProps {
   text: string;
   color: string;
   size: number;
+  wrap: boolean;
 }
 
 export type Props = RoomProps | PoiProps | LineProps | ImageProps | NoteProps;

@@ -570,7 +570,7 @@ joined_chamber :: proc(t: ^testing.T, double: ^Storage_Double, chambers: ^Chambe
 @(test)
 a_loading_chamber_takes_its_stored_objects :: proc(t: ^testing.T) {
 	double: Storage_Double
-	double.projected = {{id = "scrap", kind = .note, x = 1, y = 2, w = 30, h = 40, z = 3, props = Note_Props{"Scrap", "red", 12}}}
+	double.projected = {{id = "scrap", kind = .note, x = 1, y = 2, w = 30, h = 40, z = 3, props = Note_Props{"Scrap", "red", 12, true}}}
 	chambers := test_chambers(&double, 10)
 
 	chamber := joined_chamber(t, &double, &chambers)

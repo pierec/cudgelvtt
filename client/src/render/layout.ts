@@ -5,9 +5,14 @@ import type { Objects, Outline } from "../domain/geometry";
 import { lineEnds, linePath } from "../domain/lines";
 import { drawOrder } from "../domain/order";
 import type { BoardObject, PoiObject, ImageObject, LabelOffset, LineObject, NoteObject, Point, RoomObject } from "../domain/wire";
+import { headingSize, layoutNoteText } from "./note-text";
+import type { NoteLine } from "./note-text";
 import { DEFAULT_NOTE_SIZE, IMAGE_LABEL_GAP_RATIO, IMAGE_LABEL_SIZE, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
 
-export type Measure = (text: string, size: number) => number;
+// `mono` measures in the note font ([OBJ-9e]); otherwise in the label font.
+export type Measure = (text: string, size: number, face?: "mono") => number;
+
+const FIT_EPSILON = 1e-6;
 
 export type Corners = [Point, Point, Point, Point];
 
@@ -17,10 +22,7 @@ export interface ItemLabel extends Point {
   width: number;
 }
 
-export interface NoteLine {
-  text: string;
-  width: number;
-}
+export type { NoteLine } from "./note-text";
 
 interface Labelled {
   label?: ItemLabel;
@@ -49,6 +51,9 @@ export interface NoteItem extends ItemBase {
   rot: number;
   size: number;
   lineHeight: number;
+  // The width of one column of body text, and of heading text.
+  advance: number;
+  headingAdvance: number;
   textWidth: number;
   textHeight: number;
   lines: NoteLine[];
@@ -166,49 +171,36 @@ function lineItem(line: LineObject, objects: Objects, measure: Measure, dot: num
   };
 }
 
+// Measured over a run of columns, so a fractional advance does not drift.
+const ADVANCE_SAMPLE = "0".repeat(10);
+
 function noteItem(base: ItemBase, object: NoteObject, measure: Measure): NoteItem {
   const size = object.props?.size || DEFAULT_NOTE_SIZE;
   const lineHeight = size * LINE_HEIGHT_RATIO;
   const textWidth = Math.max(0, object.w - 2 * NOTE_PADDING);
-  const lines = wrapText(String(object.props?.text ?? ""), textWidth, (text) => measure(text, size));
   const textHeight = Math.max(0, object.h - 2 * NOTE_PADDING);
-  const clipped = lines.length * lineHeight > textHeight || lines.some((line) => line.width > textWidth);
+  const advance = (at: number): number => measure(ADVANCE_SAMPLE, at, "mono") / ADVANCE_SAMPLE.length;
+  const lines = layoutNoteText(String(object.props?.text ?? ""), { size, wrap: object.props?.wrap !== false, textWidth, advance });
+  const clipped = overflows(lines, textWidth, textHeight);
 
-  return { ...base, kind: object.kind, rot: object.rot || 0, size, lineHeight, textWidth, textHeight, lines, clipped };
+  return {
+    ...base,
+    kind: object.kind,
+    rot: object.rot || 0,
+    size,
+    lineHeight,
+    advance: advance(size),
+    headingAdvance: advance(headingSize(size)),
+    textWidth,
+    textHeight,
+    lines,
+    clipped,
+  };
 }
 
-function wrapText(text: string, maxWidth: number, measure: (text: string) => number): NoteLine[] {
-  const lines: string[] = [];
+// Measured on the drawn lines, a heading by its larger height ([OBJ-9d], [OBJ-9k]).
+function overflows(lines: readonly NoteLine[], textWidth: number, textHeight: number): boolean {
+  const height = lines.reduce((total, line) => total + line.height, 0);
 
-  if (!text.trim()) {
-    return [];
-  }
-
-  for (const paragraph of text.split("\n")) {
-    let current = "";
-
-    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
-      const candidate = current ? `${current} ${word}` : word;
-
-      if (current && measure(candidate) > maxWidth) {
-        lines.push(current);
-        current = "";
-      }
-
-      current = current ? `${current} ${word}` : word;
-
-      while (measure(current) > maxWidth && current.length > 1) {
-        let cut = current.length - 1;
-        while (cut > 1 && measure(current.slice(0, cut)) > maxWidth) {
-          cut -= 1;
-        }
-        lines.push(current.slice(0, cut));
-        current = current.slice(cut);
-      }
-    }
-
-    lines.push(current);
-  }
-
-  return lines.map((line) => ({ text: line, width: measure(line) }));
+  return height > textHeight + FIT_EPSILON || lines.some((line) => line.width > textWidth + FIT_EPSILON);
 }

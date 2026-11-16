@@ -24,17 +24,18 @@ marshalled_op :: proc(op: core.Op) -> string {
 
 @(test)
 an_add_without_z_asks_the_core_to_assign_one :: proc(t: ^testing.T) {
-	op, failure := parsed_op(t, `{"op_id":"o","type":"add","object":{"id":"a","kind":"note","x":1,"y":2.5,"w":30,"h":40,"props":{"text":"t","color":"red","size":12}}}`)
+	op, failure := parsed_op(t, `{"op_id":"o","type":"add","object":{"id":"a","kind":"note","x":1,"y":2.5,"w":30,"h":40,"props":{"text":"t","color":"red","size":12,"wrap":true}}}`)
 
 	testing.expect_value(t, failure, Op_Parse_Failure.none)
 	testing.expect(t, op.assign_z)
 	testing.expect_value(t, op.object.?.y, 2.5)
 	testing.expect_value(t, op.object.?.props.(core.Note_Props).size, 12)
+	testing.expect(t, op.object.?.props.(core.Note_Props).wrap)
 }
 
 @(test)
 an_unknown_kind_is_reported_apart_from_malformed_payloads :: proc(t: ^testing.T) {
-	_, failure := parsed_op(t, `{"op_id":"o","type":"add","object":{"id":"a","kind":"statue","x":1,"y":2,"w":30,"h":40,"props":{"text":"t","color":"red","size":12}}}`)
+	_, failure := parsed_op(t, `{"op_id":"o","type":"add","object":{"id":"a","kind":"statue","x":1,"y":2,"w":30,"h":40,"props":{"text":"t","color":"red","size":12,"wrap":true}}}`)
 
 	testing.expect_value(t, failure, Op_Parse_Failure.unknown_kind)
 }
@@ -76,6 +77,9 @@ malformed_ops_are_invalid_payloads :: proc(t: ^testing.T) {
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"poi","x":0,"y":0,"w":10,"h":10,"props":{"label":"","color":"#000000","points":[]}}}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"poi","x":0,"y":0,"w":10,"h":10,"props":{"shape":"star","label":"","color":"#000000"}}}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"note","x":1,"y":2,"w":30,"props":{"text":"t","color":"red","size":12}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"note","x":1,"y":2,"w":30,"h":40,"props":{"text":"t","color":"red","size":12}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"note","x":1,"y":2,"w":30,"h":40,"props":{"text":"t","color":"red","size":12,"wrap":"yes"}}}`,
+		`{"op_id":"o","type":"update","id":"a","kind":"note","patch":{"props":{"text":"t","color":"red","size":12,"wrap":1}}}`,
 	}
 
 	for body in bodies {

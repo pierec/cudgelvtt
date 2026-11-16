@@ -7,9 +7,9 @@
 
   // While a placing tool is active the popover shows that tool's options, whatever is selected ([UI-33]); otherwise
   // it is the popover of the selection: sizes, shape, fill color and label for a lone room or POI, a `point` POI
-  // having no size ([UI-2b]), the label for a lone image ([UI-29]), the route picker for a lone line ([UI-18]), and
-  // the reordering and delete buttons for any selection. A swatch row under the color input shows the recent colors
-  // ([UI-22b]).
+  // having no size ([UI-2b]), the label for a lone image ([UI-29]), the route picker for a lone line ([UI-18]), the
+  // wrap checkbox for a lone note ([UI-41]), and the reordering and delete buttons for any selection. A swatch row
+  // under the color input shows the recent colors ([UI-22b]).
 
   let { store }: { store: BoardStore } = $props();
 
@@ -32,6 +32,7 @@
   const only = $derived(selected.length === 1 ? selected[0] : undefined);
   const current = $derived(only && (BOXED_KINDS.includes(only.kind) || only.kind === "line" || only.kind === "image") ? only : undefined);
   const toolKind = $derived(TOOL_KINDS.find((kind) => kind === store.tool));
+  const note = $derived(only?.kind === "note" && !toolKind ? only : undefined);
   const shownKind = $derived(toolKind ?? current?.kind);
   const fields = $derived(
     (toolKind ? { ...defaultStyleOf(toolKind), ...store.toolStyles[toolKind] } : (current?.props ?? {})) as unknown as Record<string, unknown>,
@@ -93,6 +94,12 @@
     }
   }
 
+  function commitWrap(wrap: boolean): void {
+    if (note && wrap !== note.props.wrap) {
+      store.commitProps(note.id, { wrap });
+    }
+  }
+
   function pickSwatch(color: string): void {
     colorField.value = color;
     commitColor(color);
@@ -144,6 +151,10 @@
         <option value={route}>{route}</option>
       {/each}
     </select></span
+  >
+  <span hidden={!note}
+    ><input id="popover-wrap" data-part="wrap" type="checkbox" checked={note?.props.wrap ?? false} onchange={(event) => commitWrap(event.currentTarget.checked)} />
+    <label for="popover-wrap">wrap</label></span
   >
   <button type="button" data-part="front" hidden={toolKind !== undefined} use:keepsKeyboard onclick={() => store.reorderSelection(true)}>front</button>
   <button type="button" data-part="back" hidden={toolKind !== undefined} use:keepsKeyboard onclick={() => store.reorderSelection(false)}>back</button>

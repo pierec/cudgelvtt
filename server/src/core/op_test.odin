@@ -8,7 +8,7 @@ import "core:testing"
 import "core:time"
 
 test_note :: proc(id: string, x: f64 = 1, y: f64 = 2) -> Object {
-	return Object{id = id, kind = .note, x = x, y = y, w = 30, h = 40, props = Note_Props{"text", "#ff0000", 12}}
+	return Object{id = id, kind = .note, x = x, y = y, w = 30, h = 40, props = Note_Props{"text", "#ff0000", 12, true}}
 }
 
 add_op :: proc(op_id: string, object: Object, assign_z := true) -> Op {
@@ -96,9 +96,9 @@ a_props_patch_replaces_all_props :: proc(t: ^testing.T) {
 	chamber, client := op_chamber(t, &double, &chambers)
 
 	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
-	submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "a", kind = .note, patch = Object_Patch{props = Note_Props{"new", "#0000ff", 14}}})
+	submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "a", kind = .note, patch = Object_Patch{props = Note_Props{"new", "#0000ff", 14, true}}})
 
-	testing.expect_value(t, chamber.objects["a"].props.(Note_Props), Note_Props{"new", "#0000ff", 14})
+	testing.expect_value(t, chamber.objects["a"].props.(Note_Props), Note_Props{"new", "#0000ff", 14, true})
 }
 
 @(test)

@@ -140,15 +140,31 @@ describe("layout of lines", () => {
 });
 
 describe("layout of notes", () => {
-  const textOf = (text: string, extra: object = {}) => note("n", 0, 0, { props: { text, color: "#fff", size: 10 }, ...extra });
+  const textOf = (text: string, extra: object = {}, wrap = true) => note("n", 0, 0, { props: { text, color: "#fff", size: 10, wrap }, ...extra });
 
-  it("wraps words at the text width", () => {
+  it("wraps after the last space that fits, keeping it", () => {
     const item = only<NoteItem>(layout(objectsOf(textOf("aaaa bbbb cccc", { w: 60, h: 100 })), measure));
 
     expect(item.textWidth).toBe(52);
-    expect(item.lines.map((entry) => entry.text)).toEqual(["aaaa bbbb", "cccc"]);
-    expect(item.lines[0]?.width).toBe(45);
+    expect(item.lines.map((entry) => entry.text)).toEqual(["aaaa bbbb ", "cccc"]);
+    expect(item.lines[0]?.width).toBe(50);
+    expect(item.lines[0]?.height).toBe(12.5);
     expect(item.clipped).toBe(false);
+  });
+
+  it("keeps a long line whole when wrap is off, and clips it", () => {
+    const item = only<NoteItem>(layout(objectsOf(textOf("aaaa bbbb cccc", { w: 60, h: 100 }, false)), measure));
+
+    expect(item.lines.map((entry) => entry.text)).toEqual(["aaaa bbbb cccc"]);
+    expect(item.clipped).toBe(true);
+  });
+
+  it("counts a heading's larger height toward clipping", () => {
+    const fits = only<NoteItem>(layout(objectsOf(textOf("ab\ncd", { w: 100, h: 8 + 25 })), measure));
+    const heading = only<NoteItem>(layout(objectsOf(textOf("# ab\ncd", { w: 100, h: 8 + 25 })), measure));
+
+    expect(fits.clipped).toBe(false);
+    expect(heading.clipped).toBe(true);
   });
 
   it("keeps paragraphs apart", () => {
@@ -173,8 +189,14 @@ describe("layout of notes", () => {
     expect(item.lineHeight).toBe(12.5);
   });
 
-  it("has no lines for blank text and defaults the size", () => {
-    const item = only<NoteItem>(layout(objectsOf(note("n", 0, 0, { props: { text: "  ", color: "#fff", size: 0 } })), measure));
+  it("keeps a line of spaces", () => {
+    const item = only<NoteItem>(layout(objectsOf(textOf("  ")), measure));
+
+    expect(item.lines.map((entry) => entry.text)).toEqual(["  "]);
+  });
+
+  it("has no lines for empty text and defaults the size", () => {
+    const item = only<NoteItem>(layout(objectsOf(note("n", 0, 0, { props: { text: "", color: "#fff", size: 0, wrap: true } })), measure));
 
     expect(item.lines).toEqual([]);
     expect(item.size).toBe(14);
