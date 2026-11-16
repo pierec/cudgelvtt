@@ -10,7 +10,8 @@ Companion to `./vtt-spec.md` (§TRACE) and `./vtt-plan.md`. The scenarios in `te
   - `@ui`: drives a real browser with Playwright (Python), observing the canvas only through `window.__vtt` ([UI-13]).
 - **Selection tags.** Each feature file carries a tag named after itself (`@ops`, `@undo`; `ui.feature` uses `@interface` because `@ui` is a layer), so a change can run its feature file with a marker expression. `@slow` marks scenarios that wait on real time.
 - **Black-box only.** Scenarios never read storage files or mint cookies. Time-based behavior uses config knobs in seconds. Invisible state (unloaded, evicted) is observed through the `event=` log lines of [MEM-3c]. "No readable obol on disk" is a byte search of the data directory.
-- **One server per scenario.** An Odin binary starts in milliseconds; a per-scenario server on a free port with a temporary `data_dir` isolates each scenario, and `xdist` runs scenarios on `BDD_WORKERS` workers (three by default). Server stdout is captured and shown on failure.
+- **One server per scenario.** An Odin binary starts in milliseconds; a per-scenario server on a free port with a temporary `data_dir` isolates each scenario, and `xdist` runs scenarios on `BDD_WORKERS` workers (three by default). The server's standard error and standard output are captured together and shown on failure; standard output is also kept apart, so [CONF-4d] can assert it stays empty.
+- **Server readiness and log level.** A started server is ready once its own process holds the listening socket (read from `/proc`) and answers, never from a log line, since `log_level` may silence it. Unless a scenario sets `log_level`, the harness runs the server at `debug`, so steps can wait on debug lines such as `chamber_flushed`; `Given a server left at the default log level` opts out. Log steps (`steps/server_log.py`) parse logfmt lines ([CONF-4]) and compare field values as written, quotes included.
 - **Undefined steps fail.** There are no catch-all steps; pytest-bdd reports the first undefined step. A missing binary fails rather than skips.
 - **Odin `core:testing` is a private inner loop.** Colocated `*_test.odin` files are encouraged for pure logic, but they are not part of the contract and never count as coverage.
 - **Vitest is the client's inner loop.** `client/test/*.test.ts` covers the framework-free domain and the render layout and picking (ADR 0031), run by `make client-test` and the gate. Like the Odin unit tests, they are not part of the contract and never count as coverage.
@@ -28,6 +29,7 @@ tests/
   steps/
     conftest.py  # fixtures (server, vtt), hooks, result recording
     harness.py   # ServerProcess, eventually, approx, log search
+    server_log.py  # logfmt parsing and searches of the server log
     members.py   # Member, StreamConnection (SSE), Reply
     objects.py   # object and op builders
     vtt.py       # Vtt scenario context, nickname registry
