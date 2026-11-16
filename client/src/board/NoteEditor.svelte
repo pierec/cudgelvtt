@@ -9,7 +9,7 @@
   let { store }: { store: BoardStore } = $props();
 
   const note = $derived.by(() => {
-    const object = store.noteEdit ? store.shown.get(store.noteEdit.id) : undefined;
+    const object = store.noteEdit?.place === "board" ? store.shown.get(store.noteEdit.id) : undefined;
 
     return object?.kind === "note" ? object : undefined;
   });

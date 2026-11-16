@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { layout } from "../src/render/layout";
+import { layout, noteText } from "../src/render/layout";
 import type { ImageItem, LineItem, NoteItem, OutlinedItem, RenderItem } from "../src/render/layout";
 import type { ImageObject } from "../src/domain/wire";
 import { poi, line, note, objectsOf, point, room } from "./domain-fixtures";
@@ -201,6 +201,25 @@ describe("layout of notes", () => {
     expect(item.lines).toEqual([]);
     expect(item.size).toBe(14);
     expect(item.clipped).toBe(false);
+  });
+});
+
+describe("note text laid out at a width", () => {
+  const textOf = (text: string, wrap: boolean) => note("n", 0, 0, { w: 20, h: 20, props: { text, color: "#fff", size: 10, wrap } });
+
+  it("wraps at the given width, not the note's, so nothing is clipped away", () => {
+    const text = noteText(textOf("aaaa bbbb cccc", true), 30, measure);
+
+    expect(text.lines.map((entry) => entry.text)).toEqual(["aaaa ", "bbbb ", "cccc"]);
+    expect(text.size).toBe(10);
+    expect(text.advance).toBe(5);
+    expect(text.headingAdvance).toBe(6.5);
+  });
+
+  it("keeps each line whole when wrap is off, whatever the width", () => {
+    const text = noteText(textOf("aaaa bbbb cccc\ndd", false), 10, measure);
+
+    expect(text.lines.map((entry) => entry.text)).toEqual(["aaaa bbbb cccc", "dd"]);
   });
 });
 

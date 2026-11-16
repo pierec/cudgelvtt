@@ -46,17 +46,12 @@ export interface ImageItem extends ItemBase, Labelled {
   kind: "image";
 }
 
-export interface NoteItem extends ItemBase {
+export interface NoteItem extends ItemBase, NoteText {
   kind: "note";
   rot: number;
-  size: number;
   lineHeight: number;
-  // The width of one column of body text, and of heading text.
-  advance: number;
-  headingAdvance: number;
   textWidth: number;
   textHeight: number;
-  lines: NoteLine[];
   clipped: boolean;
 }
 
@@ -174,27 +169,38 @@ function lineItem(line: LineObject, objects: Objects, measure: Measure, dot: num
 // Measured over a run of columns, so a fractional advance does not drift.
 const ADVANCE_SAMPLE = "0".repeat(10);
 
-function noteItem(base: ItemBase, object: NoteObject, measure: Measure): NoteItem {
+// A note's text laid out `textWidth` wide at its own size, as the board and the reading view draw it ([OBJ-9c] to
+// [OBJ-9l]).
+export interface NoteText {
+  size: number;
+  // The width of one column of body text, and of heading text.
+  advance: number;
+  headingAdvance: number;
+  lines: NoteLine[];
+}
+
+export function noteText(object: NoteObject, textWidth: number, measure: Measure): NoteText {
   const size = object.props?.size || DEFAULT_NOTE_SIZE;
-  const lineHeight = size * LINE_HEIGHT_RATIO;
-  const textWidth = Math.max(0, object.w - 2 * NOTE_PADDING);
-  const textHeight = Math.max(0, object.h - 2 * NOTE_PADDING);
   const advance = (at: number): number => measure(ADVANCE_SAMPLE, at, "mono") / ADVANCE_SAMPLE.length;
   const lines = layoutNoteText(String(object.props?.text ?? ""), { size, wrap: object.props?.wrap !== false, textWidth, advance });
-  const clipped = overflows(lines, textWidth, textHeight);
+
+  return { size, advance: advance(size), headingAdvance: advance(headingSize(size)), lines };
+}
+
+function noteItem(base: ItemBase, object: NoteObject, measure: Measure): NoteItem {
+  const textWidth = Math.max(0, object.w - 2 * NOTE_PADDING);
+  const textHeight = Math.max(0, object.h - 2 * NOTE_PADDING);
+  const text = noteText(object, textWidth, measure);
 
   return {
     ...base,
     kind: object.kind,
     rot: object.rot || 0,
-    size,
-    lineHeight,
-    advance: advance(size),
-    headingAdvance: advance(headingSize(size)),
+    ...text,
+    lineHeight: text.size * LINE_HEIGHT_RATIO,
     textWidth,
     textHeight,
-    lines,
-    clipped,
+    clipped: overflows(text.lines, textWidth, textHeight),
   };
 }
 

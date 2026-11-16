@@ -8,6 +8,7 @@
   import Notices from "./Notices.svelte";
   import PresenceNotices from "./PresenceNotices.svelte";
   import Popover from "./Popover.svelte";
+  import ReadingView from "./ReadingView.svelte";
   import RejoinDialog from "./RejoinDialog.svelte";
   import Toolbar from "./Toolbar.svelte";
   import TopBar from "./TopBar.svelte";
@@ -27,4 +28,5 @@
 <Notices notices={store.notices} />
 <PresenceNotices notices={store.presenceNotices} />
 <Canvas {store} />
+<ReadingView {store} />
 <NoteEditor {store} />
