@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.41, frozen for the v1 acceptance suite.
+Status: v0.42, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -384,11 +384,15 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [PER-1] Each chamber's state lives under its own directory, `<data_dir>/chambers/{id}/`, so removing that directory removes the chamber.
 - [PER-2] Every applied op is recorded in an op log with its seq, op_id, client_id, type, payload, and timestamp.
 - [PER-2b] An applied op MUST be written to storage within `flush_interval_seconds`, and before its chamber unloads or the server stops gracefully. A server process crash MAY lose ops not yet written.
-- [PER-2c] After a crash, storage MUST hold each chamber's state as of some seq, with the projection and that seq agreeing. The op log holds a contiguous prefix of the seq sequence, except where a permanent write failure dropped ops: the chamber's full in-memory state is then written to storage, and the op log keeps the gap.
+- [PER-2c] After a crash, storage MUST hold each chamber's state as of some seq, with the projection and that seq agreeing. The op log holds a contiguous run of seqs ending at that seq, possibly empty after truncation ([PER-4]), except where a permanent write failure dropped ops: the chamber's full in-memory state is then written to storage, and the op log keeps the gap.
 - [PER-2d] Each write of a chamber's ops to storage is logged at debug as one line containing `event=chamber_flushed`, `id=<chamber id>`, and `seq=<highest seq written>`.
 - [PER-2e] When a chamber's last subscriber disconnects, its unwritten ops MUST be written without waiting for `flush_interval_seconds`.
 - [PER-3] A restarted server serves the same chamber state and continues the same `seq` sequence.
-- [PER-4] The op log MAY be truncated to the latest `op_log_retain` ops; truncation has no client-visible effect.
+- [PER-3b] A restart keeps each client's recent ops of [OPS-8] whatever the op log holds, so a retry after a restart returns the op's original `seq`.
+- [PER-4] A chamber's op log is truncated to the ops within its newest `op_log_retain` seqs; truncation has no client-visible effect.
+- [PER-4b] A write of a chamber's ops that leaves its op log holding an op whose seq is at most `seq − op_log_retain − slack` removes, in the same transaction, every op whose seq is at most `seq − op_log_retain`, where `seq` is the chamber's seq and `slack` is `max(64, ⌊op_log_retain / 10⌋)`.
+- [PER-4c] Each truncation is logged at debug as one line containing `event=op_log_truncated`, `id=<chamber id>`, and `count=<ops removed>`.
+- [PER-4d] With `op_log_retain` at 0, a truncation removes every op from the op log.
 - [PER-5] Uploaded images are named by the SHA-256 of their content and live in the chamber's directory; uploading identical bytes twice returns the same `file`.
 - [PER-5b] Image files are never auto-deleted in v1, which is what lets [UNDO-7] restore a deleted image.
 - [PER-6] A copy of the data directory taken while the server is stopped is a complete backup.
@@ -437,7 +441,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | `keepalive_seconds`         | `20`        | [SYNC-5]; fractions allowed                     |
   | `sse_write_timeout_seconds` | `10`        | [SYNC-9]; fractions allowed                     |
   | `session_ttl_seconds`       | `2592000`   | [CHAM-4b]; 30 days                              |
-  | `op_log_retain`             | `100000`    | [PER-4]                                         |
+  | `op_log_retain`             | `100000`    | [PER-4]; ops kept after a truncation, 0 keeps none |
   | `flush_interval_seconds`    | `0.1`       | [PER-2b]; fractions allowed                     |
   | `log_level`                 | `info`      | debug, info, warn, error; [CONF-4c]             |
 
@@ -700,6 +704,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.42: the op log is finally truncated. Each client's recent ops for [OPS-8] are stored apart from the op log, so a retry after a restart is still recognized whatever the op log holds, and nothing reads the op log any more. A write truncates it to the newest `op_log_retain` seqs once it holds `max(64, op_log_retain / 10)` more, so deletes come in batches, and each truncation is logged at debug. `op_log_retain` 0 keeps no ops. Databases give freed pages back to the file system, and chambers stored before this change are refused (ADR 0042). Reworded [PER-2c], [PER-4] and [CONF-3]; added [PER-3b], [PER-4b], [PER-4c], [PER-4d].
 - v0.41: the server logs through one logger, in logfmt: every line, startup errors included, starts with a UTC timestamp, a level and an event name, member-supplied text is quoted so a line cannot be broken or forged, and `log_level` finally filters what is written. The log goes to standard error. Chamber creation, accepted and refused joins, members appearing and leaving, and accepted renames with the name they replace are logged; a name redrawn on connecting is not a rename. A refused join through a chamber's path names that chamber; one through `POST /join` names the chamber its obol names, if any. Obols, secrets and session cookies are never logged, and neither are client addresses. A write of ops to storage drops to debug, since it fires up to ten times a second per active chamber. Every response names its request with `X-Request-Id`, and every line logged while handling that request carries the id, so a member can report one and an operator can find its lines; an id set by a reverse proxy is kept when well-formed, tying our log to the proxy's, which alone records client addresses (ADR 0040). Reworded [MEM-3c], [PER-2d], [PER-7b]; added [CHAM-1d], [CHAM-3g], [CHAM-4i], [CHAM-4j], [CHAM-4k], [CHAM-4l], [CHAM-4m], [PRES-3b], [PRES-3c], [CONF-4], [CONF-4b], [CONF-4c], [CONF-4d], [CONF-4e], [CONF-4f], [CONF-4g], [API-9], [API-9b], [API-9c].
 - v0.40: images snap to the half-grid like POIs, so a map or handout can sit on a grid line or halfway between two, when placed, pasted, moved or resized. Rooms, notes and lines keep the full grid. Reworded [UI-8b], [UI-38c]; added [UI-8d].
 - v0.39: the roster moves behind the top bar's count: clicking "N connected" opens the list of names, so the bar stays short however many members are present. The board announces other members joining, leaving and renaming with transient notices, their playful messages picked from built-in lists; a reload or network blip is announced as a leave and a join, with no grace period. Presence notices are kept apart from the other notices, so a member arriving never counts as a refused change. A member's first visit to a chamber is announced under their lost-soul name, followed by a rename once the board applies a remembered or chosen name; naming stays on the board rather than moving into the join forms. The wire is unchanged. Reworded [PRES-2], [UI-13]; added [PRES-2b], [PRES-2c], [PRES-8], [PRES-8b] to [PRES-8e]; withdrew [UI-14e].
