@@ -498,6 +498,7 @@ a_created_database_records_model_version_8 :: proc(t: ^testing.T) {
 a_failed_flush_logs_the_database_error :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "constraint-reason")
 	defer os.remove_all(root)
+	defer writer_release(&store.writer)
 
 	created_chamber_db(t, &store, "AAAAAAAA")
 	commit_chamber_ops(&store, "AAAAAAAA", applied_at(1))
