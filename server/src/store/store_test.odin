@@ -382,6 +382,117 @@ a_constraint_violation_loses_the_batch :: proc(t: ^testing.T) {
 	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_at(1)), Chamber_Commit_Outcome.lost)
 }
 
+applied_in_order :: proc(seqs: ..i64) -> []Pending_Op {
+	batch := make([]Pending_Op, len(seqs), context.temp_allocator)
+	for seq, index in seqs {
+		batch[index] = rename_record("AAAAAAAA", seq, context.temp_allocator)
+	}
+
+	return batch
+}
+
+expect_raw_exec :: proc(t: ^testing.T, db_path: cstring, sql: cstring, location := #caller_location) {
+	db: rawptr
+	defer sqlite3_close(db)
+
+	testing.expect_value(t, sqlite3_open(db_path, &db), c.int(SQLITE_OK), loc = location)
+	testing.expect_value(t, sqlite3_exec(db, sql, nil, nil, nil), c.int(SQLITE_OK), loc = location)
+}
+
+@(test)
+a_created_chamber_loads_back_at_seq_zero :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "seq-zero")
+	defer os.remove_all(root)
+
+	created_chamber_db(t, &store, "AAAAAAAA")
+
+	chamber, outcome := loaded_chamber(&store, "AAAAAAAA")
+
+	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
+	testing.expect_value(t, chamber.seq, 0)
+}
+
+@(test)
+a_load_keeps_the_flushed_seq_after_the_op_log_is_emptied :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "seq-emptied")
+	defer os.remove_all(root)
+
+	db_path := created_chamber_db(t, &store, "AAAAAAAA")
+
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_in_order(1, 2, 3)), Chamber_Commit_Outcome.settled)
+	expect_raw_exec(t, db_path, "DELETE FROM ops")
+
+	chamber, outcome := loaded_chamber(&store, "AAAAAAAA")
+
+	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
+	testing.expect_value(t, chamber.seq, 3)
+}
+
+@(test)
+a_load_keeps_the_flushed_seq_when_the_newest_ops_are_missing :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "seq-newest-missing")
+	defer os.remove_all(root)
+
+	db_path := created_chamber_db(t, &store, "AAAAAAAA")
+
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_in_order(1, 2, 3)), Chamber_Commit_Outcome.settled)
+	expect_raw_exec(t, db_path, "DELETE FROM ops WHERE seq = 3")
+
+	chamber, outcome := loaded_chamber(&store, "AAAAAAAA")
+
+	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
+	testing.expect_value(t, chamber.seq, 3)
+}
+
+@(test)
+a_database_without_a_stored_seq_fails_to_load :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "seq-absent")
+	defer os.remove_all(root)
+
+	db_path := created_chamber_db(t, &store, "AAAAAAAA")
+
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_in_order(1)), Chamber_Commit_Outcome.settled)
+	expect_raw_exec(t, db_path, "DELETE FROM meta WHERE key = 'seq'")
+
+	_, outcome := loaded_chamber(&store, "AAAAAAAA")
+
+	testing.expect_value(t, outcome, core.Chamber_Load.failed)
+}
+
+@(test)
+a_lost_batch_leaves_the_stored_seq_unchanged :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "seq-lost")
+	defer os.remove_all(root)
+
+	created_chamber_db(t, &store, "AAAAAAAA")
+
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_in_order(1, 2)), Chamber_Commit_Outcome.settled)
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", applied_in_order(3, 2)), Chamber_Commit_Outcome.lost)
+
+	chamber, outcome := loaded_chamber(&store, "AAAAAAAA")
+
+	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
+	testing.expect_value(t, chamber.seq, 2)
+}
+
+@(test)
+a_created_database_records_model_version_8 :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "model-version")
+	defer os.remove_all(root)
+
+	db_path := created_chamber_db(t, &store, "AAAAAAAA")
+
+	db: rawptr
+	defer sqlite3_close(db)
+	testing.expect_value(t, sqlite3_open(db_path, &db), c.int(SQLITE_OK))
+
+	statement: rawptr
+	defer sqlite3_finalize(statement)
+	testing.expect_value(t, sqlite3_prepare_v2(db, "PRAGMA user_version", -1, &statement, nil), c.int(SQLITE_OK))
+	testing.expect_value(t, sqlite3_step(statement), c.int(SQLITE_ROW))
+	testing.expect_value(t, sqlite3_column_int64(statement, 0), i64(8))
+}
+
 @(test)
 a_locked_database_keeps_the_batch_for_a_retry :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "locked")

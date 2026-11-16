@@ -30,13 +30,12 @@ SQLITE_OPEN_READONLY :: 0x00000001
 SQLITE_OPEN_READWRITE :: 0x00000002
 SQLITE_PRIMARY_RESULT_MASK :: 0xff
 
-MODEL_VERSION :: 7
+MODEL_VERSION :: 8
 CREATE_OPS_TABLE :: "CREATE TABLE ops (seq INTEGER PRIMARY KEY, op_id TEXT NOT NULL, client_id TEXT NOT NULL, type TEXT NOT NULL, payload TEXT NOT NULL, ts INTEGER NOT NULL)"
 CREATE_OBJECTS_TABLE :: "CREATE TABLE objects (id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, parent TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, w REAL NOT NULL, h REAL NOT NULL, rot REAL NOT NULL, z INTEGER NOT NULL, props TEXT NOT NULL) WITHOUT ROWID"
 CREATE_META_TABLE :: "CREATE TABLE meta (key TEXT PRIMARY KEY NOT NULL, value NOT NULL) WITHOUT ROWID"
 INSERT_META :: "INSERT INTO meta (key, value) VALUES (?1, ?2)"
 SELECT_META :: "SELECT key, value FROM meta"
-SELECT_LATEST_SEQ :: "SELECT COALESCE(MAX(seq), 0) FROM ops"
 SELECT_OBJECTS :: "SELECT id, kind, parent, x, y, w, h, rot, z, props FROM objects"
 SELECT_LATEST_OPS :: "SELECT client_id, op_id, seq, ts FROM ops ORDER BY seq DESC"
 INSERT_OP :: "INSERT INTO ops (seq, op_id, client_id, type, payload, ts) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"
@@ -82,12 +81,14 @@ Meta_Key :: enum {
 	grid_period,
 	obol_hash,
 	salt,
+	seq,
 }
 
 @(private = "file")
 Meta_Value :: union {
 	string,
 	f64,
+	i64,
 	[]byte,
 }
 
@@ -110,6 +111,7 @@ write_chamber_db :: proc(path: string, chamber: core.Stored_Chamber) -> bool {
 	insert_meta(db, "grid_period", chamber.meta.grid_period) or_return
 	insert_meta(db, "obol_hash", obol_hash[:]) or_return
 	insert_meta(db, "salt", salt[:]) or_return
+	insert_meta(db, "seq", chamber.seq) or_return
 	exec(db, fmt.ctprintf("PRAGMA user_version = %d", MODEL_VERSION)) or_return
 	exec(db, "COMMIT") or_return
 
@@ -160,14 +162,14 @@ read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: 
 		case "salt":
 			column_blob_into(statement, 1, chamber.salt[:]) or_return
 			found += {.salt}
+
+		case "seq":
+			chamber.seq = sqlite3_column_int64(statement, 1)
+			found += {.seq}
 		}
 	}
 
-	if found != (~bit_set[Meta_Key]{}) {
-		return false
-	}
-
-	return read_latest_seq(db, &chamber.seq)
+	return found == ~bit_set[Meta_Key]{}
 }
 
 // Reads back from the newest op and stops at the first one older than `since`, so the read costs
@@ -339,7 +341,23 @@ write_ops_transaction :: proc(db: rawptr, batch: []Pending_Op) -> Ops_Write {
 		}
 	}
 
+	if len(batch) > 0 {
+		if write := write_meta(statements.update_meta, "seq", highest_seq(batch)); write != .written {
+			return write
+		}
+	}
+
 	return exec_write(db, "COMMIT")
+}
+
+@(private = "file")
+highest_seq :: proc(batch: []Pending_Op) -> i64 {
+	highest := batch[0].seq
+	for pending in batch[1:] {
+		highest = max(highest, pending.seq)
+	}
+
+	return highest
 }
 
 @(private = "file")
@@ -446,6 +464,8 @@ write_meta :: proc(update: rawptr, key: string, value: Meta_Value) -> Ops_Write 
 		bind_text(update, 2, typed)
 	case f64:
 		sqlite3_bind_double(update, 2, typed)
+	case i64:
+		sqlite3_bind_int64(update, 2, typed)
 	case []byte:
 		sqlite3_bind_blob(update, 2, raw_data(typed), c.int(len(typed)), nil)
 	}
@@ -484,24 +504,6 @@ step_write :: proc(statement: rawptr) -> Ops_Write {
 bind_text :: proc(statement: rawptr, index: c.int, text: string) {
 	data := raw_data(text) if len(text) > 0 else transmute([^]byte)cstring("")
 	sqlite3_bind_text(statement, index, data, c.int(len(text)), nil)
-}
-
-@(private = "file")
-read_latest_seq :: proc(db: rawptr, seq: ^i64) -> bool {
-	statement: rawptr
-	defer sqlite3_finalize(statement)
-
-	if sqlite3_prepare_v2(db, SELECT_LATEST_SEQ, -1, &statement, nil) != SQLITE_OK {
-		return false
-	}
-
-	if sqlite3_step(statement) != SQLITE_ROW {
-		return false
-	}
-
-	seq^ = sqlite3_column_int64(statement, 0)
-
-	return true
 }
 
 @(private = "file")
@@ -549,6 +551,8 @@ insert_meta :: proc(db: rawptr, key: string, value: Meta_Value) -> bool {
 		bound = sqlite3_bind_text(statement, 2, raw_data(typed), c.int(len(typed)), nil)
 	case f64:
 		bound = sqlite3_bind_double(statement, 2, typed)
+	case i64:
+		bound = sqlite3_bind_int64(statement, 2, typed)
 	case []byte:
 		bound = sqlite3_bind_blob(statement, 2, raw_data(typed), c.int(len(typed)), nil)
 	}
