@@ -16,8 +16,8 @@ from steps import images
 from steps import objects as objs
 from steps.harness import ServerProcess, expect_eventually
 from steps.members import Member
-from steps.rx import ENUM, NUM, QUOTED, WHO, rx
-from steps.server_log import LEVELS, wait_for_logged, with_fields
+from steps.rx import ENUM, INT, NUM, QUOTED, WHO, rx
+from steps.server_log import LEVELS, expect_logged_entry, wait_for_logged, with_fields
 from steps.steps_common import upload_recorded
 from steps.vtt import Vtt
 
@@ -80,17 +80,26 @@ def _(vtt: Vtt):
     assert not directory.exists()
 
 
-@when("Alice resubmits the first op after the server restarts")
-def _(vtt: Vtt):
-    alice = vtt.member("Alice")
-    first = next(
-        (event.data["op"] for connection in alice.connections for event in connection.events_named("op") if event.data["seq"] == 1),
+def resubmit_after_restart(vtt: Vtt, who: str, seq: int) -> None:
+    member = vtt.member(who)
+    op = next(
+        (event.data["op"] for connection in member.connections for event in connection.events_named("op") if event.data["seq"] == seq),
         None,
     )
-    assert first is not None, "Alice never received the op with seq 1"
-    assert "op_id" in first, f"the op event does not carry its op_id: {first}"
+    assert op is not None, f"{who} never received the op with seq {seq}"
+    assert "op_id" in op, f"the op event does not carry its op_id: {op}"
     vtt.server.restart()
-    vtt.post_op("Alice", {key: first[key] for key in ("op_id", "type", "object")})
+    vtt.post_op(who, {key: op[key] for key in ("op_id", "type", "object")})
+
+
+@when("Alice resubmits the first op after the server restarts")
+def _(vtt: Vtt):
+    resubmit_after_restart(vtt, "Alice", 1)
+
+
+@when(rx("{who} resubmits the op with seq {seq} after the server restarts", who=WHO(), seq=INT("seq")))
+def _(vtt: Vtt, who: str, seq: int):
+    resubmit_after_restart(vtt, who, seq)
 
 
 @when("Alice adds notes while the server is killed with SIGKILL")
@@ -191,3 +200,8 @@ def _(vtt: Vtt, event: str, level: str, seconds: float):
     fields = wait_for_logged(log, event, with_fields({"id": vtt.current_chamber.id}), seconds, vtt.log_mark)
     assert fields is not None, f"no logfmt {event!r} line for the chamber within {seconds} seconds:\n{log.text()}"
     assert fields.get("level") == level, f"the {event!r} line is logged at {fields.get('level')!r}, expected {level!r}: {fields}"
+
+
+@then(rx("the server log records {event} at {level} for the chamber with count {count}", event=QUOTED("event"), level=ENUM("level", *LEVELS), count=INT("count")))
+def _(vtt: Vtt, event: str, level: str, count: int):
+    expect_logged_entry(vtt.server.log, event, level, vtt.log_mark, id=vtt.current_chamber.id, count=str(count))
