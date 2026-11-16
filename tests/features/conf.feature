@@ -202,3 +202,74 @@ Feature: Server configuration
     When Alice adds a note "Scrap" at (1, 2)
     And the chamber has been flushed
     Then the line logged for the chamber's storage write carries no request id
+
+  @CONF-5 @http
+  Scenario: The metrics listener is off by default
+    When the server is started in an empty directory on a free port
+    Then the server listens on that port alone
+
+  @CONF-5b @http
+  Scenario: An enabled server serves metrics on its own port
+    Given a server configured with:
+      | metrics.enable | true |
+    When the operator reads the metrics
+    Then the metrics are served as Prometheus text
+
+  @CONF-3 @CONF-5b @http
+  Scenario: The metrics listener binds to loopback by default
+    Given a server configured with:
+      | metrics.enable | true |
+    When the operator reads the metrics
+    Then the metrics port is bound to loopback only
+
+  @CONF-5c @http
+  Scenario: The public port does not serve metrics
+    Given a server configured with:
+      | metrics.enable | true |
+    When a visitor requests the path "/metrics"
+    Then the request is rejected with status 404 and code "not_found"
+
+  @CONF-5d @http
+  Scenario: An occupied metrics port stops startup
+    When the server is started with metrics enabled on a port already in use
+    Then the server exits non-zero
+
+  @CONF-5e @http
+  Scenario: The metrics reveal no chamber or member
+    Given a server configured with:
+      | metrics.enable | true |
+    And a chamber with Alice connected
+    And a note "Scrap" at (1, 2)
+    When the operator reads the metrics
+    Then the metrics name no chamber id, obol, client id or display name
+
+  @CONF-6 @CONF-6b @http
+  Scenario: Every metric is listed with its help and type
+    Given a server configured with:
+      | metrics.enable | true |
+    When the operator reads the metrics
+    Then the metrics list, each with help and type:
+      | cudgelvtt_chambers_loaded         | gauge   |
+      | cudgelvtt_chamber_loads_total     | counter |
+      | cudgelvtt_chamber_unloads_total   | counter |
+      | cudgelvtt_chamber_evictions_total | counter |
+      | cudgelvtt_loaded_bytes            | gauge   |
+      | cudgelvtt_subscribers             | gauge   |
+      | cudgelvtt_ops_applied_total       | counter |
+      | cudgelvtt_ops_written_total       | counter |
+      | cudgelvtt_ops_lost_total          | counter |
+
+  @CONF-6 @CONF-6c @http
+  Scenario: The metrics count a member's ops and connection
+    Given a server configured with:
+      | metrics.enable | true |
+    And a chamber with Alice connected
+    When Alice adds 2 notes
+    And the chamber has been flushed
+    Then the metrics read:
+      | cudgelvtt_chambers_loaded       | 1 |
+      | cudgelvtt_chamber_loads_total   | 1 |
+      | cudgelvtt_subscribers           | 1 |
+      | cudgelvtt_ops_applied_total     | 2 |
+      | cudgelvtt_ops_written_total     | 2 |
+      | cudgelvtt_ops_lost_total        | 0 |
