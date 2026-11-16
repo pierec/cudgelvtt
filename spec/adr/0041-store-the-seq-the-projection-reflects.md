@@ -1,6 +1,6 @@
 # 0041. Store the seq the projection reflects
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-16
 
 ## Context
