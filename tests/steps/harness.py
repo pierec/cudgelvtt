@@ -93,8 +93,15 @@ def port_in_use(port: int) -> bool:
         return False
 
 
-def listening_ports(pid: int) -> set[int]:
-    """TCP ports on which a socket owned by process `pid` listens, read from /proc."""
+def proc_address(hex_address: str) -> str:
+    """An address as /proc/net/tcp{,6} writes it, in network byte order per 32-bit word, as text."""
+    words = [bytes.fromhex(hex_address[i:i + 8])[::-1] for i in range(0, len(hex_address), 8)]
+    packed = b"".join(words)
+    return socket.inet_ntop(socket.AF_INET if len(packed) == 4 else socket.AF_INET6, packed)
+
+
+def listening_sockets(pid: int) -> set[tuple[str, int]]:
+    """(address, port) of every TCP socket owned by process `pid` that listens, read from /proc."""
     proc = Path("/proc") / str(pid)
     try:
         links = [os.readlink(fd) for fd in (proc / "fd").iterdir()]
@@ -102,7 +109,7 @@ def listening_ports(pid: int) -> set[int]:
         return set()
 
     inodes = {link[len("socket:["):-1] for link in links if link.startswith("socket:[")}
-    ports: set[int] = set()
+    found: set[tuple[str, int]] = set()
 
     for table in ("tcp", "tcp6"):
         try:
@@ -112,9 +119,15 @@ def listening_ports(pid: int) -> set[int]:
         for row in rows:
             columns = row.split()
             if len(columns) > 9 and columns[3] == TCP_LISTEN_STATE and columns[9] in inodes:
-                ports.add(int(columns[1].rsplit(":", 1)[1], 16))
+                address, port = columns[1].rsplit(":", 1)
+                found.add((proc_address(address), int(port, 16)))
 
-    return ports
+    return found
+
+
+def listening_ports(pid: int) -> set[int]:
+    """TCP ports on which a socket owned by process `pid` listens, read from /proc."""
+    return {port for _, port in listening_sockets(pid)}
 
 
 def launch_chromium(playwright: Playwright, *, headless: bool = True, slow_mo: float = 0) -> Browser:
@@ -192,8 +205,10 @@ class ServerProcess:
 
     `log` records standard error and standard output together, in arrival order, with the
     harness's `---` markers; `stdout` records standard output alone ([CONF-4d]). Unless the
-    scenario sets `log_level`, the server runs at `forced_log_level`, so steps can wait on
-    debug lines such as `chamber_flushed`.
+    scenario sets `log_level`, the server runs at `forced_log_level`. Unless the scenario sets
+    `metrics.enable` or clears `forced_metrics`, the metrics listener ([CONF-5b]) is enabled, so
+    steps can observe unloads, evictions and writes through it. An enabled listener gets a free
+    `metrics_port` unless the scenario sets `metrics.port`.
     """
 
     def __init__(self, binary: str, workdir: Path) -> None:
@@ -205,7 +220,10 @@ class ServerProcess:
         self.log = LogBuffer()
         self.stdout = LogBuffer()
         self.forced_log_level: str | None = HARNESS_LOG_LEVEL
+        self.forced_metrics = True
         self.port: int | None = None
+        self.metrics_port: int | None = None
+        self._occupied: list[socket.socket] = []
         self.proc: subprocess.Popen[bytes] | None = None
         self._readers: list[threading.Thread] = []
 
@@ -261,12 +279,25 @@ class ServerProcess:
 
         env = {k: v for k, v in os.environ.items() if not k.startswith("VTT_")}
         env.update(self.env)
-        if self.forced_log_level is not None and not self._log_level_configured():
+        if self.forced_log_level is not None and not self._configured("log_level"):
             env[env_name("log_level")] = self.forced_log_level
 
-        picks_port = free_port_env and self.port is None and env_name("listen.port") not in self.env
+        metrics_configured = self._configured("metrics.enable")
+        if self.forced_metrics and not metrics_configured:
+            env[env_name("metrics.enable")] = "true"
 
-        for attempt in range(PORT_ATTEMPTS if picks_port else 1):
+        picks_metrics_port = (self.forced_metrics or metrics_configured) and not self._configured("metrics.port")
+        if not picks_metrics_port and env_name("metrics.port") in self.env:
+            self.metrics_port = int(self.env[env_name("metrics.port")])
+
+        picks_port = free_port_env and self.port is None and env_name("listen.port") not in self.env
+        retries = picks_port or (picks_metrics_port and self.metrics_port is None)
+
+        for attempt in range(PORT_ATTEMPTS if retries else 1):
+            if picks_metrics_port:
+                self.metrics_port = self.metrics_port or free_port()
+                env[env_name("metrics.port")] = str(self.metrics_port)
+
             if free_port_env:
                 self.port = self.port or int(self.env.get(env_name("listen.port"), 0)) or free_port()
                 env[env_name("listen.host")] = HOST
@@ -280,18 +311,30 @@ class ServerProcess:
                 self._wait_ready(since)
                 return
             except PortTaken:
-                if attempt == PORT_ATTEMPTS - 1 or not picks_port:
+                if attempt == PORT_ATTEMPTS - 1 or not retries:
                     raise
-                self.port = None
+                if picks_port:
+                    self.port = None
+                if picks_metrics_port:
+                    self.metrics_port = None
 
-    def _log_level_configured(self) -> bool:
-        """Whether the scenario sets `log_level` itself, through the environment or the config file the server reads."""
-        if env_name("log_level") in self.env:
+    def _configured(self, key: str) -> bool:
+        """Whether the scenario sets `key` itself, through the environment or the config file the server reads."""
+        if env_name(key) in self.env:
             return True
 
         name = self.args[self.args.index("--config") + 1] if "--config" in self.args[:-1] else DEFAULT_CONFIG_FILE
         path = self.workdir / name
-        return path.is_file() and re.search(r"^\s*log_level\s*=", path.read_text(errors="replace"), re.MULTILINE) is not None
+        pattern = rf"^\s*{re.escape(key)}\s*="
+        return path.is_file() and re.search(pattern, path.read_text(errors="replace"), re.MULTILINE) is not None
+
+    def occupy_port(self) -> int:
+        """A port on HOST held by a listening socket of the harness until the scenario ends."""
+        holder = socket.socket()
+        holder.bind((HOST, 0))
+        holder.listen()
+        self._occupied.append(holder)
+        return holder.getsockname()[1]
 
     def _spawn(self, env: dict[str, str]) -> int:
         if not os.path.exists(self.binary):
@@ -340,7 +383,8 @@ class ServerProcess:
         while time.monotonic() < deadline:
             if self.proc.poll() is not None:
                 self._join_reader()
-                taken = self.log.find(CANNOT_LISTEN, since) is not None or (self.port is not None and port_in_use(self.port))
+                ports = [port for port in (self.port, self.metrics_port) if port is not None]
+                taken = self.log.find(CANNOT_LISTEN, since) is not None or any(port_in_use(port) for port in ports)
                 error = PortTaken if taken else ServerStartError
                 raise error(f"server exited early with status {self.proc.returncode}:\n{self.output}")
             if self.port is not None and self.port in listening_ports(self.proc.pid) and self._answers():
@@ -421,3 +465,6 @@ class ServerProcess:
     def close(self) -> None:
         """Always leaves no process behind."""
         self.kill()
+        for holder in self._occupied:
+            holder.close()
+        self._occupied.clear()

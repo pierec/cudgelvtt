@@ -4,7 +4,8 @@ from http.client import HTTPConnection
 
 from pytest_bdd import given, then, when
 
-from steps.harness import HOST
+from steps.harness import HOST, listening_ports, listening_sockets
+from steps.metrics import Exposition, MetricsReply, expect_exposition, expect_metrics_reach, read_metrics
 from steps.rx import ENUM, QUOTED, WHO, rx
 from steps.server_log import (
     CHAMBER_CREATED,
@@ -44,9 +45,33 @@ def _(vtt: Vtt, name: str, docstring: str):
 
 
 @when("the server is started in an empty directory on a free port")
+def _(vtt: Vtt):
+    vtt.server.forced_metrics = False
+    start_expecting_serving(vtt)
+
+
 @when("the server is started in that directory on a free port")
 def _(vtt: Vtt):
     start_expecting_serving(vtt)
+
+
+@when("the server is started with metrics enabled on a port already in use")
+def _(vtt: Vtt):
+    vtt.server.configure("metrics.enable", "true")
+    vtt.server.configure("metrics.port", vtt.server.occupy_port())
+    vtt.server.start(wait_ready=False)
+
+
+@when("the operator reads the metrics")
+def _(vtt: Vtt):
+    vtt.server.ensure_started()
+    vtt.metrics_reply = read_metrics(vtt.server)
+
+
+@when(rx("a visitor requests the path {path}", path=QUOTED("path")))
+def _(vtt: Vtt, path: str):
+    vtt.server.ensure_started()
+    vtt.visitor.get(path)
 
 
 @when(rx("the server is started with --config {name} on a free port", name=QUOTED("name")))
@@ -98,6 +123,87 @@ def _(vtt: Vtt, key: str):
     assert code is not None, f"the server kept running:\n{vtt.server.output}"
     assert code != 0, f"the server exited with status 0:\n{vtt.server.output}"
     assert key in vtt.server.output, f"the output does not name {key!r}:\n{vtt.server.output}"
+
+
+@then("the server exits non-zero")
+def _(vtt: Vtt):
+    code = vtt.server.wait_for_exit(5.0)
+    assert code is not None, f"the server kept running:\n{vtt.server.output}"
+    assert code != 0, f"the server exited with status 0:\n{vtt.server.output}"
+
+
+@then("the server listens on that port alone")
+def _(vtt: Vtt):
+    assert vtt.server.proc is not None and vtt.server.running, f"the server is not running:\n{vtt.server.output}"
+    ports = listening_ports(vtt.server.proc.pid)
+    assert ports == {vtt.server.port}, f"the server listens on {sorted(ports)}, expected only {vtt.server.port}"
+
+
+def metrics_read(vtt: Vtt) -> MetricsReply:
+    assert vtt.metrics_reply is not None, "the operator has not read the metrics"
+    return vtt.metrics_reply
+
+
+@then("the metrics are served as Prometheus text")
+def _(vtt: Vtt):
+    reply = metrics_read(vtt)
+    expect_exposition(reply)
+
+    media_type, *parameters = [part.strip().lower() for part in reply.content_type.split(";")]
+    assert media_type == "text/plain", f"the metrics are served as {reply.content_type!r}, not text/plain"
+    assert "version=0.0.4" in parameters, f"the metrics' Content-Type {reply.content_type!r} names no version=0.0.4"
+    assert "charset=utf-8" in parameters, f"the metrics' Content-Type {reply.content_type!r} names no charset=utf-8"
+
+
+@then("the metrics port is bound to loopback only")
+def _(vtt: Vtt):
+    assert vtt.server.proc is not None and vtt.server.running, f"the server is not running:\n{vtt.server.output}"
+    port = vtt.server.metrics_port
+    addresses = sorted(address for address, bound in listening_sockets(vtt.server.proc.pid) if bound == port)
+    assert addresses, f"nothing of the server listens on metrics port {port}:\n{vtt.server.output}"
+    assert addresses == ["127.0.0.1"], f"metrics port {port} is bound to {addresses}, expected 127.0.0.1 only"
+
+
+@then("the metrics name no chamber id, obol, client id or display name")
+def _(vtt: Vtt):
+    reply = metrics_read(vtt)
+    expect_exposition(reply)
+
+    secrets: dict[str, str] = {}
+    for chamber in vtt.chambers:
+        secrets[f"chamber id {chamber.id}"] = chamber.id
+        secrets[f"obol {chamber.obol}"] = chamber.obol
+        secrets[f"obol secret of {chamber.id}"] = chamber.obol.rsplit("-", 1)[-1]
+    for member in vtt.members.values():
+        if member.client_id:
+            secrets[f"{member.name}'s client id"] = member.client_id
+            secrets[f"{member.name}'s display name"] = member.name
+    assert secrets, "the scenario has no chamber or member to look for"
+
+    leaked = [what for what, text in secrets.items() if text in reply.body]
+    assert not leaked, f"the metrics contain {leaked}:\n{reply.body}"
+
+
+@then("the metrics list, each with help and type:")
+def _(vtt: Vtt, datatable: list[list[str]]):
+    parsed = expect_exposition(metrics_read(vtt))
+
+    for name, kind in datatable:
+        assert parsed.helps.get(name, "").strip(), f"{name} has no # HELP text: {parsed.helps}"
+        assert parsed.types.get(name) == kind, f"{name} is typed {parsed.types.get(name)!r}, expected {kind!r}"
+        assert name in parsed.samples, f"{name} has no sample: {sorted(parsed.samples)}"
+
+
+@then("the metrics read:")
+def _(vtt: Vtt, datatable: list[list[str]]):
+    expected = {name: float(value) for name, value in datatable}
+
+    def matches(parsed: Exposition) -> bool:
+        return all(parsed.value(name) == value for name, value in expected.items())
+
+    parsed = expect_metrics_reach(vtt.server, matches, f"the metrics reading {expected}")
+    actual = {name: parsed.value(name) for name in expected}
+    assert actual == expected, f"the metrics read {actual}, expected {expected}"
 
 
 def expect_request_id(fields: Fields, event: str, request_id: str | None) -> None:

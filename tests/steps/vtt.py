@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from steps import objects as objs
 from steps.harness import ServerProcess, expect_eventually
 from steps.members import ChamberAccess, Member, Reply, StreamConnection
+from steps.metrics import Exposition, MetricsReply, snapshot
 
 if TYPE_CHECKING:
     from steps.chamber import Chamber
@@ -94,6 +95,9 @@ class Vtt:
         self.clipboard_cleared = False
         self._marked = False
         self._log_mark = 0
+        self._metrics_mark: Exposition | None = None
+        self._metrics_mark_problem = "the server was not running when the first When step began"
+        self.metrics_reply: MetricsReply | None = None
 
     @property
     def workdir(self) -> Path:
@@ -218,19 +222,27 @@ class Vtt:
         return self.chamber_pages[who]
 
     def begin_when(self) -> None:
-        """Remember how much each stream, the log, and the browser have seen, once per scenario."""
+        """Remember how much each stream, the log, the metrics, and the browser have seen, once per scenario."""
         if self._marked:
             return
         self._marked = True
         for member in self.members.values():
             member.mark()
         self._log_mark = self.server.log.mark()
+        if self.server.running:
+            self._metrics_mark, self._metrics_mark_problem = snapshot(self.server)
         for page in self.chamber_pages.values():
             page.mark()
 
     @property
     def log_mark(self) -> int:
         return self._log_mark
+
+    @property
+    def metrics_mark(self) -> Exposition:
+        """The metrics as they read when the first When step began."""
+        assert self._metrics_mark is not None, f"no metrics baseline: {self._metrics_mark_problem}"
+        return self._metrics_mark
 
     def observed(self, who: str, nick: str) -> JSON | None:
         """The object as `who`'s streams show it: the latest snapshot, then add/update/effects replayed."""

@@ -17,10 +17,10 @@ from pytest_bdd import given, then, when
 
 from steps import images
 from steps import objects as objs
-from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_close, expect_eventually, line_with
+from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_close, expect_eventually
 from steps.members import Reply, StreamEvent
 from steps.rx import COMPOSITE, END, ENUM, INT, NAMES, NUM, OBJECT_WORD, OPT, POINT, QUOTED, S, SIZE, VERTICES, WHO, Fragment, parse_points, rx, split_names
-from steps.server_log import CHAMBER_FLUSHED, CHAMBER_UNLOADED, LOG_WAIT_SECONDS, expect_logged
+from steps.metrics import CHAMBER_UNLOADS, OPS_APPLIED, OPS_LOST, OPS_WRITTEN, Exposition, expect_metrics_reach
 from steps.vtt import Vtt
 
 JSON = dict[str, Any]
@@ -450,14 +450,18 @@ def _(vtt: Vtt):
     seq = vtt.reply.seq
     assert seq is not None, f"the last op was not applied: {vtt.reply.status} {vtt.reply.text}"
 
-    flushed = line_with(CHAMBER_FLUSHED, f"id={vtt.current_chamber.id}", f"seq={seq}")
-    line = vtt.server.log.wait_for(flushed, FLUSH_WAIT_SECONDS, since=0)
-    assert line is not None, f"seq {seq} was not flushed within {FLUSH_WAIT_SECONDS} seconds:\n{vtt.server.output}"
+    expect_metrics_reach(vtt.server, every_applied_op_settled, f"every applied op, up to seq {seq}, written or dropped", FLUSH_WAIT_SECONDS)
+
+
+def every_applied_op_settled(metrics: Exposition) -> bool:
+    applied = metrics.value(OPS_APPLIED)
+    assert applied >= 1, "the metrics count no applied op, though the last op was given a seq"
+    return metrics.value(OPS_WRITTEN) + metrics.value(OPS_LOST) >= applied
 
 
 @given("the chamber has been unloaded")
 def _(vtt: Vtt):
-    expect_logged(vtt.server.log, CHAMBER_UNLOADED, vtt.current_chamber.id, LOG_WAIT_SECONDS, 0)
+    expect_metrics_reach(vtt.server, lambda metrics: metrics.value(CHAMBER_UNLOADS) >= 1, "a chamber unloaded")
 
 
 @when("a visitor requests the chamber page")

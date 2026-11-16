@@ -6,7 +6,7 @@ from steps import images
 from steps import objects as objs
 from steps.members import ChamberAccess
 from steps.rx import INT, NUM, QUOTED, WHO, rx
-from steps.server_log import CHAMBER_EVICTED, CHAMBER_LOADED, CHAMBER_UNLOADED, expect_logged, expect_not_logged
+from steps.metrics import CHAMBER_EVICTIONS, CHAMBER_LOADS, CHAMBER_UNLOADS, CHAMBERS_LOADED, expect_metric_rises, expect_metric_stays
 from steps.steps_common import upload_recorded
 from steps.vtt import Vtt
 
@@ -51,27 +51,29 @@ def _(vtt: Vtt, who: str):
 
 @then(rx("the chamber is unloaded within {seconds} seconds", seconds=NUM("seconds")))
 def _(vtt: Vtt, seconds: float):
-    expect_logged(vtt.server.log, CHAMBER_UNLOADED, vtt.current_chamber.id, seconds, vtt.log_mark)
+    expect_metric_rises(vtt.server, vtt.metrics_mark, CHAMBER_UNLOADS, seconds)
 
 
 @then("the chamber is not unloaded")
 def _(vtt: Vtt):
-    expect_not_logged(vtt.server.log, CHAMBER_UNLOADED, vtt.current_chamber.id, 0)
+    expect_metric_stays(vtt.server, vtt.metrics_mark, CHAMBER_UNLOADS, CHAMBERS_LOADED, 1)
 
 
 @then(rx("the chamber is loaded within {seconds} seconds", seconds=NUM("seconds")))
 def _(vtt: Vtt, seconds: float):
-    expect_logged(vtt.server.log, CHAMBER_LOADED, vtt.current_chamber.id, seconds, vtt.log_mark)
+    expect_metric_rises(vtt.server, vtt.metrics_mark, CHAMBER_LOADS, seconds)
 
 
 @then(rx("chamber {name} is evicted within {seconds} seconds", name=QUOTED("name"), seconds=NUM("seconds")))
 def _(vtt: Vtt, name: str, seconds: float):
-    expect_logged(vtt.server.log, CHAMBER_EVICTED, chamber_named(vtt, name).id, seconds, 0)
+    chamber_named(vtt, name)
+    expect_metric_rises(vtt.server, vtt.metrics_mark, CHAMBER_EVICTIONS, seconds)
 
 
 @then(rx("chamber {name} is not evicted", name=QUOTED("name")))
 def _(vtt: Vtt, name: str):
-    expect_not_logged(vtt.server.log, CHAMBER_EVICTED, chamber_named(vtt, name).id, 0)
+    chamber_named(vtt, name)
+    expect_metric_stays(vtt.server, vtt.metrics_mark, CHAMBER_EVICTIONS, CHAMBERS_LOADED, len(vtt.chambers))
 
 
 @given(rx("a chamber {name} that has been used and left idle", name=QUOTED("name")))
