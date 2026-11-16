@@ -255,6 +255,16 @@ Feature: Undo and redo
     Then "Scrap" remains on Alice's board
     And Alice's undo depth is 1
 
+  @UNDO-13b @ui
+  Scenario: Ctrl+Z while editing in the reading view leaves the history alone
+    Given Alice placed a note "Scrap"
+    And Alice is reading "Scrap"
+    When Alice double-clicks the reading view
+    And Alice types " more"
+    And Alice presses Ctrl+Z
+    Then "Scrap" remains on Alice's board
+    And Alice's undo depth is 1
+
   @UNDO-15 @ui
   Scenario: Undoing a group move sends one batch
     Given a note "A" at (10, 10)

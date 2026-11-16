@@ -35,8 +35,8 @@ Feature: Operations
   @OPS-3b @http
   Scenario: A props patch replaces all props
     Given a note "Scrap" with text "old", color "#aa0000", and size 12
-    When Alice patches the props of "Scrap" with text "new", color "#0000aa", and size 14
-    Then Bob receives an update of "Scrap" with exactly props text "new", color "#0000aa", size 14
+    When Alice patches the props of "Scrap" with text "new", color "#0000aa", size 14, and wrap off
+    Then Bob receives an update of "Scrap" with exactly props text "new", color "#0000aa", size 14, wrap off
 
   @OPS-3b @OPS-10o @http
   Scenario: A partial props patch is invalid

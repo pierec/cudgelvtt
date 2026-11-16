@@ -154,7 +154,12 @@ Feature: Object model
   @OBJ-9 @http
   Scenario: A note carries its props
     When Alice adds a note "Scrap" at (0, 0) sized 30 by 40
-    Then Bob receives "Scrap" with props "text, color, size"
+    Then Bob receives "Scrap" with props "text, color, size, wrap"
+
+  @OBJ-9 @OPS-10o @http
+  Scenario: A note without wrap is rejected
+    When Alice adds a note "Scrap" without wrap
+    Then the op is rejected with status 400 and code "invalid_payload"
 
   @OBJ-9b @http
   Scenario: A note can be resized
@@ -177,6 +182,134 @@ Feature: Object model
   Scenario: Fitting note text is not clipped
     Given a board open for Alice containing a note "Scrap" sized 200 by 200 with text "short"
     Then "Scrap" renders as not clipped
+
+  @OBJ-9c @OBJ-9e @ui
+  Scenario: A wrapped note line keeps its inner spaces
+    Given a board open for Alice containing a note "Scrap" sized 100 by 200 with text "a  b  c  d  e  f  g  h  i  j  k  l"
+    Then "Scrap" renders more than one line
+    And the lines of "Scrap" together read its text
+
+  @OBJ-9e @ui
+  Scenario: A note keeps runs of spaces
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "HP   12"
+    Then "Sheet" draws the line "HP   12"
+
+  @OBJ-9e @ui
+  Scenario: Every character of a note takes the same width
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text:
+      """
+      iiii
+      MMMM
+      """
+    Then the two lines of "Sheet" are equally wide
+
+  @OBJ-9e @ui
+  Scenario: A tab in a note advances to the next tab stop
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with a tab between "ab" and "c"
+    Then "Sheet" draws the line "ab  c"
+
+  @OBJ-9l @ui
+  Scenario: A long line of an unwrapped note stays one line
+    Given a board open for Alice containing a note "Sheet" sized 60 by 200 with wrap off and text "the quick brown fox jumps over the lazy dog"
+    Then "Sheet" renders exactly 1 line
+
+  @OBJ-9l @OBJ-9d @ui
+  Scenario: A line wider than an unwrapped note is clipped
+    Given a board open for Alice containing a note "Sheet" sized 60 by 200 with wrap off and text "the quick brown fox jumps over the lazy dog"
+    Then "Sheet" renders as clipped
+
+  @OBJ-9f @ui
+  Scenario Outline: A note line starting with hashes and a space is a heading
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "<source>"
+    Then "Sheet" draws the heading "Stats"
+
+    Examples:
+      | source    |
+      | # Stats   |
+      | ## Stats  |
+      | ### Stats |
+
+  @OBJ-9f @ui
+  Scenario: A hash without a space is drawn as written
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "#3 sword"
+    Then "Sheet" draws the line "#3 sword"
+
+  @OBJ-9f @ui
+  Scenario: Four hashes are drawn as written
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "#### Stats"
+    Then "Sheet" draws the line "#### Stats"
+
+  @OBJ-9f @OBJ-9k @ui
+  Scenario: A heading line is taller than a body line
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text:
+      """
+      # Stats
+      HP 12
+      """
+    Then the heading of "Sheet" is taller than its body line
+
+  @OBJ-9g @ui
+  Scenario: Text between double asterisks is drawn bold
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "HP **12** of 20"
+    Then "Sheet" draws the line "HP 12 of 20" with "12" bold
+
+  @OBJ-9g @ui
+  Scenario: An unclosed double asterisk is drawn as written
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "HP **12"
+    Then "Sheet" draws the line "HP **12"
+
+  @OBJ-9g @OBJ-9k @ui
+  Scenario: Bold markers take no width
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text:
+      """
+      **HP** 12
+      HP 12
+      """
+    Then the two lines of "Sheet" are equally wide
+
+  @OBJ-9h @ui
+  Scenario: A line of dashes is drawn as a rule
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text:
+      """
+      above
+      ---
+      below
+      """
+    Then "Sheet" draws a rule as its line 2
+
+  @OBJ-9h @ui
+  Scenario: A table separator row is not a rule
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "|---|---|"
+    Then "Sheet" draws the line "|---|---|"
+
+  @OBJ-9i @ui
+  Scenario Outline: A backslash keeps a marker as written
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "<source>"
+    Then "Sheet" draws the line "<drawn>"
+
+    Examples:
+      | source       | drawn      |
+      | \# Stats     | # Stats    |
+      | HP \**12**   | HP **12**  |
+      | \---         | ---        |
+      | C:\temp      | C:\temp    |
+
+  @OBJ-9j @UI-12 @ui
+  Scenario: Other markup in a note is drawn as written
+    Given a board open for Alice containing a note "Sheet" sized 600 by 100 with text "<img src=x onerror=window.pwned=1> *it* _it_ [a](b)"
+    Then "Sheet" draws the line "<img src=x onerror=window.pwned=1> *it* _it_ [a](b)"
+    And the page has not run injected markup
+
+  @OBJ-9k @OBJ-9d @ui
+  Scenario: A heading counts its larger height toward clipping
+    Given a board open for Alice containing a note "Sheet" sized 300 by 200 with text:
+      """
+      # Stats
+      HP 12
+      AC 14
+      """
+    When another member resizes "Sheet" to fit its lines as body lines
+    Then "Sheet" renders as clipped
 
   @OBJ-10 @http
   Scenario: An image references its uploaded file

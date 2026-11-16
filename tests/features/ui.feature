@@ -516,6 +516,7 @@ Feature: User interface
       | tool          |
       | view          |
       | snapping      |
+      | reader        |
 
   @UI-13 @ui
   Scenario: A presence notice is kept apart from other notices
@@ -646,6 +647,136 @@ Feature: User interface
     Given Alice uploaded a 300 by 200 PNG
     And an image "Map" referencing that upload at (100, 100) sized 300 by 200 with rot 45 labelled "Cellar"
     Then Alice's render list labels "Map" with "Cellar" centered below its drawn extent
+
+  @UI-40 @ui
+  Scenario: The read button opens a note in the reading view
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    And Alice selected "Scrap"
+    When Alice clicks read in the popover
+    Then Alice's reading view shows "Scrap"
+
+  @UI-40b @ui
+  Scenario: The reading view shows the text the note clips
+    Given a note "Scrap" at (100, 100) sized 40 by 20 with text "line after line after line after line after line after line"
+    When Alice reads "Scrap"
+    Then Alice's reading view shows the whole text of "Scrap"
+
+  @UI-40b @ui
+  Scenario: The reading view keeps its text size when the board zooms
+    Given a note "Scrap" at (100, 100) sized 80 by 40 with text "HP 12"
+    And Alice is reading "Scrap"
+    When Alice scrolls the wheel over the canvas
+    Then Alice's reading view text keeps its size
+
+  @UI-40b @ui
+  Scenario: The reading view keeps a line of an unwrapped note whole
+    Given a note "Sheet" at (100, 100) sized 40 by 20 with wrap off and text "the quick brown fox jumps over the lazy dog"
+    When Alice reads "Sheet"
+    Then Alice's reading view shows exactly 1 line
+
+  @UI-40c @ui
+  Scenario: Opening the reading view sends no op
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    When Alice reads "Scrap"
+    Then Alice sent no op during the gesture
+
+  @UI-40c @ui
+  Scenario: A reload closes the reading view
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    And Alice is reading "Scrap"
+    When Alice reloads the page
+    Then Alice's reading view is closed
+
+  @UI-40d @ui
+  Scenario: Another member's edit shows in the reading view
+    Given a note "Scrap" at (100, 100) sized 80 by 40 with text "old"
+    And Alice is reading "Scrap"
+    When another member changes the text of "Scrap" to "new"
+    Then Alice's reading view shows the line "new"
+
+  @UI-40d @ui
+  Scenario: Deleting the note closes the reading view
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    And Alice is reading "Scrap"
+    When another member deletes "Scrap"
+    Then Alice's reading view is closed
+
+  @UI-40e @ui
+  Scenario: Double-clicking the reading view edits the note
+    Given a note "Scrap" at (100, 100) sized 80 by 40 with text "HP 12"
+    And Alice is reading "Scrap"
+    When Alice double-clicks the reading view
+    Then Alice's reading view is editing
+
+  @UI-40e @UI-4b @ui
+  Scenario: Text edited in the reading view is sent when editing ends
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    And Alice is reading "Scrap"
+    When Alice edits the reading view typing "hidden door"
+    And Alice finishes editing
+    Then Alice sent exactly 1 op during the gesture
+    And "Scrap" has text "hidden door" in Alice's model
+
+  @UI-40e @ui
+  Scenario: Editing on the board ends the edit in the reading view
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    And a note "Other" at (300, 100) sized 80 by 40
+    And Alice is reading "Scrap"
+    And Alice edited the reading view typing "hidden door"
+    When Alice double-clicks "Other"
+    Then "Scrap" has text "hidden door" in Alice's model
+
+  @UI-40f @ui
+  Scenario: Esc closes the reading view
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    And Alice is reading "Scrap"
+    When Alice presses Esc
+    Then Alice's reading view is closed
+
+  @UI-40f @ui
+  Scenario: The close button closes the reading view
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    And Alice is reading "Scrap"
+    When Alice closes the reading view
+    Then Alice's reading view is closed
+
+  @UI-40f @ui
+  Scenario: Esc while editing in the reading view ends the edit first
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    And Alice is reading "Scrap"
+    And Alice edited the reading view typing "hidden door"
+    When Alice presses Esc
+    Then Alice's reading view shows "Scrap" without editing
+    And "Scrap" has text "hidden door" in Alice's model
+
+  @UI-40g @ui
+  Scenario: Reading another note replaces the reading view
+    Given a note "A" at (100, 100) sized 80 by 40
+    And a note "B" at (300, 100) sized 80 by 40
+    And Alice is reading "A"
+    When Alice reads "B"
+    Then Alice's reading view shows "B"
+
+  @UI-40g @ui
+  Scenario: A click on the board selects while the reading view is open
+    Given a note "A" at (100, 100) sized 80 by 40
+    And a note "B" at (300, 100) sized 80 by 40
+    And Alice is reading "A"
+    When Alice clicks "B"
+    Then the selection is "B"
+
+  @UI-41 @ui
+  Scenario: The wrap checkbox turns wrapping off
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    And Alice selected "Scrap"
+    When Alice unchecks wrap in the popover
+    Then Alice sent exactly 1 op during the gesture
+    And "Scrap" has wrap off in Alice's model
+
+  @UI-41b @ui
+  Scenario: The note tool places a wrapping note
+    When Alice clicks (100, 100) with the note tool
+    Then the new note has wrap on in Alice's model
 
   @UI-1 @mapping @ui
   Scenario: The paintbrush tool can be selected
@@ -823,6 +954,14 @@ Feature: User interface
     And Alice picked up the style of "Vault" with the paintbrush tool
     When Alice clicks "Scrap" with the paintbrush tool
     Then "Scrap" has color "#aa0000" in Alice's model
+
+  @UI-23b @mapping @ui
+  Scenario: The paintbrush copies a note's wrap
+    Given a note "Sheet" at (100, 100) sized 80 by 40 with wrap off
+    And a note "Scrap" at (300, 100) sized 80 by 40
+    And Alice picked up the style of "Sheet" with the paintbrush tool
+    When Alice clicks "Scrap" with the paintbrush tool
+    Then "Scrap" has wrap off in Alice's model
 
   @UI-23b @mapping @ui
   Scenario: An object sharing no style is left alone
