@@ -1,13 +1,12 @@
 # Acceptance matrix (generated)
 
-IDs green: 360/360. Scenarios passing: 668/668.
+IDs green: 351/351. Scenarios passing: 655/655.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
 | CHAM-1 | GREEN | 1 | http |
 | CHAM-1b | GREEN | 1 | http |
 | CHAM-1c | GREEN | 2 | http |
-| CHAM-1d | GREEN | 1 | http |
 | CHAM-2 | GREEN | 2 | http |
 | CHAM-2b | GREEN | 1 | http |
 | CHAM-3 | GREEN | 3 | http |
@@ -24,11 +23,7 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | CHAM-4f | GREEN | 1 | http |
 | CHAM-4g | GREEN | 4 | http |
 | CHAM-4h | GREEN | 3 | http, ui |
-| CHAM-4i | GREEN | 1 | http |
-| CHAM-4j | GREEN | 3 | http |
-| CHAM-4k | GREEN | 2 | http |
 | CHAM-4l | GREEN | 1 | http |
-| CHAM-4m | GREEN | 4 | http |
 | CHAM-5b | GREEN | 2 | http |
 | CHAM-5c | GREEN | 3 | http |
 | CHAM-5d | GREEN | 2 | http |
@@ -41,8 +36,6 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | PRES-2b | GREEN | 2 | ui |
 | PRES-2c | GREEN | 2 | ui |
 | PRES-3 | GREEN | 3 | http |
-| PRES-3b | GREEN | 2 | http |
-| PRES-3c | GREEN | 1 | http |
 | PRES-5 | GREEN | 3 | http |
 | PRES-6 | GREEN | 1 | http |
 | PRES-7 | GREEN | 2 | http |
@@ -192,13 +185,12 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | PER-2 | GREEN | 1 | http |
 | PER-2b | GREEN | 3 | http |
 | PER-2c | GREEN | 1 | http |
-| PER-2d | GREEN | 2 | http |
 | PER-2e | GREEN | 1 | http |
+| PER-2f | GREEN | 1 | http |
 | PER-3 | GREEN | 7 | http |
 | PER-3b | GREEN | 2 | http |
 | PER-4 | GREEN | 2 | http |
 | PER-4b | GREEN | 2 | http |
-| PER-4c | GREEN | 1 | http |
 | PER-4d | GREEN | 2 | http |
 | PER-5 | GREEN | 2 | http |
 | PER-5b | GREEN | 2 | http, ui |
@@ -216,7 +208,6 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | MEM-2 | GREEN | 2 | ui |
 | MEM-3 | GREEN | 2 | http |
 | MEM-3b | GREEN | 1 | http |
-| MEM-3c | GREEN | 4 | http |
 | MEM-4 | GREEN | 2 | http |
 | MEM-4b | GREEN | 1 | http |
 | CONF-1 | GREEN | 2 | http |
@@ -391,7 +382,6 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | cham.feature | An unnamed chamber gets the default name | PASS |
 | cham.feature | An out-of-range chamber name is rejected at creation | PASS |
 | cham.feature | A 120-character chamber name is accepted | PASS |
-| cham.feature | Creating a chamber is logged | PASS |
 | cham.feature | Chamber ids use the unambiguous alphabet | PASS |
 | cham.feature | The share URL contains the chamber id | PASS |
 | cham.feature | A lowercase chamber link redirects to the canonical id | PASS |
@@ -411,17 +401,7 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | cham.feature | Joining with a malformed obol is refused | PASS |
 | cham.feature | Joining through a chamber's path with its obol succeeds | PASS |
 | cham.feature | Joining through a chamber's path with another chamber's obol is refused | PASS |
-| cham.feature | An accepted join is logged | PASS |
-| cham.feature | A wrong secret is logged against the obol's chamber | PASS |
-| cham.feature | An obol naming no chamber is logged without a chamber id | PASS |
-| cham.feature | A malformed obol is logged without a chamber id | PASS |
-| cham.feature | Another chamber's obol at a chamber's path is logged against the path's chamber | PASS |
-| cham.feature | A join through the path of no chamber logs no rejected obol | PASS |
 | cham.feature | The session cookie stays out of the server log | PASS |
-| cham.feature | A rename is logged | PASS |
-| cham.feature | A rename while away is logged | PASS |
-| cham.feature | A rename to the same name is logged | PASS |
-| cham.feature | A refused rename is not logged | PASS |
 | cham.feature | The session cookie carries its protective attributes | PASS |
 | cham.feature | The session cookie is scoped to its chamber | PASS |
 | cham.feature | An HTTPS deployment marks the cookie Secure | PASS |
@@ -626,6 +606,7 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | per.feature | A graceful stop writes pending ops | PASS |
 | per.feature | An unloaded chamber keeps its ops through a crash | PASS |
 | per.feature | The last member leaving writes pending ops | PASS |
+| per.feature | A write that drops ops is reported at error | PASS |
 | per.feature | A crash under load leaves consistent state | PASS |
 | per.feature | A restart preserves objects | PASS |
 | per.feature | A restart preserves chamber meta | PASS |
@@ -653,9 +634,6 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | pres.feature | A new connection announces a join | PASS |
 | pres.feature | A closed connection announces a leave | PASS |
 | pres.feature | A second connection announces nothing | PASS |
-| pres.feature | A member's first connection is logged as present | PASS |
-| pres.feature | A member's second connection logs no further presence | PASS |
-| pres.feature | A member's last disconnection is logged as absent | PASS |
 | pres.feature | A member with two tabs counts once | PASS |
 | pres.feature | Closing one of two tabs announces nothing | PASS |
 | pres.feature | A vanished connection produces a leave within two keepalives | PASS |
