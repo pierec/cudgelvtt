@@ -508,12 +508,22 @@ def _(vtt: Vtt, who: str):
     vtt.member(who).fetch_image(vtt.last_upload["reply"].json["file"])
 
 
-@given(rx("an image {nick} referencing that upload{at} sized {size}{inside}", nick=QUOTED("nick"), at=OPT(" at ", POINT()), size=SIZE(), inside=OPT(" inside ", QUOTED("parent"))))
-def _(vtt: Vtt, nick: str, x: float | None, y: float | None, w: float, h: float, parent: str | None):
+@given(
+    rx(
+        "an image {nick} referencing that upload{at} sized {size}{rot}{inside}{decor}",
+        nick=QUOTED("nick"),
+        at=OPT(" at ", POINT()),
+        size=SIZE(),
+        rot=OPT(" with rot ", NUM("rot")),
+        inside=OPT(" inside ", QUOTED("parent")),
+        decor=DECOR,
+    )
+)
+def _(vtt: Vtt, nick: str, x: float | None, y: float | None, w: float, h: float, rot: float | None, parent: str | None, decor: Decor):
     assert vtt.last_upload is not None, "no upload has been made"
     uploaded = vtt.last_upload["reply"].json
-    fields = object_fields(vtt, x or 0, y or 0, w, h, None, None, parent)
-    vtt.seed(nick, objs.image(file=uploaded["file"], natural_w=uploaded["natural_w"], natural_h=uploaded["natural_h"], **fields))
+    fields = object_fields(vtt, x or 0, y or 0, w, h, None, rot, parent)
+    vtt.seed(nick, objs.image(file=uploaded["file"], natural_w=uploaded["natural_w"], natural_h=uploaded["natural_h"], **decor.props(), **fields))
 
 
 

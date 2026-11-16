@@ -762,20 +762,32 @@ def _(vtt: Vtt, who: str, nick: str, label: str, x: float, y: float):
     expect_eventually(placed, RECEIVE_SECONDS, f"{nick!r} labelled {label!r} at ({x}, {y}) in {who}'s render list")
 
 
-@then(rx("{who}'s render list labels {nick} with {label} centered below its box", who=WHO(), nick=QUOTED("nick"), label=QUOTED("label")))
-def _(vtt: Vtt, who: str, nick: str, label: str):
+def expect_label_below_box(vtt: Vtt, who: str, nick: str, label: str, offset: tuple[float, float] = (0.0, 0.0)) -> None:
+    """The label sits centered on x and below the lowest drawn corner, which bounds a rotated box too, once `offset` is taken off."""
     page = page_of(vtt, who)
     object_id = vtt.objects.id_of(nick)
+    dx, dy = offset
 
     def below() -> bool:
         actual = drawn_label(page, object_id)
         assert actual["text"] == label, f"{nick!r} is labelled {actual['text']!r} in {who}'s render list, expected {label!r}"
         (center_x, _), bottom = page.render_center(object_id), max(y for _, y in page.render_corners(object_id))
-        assert approx(actual["x"], center_x), f"{nick!r} is labelled at x {actual['x']}, expected it centered on x {center_x}"
-        assert actual["y"] > bottom, f"{nick!r} is labelled at y {actual['y']}, expected it below its box bottom {bottom}"
+        x, y = actual["x"] - dx, actual["y"] - dy
+        assert approx(x, center_x), f"{nick!r} is labelled at x {actual['x']}, expected it centered on x {center_x} offset by {dx}"
+        assert y > bottom, f"{nick!r} is labelled at y {actual['y']}, expected it below its box bottom {bottom} offset by {dy}"
         return True
 
-    expect_eventually(below, RECEIVE_SECONDS, f"{nick!r} labelled {label!r} centered below its box in {who}'s render list")
+    expect_eventually(below, RECEIVE_SECONDS, f"{nick!r} labelled {label!r} centered below its box, offset by ({dx}, {dy}), in {who}'s render list")
+
+
+@then(rx("{who}'s render list labels {nick} with {label} centered below its {extent}", who=WHO(), nick=QUOTED("nick"), label=QUOTED("label"), extent=ENUM("extent", "box", "drawn extent")))
+def _(vtt: Vtt, who: str, nick: str, label: str, extent: str):
+    expect_label_below_box(vtt, who, nick, label)
+
+
+@then(rx("{who}'s render list labels {nick} with {label} offset by {offset} from below its box", who=WHO(), nick=QUOTED("nick"), label=QUOTED("label"), offset=POINT("dx", "dy")))
+def _(vtt: Vtt, who: str, nick: str, label: str, dx: float, dy: float):
+    expect_label_below_box(vtt, who, nick, label, (dx, dy))
 
 
 @then(rx("{who}'s render list labels {nick} with {label} centered below its dot", who=WHO(), nick=QUOTED("nick"), label=QUOTED("label")))

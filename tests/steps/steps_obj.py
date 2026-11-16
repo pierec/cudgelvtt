@@ -115,6 +115,15 @@ def _(vtt: Vtt, who: str, nick: str):
     vtt.add_object(who, nick, objs.image(file=uploaded["file"], natural_w=uploaded["natural_w"], natural_h=uploaded["natural_h"]))
 
 
+@when(rx("{who} adds an image {nick} referencing that upload without a label", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    assert vtt.last_upload is not None, "no upload has been made"
+    uploaded = vtt.last_upload["reply"].json
+    image = objs.image(file=uploaded["file"], natural_w=uploaded["natural_w"], natural_h=uploaded["natural_h"])
+    image["props"].pop("label", None)
+    vtt.add_object(who, nick, image)
+
+
 @then(rx("{who} receives {nick} with label offset {offset}", who=WHO(), nick=QUOTED("nick"), offset=POINT("dx", "dy")))
 def _(vtt: Vtt, who: str, nick: str, dx: float, dy: float):
     def offset_by(obj: JSON) -> bool:

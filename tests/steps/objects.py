@@ -17,7 +17,7 @@ TOP_LEVEL = ("id", "kind", "parent", "x", "y", "w", "h", "rot", "z")
 PROP_NAMES = {
     "note": ("text", "color", "size"),
     "room": ("shape", "label", "color", "points", "label_at"),
-    "image": ("file", "natural_w", "natural_h"),
+    "image": ("file", "natural_w", "natural_h", "label", "label_at"),
     "line": ("width", "route", "color", "label", "points", "label_at"),
     "poi": ("shape", "label", "color", "points", "label_at"),
 }
