@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 360/360. Scenarios passing: 668/668.
+IDs green: 377/377. Scenarios passing: 707/707.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -60,10 +60,18 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | OBJ-5b | GREEN | 1 | http |
 | OBJ-6 | GREEN | 1 | http |
 | OBJ-7 | GREEN | 2 | http |
-| OBJ-9 | GREEN | 1 | http |
+| OBJ-9 | GREEN | 2 | http |
 | OBJ-9b | GREEN | 1 | http |
-| OBJ-9c | GREEN | 1 | ui |
-| OBJ-9d | GREEN | 2 | ui |
+| OBJ-9c | GREEN | 2 | ui |
+| OBJ-9d | GREEN | 4 | ui |
+| OBJ-9e | GREEN | 4 | ui |
+| OBJ-9f | GREEN | 4 | ui |
+| OBJ-9g | GREEN | 3 | ui |
+| OBJ-9h | GREEN | 2 | ui |
+| OBJ-9i | GREEN | 1 | ui |
+| OBJ-9j | GREEN | 1 | ui |
+| OBJ-9k | GREEN | 3 | ui |
+| OBJ-9l | GREEN | 2 | ui |
 | OBJ-10 | GREEN | 2 | http |
 | OBJ-10b | GREEN | 2 | ui |
 | OBJ-13 | GREEN | 4 | http |
@@ -124,7 +132,7 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | OPS-10j | GREEN | 1 | http |
 | OPS-10l | GREEN | 1 | http |
 | OPS-10n | GREEN | 4 | http |
-| OPS-10o | GREEN | 8 | http |
+| OPS-10o | GREEN | 9 | http |
 | OPS-10q | GREEN | 1 | http |
 | OPS-10r | GREEN | 1 | http |
 | OPS-10s | GREEN | 2 | http |
@@ -176,7 +184,7 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | UNDO-12 | GREEN | 2 | ui |
 | UNDO-12b | GREEN | 1 | ui |
 | UNDO-13 | GREEN | 2 | ui |
-| UNDO-13b | GREEN | 1 | ui |
+| UNDO-13b | GREEN | 2 | ui |
 | UNDO-14 | GREEN | 5 | ui |
 | UNDO-14b | GREEN | 1 | ui |
 | UNDO-14c | GREEN | 1 | ui |
@@ -251,7 +259,7 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | UI-2c | GREEN | 3 | ui |
 | UI-2d | GREEN | 2 | ui |
 | UI-4 | GREEN | 1 | ui |
-| UI-4b | GREEN | 2 | ui |
+| UI-4b | GREEN | 3 | ui |
 | UI-4d | GREEN | 1 | ui |
 | UI-4c | GREEN | 1 | ui |
 | UI-5 | GREEN | 1 | ui |
@@ -269,7 +277,7 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | UI-10c | GREEN | 1 | ui |
 | UI-10d | GREEN | 1 | ui |
 | UI-11 | GREEN | 4 | ui |
-| UI-12 | GREEN | 2 | http, ui |
+| UI-12 | GREEN | 3 | http, ui |
 | UI-13 | GREEN | 5 | ui |
 | UI-14 | GREEN | 3 | ui |
 | UI-14b | GREEN | 2 | ui |
@@ -290,7 +298,7 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | UI-22c | GREEN | 2 | ui |
 | UI-22d | GREEN | 2 | ui |
 | UI-23 | GREEN | 3 | ui |
-| UI-23b | GREEN | 6 | ui |
+| UI-23b | GREEN | 7 | ui |
 | UI-23c | GREEN | 2 | ui |
 | UI-24b | GREEN | 3 | ui |
 | UI-24c | GREEN | 2 | ui |
@@ -364,6 +372,15 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | UI-38b | GREEN | 1 | ui |
 | UI-38c | GREEN | 1 | ui |
 | UI-39 | GREEN | 2 | ui |
+| UI-40 | GREEN | 1 | ui |
+| UI-40b | GREEN | 3 | ui |
+| UI-40c | GREEN | 2 | ui |
+| UI-40d | GREEN | 2 | ui |
+| UI-40e | GREEN | 3 | ui |
+| UI-40f | GREEN | 3 | ui |
+| UI-40g | GREEN | 2 | ui |
+| UI-41 | GREEN | 1 | ui |
+| UI-41b | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -541,10 +558,29 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | obj.feature | Rooms accept every preset shape | PASS |
 | obj.feature | A polygon room carries its points | PASS |
 | obj.feature | A note carries its props | PASS |
+| obj.feature | A note without wrap is rejected | PASS |
 | obj.feature | A note can be resized | PASS |
 | obj.feature | Long note text wraps inside the box | PASS |
 | obj.feature | Overflowing note text is clipped | PASS |
 | obj.feature | Fitting note text is not clipped | PASS |
+| obj.feature | A wrapped note line keeps its inner spaces | PASS |
+| obj.feature | A note keeps runs of spaces | PASS |
+| obj.feature | Every character of a note takes the same width | PASS |
+| obj.feature | A tab in a note advances to the next tab stop | PASS |
+| obj.feature | A long line of an unwrapped note stays one line | PASS |
+| obj.feature | A line wider than an unwrapped note is clipped | PASS |
+| obj.feature | A note line starting with hashes and a space is a heading | PASS |
+| obj.feature | A hash without a space is drawn as written | PASS |
+| obj.feature | Four hashes are drawn as written | PASS |
+| obj.feature | A heading line is taller than a body line | PASS |
+| obj.feature | Text between double asterisks is drawn bold | PASS |
+| obj.feature | An unclosed double asterisk is drawn as written | PASS |
+| obj.feature | Bold markers take no width | PASS |
+| obj.feature | A line of dashes is drawn as a rule | PASS |
+| obj.feature | A table separator row is not a rule | PASS |
+| obj.feature | A backslash keeps a marker as written | PASS |
+| obj.feature | Other markup in a note is drawn as written | PASS |
+| obj.feature | A heading counts its larger height toward clipping | PASS |
 | obj.feature | An image references its uploaded file | PASS |
 | obj.feature | A dropped image fits the default size | PASS |
 | obj.feature | A line carries its props | PASS |
@@ -816,6 +852,24 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | ui.feature | A stretched image fills its box | PASS |
 | ui.feature | An image shows its label below its box | PASS |
 | ui.feature | A rotated image shows its label below its drawn extent | PASS |
+| ui.feature | The read button opens a note in the reading view | PASS |
+| ui.feature | The reading view shows the text the note clips | PASS |
+| ui.feature | The reading view keeps its text size when the board zooms | PASS |
+| ui.feature | The reading view keeps a line of an unwrapped note whole | PASS |
+| ui.feature | Opening the reading view sends no op | PASS |
+| ui.feature | A reload closes the reading view | PASS |
+| ui.feature | Another member's edit shows in the reading view | PASS |
+| ui.feature | Deleting the note closes the reading view | PASS |
+| ui.feature | Double-clicking the reading view edits the note | PASS |
+| ui.feature | Text edited in the reading view is sent when editing ends | PASS |
+| ui.feature | Editing on the board ends the edit in the reading view | PASS |
+| ui.feature | Esc closes the reading view | PASS |
+| ui.feature | The close button closes the reading view | PASS |
+| ui.feature | Esc while editing in the reading view ends the edit first | PASS |
+| ui.feature | Reading another note replaces the reading view | PASS |
+| ui.feature | A click on the board selects while the reading view is open | PASS |
+| ui.feature | The wrap checkbox turns wrapping off | PASS |
+| ui.feature | The note tool places a wrapping note | PASS |
 | ui.feature | The paintbrush tool can be selected | PASS |
 | ui.feature | The test seam exposes the mapping hooks | PASS |
 | ui.feature | Dragging with the line tool draws an elbow line | PASS |
@@ -841,6 +895,7 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | ui.feature | The paintbrush copies a room's style to another room | PASS |
 | ui.feature | Each later click paints one more object | PASS |
 | ui.feature | Only the shared style fields apply | PASS |
+| ui.feature | The paintbrush copies a note's wrap | PASS |
 | ui.feature | An object sharing no style is left alone | PASS |
 | ui.feature | The paintbrush copies a line's style to another line | PASS |
 | ui.feature | A POI takes only the color of a room's style | PASS |
@@ -1033,6 +1088,7 @@ IDs green: 360/360. Scenarios passing: 668/668.
 | undo.feature | The keyboard shortcut undoes | PASS |
 | undo.feature | The keyboard shortcut redoes | PASS |
 | undo.feature | Ctrl+Z during note editing leaves the history alone | PASS |
+| undo.feature | Ctrl+Z while editing in the reading view leaves the history alone | PASS |
 | undo.feature | Undoing a group move sends one batch | PASS |
 | undo.feature | Undoing a group move returns every object | PASS |
 | undo.feature | Redo re-applies a group move | PASS |
