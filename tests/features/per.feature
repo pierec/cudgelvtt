@@ -183,4 +183,4 @@ Feature: Persistence
     And a note "Scrap" at (1, 2)
     When the server receives SIGTERM
     Then the server process exits with a non-zero status within 10 seconds
-    And the server log records "event=chamber_ops_lost" for the chamber within 1 seconds
+    And the server log records "event=chamber_ops_lost" at error for the chamber within 1 seconds

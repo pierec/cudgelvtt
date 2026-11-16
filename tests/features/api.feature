@@ -87,3 +87,54 @@ Feature: API surface
     And another chamber joined by Bob
     When Bob requests Alice's upload through the other chamber
     Then the request is rejected with status 404 and code "not_found"
+
+  @API-9 @http
+  Scenario: A created chamber's response names its request id
+    When a visitor creates a chamber named "Keep"
+    Then the response names a request id
+
+  @API-9 @http
+  Scenario: A refused join's response names its request id
+    Given a visitor created a chamber named "Keep"
+    When Alice joins with that chamber's id and the secret "WRNGWRNGW"
+    Then the response names a request id
+
+  @API-9 @http
+  Scenario: A redirect names its request id
+    Given a visitor created a chamber named "Keep"
+    When a visitor requests the chamber page using the lowercase id
+    Then the response names a request id
+
+  @API-9 @http
+  Scenario: An event stream's response names its request id
+    Given a chamber joined by Alice
+    When Alice connects
+    Then the response names a request id
+
+  @API-9b @http
+  Scenario: An incoming request id is kept
+    When a visitor creates a chamber named "Keep" with the request id "proxy-42:a.b_C"
+    Then the response names the request id "proxy-42:a.b_C"
+
+  @API-9b @http
+  Scenario Outline: A malformed incoming request id is replaced with a generated one
+    When a visitor creates a chamber named "Keep" with a request id <malformed>
+    Then the response names a generated request id
+
+    Examples:
+      | malformed        |
+      | of 65 characters |
+      | holding a space  |
+      | holding a slash  |
+      | that is empty    |
+
+  @API-9b @http
+  Scenario: Repeated incoming request ids are replaced with a generated one
+    When a visitor creates a chamber named "Keep" with the request ids "proxy-1" and "proxy-2"
+    Then the response names a generated request id
+
+  @API-9c @http
+  Scenario: Two requests get different generated request ids
+    When a visitor creates a chamber named "Keep"
+    And a visitor creates a chamber named "Hall"
+    Then the last two responses name different generated request ids

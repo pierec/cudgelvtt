@@ -31,6 +31,11 @@ Feature: Chamber lifecycle and sessions
     When a visitor creates a chamber with a 120-character name
     Then the response status is 201
 
+  @CHAM-1d @http
+  Scenario: Creating a chamber is logged
+    When a visitor creates a chamber named "Keep"
+    Then the server log records "event=chamber_created" at info for the chamber
+
   @CHAM-2 @http
   Scenario: Chamber ids use the unambiguous alphabet
     When a visitor creates a chamber named "Keep"
@@ -82,6 +87,19 @@ Feature: Chamber lifecycle and sessions
     When Alice loads the chamber page
     And Alice connects
     Then neither the page nor the snapshot contains the obol
+
+  @CHAM-3g @http
+  Scenario: The readable obol stays out of the server log
+    Given a visitor created a chamber named "Keep"
+    When Alice joins that chamber
+    And Alice connects
+    Then no server log line contains the obol
+
+  @CHAM-3g @http
+  Scenario: A refused secret stays out of the server log
+    Given a visitor created a chamber named "Keep"
+    When Alice joins with that chamber's id and the secret "WRNGWRNGW"
+    Then no server log line contains "WRNGWRNGW"
 
   @CHAM-3e @http
   Scenario: The obol matches regardless of case
@@ -137,6 +155,47 @@ Feature: Chamber lifecycle and sessions
     When Alice joins "Keep" through its path with the obol of "Hall"
     Then the request is rejected with status 403 and code "invalid_obol"
     And the response issues no session cookie
+
+  @CHAM-4i @http
+  Scenario: An accepted join is logged
+    Given a visitor created a chamber named "Keep"
+    When Alice joins that chamber
+    Then the server log records "event=member_joined" at info for Alice
+
+  @CHAM-4j @http
+  Scenario: A wrong secret is logged against the obol's chamber
+    Given a visitor created a chamber named "Keep"
+    When Alice joins with that chamber's id and the secret "WRNGWRNGW"
+    Then the server log records "event=obol_rejected" at warn for the chamber
+
+  @CHAM-4j @http
+  Scenario: An obol naming no chamber is logged without a chamber id
+    When Alice joins with the obol "22222222-WRNGWRNGW"
+    Then the server log records "event=obol_rejected" at warn without a chamber id
+
+  @CHAM-4j @http
+  Scenario: A malformed obol is logged without a chamber id
+    When Alice joins with the obol "WRONGWRNG"
+    Then the server log records "event=obol_rejected" at warn without a chamber id
+
+  @CHAM-4k @http
+  Scenario: Another chamber's obol at a chamber's path is logged against the path's chamber
+    Given a visitor created a chamber named "Keep"
+    And a visitor created a chamber named "Hall"
+    When Alice joins "Keep" through its path with the obol of "Hall"
+    Then the server log records "event=obol_rejected" at warn for chamber "Keep"
+
+  @CHAM-4k @http
+  Scenario: A join through the path of no chamber logs no rejected obol
+    Given a visitor created a chamber named "Keep"
+    When Alice joins through the path of a chamber that does not exist with the obol of "Keep"
+    Then the server log has no "event=obol_rejected" line
+
+  @CHAM-4l @http
+  Scenario: The session cookie stays out of the server log
+    Given a chamber joined by Alice
+    When Alice connects
+    Then no server log line contains a session cookie issued to Alice
 
   @CHAM-4b @http
   Scenario Outline: The session cookie carries its protective attributes
