@@ -374,6 +374,7 @@ loaded_seq :: proc(store: ^Store, id: string) -> i64 {
 a_constraint_violation_loses_the_batch :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "constraint")
 	defer os.remove_all(root)
+	defer writer_release(&store.writer)
 
 	created_chamber_db(t, &store, "AAAAAAAA")
 
@@ -405,6 +406,7 @@ a_locked_database_keeps_the_batch_for_a_retry :: proc(t: ^testing.T) {
 a_refused_chamber_does_not_stop_another_from_flushing :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "refused-other")
 	defer os.remove_all(root)
+	defer writer_release(&store.writer)
 
 	created_chamber_db(t, &store, "AAAAAAAA")
 	created_chamber_db(t, &store, "BBBBBBBB")
@@ -1082,6 +1084,7 @@ appended_ops_stay_unwritten_until_the_writer_writes_them :: proc(t: ^testing.T) 
 a_chamber_that_lost_ops_stays_unwritten :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "behind")
 	defer os.remove_all(root)
+	defer writer_release(&store.writer)
 
 	created_chamber_db(t, &store, "AAAAAAAA")
 	port := storage_port(&store)

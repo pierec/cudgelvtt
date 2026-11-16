@@ -85,8 +85,28 @@ writer_stop :: proc(store: ^Store) -> (ops_lost_at_stop: int) {
 
 	thread.join(store.writer.thread)
 	thread.destroy(store.writer.thread)
+	writer_release(&store.writer)
 
 	return store.writer.ops_lost_at_stop
+}
+
+// Each list keeps the allocator it grew with, but its chamber ids are always cloned on the heap.
+@(private)
+writer_release :: proc(writer: ^Writer) {
+	allocator := runtime.heap_allocator()
+
+	for id in writer.held {
+		delete(id, allocator)
+	}
+	delete(writer.held)
+
+	for id in writer.behind {
+		delete(id, allocator)
+	}
+	delete(writer.behind)
+
+	delete(writer.queue)
+	writer.held, writer.behind, writer.queue = nil, nil, nil
 }
 
 @(private)
