@@ -298,9 +298,13 @@ a_refused_chamber_loses_its_ops_while_the_others_keep_flushing :: proc(t: ^testi
 	double.written = make([dynamic]i64, context.temp_allocator)
 
 	logged := Logged_Lines{make([dynamic]string, context.temp_allocator)}
+	runner_logger := context.logger
 	context.logger = capturing_logger(&logged)
 
-	testing.expect_value(t, writer_pass(&pending, double_commit, &double), 2)
+	written := writer_pass(&pending, double_commit, &double)
+
+	context.logger = runner_logger
+	testing.expect_value(t, written, 2)
 	expect_logged_line(t, logged, "error event=chamber_ops_lost id=AAAAAAAA count=2")
 	testing.expect_value(t, double.attempts, 1)
 	testing.expect_value(t, len(pending), 0)
@@ -555,9 +559,13 @@ a_refused_chamber_does_not_stop_another_from_flushing :: proc(t: ^testing.T) {
 	queue_op(&pending, "BBBBBBBB", 2)
 
 	logged := Logged_Lines{make([dynamic]string, context.temp_allocator)}
+	runner_logger := context.logger
 	context.logger = capturing_logger(&logged)
 
-	testing.expect_value(t, writer_pass(&pending, commit_chamber_ops, &store), 1)
+	written := writer_pass(&pending, commit_chamber_ops, &store)
+
+	context.logger = runner_logger
+	testing.expect_value(t, written, 1)
 	expect_logged_line(t, logged, "error event=chamber_ops_lost id=AAAAAAAA count=1")
 	testing.expect_value(t, len(pending), 0)
 	testing.expect_value(t, loaded_seq(&store, "BBBBBBBB"), 2)

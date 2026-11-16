@@ -36,8 +36,10 @@ captured_output :: proc(t: ^testing.T, lowest: log.Level, request_id: string, lo
 	background := Scope{sink = &sink}
 	request: Scope
 
+	runner_logger := context.logger
 	context.logger = with_request(logger(&background), &request, request_id) if request_id != "" else logger(&background)
 	logs()
+	context.logger = runner_logger
 	os.close(writer)
 
 	written, read_err := os.read_entire_file(reader, context.temp_allocator)
@@ -161,12 +163,16 @@ a_logger_that_is_not_ours_gets_the_event_as_text :: proc(t: ^testing.T) {
 	}
 
 	captured: Captured
-	context.logger = log.Logger{capture, &captured, .Debug, nil}
+	capturing := log.Logger{capture, &captured, .Debug, nil}
 
 	scope: Scope
-	testing.expect_value(t, with_request(context.logger, &scope, "proxy-42").data, rawptr(&captured))
+	testing.expect_value(t, with_request(capturing, &scope, "proxy-42").data, rawptr(&captured))
 
+	runner_logger := context.logger
+	context.logger = capturing
 	info("chamber_created", {"id", "ABCDEFGH"})
+	context.logger = runner_logger
+
 	testing.expect_value(t, captured.text, "event=chamber_created id=ABCDEFGH")
 }
 
