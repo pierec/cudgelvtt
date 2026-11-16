@@ -175,7 +175,10 @@ chamber index: a chamber exists if its directory exists ([PER-1]), and the
 
 Per-chamber `chamber.db`:
 - `meta(key, value)` = chamber meta (name, grid_period, obol_hash, salt); name
-  and grid_period are updated by meta ops.
+  and grid_period are updated by meta ops. `seq` is the seq the projection
+  reflects: 0 at creation, updated by every flush in the same transaction, and
+  the only source of the chamber's seq at load, never `MAX(seq)` of `ops`
+  (ADR 0041). Every key is required; a database missing one fails to load.
 - `ops` = serialized `Op_Applied` rows: `seq INTEGER PRIMARY KEY` (the
   broadcast seq, assigned by the core), `op_id`, `client_id`, `type`,
   `payload` (JSON of the op), `ts`. No uniqueness constraint: the core alone
@@ -187,6 +190,8 @@ Per-chamber `chamber.db`:
   included, empty = world), `props` stored as JSON of the union payload.
 - `PRAGMA user_version` tracks the model version; bump it when an Odin type
   changes. v1 migration policy: none - dev databases are disposable, recreate.
+  It is written but never read back; a model-8 build refuses a model-7
+  database because it lacks `meta.seq` (ADR 0041).
 
 ### Wire mapping (derived from the types)
 Ops and events serialize to JSON with the field names above; the normative
