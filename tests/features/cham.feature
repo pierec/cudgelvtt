@@ -110,12 +110,12 @@ Feature: Chamber lifecycle and sessions
   @CHAM-4 @http
   Scenario: Joining with a wrong secret is refused
     Given a visitor created a chamber named "Keep"
-    When Alice joins with that chamber's id and the secret "WRONGWRNG"
+    When Alice joins with that chamber's id and the secret "WRNGWRNGW"
     Then the request is rejected with status 403 and code "invalid_obol"
 
   @CHAM-4 @http
   Scenario: Joining with an obol of no chamber is refused
-    When Alice joins with the obol "22222222-WRONGWRNG"
+    When Alice joins with the obol "22222222-WRNGWRNGW"
     Then the request is rejected with status 403 and code "invalid_obol"
 
   @CHAM-4 @http
