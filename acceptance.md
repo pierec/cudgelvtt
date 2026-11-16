@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 355/355. Scenarios passing: 659/659.
+IDs green: 356/356. Scenarios passing: 663/663.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -28,6 +28,7 @@ IDs green: 355/355. Scenarios passing: 659/659.
 | CHAM-4j | GREEN | 3 | http |
 | CHAM-4k | GREEN | 2 | http |
 | CHAM-4l | GREEN | 1 | http |
+| CHAM-4m | GREEN | 4 | http |
 | CHAM-5b | GREEN | 2 | http |
 | CHAM-5c | GREEN | 3 | http |
 | CHAM-5d | GREEN | 2 | http |
@@ -413,6 +414,10 @@ IDs green: 355/355. Scenarios passing: 659/659.
 | cham.feature | Another chamber's obol at a chamber's path is logged against the path's chamber | PASS |
 | cham.feature | A join through the path of no chamber logs no rejected obol | PASS |
 | cham.feature | The session cookie stays out of the server log | PASS |
+| cham.feature | A rename is logged | PASS |
+| cham.feature | A rename while away is logged | PASS |
+| cham.feature | A rename to the same name is logged | PASS |
+| cham.feature | A refused rename is not logged | PASS |
 | cham.feature | The session cookie carries its protective attributes | PASS |
 | cham.feature | The session cookie is scoped to its chamber | PASS |
 | cham.feature | An HTTPS deployment marks the cookie Secure | PASS |
