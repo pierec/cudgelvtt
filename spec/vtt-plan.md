@@ -319,7 +319,7 @@ playtest and adjust to reality.
   with `seq` the chamber's seq and `slack = max(64, op_log_retain / 10)`, once
   `MIN(seq)` of `ops` is at most `seq - op_log_retain - slack`, it deletes
   every op whose seq is at most `seq - op_log_retain`, and the writer logs
-  `op_log_truncated` before that write's `chamber_flushed` ([PER-4c]). The
+  `op_log_truncated` before that write's `chamber_flushed`. The
   slack batches the deletes. The core assigns `seq` and `meta.seq` keeps it,
   so it stays monotonic even with an empty op log, and clients never see the
   truncation - resync is full-state. Trade: the log can no longer rebuild the
