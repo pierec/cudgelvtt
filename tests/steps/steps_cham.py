@@ -15,7 +15,7 @@ from steps.cookies import StoredCookie, parse_set_cookie
 from steps.harness import expect_eventually
 from steps.members import ChamberAccess, Member, Reply
 from steps.rx import ENUM, INT, QUOTED, WHO, Fragment, rx
-from steps.server_log import ABSENCE_SECONDS, LEVELS, expect_absent, expect_logged_entry, server_lines
+from steps.server_log import ABSENCE_SECONDS, LEVELS, expect_absent, expect_logged_entry, logfmt_value, member_identity, server_lines
 from steps.steps_common import LOST_SOUL, RECEIVE_SECONDS, STATIC_SCRIPT, expect_presence, forms_of, has_obol_input, sole_page
 from steps.vtt import Vtt
 
@@ -451,3 +451,16 @@ def _(vtt: Vtt, who: str):
     issued = vtt.member(who).cookies.issued
     assert issued, f"{who} was issued no session cookie"
     expect_log_free_of(vtt, issued, f"a session cookie issued to {who}")
+
+
+@then(rx("the server log records {who} renamed from {old} to {new} at {level}", who=WHO(), old=QUOTED("old"), new=QUOTED("new"), level=ENUM("level", *LEVELS)))
+def _(vtt: Vtt, who: str, old: str, new: str, level: str):
+    member = vtt.member(who)
+    expect_logged_entry(vtt.server.log, "event=member_renamed", level, vtt.log_mark, **member_identity(member), name=logfmt_value(new), old_name=logfmt_value(old))
+
+
+@then(rx("the server log records no rename of {who}", who=WHO()))
+def _(vtt: Vtt, who: str):
+    refused = vtt.member(who).last_reply
+    assert refused is not None and refused.status >= 400, f"{who}'s rename was not refused: {refused}"
+    expect_absent(vtt.server.log, "event=member_renamed", vtt.log_mark, client_id=member_identity(vtt.member(who))["client_id"])
