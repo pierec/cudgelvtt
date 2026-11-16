@@ -182,7 +182,7 @@ Feature: Object model
   Scenario: An image references its uploaded file
     Given Alice uploaded a 300 by 200 PNG
     When Alice adds an image "Map" referencing that upload
-    Then Bob receives "Map" with props "file, natural_w, natural_h"
+    Then Bob receives "Map" with props "file, natural_w, natural_h, label"
 
   @OBJ-10b @ui
   Scenario Outline: A dropped image fits the default size
@@ -256,3 +256,4 @@ Feature: Object model
       | room    |
       | poi     |
       | line    |
+      | image   |

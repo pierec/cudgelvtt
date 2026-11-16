@@ -635,6 +635,18 @@ Feature: User interface
     And an image "Map" referencing that upload at (100, 100) sized 600 by 100
     Then Alice's canvas shows red 5 units inside each corner of "Map"
 
+  @UI-39 @UI-13 @ui
+  Scenario: An image shows its label below its box
+    Given Alice uploaded a 300 by 200 PNG
+    And an image "Map" referencing that upload at (100, 100) sized 300 by 200 labelled "Cellar"
+    Then Alice's render list labels "Map" with "Cellar" centered below its box
+
+  @UI-39 @ui
+  Scenario: A rotated image shows its label below its drawn extent
+    Given Alice uploaded a 300 by 200 PNG
+    And an image "Map" referencing that upload at (100, 100) sized 300 by 200 with rot 45 labelled "Cellar"
+    Then Alice's render list labels "Map" with "Cellar" centered below its drawn extent
+
   @UI-1 @mapping @ui
   Scenario: The paintbrush tool can be selected
     When Alice selects the paintbrush tool
@@ -1356,6 +1368,7 @@ Feature: User interface
       | room    |
       | poi     |
       | line    |
+      | image   |
 
   @UI-29 @mapping @ui
   Scenario: An unchanged label sends nothing
@@ -1372,6 +1385,16 @@ Feature: User interface
     Then Alice sent exactly 1 op during the gesture
     And "Hall" is at (100, 100) in Alice's model
     And "Hall" has label offset (50, -30) in Alice's model
+
+  @UI-30 @ui
+  Scenario: Dragging a selected image's label moves only the label
+    Given Alice uploaded a 300 by 200 PNG
+    And an image "Map" referencing that upload at (100, 100) sized 300 by 200 labelled "Cellar"
+    And Alice selected "Map"
+    When Alice drags the label of "Map" by (50, -30)
+    Then Alice sent exactly 1 op during the gesture
+    And "Map" is at (100, 100) in Alice's model
+    And "Map" has label offset (50, -30) in Alice's model
 
   @UI-30 @mapping @ui
   Scenario: A second label drag adds to the offset
@@ -1464,6 +1487,12 @@ Feature: User interface
   Scenario: A room label with an offset is drawn off its default position
     Given a rect room "Hall" at (100, 100) sized 200 by 120 labelled "Great Hall" with label offset (20, -30)
     Then Alice's render list labels "Hall" with "Great Hall" at (220, 130)
+
+  @UI-31c @ui
+  Scenario: An image label with an offset is drawn off its default position
+    Given Alice uploaded a 300 by 200 PNG
+    And an image "Map" referencing that upload at (100, 100) sized 300 by 200 labelled "Cellar" with label offset (20, -30)
+    Then Alice's render list labels "Map" with "Cellar" offset by (20, -30) from below its box
 
   @UI-31c @mapping @ui
   Scenario: A line label with an offset is drawn off the middle of its path

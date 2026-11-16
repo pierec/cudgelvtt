@@ -388,6 +388,12 @@ Feature: Operations
     When Alice adds an image referencing a file that was never uploaded
     Then the op is rejected with status 422 and code "unknown_image"
 
+  @OBJ-10 @OPS-10o @http
+  Scenario: An image without a label is rejected
+    Given Alice uploaded a 300 by 200 PNG
+    When Alice adds an image "Map" referencing that upload without a label
+    Then the op is rejected with status 400 and code "invalid_payload"
+
   @OPS-10r @http
   Scenario: A meta rename obeys the name limits
     When Alice renames the chamber to an empty name
