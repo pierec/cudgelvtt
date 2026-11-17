@@ -189,7 +189,7 @@ def _(vtt: Vtt, who: str):
 @when(rx("{who} presses Ctrl+Z", who=WHO()))
 def _(vtt: Vtt, who: str):
     page = vtt.chamber_page(who)
-    if page.note_editor_visible():
+    if page.note_editing():
         page.settle()
         page.press_key("Control+Z")
         page.settle()
@@ -218,13 +218,13 @@ def _(vtt: Vtt, who: str):
     assert page.model_object_count() == 0, f"{who}'s model still holds {page.model_object_count()} object(s) after the clear"
 
 
+@given(rx("{who} opened {nick} for editing", who=WHO(), nick=QUOTED("nick")))
 @when(rx("{who} opens {nick} for editing", who=WHO(), nick=QUOTED("nick")))
 def _(vtt: Vtt, who: str, nick: str):
-    page = vtt.chamber_page(who)
-    page.double_click_object(vtt.objects.id_of(nick))
-    expect_eventually(page.note_editor_visible, RECEIVE_SECONDS, f"{who}'s note editor opening for {nick!r}")
+    vtt.chamber_page(who).open_note_for_editing(vtt.objects.id_of(nick))
 
 
+@given(rx("{who} typed {text}", who=WHO(), text=QUOTED("text")))
 @when(rx("{who} types {text}", who=WHO(), text=QUOTED("text")))
 def _(vtt: Vtt, who: str, text: str):
     vtt.chamber_page(who).edit_note_text(text)

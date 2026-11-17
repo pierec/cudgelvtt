@@ -94,13 +94,8 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "popover.front": _name("button", "front"),
     "popover.back": _name("button", "back"),
     "popover.delete": _name("button", "delete"),
-    "popover.read": _name("button", "read"),
     "popover.wrap": _name("checkbox", "wrap"),
-    "reader": _name("region", "reading view"),
-    "reader.text": lambda page: page.get_by_role("region", name="reading view", exact=True).get_by_role("article"),
-    "reader.editor": lambda page: page.get_by_role("region", name="reading view", exact=True).get_by_role("textbox", name="note text", exact=True),
-    "reader.close": lambda page: page.get_by_role("region", name="reading view", exact=True).get_by_role("button", name="close", exact=True),
-    "note_editor": _name("textbox", "note text"),
+    "note_editor": lambda page: page.get_by_role("form", name="properties", exact=True).get_by_role("textbox", name="note text", exact=True),
     "rejoin_overlay": _name("dialog", "rejoin"),
     "disconnected_banner": lambda page: page.get_by_role("alert").filter(has_text=re.compile("disconnected", re.IGNORECASE)).first,
     "resyncing_indicator": lambda page: page.get_by_role("status").filter(has_text=re.compile("resyncing", re.IGNORECASE)).first,
@@ -1021,8 +1016,58 @@ class Chamber:
     def edit_note_text(self, text: str) -> None:
         self.loc("note_editor").press_sequentially(text)
 
-    def note_editor_visible(self) -> bool:
-        return self.loc("note_editor").is_visible()
+    def note_editing(self) -> bool:
+        """Whether the popover's `note text` field has the keyboard focus, which is what editing a note means ([UI-42b])."""
+        field = self.loc("note_editor")
+        return field.count() == 1 and bool(field.evaluate("(element) => element === document.activeElement"))
+
+    def note_text_shown(self) -> str | None:
+        """The text in the popover's `note text` field, or None when the popover shows none."""
+        field = self.loc("note_editor")
+        return field.input_value() if field.count() == 1 and field.is_visible() else None
+
+    def note_popover_layout(self) -> JSON:
+        """Boxes of the canvas, the note popover and its text field, in viewport CSS pixels."""
+        canvas = self._canvas_box()
+        popover = self.loc("popover").bounding_box()
+        field = self.loc("note_editor").bounding_box()
+        assert popover is not None and field is not None, "UI contract: the note popover must show a text field"
+        return {"canvas": canvas, "popover": popover, "field": field}
+
+    def popover_controls_box(self) -> JSON | None:
+        """The box spanning the popover's visible controls other than the note text field."""
+        boxes = []
+        for key in ("popover.wrap", "popover.front", "popover.back", "popover.delete"):
+            control = self.loc(key)
+            if not control.is_visible():
+                continue
+            box = control.bounding_box()
+            if box is not None:
+                boxes.append(box)
+        if not boxes:
+            return None
+        return {"top": min(box["y"] for box in boxes), "bottom": max(box["y"] + box["height"] for box in boxes)}
+
+    def note_text_scroll(self) -> JSON:
+        """The note field's visible and content heights, its overflow rule and its scroll position."""
+        return self.loc("note_editor").evaluate(
+            """(field) => ({
+                clientHeight: field.clientHeight,
+                scrollHeight: field.scrollHeight,
+                overflowY: getComputedStyle(field).overflowY,
+                scrollTop: field.scrollTop,
+            })"""
+        )
+
+    def open_note_for_editing(self, object_id: str) -> None:
+        """Select the note alone, click into its popover text field, and put the cursor at the end of its text."""
+        if self.selection() != [object_id]:
+            self.select([object_id])
+        field = self.loc("note_editor")
+        expect_eventually(field.is_visible, ECHO_SECONDS, "UI-42: the popover of one selected note offering a `note text` field")
+        field.click()
+        expect_eventually(self.note_editing, ECHO_SECONDS, f"{self.name}'s note text field taking the focus")
+        self.press_key("Control+End")
 
     def delete_selection(self) -> None:
         self.press_key("Delete")
@@ -1250,28 +1295,10 @@ class Chamber:
     def popover_delete(self) -> None:
         self.loc("popover.delete").click()
 
-    def popover_read(self) -> None:
-        button = self.loc("popover.read")
-        expect_eventually(button.is_visible, ECHO_SECONDS, "UI-40: the popover of one selected note offering a `read` button")
-        button.click()
-
     def set_popover_wrap(self, on: bool) -> None:
         checkbox = self.loc("popover.wrap")
         expect_eventually(checkbox.is_visible, ECHO_SECONDS, "UI-41: the popover of one selected note offering a `wrap` checkbox")
         checkbox.set_checked(on)
-
-    def reader(self) -> tuple[bool, JSON | None]:
-        """Whether `window.__vtt` exposes `reader`, and the reading view it describes, or None when closed."""
-        return self.nullable_seam("reader")
-
-    def double_click_reader(self) -> None:
-        self.loc("reader.text").dblclick()
-
-    def type_in_reader(self, text: str) -> None:
-        self.loc("reader.editor").press_sequentially(text)
-
-    def close_reader(self) -> None:
-        self.loc("reader.close").click()
 
     def disconnected_banner_visible(self) -> bool:
         return self.loc("disconnected_banner").is_visible()

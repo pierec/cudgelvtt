@@ -758,6 +758,7 @@ def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float | None, h: flo
 
 
 @given(rx("{who} selected {names}", who=WHO(), names=QUOTED("names")))
+@when(rx("{who} selects {names}", who=WHO(), names=QUOTED("names")))
 def _(vtt: Vtt, who: str, names: str):
     vtt.chamber_page(who).select([vtt.objects.id_of(nick) for nick in names.split(", ")])
 

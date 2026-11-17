@@ -13,8 +13,8 @@ from steps import objects as objs
 from steps.chamber import Chamber
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_eventually
 from steps.members import ChamberAccess
-from steps.rx import CLICKED, ENUM, INT, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, Fragment, S, parse_points, rx
-from steps.steps_common import DRAG_INTERMEDIATE, END_WORD, LOST_SOUL, RECEIVE_SECONDS, expect_line_end, is_attached_to, is_free, label_offset_of, points_match, post_by_another_member, sole_page
+from steps.rx import CLICKED, ENUM, INT, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, Fragment, parse_points, rx
+from steps.steps_common import DRAG_INTERMEDIATE, END_WORD, LOST_SOUL, RECEIVE_SECONDS, expect_line_end, is_attached_to, is_free, label_offset_of, object_fields, points_match, post_by_another_member, sole_page
 from steps.vtt import VISITOR, Vtt
 
 JSON = dict[str, Any]
@@ -30,7 +30,7 @@ TOOL_KEY_CODES = ("1", "2", "3", "Q", "W", "E")
 TOOL = OBJECT_WORD("tool", *TOOLS)
 KIND = OBJECT_WORD("kind", "room", "poi")
 ARTICLE = ENUM("article", "a", "an")
-NULLABLE_SEAM_MEMBERS = ("drawing", "sizeReadout", "reader")
+NULLABLE_SEAM_MEMBERS = ("drawing", "sizeReadout")
 SEAM_MEMBER = ENUM("member", "model", "renderList", "worldToScreen", "notices", "undoDepth", "redoDepth", "selection", "tool", "view", "snapping", *NULLABLE_SEAM_MEMBERS)
 PAN_METHODS = {"space-drag": "space-drag", "a middle-drag": "middle-drag", "a right-drag": "right-drag"}
 WRONG_OBOL = "WRONG0000"
@@ -41,6 +41,7 @@ BOX_TOOL = OBJECT_WORD("tool", "room", "poi")
 BOX_TOOL_KIND = OBJECT_WORD("kind", "room", "poi")
 COLOR = ENUM("color", *images.COLORS)
 PIXEL_TOLERANCE = 8
+NOTE_POPOVER_HEIGHT_FRACTION = 0.6
 
 
 @pytest.fixture
@@ -209,18 +210,17 @@ def _(vtt: Vtt, who: str):
     page_of(vtt, who).press_key("Backspace")
 
 
-@given(rx("{who} double-clicked {nick}", who=WHO(), nick=QUOTED("nick")))
-def _(vtt: Vtt, who: str, nick: str):
-    page = page_of(vtt, who)
-    page.double_click_object(vtt.objects.id_of(nick))
-    expect_eventually(page.note_editor_visible, RECEIVE_SECONDS, "the note editor opening")
-
-
 @then(rx("the {tool} tool button shows the key {key}", tool=TOOL, key=ENUM("key", *TOOL_KEY_CODES)))
 def _(vtt: Vtt, tool: str, key: str):
     chip, shortcut = sole_page(vtt).button_chip(f"tool.{tool}")
     assert chip == key, f"the {tool} tool button shows {chip!r}, expected {key!r}"
     assert shortcut == key, f"the {tool} tool button has aria-keyshortcuts {shortcut!r}, expected {key!r}"
+
+
+@given(rx("a note {nick} at {at} sized {size} with {n} lines of text", nick=QUOTED("nick"), at=POINT(), size=SIZE(), n=INT("n")))
+def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, n: int):
+    text = "\n".join(f"line {index}" for index in range(1, n + 1))
+    vtt.seed(nick, objs.note(**object_fields(vtt, x, y, w, h), text=text, wrap=True))
 
 
 @then(rx("{who}'s model contains {article} {kind} at {at} sized {size}", who=WHO(), article=ARTICLE, kind=KIND, at=POINT(), size=SIZE()))
@@ -303,27 +303,28 @@ def _(vtt: Vtt, who: str, x: float, y: float, tool: str):
 @then("the note editor is open")
 def _(vtt: Vtt):
     page = sole_page(vtt)
-    expect_eventually(page.note_editor_visible, RECEIVE_SECONDS, "the note editor opening")
+    expect_eventually(page.note_editing, RECEIVE_SECONDS, "the note text field taking the focus")
 
 
-@when(rx("{who} double-clicks {nick}", who=WHO(), nick=QUOTED("nick")))
-def _(vtt: Vtt, who: str, nick: str):
-    page_of(vtt, who).double_click_object(vtt.objects.id_of(nick))
+@then("the note editor is closed")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    expect_eventually(lambda: not page.note_editing(), RECEIVE_SECONDS, "the note text field giving up the focus")
 
 
 @when(rx("{who} edits {nick} typing {text}", who=WHO(), nick=QUOTED("nick"), text=QUOTED("text")))
 def _(vtt: Vtt, who: str, nick: str, text: str):
     page = page_of(vtt, who)
-    page.double_click_object(vtt.objects.id_of(nick))
+    page.open_note_for_editing(vtt.objects.id_of(nick))
     page.edit_note_text(text)
 
 
 @when(rx("{who} finishes editing", who=WHO()))
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
-    expect_eventually(page.note_editor_visible, RECEIVE_SECONDS, f"{who}'s note editor being open to finish")
+    expect_eventually(page.note_editing, RECEIVE_SECONDS, f"{who}'s note text field having the focus to finish")
     page.press_key("Escape")
-    expect_eventually(lambda: not page.note_editor_visible(), RECEIVE_SECONDS, f"{who}'s note editor closing")
+    expect_eventually(lambda: not page.note_editing(), RECEIVE_SECONDS, f"{who}'s note text field giving up the focus")
     page.settle()
 
 
@@ -1469,7 +1470,7 @@ def _(vtt: Vtt):
 
 
 HELP_KEYS = ENUM("keys", "1", "2", "3", "Q", "W", "E", "Space-drag", "middle-drag", "right-drag", "wheel", "Delete", "Backspace", "Shift", "Enter", "Esc", "Ctrl/Cmd+Z", "Ctrl/Cmd+Shift+Z", "Ctrl/Cmd+C", "Ctrl/Cmd+V")
-HELP_ACTIONS = ENUM("action", "pan tool", "select tool", "room tool", "POI tool", "note tool", "line tool", "pan the view", "zoom", "delete the selection", "keep the tool", "finish the polygon", "abandon the polygon", "drop the picked-up style", "undo", "redo", "copy", "paste")
+HELP_ACTIONS = ENUM("action", "pan tool", "select tool", "room tool", "POI tool", "note tool", "line tool", "pan the view", "zoom", "delete the selection", "keep the tool", "finish the polygon", "abandon the polygon", "drop the picked-up style", "edit the note text", "finish editing the note", "undo", "redo", "copy", "paste")
 
 
 @then(rx("the help lists {keys} for {action}", keys=HELP_KEYS, action=HELP_ACTIONS))
@@ -1521,70 +1522,7 @@ def _(vtt: Vtt, who: str):
 WRAP_STATE = ENUM("wrap", "on", "off")
 
 
-@pytest.fixture
-def reader_sizes() -> dict[str, tuple[float, float]]:
-    """Per member, the reading view's text size and the zoom when the member started reading."""
-    return {}
-
-
-def reading_view(page: Chamber) -> JSON | None:
-    exposed, reader = page.reader()
-    assert exposed, "UI-13: window.__vtt exposes no reader"
-    return reader
-
-
-def expect_reading_view(page: Chamber, check: Callable[[JSON], bool], what: str) -> JSON:
-    def matching() -> JSON | None:
-        reader = reading_view(page)
-        return reader if reader is not None and check(reader) else None
-
-    return expect_eventually(matching, RECEIVE_SECONDS, f"{page.name}'s reading view {what}; it is {reading_view(page)}")
-
-
-def read_note(vtt: Vtt, who: str, nick: str, reader_sizes: dict[str, tuple[float, float]]) -> None:
-    page = page_of(vtt, who)
-    object_id = vtt.objects.id_of(nick)
-    if object_id not in page.selection() or len(page.selection()) != 1:
-        page.select([object_id])
-    page.popover_read()
-    reader = expect_reading_view(page, lambda found: found.get("id") == object_id, f"showing {nick!r}")
-    reader_sizes[who] = (float(reader.get("size", float("nan"))), float(page.view()["zoom"]))
-
-
-def edit_in_reading_view(vtt: Vtt, who: str, text: str) -> None:
-    page = page_of(vtt, who)
-    page.double_click_reader()
-    expect_reading_view(page, lambda found: found.get("editing") is True, "editing")
-    page.type_in_reader(text)
-
-
-@given(rx("{who} is reading {nick}", who=WHO(), nick=QUOTED("nick")))
-@when(rx("{who} reads {nick}", who=WHO(), nick=QUOTED("nick")))
-def _(vtt: Vtt, who: str, nick: str, reader_sizes: dict[str, tuple[float, float]]):
-    read_note(vtt, who, nick, reader_sizes)
-
-
-@when(rx("{who} clicks read in the popover", who=WHO()))
-def _(vtt: Vtt, who: str):
-    page_of(vtt, who).popover_read()
-
-
-@when(rx("{who} double-clicks the reading view", who=WHO()))
-def _(vtt: Vtt, who: str):
-    page_of(vtt, who).double_click_reader()
-
-
-@given(rx("{who} edited the reading view typing {text}", who=WHO(), text=QUOTED("text")))
-@when(rx("{who} edits the reading view typing {text}", who=WHO(), text=QUOTED("text")))
-def _(vtt: Vtt, who: str, text: str):
-    edit_in_reading_view(vtt, who, text)
-
-
-@when(rx("{who} closes the reading view", who=WHO()))
-def _(vtt: Vtt, who: str):
-    page_of(vtt, who).close_reader()
-
-
+@given(rx("another member changed the text of {nick} to {text}", nick=QUOTED("nick"), text=QUOTED("text")))
 @when(rx("another member changes the text of {nick} to {text}", nick=QUOTED("nick"), text=QUOTED("text")))
 def _(vtt: Vtt, nick: str, text: str):
     props = {**vtt.objects.object(nick)["props"], "text": text}
@@ -1598,66 +1536,58 @@ def _(vtt: Vtt, who: str):
     page.settle()
 
 
-@then(rx("{who}'s reading view shows {nick}", who=WHO(), nick=QUOTED("nick")))
-def _(vtt: Vtt, who: str, nick: str):
-    object_id = vtt.objects.id_of(nick)
-    expect_reading_view(page_of(vtt, who), lambda found: found.get("id") == object_id, f"showing {nick!r}")
+@then(rx("the popover shows the note text {text}", text=QUOTED("text")))
+def _(vtt: Vtt, text: str):
+    page = sole_page(vtt)
+    expect_eventually(lambda: page.note_text_shown() == text, RECEIVE_SECONDS, f"the popover showing the note text {text!r}; it shows {page.note_text_shown()!r}")
 
 
-@then(rx("{who}'s reading view shows {nick} without editing", who=WHO(), nick=QUOTED("nick")))
-def _(vtt: Vtt, who: str, nick: str):
-    object_id = vtt.objects.id_of(nick)
-    expect_reading_view(page_of(vtt, who), lambda found: found.get("id") == object_id and found.get("editing") is False, f"showing {nick!r} without editing")
-
-
-@then(rx("{who}'s reading view is editing", who=WHO()))
-def _(vtt: Vtt, who: str):
-    page = page_of(vtt, who)
-    expect_reading_view(page, lambda found: found.get("editing") is True, "editing")
-    assert page.loc("reader.editor").is_visible(), f"{who}'s reading view is editing without a visible `note text` textbox inside it"
-
-
-@then(rx("{who}'s reading view is closed", who=WHO()))
-def _(vtt: Vtt, who: str):
-    page = page_of(vtt, who)
+@then("the popover shows no note text")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
     page.barrier()
-    expect_eventually(lambda: reading_view(page) is None, RECEIVE_SECONDS, f"{who}'s reading view closing; it is {reading_view(page)}")
+    assert page.note_text_shown() is None, f"the popover shows the note text {page.note_text_shown()!r}"
 
 
-@then(rx("{who}'s reading view shows the whole text of {nick}", who=WHO(), nick=QUOTED("nick")))
-def _(vtt: Vtt, who: str, nick: str):
-    text = vtt.objects.object(nick)["props"]["text"]
-    object_id = vtt.objects.id_of(nick)
+@then("the note popover takes 60% of the board")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
 
-    def whole(found: JSON) -> bool:
-        return found.get("id") == object_id and "".join(str(line.get("text", "")) for line in found.get("lines") or []) == text
+    def takes_height() -> bool:
+        layout = page.note_popover_layout()
+        canvas, popover = layout["canvas"], layout["popover"]
+        return approx(popover["y"], canvas["y"], 1) and approx(popover["height"], canvas["height"] * NOTE_POPOVER_HEIGHT_FRACTION, 1)
 
-    expect_reading_view(page_of(vtt, who), whole, f"showing the whole text {text!r} of {nick!r}")
-
-
-@then(rx("{who}'s reading view shows exactly {n} line{s}", who=WHO(), n=INT("n"), s=S()))
-def _(vtt: Vtt, who: str, n: int):
-    page = page_of(vtt, who)
-    page.barrier()
-    reader = expect_reading_view(page, lambda found: bool(found.get("lines")), "showing lines")
-    assert len(reader["lines"]) == n, f"{who}'s reading view shows {len(reader['lines'])} lines, expected {n}: {reader['lines']}"
+    expect_eventually(takes_height, RECEIVE_SECONDS, "the note popover taking 60% of the board's height")
 
 
-@then(rx("{who}'s reading view shows the line {text}", who=WHO(), text=QUOTED("text")))
-def _(vtt: Vtt, who: str, text: str):
-    expect_reading_view(page_of(vtt, who), lambda found: any(line.get("text") == text for line in found.get("lines") or []), f"showing the line {text!r}")
+def note_field_fills_remaining_height(page: Chamber) -> bool:
+    layout = page.note_popover_layout()
+    controls = page.popover_controls_box()
+    assert controls is not None, "UI contract: the note popover must show controls beside its text field"
+    field, popover = layout["field"], layout["popover"]
+    return (
+        field["y"] >= controls["bottom"]
+        and approx(field["y"], controls["bottom"], 16)
+        and approx(field["y"] + field["height"], popover["y"] + popover["height"], 16)
+    )
 
 
-@then(rx("{who}'s reading view text keeps its size", who=WHO()))
-def _(vtt: Vtt, who: str, reader_sizes: dict[str, tuple[float, float]]):
-    page = page_of(vtt, who)
-    assert who in reader_sizes, f"{who} never opened the reading view"
-    size, zoom = reader_sizes[who]
-    expect_eventually(lambda: not approx(page.view()["zoom"], zoom, ZOOM_TOLERANCE), RECEIVE_SECONDS, f"{who}'s zoom leaving {zoom}")
-    page.barrier()
-    reader = reading_view(page)
-    assert reader is not None, f"{who}'s reading view closed when the board zoomed"
-    assert approx(float(reader.get("size", float("nan"))), size), f"{who}'s reading view text is {reader.get('size')} px at zoom {page.view()['zoom']}, was {size} px at zoom {zoom}"
+@then("the note text field takes the remaining height")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    expect_eventually(lambda: note_field_fills_remaining_height(page), RECEIVE_SECONDS, "the note text field taking the popover's remaining height")
+
+
+@then("the note text field scrolls")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+
+    def scrolls() -> bool:
+        scroll = page.note_text_scroll()
+        return scroll["scrollHeight"] > scroll["clientHeight"] and scroll["overflowY"] in ("auto", "scroll")
+
+    expect_eventually(scrolls, RECEIVE_SECONDS, "the note text field scrolling when its text is longer than its height")
 
 
 @then(rx("{nick} has wrap {wrap} in {who}'s model", nick=QUOTED("nick"), wrap=WRAP_STATE, who=WHO()))
