@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 377/377. Scenarios passing: 707/707.
+IDs green: 377/377. Scenarios passing: 704/704.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -184,7 +184,7 @@ IDs green: 377/377. Scenarios passing: 707/707.
 | UNDO-12 | GREEN | 2 | ui |
 | UNDO-12b | GREEN | 1 | ui |
 | UNDO-13 | GREEN | 2 | ui |
-| UNDO-13b | GREEN | 2 | ui |
+| UNDO-13b | GREEN | 1 | ui |
 | UNDO-14 | GREEN | 5 | ui |
 | UNDO-14b | GREEN | 1 | ui |
 | UNDO-14c | GREEN | 1 | ui |
@@ -258,7 +258,7 @@ IDs green: 377/377. Scenarios passing: 707/707.
 | UI-2b | GREEN | 3 | ui |
 | UI-2c | GREEN | 3 | ui |
 | UI-2d | GREEN | 2 | ui |
-| UI-4 | GREEN | 1 | ui |
+| UI-4 | GREEN | 2 | ui |
 | UI-4b | GREEN | 3 | ui |
 | UI-4d | GREEN | 1 | ui |
 | UI-4c | GREEN | 1 | ui |
@@ -300,7 +300,7 @@ IDs green: 377/377. Scenarios passing: 707/707.
 | UI-23 | GREEN | 3 | ui |
 | UI-23b | GREEN | 7 | ui |
 | UI-23c | GREEN | 2 | ui |
-| UI-24b | GREEN | 3 | ui |
+| UI-24b | GREEN | 4 | ui |
 | UI-24c | GREEN | 2 | ui |
 | UI-24d | GREEN | 1 | ui |
 | UI-24e | GREEN | 3 | ui |
@@ -359,7 +359,7 @@ IDs green: 377/377. Scenarios passing: 707/707.
 | UI-34o | GREEN | 1 | ui |
 | UI-34p | GREEN | 1 | ui |
 | UI-35 | GREEN | 6 | ui |
-| UI-35b | GREEN | 1 | ui |
+| UI-35b | GREEN | 2 | ui |
 | UI-36 | GREEN | 3 | ui |
 | UI-36b | GREEN | 1 | ui |
 | UI-37 | GREEN | 1 | ui |
@@ -372,15 +372,15 @@ IDs green: 377/377. Scenarios passing: 707/707.
 | UI-38b | GREEN | 1 | ui |
 | UI-38c | GREEN | 1 | ui |
 | UI-39 | GREEN | 2 | ui |
-| UI-40 | GREEN | 1 | ui |
-| UI-40b | GREEN | 3 | ui |
-| UI-40c | GREEN | 2 | ui |
-| UI-40d | GREEN | 2 | ui |
-| UI-40e | GREEN | 3 | ui |
-| UI-40f | GREEN | 3 | ui |
-| UI-40g | GREEN | 2 | ui |
 | UI-41 | GREEN | 1 | ui |
 | UI-41b | GREEN | 1 | ui |
+| UI-42 | GREEN | 5 | ui |
+| UI-42b | GREEN | 1 | ui |
+| UI-42c | GREEN | 1 | ui |
+| UI-42d | GREEN | 1 | ui |
+| UI-42e | GREEN | 2 | ui |
+| UI-42f | GREEN | 1 | ui |
+| UI-42g | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -778,7 +778,10 @@ IDs green: 377/377. Scenarios passing: 707/707.
 | ui.feature | Picking polygon turns a rect into its corners | PASS |
 | ui.feature | Picking polygon traces an ellipse with 16 vertices | PASS |
 | ui.feature | The note tool places a note in edit mode | PASS |
-| ui.feature | Double-clicking re-opens a note | PASS |
+| ui.feature | Selecting a note shows its text in the popover | PASS |
+| ui.feature | The note popover takes 60% of the board | PASS |
+| ui.feature | The note text field takes the remaining height | PASS |
+| ui.feature | Long note text scrolls in the popover | PASS |
 | ui.feature | Note text is sent when editing ends | PASS |
 | ui.feature | Ending an unchanged edit sends nothing | PASS |
 | ui.feature | A drag handle resizes a note | PASS |
@@ -852,22 +855,17 @@ IDs green: 377/377. Scenarios passing: 707/707.
 | ui.feature | A stretched image fills its box | PASS |
 | ui.feature | An image shows its label below its box | PASS |
 | ui.feature | A rotated image shows its label below its drawn extent | PASS |
-| ui.feature | The read button opens a note in the reading view | PASS |
-| ui.feature | The reading view shows the text the note clips | PASS |
-| ui.feature | The reading view keeps its text size when the board zooms | PASS |
-| ui.feature | The reading view keeps a line of an unwrapped note whole | PASS |
-| ui.feature | Opening the reading view sends no op | PASS |
-| ui.feature | A reload closes the reading view | PASS |
-| ui.feature | Another member's edit shows in the reading view | PASS |
-| ui.feature | Deleting the note closes the reading view | PASS |
-| ui.feature | Double-clicking the reading view edits the note | PASS |
-| ui.feature | Text edited in the reading view is sent when editing ends | PASS |
-| ui.feature | Editing on the board ends the edit in the reading view | PASS |
-| ui.feature | Esc closes the reading view | PASS |
-| ui.feature | The close button closes the reading view | PASS |
-| ui.feature | Esc while editing in the reading view ends the edit first | PASS |
-| ui.feature | Reading another note replaces the reading view | PASS |
-| ui.feature | A click on the board selects while the reading view is open | PASS |
+| ui.feature | A group selection shows no note text | PASS |
+| ui.feature | Selecting a note leaves Delete on the board | PASS |
+| ui.feature | Enter opens the selected note's text for editing | PASS |
+| ui.feature | Selecting another object sends the note text | PASS |
+| ui.feature | Clicking empty board sends the note text | PASS |
+| ui.feature | Esc in the note text keeps the note selected | PASS |
+| ui.feature | A placed note's text takes the focus | PASS |
+| ui.feature | Another member's edit leaves the text being typed alone | PASS |
+| ui.feature | The edit being typed wins over another member's | PASS |
+| ui.feature | Another member's edit shows in an unfocused note text | PASS |
+| ui.feature | A note deleted during an edit sends nothing | PASS |
 | ui.feature | The wrap checkbox turns wrapping off | PASS |
 | ui.feature | The note tool places a wrapping note | PASS |
 | ui.feature | The paintbrush tool can be selected | PASS |
@@ -1088,7 +1086,6 @@ IDs green: 377/377. Scenarios passing: 707/707.
 | undo.feature | The keyboard shortcut undoes | PASS |
 | undo.feature | The keyboard shortcut redoes | PASS |
 | undo.feature | Ctrl+Z during note editing leaves the history alone | PASS |
-| undo.feature | Ctrl+Z while editing in the reading view leaves the history alone | PASS |
 | undo.feature | Undoing a group move sends one batch | PASS |
 | undo.feature | Undoing a group move returns every object | PASS |
 | undo.feature | Redo re-applies a group move | PASS |
