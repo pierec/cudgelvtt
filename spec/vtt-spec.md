@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.48, frozen for the v1 acceptance suite.
+Status: v0.50, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -171,7 +171,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-3b] Changing the grid period never changes object coordinates.
 - [OBJ-4] On `add`, a missing `z` is assigned `max(z)+1` over live objects, or 1 in an empty chamber.
 - [OBJ-4b] On `add`, a supplied `z` is kept as given.
-- [OBJ-4c] Objects with equal `z` order by ascending `id`, identically on all clients.
+- [OBJ-4c] Within rooms and within non-room objects, objects with equal `z` order by ascending `id`, identically on all clients.
 - [OBJ-4d] Reordering is a `z` patch; the UI offers exactly bring-to-front (`max(z)+1`) and send-to-back (`min(z)-1`).
 - [OBJ-5] Notes and images MAY have a non-zero `rot`, clockwise on screen, around the object's center.
 - [OBJ-5b] Rooms, lines and POIs MUST have `rot == 0`.
@@ -221,7 +221,8 @@ Containment:
 - [ROOM-6] Deleting a room unparents its children, converting their relative coordinates to world coordinates, as part of the delete.
 - [ROOM-6b] The room's `delete` event carries each conversion in `effects` as `{id, patch: {parent: "", x, y}}`; clients apply effects as given.
 - [ROOM-7] Shrinking a room leaves children outside its walls parented, with unchanged relative coordinates.
-- [ROOM-8] A room's children render immediately above their room: `z` orders rooms and world-parented objects, and orders children only within their room.
+- [ROOM-8] A room's children render above every room, whatever their `z`.
+- [ROOM-8b] Rooms render below every POI, note, image and line, whatever their `z`.
 
 Outlines:
 
@@ -615,7 +616,7 @@ Selected-room popover:
 - [UI-10d] Creating a chamber from the landing page asks for nothing: the page names the chamber `The {adjective} {place}` from built-in word lists, and any member can rename it later ([CHAM-7]).
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
 - [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as HTML, in both server-rendered pages and the client; note text is interpreted only as [OBJ-9f] to [OBJ-9i] say.
-- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; rooms, POIs, lines and images with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines`, the available `textWidth` and `textHeight`, and `clipped`, each line `{text, width, height}` with `text` the drawn text without markers, plus `heading: true` on a heading line, `rule: true` on a rule line, and `bold` as `[from, to]` character ranges of the drawn text, end exclusive, on a line with bold text), `worldToScreen(x, y)`, `notices` (every transient notice except presence notices), `presenceNotices` (the shown presence notices of [PRES-8] to [PRES-8c], each `{status, name, text}` with `status` `join`, `leave` or `rename` and `name` the member's current display name), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
+- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, with every room before every non-room object, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; rooms, POIs, lines and images with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines`, the available `textWidth` and `textHeight`, and `clipped`, each line `{text, width, height}` with `text` the drawn text without markers, plus `heading: true` on a heading line, `rule: true` on a rule line, and `bold` as `[from, to]` character ranges of the drawn text, end exclusive, on a line with bold text), `worldToScreen(x, y)`, `notices` (every transient notice except presence notices), `presenceNotices` (the shown presence notices of [PRES-8] to [PRES-8c], each `{status, name, text}` with `status` `join`, `leave` or `rename` and `name` the member's current display name), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
 - [UI-14] Entering the board under a lost-soul name ([CHAM-4f]) prompts for a display name unless the browser remembers one; dismissing the prompt keeps the current name.
 - [UI-14b] Entering the board under a lost-soul name applies the display name last chosen in the same browser, in any chamber, without a prompt; if that name is taken ([CHAM-5c]), the board prompts instead.
 - [UI-14d] A name refused as taken shows a message in the name prompt, which stays open.
@@ -736,6 +737,7 @@ Selected-room popover:
 - [UI-42f] While a note's text field does not have focus, it shows the note's current text, other members' changes included.
 - [UI-42g] When the note is deleted while its text is being edited, the edit ends and sends nothing.
 - [UI-43] The default color of a note is #f2e3bd.
+- [UI-45] The client draws the grid after all room fills and before every other painted object, keeping its period ([OBJ-3]) and snapping ([UI-8b] to [UI-8d]) unchanged.
 
 ## TRACE — Traceability
 
@@ -757,6 +759,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.50: rooms are a backdrop layer. Every room draws before every POI, note, image and line, whatever its `z`; `z` orders rooms among themselves and non-room objects among themselves, with ascending `id` breaking ties in each group. A room's children draw above every room, even when another room has a higher `z`, and a child cannot itself be a room ([ROOM-1b]). The grid is drawn once after all room fills and before every other object, so it stays visible inside rooms with the same period and snapping; no per-room clipped grid passes are needed. Stored `z` values, ops, wire and storage are unchanged. Reworded [ROOM-8], [OBJ-4c], [UI-13]; added [ROOM-8b], [UI-45].
 - v0.48: notes read as parchment rather than sticky notes. Note text, on the canvas and in the popover editor, uses the already self-hosted Courier Prime monospace face; the note default fill becomes #f2e3bd, while notes already stored with a color keep it. Look is reviewed through screenshots. Wire and storage are unchanged. Reworded [OBJ-9e], [UI-42]; added [UI-43].
 - v0.47: a note's text is edited in its popover, no longer on the board or in a separate reading view. The popover of one selected note follows the selection like the rest of the popover and is 60% as tall as the board's canvas area; a monospace field with the note's source fills the popover's remaining height and scrolls when the text is longer. Selecting a note leaves the keyboard on the board; a click into the field, placing a note, or Enter starts editing. The text is sent as one `update` when the field loses focus, when the selection changes, or on Esc, which returns the keyboard to the board and keeps the note selected. Another member's change never replaces the text being typed, and the edit that ends later wins. Double-clicking a note no longer edits it, and the reading view is withdrawn. Wire and storage are unchanged. Reworded [UI-4], [UI-4b], [UI-13], [UI-24b], [UI-35b]; withdrew [UI-40] to [UI-40g]; added [UI-42] to [UI-42g].
 - v0.46: a note can hold a character sheet. Note text is drawn in a monospace font with every space kept, so hand-aligned columns and pipe tables line up. A new `wrap` prop, a checkbox in the popover and part of a note's style, chooses between wrapping at spaces within the box, as notes did, and breaking only where a line ends, so a wide sheet stays intact and its overflow is clipped. A tiny markdown subset is drawn on the canvas: `#` headings, `**bold**` and `---` rules, with `\` to keep a marker as written; nothing else is interpreted, and HTML never is. The editor always shows the source. Existing notes change appearance: they turn monospace, and a line starting `# `, a `**…**` pair or a `---` line in them is now drawn as markup. A per-tab reading view, opened from a selected note's popover, shows the whole text at a readable size, scrolls, and can edit it without resizing the note for everyone. `wrap` is required on the wire like every other prop, so a note add without it is rejected, including one pasted from a copy made before this change; notes stored before this change load with `wrap` on (ADR 0046). Two members editing one note still resolve last-write-wins on the whole text. Reworded [OBJ-9], [OBJ-9c], [UI-12], [UI-13], [UI-23b]; added [OBJ-9e] to [OBJ-9l], [UI-40] to [UI-40g], [UI-41], [UI-41b].
