@@ -8,7 +8,7 @@ import type { BoardObject, Point } from "../domain/wire";
 import { gridLines } from "./grid";
 import type { LiveHighlights } from "./highlight";
 import { outlinePoints } from "./layout";
-import type { ItemLabel, LineItem, Measure, NoteItem, NoteLine, RenderItem } from "./layout";
+import type { ItemLabel, LineItem, Measure, NoteItem, NoteLine, OutlinedItem, RenderItem } from "./layout";
 import { headingSize, weightRuns } from "./note-text";
 import type { Palette } from "./palette";
 import { FALLBACK_FILL, NOTE_FONT, NOTE_PADDING, SELECTION_COLOR, SIZE_READOUT_SIZE } from "./style";
@@ -81,14 +81,24 @@ export function draw(
   marquee?: readonly [Point, Point] | null,
 ): void {
   const canvas = context.canvas;
+  const scale = pixelRatio * view.zoom;
+  const worldTransform = () => context.setTransform(scale, 0, 0, scale, pixelRatio * view.x, pixelRatio * view.y);
 
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.fillStyle = palette.background;
   context.fillRect(0, 0, canvas.width, canvas.height);
+
+  worldTransform();
+  for (const item of renderList) {
+    if (item.kind === "room") {
+      drawWithHighlight(context, item, highlights, () => drawRoomFill(context, item, objects.get(item.id)));
+    }
+  }
+
+  context.setTransform(1, 0, 0, 1, 0, 0);
   drawGrid(context, view, pixelRatio, gridPeriod, palette.grid);
 
-  const scale = pixelRatio * view.zoom;
-  context.setTransform(scale, 0, 0, scale, pixelRatio * view.x, pixelRatio * view.y);
+  worldTransform();
   context.lineWidth = 1 / view.zoom;
   context.strokeStyle = palette.outline;
 
@@ -97,18 +107,7 @@ export function draw(
   }
 
   for (const item of renderList) {
-    const offset = highlights?.offsets.get(item.id);
-    const opacity = highlights?.opacity.get(item.id);
-    if (offset === undefined && opacity === undefined) {
-      drawItem(context, item, objects.get(item.id), images, palette);
-      continue;
-    }
-
-    context.save();
-    context.translate(offset?.x ?? 0, offset?.y ?? 0);
-    context.globalAlpha = opacity ?? 1;
-    drawItem(context, item, objects.get(item.id), images, palette);
-    context.restore();
+    drawWithHighlight(context, item, highlights, () => drawItem(context, item, objects.get(item.id), images, palette));
   }
 
   if (highlights) {
@@ -135,6 +134,21 @@ export function draw(
   if (marquee) {
     drawMarquee(context, marquee, view.zoom);
   }
+}
+
+function drawWithHighlight(context: CanvasRenderingContext2D, item: RenderItem, highlights: LiveHighlights | undefined, paint: () => void): void {
+  const offset = highlights?.offsets.get(item.id);
+  const opacity = highlights?.opacity.get(item.id);
+  if (offset === undefined && opacity === undefined) {
+    paint();
+    return;
+  }
+
+  context.save();
+  context.translate(offset?.x ?? 0, offset?.y ?? 0);
+  context.globalAlpha = opacity ?? 1;
+  paint();
+  context.restore();
 }
 
 function drawMarquee(context: CanvasRenderingContext2D, [from, to]: readonly [Point, Point], zoom: number): void {
@@ -278,6 +292,14 @@ function colorOf(object: BoardObject | undefined): string | undefined {
   return object && "color" in object.props ? object.props.color : undefined;
 }
 
+// A room's fill is the backdrop, painted before the grid; its outline and label are painted with the objects after it ([UI-45]).
+function drawRoomFill(context: CanvasRenderingContext2D, item: OutlinedItem, object: BoardObject | undefined): void {
+  context.beginPath();
+  traceOutline(context, item);
+  context.fillStyle = colorOf(object) || FALLBACK_FILL;
+  context.fill();
+}
+
 function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: BoardObject | undefined, images: ImageSource, palette: Palette): void {
   if (item.kind === "line") {
     drawLine(context, item, object, palette);
@@ -287,8 +309,10 @@ function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: B
   context.beginPath();
   traceOutline(context, item);
 
-  context.fillStyle = colorOf(object) || FALLBACK_FILL;
-  context.fill();
+  if (item.kind !== "room") {
+    context.fillStyle = colorOf(object) || FALLBACK_FILL;
+    context.fill();
+  }
   context.stroke();
 
   if (item.kind === "image" && object?.kind === "image") {

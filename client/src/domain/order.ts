@@ -14,15 +14,12 @@ export function byZThenId(a: Ordered, b: Ordered): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-// Every object in draw order: roots by [byZThenId], each followed by its children in the same order.
+// Every object in draw order: rooms first, then non-rooms, each group by [byZThenId] ([ROOM-8], [ROOM-8b]).
 export function drawOrder<T extends BoardObject | NewObject>(objects: ReadonlyMap<string, T>): T[] {
   const all = [...objects.values()];
-  const roots = all.filter((object) => !objects.has(object.parent)).sort(byZThenId);
-  const ordered: T[] = [];
 
-  for (const root of roots) {
-    ordered.push(root, ...all.filter((object) => object.parent === root.id).sort(byZThenId));
-  }
-
-  return ordered;
+  return all
+    .filter((object) => object.kind === "room")
+    .sort(byZThenId)
+    .concat(all.filter((object) => object.kind !== "room").sort(byZThenId));
 }

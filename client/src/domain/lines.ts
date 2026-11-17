@@ -75,7 +75,7 @@ export function linePath(line: Line, objects: Objects, dot = 0): Point[] {
   return from < to ? subPath(path, from, to) : path;
 }
 
-// Every object but lines, topmost first: roots by `z`, each room's children drawn right above it.
+// Every object but lines, topmost first: non-rooms in reverse draw order, then rooms.
 function attachableTopmostFirst(objects: Objects): BoardObject[] {
   return drawOrder(objects)
     .filter((object) => object.kind !== "line")

@@ -231,16 +231,27 @@ describe("draw order", () => {
     expect(byZThenId({ id: "a", z: 1 }, { id: "a", z: 1 })).toBe(0);
   });
 
-  it("draws each root followed by its children", () => {
+  it("draws every room before every non-room object", () => {
     const objects = objectsOf(
       room("r2", 0, 0, 10, 10, { z: 5 }),
-      note("child", 0, 0, { parent: "r1", z: 9 }),
-      room("r1", 0, 0, 10, 10, { z: 1 }),
+      note("child", 0, 0, { parent: "r1", z: -10 }),
+      room("r1", 0, 0, 10, 10, { z: 100 }),
       note("loose", 0, 0, { z: 3 }),
-      note("orphan", 0, 0, { parent: "gone", z: 2 }),
+      poi("gate", 0, 0, { z: 2 }),
     );
 
-    expect(drawOrder(objects).map((object) => object.id)).toEqual(["r1", "child", "orphan", "loose", "r2"]);
+    expect(drawOrder(objects).map((object) => object.id)).toEqual(["r2", "r1", "child", "gate", "loose"]);
+  });
+
+  it("breaks ties by ascending id in each layer", () => {
+    const objects = objectsOf(
+      room("bbb", 0, 0, 10, 10),
+      note("yyy", 0, 0, { z: 3 }),
+      room("aaa", 0, 0, 10, 10),
+      note("xxx", 0, 0, { z: 3 }),
+    );
+
+    expect(drawOrder(objects).map((object) => object.id)).toEqual(["aaa", "bbb", "xxx", "yyy"]);
   });
 });
 

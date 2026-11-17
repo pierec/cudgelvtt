@@ -59,6 +59,12 @@ describe("layout of rooms and POIs", () => {
 
     expect(items.map((item) => item.id)).toEqual(["b", "c", "a"]);
   });
+
+  it("lays out every room below every non-room object", () => {
+    const items = layout(objectsOf(room("r", 0, 0, 10, 10, { z: 1000 }), poi("gate", 0, 0, { z: -100 })), measure);
+
+    expect(items.map((item) => item.id)).toEqual(["r", "gate"]);
+  });
 });
 
 describe("layout of labels", () => {
