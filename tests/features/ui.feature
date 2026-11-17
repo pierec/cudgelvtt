@@ -163,6 +163,11 @@ Feature: User interface
     Then a note exists at (100, 100) in Alice's model
     And the note editor is open
 
+  @UI-43 @ui
+  Scenario: A placed note uses the parchment default
+    When Alice clicks (100, 100) with the note tool
+    Then the new note has color "#f2e3bd" in Alice's model
+
   @UI-42 @ui
   Scenario: Selecting a note shows its text in the popover
     Given a note "Scrap" at (100, 100) sized 80 by 40 with text "HP 12"
