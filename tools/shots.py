@@ -88,12 +88,13 @@ def join_error(page: Page, server: ServerProcess) -> None:
 
 
 def sample_objects() -> list[objs.JSON]:
-    """A small map: two rooms, a polygon room, a POI, a dark shape, a line between rooms, and a note."""
+    """A small map: two rooms, a polygon room, a POI, a dark polygon POI, a line between rooms, and a note."""
     crypt = objs.room(x=120, y=120, w=220, h=160, label="Crypt")
     nave = objs.room(x=340, y=150, w=180, h=100, label="Nave")
     chapel = objs.room(x=620, y=120, w=160, h=180, shape="poly", label="Chapel", points=objs.poly_points([(0, 0), (1, 0.1), (0.9, 1), (0.1, 0.9)]))
     well = objs.poi(x=420, y=240, w=20, h=20, label="Well")
-    idol = objs.shape(x=200, y=330, w=60, h=60, shape="ellipse", color="#2b2420", label="Idol")
+    idol_points = objs.poly_points([(0.5, 0), (0.9, 0.2), (1, 0.5), (0.9, 0.8), (0.5, 1), (0.1, 0.8), (0, 0.5), (0.1, 0.2)])
+    idol = objs.poi(x=200, y=330, w=60, h=60, shape="poly", points=idol_points, color="#2b2420", label="Idol")
     passage = objs.line(route="elbow", label="Passage", points=[objs.attached_end(nave["id"]), objs.attached_end(chapel["id"])])
     note = objs.note(x=840, y=160, w=180, h=90, text="The vault door is barred from within.")
     return [crypt, nave, chapel, well, idol, passage, note]
