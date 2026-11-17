@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.46, frozen for the v1 acceptance suite.
+Status: v0.47, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -589,8 +589,8 @@ Selected-room popover:
 - [UI-2d] Picking `polygon` for a `rect` or `ellipse` room or POI gives it the `points` of its outline: a rect's four corners from top-left, an ellipse's 16 vertices evenly spaced by angle, clockwise from the top.
 - [UI-3] (tombstone) withdrawn: a line is drawn by dragging ([UI-16]); clicks draw polygons instead ([UI-27]).
 - [UI-3b] (tombstone) withdrawn: a line is drawn by dragging ([UI-16]).
-- [UI-4] With the note tool, a click places a note and opens editing.
-- [UI-4b] Double-clicking a note re-opens editing, and its text is sent as one `update` when editing ends.
+- [UI-4] With the note tool, a click places a note and gives the text field of its popover the focus ([UI-42]).
+- [UI-4b] A note's text is sent as one `update` when its edit ends: when its text field loses focus, when Esc is pressed in it ([UI-42d]), or when the selection is no longer that note alone.
 - [UI-4d] Ending an edit with unchanged text emits no op.
 - [UI-4c] Drag handles resize a note ([OBJ-9b]).
 - [UI-5] Dropping an image file on the canvas uploads it, then emits one `add` referencing it.
@@ -613,7 +613,7 @@ Selected-room popover:
 - [UI-10d] Creating a chamber from the landing page asks for nothing: the page names the chamber `The {adjective} {place}` from built-in word lists, and any member can rename it later ([CHAM-7]).
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
 - [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as HTML, in both server-rendered pages and the client; note text is interpreted only as [OBJ-9f] to [OBJ-9i] say.
-- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; rooms, POIs, lines and images with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines`, the available `textWidth` and `textHeight`, and `clipped`, each line `{text, width, height}` with `text` the drawn text without markers, plus `heading: true` on a heading line, `rule: true` on a rule line, and `bold` as `[from, to]` character ranges of the drawn text, end exclusive, on a line with bold text), `worldToScreen(x, y)`, `notices` (every transient notice except presence notices), `presenceNotices` (the shown presence notices of [PRES-8] to [PRES-8c], each `{status, name, text}` with `status` `join`, `leave` or `rename` and `name` the member's current display name), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`), and `reader` (the reading view as `{id, editing, size, lines}`, with `size` its on-screen font size in CSS pixels and `lines` laid out like a note's, or `null` when it is closed).
+- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; rooms, POIs, lines and images with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines`, the available `textWidth` and `textHeight`, and `clipped`, each line `{text, width, height}` with `text` the drawn text without markers, plus `heading: true` on a heading line, `rule: true` on a rule line, and `bold` as `[from, to]` character ranges of the drawn text, end exclusive, on a line with bold text), `worldToScreen(x, y)`, `notices` (every transient notice except presence notices), `presenceNotices` (the shown presence notices of [PRES-8] to [PRES-8c], each `{status, name, text}` with `status` `join`, `leave` or `rename` and `name` the member's current display name), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
 - [UI-14] Entering the board under a lost-soul name ([CHAM-4f]) prompts for a display name unless the browser remembers one; dismissing the prompt keeps the current name.
 - [UI-14b] Entering the board under a lost-soul name applies the display name last chosen in the same browser, in any chamber, without a prompt; if that name is taken ([CHAM-5c]), the board prompts instead.
 - [UI-14d] A name refused as taken shows a message in the name prompt, which stays open.
@@ -643,7 +643,7 @@ Selected-room popover:
 - [UI-23b] A style is `color` and `shape` for rooms, `color`, `size` and `wrap` for notes, `color`, `width` and `route` for lines, and `color` for POIs; applying it sets only the fields both styles have, and sends nothing when they share none. A `poly` shape is not applied: a room picked up as `poly` gives only its `color`.
 - [UI-23c] Esc or choosing another tool drops the picked-up style.
 - [UI-24] (tombstone) withdrawn: placing returns to the select tool ([UI-24g]) unless the tool is kept ([UI-24i]).
-- [UI-24b] An object this tab placed becomes the only selection when its `add` event arrives; a placed note still opens for editing ([UI-4]).
+- [UI-24b] An object this tab placed becomes the only selection when its `add` event arrives; a placed note's popover text field takes the focus, with the cursor at the end ([UI-4]).
 - [UI-24c] With the room tool, a click on an object without a drag selects it and adds nothing, unless a polygon is being drawn ([UI-27c]).
 - [UI-24d] With the note tool, a click on a note selects it and adds nothing; a click anywhere else, including inside a room, still places a note.
 - [UI-24e] With the line tool, a click without a drag adds nothing; a click on an object selects that object.
@@ -704,7 +704,7 @@ Selected-room popover:
 - [UI-34o] A pasted line end that was Attached, when copied, to an object in the copy, a room's children included, is attached to that object's pasted copy.
 - [UI-34p] A selected child whose room is also selected is copied only as that room's child.
 - [UI-35] A help button at the end of the toolbar opens a dialog that lists the keyboard shortcuts and explains that dropping an image file on the canvas or pasting an image adds it to the board ([UI-5], [UI-5b]); Esc or its close button dismisses it.
-- [UI-35b] The help lists the tool keys ([UI-1d]), Space-, middle- and right-drag to pan and the wheel to zoom ([UI-1b], [UI-1c]), Delete or Backspace to delete, Shift held to keep the tool ([UI-24j]), Enter and Esc to finish and abandon a polygon, Esc to drop a picked-up style ([UI-23c]), Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo ([UNDO-13]), and Ctrl/Cmd+C and Ctrl/Cmd+V to copy and paste ([UI-34], [UI-34d]).
+- [UI-35b] The help lists the tool keys ([UI-1d]), Space-, middle- and right-drag to pan and the wheel to zoom ([UI-1b], [UI-1c]), Delete or Backspace to delete, Shift held to keep the tool ([UI-24j]), Enter and Esc to finish and abandon a polygon, Enter to edit the selected note's text ([UI-42c]) and Esc to finish editing it ([UI-42d]), Esc to drop a picked-up style ([UI-23c]), Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo ([UNDO-13]), and Ctrl/Cmd+C and Ctrl/Cmd+V to copy and paste ([UI-34], [UI-34d]).
 - [UI-36] With the select tool, a drag that starts where a click would hit no object ([UI-7c]) selects exactly the objects whose drawn outline, or a line's drawn path, lies wholly inside the dragged rectangle.
 - [UI-36b] Such a drag with Shift held adds those objects to the selection.
 - [UI-37] Dragging a selected object moves every selected object by the offset the dragged object moves.
@@ -717,15 +717,22 @@ Selected-room popover:
 - [UI-38b] An image whose box has lost its file's aspect ratio takes that ratio again when resized with its handles.
 - [UI-38c] With snapping on, an image resize snaps the moving edge of the image's longer side, or of its width when the file is square, to the half-grid ([UI-8d]); the other side follows the ratio and may lie off the grid.
 - [UI-39] The client draws an image's `label` as text centered just below the upright box bounding its drawn, rotated outline, and never rotates the label with the image.
-- [UI-40] The popover of one selected note offers a `read` button, which opens that note in the reading view.
-- [UI-40b] The reading view is a panel beside the board that draws its note's whole text as the board does ([OBJ-9c] to [OBJ-9l]), never clipped, at an on-screen size independent of the zoom; it wraps at the panel's width when the note's `wrap` is on, and scrolls in whichever direction the text does not fit.
-- [UI-40c] The reading view belongs to its tab and is never sent or stored: opening it sends no op, the note keeps its size on the board, and a reload closes it.
-- [UI-40d] The reading view follows every member's changes to its note, and closes when the note is deleted.
-- [UI-40e] Double-clicking the text in the reading view edits the note's source text there; ending the edit sends the text as [UI-4b] and [UI-4d] say, and starting an edit on the board or in the reading view ends any edit open in the other.
-- [UI-40f] Esc or the reading view's close button closes it; Esc while editing ends the edit first.
-- [UI-40g] A tab shows at most one reading view, and opening it on another note replaces it; the board stays usable while it is open.
+- [UI-40] (tombstone) withdrawn: a note's text is edited in its popover ([UI-42]).
+- [UI-40b] (tombstone) withdrawn: a note's text is edited in its popover ([UI-42]).
+- [UI-40c] (tombstone) withdrawn: a note's text is edited in its popover ([UI-42]).
+- [UI-40d] (tombstone) withdrawn: a note's text is edited in its popover ([UI-42]).
+- [UI-40e] (tombstone) withdrawn: a note's text is edited in its popover ([UI-42]).
+- [UI-40f] (tombstone) withdrawn: a note's text is edited in its popover ([UI-42]).
+- [UI-40g] (tombstone) withdrawn: a note's text is edited in its popover ([UI-42]).
 - [UI-41] The popover of one selected note offers a `wrap` checkbox, which changes the note's `wrap` with one `update`.
 - [UI-41b] The note tool places notes with `wrap` on.
+- [UI-42] The popover of one selected note is 60% as tall as the board's canvas area and offers the note's text in a monospace text field filling the popover's remaining height; the field wraps lines when the note's `wrap` is on and otherwise scrolls sideways, and scrolls when its text exceeds the field; no other selection's popover offers one.
+- [UI-42b] Selecting a note leaves keyboard focus on the board; only a click into its text field, placing the note ([UI-4]), or Enter ([UI-42c]) focuses the field.
+- [UI-42c] Enter, with one note selected and no polygon being drawn, focuses that note's text field with the cursor at the end.
+- [UI-42d] Esc in a note's text field ends the edit ([UI-4b]) and returns keyboard focus to the board; the note stays selected and its popover open.
+- [UI-42e] While a note's text field has focus, other members' changes to the note's text leave the field unchanged, and ending the edit sends the field's text, which wins last-write-wins ([OPS-9b]).
+- [UI-42f] While a note's text field does not have focus, it shows the note's current text, other members' changes included.
+- [UI-42g] When the note is deleted while its text is being edited, the edit ends and sends nothing.
 
 ## TRACE — Traceability
 
@@ -747,6 +754,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.47: a note's text is edited in its popover, no longer on the board or in a separate reading view. The popover of one selected note follows the selection like the rest of the popover and is 60% as tall as the board's canvas area; a monospace field with the note's source fills the popover's remaining height and scrolls when the text is longer. Selecting a note leaves the keyboard on the board; a click into the field, placing a note, or Enter starts editing. The text is sent as one `update` when the field loses focus, when the selection changes, or on Esc, which returns the keyboard to the board and keeps the note selected. Another member's change never replaces the text being typed, and the edit that ends later wins. Double-clicking a note no longer edits it, and the reading view is withdrawn. Wire and storage are unchanged. Reworded [UI-4], [UI-4b], [UI-13], [UI-24b], [UI-35b]; withdrew [UI-40] to [UI-40g]; added [UI-42] to [UI-42g].
 - v0.46: a note can hold a character sheet. Note text is drawn in a monospace font with every space kept, so hand-aligned columns and pipe tables line up. A new `wrap` prop, a checkbox in the popover and part of a note's style, chooses between wrapping at spaces within the box, as notes did, and breaking only where a line ends, so a wide sheet stays intact and its overflow is clipped. A tiny markdown subset is drawn on the canvas: `#` headings, `**bold**` and `---` rules, with `\` to keep a marker as written; nothing else is interpreted, and HTML never is. The editor always shows the source. Existing notes change appearance: they turn monospace, and a line starting `# `, a `**…**` pair or a `---` line in them is now drawn as markup. A per-tab reading view, opened from a selected note's popover, shows the whole text at a readable size, scrolls, and can edit it without resizing the note for everyone. `wrap` is required on the wire like every other prop, so a note add without it is rejected, including one pasted from a copy made before this change; notes stored before this change load with `wrap` on (ADR 0046). Two members editing one note still resolve last-write-wins on the whole text. Reworded [OBJ-9], [OBJ-9c], [UI-12], [UI-13], [UI-23b]; added [OBJ-9e] to [OBJ-9l], [UI-40] to [UI-40g], [UI-41], [UI-41b].
 - v0.45: an image carries a label like a room, POI or line, so a map or handout can be captioned on the board. The label is drawn centered just below the image, below the upright box around it when the image is rotated, so it never covers the picture. It is edited in the popover and can be dragged off its default position. `label` is required on image props like on the other labelled kinds, so an image add without it is rejected, including one pasted from a copy made before this change. Images stored before this change load with an empty label (ADR 0045). Reworded [OBJ-10], [OBJ-17], [UI-13], [UI-29]; added [UI-39].
 - v0.44: operators can read the server's state through metrics instead of its log. With `metrics.enable` on, a second listener, which binds loopback on port 9464 by default and is never the public one, serves `GET /metrics` in the Prometheus text format: chambers loaded, loads, unloads and evictions, estimated loaded bytes, subscribers, and ops applied, written and lost. Every metric is a server-wide aggregate, so no chamber, obol, member or address can leak through it. The metric names are contract, because dashboards depend on them, unlike log events (ADR 0043). The listener is off by default, and a listener that cannot bind stops startup (ADR 0044). Reworded [ARCH-3], [CONF-3]; added [CONF-5], [CONF-5b], [CONF-5c], [CONF-5d], [CONF-5e], [CONF-6], [CONF-6b], [CONF-6c].
