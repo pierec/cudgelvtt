@@ -39,6 +39,14 @@ Run every Python script and pytest through `uv run` (for example `uv run tools/c
 
 `make hooks` installs the pre-commit guard, and needs running once per clone.
 
+### Agent harnesses
+
+`/change` is Claude Code's loop; [pi](https://pi.dev) has its own `/skill:change <description>` under `.pi/skills/change/`. The harnesses keep separate definitions: Claude Code reads `.claude/skills/change/` and `.claude/agents/`, while pi reads `.pi/skills/change/` and `.pi/agents/`. When the workflow changes, update both.
+
+Pi needs the `pi-subagents` package and `/trust` once in this directory so project resources load. Subagent models come from `subagents.agentOverrides` in `.pi/settings.json`; without an override a child inherits the orchestrator's model.
+
+`.pi/extensions/agent-guard.ts` enforces the protected-file and `--no-verify` rules for pi. Claude Code keeps its rules in `.claude/settings.json` and the git pre-commit hook.
+
 ### Project layout
 
 | Path | Contents |
@@ -53,6 +61,7 @@ Run every Python script and pytest through `uv run` (for example `uv run tools/c
 | `spec/adr/` | Records of hard-to-reverse decisions |
 | `spec/vtt-defects.md` | Work parked for a human decision |
 | `acceptance.md` | Generated status matrix; never edit it by hand |
+| `.pi/` | Pi-specific skill, agents, and guard extension; mirrors `.claude/` for Claude Code |
 
 ### Common commands
 
@@ -70,7 +79,7 @@ Run every Python script and pytest through `uv run` (for example `uv run tools/c
 
 v1 was built milestone by milestone, as recorded in [`spec/vtt-plan.md`](spec/vtt-plan.md). Each change now gets its own `feat/` or `fix/` branch off `main`.
 
-With [Claude Code](https://claude.com/claude-code), `/change <description>` runs the loop below and stops when the branch is ready to merge. By hand:
+With [Claude Code](https://claude.com/claude-code), `/change <description>` runs the loop below and stops when the branch is ready to merge. With pi, use `/skill:change <description>`. By hand:
 
 1. Agree on the change, then write its spec statements, scenarios, and step definitions.
 2. Confirm the new scenarios fail for the right reason: missing behavior, not harness noise.
