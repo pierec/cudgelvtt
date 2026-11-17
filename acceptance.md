@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 377/377. Scenarios passing: 704/704.
+IDs green: 378/378. Scenarios passing: 705/705.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -381,6 +381,7 @@ IDs green: 377/377. Scenarios passing: 704/704.
 | UI-42e | GREEN | 2 | ui |
 | UI-42f | GREEN | 1 | ui |
 | UI-42g | GREEN | 1 | ui |
+| UI-43 | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -778,6 +779,7 @@ IDs green: 377/377. Scenarios passing: 704/704.
 | ui.feature | Picking polygon turns a rect into its corners | PASS |
 | ui.feature | Picking polygon traces an ellipse with 16 vertices | PASS |
 | ui.feature | The note tool places a note in edit mode | PASS |
+| ui.feature | A placed note uses the parchment default | PASS |
 | ui.feature | Selecting a note shows its text in the popover | PASS |
 | ui.feature | The note popover takes 60% of the board | PASS |
 | ui.feature | The note text field takes the remaining height | PASS |

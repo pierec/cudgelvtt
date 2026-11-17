@@ -27,3 +27,5 @@ Each entry is one line, newest last:
 - 2026-11-13 | flake | `sync.feature`: The echo applies the op | failed with a `PermissionError` starting the server, then passed on retry. `out/cudgelvtt` was rewritten at 19:03:24.34, 0.2 s after the scenario began, by a build outside the gate run, so the binary was not executable while being linked | closed 2026-11-13: harness noise from a concurrent rebuild, not product behavior
 
 - 2026-11-14 | flake | `ui.feature`: A history button shows its shortcut | failed, then passed on retry | closed 2026-11-14: the scenario was withdrawn with the undo and redo buttons (spec v0.33)
+
+- 2026-11-17 | flake | `cham.feature`: A 40-character display name is accepted | failed with a 404 creating the chamber just after `metrics_listening`, before `server_listening`, then passed on retry | closed 2026-11-17: not reproduced in 10 targeted runs; harness readiness race, not product behavior
