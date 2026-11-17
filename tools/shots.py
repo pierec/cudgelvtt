@@ -99,12 +99,12 @@ def sample_objects() -> list[objs.JSON]:
     return [crypt, nave, chapel, well, idol, passage, note]
 
 
-def open_board(page: Page, base: str) -> Locator:
+def open_board(page: Page, base: str, objects: list[objs.JSON] | None = None) -> Locator:
     chamber = create_chamber(page, base)
     joined = page.request.post(f"{base}/join", data={"obol": chamber["obol"]})
     assert joined.ok, f"could not join the chamber: {joined.status} {joined.text()}"
 
-    for obj in sample_objects():
+    for obj in objects if objects is not None else sample_objects():
         added = page.request.post(f"{base}/c/{chamber['id']}/ops", data=objs.add_op(obj))
         assert added.ok, f"could not add a {obj['kind']}: {added.status} {added.text()}"
 
@@ -124,6 +124,24 @@ def board_entered(page: Page, base: str) -> Locator:
     name_field(page).press("Enter")
     settle(page)
     return canvas
+
+
+def board_notes(page: Page, server: ServerProcess) -> None:
+    sheet = objs.note(
+        x=200,
+        y=660,
+        w=300,
+        h=150,
+        text="# Inventory\n|---|---|\nHP   12   AC   14\nPotion  **2**\nRope   1",
+        color="#f2e3bd",
+    )
+    reminder = objs.note(x=520, y=660, w=180, h=100, text="The vault door is barred from within.", color="#f2e3bd")
+    canvas = open_board(page, server.base, [sheet, reminder])
+    name_field(page).fill(MEMBER_NAME)
+    name_field(page).press("Enter")
+    settle(page)
+    canvas.click(position={"x": 200, "y": 660})
+    settle(page)
 
 
 def board(page: Page, server: ServerProcess) -> None:
@@ -188,6 +206,7 @@ SURFACES: dict[str, Capture] = {
     "join-initial": join_initial,
     "join-error": join_error,
     "board": board,
+    "board-notes": board_notes,
     "board-name": board_name,
     "board-clear": board_clear,
     "board-notice": board_notice,
