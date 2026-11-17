@@ -1,6 +1,7 @@
 """Step definitions: ui, and the single `@ui` scenarios of cham, mem, ops and pres."""
 
 import html
+import math
 import re
 from collections.abc import Callable
 from typing import Any
@@ -906,6 +907,48 @@ def _(vtt: Vtt, who: str, color: str, n: float, nick: str):
     page = page_of(vtt, who)
     object_id = vtt.objects.id_of(nick)
     expect_canvas_color(page, lambda: inset_corners(page.render_corners(object_id), n), color, f"{who}'s canvas showing {color} {n} units inside each corner of {nick!r}")
+
+
+@then(rx("{who}'s canvas shows grid lines inside {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+
+    def grid_visible() -> bool:
+        corners = page.render_corners(object_id)
+        left, right = min(x for x, _ in corners), max(x for x, _ in corners)
+        top, bottom = min(y for _, y in corners), max(y for _, y in corners)
+        period = float(page.model_meta().get("grid_period") or 0)
+        assert period > 0, f"{who}'s model has no grid period to show inside {nick!r}"
+
+        line_x = math.ceil((left + 1) / period) * period
+        line_y = math.ceil((top + 1) / period) * period
+        fill_x, fill_y = line_x + period / 2, line_y + period / 2
+        assert fill_x < right and fill_y < bottom, f"{nick!r} is too small for a grid line and a point between lines"
+
+        on_line = page.canvas_pixel((line_x, fill_y))
+        on_fill = page.canvas_pixel((fill_x, fill_y))
+        assert "rgba" in on_line and "rgba" in on_fill, (
+            f"cannot read {who}'s canvas inside {nick!r}: {on_line.get('error') or on_fill.get('error')}"
+        )
+
+        fill_color = (page.model_object(object_id) or {}).get("props", {}).get("color", "")
+        assert re.fullmatch(r"#[0-9a-fA-F]{6}", str(fill_color)), f"{nick!r} has no six-digit fill color: {fill_color!r}"
+        expected_fill = tuple(int(fill_color[index : index + 2], 16) for index in (1, 3, 5))
+
+        fill_rgba = on_fill["rgba"][:3]
+        assert all(abs(actual - expected) <= PIXEL_TOLERANCE for actual, expected in zip(fill_rgba, expected_fill)), (
+            f"{who}'s room fill at world ({fill_x}, {fill_y}) is rgba {on_fill['rgba']}, not {fill_color}"
+        )
+
+        line_rgba = on_line["rgba"][:3]
+        assert all(fill - line >= PIXEL_TOLERANCE for fill, line in zip(fill_rgba, line_rgba)), (
+            f"{who}'s canvas at world ({line_x}, {fill_y}) is rgba {on_line['rgba']}, "
+            f"not darker than the room fill rgba {on_fill['rgba']} at ({fill_x}, {fill_y})"
+        )
+        return True
+
+    expect_eventually(grid_visible, RECEIVE_SECONDS, f"{who}'s canvas showing grid lines inside {nick!r}")
 
 
 def expect_absent_seam(page: Chamber, read: Callable[[], tuple[bool, Any]], what: str) -> None:

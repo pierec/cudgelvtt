@@ -554,24 +554,25 @@ def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, z
 
 @given(
     rx(
-        "{article} {shape} POI {nick} at {at}{size}{points}{decor}",
+        "{article} {shape} POI {nick} at {at}{size}{z}{points}{decor}",
         article=ENUM("article", "a", "an"),
         shape=SHAPE,
         nick=QUOTED("nick"),
         at=POINT(),
         size=OPT(" sized ", SIZE()),
+        z=OPT(" with z ", INT("z")),
         points=OPT(" with points ", VERTICES("points")),
         decor=DECOR,
     )
 )
-def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float | None, h: float | None, points: str | None, decor: Decor):
+def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float | None = None, h: float | None = None, z: int | None = None, points: str | None = None, decor: Decor | None = None):
     w, h = poi_size(shape, w, h)
-    vtt.seed(nick, objs.poi(props=outlined_props("poi", shape, points, decor), **object_fields(vtt, x, y, w, h)))
+    vtt.seed(nick, objs.poi(props=outlined_props("poi", shape, points, decor), **object_fields(vtt, x, y, w, h, z)))
 
 
-@given(rx("a POI {nick} at {at} sized {size}{decor}", nick=QUOTED("nick"), at=POINT(), size=SIZE(), decor=DECOR))
-def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, decor: Decor):
-    vtt.seed(nick, objs.poi(props=outlined_props("poi", "rect", None, decor), **object_fields(vtt, x, y, w, h)))
+@given(rx("a POI {nick} at {at} sized {size}{z}{decor}", nick=QUOTED("nick"), at=POINT(), size=SIZE(), z=OPT(" with z ", INT("z")), decor=DECOR))
+def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, z: int | None = None, decor: Decor | None = None):
+    vtt.seed(nick, objs.poi(props=outlined_props("poi", "rect", None, decor), **object_fields(vtt, x, y, w, h, z)))
 
 
 @given(rx("{article}{route} line {nick}{clauses}", article=ENUM("article", "a", "an"), route=ROUTE_WORD, nick=QUOTED("nick"), clauses=LINE_CLAUSES))
