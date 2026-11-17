@@ -22,7 +22,7 @@ Run tests only as `make test-bdd ARGS='-m "<selector>"'`, in the foreground. Nev
 3. **Contract.** No changes to `tests/features/**` or `spec/vtt-spec.md`, and no skips or deselections.
 4. **Architecture.** The relevant §ARCH statements in `spec/vtt-spec.md` hold; only this review and `make check-arch` enforce them. `core` imports no HTTP, JSON, or SQL, and receives clock, config, and randomness by injection. In the client, `client/src/domain` imports no Svelte and touches no DOM, `window.__vtt` returns snapshots rather than live state, and no `.svelte` file uses `{@html}`. `client/package.json` and the lockfile change only in a `chore(deps)` commit the user approved.
 5. **Spec fit.** The code does what the tagged IDs state, without obvious gaps next to what the scenarios happen to exercise.
-6. **Decisions.** A deviation from `spec/vtt-plan.md` or a hard-to-reverse choice comes with a record in `spec/adr/`.
+6. **Decisions.** A departure from §ARCH or an accepted ADR, or a hard-to-reverse choice, comes with a record in `spec/adr/`.
 7. **Style.** §TERM names, no invented synonyms, and the code style in `CLAUDE.md`.
 
 Report only problems you can point to. Do not ask for refactors or extra coverage the slice does not need.

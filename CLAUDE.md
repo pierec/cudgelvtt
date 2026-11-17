@@ -9,8 +9,7 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 - `client/Makefile` and `server/Makefile` build and test each side; the root `Makefile` orchestrates them and owns the acceptance tooling. Both write into the root `out/`.
 - `tests/features/` — **the executable spec.** One Gherkin file per spec section.
 - `tests/steps/` — pytest-bdd step definitions and fixtures.
-- `spec/vtt-spec.md` — intent, rationale, and the ID registry.
-- `spec/vtt-plan.md` — architecture, and the history of the milestones that built v1. `spec/vtt-testing.md` — test decisions and step conventions.
+- `spec/vtt-spec.md` — intent, rationale, architecture (§ARCH), and the ID registry. `spec/vtt-testing.md` — test decisions and step conventions.
 - `spec/adr/` — why a hard-to-reverse choice was made. `spec/vtt-defects.md` — work parked for a human decision.
 - `acceptance.md` — generated status matrix. Never edit it by hand.
 
@@ -54,7 +53,7 @@ Use subagents for shaping the contract, implementation, and independent review; 
 
 ## Architectural decisions
 
-Write a one-page record in `spec/adr/`, from `0000-template.md`, when a dependency is chosen, the package dependency rule or a storage or wire format changes, or the implementation deviates from the plan. Agents write `Proposed` and continue if the choice is reversible; the user accepts them before the branch merges. Accepted records are immutable, so a change of mind is a new record that supersedes the old one.
+Write a one-page record in `spec/adr/`, from `0000-template.md`, when a dependency is chosen, the package dependency rule or a storage or wire format changes, or the implementation would depart from §ARCH or an accepted ADR. Agents write `Proposed` and continue if the choice is reversible; the user accepts them before the branch merges. Accepted records are immutable, so a change of mind is a new record that supersedes the old one.
 
 ## Commits
 

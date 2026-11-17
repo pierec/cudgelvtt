@@ -26,7 +26,7 @@ make run       # build and start the server
 
 ## How to develop
 
-Development is driven by the acceptance suite. The scenarios in `tests/features/` decide what the product does, the spec explains why, and the plan sets the order of work.
+Development is driven by the acceptance suite. The scenarios in `tests/features/` decide what the product does, the spec explains why, and accepted ADRs record the decisions that bind it.
 
 ### Setup
 
@@ -60,8 +60,7 @@ Pi needs the `pi-subagents` package and `/trust` once in this directory so proje
 | `client/` | Browser client: strict TypeScript, Svelte 5, and Vite, bundled into `out/client/` and embedded in the binary |
 | `tests/features/` | Gherkin scenarios, the executable definition of v1 |
 | `tests/steps/` | pytest-bdd step definitions and fixtures |
-| `spec/vtt-spec.md` | Intent, rationale, and the ID registry |
-| `spec/vtt-plan.md` | Architecture, and the history of the milestones that built v1 |
+| `spec/vtt-spec.md` | Intent, rationale, architecture (§ARCH), and the ID registry |
 | `spec/vtt-testing.md` | Test decisions and step conventions |
 | `spec/adr/` | Records of hard-to-reverse decisions |
 | `spec/vtt-defects.md` | Work parked for a human decision |
@@ -82,7 +81,7 @@ Pi needs the `pi-subagents` package and `/trust` once in this directory so proje
 
 ### The development loop
 
-v1 was built milestone by milestone, as recorded in [`spec/vtt-plan.md`](spec/vtt-plan.md). Each change now gets its own `feat/` or `fix/` branch off `main`.
+Each change gets its own `feat/` or `fix/` branch off `main`.
 
 With [Claude Code](https://claude.com/claude-code), `/change <description>` runs the loop below and stops when the branch is ready to merge. With pi, use `/skill:change <description>`. By hand:
 

@@ -1,6 +1,6 @@
 # VTT — Behavioral Test Stack
 
-Companion to `./vtt-spec.md` (§TRACE) and `./vtt-plan.md`. The scenarios in `tests/features/` are the executable definition of v1.
+Companion to `./vtt-spec.md` (§TRACE). The scenarios in `tests/features/` are the executable definition of v1.
 
 ## Decisions
 

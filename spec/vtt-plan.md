@@ -1,4 +1,4 @@
-# VTT v1 Execution Plan
+# VTT v1 Execution Plan (mothballed)
 
 Goal: a usable v1 I can run a real playtest session with. Everything not on
 the critical path to that is cut.
@@ -634,3 +634,12 @@ M3/M4 and may run any time; Phase B waits for M3's chrome.
 
 See the non-goals list in the spec. Fast-follow candidates: live drag,
 live cursors, a way to recover a lost obol.
+
+---
+
+**Mothballed 2026-11-17.** This was the sequencing document for building v1;
+its milestones are done and it no longer drives development. The scenarios in
+`tests/features/`, the statements in `spec/vtt-spec.md`, and the records in
+`spec/adr/` are the sources of truth. This file is kept for the history of the
+spikes and milestones, including the references to it in accepted ADRs and the
+defects log. Do not use it to plan or justify new work.

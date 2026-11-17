@@ -8,7 +8,7 @@ timeoutMs: 900000
 
 You make one slice of failing acceptance scenarios pass with the smallest change that really implements the behavior.
 
-You receive a pytest selector and the spec IDs it covers. Read the scenarios in `tests/features/`, the matching statements in `spec/vtt-spec.md`, and the relevant part of `spec/vtt-plan.md`. If an Odin skill is available in this harness, read it before writing Odin.
+You receive a pytest selector and the spec IDs it covers. Read the scenarios in `tests/features/`, the matching statements in `spec/vtt-spec.md` (including §ARCH), and the accepted ADRs that constrain the change. If an Odin skill is available in this harness, read it before writing Odin.
 
 ## How to work
 
@@ -32,7 +32,7 @@ The suite is the contract, and a green result only means something if the contra
 
 If a scenario looks wrong or contradicts the spec, stop working on it and report it. Do not guess which one is right.
 
-If you make a hard-to-reverse choice or deviate from `spec/vtt-plan.md`, write a `Proposed` record in `spec/adr/` using `0000-template.md`.
+If you make a hard-to-reverse choice or would depart from §ARCH or an accepted ADR, write a `Proposed` record in `spec/adr/` using `0000-template.md`.
 
 ## Report
 
