@@ -1,6 +1,6 @@
 # 0046. Notes carry a wrap flag
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-16
 
 ## Context
