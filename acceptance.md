@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 378/378. Scenarios passing: 705/705.
+IDs green: 380/380. Scenarios passing: 709/709.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -94,7 +94,8 @@ IDs green: 378/378. Scenarios passing: 705/705.
 | ROOM-6 | GREEN | 1 | http |
 | ROOM-6b | GREEN | 2 | http, ui |
 | ROOM-7 | GREEN | 1 | http |
-| ROOM-8 | GREEN | 1 | ui |
+| ROOM-8 | GREEN | 2 | ui |
+| ROOM-8b | GREEN | 1 | ui |
 | ROOM-10b | GREEN | 1 | ui |
 | ROOM-10f | GREEN | 4 | ui |
 | LINE-1 | GREEN | 2 | http |
@@ -382,6 +383,7 @@ IDs green: 378/378. Scenarios passing: 705/705.
 | UI-42f | GREEN | 1 | ui |
 | UI-42g | GREEN | 1 | ui |
 | UI-43 | GREEN | 1 | ui |
+| UI-45 | GREEN | 2 | ui |
 
 ## Scenarios
 
@@ -714,7 +716,9 @@ IDs green: 378/378. Scenarios passing: 705/705.
 | room.feature | An area tie goes to the topmost room | PASS |
 | room.feature | Dragging a child out unparents it | PASS |
 | room.feature | A room dropped in a larger room stays world-parented | PASS |
-| room.feature | Children draw directly above their room | PASS |
+| room.feature | Children draw above every room | PASS |
+| room.feature | A low-z child draws above a high-z room | PASS |
+| room.feature | A high-z room draws below a POI | PASS |
 | room.feature | A note cannot be the parent of an object | PASS |
 | room.feature | A room cannot have a parent | PASS |
 | room.feature | A POI can stand in a room | PASS |
@@ -845,6 +849,8 @@ IDs green: 378/378. Scenarios passing: 705/705.
 | ui.feature | The name prompt refuses a taken name | PASS |
 | ui.feature | A member renames from the board | PASS |
 | ui.feature | A room is drawn by its shape | PASS |
+| ui.feature | Grid lines show over a room fill | PASS |
+| ui.feature | A POI covers grid lines inside a room | PASS |
 | ui.feature | An ellipse room is inscribed in its box | PASS |
 | ui.feature | A changed shape is redrawn | PASS |
 | ui.feature | A room shows its label | PASS |
