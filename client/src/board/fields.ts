@@ -3,9 +3,10 @@
 import type { Action } from "svelte/action";
 
 type Field = HTMLInputElement | HTMLSelectElement;
+type TextField = HTMLInputElement | HTMLTextAreaElement;
 
 // A text field shows `value` unless it is being typed in, and goes back to it when left.
-export const typedValue: Action<HTMLInputElement, string> = (node, value) => {
+export const typedValue: Action<TextField, string> = (node, value) => {
   let latest = value;
   const restore = (): void => {
     node.value = latest;

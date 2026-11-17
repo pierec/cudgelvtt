@@ -7,7 +7,7 @@ function press(overrides: Partial<KeyPress>): KeyPress {
   return { code: "", key: "", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false, inTextEntry: false, inSpaceControl: false, ...overrides };
 }
 
-const idle = { drawing: false, tool: "select" };
+const idle = { drawing: false, tool: "select", noteSelected: false, noteFocusPending: false };
 
 describe("keyDown", () => {
   it("holds Space for panning on the board but not on a control it presses", () => {
@@ -16,7 +16,7 @@ describe("keyDown", () => {
   });
 
   it("finishes or abandons the polygon being drawn with Enter or Esc, outside text fields", () => {
-    const drawing = { drawing: true, tool: "room" };
+    const drawing = { drawing: true, tool: "room", noteSelected: false, noteFocusPending: false };
 
     expect(keyDown(press({ key: "Enter" }), drawing)).toEqual({ command: "finish-polygon", preventDefault: true });
     expect(keyDown(press({ key: "Escape" }), drawing)).toEqual({ command: "abandon-polygon", preventDefault: true });
@@ -24,8 +24,25 @@ describe("keyDown", () => {
     expect(keyDown(press({ key: "Enter" }), idle).command).toBeNull();
   });
 
+  it("edits the selected note's text with Enter, unless a polygon is being drawn or a control keeps the key", () => {
+    const noted = { ...idle, noteSelected: true };
+
+    expect(keyDown(press({ key: "Enter" }), noted)).toEqual({ command: "edit-note", preventDefault: true });
+    expect(keyDown(press({ key: "Enter" }), { ...noted, drawing: true, tool: "room" }).command).toBe("finish-polygon");
+    expect(keyDown(press({ key: "Enter", inTextEntry: true, inSpaceControl: true }), noted).command).toBeNull();
+    expect(keyDown(press({ key: "Enter", inSpaceControl: true }), noted).command).toBeNull();
+  });
+
+  it("finishes a placed note's edit with Esc before its text field takes the focus", () => {
+    const pending = { ...idle, noteFocusPending: true };
+
+    expect(keyDown(press({ key: "Escape" }), pending)).toEqual({ command: "skip-note-edit", preventDefault: true });
+    expect(keyDown(press({ key: "Escape", inTextEntry: true }), pending).command).toBeNull();
+    expect(keyDown(press({ key: "Escape" }), { ...pending, drawing: true, tool: "room" }).command).toBe("abandon-polygon");
+  });
+
   it("drops the picked-up style with Esc under the paintbrush", () => {
-    expect(keyDown(press({ key: "Escape" }), { drawing: false, tool: "paintbrush" }).command).toBe("drop-style");
+    expect(keyDown(press({ key: "Escape" }), { drawing: false, tool: "paintbrush", noteSelected: false, noteFocusPending: false }).command).toBe("drop-style");
     expect(keyDown(press({ key: "Escape" }), idle).command).toBeNull();
   });
 
@@ -55,7 +72,7 @@ describe("keyDown", () => {
   });
 
   it("finishes the polygon with Shift+Enter", () => {
-    expect(keyDown(press({ key: "Enter", shiftKey: true }), { drawing: true, tool: "room" }).command).toBe("finish-polygon");
+    expect(keyDown(press({ key: "Enter", shiftKey: true }), { drawing: true, tool: "room", noteSelected: false, noteFocusPending: false }).command).toBe("finish-polygon");
   });
 
   it("undoes with Ctrl+Z or Cmd+Z and redoes with Shift, leaving text fields their own undo", () => {

@@ -19,10 +19,10 @@ import type { BoardObject, ChamberMeta, ObjectOpDraft, ObjectPatch, OpEvent, Pee
 import { updateOf } from "../domain/wire";
 import { changesOf, createHighlights, moveOffset } from "../render/highlight";
 import type { Highlights } from "../render/highlight";
-import { layout, noteText } from "../render/layout";
-import type { Measure, NoteText, RenderItem } from "../render/layout";
+import { layout } from "../render/layout";
+import type { Measure, RenderItem } from "../render/layout";
 import type { LabelText } from "../render/paint";
-import { FALLBACK_FILL, POINT_DOT_RADIUS } from "../render/style";
+import { POINT_DOT_RADIUS } from "../render/style";
 import { reorderedZ } from "./reorder";
 import { INVALID_DISPLAY_NAME, isLostSoul, isValidDisplayName, nameRefusalMessage, rememberName, rememberedName } from "./naming";
 
@@ -82,22 +82,10 @@ export interface Patching {
   patch: ObjectPatch;
 }
 
-// Where a note's text is edited: over the note on the board, or in the reading view ([UI-40e]).
-export type NotePlace = "board" | "reader";
-
+// The note whose text field in the popover has the focus, and its text when the edit began ([UI-42b]).
 export interface NoteEdit {
   id: string;
   original: string;
-  place: NotePlace;
-}
-
-// The reading view: the note it shows, whether its text is being edited there, and the text laid out at the note's
-// own size whatever the zoom, wrapped at the panel's width when the note wraps ([UI-40b]).
-export interface ReadingView extends NoteText {
-  id: string;
-  editing: boolean;
-  wrap: boolean;
-  color: string;
 }
 
 const NOTICE_MS = 6000;
@@ -114,6 +102,10 @@ const REFUSAL_MESSAGES: Record<string, string> = {
   payload_too_large: "That change is too large.",
 };
 
+function isOnly(ids: readonly string[], id: string): boolean {
+  return ids.length === 1 && ids[0] === id;
+}
+
 export class BoardStore {
   readonly chamberPath: string;
   readonly model: Model = createModel();
@@ -122,7 +114,7 @@ export class BoardStore {
 
   tool = $state<Tool>("select");
   snapping = $state(true);
-  selection = $state.raw<string[]>([]);
+  #selection = $state.raw<string[]>([]);
   notices = $state.raw<Notice[]>([]);
   presenceNotices = $state.raw<PresenceNotice[]>([]);
   connection = $state<Connection>("connecting");
@@ -137,9 +129,8 @@ export class BoardStore {
   namePrompt = $state.raw<NamePrompt>({ open: false, name: "", refusal: "" });
   noteEdit = $state.raw<NoteEdit | null>(null);
   noteText = $state("");
-  // The note in this tab's reading view, never sent or stored ([UI-40c]), and the width its text wraps at.
-  reading = $state<string | null>(null);
-  readingWidth = $state(0);
+  // The note whose text field is to take the focus once its popover shows ([UI-24b], [UI-42c]).
+  noteFocus = $state<string | null>(null);
   toolStyles = $state.raw<Partial<Record<Tool, Style>>>({});
 
   canvas: HTMLCanvasElement | null = null;
@@ -182,9 +173,22 @@ export class BoardStore {
     if (this.noteEdit && !this.shown.has(this.noteEdit.id)) {
       this.noteEdit = null;
     }
+  }
 
-    if (this.reading !== null && !this.shown.has(this.reading)) {
-      this.reading = null;
+  get selection(): string[] {
+    return this.#selection;
+  }
+
+  // An edit ends when the selection is no longer its note alone ([UI-4b]), and a focus asked for another note lapses.
+  set selection(ids: string[]) {
+    this.#selection = ids;
+
+    if (this.noteEdit && !isOnly(ids, this.noteEdit.id)) {
+      this.finishNote();
+    }
+
+    if (this.noteFocus !== null && ids.length > 0 && !isOnly(ids, this.noteFocus)) {
+      this.noteFocus = null;
     }
   }
 
@@ -276,6 +280,7 @@ export class BoardStore {
 
   selectTool(tool: Tool): void {
     this.finishNote();
+    this.noteFocus = null;
     this.abandonPolygon();
     this.tool = tool;
     this.brushStyle = null;
@@ -481,10 +486,10 @@ export class BoardStore {
     this.history.redo();
   }
 
-  // Opens a note's text for editing at `place`, ending any edit open elsewhere ([UI-40e]).
-  openNote(id: string, place: NotePlace = "board"): void {
+  // The note's text field took the focus: its edit begins from the note's current text ([UI-42b]).
+  openNote(id: string): void {
     const object = this.shown.get(id);
-    if (!object || object.kind !== "note" || (this.noteEdit?.id === id && this.noteEdit.place === place)) {
+    if (!object || object.kind !== "note" || this.noteEdit?.id === id) {
       return;
     }
 
@@ -492,49 +497,19 @@ export class BoardStore {
 
     const text = String(object.props?.text ?? "");
     this.noteText = text;
-    this.noteEdit = { id, original: text, place };
+    this.noteEdit = { id, original: text };
   }
 
-  // One reading view per tab: reading another note replaces it ([UI-40g]).
-  openReadingView(id: string): void {
-    if (this.shown.get(id)?.kind !== "note" || this.reading === id) {
-      return;
-    }
-
-    this.finishReadingEdit();
-    this.reading = id;
+  // Asks for the text field of note `id` to take the focus as soon as its popover shows ([UI-24b], [UI-42c]).
+  focusNoteText(id: string): void {
+    this.noteFocus = id;
   }
 
-  closeReadingView(): void {
-    this.finishReadingEdit();
-    this.reading = null;
-  }
-
-  finishReadingEdit(): void {
-    if (this.noteEdit?.place === "reader") {
-      this.finishNote();
-    }
-  }
-
-  readingView(): ReadingView | null {
-    const object = this.reading === null ? undefined : this.shown.get(this.reading);
-    if (object?.kind !== "note") {
-      return null;
-    }
-
-    return {
-      id: object.id,
-      editing: this.noteEdit?.id === object.id && this.noteEdit.place === "reader",
-      wrap: object.props?.wrap !== false,
-      color: object.props?.color || FALLBACK_FILL,
-      ...noteText(object, this.readingWidth, this.measure),
-    };
-  }
-
-  // Ends the note edit, or only `edit` when given; an edit that changed the text is committed, one whose note is gone
-  // is dropped.
-  finishNote(edit: NoteEdit | null = this.noteEdit): void {
-    if (!edit || edit !== this.noteEdit) {
+  // Ends the note edit; one that changed the text is committed with the field's text, which wins over other members'
+  // changes made meanwhile ([UI-4b], [UI-4d], [UI-42e]); one whose note is gone is dropped ([UI-42g]).
+  finishNote(): void {
+    const edit = this.noteEdit;
+    if (!edit) {
       return;
     }
 

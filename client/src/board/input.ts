@@ -180,6 +180,12 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
       case "abandon-polygon":
         store.abandonPolygon();
         break;
+      case "edit-note":
+        editSelectedNote();
+        break;
+      case "skip-note-edit":
+        store.noteFocus = null;
+        break;
       case "drop-style":
         store.brushStyle = null;
         break;
@@ -198,6 +204,19 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
         store.redo();
         break;
     }
+  }
+
+  function editSelectedNote(): void {
+    const id = selectedNote();
+    if (id !== null) {
+      store.focusNoteText(id);
+    }
+  }
+
+  function selectedNote(): string | null {
+    const [only, ...others] = store.selectedObjects();
+
+    return only?.kind === "note" && others.length === 0 ? only.id : null;
   }
 
   function keydown(event: KeyboardEvent): void {
@@ -219,7 +238,7 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
         inTextEntry: matches(event.target, TEXT_ENTRY),
         inSpaceControl: matches(event.target, SPACE_ACTIVATED),
       },
-      { drawing: store.drawing !== null, tool: store.tool },
+      { drawing: store.drawing !== null, tool: store.tool, noteSelected: selectedNote() !== null, noteFocusPending: store.noteFocus !== null },
     );
 
     if (action.preventDefault) {

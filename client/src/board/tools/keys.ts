@@ -38,6 +38,8 @@ export const BOARD_SHORTCUTS: readonly { keys: readonly string[]; action: string
   { keys: ["Enter"], action: "finish the polygon being drawn" },
   { keys: ["Esc"], action: "abandon the polygon being drawn" },
   { keys: ["Esc"], action: "drop the picked-up style" },
+  { keys: ["Enter"], action: "edit the note text" },
+  { keys: ["Esc"], action: "finish editing the note" },
   { keys: ["Ctrl/Cmd+Z"], action: "undo" },
   { keys: ["Ctrl/Cmd+Shift+Z"], action: "redo" },
   { keys: ["Ctrl/Cmd+C"], action: "copy the selection" },
@@ -47,9 +49,13 @@ export const BOARD_SHORTCUTS: readonly { keys: readonly string[]; action: string
 export interface BoardKeyState {
   drawing: boolean;
   tool: string;
+  // One note is selected, and nothing else.
+  noteSelected: boolean;
+  // A note's text field is to take the focus once its popover shows.
+  noteFocusPending: boolean;
 }
 
-export type KeyCommand = "hold-space" | "finish-polygon" | "abandon-polygon" | "drop-style" | "choose-tool" | "delete" | "undo" | "redo";
+export type KeyCommand = "hold-space" | "finish-polygon" | "abandon-polygon" | "edit-note" | "skip-note-edit" | "drop-style" | "choose-tool" | "delete" | "undo" | "redo";
 
 export interface KeyAction {
   command: KeyCommand | null;
@@ -66,6 +72,14 @@ export function keyDown(press: KeyPress, state: BoardKeyState): KeyAction {
 
   if (state.drawing && (press.key === "Enter" || press.key === "Escape") && !press.inTextEntry) {
     return { command: press.key === "Enter" ? "finish-polygon" : "abandon-polygon", preventDefault: true };
+  }
+
+  if (press.key === "Escape" && state.noteFocusPending && !press.inTextEntry) {
+    return { command: "skip-note-edit", preventDefault: true };
+  }
+
+  if (press.key === "Enter" && state.noteSelected && !state.drawing && !press.inSpaceControl) {
+    return { command: "edit-note", preventDefault: true };
   }
 
   if (press.key === "Escape" && state.tool === "paintbrush") {

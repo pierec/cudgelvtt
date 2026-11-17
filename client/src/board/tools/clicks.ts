@@ -102,7 +102,7 @@ function placeNoteOrSelect(store: BoardStore, clicked: Point, shift: boolean): v
 
   place(store, placed);
   store.returnToSelect();
-  store.openNote(placed.id);
+  store.focusNoteText(placed.id);
 }
 
 const isPoi = (entry: RenderItem): boolean => entry.kind === "poi";
@@ -194,20 +194,12 @@ function removePolygonVertex(store: BoardStore, point: Point): boolean {
 }
 
 // A double click finishes the polygon being drawn ([UI-27b]); with the select tool it removes a polygon vertex
-// ([UI-28c]) or reopens a note for editing ([UI-4b]).
+// ([UI-28c]).
 export function doubleClick(store: BoardStore, point: Point): void {
   if (store.drawing) {
     finishPolygon(store);
-    return;
-  }
-
-  if (store.tool !== "select" || removePolygonVertex(store, point)) {
-    return;
-  }
-
-  const hit = entryUnder(store, point);
-  if (hit?.kind === "note") {
-    store.openNote(hit.id);
+  } else if (store.tool === "select") {
+    removePolygonVertex(store, point);
   }
 }
 

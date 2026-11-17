@@ -169,7 +169,7 @@ function lineItem(line: LineObject, objects: Objects, measure: Measure, dot: num
 // Measured over a run of columns, so a fractional advance does not drift.
 const ADVANCE_SAMPLE = "0".repeat(10);
 
-// A note's text laid out `textWidth` wide at its own size, as the board and the reading view draw it ([OBJ-9c] to
+// A note's text laid out `textWidth` wide at its own size, as the board draws it ([OBJ-9c] to
 // [OBJ-9l]).
 export interface NoteText {
   size: number;

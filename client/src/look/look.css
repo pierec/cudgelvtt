@@ -583,7 +583,11 @@
   color: var(--wound);
 }
 
-.board .note-editor {
+.board #popover.note {
+  max-width: calc(100vw - 16px);
+}
+
+.board #popover .note-text {
   color-scheme: light;
   color: #1a1a1a;
 }
