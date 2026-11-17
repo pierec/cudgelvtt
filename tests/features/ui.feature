@@ -66,7 +66,7 @@ Feature: User interface
   @UI-1d @ui
   Scenario: A tool key typed into a note leaves the tool unchanged
     Given a note "A" at (10, 10) sized 40 by 40
-    And Alice double-clicked "A"
+    And Alice opened "A" for editing
     When Alice presses the Q key
     Then the select tool is active
 
@@ -163,11 +163,30 @@ Feature: User interface
     Then a note exists at (100, 100) in Alice's model
     And the note editor is open
 
-  @UI-4b @ui
-  Scenario: Double-clicking re-opens a note
+  @UI-42 @ui
+  Scenario: Selecting a note shows its text in the popover
+    Given a note "Scrap" at (100, 100) sized 80 by 40 with text "HP 12"
+    When Alice clicks "Scrap"
+    Then the popover shows the note text "HP 12"
+
+  @UI-42 @ui
+  Scenario: The note popover takes 60% of the board
     Given a note "Scrap" at (100, 100) sized 80 by 40
-    When Alice double-clicks "Scrap"
-    Then the note editor is open
+    When Alice selects "Scrap"
+    Then the note popover takes 60% of the board
+
+  @UI-42 @ui
+  Scenario: The note text field takes the remaining height
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    When Alice selects "Scrap"
+    Then the note text field takes the remaining height
+
+  @UI-42 @ui
+  Scenario: Long note text scrolls in the popover
+    Given a note "Scrap" at (100, 100) sized 80 by 40 with 60 lines of text
+    When Alice selects "Scrap"
+    Then the note text field takes the remaining height
+    And the note text field scrolls
 
   @UI-4b @ui
   Scenario: Note text is sent when editing ends
@@ -180,7 +199,7 @@ Feature: User interface
   @UI-4d @ui
   Scenario: Ending an unchanged edit sends nothing
     Given a note "Scrap" at (100, 100) sized 80 by 40
-    When Alice double-clicks "Scrap"
+    When Alice opens "Scrap" for editing
     And Alice finishes editing
     Then Alice sent no op during the gesture
 
@@ -516,7 +535,6 @@ Feature: User interface
       | tool          |
       | view          |
       | snapping      |
-      | reader        |
 
   @UI-13 @ui
   Scenario: A presence notice is kept apart from other notices
@@ -648,122 +666,92 @@ Feature: User interface
     And an image "Map" referencing that upload at (100, 100) sized 300 by 200 with rot 45 labelled "Cellar"
     Then Alice's render list labels "Map" with "Cellar" centered below its drawn extent
 
-  @UI-40 @ui
-  Scenario: The read button opens a note in the reading view
+  @UI-42 @ui
+  Scenario: A group selection shows no note text
+    Given a note "A" at (100, 100) sized 80 by 40
+    And a note "B" at (300, 100) sized 80 by 40
+    When Alice selects "A, B"
+    Then the popover shows no note text
+
+  @UI-42b @ui
+  Scenario: Selecting a note leaves Delete on the board
     Given a note "Scrap" at (100, 100) sized 80 by 40
     And Alice selected "Scrap"
-    When Alice clicks read in the popover
-    Then Alice's reading view shows "Scrap"
+    When Alice presses Del
+    Then "Scrap" is gone from Alice's board
 
-  @UI-40b @ui
-  Scenario: The reading view shows the text the note clips
-    Given a note "Scrap" at (100, 100) sized 40 by 20 with text "line after line after line after line after line after line"
-    When Alice reads "Scrap"
-    Then Alice's reading view shows the whole text of "Scrap"
-
-  @UI-40b @ui
-  Scenario: The reading view keeps its text size when the board zooms
-    Given a note "Scrap" at (100, 100) sized 80 by 40 with text "HP 12"
-    And Alice is reading "Scrap"
-    When Alice scrolls the wheel over the canvas
-    Then Alice's reading view text keeps its size
-
-  @UI-40b @ui
-  Scenario: The reading view keeps a line of an unwrapped note whole
-    Given a note "Sheet" at (100, 100) sized 40 by 20 with wrap off and text "the quick brown fox jumps over the lazy dog"
-    When Alice reads "Sheet"
-    Then Alice's reading view shows exactly 1 line
-
-  @UI-40c @ui
-  Scenario: Opening the reading view sends no op
+  @UI-42c @UI-35b @ui
+  Scenario: Enter opens the selected note's text for editing
     Given a note "Scrap" at (100, 100) sized 80 by 40
-    When Alice reads "Scrap"
-    Then Alice sent no op during the gesture
+    And Alice selected "Scrap"
+    When Alice presses Enter
+    Then the note editor is open
 
-  @UI-40c @ui
-  Scenario: A reload closes the reading view
+  @UI-4b @ui
+  Scenario: Selecting another object sends the note text
+    Given a note "A" at (100, 100) sized 80 by 40
+    And a note "B" at (300, 100) sized 80 by 40
+    And Alice opened "A" for editing
+    And Alice typed "hidden door"
+    When Alice clicks "B"
+    Then Alice sent exactly 1 op during the gesture
+    And "A" has text "hidden door" in Alice's model
+
+  @UI-4b @ui
+  Scenario: Clicking empty board sends the note text
     Given a note "Scrap" at (100, 100) sized 80 by 40
-    And Alice is reading "Scrap"
-    When Alice reloads the page
-    Then Alice's reading view is closed
-
-  @UI-40d @ui
-  Scenario: Another member's edit shows in the reading view
-    Given a note "Scrap" at (100, 100) sized 80 by 40 with text "old"
-    And Alice is reading "Scrap"
-    When another member changes the text of "Scrap" to "new"
-    Then Alice's reading view shows the line "new"
-
-  @UI-40d @ui
-  Scenario: Deleting the note closes the reading view
-    Given a note "Scrap" at (100, 100) sized 80 by 40
-    And Alice is reading "Scrap"
-    When another member deletes "Scrap"
-    Then Alice's reading view is closed
-
-  @UI-40e @ui
-  Scenario: Double-clicking the reading view edits the note
-    Given a note "Scrap" at (100, 100) sized 80 by 40 with text "HP 12"
-    And Alice is reading "Scrap"
-    When Alice double-clicks the reading view
-    Then Alice's reading view is editing
-
-  @UI-40e @UI-4b @ui
-  Scenario: Text edited in the reading view is sent when editing ends
-    Given a note "Scrap" at (100, 100) sized 80 by 40
-    And Alice is reading "Scrap"
-    When Alice edits the reading view typing "hidden door"
-    And Alice finishes editing
+    And Alice opened "Scrap" for editing
+    And Alice typed "hidden door"
+    When Alice clicks (400, 300) with the select tool
     Then Alice sent exactly 1 op during the gesture
     And "Scrap" has text "hidden door" in Alice's model
 
-  @UI-40e @ui
-  Scenario: Editing on the board ends the edit in the reading view
+  @UI-42d @ui
+  Scenario: Esc in the note text keeps the note selected
     Given a note "Scrap" at (100, 100) sized 80 by 40
-    And a note "Other" at (300, 100) sized 80 by 40
-    And Alice is reading "Scrap"
-    And Alice edited the reading view typing "hidden door"
-    When Alice double-clicks "Other"
-    Then "Scrap" has text "hidden door" in Alice's model
-
-  @UI-40f @ui
-  Scenario: Esc closes the reading view
-    Given a note "Scrap" at (100, 100) sized 80 by 40
-    And Alice is reading "Scrap"
+    And Alice opened "Scrap" for editing
+    And Alice typed "hidden door"
     When Alice presses Esc
-    Then Alice's reading view is closed
+    Then the selection is "Scrap"
+    And the note editor is closed
 
-  @UI-40f @ui
-  Scenario: The close button closes the reading view
+  @UI-24b @UI-4 @ui
+  Scenario: A placed note's text takes the focus
+    When Alice clicks (100, 100) with the note tool
+    Then the selection is the new note
+    And the note editor is open
+
+  @UI-42e @ui
+  Scenario: Another member's edit leaves the text being typed alone
+    Given a note "Scrap" at (100, 100) sized 80 by 40 with text "old"
+    And Alice opened "Scrap" for editing
+    And Alice typed " mine"
+    When another member changes the text of "Scrap" to "theirs"
+    Then the popover shows the note text "old mine"
+
+  @UI-42e @ui
+  Scenario: The edit being typed wins over another member's
+    Given a note "Scrap" at (100, 100) sized 80 by 40 with text "old"
+    And Alice opened "Scrap" for editing
+    And Alice typed " mine"
+    And another member changed the text of "Scrap" to "theirs"
+    When Alice finishes editing
+    Then "Scrap" has text "old mine" in Alice's model
+
+  @UI-42f @ui
+  Scenario: Another member's edit shows in an unfocused note text
+    Given a note "Scrap" at (100, 100) sized 80 by 40 with text "old"
+    And Alice selected "Scrap"
+    When another member changes the text of "Scrap" to "theirs"
+    Then the popover shows the note text "theirs"
+
+  @UI-42g @ui
+  Scenario: A note deleted during an edit sends nothing
     Given a note "Scrap" at (100, 100) sized 80 by 40
-    And Alice is reading "Scrap"
-    When Alice closes the reading view
-    Then Alice's reading view is closed
-
-  @UI-40f @ui
-  Scenario: Esc while editing in the reading view ends the edit first
-    Given a note "Scrap" at (100, 100) sized 80 by 40
-    And Alice is reading "Scrap"
-    And Alice edited the reading view typing "hidden door"
-    When Alice presses Esc
-    Then Alice's reading view shows "Scrap" without editing
-    And "Scrap" has text "hidden door" in Alice's model
-
-  @UI-40g @ui
-  Scenario: Reading another note replaces the reading view
-    Given a note "A" at (100, 100) sized 80 by 40
-    And a note "B" at (300, 100) sized 80 by 40
-    And Alice is reading "A"
-    When Alice reads "B"
-    Then Alice's reading view shows "B"
-
-  @UI-40g @ui
-  Scenario: A click on the board selects while the reading view is open
-    Given a note "A" at (100, 100) sized 80 by 40
-    And a note "B" at (300, 100) sized 80 by 40
-    And Alice is reading "A"
-    When Alice clicks "B"
-    Then the selection is "B"
+    And Alice opened "Scrap" for editing
+    And Alice typed "hidden door"
+    When another member deletes "Scrap"
+    Then Alice sent no op during the gesture
 
   @UI-41 @ui
   Scenario: The wrap checkbox turns wrapping off
@@ -1921,7 +1909,7 @@ Feature: User interface
     Given a note "A" at (100, 100) sized 40 by 40
     And Alice selected "A"
     And Alice pressed Ctrl+C
-    And Alice double-clicked "A"
+    And Alice opened "A" for editing
     When Alice presses Ctrl+V
     Then Alice sent no op during the gesture
 
@@ -1929,7 +1917,7 @@ Feature: User interface
   Scenario: Ctrl+V while editing a note pastes no image
     Given a note "A" at (100, 100) sized 40 by 40
     And Alice has a 400 by 200 image on the clipboard
-    And Alice double-clicked "A"
+    And Alice opened "A" for editing
     When Alice presses Ctrl+V
     Then Alice sent no upload during the gesture
 
@@ -2047,6 +2035,8 @@ Feature: User interface
       | Enter            | finish the polygon       |
       | Esc              | abandon the polygon      |
       | Esc              | drop the picked-up style |
+      | Enter            | edit the note text       |
+      | Esc              | finish editing the note  |
       | Ctrl/Cmd+Z       | undo                     |
       | Ctrl/Cmd+Shift+Z | redo                     |
       | Ctrl/Cmd+C       | copy                     |
