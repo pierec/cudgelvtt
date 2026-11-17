@@ -605,6 +605,19 @@ Feature: User interface
       | shape    | vertices                                                          |
       | rect     | (100, 100) (300, 100) (300, 220) (100, 220)                       |
 
+  @UI-45 @ui
+  Scenario: Grid lines show over a room fill
+    Given the grid period is 20
+    And a rect room "Hall" at (100, 100) sized 80 by 60
+    Then Alice's canvas shows grid lines inside "Hall"
+
+  @UI-45 @ui
+  Scenario: A POI covers grid lines inside a room
+    Given the grid period is 20
+    And a rect room "Hall" at (100, 100) sized 80 by 60
+    And a rect POI "Gate" at (108, 108) sized 4 by 4 with color "#ff0000"
+    Then Alice's canvas shows red at the center of "Gate"
+
   @UI-15 @ui
   Scenario: An ellipse room is inscribed in its box
     Given an ellipse room "Hall" at (100, 100) sized 200 by 120

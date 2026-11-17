@@ -117,11 +117,24 @@ Feature: Room semantics
       Then "Hut" has no parent in Alice's model
 
     @ROOM-8 @ui
-    Scenario: Children draw directly above their room
+    Scenario: Children draw above every room
       Given a rect room "Low" at (0, 0) sized 100 by 100 with z 1
       And a note "Child" at (5, 5) sized 10 by 10 with z 100 inside "Low"
       And a rect room "High" at (200, 0) sized 100 by 100 with z 2
-      Then Alice's draw order is "Low, Child, High"
+      Then Alice's draw order is "Low, High, Child"
+
+    @ROOM-8 @ui
+    Scenario: A low-z child draws above a high-z room
+      Given a rect room "Hall" at (0, 0) sized 100 by 100 with z 100
+      And a note "Child" at (5, 5) sized 10 by 10 with z -10 inside "Hall"
+      And a rect room "Beyond" at (200, 0) sized 100 by 100 with z 200
+      Then Alice's draw order is "Hall, Beyond, Child"
+
+    @ROOM-8b @ui
+    Scenario: A high-z room draws below a POI
+      Given a rect room "Hall" at (100, 100) sized 100 by 100 with z 1000
+      And a rect POI "Gate" at (115, 115) sized 10 by 10 with z -100
+      Then Alice's draw order is "Hall, Gate"
 
   Rule: Server handling of containment
 
