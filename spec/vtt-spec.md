@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.47, frozen for the v1 acceptance suite.
+Status: v0.48, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -182,7 +182,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-9b] A note's `w,h` are explicit and user-resizable.
 - [OBJ-9c] A note with `wrap` on MUST wrap its text within the box: a line too long for the box breaks after the last space that fits, every other space is kept, and a word wider than the box breaks between characters.
 - [OBJ-9d] Note text overflow MUST be clipped, with a visual indicator.
-- [OBJ-9e] Note text is drawn in a monospace font with every space kept; a tab advances to the next multiple of 4 columns.
+- [OBJ-9e] Note text is drawn in Courier Prime, a monospaced font, with every space kept; a tab advances to the next multiple of 4 columns.
 - [OBJ-9f] A note line that starts with one to three `#` and a space is a heading: it is drawn without that prefix, in bold, larger than body text, and so are its wrapped continuations. A `#` not followed by a space is drawn as written.
 - [OBJ-9g] Note text of at least one character between a `**` and the next `**` on the same line is drawn bold, without the markers, also across a wrap. A `**` with no closing `**` on its line is drawn as written.
 - [OBJ-9h] A note line holding only three or more `-`, apart from trailing spaces, is drawn as a horizontal rule across the text width, one line high.
@@ -542,6 +542,8 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 
 The spec defines screens, tools and interaction behaviors, not pixels.
 
+*(informative — note appearance: notes read as warm parchment, with a light fill and dark ink. This look is reviewed through screenshots.)*
+
 ### Screens
 
 *(informative — wireframes)*
@@ -726,13 +728,14 @@ Selected-room popover:
 - [UI-40g] (tombstone) withdrawn: a note's text is edited in its popover ([UI-42]).
 - [UI-41] The popover of one selected note offers a `wrap` checkbox, which changes the note's `wrap` with one `update`.
 - [UI-41b] The note tool places notes with `wrap` on.
-- [UI-42] The popover of one selected note is 60% as tall as the board's canvas area and offers the note's text in a monospace text field filling the popover's remaining height; the field wraps lines when the note's `wrap` is on and otherwise scrolls sideways, and scrolls when its text exceeds the field; no other selection's popover offers one.
+- [UI-42] The popover of one selected note is 60% as tall as the board's canvas area and offers the note's text in a Courier Prime monospace text field filling the popover's remaining height; the field wraps lines when the note's `wrap` is on and otherwise scrolls sideways, and scrolls when its text exceeds the field; no other selection's popover offers one.
 - [UI-42b] Selecting a note leaves keyboard focus on the board; only a click into its text field, placing the note ([UI-4]), or Enter ([UI-42c]) focuses the field.
 - [UI-42c] Enter, with one note selected and no polygon being drawn, focuses that note's text field with the cursor at the end.
 - [UI-42d] Esc in a note's text field ends the edit ([UI-4b]) and returns keyboard focus to the board; the note stays selected and its popover open.
 - [UI-42e] While a note's text field has focus, other members' changes to the note's text leave the field unchanged, and ending the edit sends the field's text, which wins last-write-wins ([OPS-9b]).
 - [UI-42f] While a note's text field does not have focus, it shows the note's current text, other members' changes included.
 - [UI-42g] When the note is deleted while its text is being edited, the edit ends and sends nothing.
+- [UI-43] The default color of a note is #f2e3bd.
 
 ## TRACE — Traceability
 
@@ -754,6 +757,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.48: notes read as parchment rather than sticky notes. Note text, on the canvas and in the popover editor, uses the already self-hosted Courier Prime monospace face; the note default fill becomes #f2e3bd, while notes already stored with a color keep it. Look is reviewed through screenshots. Wire and storage are unchanged. Reworded [OBJ-9e], [UI-42]; added [UI-43].
 - v0.47: a note's text is edited in its popover, no longer on the board or in a separate reading view. The popover of one selected note follows the selection like the rest of the popover and is 60% as tall as the board's canvas area; a monospace field with the note's source fills the popover's remaining height and scrolls when the text is longer. Selecting a note leaves the keyboard on the board; a click into the field, placing a note, or Enter starts editing. The text is sent as one `update` when the field loses focus, when the selection changes, or on Esc, which returns the keyboard to the board and keeps the note selected. Another member's change never replaces the text being typed, and the edit that ends later wins. Double-clicking a note no longer edits it, and the reading view is withdrawn. Wire and storage are unchanged. Reworded [UI-4], [UI-4b], [UI-13], [UI-24b], [UI-35b]; withdrew [UI-40] to [UI-40g]; added [UI-42] to [UI-42g].
 - v0.46: a note can hold a character sheet. Note text is drawn in a monospace font with every space kept, so hand-aligned columns and pipe tables line up. A new `wrap` prop, a checkbox in the popover and part of a note's style, chooses between wrapping at spaces within the box, as notes did, and breaking only where a line ends, so a wide sheet stays intact and its overflow is clipped. A tiny markdown subset is drawn on the canvas: `#` headings, `**bold**` and `---` rules, with `\` to keep a marker as written; nothing else is interpreted, and HTML never is. The editor always shows the source. Existing notes change appearance: they turn monospace, and a line starting `# `, a `**…**` pair or a `---` line in them is now drawn as markup. A per-tab reading view, opened from a selected note's popover, shows the whole text at a readable size, scrolls, and can edit it without resizing the note for everyone. `wrap` is required on the wire like every other prop, so a note add without it is rejected, including one pasted from a copy made before this change; notes stored before this change load with `wrap` on (ADR 0046). Two members editing one note still resolve last-write-wins on the whole text. Reworded [OBJ-9], [OBJ-9c], [UI-12], [UI-13], [UI-23b]; added [OBJ-9e] to [OBJ-9l], [UI-40] to [UI-40g], [UI-41], [UI-41b].
 - v0.45: an image carries a label like a room, POI or line, so a map or handout can be captioned on the board. The label is drawn centered just below the image, below the upright box around it when the image is rotated, so it never covers the picture. It is edited in the popover and can be dragged off its default position. `label` is required on image props like on the other labelled kinds, so an image add without it is rejected, including one pasted from a copy made before this change. Images stored before this change load with an empty label (ADR 0045). Reworded [OBJ-10], [OBJ-17], [UI-13], [UI-29]; added [UI-39].
