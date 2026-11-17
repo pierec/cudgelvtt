@@ -140,7 +140,7 @@ describe("presence", () => {
 
 describe("new objects", () => {
   it("builds a note with its defaults", () => {
-    expect(newNote("n", 3, 4)).toEqual({ id: "n", kind: "note", parent: "", x: 3, y: 4, w: 100, h: 60, rot: 0, props: { text: "", color: "#ffd966", size: 14, wrap: true } });
+    expect(newNote("n", 3, 4)).toEqual({ id: "n", kind: "note", parent: "", x: 3, y: 4, w: 100, h: 60, rot: 0, props: { text: "", color: "#f2e3bd", size: 14, wrap: true } });
   });
 
   it("fits a dropped image within 400 on its longer side, keeping its aspect", () => {
@@ -370,7 +370,7 @@ describe("shapePatch", () => {
 describe("defaultColorOf", () => {
   it("names each kind's default color", () => {
     expect(defaultColorOf("room")).toBe("#d9d2c3");
-    expect(defaultColorOf("note")).toBe("#ffd966");
+    expect(defaultColorOf("note")).toBe("#f2e3bd");
     expect(defaultColorOf("line")).toBe("#6b5b45");
     expect(defaultColorOf("poi")).toBe("#c9a66b");
   });

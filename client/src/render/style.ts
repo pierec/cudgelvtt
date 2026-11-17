@@ -2,6 +2,9 @@
 
 export const SELECTION_COLOR = "#1f6feb";
 export const FALLBACK_FILL = "#ffffff";
+// The self-hosted face canvas note text is measured and drawn in, and the popover field uses ([OBJ-9e]).
+export const NOTE_FONT_FAMILY = "Courier Prime";
+export const NOTE_FONT = `"${NOTE_FONT_FAMILY}", ui-monospace, monospace`;
 export const NOTE_PADDING = 4;
 export const DEFAULT_NOTE_SIZE = 14;
 export const LINE_HEIGHT_RATIO = 1.25;

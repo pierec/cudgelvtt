@@ -3,6 +3,7 @@
   import { isIdle } from "../render/highlight";
   import { createImageCache, draw } from "../render/paint";
   import { paletteOf } from "../render/palette";
+  import { NOTE_FONT_FAMILY } from "../render/style";
   import type { Point } from "../domain/wire";
   import type { BoardStore } from "../state/board.svelte";
   import { createInput } from "./input";
@@ -47,6 +48,21 @@
     input = createInput(store, canvas);
     store.canvas = canvas;
 
+    // The measuring context and this one share the document's fonts. Re-layout once Courier Prime is
+    // ready so note measurement and drawing agree on the same, loaded face ([OBJ-9e]).
+    let mounted = true;
+    if (document.fonts) {
+      void document.fonts.load(`14px "${NOTE_FONT_FAMILY}"`).then(
+        () => {
+          if (mounted) {
+            store.refresh();
+            paint();
+          }
+        },
+        () => {},
+      );
+    }
+
     const resized = new ResizeObserver(() => {
       canvas.width = Math.round(canvas.clientWidth * devicePixelRatio);
       canvas.height = Math.round(canvas.clientHeight * devicePixelRatio);
@@ -58,6 +74,7 @@
     canvas.addEventListener("wheel", wheel, { passive: false });
 
     return () => {
+      mounted = false;
       resized.disconnect();
       canvas.removeEventListener("wheel", wheel);
     };

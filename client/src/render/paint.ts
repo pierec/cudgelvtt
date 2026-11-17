@@ -11,7 +11,7 @@ import { outlinePoints } from "./layout";
 import type { ItemLabel, LineItem, Measure, NoteItem, NoteLine, RenderItem } from "./layout";
 import { headingSize, weightRuns } from "./note-text";
 import type { Palette } from "./palette";
-import { FALLBACK_FILL, NOTE_PADDING, SELECTION_COLOR, SIZE_READOUT_SIZE } from "./style";
+import { FALLBACK_FILL, NOTE_FONT, NOTE_PADDING, SELECTION_COLOR, SIZE_READOUT_SIZE } from "./style";
 
 const SELECTION_LINE_WIDTH = 3;
 const NOTE_TEXT_COLOR = "#1a1a1a";
@@ -19,7 +19,6 @@ const LABEL_HALO_RATIO = 0.25;
 const GRID_ALPHA = 0.08;
 const CLIP_MARK_COLOR = "#c0392b";
 const LABEL_FONT = "sans-serif";
-const NOTE_FONT = "ui-monospace, monospace";
 const RULE_WIDTH_RATIO = 0.08;
 const HANDLE_SIZE = 8;
 const EDGE_HANDLE_SIZE = 6;

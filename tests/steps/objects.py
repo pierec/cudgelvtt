@@ -45,7 +45,7 @@ def poly_points(points: list[tuple[float, float]]) -> list[JSON]:
 
 def default_props(kind: str) -> JSON:
     if kind == "note":
-        return {"text": "", "color": "#ffd966", "size": 14, "wrap": True}
+        return {"text": "", "color": "#f2e3bd", "size": 14, "wrap": True}
     if kind == "room":
         return {"shape": "rect", "label": "", "color": "#d9d2c3"}
     if kind == "line":

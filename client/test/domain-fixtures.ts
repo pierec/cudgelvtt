@@ -5,7 +5,7 @@ export function room(id: string, x: number, y: number, w: number, h: number, ext
 }
 
 export function note(id: string, x: number, y: number, extra: Partial<NoteObject> = {}): NoteObject {
-  return { id, kind: "note", parent: "", x, y, w: 100, h: 60, rot: 0, z: 1, props: { text: "", color: "#ffd966", size: 14, wrap: true }, ...extra };
+  return { id, kind: "note", parent: "", x, y, w: 100, h: 60, rot: 0, z: 1, props: { text: "", color: "#f2e3bd", size: 14, wrap: true }, ...extra };
 }
 
 export function poi(id: string, x: number, y: number, extra: Partial<PoiObject> = {}, props: Partial<PoiProps> = {}): PoiObject {

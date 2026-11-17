@@ -43,7 +43,7 @@ interface BoxPropsOf {
   poi: PoiProps;
 }
 
-const NOTE_DEFAULTS = { w: 100, h: 60, props: { text: "", color: "#ffd966", size: 14, wrap: true } };
+const NOTE_DEFAULTS = { w: 100, h: 60, props: { text: "", color: "#f2e3bd", size: 14, wrap: true } };
 
 const BOX_PROPS: { [K in BoxKind]: () => BoxPropsOf[K] } = {
   room: () => ({ shape: "rect", label: "", color: "#d9d2c3" }),
