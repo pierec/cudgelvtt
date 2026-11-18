@@ -158,10 +158,10 @@ Feature: User interface
     And "Pool" has 16 points in Alice's model
 
   @UI-4 @ui
-  Scenario: The note tool places a note in edit mode
+  Scenario: The note tool opens the new note's page
     When Alice clicks (100, 100) with the note tool
     Then a note exists at (100, 100) in Alice's model
-    And the note editor is open
+    And the note page is open
 
   @UI-43 @ui
   Scenario: A placed note uses the parchment default
@@ -169,29 +169,79 @@ Feature: User interface
     Then the new note has color "#f2e3bd" in Alice's model
 
   @UI-42 @ui
-  Scenario: Selecting a note shows its text in the popover
+  Scenario: Double-clicking a note opens its page
     Given a note "Scrap" at (100, 100) sized 80 by 40 with text "HP 12"
-    When Alice clicks "Scrap"
-    Then the popover shows the note text "HP 12"
+    When Alice double-clicks "Scrap"
+    Then the note page is open
+    And the selection is "Scrap"
+    And Alice's render list includes "Scrap"
 
-  @UI-42 @ui
-  Scenario: The note popover takes 60% of the board
+  @UI-46k @ui
+  Scenario: The note page holds the source text
+    Given a note "Sheet" at (100, 100) sized 140 by 80 with text:
+      """
+      # Inventory
+      Potion **2**
+      """
+    When Alice double-clicks "Sheet"
+    Then the note page field holds:
+      """
+      # Inventory
+      Potion **2**
+      """
+
+  @UI-46 @ui
+  Scenario: The note page opens near its note
     Given a note "Scrap" at (100, 100) sized 80 by 40
-    When Alice selects "Scrap"
-    Then the note popover takes 60% of the board
+    When Alice double-clicks "Scrap"
+    Then the note page is open near "Scrap"
 
-  @UI-42 @ui
-  Scenario: The note text field takes the remaining height
+  @UI-46 @ui
+  Scenario: A note at the viewport edge opens a clamped page
+    Given a note "Edge" at (1180, 620) sized 60 by 40
+    When Alice double-clicks "Edge"
+    Then the note page lies inside the viewport
+
+  @UI-46b @ui
+  Scenario: The note page size ignores the note's box
+    Given a note "Small" at (100, 100) sized 80 by 40
+    And a note "Large" at (500, 100) sized 500 by 300
+    When Alice opens the pages of "Small" and "Large"
+    Then the two note pages have the same size
+
+  @UI-46b @ui
+  Scenario: The note page size ignores zoom
     Given a note "Scrap" at (100, 100) sized 80 by 40
-    When Alice selects "Scrap"
-    Then the note text field takes the remaining height
+    And Alice opened "Scrap" for editing
+    And Alice recorded the note page size
+    When Alice zoomed the view
+    And Alice opens "Scrap" for editing
+    Then the note page keeps its recorded size
 
-  @UI-42 @ui
-  Scenario: Long note text scrolls in the popover
+  @UI-46c @ui
+  Scenario: Long note text scrolls on the page
     Given a note "Scrap" at (100, 100) sized 80 by 40 with 60 lines of text
-    When Alice selects "Scrap"
-    Then the note text field takes the remaining height
-    And the note text field scrolls
+    When Alice opens "Scrap" for editing
+    Then the note page field scrolls
+
+  @UI-46m @ui
+  Scenario: The note page shows about 25 lines without scrolling
+    Given a note "Sheet" at (100, 100) sized 80 by 40 with 25 lines of text
+    When Alice opens "Sheet" for editing
+    Then the note page field shows about 25 lines
+    And the note page field does not scroll vertically
+
+  @UI-46l @ui
+  Scenario: The page field scrolls sideways with wrap off
+    Given a note "Scrap" at (100, 100) sized 200 by 80 with wrap off and text "one two three four five six seven eight nine ten one two three four five six seven eight nine ten"
+    When Alice double-clicks "Scrap"
+    Then the page field scrolls sideways
+
+  @UI-46l @ui
+  Scenario: The page field wraps with wrap on
+    Given a note "Scrap" at (100, 100) sized 200 by 80 with text "one two three four five six seven eight nine ten one two three four five six seven eight nine ten"
+    When Alice double-clicks "Scrap"
+    Then the page field wraps its text
 
   @UI-4b @ui
   Scenario: Note text is sent when editing ends
@@ -684,29 +734,72 @@ Feature: User interface
     And an image "Map" referencing that upload at (100, 100) sized 300 by 200 with rot 45 labelled "Cellar"
     Then Alice's render list labels "Map" with "Cellar" centered below its drawn extent
 
-  @UI-42 @ui
-  Scenario: A group selection shows no note text
+  @UI-42b @ui
+  Scenario: A group selection opens no note page
     Given a note "A" at (100, 100) sized 80 by 40
     And a note "B" at (300, 100) sized 80 by 40
     When Alice selects "A, B"
-    Then the popover shows no note text
+    Then no note page is open
+    And the popover shows no note text
+
+  @UI-46g @ui
+  Scenario: The note popover keeps front, back and delete
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    And Alice selected "Scrap"
+    Then the popover shows only "front, back, delete"
+    And no note page is open
+
+  @UI-7b @ui
+  Scenario: The note popover deletes the note
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    And Alice selected "Scrap"
+    When Alice clicks delete in the popover
+    Then "Scrap" is gone from Alice's board
 
   @UI-42b @ui
-  Scenario: Selecting a note leaves Delete on the board
+  Scenario: Selecting a note opens no page
     Given a note "Scrap" at (100, 100) sized 80 by 40
     And Alice selected "Scrap"
     When Alice presses Del
-    Then "Scrap" is gone from Alice's board
+    Then no note page is open
+    And "Scrap" is gone from Alice's board
 
   @UI-42c @UI-35b @ui
-  Scenario: Enter opens the selected note's text for editing
+  Scenario: Enter opens the selected note's page
     Given a note "Scrap" at (100, 100) sized 80 by 40
     And Alice selected "Scrap"
     When Alice presses Enter
-    Then the note editor is open
+    Then the note page is open
+    And the note page caret is at the end
+
+  @UI-46h @ui
+  Scenario: A double-click places the caret in the drawn text
+    Given a note "Scrap" at (100, 100) sized 160 by 80 with text:
+      """
+      HP 12
+      AC 14
+      """
+    When Alice double-clicks the drawn text of "Scrap" at line 2, after 2 characters
+    Then the note page caret sits after 2 characters of source line 2
+
+  @UI-46i @ui
+  Scenario: The caret skips hidden bold markers
+    Given a note "Potion" at (100, 100) sized 220 by 80 with text:
+      """
+      Potion **2**
+      Rope 1
+      """
+    When Alice double-clicks the drawn text of "Potion" at line 1, after 8 characters
+    Then the note page caret sits after 10 characters of source line 1
+
+  @UI-46i @ui
+  Scenario: The caret follows a wrapped line
+    Given a note "Sheet" at (100, 100) sized 140 by 80 with text "The vault door is barred from within"
+    When Alice double-clicks the drawn text of "Sheet" at line 2, after 4 characters
+    Then the note page caret sits under drawn line 2 after 4 characters
 
   @UI-4b @ui
-  Scenario: Selecting another object sends the note text
+  Scenario: Selecting another object closes the note page
     Given a note "A" at (100, 100) sized 80 by 40
     And a note "B" at (300, 100) sized 80 by 40
     And Alice opened "A" for editing
@@ -714,30 +807,34 @@ Feature: User interface
     When Alice clicks "B"
     Then Alice sent exactly 1 op during the gesture
     And "A" has text "hidden door" in Alice's model
+    And no note page is open
 
-  @UI-4b @ui
-  Scenario: Clicking empty board sends the note text
+  @UI-4b @UI-46f @ui
+  Scenario: Clicking empty board closes the note page
     Given a note "Scrap" at (100, 100) sized 80 by 40
     And Alice opened "Scrap" for editing
     And Alice typed "hidden door"
-    When Alice clicks (400, 300) with the select tool
+    When Alice clicks (900, 300) with the select tool
     Then Alice sent exactly 1 op during the gesture
     And "Scrap" has text "hidden door" in Alice's model
+    And no note page is open
 
   @UI-42d @ui
-  Scenario: Esc in the note text keeps the note selected
+  Scenario: Esc closes the note page and keeps the note selected
     Given a note "Scrap" at (100, 100) sized 80 by 40
     And Alice opened "Scrap" for editing
     And Alice typed "hidden door"
     When Alice presses Esc
     Then the selection is "Scrap"
-    And the note editor is closed
+    And no note page is open
+    And the board has keyboard focus
 
   @UI-24b @UI-4 @ui
-  Scenario: A placed note's text takes the focus
+  Scenario: A placed note's page takes the focus
     When Alice clicks (100, 100) with the note tool
     Then the selection is the new note
-    And the note editor is open
+    And the note page is open
+    And the note page caret is at the end
 
   @UI-42e @ui
   Scenario: Another member's edit leaves the text being typed alone
@@ -745,7 +842,7 @@ Feature: User interface
     And Alice opened "Scrap" for editing
     And Alice typed " mine"
     When another member changes the text of "Scrap" to "theirs"
-    Then the popover shows the note text "old mine"
+    Then the note page field holds "old mine"
 
   @UI-42e @ui
   Scenario: The edit being typed wins over another member's
@@ -756,13 +853,6 @@ Feature: User interface
     When Alice finishes editing
     Then "Scrap" has text "old mine" in Alice's model
 
-  @UI-42f @ui
-  Scenario: Another member's edit shows in an unfocused note text
-    Given a note "Scrap" at (100, 100) sized 80 by 40 with text "old"
-    And Alice selected "Scrap"
-    When another member changes the text of "Scrap" to "theirs"
-    Then the popover shows the note text "theirs"
-
   @UI-42g @ui
   Scenario: A note deleted during an edit sends nothing
     Given a note "Scrap" at (100, 100) sized 80 by 40
@@ -770,19 +860,63 @@ Feature: User interface
     And Alice typed "hidden door"
     When another member deletes "Scrap"
     Then Alice sent no op during the gesture
+    And no note page is open
 
-  @UI-41 @ui
-  Scenario: The wrap checkbox turns wrapping off
+  @UI-41 @UI-41c @UI-46d @ui
+  Scenario: The page header's wrap checkbox turns wrapping off
     Given a note "Scrap" at (100, 100) sized 80 by 40
-    And Alice selected "Scrap"
-    When Alice unchecks wrap in the popover
+    And Alice opened "Scrap" for editing
+    When Alice unchecks wrap in the note page header
     Then Alice sent exactly 1 op during the gesture
     And "Scrap" has wrap off in Alice's model
+    And the note page is open
 
   @UI-41b @ui
   Scenario: The note tool places a wrapping note
     When Alice clicks (100, 100) with the note tool
     Then the new note has wrap on in Alice's model
+
+  @UI-46f @ui
+  Scenario: Header clicks do not end the text edit
+    Given a note "Scrap" at (100, 100) sized 80 by 40 with text "old"
+    And Alice opened "Scrap" for editing
+    And Alice typed " mine"
+    When Alice unchecks wrap in the note page header
+    Then the note page is open
+    And the note page field holds "old mine"
+    When Alice clicks (900, 300) with the select tool
+    Then Alice sent exactly 2 ops during the gesture
+    And "Scrap" has text "old mine" in Alice's model
+    And no note page is open
+
+  @UI-46n @UI-41 @UI-46f @ui
+  Scenario: Clicking the wrap label keeps the note text
+    Given a note "Scrap" at (100, 100) sized 80 by 40 with text "old"
+    And Alice opened "Scrap" for editing
+    And Alice typed " mine"
+    When Alice clicks the wrap label in the note page header
+    Then the note editor is open
+    And the note page field holds "old mine"
+    And "Scrap" has wrap off in Alice's model
+    And Alice sent exactly 1 op during the gesture
+
+  @UI-46d @UI-46j @ui
+  Scenario: The page header has only the note controls
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    When Alice double-clicks "Scrap"
+    Then the note page header offers "wrap, close" at its right
+    And the note page header has no title
+
+  @UI-46e @ui
+  Scenario: The close button ends editing and keeps the note selected
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    And Alice opened "Scrap" for editing
+    And Alice typed "hidden door"
+    When Alice closes the note page
+    Then Alice sent exactly 1 op during the gesture
+    And "Scrap" has text "hidden door" in Alice's model
+    And no note page is open
+    And the selection is "Scrap"
 
   @UI-1 @mapping @ui
   Scenario: The paintbrush tool can be selected
@@ -2053,7 +2187,7 @@ Feature: User interface
       | Enter            | finish the polygon       |
       | Esc              | abandon the polygon      |
       | Esc              | drop the picked-up style |
-      | Enter            | edit the note text       |
+      | Enter            | open the note page       |
       | Esc              | finish editing the note  |
       | Ctrl/Cmd+Z       | undo                     |
       | Ctrl/Cmd+Shift+Z | redo                     |
