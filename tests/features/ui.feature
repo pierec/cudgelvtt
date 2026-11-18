@@ -1011,20 +1011,40 @@ Feature: User interface
     And Alice selected "Rope"
     Then the route picker offers "straight, elbow"
 
-  @UI-22 @mapping @ui
-  Scenario: A committed color joins the recent colors
+  @UI-22 @UI-47c @mapping @ui
+  Scenario: A committed color joins the swatches
     Given a POI "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     When Alice picks the fill color "#aa0000" in the popover
-    Then Alice's recent colors are "#aa0000"
+    Then Alice's swatches are "#aa0000" followed by pastel swatches
 
-  @UI-22 @mapping @ui
-  Scenario: A recommitted color moves to the front
+  @UI-47 @UI-47d @UI-22b @ui
+  Scenario: An untouched chamber offers pastel swatches
+    Given Alice selected the room tool
+    Then Alice's swatches are the pastel swatches
+
+  @UI-47b @UI-22b @ui
+  Scenario: Clicking a pastel swatch keeps its place
+    Given a POI "Altar" at (100, 100) sized 20 by 20
+    And Alice selected "Altar"
+    And Alice picked the fill colors "#111111, #222222" in the popover
+    When Alice clicks the swatch "#edbbbb"
+    Then Alice's swatches are "#222222, #111111" followed by pastel swatches
+
+  @UI-47b @ui
+  Scenario: Typing a pastel color keeps its place
+    Given a POI "Altar" at (100, 100) sized 20 by 20
+    And Alice selected "Altar"
+    When Alice picks the fill color "#bbcfed" in the popover
+    Then Alice's swatches are the pastel swatches
+
+  @UI-47b @mapping @ui
+  Scenario: A recommitted color keeps its place
     Given a POI "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     And Alice picked the fill colors "#111111, #222222, #333333" in the popover
     When Alice picks the fill color "#111111" in the popover
-    Then Alice's recent colors are "#111111, #333333, #222222"
+    Then Alice's swatches are "#333333, #222222, #111111" followed by pastel swatches
 
   @UI-22 @mapping @ui
   Scenario: Recent colors keep the latest 16
@@ -1051,14 +1071,14 @@ Feature: User interface
     And Alice picked the fill color "#aa0000" in the popover
     When Alice reloads the page
     And Alice clicks "Altar"
-    Then Alice's recent colors are "#aa0000"
+    Then Alice's swatches are "#aa0000" followed by pastel swatches
 
-  @UI-22c @mapping @ui
+  @UI-22c @UI-47d @mapping @ui
   Scenario: Another chamber keeps its own recent colors
     Given Alice picked the fill color "#aa0000" in another chamber
     And a POI "Altar" at (100, 100) sized 20 by 20
     When Alice clicks "Altar"
-    Then Alice has no recent colors
+    Then Alice's swatches are the pastel swatches
 
   @UI-22d @mapping @ui
   Scenario: The default swatch restores a kind's default color
@@ -1925,11 +1945,11 @@ Feature: User interface
     Then the new POI has shape "poly" in Alice's model
     And the new POI has points (0, 0) (1, 0) (1, 1) (0, 1) in Alice's model
 
-  @UI-22 @UI-33 @mapping @ui
+  @UI-22 @UI-33 @UI-47c @mapping @ui
   Scenario: A color chosen for a tool joins the recent colors
     Given Alice selected the room tool
     When Alice picks the fill color "#aa0000" in the popover
-    Then Alice's recent colors are "#aa0000"
+    Then Alice's swatches are "#aa0000" followed by pastel swatches
 
   @UI-22d @UI-33 @mapping @ui
   Scenario: The tool options' default swatch restores the kind's default color
