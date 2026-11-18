@@ -1034,6 +1034,22 @@ class Chamber:
         assert popover is not None and field is not None, "UI contract: the note popover must show a text field"
         return {"canvas": canvas, "popover": popover, "field": field}
 
+    def shared_popover_top(self) -> float:
+        """The popover's top edge without the note override, in viewport CSS pixels."""
+        return float(
+            self.loc("popover").evaluate(
+                """(element) => {
+                    if (!element.classList.contains("note")) throw new Error("the popover under test must be the note popover");
+                    element.classList.remove("note");
+                    try {
+                        return parseFloat(getComputedStyle(element).top);
+                    } finally {
+                        element.classList.add("note");
+                    }
+                }"""
+            )
+        )
+
     def popover_controls_box(self) -> JSON | None:
         """The box spanning the popover's visible controls other than the note text field."""
         boxes = []

@@ -1599,9 +1599,9 @@ def _(vtt: Vtt):
     def takes_height() -> bool:
         layout = page.note_popover_layout()
         canvas, popover = layout["canvas"], layout["popover"]
-        return approx(popover["y"], canvas["y"], 1) and approx(popover["height"], canvas["height"] * NOTE_POPOVER_HEIGHT_FRACTION, 1)
+        return approx(popover["y"], page.shared_popover_top(), 1) and approx(popover["height"], canvas["height"] * NOTE_POPOVER_HEIGHT_FRACTION, 1)
 
-    expect_eventually(takes_height, RECEIVE_SECONDS, "the note popover taking 60% of the board's height")
+    expect_eventually(takes_height, RECEIVE_SECONDS, "the note popover sharing the popover top edge and taking 60% of the board's height")
 
 
 def note_field_fills_remaining_height(page: Chamber) -> bool:
