@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.51, frozen for the v1 acceptance suite.
+Status: v0.54, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -543,7 +543,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 
 The spec defines screens, tools and interaction behaviors, not pixels.
 
-*(informative — note appearance: notes read as warm parchment, with a light fill and dark ink. This look is reviewed through screenshots.)*
+*(informative — note appearance: notes read as warm parchment, with a light fill and dark ink. An open note page is a parchment slip of its own; its header controls use the popover buttons' dark panel, hairline border, face and hover, and its text field has no orange focus outline. This look is reviewed through screenshots.)*
 
 ### Screens
 
@@ -592,8 +592,8 @@ Selected-room popover:
 - [UI-2d] Picking `polygon` for a `rect` or `ellipse` room or POI gives it the `points` of its outline: a rect's four corners from top-left, an ellipse's 16 vertices evenly spaced by angle, clockwise from the top.
 - [UI-3] (tombstone) withdrawn: a line is drawn by dragging ([UI-16]); clicks draw polygons instead ([UI-27]).
 - [UI-3b] (tombstone) withdrawn: a line is drawn by dragging ([UI-16]).
-- [UI-4] With the note tool, a click places a note and gives the text field of its popover the focus ([UI-42]).
-- [UI-4b] A note's text is sent as one `update` when its edit ends: when its text field loses focus, when Esc is pressed in it ([UI-42d]), or when the selection is no longer that note alone.
+- [UI-4] With the note tool, a click places a note and opens its note page with the text field focused and the caret at the end ([UI-42]).
+- [UI-4b] A note's text is sent as one `update` when its edit ends: when the note page's text field loses focus outside the page, when Esc is pressed in it ([UI-42d]), or when the selection is no longer that note alone.
 - [UI-4d] Ending an edit with unchanged text emits no op.
 - [UI-4c] Drag handles resize a note ([OBJ-9b]).
 - [UI-5] Dropping an image file on the canvas uploads it, then emits one `add` referencing it.
@@ -646,7 +646,7 @@ Selected-room popover:
 - [UI-23b] A style is `color` and `shape` for rooms, `color`, `size` and `wrap` for notes, `color`, `width` and `route` for lines, and `color` for POIs; applying it sets only the fields both styles have, and sends nothing when they share none. A `poly` shape is not applied: a room picked up as `poly` gives only its `color`.
 - [UI-23c] Esc or choosing another tool drops the picked-up style.
 - [UI-24] (tombstone) withdrawn: placing returns to the select tool ([UI-24g]) unless the tool is kept ([UI-24i]).
-- [UI-24b] An object this tab placed becomes the only selection when its `add` event arrives; a placed note's popover text field takes the focus, with the cursor at the end ([UI-4]).
+- [UI-24b] An object this tab placed becomes the only selection when its `add` event arrives; a placed note's note page takes the focus, with the caret at the end ([UI-4]).
 - [UI-24c] With the room tool, a click on an object without a drag selects it and adds nothing, unless a polygon is being drawn ([UI-27c]).
 - [UI-24d] With the note tool, a click on a note selects it and adds nothing; a click anywhere else, including inside a room, still places a note.
 - [UI-24e] With the line tool, a click without a drag adds nothing; a click on an object selects that object.
@@ -707,7 +707,7 @@ Selected-room popover:
 - [UI-34o] A pasted line end that was Attached, when copied, to an object in the copy, a room's children included, is attached to that object's pasted copy.
 - [UI-34p] A selected child whose room is also selected is copied only as that room's child.
 - [UI-35] A help button at the end of the toolbar opens a dialog that lists the keyboard shortcuts and explains that dropping an image file on the canvas or pasting an image adds it to the board ([UI-5], [UI-5b]); Esc or its close button dismisses it.
-- [UI-35b] The help lists the tool keys ([UI-1d]), Space-, middle- and right-drag to pan and the wheel to zoom ([UI-1b], [UI-1c]), Delete or Backspace to delete, Shift held to keep the tool ([UI-24j]), Enter and Esc to finish and abandon a polygon, Enter to edit the selected note's text ([UI-42c]) and Esc to finish editing it ([UI-42d]), Esc to drop a picked-up style ([UI-23c]), Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo ([UNDO-13]), and Ctrl/Cmd+C and Ctrl/Cmd+V to copy and paste ([UI-34], [UI-34d]).
+- [UI-35b] The help lists the tool keys ([UI-1d]), Space-, middle- and right-drag to pan and the wheel to zoom ([UI-1b], [UI-1c]), Delete or Backspace to delete, Shift held to keep the tool ([UI-24j]), Enter and Esc to finish and abandon a polygon, Enter to open the selected note's page ([UI-42c]) and Esc to finish editing it ([UI-42d]), Esc to drop a picked-up style ([UI-23c]), Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo ([UNDO-13]), and Ctrl/Cmd+C and Ctrl/Cmd+V to copy and paste ([UI-34], [UI-34d]).
 - [UI-36] With the select tool, a drag that starts where a click would hit no object ([UI-7c]) selects exactly the objects whose drawn outline, or a line's drawn path, lies wholly inside the dragged rectangle.
 - [UI-36b] Such a drag with Shift held adds those objects to the selection.
 - [UI-37] Dragging a selected object moves every selected object by the offset the dragged object moves.
@@ -727,15 +727,30 @@ Selected-room popover:
 - [UI-40e] (tombstone) withdrawn: a note's text is edited in its popover ([UI-42]).
 - [UI-40f] (tombstone) withdrawn: a note's text is edited in its popover ([UI-42]).
 - [UI-40g] (tombstone) withdrawn: a note's text is edited in its popover ([UI-42]).
-- [UI-41] The popover of one selected note offers a `wrap` checkbox, which changes the note's `wrap` with one `update`.
+- [UI-41] The header of an open note page offers a `wrap` checkbox, which changes the note's `wrap` with one `update`.
 - [UI-41b] The note tool places notes with `wrap` on.
-- [UI-42] The popover of one selected note is 60% as tall as the board's canvas area and offers the note's text in a Courier Prime monospace text field filling the popover's remaining height; the field wraps lines when the note's `wrap` is on and otherwise scrolls sideways, and scrolls when its text exceeds the field; no other selection's popover offers one.
-- [UI-42b] Selecting a note leaves keyboard focus on the board; only a click into its text field, placing the note ([UI-4]), or Enter ([UI-42c]) focuses the field.
-- [UI-42c] Enter, with one note selected and no polygon being drawn, focuses that note's text field with the cursor at the end.
-- [UI-42d] Esc in a note's text field ends the edit ([UI-4b]) and returns keyboard focus to the board; the note stays selected and its popover open.
-- [UI-42e] While a note's text field has focus, other members' changes to the note's text leave the field unchanged, and ending the edit sends the field's text, which wins last-write-wins ([OPS-9b]).
-- [UI-42f] While a note's text field does not have focus, it shows the note's current text, other members' changes included.
-- [UI-42g] When the note is deleted while its text is being edited, the edit ends and sends nothing.
+- [UI-42] A double-click on a note opens a note page while the board keeps drawing the note, which stays selected.
+- [UI-42b] Selecting a note alone leaves keyboard focus on the board and opens no note page; a double-click ([UI-42]), placing the note ([UI-4]) or Enter ([UI-42c]) opens the page and focuses its text field.
+- [UI-42c] Enter, with one note selected and no polygon being drawn, opens that note's page with the text field focused and the caret at the end.
+- [UI-42d] Esc in a note page's text field ends the edit ([UI-4b]), closes the page and returns keyboard focus to the board; the note stays selected.
+- [UI-42e] While a note's text edit is active, other members' changes to the note's text leave the page's field unchanged, and ending the edit sends the field's text, which wins last-write-wins ([OPS-9b]).
+- [UI-42f] (tombstone) withdrawn: the page has no unfocused viewing state; header interactions keep the edit active and every other blur closes the page.
+- [UI-42g] When the note is deleted while its text is being edited, the edit ends, the page closes and sends nothing.
+- [UI-41c] The popover of one selected note offers no `wrap` checkbox.
+- [UI-46] The note page opens near the note it belongs to, clamped inside the viewport below the bars.
+- [UI-46b] The note page's size is independent of the note's `w`, `h` and the board zoom.
+- [UI-46c] The note page's text field scrolls on its own when the source is longer than the field.
+- [UI-46d] The note page's header holds the `wrap` checkbox ([UI-41]) and a close button at its right.
+- [UI-46e] The close button ends the edit ([UI-4b]), closes the note page and leaves the note selected.
+- [UI-46f] Blur outside the note page, Esc ([UI-42d]) or the close button ([UI-46e]) ends the edit and closes the page; an interaction inside the page header neither ends the edit nor closes the page.
+- [UI-46g] The popover of one selected note holds front, back and delete buttons and no text field.
+- [UI-46h] A double-click on a drawn note puts the caret at the source position under the clicked point.
+- [UI-46i] The caret position accounts for headings, bold markers, tab stops and wrapped lines.
+- [UI-46j] The note page's header has no title.
+- [UI-46k] The note page holds the note's source text in a Courier Prime monospace text field.
+- [UI-46l] The page's text field wraps when the note's `wrap` is on and scrolls sideways when it is off.
+- [UI-46m] At the note's default font size, the note page's text field shows about 25 lines of source without vertical scrolling.
+- [UI-46n] Activating the `wrap` checkbox through its visible label while the note page's text field has the focus leaves that field focused with its text unchanged and changes the note's `wrap` with one `update` ([UI-41], [UI-46f]).
 - [UI-43] The default color of a note is #f2e3bd.
 - [UI-45] The client draws the grid after all room fills and before every other painted object, keeping its period ([OBJ-3]) and snapping ([UI-8b] to [UI-8d]) unchanged.
 
@@ -759,6 +774,9 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.54: clicking the visible `wrap` label while editing a note keeps the text and focus in the page's field instead of restoring the stored text, and still changes `wrap` with one `update`. Ops, wire and storage are unchanged. Added [UI-46n].
+- v0.53: the note page is tall enough to read about 25 lines of source at the default font size, so a short character sheet no longer feels cramped, while longer text still scrolls and the page stays viewport-bounded, clamped and independent of the note's box and zoom. Look is reviewed through screenshots. Ops, wire and storage are unchanged. Added [UI-46m].
+- v0.52: a note's source opens on its own viewport-bounded page instead of in the popover: double-click, Enter or placing opens it near the note with the caret under a double-click and at the end otherwise, while the board keeps the rendered note selected. The page header holds wrap and close and no title; the popover keeps front, back and delete. Blur outside the page, Esc or close ends the edit and closes the page; header interactions keep the edit active. Look is reviewed through screenshots. Ops, wire and storage are unchanged. Reworded [UI-4], [UI-4b], [UI-24b], [UI-35b], [UI-41], [UI-42], [UI-42b] to [UI-42e], [UI-42g]; withdrew [UI-42f]; added [UI-41c], [UI-46] to [UI-46l].
 - v0.51: the popover of one selected note starts at the same top edge as every other popover (88px with the current two 40px bars); [UI-42]'s 60%-of-canvas height and the note editor are unchanged. This is a look fix reviewed through screenshots, with no ops, wire or storage change and no statement IDs added, reworded or withdrawn.
 - v0.50: rooms are a backdrop layer. Every room draws before every POI, note, image and line, whatever its `z`; `z` orders rooms among themselves and non-room objects among themselves, with ascending `id` breaking ties in each group. A room's children draw above every room, even when another room has a higher `z`, and a child cannot itself be a room ([ROOM-1b]). The grid is drawn once after all room fills and before every other object, so it stays visible inside rooms with the same period and snapping; no per-room clipped grid passes are needed. Stored `z` values, ops, wire and storage are unchanged. Reworded [ROOM-8], [OBJ-4c], [UI-13]; added [ROOM-8b], [UI-45].
 - v0.48: notes read as parchment rather than sticky notes. Note text, on the canvas and in the popover editor, uses the already self-hosted Courier Prime monospace face; the note default fill becomes #f2e3bd, while notes already stored with a color keep it. Look is reviewed through screenshots. Wire and storage are unchanged. Reworded [OBJ-9e], [UI-42]; added [UI-43].
