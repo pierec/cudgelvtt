@@ -2,14 +2,14 @@
   import { defaultColorOf, defaultStyleOf, shapePatch } from "../domain/model";
   import type { BoardObject } from "../domain/wire";
   import type { BoardStore } from "../state/board.svelte";
-  import { colorsKey, isHexColor, loadColors, rememberColor } from "../state/colors";
+  import { colorsKey, isHexColor, loadColors, rememberColor, swatchColors } from "../state/colors";
   import { keepsKeyboard, shownValue, typedValue } from "./fields";
 
   // While a placing tool is active the popover shows that tool's options, whatever is selected ([UI-33]); otherwise
   // it is the popover of the selection: sizes, shape, fill color and label for a lone room or POI, a `point` POI
   // having no size ([UI-2b]), the label for a lone image ([UI-29]), the route picker for a lone line ([UI-18]),
   // and the reordering and delete buttons for any selection. A note's text and wrap live on its own page ([UI-42],
-  // [UI-46g]); a swatch row under the color input shows the recent colors ([UI-22b]).
+  // [UI-46g]); a swatch row under the color input shows the committed colors followed by pastel presets ([UI-22b], [UI-47]).
 
   let { store }: { store: BoardStore } = $props();
 
@@ -25,7 +25,8 @@
 
   const colorKey = $derived(colorsKey(store.chamberPath));
 
-  let recentColors = $derived(loadColors(colorKey));
+  let committedColors = $derived(loadColors(colorKey));
+  let swatches = $derived(swatchColors(committedColors));
   let colorField: HTMLInputElement;
 
   const selected = $derived(store.selection.map((id) => store.shown.get(id)).filter((object): object is BoardObject => object !== undefined));
@@ -84,7 +85,7 @@
     const object = current;
     const stored = propText("color").toLowerCase();
 
-    recentColors = rememberColor(colorKey, color);
+    committedColors = rememberColor(colorKey, color);
 
     if (toolKind) {
       store.setToolStyle(toolKind, { color });
@@ -129,7 +130,7 @@
       <button type="button" class="swatch" data-part="default-color" aria-label="default color" style:background-color={defaultColor} onclick={() => pickSwatch(defaultColor)}>default color</button>
     {/if}
     <ul data-part="recent-colors" aria-label="recent colors">
-      {#each recentColors as color (color)}
+      {#each swatches as color (color)}
         <li><button type="button" class="swatch" aria-label={color} style:background-color={color} onclick={() => pickSwatch(color)}>{color}</button></li>
       {/each}
     </ul>
