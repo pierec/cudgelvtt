@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 394/394. Scenarios passing: 723/723.
+IDs green: 398/398. Scenarios passing: 726/726.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -294,8 +294,8 @@ IDs green: 394/394. Scenarios passing: 723/723.
 | UI-17d | GREEN | 2 | ui |
 | UI-17e | GREEN | 5 | ui |
 | UI-18 | GREEN | 2 | ui |
-| UI-22 | GREEN | 4 | ui |
-| UI-22b | GREEN | 1 | ui |
+| UI-22 | GREEN | 3 | ui |
+| UI-22b | GREEN | 3 | ui |
 | UI-22c | GREEN | 2 | ui |
 | UI-22d | GREEN | 2 | ui |
 | UI-23 | GREEN | 3 | ui |
@@ -398,6 +398,10 @@ IDs green: 394/394. Scenarios passing: 723/723.
 | UI-46n | GREEN | 1 | ui |
 | UI-43 | GREEN | 1 | ui |
 | UI-45 | GREEN | 2 | ui |
+| UI-47 | GREEN | 1 | ui |
+| UI-47b | GREEN | 3 | ui |
+| UI-47c | GREEN | 2 | ui |
+| UI-47d | GREEN | 2 | ui |
 
 ## Scenarios
 
@@ -919,8 +923,11 @@ IDs green: 394/394. Scenarios passing: 723/723.
 | ui.feature | A line stops at an ellipse's drawn outline | PASS |
 | ui.feature | The route picker changes a line's route | PASS |
 | ui.feature | The route picker offers the two routes | PASS |
-| ui.feature | A committed color joins the recent colors | PASS |
-| ui.feature | A recommitted color moves to the front | PASS |
+| ui.feature | A committed color joins the swatches | PASS |
+| ui.feature | An untouched chamber offers pastel swatches | PASS |
+| ui.feature | Clicking a pastel swatch keeps its place | PASS |
+| ui.feature | Typing a pastel color keeps its place | PASS |
+| ui.feature | A recommitted color keeps its place | PASS |
 | ui.feature | Recent colors keep the latest 16 | PASS |
 | ui.feature | A swatch applies its color in one click | PASS |
 | ui.feature | Recent colors survive a reload | PASS |
