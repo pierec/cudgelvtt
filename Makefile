@@ -1,7 +1,7 @@
 BIN := out/cudgelvtt
 BDD_WORKERS ?= 3
 
-.PHONY: all build release run test client client-check client-test client-audit client-signatures lockfile-check browser test-bdd test-transport step-lint spec-coverage check check-arch gate hooks vet clean deps
+.PHONY: all build release run test client client-check client-test client-audit client-signatures lockfile-check browser test-bdd test-transport perf step-lint spec-coverage check check-arch gate hooks vet clean deps
 
 all: build
 
@@ -54,6 +54,9 @@ test-bdd:
 
 test-transport: build
 	uv run pytest tests/transport $(ARGS)
+
+perf: build
+	uv run tools/perf.py $(ARGS)
 
 step-lint:
 	uv run tools/step_lint.py $(ARGS)

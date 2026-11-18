@@ -21,6 +21,13 @@ Companion to `./vtt-spec.md` (§TRACE). The scenarios in `tests/features/` are t
 - **Async:** sync steps with threads for SSE readers. Introduce an anyio portal only if threads prove inadequate.
 - **Traceability:** `tools/spec_coverage.py` parses the spec and features, joins `out/bdd-results.json` written by the last run, generates `acceptance.md`, and fails on any §TRACE violation. `--todo` lists IDs that are not green.
 - **Client-only geometry ([ARCH-10]):** outlines, containment and line paths exist only in the client, so `room.feature` and `line.feature` assert them through the render list, never over HTTP.
+- **Performance is observed, not gated.** `tools/perf.py` measures a generated megadungeon chamber outside the acceptance suite; the numbers in its report are observations, not assertions.
+
+## Performance report
+
+`make perf` runs `tools/perf.py`, which starts the real binary in a temporary data directory, creates one chamber and one member, seeds an original generated layout (rooms, POIs, notes, lines and two map images) in batches, then drives one browser tab. It times seeding, op responses, the first SSE snapshot and a graceful restart, then the browser's cold join, note edit, room drag, multi-select drag and pan frame intervals. Server RSS and loaded bytes come from `/proc` and `GET /metrics`; the browser is observed through `window.__vtt` ([UI-13]) and the `requestAnimationFrame` clock, with no product instrumentation.
+
+The tool writes `out/perf/report.json` and `out/perf/report.md`, prints the Markdown report, and carries no pass/fail thresholds. `ARGS` passes its flags, as in `make perf ARGS='--rooms 320 1000 --repeats 2'`. It lives under `tools/`, not `tests/`, so pytest and the gate never collect it. Repeat a run on the same machine to compare numbers; the report names the commit, binary and platform.
 
 ## Layout
 
@@ -44,6 +51,7 @@ tests/
 tools/
   spec_coverage.py
   step_lint.py   # make step-lint
+  perf.py        # make perf; report-only megadungeon benchmark
 ```
 
 pytest-bdd resolves step definitions only from the test module, conftests, and plugins, and one binder (`steps/test_features.py`) serves every feature file. So each `steps_*.py` is a plugin listed in `tests/conftest.py` (discovered by glob). Do not star-import between step modules.
