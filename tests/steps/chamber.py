@@ -95,7 +95,12 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "popover.back": _name("button", "back"),
     "popover.delete": _name("button", "delete"),
     "popover.wrap": _name("checkbox", "wrap"),
-    "note_editor": lambda page: page.get_by_role("form", name="properties", exact=True).get_by_role("textbox", name="note text", exact=True),
+    "note_page": _name("region", "note page"),
+    "note_page_header": lambda page: page.get_by_role("region", name="note page", exact=True).locator("header"),
+    "note_page_wrap": lambda page: page.get_by_role("region", name="note page", exact=True).get_by_role("checkbox", name="wrap", exact=True),
+    "note_page_wrap_label": lambda page: page.get_by_role("region", name="note page", exact=True).locator("header").get_by_text("wrap", exact=True),
+    "note_page_close": lambda page: page.get_by_role("region", name="note page", exact=True).get_by_role("button", name="close", exact=True),
+    "note_editor": lambda page: page.get_by_role("region", name="note page", exact=True).get_by_role("textbox", name="note text", exact=True),
     "rejoin_overlay": _name("dialog", "rejoin"),
     "disconnected_banner": lambda page: page.get_by_role("alert").filter(has_text=re.compile("disconnected", re.IGNORECASE)).first,
     "resyncing_indicator": lambda page: page.get_by_role("status").filter(has_text=re.compile("resyncing", re.IGNORECASE)).first,
@@ -1016,72 +1021,137 @@ class Chamber:
     def edit_note_text(self, text: str) -> None:
         self.loc("note_editor").press_sequentially(text)
 
+    def note_page_visible(self) -> bool:
+        """Whether the note page is on screen."""
+        page = self.loc("note_page")
+        return page.count() == 1 and page.is_visible()
+
+    def note_page_box(self) -> JSON | None:
+        return self.loc("note_page").bounding_box() if self.note_page_visible() else None
+
+    def note_page_field_box(self) -> JSON | None:
+        field = self.loc("note_editor")
+        return field.bounding_box() if field.count() == 1 and field.is_visible() else None
+
     def note_editing(self) -> bool:
-        """Whether the popover's `note text` field has the keyboard focus, which is what editing a note means ([UI-42b])."""
+        """Whether the note page's `note text` field has the keyboard focus ([UI-42b])."""
         field = self.loc("note_editor")
         return field.count() == 1 and bool(field.evaluate("(element) => element === document.activeElement"))
 
     def note_text_shown(self) -> str | None:
-        """The text in the popover's `note text` field, or None when the popover shows none."""
+        """The text in the note page's field, or None when no page shows one."""
         field = self.loc("note_editor")
         return field.input_value() if field.count() == 1 and field.is_visible() else None
 
-    def note_popover_layout(self) -> JSON:
-        """Boxes of the canvas, the note popover and its text field, in viewport CSS pixels."""
-        canvas = self._canvas_box()
-        popover = self.loc("popover").bounding_box()
-        field = self.loc("note_editor").bounding_box()
-        assert popover is not None and field is not None, "UI contract: the note popover must show a text field"
-        return {"canvas": canvas, "popover": popover, "field": field}
+    def note_page_caret(self) -> int | None:
+        field = self.loc("note_editor")
+        return int(field.evaluate("(element) => element.selectionStart")) if field.count() == 1 else None
 
-    def shared_popover_top(self) -> float:
-        """The popover's top edge without the note override, in viewport CSS pixels."""
-        return float(
-            self.loc("popover").evaluate(
-                """(element) => {
-                    if (!element.classList.contains("note")) throw new Error("the popover under test must be the note popover");
-                    element.classList.remove("note");
-                    try {
-                        return parseFloat(getComputedStyle(element).top);
-                    } finally {
-                        element.classList.add("note");
-                    }
+    def note_page_text_scroll(self) -> JSON:
+        """The page field's visible and content extents, overflow rules and wrapping mode."""
+        return self.loc("note_editor").evaluate(
+            """(field) => {
+                const style = getComputedStyle(field);
+                return {
+                    clientHeight: field.clientHeight,
+                    scrollHeight: field.scrollHeight,
+                    clientWidth: field.clientWidth,
+                    scrollWidth: field.scrollWidth,
+                    overflowY: style.overflowY,
+                    overflowX: style.overflowX,
+                    wrap: field.getAttribute("wrap"),
+                    whiteSpace: style.whiteSpace,
+                    fontSize: style.fontSize,
+                    lineHeight: style.lineHeight,
+                    paddingTop: style.paddingTop,
+                    paddingBottom: style.paddingBottom,
+                };
+            }"""
+        )
+
+    def note_page_near(self, object_id: str) -> bool:
+        """Whether the page opens beside the note's drawn box, in viewport CSS pixels."""
+        box = self.note_page_box()
+        if box is None:
+            return False
+        obj = self.model_object(object_id)
+        assert obj is not None, f"UI contract: {object_id} is missing from the model"
+        corners = [self.world_to_screen((x, y)) for x in (obj["x"], obj["x"] + obj["w"]) for y in (obj["y"], obj["y"] + obj["h"])]
+        left, top = min(x for x, _ in corners), min(y for _, y in corners)
+        return -40 <= box["x"] - left <= 120 and -40 <= box["y"] - top <= 120
+
+    def note_page_in_viewport(self) -> bool:
+        """Whether the whole page stays on screen, below the two bars."""
+        box = self.note_page_box()
+        if box is None:
+            return False
+        viewport = self._eval("() => ({ width: innerWidth, height: innerHeight })")
+        return box["x"] >= 0 and box["y"] >= 88 and box["x"] + box["width"] <= viewport["width"] + 1 and box["y"] + box["height"] <= viewport["height"] + 1
+
+    def note_page_header_controls(self) -> list[str]:
+        return [name for name in ("wrap", "close") if self.loc(f"note_page_{name}").is_visible()]
+
+    def note_page_header_controls_on_right(self) -> bool:
+        header = self.loc("note_page_header").bounding_box()
+        assert header is not None, "UI contract: the note page must have a header"
+        for name in ("wrap", "close"):
+            control = self.loc(f"note_page_{name}").bounding_box()
+            if control is None or control["x"] + control["width"] / 2 < header["x"] + header["width"] / 2:
+                return False
+        return True
+
+    def note_page_header_has_no_title(self) -> bool:
+        return bool(
+            self.loc("note_page_header").evaluate(
+                """(header) => {
+                    const loose = [...header.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent.trim()).join("");
+                    return loose === "" && !header.querySelector("h1, h2, h3, h4, [role=heading]");
                 }"""
             )
         )
 
-    def popover_controls_box(self) -> JSON | None:
-        """The box spanning the popover's visible controls other than the note text field."""
-        boxes = []
-        for key in ("popover.wrap", "popover.front", "popover.back", "popover.delete"):
-            control = self.loc(key)
-            if not control.is_visible():
-                continue
-            box = control.bounding_box()
-            if box is not None:
-                boxes.append(box)
-        if not boxes:
-            return None
-        return {"top": min(box["y"] for box in boxes), "bottom": max(box["y"] + box["height"] for box in boxes)}
+    def board_focused(self) -> bool:
+        """Whether Esc gave the keyboard back to the canvas."""
+        return bool(self.loc("canvas").evaluate("(canvas) => document.activeElement === canvas"))
 
-    def note_text_scroll(self) -> JSON:
-        """The note field's visible and content heights, its overflow rule and its scroll position."""
-        return self.loc("note_editor").evaluate(
-            """(field) => ({
-                clientHeight: field.clientHeight,
-                scrollHeight: field.scrollHeight,
-                overflowY: getComputedStyle(field).overflowY,
-                scrollTop: field.scrollTop,
-            })"""
-        )
+    def close_note_page(self) -> None:
+        self.loc("note_page_close").click()
+        self.settle()
+
+    def set_page_wrap(self, on: bool) -> None:
+        checkbox = self.loc("note_page_wrap")
+        expect_eventually(checkbox.is_visible, ECHO_SECONDS, "UI-46d: the note page header offering a `wrap` checkbox")
+        checkbox.set_checked(on)
+
+    def click_page_wrap_label(self) -> None:
+        label = self.loc("note_page_wrap_label")
+        expect_eventually(label.is_visible, ECHO_SECONDS, "UI-46n: the note page header offering a visible `wrap` label")
+        label.click()
+
+    def click_note_text_at(self, object_id: str, line: int, after: int) -> None:
+        """Click a drawn line and column of a note, derived from the render list's text metrics."""
+        obj = self.model_object(object_id)
+        assert obj is not None, f"UI contract: {object_id} is missing from the model"
+        entry = self.render_entry(object_id)
+        lines = entry.get("lines") or []
+        assert 1 <= line <= len(lines), f"UI contract: note {object_id} has {len(lines)} drawn lines, not line {line}"
+        drawn = lines[line - 1]
+        text = str(drawn.get("text", ""))
+        assert 0 <= after <= len(text), f"UI contract: drawn line {line} has {len(text)} characters, not column {after}"
+        advance = float(drawn["width"]) / len(text) if text else 1.0
+        pad_x = (float(obj["w"]) - float(entry["textWidth"])) / 2
+        pad_y = (float(obj["h"]) - float(entry["textHeight"])) / 2
+        above = sum(float(part["height"]) for part in lines[: line - 1])
+        x = float(obj["x"]) + pad_x + (max(after - 1, 0) + 0.5) * advance
+        y = float(obj["y"]) + pad_y + above + float(drawn["height"]) / 2
+        self.double_click((x, y))
 
     def open_note_for_editing(self, object_id: str) -> None:
-        """Select the note alone, click into its popover text field, and put the cursor at the end of its text."""
+        """Double-click the note alone, then put the page field's cursor at the end of its text."""
         if self.selection() != [object_id]:
             self.select([object_id])
-        field = self.loc("note_editor")
-        expect_eventually(field.is_visible, ECHO_SECONDS, "UI-42: the popover of one selected note offering a `note text` field")
-        field.click()
+        self.double_click_object(object_id)
+        expect_eventually(self.note_page_visible, ECHO_SECONDS, f"{self.name}'s note page opening")
         expect_eventually(self.note_editing, ECHO_SECONDS, f"{self.name}'s note text field taking the focus")
         self.press_key("Control+End")
 

@@ -42,7 +42,6 @@ BOX_TOOL = OBJECT_WORD("tool", "room", "poi")
 BOX_TOOL_KIND = OBJECT_WORD("kind", "room", "poi")
 COLOR = ENUM("color", *images.COLORS)
 PIXEL_TOLERANCE = 8
-NOTE_POPOVER_HEIGHT_FRACTION = 0.6
 
 
 @pytest.fixture
@@ -99,6 +98,7 @@ def _(vtt: Vtt, who: str):
 
 
 @given(rx("{who} zoomed the view", who=WHO()))
+@when(rx("{who} zoomed the view", who=WHO()))
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
     page.wheel_over_canvas()
@@ -229,6 +229,11 @@ def _(vtt: Vtt, who: str, kind: str, x: float, y: float, w: float, h: float):
     expect_model_has(vtt, who, kind, (x, y), (w, h))
 
 
+@given(rx("a note {nick} at {at} sized {size} with text:", nick=QUOTED("nick"), at=POINT(), size=SIZE()))
+def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, docstring: str):
+    vtt.seed(nick, objs.note(**object_fields(vtt, x, y, w, h), text=docstring.strip("\n"), wrap=True))
+
+
 @then(rx("a note exists at {at} in {who}'s model", at=POINT(), who=WHO()))
 def _(vtt: Vtt, x: float, y: float, who: str):
     expect_model_has(vtt, who, "note", (x, y))
@@ -311,6 +316,154 @@ def _(vtt: Vtt):
 def _(vtt: Vtt):
     page = sole_page(vtt)
     expect_eventually(lambda: not page.note_editing(), RECEIVE_SECONDS, "the note text field giving up the focus")
+
+
+@then("the note page is open")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    expect_eventually(page.note_page_visible, RECEIVE_SECONDS, "the note page opening")
+
+
+@then("no note page is open")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    page.barrier()
+    expect_eventually(lambda: not page.note_page_visible(), RECEIVE_SECONDS, "no note page being open")
+
+
+@then(rx("{who}'s render list includes {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+    expect_eventually(lambda: object_id in page.draw_order(), RECEIVE_SECONDS, f"{nick!r} remaining on {who}'s board")
+
+
+@when(rx("{who} double-clicks {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = page_of(vtt, who)
+    page.double_click_object(vtt.objects.id_of(nick))
+    expect_eventually(page.note_page_visible, RECEIVE_SECONDS, f"{who}'s note page opening")
+
+
+@when(rx("{who} opens the pages of {first} and {second}", who=WHO(), first=QUOTED("first"), second=QUOTED("second")))
+def _(vtt: Vtt, ui_memo: JSON, who: str, first: str, second: str):
+    page = page_of(vtt, who)
+    sizes = []
+
+    for nick in (first, second):
+        page.double_click_object(vtt.objects.id_of(nick))
+        expect_eventually(page.note_page_visible, RECEIVE_SECONDS, f"{who}'s note page opening for {nick!r}")
+        box = page.note_page_box()
+        assert box is not None, "UI contract: the note page must show a box"
+        sizes.append((box["width"], box["height"]))
+        page.press_key("Escape")
+        expect_eventually(lambda: not page.note_page_visible(), RECEIVE_SECONDS, f"{who}'s note page closing")
+
+    ui_memo["page_sizes"] = sizes
+
+
+@then("the two note pages have the same size")
+def _(vtt: Vtt, ui_memo: JSON):
+    sizes = ui_memo["page_sizes"]
+    assert len(sizes) == 2 and sizes[0] == sizes[1], f"note page sizes differ: {sizes}"
+
+
+@given(rx("{who} recorded the note page size", who=WHO()))
+@when(rx("{who} recorded the note page size", who=WHO()))
+def _(vtt: Vtt, ui_memo: JSON, who: str):
+    page = page_of(vtt, who)
+    box = page.note_page_box()
+    assert box is not None, "UI contract: the note page must show a box"
+    ui_memo["page_size"] = (box["width"], box["height"])
+    page.press_key("Escape")
+    expect_eventually(lambda: not page.note_page_visible(), RECEIVE_SECONDS, f"{who}'s note page closing")
+
+
+@then("the note page keeps its recorded size")
+def _(vtt: Vtt, ui_memo: JSON):
+    page = sole_page(vtt)
+    expected = ui_memo["page_size"]
+
+    def holds() -> bool:
+        box = page.note_page_box()
+        return box is not None and approx(box["width"], expected[0], 1) and approx(box["height"], expected[1], 1)
+
+    expect_eventually(holds, RECEIVE_SECONDS, "the note page keeping its recorded size")
+
+
+@then(rx("the note page is open near {nick}", nick=QUOTED("nick")))
+def _(vtt: Vtt, nick: str):
+    page = sole_page(vtt)
+    object_id = vtt.objects.id_of(nick)
+    expect_eventually(lambda: page.note_page_near(object_id), RECEIVE_SECONDS, f"the note page opening near {nick!r}")
+
+
+@then("the note page lies inside the viewport")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    expect_eventually(page.note_page_in_viewport, RECEIVE_SECONDS, "the note page staying inside the viewport")
+
+
+@then("the note page caret is at the end")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+
+    def at_end() -> bool:
+        caret = page.note_page_caret()
+        return caret is not None and caret == len(page.note_text_shown() or "")
+
+    expect_eventually(at_end, RECEIVE_SECONDS, "the note page caret being at the end of the source")
+
+
+@then(rx("the note page caret sits after {column} characters of source line {line}", line=INT("line"), column=INT("column")))
+def _(vtt: Vtt, line: int, column: int):
+    page = sole_page(vtt)
+    object_id = page.selection()[0]
+    obj = page.model_object(object_id)
+    assert obj is not None and obj["kind"] == "note", "UI contract: the selected object must be a note"
+    source_lines = str(obj["props"]["text"]).split("\n")
+    assert 1 <= line <= len(source_lines), f"the note source has {len(source_lines)} lines, not line {line}"
+    assert 0 <= column <= len(source_lines[line - 1]), f"source line {line} has {len(source_lines[line - 1])} characters"
+    expected = sum(len(part) + 1 for part in source_lines[: line - 1]) + column
+
+    expect_eventually(lambda: page.note_page_caret() == expected, RECEIVE_SECONDS, f"the caret at source offset {expected}")
+
+
+@then(rx("the note page caret sits under drawn line {line} after {column} characters", line=INT("line"), column=INT("column")))
+def _(vtt: Vtt, line: int, column: int):
+    page = sole_page(vtt)
+    object_id = page.selection()[0]
+    obj = page.model_object(object_id)
+    assert obj is not None and obj["kind"] == "note", "UI contract: the selected object must be a note"
+
+    drawn_lines = page.render_entry(object_id).get("lines") or []
+    assert 1 <= line <= len(drawn_lines), f"the note has {len(drawn_lines)} drawn lines, not line {line}"
+    drawn = str(drawn_lines[line - 1]["text"])
+    assert 0 <= column <= len(drawn), f"drawn line {line} has {len(drawn)} characters, not column {column}"
+
+    prefix = "".join(str(part["text"]) for part in drawn_lines[: line - 1]) + drawn[:column]
+    source = str(obj["props"]["text"])
+    assert source.startswith(prefix), f"drawn prefix {prefix!r} is not the start of the note source {source!r}"
+
+    expect_eventually(lambda: page.note_page_caret() == len(prefix), RECEIVE_SECONDS, f"the caret at source offset {len(prefix)}")
+
+
+@when(rx("{who} double-clicks the drawn text of {nick} at line {line}, after {column} characters", who=WHO(), nick=QUOTED("nick"), line=INT("line"), column=INT("column")))
+def _(vtt: Vtt, who: str, nick: str, line: int, column: int):
+    page = page_of(vtt, who)
+    page.click_note_text_at(vtt.objects.id_of(nick), line, column)
+    expect_eventually(page.note_page_visible, RECEIVE_SECONDS, f"{who}'s note page opening")
+
+
+@when(rx("{who} closes the note page", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).close_note_page()
+
+
+@then("the board has keyboard focus")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    expect_eventually(page.board_focused, RECEIVE_SECONDS, "the board taking the keyboard focus")
 
 
 @when(rx("{who} edits {nick} typing {text}", who=WHO(), nick=QUOTED("nick"), text=QUOTED("text")))
@@ -1513,7 +1666,7 @@ def _(vtt: Vtt):
 
 
 HELP_KEYS = ENUM("keys", "1", "2", "3", "Q", "W", "E", "Space-drag", "middle-drag", "right-drag", "wheel", "Delete", "Backspace", "Shift", "Enter", "Esc", "Ctrl/Cmd+Z", "Ctrl/Cmd+Shift+Z", "Ctrl/Cmd+C", "Ctrl/Cmd+V")
-HELP_ACTIONS = ENUM("action", "pan tool", "select tool", "room tool", "POI tool", "note tool", "line tool", "pan the view", "zoom", "delete the selection", "keep the tool", "finish the polygon", "abandon the polygon", "drop the picked-up style", "edit the note text", "finish editing the note", "undo", "redo", "copy", "paste")
+HELP_ACTIONS = ENUM("action", "pan tool", "select tool", "room tool", "POI tool", "note tool", "line tool", "pan the view", "zoom", "delete the selection", "keep the tool", "finish the polygon", "abandon the polygon", "drop the picked-up style", "open the note page", "finish editing the note", "undo", "redo", "copy", "paste")
 
 
 @then(rx("the help lists {keys} for {action}", keys=HELP_KEYS, action=HELP_ACTIONS))
@@ -1572,17 +1725,31 @@ def _(vtt: Vtt, nick: str, text: str):
     post_by_another_member(vtt, vtt.objects.update_of(nick, {"props": props}))
 
 
-@when(rx("{who} unchecks wrap in the popover", who=WHO()))
+@when(rx("{who} unchecks wrap in the note page header", who=WHO()))
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
-    page.set_popover_wrap(False)
+    page.set_page_wrap(False)
     page.settle()
 
 
-@then(rx("the popover shows the note text {text}", text=QUOTED("text")))
+@when(rx("{who} clicks the wrap label in the note page header", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    page.click_page_wrap_label()
+    page.settle()
+
+
+@then(rx("the note page field holds {text}", text=QUOTED("text")))
 def _(vtt: Vtt, text: str):
     page = sole_page(vtt)
-    expect_eventually(lambda: page.note_text_shown() == text, RECEIVE_SECONDS, f"the popover showing the note text {text!r}; it shows {page.note_text_shown()!r}")
+    expect_eventually(lambda: page.note_text_shown() == text, RECEIVE_SECONDS, f"the note page field holding {text!r}; it holds {page.note_text_shown()!r}")
+
+
+@then("the note page field holds:")
+def _(vtt: Vtt, docstring: str):
+    page = sole_page(vtt)
+    expected = docstring.strip("\n")
+    expect_eventually(lambda: page.note_text_shown() == expected, RECEIVE_SECONDS, f"the note page field holding {expected!r}; it holds {page.note_text_shown()!r}")
 
 
 @then("the popover shows no note text")
@@ -1592,45 +1759,83 @@ def _(vtt: Vtt):
     assert page.note_text_shown() is None, f"the popover shows the note text {page.note_text_shown()!r}"
 
 
-@then("the note popover takes 60% of the board")
-def _(vtt: Vtt):
-    page = sole_page(vtt)
-
-    def takes_height() -> bool:
-        layout = page.note_popover_layout()
-        canvas, popover = layout["canvas"], layout["popover"]
-        return approx(popover["y"], page.shared_popover_top(), 1) and approx(popover["height"], canvas["height"] * NOTE_POPOVER_HEIGHT_FRACTION, 1)
-
-    expect_eventually(takes_height, RECEIVE_SECONDS, "the note popover sharing the popover top edge and taking 60% of the board's height")
-
-
-def note_field_fills_remaining_height(page: Chamber) -> bool:
-    layout = page.note_popover_layout()
-    controls = page.popover_controls_box()
-    assert controls is not None, "UI contract: the note popover must show controls beside its text field"
-    field, popover = layout["field"], layout["popover"]
-    return (
-        field["y"] >= controls["bottom"]
-        and approx(field["y"], controls["bottom"], 16)
-        and approx(field["y"] + field["height"], popover["y"] + popover["height"], 16)
-    )
-
-
-@then("the note text field takes the remaining height")
-def _(vtt: Vtt):
-    page = sole_page(vtt)
-    expect_eventually(lambda: note_field_fills_remaining_height(page), RECEIVE_SECONDS, "the note text field taking the popover's remaining height")
-
-
-@then("the note text field scrolls")
+@then("the note page field scrolls")
 def _(vtt: Vtt):
     page = sole_page(vtt)
 
     def scrolls() -> bool:
-        scroll = page.note_text_scroll()
+        scroll = page.note_page_text_scroll()
         return scroll["scrollHeight"] > scroll["clientHeight"] and scroll["overflowY"] in ("auto", "scroll")
 
-    expect_eventually(scrolls, RECEIVE_SECONDS, "the note text field scrolling when its text is longer than its height")
+    expect_eventually(scrolls, RECEIVE_SECONDS, "the note page field scrolling when its source is longer than the field")
+
+
+def pixels(value: Any) -> float:
+    if isinstance(value, (int, float)):
+        return float(value)
+    match = re.fullmatch(r"(-?\d+(?:\.\d+)?)px", str(value).strip())
+    assert match is not None, f"UI contract: expected a CSS px value, got {value!r}"
+    return float(match.group(1))
+
+
+@then(rx("the note page field shows about {n} lines", n=INT("n")))
+def _(vtt: Vtt, n: int):
+    page = sole_page(vtt)
+
+    def shows() -> bool:
+        scroll = page.note_page_text_scroll()
+        line_height = pixels(scroll["lineHeight"])
+        content = pixels(scroll["clientHeight"]) - pixels(scroll["paddingTop"]) - pixels(scroll["paddingBottom"])
+        return line_height > 0 and abs(content / line_height - n) <= 1
+
+    expect_eventually(shows, RECEIVE_SECONDS, f"the note page field showing about {n} lines")
+
+
+@then("the note page field does not scroll vertically")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+
+    def still() -> bool:
+        scroll = page.note_page_text_scroll()
+        return scroll["scrollHeight"] <= scroll["clientHeight"] + 1
+
+    expect_eventually(still, RECEIVE_SECONDS, "the note page field not scrolling vertically")
+
+
+@then("the page field scrolls sideways")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+
+    def sideways() -> bool:
+        scroll = page.note_page_text_scroll()
+        return scroll["scrollWidth"] > scroll["clientWidth"] and scroll["overflowX"] in ("auto", "scroll")
+
+    expect_eventually(sideways, RECEIVE_SECONDS, "the note page field scrolling sideways with wrap off")
+
+
+@then("the page field wraps its text")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+
+    def wraps() -> bool:
+        scroll = page.note_page_text_scroll()
+        return scroll["wrap"] != "off" and "wrap" in scroll["whiteSpace"]
+
+    expect_eventually(wraps, RECEIVE_SECONDS, "the note page field wrapping its source with wrap on")
+
+
+@then(rx("the note page header offers {names} at its right", names=QUOTED("names")))
+def _(vtt: Vtt, names: str):
+    page = sole_page(vtt)
+    expected = names.split(", ")
+    expect_eventually(lambda: page.note_page_header_controls() == expected, RECEIVE_SECONDS, f"the note page header offering {expected}")
+    expect_eventually(page.note_page_header_controls_on_right, RECEIVE_SECONDS, "the note page header controls sitting at its right")
+
+
+@then("the note page header has no title")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    expect_eventually(page.note_page_header_has_no_title, RECEIVE_SECONDS, "the note page header having no title")
 
 
 @then(rx("{nick} has wrap {wrap} in {who}'s model", nick=QUOTED("nick"), wrap=WRAP_STATE, who=WHO()))
