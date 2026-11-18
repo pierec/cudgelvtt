@@ -1131,6 +1131,24 @@ NICKS = Fragment(r'(?P<nicks>"[^"]*"(?: and "[^"]*")*)')
 HANDLE = ENUM("handle", "top-left", "top-right", "bottom-right", "bottom-left")
 OTHER_CHAMBER_HELPER = "Elsewhere helper"
 SWATCH_MEMORY = 16
+PASTEL_COLORS = [
+    "#f3cdcd",
+    "#edbbbb",
+    "#e7acac",
+    "#e09e9e",
+    "#cdddf3",
+    "#bbcfed",
+    "#acc5e7",
+    "#9ebae0",
+    "#f3edcd",
+    "#ede4bb",
+    "#e7ddac",
+    "#e0d59e",
+    "#e4cdf3",
+    "#d8bbed",
+    "#ceace7",
+    "#c59ee0",
+]
 
 
 @then(rx("{who}'s render list draws {nick} through {points}", who=WHO(), nick=QUOTED("nick"), points=POINTS))
@@ -1201,6 +1219,20 @@ def _(vtt: Vtt, ui_memo: JSON, who: str, n: int):
     expect_eventually(lambda: page.recent_colors() == expected, RECEIVE_SECONDS, f"{who}'s recent colors being {expected}")
 
 
+@then(rx("{who}'s swatches are the pastel swatches", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    expect_eventually(lambda: page.recent_colors() == PASTEL_COLORS, RECEIVE_SECONDS, f"{who}'s swatches being pastel colors")
+
+
+@then(rx("{who}'s swatches are {colors} followed by pastel swatches", who=WHO(), colors=QUOTED("colors")))
+def _(vtt: Vtt, who: str, colors: str):
+    prefix = [color.lower() for color in colors.split(", ")]
+    expected = prefix + PASTEL_COLORS[: SWATCH_MEMORY - len(prefix)]
+    page = page_of(vtt, who)
+    expect_eventually(lambda: page.recent_colors() == expected, RECEIVE_SECONDS, f"{who}'s swatches being {expected}")
+
+
 @then(rx("{who} has no recent colors", who=WHO()))
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
@@ -1244,7 +1276,8 @@ def _(vtt: Vtt, who: str, color: str):
         tab.await_seq(added.seq)
         tab.select([shape["id"]])
         pick_fill_color(tab, color)
-        expect_eventually(lambda: tab.recent_colors() == [color], RECEIVE_SECONDS, f"{who}'s other chamber remembering {color}")
+        expected = [color] + PASTEL_COLORS[: SWATCH_MEMORY - 1]
+        expect_eventually(lambda: tab.recent_colors() == expected, RECEIVE_SECONDS, f"{who}'s other chamber remembering {color}")
     finally:
         tab.close()
 
