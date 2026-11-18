@@ -1,2 +1,10 @@
 #!/bin/sh
+
+# A tidy rebase replays already-approved commits, including protected ones.
+# Skip the fast checks only while that rebase is in progress; the full gate
+# still decides after the rewritten history is in place.
+if [ "${CUDGEL_TIDY_REWRITE:-}" = "1" ] && { [ -d "$(git rev-parse --git-path rebase-merge)" ] || [ -d "$(git rev-parse --git-path rebase-apply)" ]; }; then
+    exit 0
+fi
+
 exec uv run tools/gate.py --fast

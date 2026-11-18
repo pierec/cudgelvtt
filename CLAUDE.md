@@ -30,6 +30,7 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 | `make hooks` | Install the pre-commit guard (once per clone) |
 | `/change <description>` | Take one change from an idea to a branch ready to merge, through the agents and the gate |
 | `/experiment <idea>` | Explore an uncertain idea in throwaway worktrees and produce a handover prompt for `/change` |
+| `/tidy-branch [branch]` | Fold bug fixes and iterations into the commits that introduced them before merging |
 
 ## Sources of truth
 
@@ -61,6 +62,8 @@ Write a one-page record in `spec/adr/`, from `0000-template.md`, when a dependen
 ## Commits
 
 Conventional commits, with types narrowed to `feat`, `fix`, `test`, `doc`, `chore`, `ci`. Commit each logical piece once its tests pass, before moving on. One logical change per commit; never bundle unrelated edits such as feature files and docs. Do not add a `Co-Authored-By: Claude` line to commit messages.
+
+`/tidy-branch` replays approved commits with `CUDGEL_TIDY_REWRITE=1`, which skips the fast hook only while a rebase is in progress. The full gate still decides whether the rewritten history is acceptable.
 
 ## Client dependencies
 

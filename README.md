@@ -48,7 +48,7 @@ Run every Python script and pytest through `uv run` (for example `uv run tools/c
 
 ### Agent harnesses
 
-`/change` is Claude Code's loop; [pi](https://pi.dev) has its own `/skill:change <description>` under `.pi/skills/change/`. For an uncertain idea, `/experiment <idea>` (or `/skill:experiment` in pi) builds throwaway variants and ends with a handover prompt for the change loop. The harnesses keep separate definitions: Claude Code reads `.claude/skills/` and `.claude/agents/`, while pi reads `.pi/skills/` and `.pi/agents/`. When the workflow changes, update both.
+`/change` is Claude Code's loop; [pi](https://pi.dev) has its own `/skill:change <description>` under `.pi/skills/change/`. For an uncertain idea, `/experiment <idea>` (or `/skill:experiment` in pi) builds throwaway variants and ends with a handover prompt for the change loop. Before merging a branch whose history has meandered, `/tidy-branch [branch]` (or `/skill:tidy-branch` in pi) folds its fixes and iterations into the commits that introduced them. The harnesses keep separate definitions: Claude Code reads `.claude/skills/` and `.claude/agents/`, while pi reads `.pi/skills/` and `.pi/agents/`. When the workflow changes, update both.
 
 Pi needs the `pi-subagents` package and `/trust` once in this directory so project resources load. Subagent models come from `subagents.agentOverrides` in `.pi/settings.json`; without an override a child inherits the orchestrator's model.
 
@@ -102,6 +102,7 @@ Run `make gate` rather than `make spec-coverage` before committing. A narrow tes
 
 - **Scenarios and the spec are protected.** Don't edit, weaken, or skip a scenario to make progress. If one looks wrong, record it in `spec/vtt-defects.md` and work on something else.
 - **Approved changes to them go in their own commit**, ahead of other work. The hook rejects them, so the author commits with `git commit --no-verify`.
+- **`/tidy-branch` may replay protected commits** with `CUDGEL_TIDY_REWRITE=1`, which skips the fast hook only while a rebase is in progress. It never skips the full gate.
 - **Spec IDs are immutable.** Withdraw a statement with a tombstone instead of renumbering.
 - **Hard-to-reverse decisions get an ADR**, written from `spec/adr/0000-template.md`.
 - **Commits are conventional**, with types narrowed to `feat`, `fix`, `test`, `doc`, `chore`, and `ci`, and one logical change per commit.
