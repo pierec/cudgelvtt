@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.50, frozen for the v1 acceptance suite.
+Status: v0.51, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -759,6 +759,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.51: the popover of one selected note starts at the same top edge as every other popover (88px with the current two 40px bars); [UI-42]'s 60%-of-canvas height and the note editor are unchanged. This is a look fix reviewed through screenshots, with no ops, wire or storage change and no statement IDs added, reworded or withdrawn.
 - v0.50: rooms are a backdrop layer. Every room draws before every POI, note, image and line, whatever its `z`; `z` orders rooms among themselves and non-room objects among themselves, with ascending `id` breaking ties in each group. A room's children draw above every room, even when another room has a higher `z`, and a child cannot itself be a room ([ROOM-1b]). The grid is drawn once after all room fills and before every other object, so it stays visible inside rooms with the same period and snapping; no per-room clipped grid passes are needed. Stored `z` values, ops, wire and storage are unchanged. Reworded [ROOM-8], [OBJ-4c], [UI-13]; added [ROOM-8b], [UI-45].
 - v0.48: notes read as parchment rather than sticky notes. Note text, on the canvas and in the popover editor, uses the already self-hosted Courier Prime monospace face; the note default fill becomes #f2e3bd, while notes already stored with a color keep it. Look is reviewed through screenshots. Wire and storage are unchanged. Reworded [OBJ-9e], [UI-42]; added [UI-43].
 - v0.47: a note's text is edited in its popover, no longer on the board or in a separate reading view. The popover of one selected note follows the selection like the rest of the popover and is 60% as tall as the board's canvas area; a monospace field with the note's source fills the popover's remaining height and scrolls when the text is longer. Selecting a note leaves the keyboard on the board; a click into the field, placing a note, or Enter starts editing. The text is sent as one `update` when the field loses focus, when the selection changes, or on Esc, which returns the keyboard to the board and keeps the note selected. Another member's change never replaces the text being typed, and the edit that ends later wins. Double-clicking a note no longer edits it, and the reading view is withdrawn. Wire and storage are unchanged. Reworded [UI-4], [UI-4b], [UI-13], [UI-24b], [UI-35b]; withdrew [UI-40] to [UI-40g]; added [UI-42] to [UI-42g].
