@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 380/380. Scenarios passing: 709/709.
+IDs green: 394/394. Scenarios passing: 723/723.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -268,7 +268,7 @@ IDs green: 380/380. Scenarios passing: 709/709.
 | UI-7 | GREEN | 2 | ui |
 | UI-7d | GREEN | 1 | ui |
 | UI-7c | GREEN | 4 | ui |
-| UI-7b | GREEN | 3 | ui |
+| UI-7b | GREEN | 4 | ui |
 | UI-8 | GREEN | 2 | ui |
 | UI-8b | GREEN | 11 | ui |
 | UI-8c | GREEN | 6 | ui |
@@ -373,15 +373,29 @@ IDs green: 380/380. Scenarios passing: 709/709.
 | UI-38b | GREEN | 1 | ui |
 | UI-38c | GREEN | 1 | ui |
 | UI-39 | GREEN | 2 | ui |
-| UI-41 | GREEN | 1 | ui |
+| UI-41 | GREEN | 2 | ui |
 | UI-41b | GREEN | 1 | ui |
-| UI-42 | GREEN | 5 | ui |
-| UI-42b | GREEN | 1 | ui |
+| UI-42 | GREEN | 1 | ui |
+| UI-42b | GREEN | 2 | ui |
 | UI-42c | GREEN | 1 | ui |
 | UI-42d | GREEN | 1 | ui |
 | UI-42e | GREEN | 2 | ui |
-| UI-42f | GREEN | 1 | ui |
 | UI-42g | GREEN | 1 | ui |
+| UI-41c | GREEN | 1 | ui |
+| UI-46 | GREEN | 2 | ui |
+| UI-46b | GREEN | 2 | ui |
+| UI-46c | GREEN | 1 | ui |
+| UI-46d | GREEN | 2 | ui |
+| UI-46e | GREEN | 1 | ui |
+| UI-46f | GREEN | 3 | ui |
+| UI-46g | GREEN | 1 | ui |
+| UI-46h | GREEN | 1 | ui |
+| UI-46i | GREEN | 2 | ui |
+| UI-46j | GREEN | 1 | ui |
+| UI-46k | GREEN | 1 | ui |
+| UI-46l | GREEN | 2 | ui |
+| UI-46m | GREEN | 1 | ui |
+| UI-46n | GREEN | 1 | ui |
 | UI-43 | GREEN | 1 | ui |
 | UI-45 | GREEN | 2 | ui |
 
@@ -782,12 +796,18 @@ IDs green: 380/380. Scenarios passing: 709/709.
 | ui.feature | Picking a preset shape drops a polygon's points | PASS |
 | ui.feature | Picking polygon turns a rect into its corners | PASS |
 | ui.feature | Picking polygon traces an ellipse with 16 vertices | PASS |
-| ui.feature | The note tool places a note in edit mode | PASS |
+| ui.feature | The note tool opens the new note's page | PASS |
 | ui.feature | A placed note uses the parchment default | PASS |
-| ui.feature | Selecting a note shows its text in the popover | PASS |
-| ui.feature | The note popover takes 60% of the board | PASS |
-| ui.feature | The note text field takes the remaining height | PASS |
-| ui.feature | Long note text scrolls in the popover | PASS |
+| ui.feature | Double-clicking a note opens its page | PASS |
+| ui.feature | The note page holds the source text | PASS |
+| ui.feature | The note page opens near its note | PASS |
+| ui.feature | A note at the viewport edge opens a clamped page | PASS |
+| ui.feature | The note page size ignores the note's box | PASS |
+| ui.feature | The note page size ignores zoom | PASS |
+| ui.feature | Long note text scrolls on the page | PASS |
+| ui.feature | The note page shows about 25 lines without scrolling | PASS |
+| ui.feature | The page field scrolls sideways with wrap off | PASS |
+| ui.feature | The page field wraps with wrap on | PASS |
 | ui.feature | Note text is sent when editing ends | PASS |
 | ui.feature | Ending an unchanged edit sends nothing | PASS |
 | ui.feature | A drag handle resizes a note | PASS |
@@ -863,19 +883,27 @@ IDs green: 380/380. Scenarios passing: 709/709.
 | ui.feature | A stretched image fills its box | PASS |
 | ui.feature | An image shows its label below its box | PASS |
 | ui.feature | A rotated image shows its label below its drawn extent | PASS |
-| ui.feature | A group selection shows no note text | PASS |
-| ui.feature | Selecting a note leaves Delete on the board | PASS |
-| ui.feature | Enter opens the selected note's text for editing | PASS |
-| ui.feature | Selecting another object sends the note text | PASS |
-| ui.feature | Clicking empty board sends the note text | PASS |
-| ui.feature | Esc in the note text keeps the note selected | PASS |
-| ui.feature | A placed note's text takes the focus | PASS |
+| ui.feature | A group selection opens no note page | PASS |
+| ui.feature | The note popover keeps front, back and delete | PASS |
+| ui.feature | The note popover deletes the note | PASS |
+| ui.feature | Selecting a note opens no page | PASS |
+| ui.feature | Enter opens the selected note's page | PASS |
+| ui.feature | A double-click places the caret in the drawn text | PASS |
+| ui.feature | The caret skips hidden bold markers | PASS |
+| ui.feature | The caret follows a wrapped line | PASS |
+| ui.feature | Selecting another object closes the note page | PASS |
+| ui.feature | Clicking empty board closes the note page | PASS |
+| ui.feature | Esc closes the note page and keeps the note selected | PASS |
+| ui.feature | A placed note's page takes the focus | PASS |
 | ui.feature | Another member's edit leaves the text being typed alone | PASS |
 | ui.feature | The edit being typed wins over another member's | PASS |
-| ui.feature | Another member's edit shows in an unfocused note text | PASS |
 | ui.feature | A note deleted during an edit sends nothing | PASS |
-| ui.feature | The wrap checkbox turns wrapping off | PASS |
+| ui.feature | The page header's wrap checkbox turns wrapping off | PASS |
 | ui.feature | The note tool places a wrapping note | PASS |
+| ui.feature | Header clicks do not end the text edit | PASS |
+| ui.feature | Clicking the wrap label keeps the note text | PASS |
+| ui.feature | The page header has only the note controls | PASS |
+| ui.feature | The close button ends editing and keeps the note selected | PASS |
 | ui.feature | The paintbrush tool can be selected | PASS |
 | ui.feature | The test seam exposes the mapping hooks | PASS |
 | ui.feature | Dragging with the line tool draws an elbow line | PASS |
