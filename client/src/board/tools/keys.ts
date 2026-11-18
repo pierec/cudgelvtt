@@ -38,7 +38,7 @@ export const BOARD_SHORTCUTS: readonly { keys: readonly string[]; action: string
   { keys: ["Enter"], action: "finish the polygon being drawn" },
   { keys: ["Esc"], action: "abandon the polygon being drawn" },
   { keys: ["Esc"], action: "drop the picked-up style" },
-  { keys: ["Enter"], action: "edit the note text" },
+  { keys: ["Enter"], action: "open the note page" },
   { keys: ["Esc"], action: "finish editing the note" },
   { keys: ["Ctrl/Cmd+Z"], action: "undo" },
   { keys: ["Ctrl/Cmd+Shift+Z"], action: "redo" },
@@ -51,7 +51,7 @@ export interface BoardKeyState {
   tool: string;
   // One note is selected, and nothing else.
   noteSelected: boolean;
-  // A note's text field is to take the focus once its popover shows.
+  // A note's text field is to take the focus once its page shows.
   noteFocusPending: boolean;
 }
 

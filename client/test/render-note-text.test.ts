@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { layoutNoteText, weightRuns } from "../src/render/note-text";
+import { layoutNoteText, noteCaretOffset, weightRuns } from "../src/render/note-text";
 import type { NoteLine } from "../src/render/note-text";
 
 const options = { size: 10, wrap: true, textWidth: 1000, advance: (size: number): number => size / 2 };
@@ -107,6 +107,22 @@ describe("note text", () => {
   it("keeps an empty line and has no lines for empty text", () => {
     expect(texts("ab\n\ncd")).toEqual(["ab", "", "cd"]);
     expect(lines("")).toEqual([]);
+  });
+
+  it("maps drawn lines back to their source positions", () => {
+    expect(noteCaretOffset("HP 12\nAC 14", options, { line: 1, column: 2 })).toBe(8);
+    expect(noteCaretOffset("# Inventory\nRope 1", options, { line: 0, column: 2 })).toBe(4);
+    expect(noteCaretOffset("Potion **2**\nRope 1", options, { line: 0, column: 8 })).toBe(10);
+    expect(noteCaretOffset("ab\tc", options, { line: 0, column: 3 })).toBe(3);
+    expect(noteCaretOffset("ab\tc", options, { line: 0, column: 5 })).toBe(4);
+  });
+
+  it("maps wrapped continuation lines back to their source positions", () => {
+    const wrapped = { ...options, textWidth: 20 };
+
+    expect(lines("abcd efgh", wrapped).map((line) => line.text)).toEqual(["abcd ", "efgh"]);
+    expect(noteCaretOffset("abcd efgh", wrapped, { line: 1, column: 0 })).toBe(5);
+    expect(noteCaretOffset("abcd efgh", wrapped, { line: 1, column: 4 })).toBe(9);
   });
 
   it("starts each weight run at its own column, hanging spaces aside", () => {

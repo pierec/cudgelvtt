@@ -583,13 +583,37 @@
   color: var(--wound);
 }
 
-.board #popover.note {
-  max-width: calc(100vw - 16px);
+.board .note-page-header {
+  overflow: visible;
+  color: #1a1a1a;
+  background: transparent;
+  border-bottom-color: rgb(26 26 26 / 0.25);
 }
 
-.board #popover .note-text {
-  color-scheme: light;
-  color: #1a1a1a;
+.board .note-page-field:focus-visible {
+  outline: 0;
+}
+
+.board .note-page-header button,
+.board .note-page-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--hairline);
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--bone);
+  font: 0.9rem/1 var(--body-face);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.board .note-page-header button:hover:not(:disabled),
+.board .note-page-wrap:hover {
+  border-color: var(--flame);
+  color: var(--flame);
 }
 
 .board #name-prompt label {

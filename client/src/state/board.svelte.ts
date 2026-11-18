@@ -82,10 +82,11 @@ export interface Patching {
   patch: ObjectPatch;
 }
 
-// The note whose text field in the popover has the focus, and its text when the edit began ([UI-42b]).
+// The note whose text field has the focus, its text when the edit began, and where the caret starts.
 export interface NoteEdit {
   id: string;
   original: string;
+  caret?: number;
 }
 
 const NOTICE_MS = 6000;
@@ -129,8 +130,9 @@ export class BoardStore {
   namePrompt = $state.raw<NamePrompt>({ open: false, name: "", refusal: "" });
   noteEdit = $state.raw<NoteEdit | null>(null);
   noteText = $state("");
-  // The note whose text field is to take the focus once its popover shows ([UI-24b], [UI-42c]).
+  // The note whose text field is to take the focus once its page shows ([UI-24b], [UI-42c]).
   noteFocus = $state<string | null>(null);
+  noteCaret = $state<number | null>(null);
   toolStyles = $state.raw<Partial<Record<Tool, Style>>>({});
 
   canvas: HTMLCanvasElement | null = null;
@@ -189,6 +191,7 @@ export class BoardStore {
 
     if (this.noteFocus !== null && ids.length > 0 && !isOnly(ids, this.noteFocus)) {
       this.noteFocus = null;
+      this.noteCaret = null;
     }
   }
 
@@ -281,6 +284,7 @@ export class BoardStore {
   selectTool(tool: Tool): void {
     this.finishNote();
     this.noteFocus = null;
+    this.noteCaret = null;
     this.abandonPolygon();
     this.tool = tool;
     this.brushStyle = null;
@@ -497,11 +501,27 @@ export class BoardStore {
 
     const text = String(object.props?.text ?? "");
     this.noteText = text;
-    this.noteEdit = { id, original: text };
+    this.noteEdit = { id, original: text, caret: this.noteCaret ?? undefined };
+    this.noteCaret = null;
   }
 
-  // Asks for the text field of note `id` to take the focus as soon as its popover shows ([UI-24b], [UI-42c]).
-  focusNoteText(id: string): void {
+  // Opens note `id`'s page, asking its text field for the focus with the caret at `caret` when one is given
+  // ([UI-24b], [UI-42c], [UI-46h]).
+  focusNoteText(id: string, caret?: number): void {
+    const object = this.shown.get(id);
+    if (!object || object.kind !== "note") {
+      return;
+    }
+
+    this.noteCaret = caret ?? null;
+
+    if (this.noteEdit?.id === id) {
+      this.noteEdit = { ...this.noteEdit, caret: this.noteCaret ?? undefined };
+      this.noteCaret = null;
+    } else {
+      this.openNote(id);
+    }
+
     this.noteFocus = id;
   }
 

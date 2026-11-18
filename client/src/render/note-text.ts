@@ -28,11 +28,12 @@ export interface NoteTextLayout {
   advance: (size: number) => number;
 }
 
-// One source line with its markers removed: the drawn characters, and which of them are bold.
+// One source line with its markers removed: the drawn characters, their source positions, and which are bold.
 interface ParsedLine {
   rule: boolean;
   heading: boolean;
   text: string;
+  offsets: number[];
   bold: boolean[];
 }
 
@@ -53,60 +54,66 @@ export function layoutNoteText(text: string, options: NoteTextLayout): NoteLine[
     return [];
   }
 
-  return text.split("\n").flatMap((source) => layoutLine(parseLine(source), options));
+  return text.split("\n").flatMap((source) => layoutLine(parseLine(source), options).map((laid) => laid.line));
 }
 
 function parseLine(source: string): ParsedLine {
   if (RULE.test(source)) {
-    return { rule: true, heading: false, text: "", bold: [] };
+    return { rule: true, heading: false, text: "", offsets: [], bold: [] };
   }
 
   const escaped = source.startsWith("\\") && (RULE.test(source.slice(1)) || HEADING.test(source.slice(1)));
   if (escaped) {
-    return { rule: false, heading: false, ...expandTabs(parseInline(source.slice(1))) };
+    return { rule: false, heading: false, ...shifted(expandTabs(parseInline(source.slice(1))), 1) };
   }
 
   const prefix = HEADING.exec(source)?.[0];
   if (prefix) {
-    return { rule: false, heading: true, ...expandTabs(parseInline(source.slice(prefix.length))) };
+    return { rule: false, heading: true, ...shifted(expandTabs(parseInline(source.slice(prefix.length))), prefix.length) };
   }
 
   return { rule: false, heading: false, ...expandTabs(parseInline(source)) };
 }
 
+function shifted(parsed: Pick<ParsedLine, "text" | "offsets" | "bold">, by: number): Pick<ParsedLine, "text" | "offsets" | "bold"> {
+  return { ...parsed, offsets: parsed.offsets.map((offset) => offset + by) };
+}
+
 // `**` pairs with the next unescaped `**` on its line around at least one character; `\**` is a literal `**`.
-function parseInline(source: string): { text: string; bold: boolean[] } {
+function parseInline(source: string): Pick<ParsedLine, "text" | "offsets" | "bold"> {
   let text = "";
+  const offsets: number[] = [];
   const bold: boolean[] = [];
 
-  const append = (chunk: string, isBold: boolean): void => {
+  const append = (chunk: string, at: number, isBold: boolean): void => {
     text += chunk;
+    offsets.push(...repeated(at, chunk.length));
     bold.push(...flags(chunk, isBold));
   };
 
   let at = 0;
   while (at < source.length) {
     if (source.startsWith(ESCAPED_BOLD, at)) {
-      append(BOLD_MARKER, false);
+      append(BOLD_MARKER, at, false);
       at += ESCAPED_BOLD.length;
     } else if (source.startsWith(BOLD_MARKER, at)) {
       const from = at + BOLD_MARKER.length;
       const close = closingMarker(source, from);
 
       if (close > from) {
-        append(unescaped(source.slice(from, close)), true);
+        append(unescaped(source.slice(from, close)), from, true);
         at = close + BOLD_MARKER.length;
       } else {
-        append(BOLD_MARKER, false);
+        append(BOLD_MARKER, at, false);
         at = from;
       }
     } else {
-      append(source.charAt(at), false);
+      append(source.charAt(at), at, false);
       at += 1;
     }
   }
 
-  return { text, bold };
+  return { text, offsets, bold };
 }
 
 function closingMarker(source: string, from: number): number {
@@ -129,12 +136,17 @@ function flags(chunk: string, isBold: boolean): boolean[] {
   return new Array<boolean>(chunk.length).fill(isBold);
 }
 
+function repeated(value: number, length: number): number[] {
+  return new Array<number>(length).fill(value);
+}
+
 function unescaped(source: string): string {
   return source.split(ESCAPED_BOLD).join(BOLD_MARKER);
 }
 
-function expandTabs(parsed: { text: string; bold: boolean[] }): { text: string; bold: boolean[] } {
+function expandTabs(parsed: Pick<ParsedLine, "text" | "offsets" | "bold">): Pick<ParsedLine, "text" | "offsets" | "bold"> {
   let text = "";
+  const offsets: number[] = [];
   const bold: boolean[] = [];
 
   for (let index = 0; index < parsed.text.length; index += 1) {
@@ -142,18 +154,24 @@ function expandTabs(parsed: { text: string; bold: boolean[] }): { text: string; 
     const chunk = char === "\t" ? " ".repeat(TAB_STOP - (text.length % TAB_STOP)) : char;
 
     text += chunk;
+    offsets.push(...repeated(parsed.offsets[index] ?? index, chunk.length));
     bold.push(...flags(chunk, parsed.bold[index] ?? false));
   }
 
-  return { text, bold };
+  return { text, offsets, bold };
 }
 
-function layoutLine(parsed: ParsedLine, options: NoteTextLayout): NoteLine[] {
+interface LaidOutLine {
+  line: NoteLine;
+  from: number;
+}
+
+function layoutLine(parsed: ParsedLine, options: NoteTextLayout): LaidOutLine[] {
   const size = parsed.heading ? headingSize(options.size) : options.size;
   const height = size * LINE_HEIGHT_RATIO;
 
   if (parsed.rule) {
-    return [{ text: "", width: options.textWidth, height, rule: true }];
+    return [{ line: { text: "", width: options.textWidth, height, rule: true }, from: 0 }];
   }
 
   const advance = options.advance(size);
@@ -170,8 +188,35 @@ function layoutLine(parsed: ParsedLine, options: NoteTextLayout): NoteLine[] {
       line.bold = bold;
     }
 
-    return line;
+    return { line, from };
   });
+}
+
+// The source offset under a drawn line and column, counting hidden markers, expanded tabs and wrapped lines.
+export function noteCaretOffset(text: string, options: NoteTextLayout, at: { line: number; column: number }): number {
+  let drawn = 0;
+  let base = 0;
+
+  for (const source of text.split("\n")) {
+    const parsed = parseLine(source);
+
+    for (const laid of layoutLine(parsed, options)) {
+      if (drawn === at.line) {
+        const column = Math.max(0, Math.min(Math.floor(at.column), laid.line.text.length));
+        if (column === 0) {
+          return base + (parsed.offsets[laid.from] ?? source.length);
+        }
+
+        return base + (parsed.offsets[laid.from + column - 1] ?? source.length - 1) + 1;
+      }
+
+      drawn += 1;
+    }
+
+    base += source.length + 1;
+  }
+
+  return text.length;
 }
 
 // After the last space that fits, or between characters when no space fits ([OBJ-9c]); spaces at a break hang at

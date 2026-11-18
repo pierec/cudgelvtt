@@ -141,7 +141,7 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
   }
 
   function dblclick(event: MouseEvent): void {
-    doubleClick(store, worldPosition(event));
+    doubleClick(store, pointerAt(event));
   }
 
   function wheelPixels(event: WheelEvent): number {
@@ -185,6 +185,7 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
         break;
       case "skip-note-edit":
         store.noteFocus = null;
+        store.noteCaret = null;
         break;
       case "drop-style":
         store.brushStyle = null;

@@ -52,3 +52,29 @@ export const keepsKeyboard: Action<HTMLElement> = (node) => {
     },
   };
 };
+
+// A label's native activation focuses its control and takes the keyboard from a field being typed in. Take over
+// activation on the label: the caller applies the change, so no synthetic click changes the control or the focus.
+// Clicking the control itself keeps its own behavior.
+export const keepsLabelKeyboard: Action<HTMLLabelElement, () => void> = (node, apply) => {
+  let current = apply;
+  const activate = (event: MouseEvent): void => {
+    if (event.target !== node) {
+      return;
+    }
+
+    event.preventDefault();
+    current();
+  };
+
+  node.addEventListener("click", activate);
+
+  return {
+    update(next: () => void) {
+      current = next;
+    },
+    destroy() {
+      node.removeEventListener("click", activate);
+    },
+  };
+};

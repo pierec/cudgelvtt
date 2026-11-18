@@ -96,6 +96,7 @@
 
 <canvas
   bind:this={canvas}
+  tabindex="-1"
   onpointerdown={(event) => input?.pointerdown(event)}
   onpointermove={(event) => input?.pointermove(event)}
   onpointerleave={() => input?.pointerleave()}

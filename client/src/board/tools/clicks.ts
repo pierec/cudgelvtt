@@ -6,8 +6,9 @@ import type { BoxKind } from "../../domain/model";
 import { newId, uploadImage } from "../../domain/sync";
 import type { NewObject, Point, UploadedImage } from "../../domain/wire";
 import type { RenderItem } from "../../render/layout";
+import { noteCaretAt } from "../../render/note-caret";
 import { HANDLE_REACH } from "../../render/pick";
-import type { BoardStore, Tool } from "../../state/board.svelte";
+import type { BoardStore, PointerAt, Tool } from "../../state/board.svelte";
 import { entryUnder, polygonHandleUnder, resizeHandleUnder } from "./handles";
 import { polygonClick } from "./polygon";
 
@@ -194,12 +195,20 @@ function removePolygonVertex(store: BoardStore, point: Point): boolean {
 }
 
 // A double click finishes the polygon being drawn ([UI-27b]); with the select tool it removes a polygon vertex
-// ([UI-28c]).
-export function doubleClick(store: BoardStore, point: Point): void {
+// ([UI-28c]) or opens a note's page with the caret where the drawn text was clicked ([UI-46h], [UI-46i]).
+export function doubleClick(store: BoardStore, at: PointerAt): void {
   if (store.drawing) {
     finishPolygon(store);
   } else if (store.tool === "select") {
-    removePolygonVertex(store, point);
+    if (!removePolygonVertex(store, at.world)) {
+      const hit = entryUnder(store, at.world);
+      const object = hit ? store.shown.get(hit.id) : undefined;
+      const item = store.renderList.find((entry) => entry.id === hit?.id);
+
+      if (hit?.kind === "note" && object?.kind === "note" && item?.kind === "note") {
+        store.focusNoteText(hit.id, noteCaretAt(item, object, store.shown, at.world));
+      }
+    }
   }
 }
 

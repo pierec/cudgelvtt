@@ -6,12 +6,10 @@ header, [role="toolbar"] { display: flex; align-items: center; gap: 4px; padding
 #roster { position: fixed; top: 44px; right: 8px; z-index: 10; max-height: calc(100vh - 60px); overflow-y: auto; margin: 0; padding: 0; list-style: none; }
 #popover { position: fixed; top: 88px; right: 8px; }
 #popover [data-part="recent-colors"] { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 4px 0 0; padding: 0; }
-#popover [data-part="note"] { display: flex; }
-#popover .note-text { flex: 1 1 auto; box-sizing: border-box; field-sizing: content; min-width: 20ch; max-width: 60ch; min-height: 3lh; max-height: calc(100vh - 160px); margin: 4px 0; padding: 4px; resize: none; overflow: auto; color: #1a1a1a; border: 1px solid #888; font-family: "Courier Prime", ui-monospace, monospace; line-height: 1.25; tab-size: 4; white-space: pre-wrap; }
-#popover .note-text.unwrapped { white-space: pre; overflow-wrap: normal; }
-#popover.note { top: 88px; height: calc((100vh - 2 * var(--board-bar-height)) * 0.6); display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; width: min(420px, calc(100vw - 16px)); }
-#popover.note [data-part="note"] { align-self: stretch; display: flex; flex: 1 1 auto; min-height: 0; }
-#popover.note .note-text { flex: 1 1 auto; width: 100%; min-width: 0; max-width: none; height: 100%; min-height: 0; max-height: none; margin: 0; field-sizing: fixed; }
+.note-page { position: fixed; z-index: 20; display: flex; flex-direction: column; color-scheme: light; color: #1a1a1a; border: 1px solid #8a7754; box-shadow: 0 14px 40px rgb(0 0 0 / 0.5); }
+.note-page-header { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid rgb(26 26 26 / 0.25); font-family: "IM Fell English", Georgia, serif; }
+.note-page-spacer { flex: 1 1 auto; }
+.note-page-field { flex: 1 1 auto; box-sizing: border-box; width: 100%; min-height: 0; margin: 0; padding: 12px; resize: none; overflow: auto; field-sizing: fixed; color-scheme: light; color: #1a1a1a; border: 0; outline: 0; background: transparent; font-family: "Courier Prime", ui-monospace, monospace; tab-size: 4; }
 #popover[hidden], #popover [hidden] { display: none; }
 #connection-banner, #resyncing { position: fixed; top: 88px; left: 50%; transform: translateX(-50%); margin: 0; }
 #notices { position: fixed; bottom: 8px; left: 8px; margin: 0; padding: 0; list-style: none; }

@@ -4,6 +4,7 @@
   import ClearConfirmation from "./ClearConfirmation.svelte";
   import ConnectionStatus from "./ConnectionStatus.svelte";
   import NamePrompt from "./NamePrompt.svelte";
+  import NotePage from "./NotePage.svelte";
   import Notices from "./Notices.svelte";
   import PresenceNotices from "./PresenceNotices.svelte";
   import Popover from "./Popover.svelte";
@@ -26,3 +27,4 @@
 <Notices notices={store.notices} />
 <PresenceNotices notices={store.presenceNotices} />
 <Canvas {store} />
+<NotePage {store} />
