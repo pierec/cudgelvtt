@@ -29,6 +29,7 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 | `make gate FINAL=1` | Decide whether a branch may merge: also every scenario green and nothing open in `spec/vtt-defects.md` |
 | `make hooks` | Install the pre-commit guard (once per clone) |
 | `/change <description>` | Take one change from an idea to a branch ready to merge, through the agents and the gate |
+| `/experiment <idea>` | Explore an uncertain idea in throwaway worktrees and produce a handover prompt for `/change` |
 
 ## Sources of truth
 
@@ -41,6 +42,8 @@ Step definitions in `tests/steps/` are ordinary code that may change, but a `The
 ## Development loop
 
 v1's milestones are done. Work now arrives as small, independent changes, each on its own `feat/` or `fix/` branch off `main`, with no tracked backlog.
+
+When the outcome is uncertain, especially for look and feel, `/experiment` runs first: throwaway worktrees, no spec or gate, ending in a handover prompt for `/change`. A prototype is evidence, never a contract; the proper change still defines behavior with scenarios.
 
 1. Shape the contract with the user: ask, weigh the options, and agree on the spec statements and scenario titles before writing them.
 2. Write the spec lines, the scenarios, and their step definitions. Confirm the new scenarios fail for the right reason: missing behavior, not harness noise. The user commits the spec and the scenarios, since they are protected.

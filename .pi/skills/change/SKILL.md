@@ -9,6 +9,8 @@ The argument is a free-text description of the change. You orchestrate and integ
 
 Pure chores (a refactor with no behavior change, docs, tooling, a dependency bump the user approved) do not need this skill: commit them directly after `make gate`.
 
+An experiment handover from `/skill:experiment` is an input to this loop, not a contract. Start on a fresh branch and use the named prototype worktrees as evidence.
+
 ## 1. Branch
 
 Start from an up-to-date `main` on `feat/<slug>` or `fix/<slug>`, in its own worktree if another session is working in the main checkout. Run `make hooks`. The tree must be clean, because the gate compares against `HEAD`.
