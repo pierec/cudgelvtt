@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.54, frozen for the v1 acceptance suite.
+Status: v0.55, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -638,10 +638,10 @@ Selected-room popover:
 - [UI-20] (tombstone) withdrawn: labels are edited in the popover ([UI-29]).
 - [UI-21] (tombstone) withdrawn: features carry free-text labels and no numbers, so nearby features are not told apart automatically.
 - [UI-21b] (tombstone) withdrawn: see [UI-21].
-- [UI-22] The client remembers the last 16 distinct colors committed through its color inputs, compared ignoring case, most recent first; committing a remembered color moves it to the front.
-- [UI-22b] A swatch row under every color input shows the remembered colors, and clicking a swatch commits its color as the input would.
-- [UI-22c] Remembered colors are kept per chamber in the browser's `localStorage`, keyed by chamber id, so they survive a reload and do not appear in other chambers.
-- [UI-22d] Every swatch row begins with a `default color` swatch, kept apart from the remembered colors, showing the default color of the kind whose color the row sets, the selected object's or the active tool's ([UI-33]); clicking it commits that color as any swatch does.
+- [UI-22] The client keeps at most 16 distinct swatch colors, compared ignoring case.
+- [UI-22b] A swatch row under every color input shows the swatch colors in two rows of eight, and clicking a swatch commits its color as the input would.
+- [UI-22c] Colors committed through a color input are kept per chamber in the browser's `localStorage`, keyed by chamber id, so they survive a reload and do not appear in other chambers; the preset pastel colors are not stored.
+- [UI-22d] Every swatch row begins with a `default color` swatch, kept apart from the swatch colors, showing the default color of the kind whose color the row sets, the selected object's or the active tool's ([UI-33]); clicking it commits that color as any swatch does.
 - [UI-23] With the paintbrush tool, the first click on an object picks up its style, and each later click on an object applies that style with one `update`.
 - [UI-23b] A style is `color` and `shape` for rooms, `color`, `size` and `wrap` for notes, `color`, `width` and `route` for lines, and `color` for POIs; applying it sets only the fields both styles have, and sends nothing when they share none. A `poly` shape is not applied: a room picked up as `poly` gives only its `color`.
 - [UI-23c] Esc or choosing another tool drops the picked-up style.
@@ -753,6 +753,10 @@ Selected-room popover:
 - [UI-46n] Activating the `wrap` checkbox through its visible label while the note page's text field has the focus leaves that field focused with its text unchanged and changes the note's `wrap` with one `update` ([UI-41], [UI-46f]).
 - [UI-43] The default color of a note is #f2e3bd.
 - [UI-45] The client draws the grid after all room fills and before every other painted object, keeping its period ([OBJ-3]) and snapping ([UI-8b] to [UI-8d]) unchanged.
+- [UI-47] The swatch row starts with these 16 pastel colors in this order: #f3cdcd, #edbbbb, #e7acac, #e09e9e, #cdddf3, #bbcfed, #acc5e7, #9ebae0, #f3edcd, #ede4bb, #e7ddac, #e0d59e, #e4cdf3, #d8bbed, #ceace7, #c59ee0.
+- [UI-47b] Committing a color already in the swatch row leaves its colors and their order unchanged.
+- [UI-47c] Committing a color absent from the swatch row puts it first, dropping the last color when the row already holds 16.
+- [UI-47d] The pastel colors are client constants shown in every chamber, including one whose `localStorage` holds no colors.
 
 ## TRACE — Traceability
 
@@ -774,6 +778,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.55: swatch rows open with 16 fixed pastel colors in two rows of eight, and recommitting a color already shown no longer moves it. A committed color absent from the row still goes first, with pastels filling the remaining slots; the pastels stay client constants and only committed colors are stored per chamber. Ops and wire are unchanged. Reworded [UI-22], [UI-22b], [UI-22c], [UI-22d]; added [UI-47] to [UI-47d].
 - v0.54: clicking the visible `wrap` label while editing a note keeps the text and focus in the page's field instead of restoring the stored text, and still changes `wrap` with one `update`. Ops, wire and storage are unchanged. Added [UI-46n].
 - v0.53: the note page is tall enough to read about 25 lines of source at the default font size, so a short character sheet no longer feels cramped, while longer text still scrolls and the page stays viewport-bounded, clamped and independent of the note's box and zoom. Look is reviewed through screenshots. Ops, wire and storage are unchanged. Added [UI-46m].
 - v0.52: a note's source opens on its own viewport-bounded page instead of in the popover: double-click, Enter or placing opens it near the note with the caret under a double-click and at the end otherwise, while the board keeps the rendered note selected. The page header holds wrap and close and no title; the popover keeps front, back and delete. Blur outside the page, Esc or close ends the edit and closes the page; header interactions keep the edit active. Look is reviewed through screenshots. Ops, wire and storage are unchanged. Reworded [UI-4], [UI-4b], [UI-24b], [UI-35b], [UI-41], [UI-42], [UI-42b] to [UI-42e], [UI-42g]; withdrew [UI-42f]; added [UI-41c], [UI-46] to [UI-46l].
