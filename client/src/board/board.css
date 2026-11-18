@@ -9,7 +9,7 @@ header, [role="toolbar"] { display: flex; align-items: center; gap: 4px; padding
 #popover [data-part="note"] { display: flex; }
 #popover .note-text { flex: 1 1 auto; box-sizing: border-box; field-sizing: content; min-width: 20ch; max-width: 60ch; min-height: 3lh; max-height: calc(100vh - 160px); margin: 4px 0; padding: 4px; resize: none; overflow: auto; color: #1a1a1a; border: 1px solid #888; font-family: "Courier Prime", ui-monospace, monospace; line-height: 1.25; tab-size: 4; white-space: pre-wrap; }
 #popover .note-text.unwrapped { white-space: pre; overflow-wrap: normal; }
-#popover.note { top: calc(2 * var(--board-bar-height)); height: calc((100vh - 2 * var(--board-bar-height)) * 0.6); display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; width: min(420px, calc(100vw - 16px)); }
+#popover.note { top: 88px; height: calc((100vh - 2 * var(--board-bar-height)) * 0.6); display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-start; width: min(420px, calc(100vw - 16px)); }
 #popover.note [data-part="note"] { align-self: stretch; display: flex; flex: 1 1 auto; min-height: 0; }
 #popover.note .note-text { flex: 1 1 auto; width: 100%; min-width: 0; max-width: none; height: 100%; min-height: 0; max-height: none; margin: 0; field-sizing: fixed; }
 #popover[hidden], #popover [hidden] { display: none; }
