@@ -40,6 +40,8 @@ make hooks
 
 `make test-bdd` and the gate run scenarios on three workers; set `BDD_WORKERS` to change that, or to `0` to run serially.
 
+`make perf` is a separate, report-only benchmark: it seeds a generated megadungeon chamber and writes timings to `out/perf/report.md`. It does not assert thresholds or feed the gate.
+
 Run every Python script and pytest through `uv run` (for example `uv run tools/crash_gate.py`), so it uses the project's locked environment. The Makefiles and the pre-commit hook already do.
 
 `make hooks` installs the pre-commit guard, and needs running once per clone.
@@ -73,6 +75,7 @@ Pi needs the `pi-subagents` package and `/trust` once in this directory so proje
 |---|---|
 | `make test` | Odin and Vitest unit tests |
 | `make test-bdd ARGS='-m "ops and http"'` | Run a narrow set of scenarios |
+| `make perf ARGS='--rooms 320 1000'` | Measure one or more large chambers; report-only |
 | `make check` / `make check-arch` | Type-check / verify package dependencies |
 | `make step-lint` | Find undefined, ambiguous, or non-asserting steps |
 | `uv run tools/spec_coverage.py --todo` | List spec IDs that are not green |
