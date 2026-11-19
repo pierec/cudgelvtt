@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 422/422. Scenarios passing: 768/768.
+IDs green: 423/423. Scenarios passing: 761/761.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -132,7 +132,6 @@ IDs green: 422/422. Scenarios passing: 768/768.
 | OPS-4 | GREEN | 1 | http |
 | OPS-5 | GREEN | 1 | http |
 | OPS-6 | GREEN | 1 | http |
-| OPS-6b | GREEN | 1 | ui |
 | OPS-7 | GREEN | 2 | http |
 | OPS-8 | GREEN | 4 | http |
 | OPS-8b | GREEN | 1 | http |
@@ -198,7 +197,7 @@ IDs green: 422/422. Scenarios passing: 768/768.
 | UNDO-8b | GREEN | 1 | ui |
 | UNDO-9 | GREEN | 1 | ui |
 | UNDO-11 | GREEN | 2 | ui |
-| UNDO-12 | GREEN | 3 | ui |
+| UNDO-12 | GREEN | 2 | ui |
 | UNDO-12b | GREEN | 1 | ui |
 | UNDO-13 | GREEN | 2 | ui |
 | UNDO-13b | GREEN | 1 | ui |
@@ -314,9 +313,6 @@ IDs green: 422/422. Scenarios passing: 768/768.
 | UI-22b | GREEN | 3 | ui |
 | UI-22c | GREEN | 2 | ui |
 | UI-22d | GREEN | 2 | ui |
-| UI-23 | GREEN | 3 | ui |
-| UI-23b | GREEN | 7 | ui |
-| UI-23c | GREEN | 2 | ui |
 | UI-24b | GREEN | 4 | ui |
 | UI-24c | GREEN | 2 | ui |
 | UI-24d | GREEN | 1 | ui |
@@ -426,6 +422,11 @@ IDs green: 422/422. Scenarios passing: 768/768.
 | UI-48e | GREEN | 2 | ui |
 | UI-48f | GREEN | 2 | ui |
 | UI-48g | GREEN | 1 | ui |
+| UI-49 | GREEN | 1 | ui |
+| UI-49b | GREEN | 1 | ui |
+| UI-50 | GREEN | 1 | ui |
+| UI-51 | GREEN | 2 | ui |
+| UI-52 | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -651,7 +652,6 @@ IDs green: 422/422. Scenarios passing: 768/768.
 | ops.feature | An update without a kind is rejected | PASS |
 | ops.feature | An op on an unknown id is a silent no-op | PASS |
 | ops.feature | Clear removes every object | PASS |
-| ops.feature | Clearing asks for confirmation first | PASS |
 | ops.feature | A meta op updates the stored chamber meta | PASS |
 | ops.feature | A retried op returns its original seq | PASS |
 | ops.feature | Op ids are scoped to the sending client | PASS |
@@ -898,6 +898,11 @@ IDs green: 422/422. Scenarios passing: 768/768.
 | ui.feature | Snapping off keeps exact positions | PASS |
 | ui.feature | Renaming in the top bar reaches other members | PASS |
 | ui.feature | Changing the grid in the top bar reaches other members | PASS |
+| ui.feature | The grid controls share one group | PASS |
+| ui.feature | The rename button sits beside the roster count | PASS |
+| ui.feature | The top bar has no clear control | PASS |
+| ui.feature | The top bar holds no grid or zoom controls | PASS |
+| ui.feature | The reset zoom control sits left of help | PASS |
 | ui.feature | The obol is displayed once after creation | PASS |
 | ui.feature | A chamber created from the landing page gets a generated name | PASS |
 | ui.feature | The shown obol can be copied | PASS |
@@ -953,7 +958,7 @@ IDs green: 422/422. Scenarios passing: 768/768.
 | ui.feature | Clicking the wrap label keeps the note text | PASS |
 | ui.feature | The page header has only the note controls | PASS |
 | ui.feature | The close button ends editing and keeps the note selected | PASS |
-| ui.feature | The paintbrush tool can be selected | PASS |
+| ui.feature | The toolbar has no paintbrush control | PASS |
 | ui.feature | The test seam exposes the mapping hooks | PASS |
 | ui.feature | Dragging with the line tool draws an elbow line | PASS |
 | ui.feature | An elbow between free ends turns as a Z | PASS |
@@ -978,16 +983,6 @@ IDs green: 422/422. Scenarios passing: 768/768.
 | ui.feature | Recent colors survive a reload | PASS |
 | ui.feature | Another chamber keeps its own recent colors | PASS |
 | ui.feature | The default swatch restores a kind's default color | PASS |
-| ui.feature | The paintbrush copies a room's style to another room | PASS |
-| ui.feature | Each later click paints one more object | PASS |
-| ui.feature | Only the shared style fields apply | PASS |
-| ui.feature | The paintbrush copies a note's wrap | PASS |
-| ui.feature | An object sharing no style is left alone | PASS |
-| ui.feature | The paintbrush copies a line's style to another line | PASS |
-| ui.feature | A POI takes only the color of a room's style | PASS |
-| ui.feature | A polygon passes on only its color | PASS |
-| ui.feature | Esc drops the picked-up style | PASS |
-| ui.feature | Another tool drops the picked-up style | PASS |
 | ui.feature | Placing a room returns to the select tool | PASS |
 | ui.feature | Placing a POI returns to the select tool | PASS |
 | ui.feature | Finishing a polygon returns to the select tool | PASS |
@@ -1189,7 +1184,6 @@ IDs green: 422/422. Scenarios passing: 768/768.
 | undo.feature | An edit by someone else to another object leaves the step undoable | PASS |
 | undo.feature | A rejected undo is discarded with a notice | PASS |
 | undo.feature | A rejected op stops the rest of its step | PASS |
-| undo.feature | Clear is not undoable | PASS |
 | undo.feature | Renaming the chamber is not undoable | PASS |
 | undo.feature | A clear by someone else empties the history | PASS |
 | undo.feature | The keyboard shortcut undoes | PASS |
