@@ -101,6 +101,16 @@ Feature: Persistence
     And Alice reconnects
     Then Alice's snapshot has "Scrap" at (1, 2)
 
+  @ROOM-6c @PER-3 @http
+  Scenario: A restart keeps a cascaded delete
+    Given a chamber with Alice connected
+    And a rect room "Hall" at (100, 100) sized 40 by 20
+    And a note "Scrap" at (5, 6) inside "Hall"
+    When Alice deletes "Hall"
+    And the server restarts
+    And Alice reconnects
+    Then Alice's snapshot has 0 objects
+
   @PER-3 @http
   Scenario: A restart preserves chamber meta
     Given a chamber with Alice connected

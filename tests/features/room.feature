@@ -188,29 +188,57 @@ Feature: Room semantics
       When Alice moves "Hall" to (300, 400)
       Then Bob receives exactly 1 op
 
-    @ROOM-6 @http
-    Scenario: Deleting a room converts children to world coordinates
+    @ROOM-6c @http
+    Scenario: Deleting a room removes its children
       Given a rect room "Hall" at (100, 100) sized 40 by 20
       And a note "Scrap" at (5, 6) inside "Hall"
       When Alice deletes "Hall"
       And Carol joins the chamber
       And Carol connects
-      Then Carol's snapshot has "Scrap" at (105, 106) with no parent
+      Then Carol's snapshot has 0 objects
 
-    @ROOM-6b @http
-    Scenario: The delete event carries child conversions
+    @ROOM-6d @http
+    Scenario: The delete event names deleted children
       Given a rect room "Hall" at (100, 100) sized 40 by 20
       And a note "Scrap" at (5, 6) inside "Hall"
       When Alice deletes "Hall"
-      Then Bob's delete event for "Hall" has an effect on "Scrap" with parent "" at (105, 106)
+      Then Bob's delete event for "Hall" has "Scrap" in deleted
+      And Bob's op event has empty effects
 
-    @ROOM-6b @ui
-    Scenario: The client applies delete effects
+    @ROOM-6c @SYNC-3 @http
+    Scenario: Deleting a room with children is one op
+      Given a rect room "Hall" at (100, 100) sized 40 by 20
+      And a note "Scrap" at (5, 6) inside "Hall"
+      And a note "Chest" at (15, 6) inside "Hall"
+      When Alice deletes "Hall"
+      Then Bob receives exactly 1 op
+
+    @ROOM-6e @ROOM-3e @http
+    Scenario: A nested room survives its outer room's delete
+      Given a rect room "Hall" at (100, 100) sized 200 by 200
+      And a rect room "Hut" at (120, 120) sized 40 by 20
+      When Alice deletes "Hall"
+      And Carol joins the chamber
+      And Carol connects
+      Then Carol's snapshot has "Hut" at (120, 120)
+
+    @ROOM-6d @ui
+    Scenario: The client removes children named by a delete
       Given a board open for Alice containing a rect room "Hall" at (100, 100) sized 40 by 20
       And a note "Scrap" at (5, 6) inside "Hall"
       When another member deletes "Hall"
-      Then "Scrap" has no parent in Alice's model
-      And "Scrap" is at (105, 106) in Alice's model
+      Then "Scrap" is gone from Alice's board
+      And "Hall" is gone from Alice's board
+
+    @ROOM-6c @UI-7b @ui
+    Scenario: Deleting a room clears its children from the deleter's board
+      Given a board open for Alice in a new chamber
+      And a rect room "Hall" at (100, 100) sized 40 by 20
+      And a note "Scrap" at (5, 6) inside "Hall"
+      And Alice selected "Hall"
+      When Alice deletes the selection
+      Then "Scrap" is gone from Alice's board
+      And Alice sent exactly 1 op during the gesture
 
     @ROOM-7 @http
     Scenario: Shrinking a room strands children without changing them

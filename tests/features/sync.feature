@@ -52,11 +52,12 @@ Feature: Synchronization
     Then Bob receives seqs 1 through 20 in order
 
   @SYNC-3 @http
-  Scenario: An ordinary op event has empty effects
+  Scenario: An ordinary op event has empty arrays
     Given a chamber with Alice and Bob connected
     When Alice adds a note "Scrap" at (1, 2)
-    Then Bob's op event has fields "seq, client_id, op, effects"
+    Then Bob's op event has fields "seq, client_id, op, effects, deleted"
     And Bob's op event has empty effects
+    And Bob's op event has empty deleted
 
   @SYNC-3 @mapping @http
   Scenario: Moving an object with attached lines carries no effects
@@ -207,14 +208,14 @@ Feature: Synchronization
     When Alice sends a batch moving "Scrap" to (30, 40) and deleting an unknown id
     Then Bob's op event holds only an update of "Scrap"
 
-  @SYNC-11b @http
-  Scenario: A delete in a batch carries its own effects
+  @SYNC-11b @ROOM-6d @http
+  Scenario: A delete in a batch names its deleted children
     Given a chamber with Alice and Bob connected
     And a rect room "Hall" at (100, 100) sized 40 by 20
     And a note "Scrap" at (5, 6) inside "Hall"
     And a note "Stool" at (300, 300)
     When Alice sends a batch deleting "Hall" and "Stool"
-    Then the delete of "Hall" in Bob's op event unparents "Scrap" to (105, 106)
+    Then the delete of "Hall" in Bob's op event deletes "Scrap"
     And Bob's op event has empty effects
 
   @SYNC-3b @http

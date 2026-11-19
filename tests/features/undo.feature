@@ -96,7 +96,7 @@ Feature: Undo and redo
     When Alice presses undo
     Then the image "Map" loads successfully
 
-  @UNDO-7b @ui
+  @UNDO-7d @ui
   Scenario: Undoing a room delete restores its children
     Given a rect room "Hall" at (100, 100) sized 40 by 20
     And a note "Scrap" at (5, 6) inside "Hall"
@@ -105,17 +105,37 @@ Feature: Undo and redo
     Then "Scrap" is a child of "Hall" in Alice's model
     And "Scrap" is at (5, 6) in Alice's model
 
-  @UNDO-14 @ui
-  Scenario: A move of a freed child blocks the room delete undo
+  @UNDO-7d @UNDO-15 @ui
+  Scenario: Undoing a room delete sends one batch, room first
     Given a rect room "Hall" at (100, 100) sized 40 by 20
-    And a rect room "Annex" at (400, 100) sized 40 by 20
     And a note "Scrap" at (5, 6) inside "Hall"
     And Alice deleted "Hall"
-    And another member moved "Scrap" into "Annex"
+    When Alice presses undo
+    Then Alice sent exactly 1 op during the gesture
+    And Alice's last op sent is a batch of 2 adds
+    And that batch adds "Hall" before "Scrap"
+
+  @UNDO-7d @UNDO-7c @mapping @ui
+  Scenario: Undoing a room delete restores a child's freed line
+    Given a rect room "Hall" at (100, 100) sized 40 by 20
+    And a note "Scrap" at (5, 6) sized 10 by 10 inside "Hall"
+    And a line "Rope" from (300, 300) to "Scrap"
+    And Alice selected "Hall"
+    When Alice deletes the selection
+    Then the last end of "Rope" is Free in Alice's model
+    When Alice presses undo
+    Then the last end of "Rope" is attached to "Scrap" in Alice's model
+
+  @UNDO-14 @ROOM-6c @ui
+  Scenario: A re-added child blocks the room delete undo
+    Given a rect room "Hall" at (100, 100) sized 40 by 20
+    And a note "Scrap" at (5, 6) inside "Hall"
+    And Alice deleted "Hall"
+    And another member re-added "Scrap" at (400, 400)
     When Alice presses undo
     Then Alice has 1 notice
     And "Hall" is gone from Alice's board
-    And "Scrap" is a child of "Annex" in Alice's model
+    And "Scrap" is at (400, 400) in Alice's model
 
   @UNDO-7c @mapping @ui
   Scenario: Undoing a room delete re-attaches lines
@@ -151,6 +171,16 @@ Feature: Undo and redo
     And Alice pressed undo
     When Alice presses redo
     Then "Scrap" is at (200, 200) in Alice's model
+
+  @UNDO-8 @ROOM-6c @ui
+  Scenario: Redo deletes the restored children
+    Given a rect room "Hall" at (100, 100) sized 40 by 20
+    And a note "Scrap" at (5, 6) inside "Hall"
+    And Alice deleted "Hall"
+    And Alice pressed undo
+    When Alice presses redo
+    Then "Scrap" is gone from Alice's board
+    And "Hall" is gone from Alice's board
 
   @UNDO-8b @ui
   Scenario: A new action empties the redo list

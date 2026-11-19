@@ -87,6 +87,13 @@ Feature: Lines
       When Alice deletes "Scrap"
       Then Bob's delete event for "Scrap" has an effect on "Rope" whose last end is Free at dx 100 and dy 91
 
+    @LINE-4c @ROOM-6c @mapping @http
+    Scenario: A cascaded child frees its line ends
+      Given a note "Scrap" at (5, 6) sized 10 by 10 inside "Hall"
+      And a line "Rope" anchored at (10, 20) from (10, 20) to "Scrap"
+      When Alice deletes "Hall"
+      Then Bob's delete event for "Hall" has an effect on "Rope" whose last end is Free at dx 100 and dy 91
+
   Rule: Client behavior
 
     Background:
@@ -117,6 +124,13 @@ Feature: Lines
       Given a line "Rope" anchored at (10, 20) from (10, 20) to "Hall"
       When another member deletes "Hall"
       Then the last end of "Rope" is Free at (120, 110) in Alice's model
+
+    @LINE-4c @mapping @ui
+    Scenario: The client applies a cascaded line conversion
+      Given a note "Scrap" at (5, 6) sized 10 by 10 inside "Hall"
+      And a line "Rope" from (300, 300) to "Scrap"
+      When another member deletes "Hall"
+      Then the last end of "Rope" is Free at (110, 111) in Alice's model
 
     @LINE-5 @mapping @ui
     Scenario: Releasing an end over an object attaches it
