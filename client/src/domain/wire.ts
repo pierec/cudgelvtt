@@ -116,6 +116,7 @@ export type NewObject = WithoutZ<BoardObject>;
 export interface ChamberMeta {
   name: string;
   grid_period: number;
+  skull: boolean;
 }
 
 export type MetaPatch = Partial<ChamberMeta>;

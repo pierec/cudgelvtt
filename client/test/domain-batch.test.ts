@@ -44,7 +44,7 @@ describe("the ops an event applied", () => {
 describe("applying a batch event", () => {
   it("applies each op in order with its own effects, as one seq", () => {
     const model = createModel();
-    applySnapshot(model, { client_id: "me", meta: { name: "", grid_period: 10 }, seq: 4, objects: [room("r", 100, 100, 40, 20), note("n", 5, 6, { parent: "r" }), note("m", 0, 0)], peers: [] });
+    applySnapshot(model, { client_id: "me", meta: { name: "", grid_period: 10, skull: false }, seq: 4, objects: [room("r", 100, 100, 40, 20), note("n", 5, 6, { parent: "r" }), note("m", 0, 0)], peers: [] });
 
     applyOpEvent(
       model,

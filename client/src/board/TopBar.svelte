@@ -47,4 +47,18 @@
   <button type="button" id="clear" onclick={onclear}>clear</button>
   <label class="toggle" use:keepsKeyboard><input type="checkbox" id="snap" bind:checked={store.snapping} /> snap</label>
   <Roster peers={store.peers} />
+  <button
+    type="button"
+    id="skull"
+    aria-label="skull"
+    aria-pressed={store.meta.skull}
+    onclick={() => store.submitMeta({ skull: !store.meta.skull })}
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path class="bone" d="M12 2.5c-4.7 0-8 3.2-8 7.8 0 2.8 1.2 4.4 2.8 5.5v3.2h2v-2h2.4v2h2.4v-2H16v2h2v-3.2c1.6-1.1 2.8-2.7 2.8-5.5 0-4.6-3.3-7.8-8-7.8Z" />
+      <circle class="hollow" cx="9" cy="10.7" r="1.8" />
+      <circle class="hollow" cx="15" cy="10.7" r="1.8" />
+      <path class="hollow" d="M12 13.4l-1.2 2h2.4z" />
+    </svg>
+  </button>
 </header>

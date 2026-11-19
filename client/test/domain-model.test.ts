@@ -31,7 +31,7 @@ import { poi, line, note, objectsOf, opEvent, point, room } from "./domain-fixtu
 function snapshot(): Snapshot {
   return {
     client_id: "me",
-    meta: { name: "The Sunken Vault", grid_period: 10 },
+    meta: { name: "The Sunken Vault", grid_period: 10, skull: false },
     seq: 4,
     objects: [room("r", 0, 0, 100, 100), note("n", 10, 10, { parent: "r", z: 2 })],
     peers: [{ client_id: "me", name: "Ada" }, { client_id: "other", name: "Bo" }],
@@ -45,7 +45,7 @@ describe("applying events", () => {
 
     expect(model.clientId).toBe("me");
     expect(model.seq).toBe(4);
-    expect(model.meta).toEqual({ name: "The Sunken Vault", grid_period: 10 });
+    expect(model.meta).toEqual({ name: "The Sunken Vault", grid_period: 10, skull: false });
     expect([...model.objects.keys()]).toEqual(["r", "n"]);
     expect(ownName(model)).toBe("Ada");
   });
@@ -84,7 +84,33 @@ describe("applying events", () => {
     applySnapshot(model, snapshot());
     applyOpEvent(model, opEvent(5, { op_id: "m", type: "meta", patch: { grid_period: 25 } }));
 
-    expect(model.meta).toEqual({ name: "The Sunken Vault", grid_period: 25 });
+    expect(model.meta).toEqual({ name: "The Sunken Vault", grid_period: 25, skull: false });
+  });
+
+  it("starts the skull off for a snapshot without it", () => {
+    const model = createModel();
+    const old = { ...snapshot(), meta: { name: "The Sunken Vault", grid_period: 10 } } as unknown as Snapshot;
+    applySnapshot(model, old);
+
+    expect(model.meta.skull).toBe(false);
+  });
+
+  it("keeps the current skull when a meta op does not list it", () => {
+    const model = createModel();
+    applySnapshot(model, { ...snapshot(), meta: { ...snapshot().meta, skull: true } });
+    applyOpEvent(model, opEvent(5, { op_id: "m", type: "meta", patch: { grid_period: 25 } }));
+
+    expect(model.meta.skull).toBe(true);
+  });
+
+  it("takes the skull value from a meta op that lists it", () => {
+    const model = createModel();
+    applySnapshot(model, snapshot());
+    applyOpEvent(model, opEvent(5, { op_id: "m", type: "meta", patch: { skull: true } }));
+    expect(model.meta.skull).toBe(true);
+
+    applyOpEvent(model, opEvent(6, { op_id: "m2", type: "meta", patch: { skull: false } }));
+    expect(model.meta.skull).toBe(false);
   });
 
   it("applies last-writer-wins per field, with props replaced wholesale", () => {

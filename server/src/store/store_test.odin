@@ -99,6 +99,46 @@ a_created_chamber_loads_back :: proc(t: ^testing.T) {
 }
 
 @(test)
+a_created_chamber_persists_the_skull :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "skull-created")
+	defer os.remove_all(root)
+
+	port := storage_port(&store)
+	stored := stored_chamber("ABCDEFGH")
+	stored.meta.skull = true
+	port.create_chamber(port.user_data, stored)
+
+	loaded, outcome := port.load_chamber(port.user_data, "ABCDEFGH", context.temp_allocator)
+	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
+	testing.expect_value(t, loaded.meta.skull, true)
+}
+
+@(test)
+a_meta_write_gives_a_chamber_without_a_skull_key_one :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "skull-legacy")
+	defer os.remove_all(root)
+	defer writer_release(&store.writer)
+
+	db_path := created_chamber_db(t, &store, "AAAAAAAA")
+	expect_raw_exec(t, db_path, "DELETE FROM meta WHERE key = 'skull'")
+
+	legacy, outcome := loaded_chamber(&store, "AAAAAAAA")
+	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
+	testing.expect_value(t, legacy.meta.skull, false)
+
+	applied := core.Op_Applied{2, "client", core.Op{op_id = "op", type = .meta, meta = core.Meta_Patch{skull = true}}, nil}
+	batch := make([]Pending_Op, 1, context.temp_allocator)
+	batch[0] = pending_op_record("AAAAAAAA", applied, core.Projection_Change{
+		meta = core.Chamber_Meta{name = "The Sunken Vault", grid_period = core.DEFAULT_GRID_PERIOD, skull = true},
+	}, {}, context.temp_allocator)
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", batch), Chamber_Commit_Outcome.settled)
+
+	reloaded, reloaded_outcome := loaded_chamber(&store, "AAAAAAAA")
+	testing.expect_value(t, reloaded_outcome, core.Chamber_Load.loaded)
+	testing.expect_value(t, reloaded.meta.skull, true)
+}
+
+@(test)
 a_missing_chamber_is_unknown :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "missing")
 	defer os.remove_all(root)
@@ -202,7 +242,7 @@ double_commit :: proc(user_data: rawptr, chamber_id: string, batch: []Pending_Op
 
 rename_record :: proc(chamber_id: string, seq: i64, allocator: runtime.Allocator) -> Pending_Op {
 	applied := core.Op_Applied{seq, "client", core.Op{op_id = "op", type = .meta, meta = core.Meta_Patch{name = "Name"}}, nil}
-	change := core.Projection_Change{meta = core.Chamber_Meta{"Name", core.DEFAULT_GRID_PERIOD}}
+	change := core.Projection_Change{meta = core.Chamber_Meta{name = "Name", grid_period = core.DEFAULT_GRID_PERIOD, skull = false}}
 
 	return pending_op_record(chamber_id, applied, change, {}, allocator)
 }

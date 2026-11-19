@@ -691,6 +691,57 @@ submit_op_applies_broadcasts_and_appends :: proc(t: ^testing.T) {
 }
 
 @(test)
+a_new_chamber_starts_with_the_skull_off :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber := joined_chamber(t, &double, &chambers)
+
+	testing.expect_value(t, chamber.meta.skull, false)
+
+	log: Sink_Log
+	log.ops = make([dynamic]Op_Applied, context.temp_allocator)
+	log.presence = make([dynamic]Presence_Update, context.temp_allocator)
+	member := Client{chamber.id, "a", "A"}
+	snapshot, subscriber, _ := subscribe(&chambers, chamber, member, Event_Sink{&log, record_event}, context.temp_allocator)
+
+	testing.expect_value(t, snapshot.meta.skull, false)
+	unsubscribe(&chambers, subscriber)
+}
+
+@(test)
+a_skull_toggle_is_applied_broadcast_and_projected :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber := joined_chamber(t, &double, &chambers)
+
+	log: Sink_Log
+	log.ops = make([dynamic]Op_Applied, context.temp_allocator)
+	log.presence = make([dynamic]Presence_Update, context.temp_allocator)
+	member := Client{chamber.id, "a", "A"}
+	_, subscriber, _ := subscribe(&chambers, chamber, member, Event_Sink{&log, record_event}, context.temp_allocator)
+
+	seq, rejection := submit_op(&chambers, chamber, member, Op{op_id = "skull-on", type = .meta, meta = Meta_Patch{skull = true}})
+	testing.expect_value(t, rejection, Op_Rejection.none)
+	testing.expect_value(t, seq.?, i64(1))
+	testing.expect_value(t, chamber.meta.skull, true)
+	testing.expect_value(t, log.ops[0].op.meta.?.skull.?, true)
+	testing.expect_value(t, double.changes[0].meta.?.skull, true)
+
+	_, rejection = submit_op(&chambers, chamber, member, Op{op_id = "grid", type = .meta, meta = Meta_Patch{grid_period = 25}})
+	testing.expect_value(t, rejection, Op_Rejection.none)
+	testing.expect_value(t, chamber.meta.skull, true)
+	testing.expect(t, log.ops[1].op.meta.?.skull == nil)
+
+	_, rejection = submit_op(&chambers, chamber, member, Op{op_id = "skull-off", type = .meta, meta = Meta_Patch{skull = false}})
+	testing.expect_value(t, rejection, Op_Rejection.none)
+	testing.expect_value(t, chamber.meta.skull, false)
+	testing.expect_value(t, log.ops[2].op.meta.?.skull.?, false)
+	testing.expect_value(t, double.changes[2].meta.?.skull, false)
+
+	unsubscribe(&chambers, subscriber)
+}
+
+@(test)
 submit_op_rejects_a_name_out_of_range :: proc(t: ^testing.T) {
 	double: Storage_Double
 	chambers := test_chambers(&double, 10)

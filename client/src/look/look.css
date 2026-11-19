@@ -498,6 +498,46 @@
   cursor: pointer;
 }
 
+.board #skull {
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--ash);
+}
+
+.board #skull svg {
+  width: 19px;
+  height: 19px;
+}
+
+.board #skull .bone {
+  fill: currentColor;
+}
+
+.board #skull .hollow {
+  fill: var(--void);
+}
+
+.board #skull[aria-pressed="true"] {
+  border-color: var(--flame);
+  background: var(--flame);
+  color: var(--void);
+}
+
+.board #skull[aria-pressed="true"] .hollow {
+  fill: var(--flame);
+}
+
+.board #skull[aria-pressed="true"]:hover {
+  background: var(--bone);
+  color: var(--void);
+}
+
+.board #skull[aria-pressed="true"]:hover .hollow {
+  fill: var(--bone);
+}
+
 .board #roster {
   padding: 8px 12px;
   border: 1px solid var(--hairline);

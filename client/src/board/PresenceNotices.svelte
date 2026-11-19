@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { PresenceNotice } from "../domain/presence-notices";
+  import type { PlayfulNotice } from "../domain/skull-notices";
 
-  let { notices }: { notices: readonly PresenceNotice[] } = $props();
+  let { notices }: { notices: readonly PlayfulNotice[] } = $props();
 </script>
 
 <ul id="presence-notices" aria-label="presence notices" aria-live="polite">

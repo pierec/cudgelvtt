@@ -68,6 +68,7 @@ Obol_Hash :: [sha2.DIGEST_SIZE_256]byte
 Chamber_Meta :: struct {
 	name:        string,
 	grid_period: f64,
+	skull:       bool,
 }
 
 Stored_Chamber :: struct {
@@ -175,7 +176,7 @@ create_chamber :: proc(chambers: ^Chambers, name: Maybe(string) = nil, allocator
 
 	secret := random_code(chambers.random_bytes, OBOL_SECRET_LENGTH, context.temp_allocator)
 	chamber := Stored_Chamber {
-		meta = Chamber_Meta{name = resolved_name, grid_period = DEFAULT_GRID_PERIOD},
+		meta = Chamber_Meta{name = resolved_name, grid_period = DEFAULT_GRID_PERIOD, skull = false},
 	}
 	chambers.random_bytes(chamber.salt[:])
 	chamber.obol_hash = hash_obol(secret, chamber.salt)

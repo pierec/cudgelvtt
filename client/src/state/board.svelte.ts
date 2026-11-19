@@ -10,7 +10,8 @@ import type { History, Outcome } from "../domain/history";
 import { applyOpEvent, applyPresence, applySnapshot, changedProps, createModel, createPreview, ownName, previewedObjects } from "../domain/model";
 import type { BoxKind, Model, Preview, Style } from "../domain/model";
 import { presenceNoticeOf } from "../domain/presence-notices";
-import type { PresenceNotice } from "../domain/presence-notices";
+import { skullNoticesOf } from "../domain/skull-notices";
+import type { PlayfulNotice } from "../domain/skull-notices";
 import { createOpQueue, keepEventStream, newId, postName } from "../domain/sync";
 import type { OpQueue, StreamKeeper } from "../domain/sync";
 import { createView } from "../domain/view";
@@ -117,7 +118,7 @@ export class BoardStore {
   snapping = $state(true);
   #selection = $state.raw<string[]>([]);
   notices = $state.raw<Notice[]>([]);
-  presenceNotices = $state.raw<PresenceNotice[]>([]);
+  presenceNotices = $state.raw<PlayfulNotice[]>([]);
   connection = $state<Connection>("connecting");
   drawing = $state.raw<Drawing | null>(null);
   marquee = $state.raw<Marquee | null>(null);
@@ -571,8 +572,8 @@ export class BoardStore {
     }, NOTICE_MS);
   }
 
-  // Another member joining, leaving or renaming is announced for as long as any other notice ([PRES-8]).
-  announce(notice: PresenceNotice): void {
+  // Playful notices last as long as any other notice: presence changes and the shared skull alike ([PRES-8], [SKULL-10]).
+  announce(notice: PlayfulNotice): void {
     this.presenceNotices = [...this.presenceNotices, notice];
 
     setTimeout(() => {
@@ -713,6 +714,10 @@ export class BoardStore {
         },
 
         op: (event) => {
+          for (const notice of skullNoticesOf(this.model.peers, event)) {
+            this.announce(notice);
+          }
+
           this.history.observe(event, this.model.objects);
           const before = new Map(this.model.objects);
           applyOpEvent(this.model, event);

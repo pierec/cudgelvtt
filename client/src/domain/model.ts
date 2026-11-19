@@ -104,13 +104,13 @@ const STYLE_FIELDS: Partial<Record<BoardObject["kind"], readonly string[]>> = {
 };
 
 export function createModel(): Model {
-  return { clientId: "", seq: 0, meta: { name: "", grid_period: 0 }, objects: new Map(), peers: [] };
+  return { clientId: "", seq: 0, meta: { name: "", grid_period: 0, skull: false }, objects: new Map(), peers: [] };
 }
 
 export function applySnapshot(model: Model, snapshot: Snapshot): void {
   model.clientId = snapshot.client_id;
   model.seq = snapshot.seq;
-  model.meta = { ...snapshot.meta };
+  model.meta = { ...snapshot.meta, skull: snapshot.meta.skull === true };
   model.objects = new Map(snapshot.objects.map((object) => [object.id, object]));
   model.peers = [...snapshot.peers];
 }
@@ -139,7 +139,8 @@ export function ownName(model: Model): string {
 export function applyOpEvent(model: Model, event: OpEvent): void {
   for (const { op, effects, deleted } of appliedOps(event)) {
     if (op.type === "meta") {
-      model.meta = { ...model.meta, ...op.patch };
+      const patch = op.patch;
+      model.meta = { ...model.meta, ...patch, skull: typeof patch.skull === "boolean" ? patch.skull : model.meta.skull };
     } else {
       applyToObjects(model.objects, op, effects, deleted);
     }

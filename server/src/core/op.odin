@@ -16,6 +16,7 @@ Op_Type :: enum {
 Meta_Patch :: struct {
 	name:        Maybe(string),
 	grid_period: Maybe(f64),
+	skull:       Maybe(bool),
 }
 
 // Only the fields of the op's type are set; `kind` is set on an `update`, naming the kind of the
@@ -713,16 +714,20 @@ update_meta :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: 
 	}
 
 	applied := op
-	applied.meta = Meta_Patch{grid_period = patch.grid_period}
+	applied.meta = Meta_Patch{grid_period = patch.grid_period, skull = patch.skull}
 
 	if patch.name != nil {
 		delete(chamber.meta.name, chambers.allocator)
 		chamber.meta.name = strings.clone(name, chambers.allocator)
-		applied.meta = Meta_Patch{chamber.meta.name, patch.grid_period}
+		applied.meta = Meta_Patch{name = chamber.meta.name, grid_period = patch.grid_period, skull = patch.skull}
 	}
 
 	if period, has_period := patch.grid_period.?; has_period {
 		chamber.meta.grid_period = period
+	}
+
+	if skull, has_skull := patch.skull.?; has_skull {
+		chamber.meta.skull = skull
 	}
 
 	return record_op(chambers, chamber, client, applied, Projection_Change{meta = chamber.meta}), .none

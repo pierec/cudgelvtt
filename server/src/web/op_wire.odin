@@ -82,6 +82,7 @@ Batched_Delete_Wire :: struct {
 Meta_Patch_Wire :: struct {
 	name:        Maybe(string) `json:",omitempty"`,
 	grid_period: Maybe(f64) `json:",omitempty"`,
+	skull:       Maybe(bool) `json:",omitempty"`,
 }
 
 // Only the fields a patch lists appear on the wire ([OPS-3]).
@@ -130,7 +131,7 @@ op_wire :: proc(op: core.Op, allocator := context.allocator) -> Op_Wire {
 
 	case .meta:
 		patch := op.meta.? or_else {}
-		return Meta_Op_Wire{op.op_id, op.type, Meta_Patch_Wire{patch.name, patch.grid_period}}
+		return Meta_Op_Wire{op.op_id, op.type, Meta_Patch_Wire{name = patch.name, grid_period = patch.grid_period, skull = patch.skull}}
 
 	case .batch:
 		return Batch_Op_Wire{op.op_id, op.type, batched_ops_wire(op.ops, allocator)}

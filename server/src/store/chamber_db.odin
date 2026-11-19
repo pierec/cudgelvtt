@@ -46,6 +46,7 @@ DELETE_EXPIRED_RECENT_OPS :: "DELETE FROM recent_ops WHERE applied_at < ?1"
 SELECT_OLDEST_OP :: "SELECT MIN(seq) FROM ops"
 DELETE_OPS_THROUGH :: "DELETE FROM ops WHERE seq <= ?1"
 UPDATE_META :: "UPDATE meta SET value = ?2 WHERE key = ?1"
+UPSERT_META :: "INSERT OR REPLACE INTO meta (key, value) VALUES (?1, ?2)"
 UPSERT_OBJECT :: "INSERT OR REPLACE INTO objects (id, kind, parent, x, y, w, h, rot, z, props) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
 DELETE_OBJECT :: "DELETE FROM objects WHERE id = ?1"
 DELETE_ALL_OBJECTS :: "DELETE FROM objects"
@@ -97,6 +98,7 @@ Meta_Value :: union {
 	string,
 	f64,
 	i64,
+	bool,
 	[]byte,
 }
 
@@ -119,6 +121,7 @@ write_chamber_db :: proc(path: string, chamber: core.Stored_Chamber) -> bool {
 	exec(db, CREATE_OBJECTS_TABLE) or_return
 	insert_meta(db, "name", chamber.meta.name) or_return
 	insert_meta(db, "grid_period", chamber.meta.grid_period) or_return
+	insert_meta(db, "skull", chamber.meta.skull) or_return
 	insert_meta(db, "obol_hash", obol_hash[:]) or_return
 	insert_meta(db, "salt", salt[:]) or_return
 	insert_meta(db, "seq", chamber.seq) or_return
@@ -164,6 +167,9 @@ read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: 
 		case "grid_period":
 			chamber.meta.grid_period = sqlite3_column_double(statement, 1)
 			found += {.grid_period}
+
+		case "skull":
+			chamber.meta.skull = sqlite3_column_int64(statement, 1) != 0
 
 		case "obol_hash":
 			column_blob_into(statement, 1, chamber.obol_hash[:]) or_return
@@ -336,6 +342,7 @@ Op_Statements :: struct {
 	insert_recent:  rawptr,
 	expire_recent:  rawptr,
 	update_meta:    rawptr,
+	upsert_meta:    rawptr,
 	upsert:         rawptr,
 	remove:         rawptr,
 	remove_all:     rawptr,
@@ -458,6 +465,7 @@ prepare_op_statements :: proc(db: rawptr, statements: ^Op_Statements) -> c.int {
 		{INSERT_RECENT_OP, &statements.insert_recent},
 		{DELETE_EXPIRED_RECENT_OPS, &statements.expire_recent},
 		{UPDATE_META, &statements.update_meta},
+		{UPSERT_META, &statements.upsert_meta},
 		{UPSERT_OBJECT, &statements.upsert},
 		{DELETE_OBJECT, &statements.remove},
 		{DELETE_ALL_OBJECTS, &statements.remove_all},
@@ -480,6 +488,7 @@ finalize_op_statements :: proc(statements: Op_Statements) {
 	sqlite3_finalize(statements.insert_recent)
 	sqlite3_finalize(statements.expire_recent)
 	sqlite3_finalize(statements.update_meta)
+	sqlite3_finalize(statements.upsert_meta)
 	sqlite3_finalize(statements.upsert)
 	sqlite3_finalize(statements.remove)
 	sqlite3_finalize(statements.remove_all)
@@ -534,6 +543,10 @@ write_change :: proc(statements: Op_Statements, change: Pending_Change) -> Ops_W
 		if write := write_meta(statements.update_meta, "grid_period", meta.grid_period); write != .written {
 			return write
 		}
+
+		if write := write_meta(statements.upsert_meta, "skull", meta.skull); write != .written {
+			return write
+		}
 	}
 
 	if change.cleared {
@@ -572,6 +585,8 @@ write_meta :: proc(update: rawptr, key: string, value: Meta_Value) -> Ops_Write 
 		sqlite3_bind_double(update, 2, typed)
 	case i64:
 		sqlite3_bind_int64(update, 2, typed)
+	case bool:
+		sqlite3_bind_int64(update, 2, i64(typed))
 	case []byte:
 		sqlite3_bind_blob(update, 2, raw_data(typed), c.int(len(typed)), nil)
 	}
@@ -659,6 +674,8 @@ insert_meta :: proc(db: rawptr, key: string, value: Meta_Value) -> bool {
 		bound = sqlite3_bind_double(statement, 2, typed)
 	case i64:
 		bound = sqlite3_bind_int64(statement, 2, typed)
+	case bool:
+		bound = sqlite3_bind_int64(statement, 2, i64(typed))
 	case []byte:
 		bound = sqlite3_bind_blob(statement, 2, raw_data(typed), c.int(len(typed)), nil)
 	}

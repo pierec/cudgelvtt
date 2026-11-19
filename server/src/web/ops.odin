@@ -153,7 +153,7 @@ parse_op_fields :: proc(fields: json.Object, envelope: Op_Envelope) -> (op: core
 
 	case .meta:
 		patch_fields, has_patch := fields["patch"].(json.Object)
-		if !has_op_fields(fields, envelope, "patch") || !has_patch || len(patch_fields) == 0 || !has_only(patch_fields, {"name", "grid_period"}) {
+		if !has_op_fields(fields, envelope, "patch") || !has_patch || len(patch_fields) == 0 || !has_only(patch_fields, {"name", "grid_period", "skull"}) {
 			return {}, .invalid_payload
 		}
 
@@ -163,7 +163,12 @@ parse_op_fields :: proc(fields: json.Object, envelope: Op_Envelope) -> (op: core
 			name = required_string(patch_fields, "name", &ok)
 		}
 
-		op.meta = core.Meta_Patch{name, optional_number(patch_fields, "grid_period", &ok)}
+		skull: Maybe(bool)
+		if "skull" in patch_fields {
+			skull = required_bool(patch_fields, "skull", &ok)
+		}
+
+		op.meta = core.Meta_Patch{name = name, grid_period = optional_number(patch_fields, "grid_period", &ok), skull = skull}
 		return op, .none if ok else .invalid_payload
 
 	case .batch:

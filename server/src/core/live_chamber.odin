@@ -243,7 +243,7 @@ subscribe :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, sink: 
 	snapshot = Snapshot {
 		client_id = strings.clone(client.client_id, allocator),
 		name      = strings.clone(name, allocator),
-		meta      = Chamber_Meta{strings.clone(chamber.meta.name, allocator), chamber.meta.grid_period},
+		meta      = Chamber_Meta{name = strings.clone(chamber.meta.name, allocator), grid_period = chamber.meta.grid_period, skull = chamber.meta.skull},
 		seq       = chamber.seq,
 		objects   = snapshot_objects(chamber, allocator),
 		peers     = snapshot_peers(chamber, allocator),
