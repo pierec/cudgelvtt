@@ -84,6 +84,15 @@ def free_port() -> int:
         return probe.getsockname()[1]
 
 
+def free_port_excluding(excluded: int) -> int:
+    """A free port other than `excluded`, for the second listener of one server."""
+    for _ in range(PORT_ATTEMPTS):
+        candidate = free_port()
+        if candidate != excluded:
+            return candidate
+    raise ServerStartError(f"could not allocate a second free port besides {excluded}")
+
+
 def port_in_use(port: int) -> bool:
     with socket.socket() as probe:
         try:
@@ -286,7 +295,8 @@ class ServerProcess:
         if self.forced_metrics and not metrics_configured:
             env[env_name("metrics.enable")] = "true"
 
-        picks_metrics_port = (self.forced_metrics or metrics_configured) and not self._configured("metrics.port")
+        metrics_enabled = self.forced_metrics or metrics_configured
+        picks_metrics_port = metrics_enabled and not self._configured("metrics.port")
         if not picks_metrics_port and env_name("metrics.port") in self.env:
             self.metrics_port = int(self.env[env_name("metrics.port")])
 
@@ -296,10 +306,22 @@ class ServerProcess:
         for attempt in range(PORT_ATTEMPTS if retries else 1):
             if picks_metrics_port:
                 self.metrics_port = self.metrics_port or free_port()
-                env[env_name("metrics.port")] = str(self.metrics_port)
 
             if free_port_env:
                 self.port = self.port or int(self.env.get(env_name("listen.port"), 0)) or free_port()
+
+            if metrics_enabled and self.port is not None and self.port == self.metrics_port:
+                if picks_metrics_port:
+                    self.metrics_port = free_port_excluding(self.port)
+                elif picks_port:
+                    self.port = free_port_excluding(self.metrics_port)
+                else:
+                    raise PortTaken(f"the listen port and metrics port are both {self.port}")
+
+            if picks_metrics_port:
+                env[env_name("metrics.port")] = str(self.metrics_port)
+
+            if free_port_env:
                 env[env_name("listen.host")] = HOST
                 env[env_name("listen.port")] = str(self.port)
 
@@ -373,8 +395,9 @@ class ServerProcess:
         self.log.append(f"--- process {pid} {name} closed")
 
     def _wait_ready(self, since: int) -> None:
-        """Ready once this process holds the listening socket and answers, so a neighbour on the port can't pass for it.
+        """Ready once this process holds the public listener and serves the landing page.
 
+        A neighbour on the port, or a metrics listener on a colliding port, cannot pass for it.
         Readiness never reads the log, which `log_level` may silence.
         """
         assert self.proc is not None
@@ -399,7 +422,7 @@ class ServerProcess:
             connection = HTTPConnection(HOST, self.port, timeout=1)
             try:
                 connection.request("GET", "/")
-                return connection.getresponse().status < 500
+                return connection.getresponse().status == 200
             finally:
                 connection.close()
         except (OSError, HTTPException):
