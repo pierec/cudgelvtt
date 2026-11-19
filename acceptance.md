@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 405/405. Scenarios passing: 741/741.
+IDs green: 406/406. Scenarios passing: 744/744.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -338,6 +338,7 @@ IDs green: 405/405. Scenarios passing: 741/741.
 | UI-31b | GREEN | 2 | ui |
 | UI-31c | GREEN | 3 | ui |
 | UI-32 | GREEN | 1 | ui |
+| UI-32b | GREEN | 3 | ui |
 | UI-33 | GREEN | 5 | ui |
 | UI-33b | GREEN | 1 | ui |
 | UI-33c | GREEN | 5 | ui |
@@ -1041,6 +1042,9 @@ IDs green: 405/405. Scenarios passing: 741/741.
 | ui.feature | An image label with an offset is drawn off its default position | PASS |
 | ui.feature | A line label with an offset is drawn off the middle of its path | PASS |
 | ui.feature | The wordmark leads to the landing page | PASS |
+| ui.feature | The landing wordmark leads to the landing page | PASS |
+| ui.feature | The revealed-obol wordmark leads to the landing page | PASS |
+| ui.feature | The chamber login wordmark leads to the landing page | PASS |
 | ui.feature | A placing tool shows its options | PASS |
 | ui.feature | A tool without options shows no popover | PASS |
 | ui.feature | A placing tool's options replace the selection's properties | PASS |
