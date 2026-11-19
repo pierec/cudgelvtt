@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.56, frozen for the v1 acceptance suite.
+Status: v0.57, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -684,6 +684,7 @@ Selected-room popover:
 - [UI-31b] The client draws a line's `label` as text centered on the middle of its drawn path, by length.
 - [UI-31c] A label with `label_at` is drawn offset by `(dx, dy)` world units from its default position.
 - [UI-32] The board's top bar shows the product's wordmark, which links to the landing page.
+- [UI-32b] The product's wordmark on the landing page, before and after the obol reveal, and on a chamber's login form links to the landing page.
 - [UI-33] While the room, POI or line tool is active, the popover shows that tool's options in place of the selection's properties, whether or not anything is selected.
 - [UI-33b] The tool options are a shape picker and a fill color for the room and POI tools, and a route picker for the line tool; they offer no size, label, reordering or delete.
 - [UI-33c] Each object a tool places takes the options chosen for that tool; a polygon ([UI-27b]) takes the color and stays `poly`.
@@ -785,6 +786,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.57: the wordmark is a way back from every page that shows it. Its landing-page form, including beside a freshly revealed obol, and its chamber-login form now link to the landing page as the board's top bar already did. No wire or storage change. Added [UI-32b].
 - v0.56: Ctrl/Cmd+D duplicates the selected objects beside the originals, one grid period right and down, without reading or changing the system clipboard. The copy comes from the whole selection: it lands as a paste does, carries a selected room's children, keeps line ends attached within the copy, becomes the selection and is one undo step. Ops, wire and storage are unchanged — duplicate emits the same `add`/`batch` ops as paste. The help lists the shortcut. Reworded [UI-35b]; added [UI-48] to [UI-48g].
 - v0.55: swatch rows open with 16 fixed pastel colors in two rows of eight, and recommitting a color already shown no longer moves it. A committed color absent from the row still goes first, with pastels filling the remaining slots; the pastels stay client constants and only committed colors are stored per chamber. Ops and wire are unchanged. Reworded [UI-22], [UI-22b], [UI-22c], [UI-22d]; added [UI-47] to [UI-47d].
 - v0.54: clicking the visible `wrap` label while editing a note keeps the text and focus in the page's field instead of restoring the stored text, and still changes `wrap` with one `update`. Ops, wire and storage are unchanged. Added [UI-46n].
