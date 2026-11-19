@@ -2213,6 +2213,7 @@ Feature: User interface
       | Ctrl/Cmd+Shift+Z | redo                     |
       | Ctrl/Cmd+C       | copy                     |
       | Ctrl/Cmd+V       | paste                    |
+      | Ctrl/Cmd+D       | duplicate                |
 
   @UI-34d @ui
   Scenario: Pasting several objects keeps their arrangement
@@ -2270,6 +2271,133 @@ Feature: User interface
     And Alice pressed Ctrl+C
     When Alice presses Ctrl+V with the pointer at (450, 250)
     Then Alice's model holds 4 objects
+
+  @UI-48 @ui
+  Scenario: Duplicating a selection adds a copy of each object
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (200, 100) sized 40 by 40
+    And Alice selected "A, B"
+    When Alice presses Ctrl+D
+    Then Alice's model holds 4 objects
+    And a note exists at (110, 110) in Alice's model
+    And a note exists at (210, 110) in Alice's model
+
+  @UI-48 @ui
+  Scenario: A duplicate keeps the original's shape
+    Given an ellipse room "Hall" at (100, 100) sized 40 by 20
+    And Alice selected "Hall"
+    When Alice presses Ctrl+D
+    Then the new room has shape "ellipse" in Alice's model
+    And the new room is at (110, 110) in Alice's model
+
+  @UI-48 @ui
+  Scenario: A duplicated room brings its children
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
+    And Alice selected "Hall"
+    When Alice presses Ctrl+D
+    Then Alice sent exactly 1 op during the gesture
+    And the new room is at (110, 110) in Alice's model
+    And the new note is a child of the new room in Alice's model
+    And the new note is at (10, 10) in Alice's model
+
+  @UI-48 @ui
+  Scenario: A line between duplicated objects stays attached to their copies
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (300, 100) sized 40 by 40
+    And a straight line "Rope" from "A" to "B"
+    And Alice selected "A, B, Rope"
+    When Alice presses Ctrl+D
+    Then both ends of the new line are attached to new notes in Alice's model
+
+  @UI-48 @ui
+  Scenario: Duplicating with nothing selected sends no op
+    Given a note "A" at (100, 100) sized 40 by 40
+    When Alice presses Ctrl+D
+    Then Alice sent no op during the gesture
+
+  @UI-48b @ui
+  Scenario: Duplicating leaves the clipboard unchanged
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    And Alice pressed Ctrl+C
+    And a note "B" at (400, 100) sized 80 by 80
+    And Alice selected "B"
+    When Alice presses Ctrl+D
+    And Alice presses Ctrl+V with the pointer at (300, 300)
+    Then the new note has size 40 by 40 in Alice's model
+
+  @UI-48c @ui
+  Scenario: A duplicate lands beside the original
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    When Alice presses Ctrl+D
+    Then the new note is at (110, 110) in Alice's model
+
+  @UI-48d @ui
+  Scenario: A duplicate snaps to the grid
+    Given a note "A" at (103, 107) sized 40 by 40
+    And Alice selected "A"
+    When Alice presses Ctrl+D
+    Then the new note is at (110, 120) in Alice's model
+
+  @UI-48d @ui
+  Scenario: A duplicate inside a room joins that room
+    Given a rect room "Hall" at (200, 100) sized 200 by 200
+    And a note "A" at (250, 150) sized 40 by 40
+    And Alice selected "A"
+    When Alice presses Ctrl+D
+    Then the new note is a child of "Hall" in Alice's model
+
+  @UI-48d @ui
+  Scenario: Duplicating several objects snaps the first copied object
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (203, 100) sized 40 by 40
+    And Alice selected "A, B"
+    When Alice presses Ctrl+D
+    Then a note exists at (110, 110) in Alice's model
+    And a note exists at (213, 110) in Alice's model
+
+  @UI-48e @ui
+  Scenario: Duplicated objects become the selection
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (200, 100) sized 40 by 40
+    And Alice selected "A, B"
+    When Alice presses Ctrl+D
+    Then the selection is the 2 new notes
+
+  @UI-48e @ui
+  Scenario: A duplicated room becomes the selection without its contents
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
+    And Alice selected "Hall"
+    When Alice presses Ctrl+D
+    Then the selection is the new room
+
+  @UI-48f @ui
+  Scenario: Undo removes a duplicate with its contents
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
+    And Alice selected "Hall"
+    And Alice pressed Ctrl+D
+    When Alice presses undo
+    Then Alice's model holds 2 objects
+
+  @UI-48f @ui
+  Scenario: Each duplicate of the same selection adds new objects
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    And Alice pressed Ctrl+D
+    When Alice presses Ctrl+D
+    Then Alice's model holds 3 objects
+
+  @UI-48g @ui
+  Scenario: Ctrl+D while editing a note duplicates no object
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    And Alice opened "A" for editing
+    When Alice presses Ctrl+D
+    Then Alice sent no op during the gesture
 
   @UI-36 @ui
   Scenario: A drag on empty board selects the objects inside
