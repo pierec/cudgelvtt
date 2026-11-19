@@ -82,6 +82,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "roster_count": lambda page: page.get_by_role("button", name=re.compile(r"^\d+ connected$")),
     "roster": _name("list", "roster"),
     "roster_item": lambda page: page.get_by_role("list", name="roster", exact=True).get_by_role("listitem"),
+    "skull": _name("button", "skull"),
     "popover": _name("form", "properties"),
     "popover.w": lambda page: page.get_by_label("w", exact=True),
     "popover.h": lambda page: page.get_by_label("h", exact=True),
@@ -1303,8 +1304,31 @@ class Chamber:
             self.click_roster_count()
         expect_eventually(self.roster_open, ECHO_SECONDS, f"{self.name}'s roster opening")
 
+    def skull_pressed(self) -> bool | None:
+        """The skull button's aria-pressed value; None when the button is absent."""
+        button = self.loc("skull")
+        if button.count() != 1:
+            return None
+        return button.get_attribute("aria-pressed") == "true"
+
+    def skull_follows_roster_count(self) -> bool:
+        """Whether the skull button is the next element after the roster count's container."""
+        return bool(
+            self._eval(
+                """() => {
+                  const count = document.getElementById("roster-count");
+                  const roster = count?.parentElement;
+                  return Boolean(roster && roster.nextElementSibling && roster.nextElementSibling.id === "skull");
+                }"""
+            )
+        )
+
+    def toggle_skull(self) -> None:
+        self.loc("skull").click()
+        self.settle()
+
     def presence_notices(self) -> list[JSON] | None:
-        """The shown presence notices; None when the seam does not expose them."""
+        """The shown playful notices; None when the seam does not expose them."""
         return self._seam("presenceNotices")
 
     def snapshots_received(self) -> int:
