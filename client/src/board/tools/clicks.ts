@@ -1,7 +1,7 @@
 // What a click, a double click or a dropped file does with each tool.
 
 import { MIN_POLYGON_POINTS, dropPatch, gridPoint, polygonVertices, reshapedPolygon, snapPeriod, wallSnap } from "../../domain/geometry";
-import { createPreview, newPoi, newImage, newNote, newPolygon, poiShapeOf, styleChange, styleOf } from "../../domain/model";
+import { createPreview, newPoi, newImage, newNote, newPolygon, poiShapeOf } from "../../domain/model";
 import type { BoxKind } from "../../domain/model";
 import { newId, uploadImage } from "../../domain/sync";
 import type { NewObject, Point, UploadedImage } from "../../domain/wire";
@@ -135,25 +135,6 @@ function placePoiOrSelect(store: BoardStore, clicked: Point, shift: boolean): vo
   store.returnToSelect();
 }
 
-// The first click picks up the clicked object's style; each later one applies it as one `update` ([UI-23]).
-function paintOrPickUp(store: BoardStore, clicked: Point): void {
-  const hit = entryUnder(store, clicked);
-  const object = hit && store.shown.get(hit.id);
-  if (!object) {
-    return;
-  }
-
-  if (!store.brushStyle) {
-    store.brushStyle = styleOf(object);
-    return;
-  }
-
-  const change = styleChange(object, store.brushStyle);
-  if (Object.keys(change).length > 0) {
-    store.commitProps(object.id, change);
-  }
-}
-
 export function clickWithTool(store: BoardStore, tool: Tool, clicked: Point, shift: boolean): void {
   switch (tool) {
     case "select":
@@ -170,9 +151,6 @@ export function clickWithTool(store: BoardStore, tool: Tool, clicked: Point, shi
       break;
     case "poi":
       clickPoiTool(store, clicked, shift);
-      break;
-    case "paintbrush":
-      paintOrPickUp(store, clicked);
       break;
   }
 }

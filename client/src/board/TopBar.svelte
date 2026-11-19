@@ -1,10 +1,9 @@
 <script lang="ts">
   import type { BoardStore } from "../state/board.svelte";
-  import { keepsKeyboard, typedValue } from "./fields";
-  import { resetZoomOf } from "./input";
+  import { typedValue } from "./fields";
   import Roster from "./Roster.svelte";
 
-  let { store, onclear }: { store: BoardStore; onclear: () => void } = $props();
+  let { store }: { store: BoardStore } = $props();
 
   const MAX_CHAMBER_NAME_LENGTH = 120;
 
@@ -19,33 +18,12 @@
       store.submitMeta({ name });
     }
   }
-
-  function commitGrid(event: Event & { currentTarget: HTMLInputElement }): void {
-    const field = event.currentTarget;
-    const period = Number(field.value.trim() === "" ? Number.NaN : field.value);
-
-    if (!Number.isFinite(period) || period <= 0 || period === store.meta.grid_period) {
-      field.value = String(store.meta.grid_period);
-    } else {
-      store.submitMeta({ grid_period: period });
-    }
-  }
-
-  function resetZoom(): void {
-    if (store.canvas) {
-      resetZoomOf(store, store.canvas);
-    }
-  }
 </script>
 
 <header>
   <a class="wordmark" href="/">Cudgel <span class="vtt">VTT</span></a>
   <input id="chamber-name" type="text" aria-label="chamber name" size="20" use:typedValue={String(store.meta.name)} onchange={commitName} />
-  <input id="grid-period" type="text" inputmode="decimal" aria-label="grid" size="4" use:typedValue={String(store.meta.grid_period)} onchange={commitGrid} />
   <button type="button" id="rename" onclick={() => store.renameSelf()}>rename</button>
-  <button type="button" id="reset-zoom" use:keepsKeyboard onclick={resetZoom}>reset zoom</button>
-  <button type="button" id="clear" onclick={onclear}>clear</button>
-  <label class="toggle" use:keepsKeyboard><input type="checkbox" id="snap" bind:checked={store.snapping} /> snap</label>
   <Roster peers={store.peers} />
   <button
     type="button"

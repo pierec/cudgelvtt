@@ -96,13 +96,6 @@ const RESIZABLE_KINDS = ["note", "image", "room", "poi"];
 // Where and how large an object is. `rot` must join once a gesture rotates.
 const PLACEMENT = ["parent", "x", "y", "w", "h"] as const;
 
-const STYLE_FIELDS: Partial<Record<BoardObject["kind"], readonly string[]>> = {
-  room: ["color", "shape"],
-  note: ["color", "size", "wrap"],
-  line: ["color", "width", "route"],
-  poi: ["color"],
-};
-
 export function createModel(): Model {
   return { clientId: "", seq: 0, meta: { name: "", grid_period: 0, skull: false }, objects: new Map(), peers: [] };
 }
@@ -278,6 +271,10 @@ export function shapePatch(object: BoardObject, shape: string, period: number): 
   return { props };
 }
 
+function propsRecord(object: { props?: unknown }): Record<string, unknown> | undefined {
+  return object.props as unknown as Record<string, unknown> | undefined;
+}
+
 // Whether an object has resize handles: a `point` POI has no box to resize.
 export function isResizable(object: { kind: string; props?: unknown }): boolean {
   return RESIZABLE_KINDS.includes(object.kind) && propsRecord(object)?.shape !== "point";
@@ -386,36 +383,3 @@ export function changedProps<P extends Props>(props: P, change: object): P {
 }
 
 export type Style = Record<string, unknown>;
-
-function propsRecord(object: { props?: unknown }): Record<string, unknown> | undefined {
-  return object.props as unknown as Record<string, unknown> | undefined;
-}
-
-// The style an object passes on ([UI-23b]): its kind's style fields that it has set, `poly` never among them.
-export function styleOf(object: BoardObject | NewObject): Style {
-  const style: Style = {};
-  const props = propsRecord(object);
-
-  for (const field of STYLE_FIELDS[object.kind] ?? []) {
-    if (props?.[field] !== undefined && !(field === "shape" && props.shape === "poly")) {
-      style[field] = props[field];
-    }
-  }
-
-  return style;
-}
-
-// The props change that applies `style` to `object`: only the fields its kind has, and only those that differ.
-// Empty when it shares none or would change nothing.
-export function styleChange(object: { kind: string; props?: unknown }, style: Style): Style {
-  const change: Style = {};
-  const props = propsRecord(object);
-
-  for (const field of STYLE_FIELDS[object.kind as BoardObject["kind"]] ?? []) {
-    if (field in style && props?.[field] !== style[field]) {
-      change[field] = style[field];
-    }
-  }
-
-  return change;
-}

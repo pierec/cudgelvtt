@@ -37,7 +37,6 @@ export const BOARD_SHORTCUTS: readonly { keys: readonly string[]; action: string
   { keys: ["Shift"], action: "hold to keep the tool after placing or selecting" },
   { keys: ["Enter"], action: "finish the polygon being drawn" },
   { keys: ["Esc"], action: "abandon the polygon being drawn" },
-  { keys: ["Esc"], action: "drop the picked-up style" },
   { keys: ["Enter"], action: "open the note page" },
   { keys: ["Esc"], action: "finish editing the note" },
   { keys: ["Ctrl/Cmd+Z"], action: "undo" },
@@ -56,7 +55,7 @@ export interface BoardKeyState {
   noteFocusPending: boolean;
 }
 
-export type KeyCommand = "hold-space" | "finish-polygon" | "abandon-polygon" | "edit-note" | "skip-note-edit" | "drop-style" | "choose-tool" | "delete" | "undo" | "redo" | "duplicate";
+export type KeyCommand = "hold-space" | "finish-polygon" | "abandon-polygon" | "edit-note" | "skip-note-edit" | "choose-tool" | "delete" | "undo" | "redo" | "duplicate";
 
 export interface KeyAction {
   command: KeyCommand | null;
@@ -81,10 +80,6 @@ export function keyDown(press: KeyPress, state: BoardKeyState): KeyAction {
 
   if (press.key === "Enter" && state.noteSelected && !state.drawing && !press.inSpaceControl) {
     return { command: "edit-note", preventDefault: true };
-  }
-
-  if (press.key === "Escape" && state.tool === "paintbrush") {
-    return { command: "drop-style", preventDefault: false };
   }
 
   if ((press.key === "Delete" || press.key === "Backspace") && !press.repeat && !press.inTextEntry) {

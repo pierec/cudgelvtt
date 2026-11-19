@@ -41,11 +41,6 @@ describe("keyDown", () => {
     expect(keyDown(press({ key: "Escape" }), { ...pending, drawing: true, tool: "room" }).command).toBe("abandon-polygon");
   });
 
-  it("drops the picked-up style with Esc under the paintbrush", () => {
-    expect(keyDown(press({ key: "Escape" }), { drawing: false, tool: "paintbrush", noteSelected: false, noteFocusPending: false }).command).toBe("drop-style");
-    expect(keyDown(press({ key: "Escape" }), idle).command).toBeNull();
-  });
-
   it("deletes the selection with Del once per press, never from a text field", () => {
     expect(keyDown(press({ key: "Delete" }), idle).command).toBe("delete");
     expect(keyDown(press({ key: "Delete", repeat: true }), idle).command).toBeNull();

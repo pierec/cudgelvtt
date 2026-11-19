@@ -21,8 +21,6 @@ import {
   pendingPlacement,
   previewedObjects,
   reframed,
-  styleChange,
-  styleOf,
 } from "../src/domain/model";
 import { byZThenId, drawOrder } from "../src/domain/order";
 import type { Snapshot } from "../src/domain/wire";
@@ -352,38 +350,12 @@ describe("gesture patches", () => {
   });
 });
 
-describe("props and style", () => {
+describe("props", () => {
   it("drops points when the shape stops being a polygon", () => {
     const props = { shape: "poly" as const, label: "", color: "#000000", points: [{ x: 0, y: 0 }] };
 
     expect(changedProps(props, { shape: "ellipse" })).toEqual({ shape: "ellipse", label: "", color: "#000000" });
     expect(changedProps(props, { color: "#111111" })).toEqual({ ...props, color: "#111111" });
-  });
-
-  it("passes on a kind's style fields, never the poly shape", () => {
-    expect(styleOf(room("r", 0, 0, 1, 1, {}, { shape: "ellipse", color: "#123456" }))).toEqual({ color: "#123456", shape: "ellipse" });
-    expect(styleOf(room("r", 0, 0, 1, 1, {}, { shape: "poly" }))).toEqual({ color: "#d9d2c3" });
-    expect(styleOf(line("l", 0, 0, []))).toEqual({ color: "#6b5b45", width: 4, route: "straight" });
-    expect(styleOf({ ...newNote("n", 0, 0), kind: "image", props: { file: "f", natural_w: 1, natural_h: 1, label: "" } })).toEqual({});
-  });
-
-  it("passes on a note's color, size and wrap", () => {
-    const sheet = note("s", 0, 0, { props: { text: "HP", color: "#123456", size: 12, wrap: false } });
-
-    expect(styleOf(sheet)).toEqual({ color: "#123456", size: 12, wrap: false });
-    expect(styleChange(note("n", 0, 0), styleOf(sheet))).toEqual({ color: "#123456", size: 12, wrap: false });
-  });
-
-  it("passes on only a POI's color", () => {
-    expect(styleOf(poi("p", 0, 0, {}, { shape: "point", color: "#123456" }))).toEqual({ color: "#123456" });
-    expect(styleChange(poi("p", 0, 0), { color: "#c9a66b", shape: "rect" })).toEqual({});
-  });
-
-  it("applies only the style fields that differ and the kind has", () => {
-    const target = poi("f", 0, 0);
-
-    expect(styleChange(target, { color: "#c9a66b", shape: "ellipse" })).toEqual({});
-    expect(styleChange(target, { color: "#000000", width: 9 })).toEqual({ color: "#000000" });
   });
 });
 

@@ -27,9 +27,9 @@ import { POINT_DOT_RADIUS } from "../render/style";
 import { reorderedZ } from "./reorder";
 import { INVALID_DISPLAY_NAME, isLostSoul, isValidDisplayName, nameRefusalMessage, rememberName, rememberedName } from "./naming";
 
-export type Tool = "pan" | "select" | "room" | "poi" | "note" | "line" | "paintbrush";
+export type Tool = "pan" | "select" | "room" | "poi" | "note" | "line";
 
-export const TOOLS: readonly Tool[] = ["pan", "select", "room", "poi", "note", "line", "paintbrush"];
+export const TOOLS: readonly Tool[] = ["pan", "select", "room", "poi", "note", "line"];
 
 const PLACING_TOOLS: readonly Tool[] = ["room", "line", "note", "poi"];
 
@@ -138,7 +138,6 @@ export class BoardStore {
 
   canvas: HTMLCanvasElement | null = null;
   shiftHeld = false;
-  brushStyle: Style | null = null;
   gesture: Gesture | null = null;
   previews: Preview[] = [];
   readonly highlights: Highlights = createHighlights();
@@ -288,7 +287,6 @@ export class BoardStore {
     this.noteCaret = null;
     this.abandonPolygon();
     this.tool = tool;
-    this.brushStyle = null;
   }
 
   // A placing tool is one-shot: the select tool comes back once it has placed or selected an object, unless
@@ -381,10 +379,6 @@ export class BoardStore {
 
   submitMeta(patch: Partial<ChamberMeta>): void {
     this.ops.submit({ type: "meta", patch });
-  }
-
-  clearBoard(): void {
-    this.ops.submit({ type: "clear" });
   }
 
   private expectSelectionOnEcho(ops: readonly ObjectOpDraft[]): void {

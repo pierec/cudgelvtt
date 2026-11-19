@@ -187,9 +187,6 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
         store.noteFocus = null;
         store.noteCaret = null;
         break;
-      case "drop-style":
-        store.brushStyle = null;
-        break;
       case "choose-tool":
         if (tool) {
           store.selectTool(tool);

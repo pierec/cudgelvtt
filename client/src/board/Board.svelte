@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { BoardStore } from "../state/board.svelte";
   import Canvas from "./Canvas.svelte";
-  import ClearConfirmation from "./ClearConfirmation.svelte";
   import ConnectionStatus from "./ConnectionStatus.svelte";
   import NamePrompt from "./NamePrompt.svelte";
   import NotePage from "./NotePage.svelte";
@@ -13,14 +12,11 @@
   import TopBar from "./TopBar.svelte";
 
   let { store }: { store: BoardStore } = $props();
-
-  let clearing = $state(false);
 </script>
 
-<TopBar {store} onclear={() => (clearing = true)} />
+<TopBar {store} />
 <Toolbar {store} />
 <Popover {store} />
-<ClearConfirmation bind:open={clearing} onconfirm={() => store.clearBoard()} />
 <NamePrompt {store} />
 <RejoinDialog {store} />
 <ConnectionStatus connection={store.connection} />

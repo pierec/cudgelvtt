@@ -395,7 +395,7 @@
   font: 0.7rem/1 var(--obol-face);
 }
 
-.board [role="toolbar"] [data-part="help"] {
+.board [role="toolbar"] #reset-zoom {
   margin-left: auto;
 }
 
@@ -433,6 +433,21 @@
 
 .board #chamber-name:hover {
   border-color: var(--hairline);
+}
+
+.board [role="toolbar"] [role="group"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 16px;
+  padding: 3px 8px;
+  border: 1px solid var(--hairline);
+}
+
+.board [role="toolbar"] [role="group"] .grid-label {
+  color: var(--ash);
+  font: 0.8rem/1 var(--obol-face);
+  letter-spacing: 0.04em;
 }
 
 .board #grid-period {
@@ -493,8 +508,8 @@
 .board .toggle {
   display: inline-flex;
   align-items: center;
+  height: 28px;
   gap: 5px;
-  margin-left: 4px;
   cursor: pointer;
 }
 
@@ -548,13 +563,6 @@
 
 .board #roster li {
   padding: 2px 0;
-  white-space: nowrap;
-}
-
-.board #roster-count {
-  margin-left: 8px;
-  color: var(--ash);
-  font: 0.8rem/1 var(--obol-face);
   white-space: nowrap;
 }
 
@@ -672,13 +680,8 @@
   margin-top: 6px;
 }
 
-.board #clear-confirmation,
 .board #rejoin {
   max-width: 26rem;
-}
-
-.board #clear-confirmation button + button {
-  margin-left: 6px;
 }
 
 .board #help {

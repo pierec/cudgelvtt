@@ -159,13 +159,6 @@ def board_name(page: Page, server: ServerProcess) -> None:
     settle(page)
 
 
-def board_clear(page: Page, server: ServerProcess) -> None:
-    board_entered(page, server.base)
-    page.get_by_role("button", name="clear", exact=True).click()
-    page.get_by_role("alertdialog").wait_for()
-    settle(page)
-
-
 def refuse_ops(route: Route) -> None:
     route.fulfill(status=422, content_type="application/json", body=json.dumps({"error": REFUSAL}))
 
@@ -209,7 +202,6 @@ SURFACES: dict[str, Capture] = {
     "board": board,
     "board-notes": board_notes,
     "board-name": board_name,
-    "board-clear": board_clear,
     "board-notice": board_notice,
     "board-disconnected": board_disconnected,
     "board-rejoin": board_rejoin,
