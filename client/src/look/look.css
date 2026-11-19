@@ -110,6 +110,11 @@
   text-shadow: 0 2px 0 rgb(0 0 0 / 0.6);
 }
 
+.threshold .wordmark a {
+  color: inherit;
+  text-decoration: none;
+}
+
 .threshold .wordmark .vtt {
   margin-left: 0.15em;
   font-family: var(--body-face);
