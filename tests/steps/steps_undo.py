@@ -215,16 +215,6 @@ def _(vtt: Vtt, who: str):
     vtt.chamber_page(who).reload()
 
 
-@when(rx("{who} clears the board after confirming", who=WHO()))
-def _(vtt: Vtt, who: str):
-    page = vtt.chamber_page(who)
-    page.request_clear()
-    page.confirm_clear()
-    expect_eventually(lambda: any(op["type"] == "clear" for op in page.sent_ops(since_mark=False)), RECEIVE_SECONDS, f"{who} sending a clear op")
-    page.barrier()
-    assert page.model_object_count() == 0, f"{who}'s model still holds {page.model_object_count()} object(s) after the clear"
-
-
 @given(rx("{who} opened {nick} for editing", who=WHO(), nick=QUOTED("nick")))
 @when(rx("{who} opens {nick} for editing", who=WHO(), nick=QUOTED("nick")))
 def _(vtt: Vtt, who: str, nick: str):

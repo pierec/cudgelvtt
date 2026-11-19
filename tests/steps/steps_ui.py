@@ -27,7 +27,7 @@ ZOOM_TOLERANCE = 1e-6
 OBOL = re.compile(r"\b[2-9A-HJKMNP-Z]{8}-[2-9A-HJKMNP-Z]{9}\b")
 GENERATED_CHAMBER_NAME = re.compile(r"The \S+( \S+)+")
 CHAMBER_TITLE = re.compile(r'<h1 class="chamber-title">(.*?)</h1>', re.DOTALL)
-TOOLS = ("pan", "select", "room", "poi", "note", "line", "paintbrush")
+TOOLS = ("pan", "select", "room", "poi", "note", "line")
 TOOL_KEY_CODES = ("1", "2", "3", "Q", "W", "E")
 TOOL = OBJECT_WORD("tool", *TOOLS)
 KIND = OBJECT_WORD("kind", "room", "poi", "note")
@@ -565,6 +565,51 @@ def _(vtt: Vtt, who: str, period: float):
 def _(vtt: Vtt, who: str, period: float):
     page = page_of(vtt, who)
     expect_eventually(lambda: approx(page.grid_period(), period, ECHO_TOLERANCE), RECEIVE_SECONDS, f"{who}'s grid period being {period}")
+
+
+@then(rx("{who}'s grid controls are grouped under {name} in the tool bar", who=WHO(), name=QUOTED("name")))
+def _(vtt: Vtt, who: str, name: str):
+    page = page_of(vtt, who)
+    expect_eventually(lambda: page.grid_controls_grouped(name), RECEIVE_SECONDS, f"{who}'s grid controls grouped under {name!r}")
+
+
+@then(rx("{who}'s toolbar has no paintbrush button", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    assert not page.toolbar_has_button("paintbrush"), f"{who}'s toolbar still has a paintbrush button"
+
+
+@then(rx("{who}'s top bar has no grid or zoom controls", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    assert page.top_bar_has_no_grid_or_zoom(), f"{who}'s top bar still holds the grid group or reset zoom"
+
+
+@then(rx("{who}'s reset zoom control is beside the help button", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    expect_eventually(page.reset_zoom_beside_help, RECEIVE_SECONDS, f"{who}'s reset zoom control beside the help button")
+
+
+@then(rx("{who}'s grid group shows a visible {label} label", who=WHO(), label=QUOTED("label")))
+def _(vtt: Vtt, who: str, label: str):
+    page = page_of(vtt, who)
+    expect_eventually(lambda: page.grid_group_visible_label("grid", label), RECEIVE_SECONDS, f"{who}'s grid group showing a visible {label!r} label")
+
+
+@then(rx("{who}'s rename button is beside the roster count", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    expect_eventually(page.rename_beside_roster_count, RECEIVE_SECONDS, f"{who}'s rename button beside the roster count")
+
+
+@then(rx("{who}'s top bar has no clear control", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    assert page.loc("clear").count() == 0, f"{who}'s top bar still has a clear control"
 
 
 @when(rx("{who} clicks the wordmark", who=WHO()))
@@ -1303,11 +1348,6 @@ def _(vtt: Vtt, nick: str, color: str, who: str):
     expect_model(page_of(vtt, who), vtt.objects.id_of(nick), lambda obj: str(obj["props"].get("color", "")).lower() == color.lower(), f"{nick!r} colored {color} in {who}'s model")
 
 
-@given(rx("{who} picked up the style of {nick} with the paintbrush tool", who=WHO(), nick=QUOTED("nick")))
-def _(vtt: Vtt, who: str, nick: str):
-    page_of(vtt, who).click_object_with_tool("paintbrush", vtt.objects.id_of(nick))
-
-
 @when(rx("{who} clicks {nicks} with the {tool} tool", who=WHO(), nicks=NICKS, tool=TOOL))
 def _(vtt: Vtt, who: str, nicks: str, tool: str):
     page = page_of(vtt, who)
@@ -1318,11 +1358,6 @@ def _(vtt: Vtt, who: str, nicks: str, tool: str):
 @when(rx("{who} shift-clicks {nick} with the {tool} tool", who=WHO(), nick=QUOTED("nick"), tool=TOOL))
 def _(vtt: Vtt, who: str, nick: str, tool: str):
     page_of(vtt, who).click_object_with_tool(tool, vtt.objects.id_of(nick), shift=True)
-
-
-@given(rx("{who} pressed Esc", who=WHO()))
-def _(vtt: Vtt, who: str):
-    page_of(vtt, who).press_key("Escape")
 
 
 @given(rx("{who} switched to the {other} tool and back to the {tool} tool", who=WHO(), other=OBJECT_WORD("other", *TOOLS), tool=TOOL))
@@ -1730,7 +1765,7 @@ def _(vtt: Vtt):
 
 
 HELP_KEYS = ENUM("keys", "1", "2", "3", "Q", "W", "E", "Space-drag", "middle-drag", "right-drag", "wheel", "Delete", "Backspace", "Shift", "Enter", "Esc", "Ctrl/Cmd+Z", "Ctrl/Cmd+Shift+Z", "Ctrl/Cmd+C", "Ctrl/Cmd+V", "Ctrl/Cmd+D")
-HELP_ACTIONS = ENUM("action", "pan tool", "select tool", "room tool", "POI tool", "note tool", "line tool", "pan the view", "zoom", "delete the selection", "keep the tool", "finish the polygon", "abandon the polygon", "drop the picked-up style", "open the note page", "finish editing the note", "undo", "redo", "copy", "paste", "duplicate")
+HELP_ACTIONS = ENUM("action", "pan tool", "select tool", "room tool", "POI tool", "note tool", "line tool", "pan the view", "zoom", "delete the selection", "keep the tool", "finish the polygon", "abandon the polygon", "open the note page", "finish editing the note", "undo", "redo", "copy", "paste", "duplicate")
 
 
 @then(rx("the help lists {keys} for {action}", keys=HELP_KEYS, action=HELP_ACTIONS))

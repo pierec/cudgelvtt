@@ -42,7 +42,6 @@ ACTION_TIMEOUT_MS = 5000
 ECHO_SECONDS = 5.0
 QUIET_SECONDS = 0.15
 AGREEMENT_SECONDS = 1.0
-DIALOG_SECONDS = 0.5
 DEFAULT_REJECTION = "invalid_size"
 PICK_INSET = 3.0
 READ_RETRIES = 5
@@ -65,7 +64,7 @@ def _name(role: Any, name: str) -> Callable[[Page], Locator]:
 
 LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "canvas": lambda page: page.locator("canvas").first,
-    **{f"tool.{tool}": _name("button", "POI" if tool == "poi" else tool) for tool in ("pan", "select", "room", "poi", "note", "line", "paintbrush")},
+    **{f"tool.{tool}": _name("button", "POI" if tool == "poi" else tool) for tool in ("pan", "select", "room", "poi", "note", "line")},
     "help": _name("button", "help"),
     "help_dialog": _name("dialog", "help"),
     "help_close": lambda page: page.get_by_role("dialog", name="help", exact=True).get_by_role("button", name="close", exact=True),
@@ -73,11 +72,8 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "zoom_reset": _name("button", "reset zoom"),
     "wordmark": _name("link", "Cudgel VTT"),
     "clear": _name("button", "clear"),
-    "clear_confirmation": lambda page: page.get_by_role("alertdialog"),
-    "clear_confirm": lambda page: page.get_by_role("alertdialog").get_by_role("button", name="confirm", exact=True),
-    "clear_cancel": lambda page: page.get_by_role("alertdialog").get_by_role("button", name="cancel", exact=True),
     "chamber_name": lambda page: page.get_by_label("chamber name", exact=True),
-    "grid": lambda page: page.get_by_label("grid", exact=True),
+    "grid": lambda page: page.get_by_role("textbox", name="grid", exact=True),
     "snap": _name("checkbox", "snap"),
     "roster_count": lambda page: page.get_by_role("button", name=re.compile(r"^\d+ connected$")),
     "roster": _name("list", "roster"),
@@ -1231,33 +1227,6 @@ class Chamber:
         rows = self.loc("help_shortcuts")
         return [(row.locator("kbd").all_inner_texts(), row.get_by_role("cell").last.inner_text()) for row in rows.all()]
 
-    def request_clear(self) -> None:
-        """Click clear without blocking on a native `confirm`; then see either that dialog or an in-page alertdialog."""
-        self._dialog = None
-        self.loc("clear").evaluate("(button) => setTimeout(() => button.click(), 0)")
-        deadline = time.monotonic() + DIALOG_SECONDS
-        while self._dialog is None and time.monotonic() < deadline:
-            self.page.wait_for_timeout(25)
-        if self._dialog is None:
-            assert self.loc("clear_confirmation").is_visible(), "clearing opened neither a confirm dialog nor an alertdialog"
-
-    def confirmation_open(self) -> bool:
-        return self._dialog is not None or self.loc("clear_confirmation").is_visible()
-
-    def confirm_clear(self) -> None:
-        if self._dialog is not None:
-            dialog, self._dialog = self._dialog, None
-            dialog.accept()
-        else:
-            self.loc("clear_confirm").click()
-
-    def decline_clear(self) -> None:
-        if self._dialog is not None:
-            dialog, self._dialog = self._dialog, None
-            dialog.dismiss()
-        else:
-            self.loc("clear_cancel").click()
-
     def chamber_name(self) -> str:
         return self.loc("chamber_name").input_value()
 
@@ -1303,6 +1272,96 @@ class Chamber:
         if not self.roster_open():
             self.click_roster_count()
         expect_eventually(self.roster_open, ECHO_SECONDS, f"{self.name}'s roster opening")
+
+    def grid_controls_grouped(self, name: str) -> bool:
+        """Whether one group named `name` in the tool bar holds the grid field and snap, but not reset zoom."""
+        toolbar = self.page.get_by_role("toolbar", name="tools", exact=True)
+        group = toolbar.get_by_role("group", name=name, exact=True)
+        return (
+            group.count() == 1
+            and group.get_by_role("textbox", name="grid", exact=True).count() == 1
+            and group.get_by_role("checkbox", name="snap", exact=True).count() == 1
+            and group.get_by_role("button", name="reset zoom", exact=True).count() == 0
+        )
+
+    def grid_group_visible_label(self, name: str, label: str) -> bool:
+        """Whether one group named `name` shows visible text `label` and holds exactly one grid textbox."""
+        group = self.page.get_by_role("group", name=name, exact=True)
+        return (
+            group.count() == 1
+            and label in group.inner_text()
+            and group.get_by_role("textbox", name="grid", exact=True).count() == 1
+        )
+
+    def top_bar_has_no_grid_or_zoom(self) -> bool:
+        """Whether the top bar holds neither the grid group nor the reset zoom button."""
+        header = self.page.locator("header").first
+        return (
+            header.count() == 1
+            and header.get_by_role("group", name="grid", exact=True).count() == 0
+            and header.get_by_role("button", name="reset zoom", exact=True).count() == 0
+        )
+
+    def reset_zoom_beside_help(self) -> bool:
+        """Whether reset zoom sits visually beside help at the tool bar's right end."""
+        return bool(
+            self._eval(
+                r"""() => {
+                  const toolbar = document.querySelector('[role="toolbar"][aria-label="tools"]');
+                  if (!toolbar) return false;
+                  const buttons = [...toolbar.querySelectorAll("button")];
+                  const reset = buttons.find((button) => button.textContent.trim() === "reset zoom");
+                  const help = buttons.find((button) => button.textContent.trim() === "help");
+                  if (!reset || !help) return false;
+                  const a = reset.getBoundingClientRect();
+                  const b = help.getBoundingClientRect();
+                  const gap = b.left - a.right;
+                  if (gap < 0 || gap > 16) return false;
+                  if (Math.max(a.top, b.top) >= Math.min(a.bottom, b.bottom)) return false;
+                  const controls = [...toolbar.querySelectorAll("button, input, a, [role=group]")]
+                    .filter((el) => {
+                      const r = el.getBoundingClientRect();
+                      return r.width > 0 && r.height > 0;
+                    });
+                  const between = controls.filter((el) => {
+                    if (el === reset || el === help || reset.contains(el) || help.contains(el)) return false;
+                    const center = (el.getBoundingClientRect().left + el.getBoundingClientRect().right) / 2;
+                    return center > a.right && center < b.left;
+                  });
+                  return between.length === 0 && controls.every((el) => el === help || el.getBoundingClientRect().right <= b.right + 1);
+                }"""
+            )
+        )
+
+    def rename_beside_roster_count(self) -> bool:
+        """Whether rename sits visually beside the roster count with no other top-bar control between them."""
+        return bool(
+            self._eval(
+                r"""() => {
+                  const header = document.querySelector("header");
+                  if (!header) return false;
+                  const buttons = [...header.querySelectorAll("button")];
+                  const text = (button) => button.textContent.trim();
+                  const rename = buttons.find((button) => text(button) === "rename");
+                  const count = buttons.find((button) => /^\d+ connected$/.test(text(button)));
+                  if (!rename || !count) return false;
+                  const a = rename.getBoundingClientRect();
+                  const b = count.getBoundingClientRect();
+                  const gap = b.left - a.right;
+                  if (gap < 0 || gap > 16) return false;
+                  if (Math.max(a.top, b.top) >= Math.min(a.bottom, b.bottom)) return false;
+                  const others = [...header.querySelectorAll("button, input, a, [role=group]")]
+                    .filter((el) => el !== rename && el !== count)
+                    .filter((el) => {
+                      const r = el.getBoundingClientRect();
+                      if (!r.width && !r.height) return false;
+                      const center = (r.left + r.right) / 2;
+                      return center > a.right && center < b.left;
+                    });
+                  return others.length === 0;
+                }"""
+            )
+        )
 
     def skull_pressed(self) -> bool | None:
         """The skull button's aria-pressed value; None when the button is absent."""

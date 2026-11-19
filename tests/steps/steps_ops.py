@@ -11,7 +11,7 @@ from steps import objects as objs
 from steps.harness import ECHO_TOLERANCE, expect_close, expect_eventually
 from steps.members import Reply
 from steps.rx import ENUM, INT, NUM, POINT, QUOTED, SIZE, WHO, Fragment, rx
-from steps.steps_common import batch_of_two_notes, expect_applied, expect_rejected, expect_snapshot_object, op_events_since_mark, post_applied, sole_page
+from steps.steps_common import batch_of_two_notes, expect_applied, expect_rejected, expect_snapshot_object, op_events_since_mark, post_applied
 from steps.vtt import Vtt
 
 RECEIVE_SECONDS = 5.0
@@ -344,26 +344,6 @@ def _(vtt: Vtt, who: str):
 @when(rx("{who} renames the chamber to an empty name", who=WHO()))
 def _(vtt: Vtt, who: str):
     vtt.post_op(who, objs.meta_op(name=""))
-
-
-@when(rx("{who} chooses to clear the board", who=WHO()))
-def _(vtt: Vtt, who: str):
-    vtt.chamber_page(who).request_clear()
-
-
-@when(rx("{who} declines the confirmation", who=WHO()))
-def _(vtt: Vtt, who: str):
-    page = vtt.chamber_page(who)
-    assert page.confirmation_open(), f"{who} was not asked to confirm"
-    page.decline_clear()
-
-
-@then("no clear op was sent")
-def _(vtt: Vtt):
-    page = sole_page(vtt)
-    page.barrier()
-    clears = [op for op in page.sent_ops() if op["type"] == "clear"]
-    assert not clears, f"a clear op was sent: {clears}"
 
 
 def malformed_batches() -> dict[str, dict]:
