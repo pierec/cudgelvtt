@@ -1599,6 +1599,23 @@ def _(vtt: Vtt, who: str):
     press_copy(vtt, who)
 
 
+def press_duplicate(vtt: Vtt, who: str) -> None:
+    """Ctrl+D, duplicating the selection; each added object becomes `the new <kind>`."""
+    page = page_of(vtt, who)
+    before = len(page.sent_ops(since_mark=False))
+    page.press_key("Control+d")
+    page.settle()
+    for op in objs.flattened(page.sent_ops(since_mark=False)[before:]):
+        if op["type"] == "add":
+            vtt.objects.adopt(f"the new {op['object']['kind']}", op["object"]["id"])
+
+
+@given(rx("{who} pressed Ctrl+D", who=WHO()))
+@when(rx("{who} presses Ctrl+D", who=WHO()))
+def _(vtt: Vtt, who: str):
+    press_duplicate(vtt, who)
+
+
 @given(rx("{who} pressed Ctrl+V with the pointer at {at}", who=WHO(), at=POINT()))
 @when(rx("{who} presses Ctrl+V with the pointer at {at}", who=WHO(), at=POINT()))
 def _(vtt: Vtt, who: str, x: float, y: float):
@@ -1698,8 +1715,8 @@ def _(vtt: Vtt):
     assert "drop an image file on the canvas to add it" in text, f"the help does not explain dropping an image: {text!r}"
 
 
-HELP_KEYS = ENUM("keys", "1", "2", "3", "Q", "W", "E", "Space-drag", "middle-drag", "right-drag", "wheel", "Delete", "Backspace", "Shift", "Enter", "Esc", "Ctrl/Cmd+Z", "Ctrl/Cmd+Shift+Z", "Ctrl/Cmd+C", "Ctrl/Cmd+V")
-HELP_ACTIONS = ENUM("action", "pan tool", "select tool", "room tool", "POI tool", "note tool", "line tool", "pan the view", "zoom", "delete the selection", "keep the tool", "finish the polygon", "abandon the polygon", "drop the picked-up style", "open the note page", "finish editing the note", "undo", "redo", "copy", "paste")
+HELP_KEYS = ENUM("keys", "1", "2", "3", "Q", "W", "E", "Space-drag", "middle-drag", "right-drag", "wheel", "Delete", "Backspace", "Shift", "Enter", "Esc", "Ctrl/Cmd+Z", "Ctrl/Cmd+Shift+Z", "Ctrl/Cmd+C", "Ctrl/Cmd+V", "Ctrl/Cmd+D")
+HELP_ACTIONS = ENUM("action", "pan tool", "select tool", "room tool", "POI tool", "note tool", "line tool", "pan the view", "zoom", "delete the selection", "keep the tool", "finish the polygon", "abandon the polygon", "drop the picked-up style", "open the note page", "finish editing the note", "undo", "redo", "copy", "paste", "duplicate")
 
 
 @then(rx("the help lists {keys} for {action}", keys=HELP_KEYS, action=HELP_ACTIONS))
