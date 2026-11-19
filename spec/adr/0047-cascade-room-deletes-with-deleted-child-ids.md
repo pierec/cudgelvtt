@@ -1,6 +1,6 @@
 # 0047. Cascade room deletes with deleted child ids
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-19
 
 ## Context
