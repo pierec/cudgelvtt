@@ -44,6 +44,7 @@ export const BOARD_SHORTCUTS: readonly { keys: readonly string[]; action: string
   { keys: ["Ctrl/Cmd+Shift+Z"], action: "redo" },
   { keys: ["Ctrl/Cmd+C"], action: "copy the selection" },
   { keys: ["Ctrl/Cmd+V"], action: "paste at the pointer" },
+  { keys: ["Ctrl/Cmd+D"], action: "duplicate" },
 ];
 
 export interface BoardKeyState {
@@ -55,7 +56,7 @@ export interface BoardKeyState {
   noteFocusPending: boolean;
 }
 
-export type KeyCommand = "hold-space" | "finish-polygon" | "abandon-polygon" | "edit-note" | "skip-note-edit" | "drop-style" | "choose-tool" | "delete" | "undo" | "redo";
+export type KeyCommand = "hold-space" | "finish-polygon" | "abandon-polygon" | "edit-note" | "skip-note-edit" | "drop-style" | "choose-tool" | "delete" | "undo" | "redo" | "duplicate";
 
 export interface KeyAction {
   command: KeyCommand | null;
@@ -99,10 +100,24 @@ export function keyDown(press: KeyPress, state: BoardKeyState): KeyAction {
     return { command: press.shiftKey ? "redo" : "undo", preventDefault: true };
   }
 
+  if (isDuplicateShortcut(press)) {
+    if (press.inTextEntry) {
+      return NOTHING;
+    }
+
+    return { command: press.repeat || state.drawing ? null : "duplicate", preventDefault: true };
+  }
+
   return NOTHING;
 }
 
 // Ctrl+Z or Cmd+Z, with Shift for redo ([UNDO-13]); in a text field it is left to the field ([UNDO-13b]).
 function isHistoryShortcut(press: KeyPress): boolean {
   return (press.ctrlKey || press.metaKey) && !press.altKey && press.key.toLowerCase() === "z";
+}
+
+// Ctrl+D or Cmd+D duplicates the selection, never a held repeat or a key meant for text or a polygon ([UI-48],
+// [UI-48g]); the browser's bookmark shortcut is always kept from firing off the board.
+function isDuplicateShortcut(press: KeyPress): boolean {
+  return (press.ctrlKey || press.metaKey) && !press.altKey && !press.shiftKey && press.key.toLowerCase() === "d";
 }

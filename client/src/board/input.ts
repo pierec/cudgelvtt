@@ -204,6 +204,9 @@ export function createInput(store: BoardStore, canvas: HTMLCanvasElement): Board
       case "redo":
         store.redo();
         break;
+      case "duplicate":
+        store.duplicateSelection();
+        break;
     }
   }
 

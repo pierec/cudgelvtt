@@ -466,6 +466,16 @@ export class BoardStore {
     return copyOf(this.selection, this.shown);
   }
 
+  // Duplicates the selection as a paste with no pointer: one grid step right and down, one undo step, and the
+  // duplicates selected on echo ([UI-48], [UI-48c] to [UI-48f]). The copy comes from the model, never the system
+  // clipboard ([UI-48b]).
+  duplicateSelection(): void {
+    const clipping = this.copySelection();
+    if (clipping) {
+      this.paste(clipping, this.chamberPath, null);
+    }
+  }
+
   // Adds a copy made in chamber `from` as new objects, one undo step selecting the pasted objects ([UI-34h],
   // [UI-34k]); a copy holding an image is refused in any other chamber, whose images it cannot reach ([UI-34n]).
   paste(clipping: Clipping, from: string, at: Point | null): void {

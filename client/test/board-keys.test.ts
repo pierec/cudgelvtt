@@ -93,4 +93,21 @@ describe("keyDown", () => {
     expect(keyDown(press({ code: "KeyC", key: "c", ctrlKey: true, inTextEntry: true }), idle).command).toBeNull();
     expect(keyDown(press({ code: "KeyV", key: "v", ctrlKey: true, inTextEntry: true }), idle).command).toBeNull();
   });
+
+  it("duplicates with Ctrl+D or Cmd+D, keeping the browser's bookmark shortcut from firing", () => {
+    expect(keyDown(press({ code: "KeyD", key: "d", ctrlKey: true }), idle)).toEqual({ command: "duplicate", preventDefault: true });
+    expect(keyDown(press({ code: "KeyD", key: "d", metaKey: true }), idle).command).toBe("duplicate");
+  });
+
+  it("leaves Ctrl+D to text fields, held repeats and polygons being drawn", () => {
+    expect(keyDown(press({ code: "KeyD", key: "d", ctrlKey: true, inTextEntry: true }), idle)).toEqual({ command: null, preventDefault: false });
+    expect(keyDown(press({ code: "KeyD", key: "d", ctrlKey: true, repeat: true }), idle)).toEqual({ command: null, preventDefault: true });
+    expect(keyDown(press({ code: "KeyD", key: "d", ctrlKey: true }), { ...idle, drawing: true, tool: "room" })).toEqual({ command: null, preventDefault: true });
+  });
+
+  it("duplicates only on an unmodified Ctrl+D press", () => {
+    expect(keyDown(press({ code: "KeyD", key: "d" }), idle).command).toBeNull();
+    expect(keyDown(press({ code: "KeyD", key: "d", ctrlKey: true, altKey: true }), idle).command).toBeNull();
+    expect(keyDown(press({ code: "KeyD", key: "d", ctrlKey: true, shiftKey: true }), idle).command).toBeNull();
+  });
 });
