@@ -18,7 +18,6 @@ Feature: User interface
       | POI        |
       | note       |
       | line       |
-      | paintbrush |
 
   @UI-1b @ui
   Scenario: The wheel zooms the view
@@ -50,7 +49,7 @@ Feature: User interface
 
   @UI-1d @ui
   Scenario Outline: A key chooses a tool
-    Given Alice selected the paintbrush tool
+    Given Alice selected the select tool
     When Alice presses the <key> key
     Then the <tool> tool is active
 
@@ -72,9 +71,9 @@ Feature: User interface
 
   @UI-1d @ui
   Scenario: A tool key with Ctrl leaves the tool unchanged
-    Given Alice selected the paintbrush tool
+    Given Alice selected the select tool
     When Alice presses Ctrl+Q
-    Then the paintbrush tool is active
+    Then the select tool is active
 
   @UI-1e @ui
   Scenario Outline: A tool button shows its key
@@ -513,6 +512,27 @@ Feature: User interface
     When Alice sets the grid period to 20 in the top bar
     Then Bob's grid period is 20
 
+  @UI-49 @UI-49b @ui
+  Scenario: The grid controls share one group
+    Then Alice's grid controls are grouped under "grid" in the tool bar
+    And Alice's grid group shows a visible "grid" label
+
+  @UI-50 @ui
+  Scenario: The rename button sits beside the roster count
+    Then Alice's rename button is beside the roster count
+
+  @UI-51 @ui
+  Scenario: The top bar has no clear control
+    Then Alice's top bar has no clear control
+
+  @UI-51 @ui
+  Scenario: The top bar holds no grid or zoom controls
+    Then Alice's top bar has no grid or zoom controls
+
+  @UI-52 @ui
+  Scenario: The reset zoom control sits left of help
+    Then Alice's reset zoom control is beside the help button
+
   @UI-10b @ui
   Scenario: The obol is displayed once after creation
     Given a visitor on the landing page
@@ -918,10 +938,9 @@ Feature: User interface
     And no note page is open
     And the selection is "Scrap"
 
-  @UI-1 @mapping @ui
-  Scenario: The paintbrush tool can be selected
-    When Alice selects the paintbrush tool
-    Then the paintbrush tool is active
+  @UI-1 @ui
+  Scenario: The toolbar has no paintbrush control
+    Then Alice's toolbar has no paintbrush button
 
   @UI-13 @mapping @ui
   Scenario Outline: The test seam exposes the mapping hooks
@@ -1087,96 +1106,6 @@ Feature: User interface
     And Alice picked the fill color "#aa0000" in the popover
     When Alice clicks the default color swatch
     Then "Altar" has color "#c9a66b" in Alice's model
-
-  @UI-23 @UI-23b @mapping @ui
-  Scenario: The paintbrush copies a room's style to another room
-    Given an ellipse room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
-    And a rect room "Cell" at (300, 100) sized 60 by 60
-    And Alice picked up the style of "Vault" with the paintbrush tool
-    When Alice clicks "Cell" with the paintbrush tool
-    Then Alice sent exactly 1 op during the gesture
-    And "Cell" has shape "ellipse" in Alice's model
-    And "Cell" has color "#aa0000" in Alice's model
-
-  @UI-23 @mapping @ui
-  Scenario: Each later click paints one more object
-    Given an ellipse room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
-    And a rect room "Cell" at (300, 100) sized 60 by 60
-    And a rect room "Den" at (500, 100) sized 60 by 60
-    And Alice picked up the style of "Vault" with the paintbrush tool
-    When Alice clicks "Cell" and "Den" with the paintbrush tool
-    Then Alice sent exactly 2 ops during the gesture
-
-  @UI-23b @mapping @ui
-  Scenario: Only the shared style fields apply
-    Given an ellipse room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
-    And a note "Scrap" at (300, 100) sized 80 by 40
-    And Alice picked up the style of "Vault" with the paintbrush tool
-    When Alice clicks "Scrap" with the paintbrush tool
-    Then "Scrap" has color "#aa0000" in Alice's model
-
-  @UI-23b @mapping @ui
-  Scenario: The paintbrush copies a note's wrap
-    Given a note "Sheet" at (100, 100) sized 80 by 40 with wrap off
-    And a note "Scrap" at (300, 100) sized 80 by 40
-    And Alice picked up the style of "Sheet" with the paintbrush tool
-    When Alice clicks "Scrap" with the paintbrush tool
-    Then "Scrap" has wrap off in Alice's model
-
-  @UI-23b @mapping @ui
-  Scenario: An object sharing no style is left alone
-    Given an ellipse room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
-    And an image "Map" on the board
-    And Alice picked up the style of "Vault" with the paintbrush tool
-    When Alice clicks "Map" with the paintbrush tool
-    Then Alice sent no op during the gesture
-
-  @UI-23 @UI-23b @mapping @ui
-  Scenario: The paintbrush copies a line's style to another line
-    Given an elbow line "Rope" of width 6 from (100, 300) to (200, 340) with color "#aa0000"
-    And a straight line "Cord" from (100, 400) to (200, 440)
-    And Alice picked up the style of "Rope" with the paintbrush tool
-    When Alice clicks "Cord" with the paintbrush tool
-    Then Alice sent exactly 1 op during the gesture
-    And "Cord" has route "elbow" in Alice's model
-    And "Cord" has width 6 in Alice's model
-    And "Cord" has color "#aa0000" in Alice's model
-
-  @UI-23b @mapping @ui
-  Scenario: A POI takes only the color of a room's style
-    Given an ellipse room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
-    And a POI "Gate" at (300, 100) sized 10 by 10
-    And Alice picked up the style of "Vault" with the paintbrush tool
-    When Alice clicks "Gate" with the paintbrush tool
-    Then Alice sent exactly 1 op during the gesture
-    And "Gate" has color "#aa0000" in Alice's model
-
-  @UI-23b @mapping @ui
-  Scenario: A polygon passes on only its color
-    Given a poly room "Cave" at (100, 100) sized 60 by 60 with points (0, 0) (1, 0) (0.5, 1) with color "#aa0000"
-    And a rect room "Cell" at (300, 100) sized 60 by 60
-    And Alice picked up the style of "Cave" with the paintbrush tool
-    When Alice clicks "Cell" with the paintbrush tool
-    Then "Cell" has shape "rect" in Alice's model
-    And "Cell" has color "#aa0000" in Alice's model
-
-  @UI-23c @mapping @ui
-  Scenario: Esc drops the picked-up style
-    Given an ellipse room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
-    And a rect room "Cell" at (300, 100) sized 60 by 60
-    And Alice picked up the style of "Vault" with the paintbrush tool
-    And Alice pressed Esc
-    When Alice clicks "Cell" with the paintbrush tool
-    Then Alice sent no op during the gesture
-
-  @UI-23c @mapping @ui
-  Scenario: Another tool drops the picked-up style
-    Given an ellipse room "Vault" at (100, 100) sized 60 by 60 with color "#aa0000"
-    And a rect room "Cell" at (300, 100) sized 60 by 60
-    And Alice picked up the style of "Vault" with the paintbrush tool
-    And Alice switched to the select tool and back to the paintbrush tool
-    When Alice clicks "Cell" with the paintbrush tool
-    Then Alice sent no op during the gesture
 
   @UI-24g @mapping @ui
   Scenario: Placing a room returns to the select tool
@@ -1845,7 +1774,6 @@ Feature: User interface
       | pan        |
       | select     |
       | note       |
-      | paintbrush |
 
   @UI-33 @mapping @ui
   Scenario: A placing tool's options replace the selection's properties
@@ -2227,7 +2155,6 @@ Feature: User interface
       | Shift            | keep the tool            |
       | Enter            | finish the polygon       |
       | Esc              | abandon the polygon      |
-      | Esc              | drop the picked-up style |
       | Enter            | open the note page       |
       | Esc              | finish editing the note  |
       | Ctrl/Cmd+Z       | undo                     |

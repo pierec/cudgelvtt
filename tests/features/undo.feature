@@ -247,12 +247,6 @@ Feature: Undo and redo
     Then Alice sent exactly 1 op during the gesture
 
   @UNDO-12 @ui
-  Scenario: Clear is not undoable
-    Given a note "Scrap" at (40, 40)
-    When Alice clears the board after confirming
-    Then Alice's undo depth is 0
-
-  @UNDO-12 @ui
   Scenario: Renaming the chamber is not undoable
     When Alice renames the chamber to "Other" in the top bar
     Then Alice's undo depth is 0

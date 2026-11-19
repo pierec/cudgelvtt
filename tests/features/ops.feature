@@ -93,14 +93,6 @@ Feature: Operations
     And Carol connects
     Then Carol's snapshot has 0 objects
 
-  @OPS-6b @ui
-  Scenario: Clearing asks for confirmation first
-    Given a board open for Alice containing a note "Scrap" at (40, 40)
-    When Alice chooses to clear the board
-    And Alice declines the confirmation
-    Then Alice's board still shows "Scrap"
-    And no clear op was sent
-
   @OPS-1 @OPS-7 @API-2 @http
   Scenario: A meta op updates the stored chamber meta
     When Alice renames the chamber to "The Drowned Hall"
