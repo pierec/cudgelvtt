@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 408/408. Scenarios passing: 753/753.
+IDs green: 422/422. Scenarios passing: 768/768.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -45,6 +45,20 @@ IDs green: 408/408. Scenarios passing: 753/753.
 | PRES-8c | GREEN | 1 | ui |
 | PRES-8d | GREEN | 1 | ui |
 | PRES-8e | GREEN | 2 | ui |
+| SKULL-1 | GREEN | 1 | http |
+| SKULL-2 | GREEN | 1 | http |
+| SKULL-3 | GREEN | 1 | ui |
+| SKULL-4 | GREEN | 1 | ui |
+| SKULL-5 | GREEN | 1 | ui |
+| SKULL-6 | GREEN | 1 | ui |
+| SKULL-7 | GREEN | 1 | ui |
+| SKULL-8 | GREEN | 1 | ui |
+| SKULL-9 | GREEN | 2 | http, ui |
+| SKULL-10 | GREEN | 1 | ui |
+| SKULL-11 | GREEN | 1 | ui |
+| SKULL-12 | GREEN | 1 | http |
+| SKULL-13 | GREEN | 1 | ui |
+| SKULL-14 | GREEN | 1 | ui |
 | OBJ-1 | GREEN | 1 | http |
 | OBJ-1c | GREEN | 1 | http |
 | OBJ-1b | GREEN | 1 | ui |
@@ -119,7 +133,7 @@ IDs green: 408/408. Scenarios passing: 753/753.
 | OPS-5 | GREEN | 1 | http |
 | OPS-6 | GREEN | 1 | http |
 | OPS-6b | GREEN | 1 | ui |
-| OPS-7 | GREEN | 1 | http |
+| OPS-7 | GREEN | 2 | http |
 | OPS-8 | GREEN | 4 | http |
 | OPS-8b | GREEN | 1 | http |
 | OPS-8c | GREEN | 2 | http |
@@ -152,7 +166,7 @@ IDs green: 408/408. Scenarios passing: 753/753.
 | OPS-12e | GREEN | 1 | http |
 | OPS-12f | GREEN | 1 | http |
 | SYNC-1 | GREEN | 2 | http |
-| SYNC-2 | GREEN | 3 | http |
+| SYNC-2 | GREEN | 4 | http |
 | SYNC-2b | GREEN | 1 | http |
 | SYNC-3b | GREEN | 2 | http |
 | SYNC-3 | GREEN | 6 | http |
@@ -160,7 +174,7 @@ IDs green: 408/408. Scenarios passing: 753/753.
 | SYNC-5 | GREEN | 1 | http |
 | SYNC-6 | GREEN | 2 | http |
 | SYNC-6b | GREEN | 1 | http |
-| SYNC-7 | GREEN | 3 | ui |
+| SYNC-7 | GREEN | 4 | ui |
 | SYNC-7b | GREEN | 2 | ui |
 | SYNC-8 | GREEN | 2 | ui |
 | SYNC-8b | GREEN | 1 | ui |
@@ -184,7 +198,7 @@ IDs green: 408/408. Scenarios passing: 753/753.
 | UNDO-8b | GREEN | 1 | ui |
 | UNDO-9 | GREEN | 1 | ui |
 | UNDO-11 | GREEN | 2 | ui |
-| UNDO-12 | GREEN | 2 | ui |
+| UNDO-12 | GREEN | 3 | ui |
 | UNDO-12b | GREEN | 1 | ui |
 | UNDO-13 | GREEN | 2 | ui |
 | UNDO-13b | GREEN | 1 | ui |
@@ -198,7 +212,7 @@ IDs green: 408/408. Scenarios passing: 753/753.
 | PER-2c | GREEN | 1 | http |
 | PER-2e | GREEN | 1 | http |
 | PER-2f | GREEN | 1 | http |
-| PER-3 | GREEN | 8 | http |
+| PER-3 | GREEN | 9 | http |
 | PER-3b | GREEN | 2 | http |
 | PER-4 | GREEN | 2 | http |
 | PER-4b | GREEN | 2 | http |
@@ -281,7 +295,7 @@ IDs green: 408/408. Scenarios passing: 753/753.
 | UI-10d | GREEN | 1 | ui |
 | UI-11 | GREEN | 4 | ui |
 | UI-12 | GREEN | 3 | http, ui |
-| UI-13 | GREEN | 5 | ui |
+| UI-13 | GREEN | 6 | ui |
 | UI-14 | GREEN | 3 | ui |
 | UI-14b | GREEN | 2 | ui |
 | UI-14d | GREEN | 1 | ui |
@@ -767,6 +781,21 @@ IDs green: 408/408. Scenarios passing: 753/753.
 | room.feature | A polygon room is drawn through its points | PASS |
 | room.feature | A resized polygon scales its outline | PASS |
 | room.feature | A polygon POI is drawn through its points | PASS |
+| skull.feature | A new chamber has the skull off | PASS |
+| skull.feature | Any member can toggle the skull | PASS |
+| skull.feature | A restarted server keeps the skull | PASS |
+| skull.feature | The skull op carries no notice text | PASS |
+| skull.feature | The skull is not undoable | PASS |
+| skull.feature | The skull button follows the roster count | PASS |
+| skull.feature | The skull button shows the chamber state | PASS |
+| skull.feature | A skull click sends one meta op | PASS |
+| skull.feature | A pending skull toggle leaves the button unchanged | PASS |
+| skull.feature | Another member's skull updates from the op event | PASS |
+| skull.feature | A reload keeps the skull on | PASS |
+| skull.feature | A skull toggle announces the acting member | PASS |
+| skull.feature | The acting member sees their own skull notice | PASS |
+| skull.feature | Two skull toggles show two notices | PASS |
+| skull.feature | A toggle without a peer shows no notice | PASS |
 | sync.feature | The event stream is served as SSE | PASS |
 | sync.feature | One POST submits one op | PASS |
 | sync.feature | The first event is a snapshot | PASS |
