@@ -47,7 +47,7 @@ v1's milestones are done. Work now arrives as small, independent changes, each o
 When the outcome is uncertain, especially for look and feel, `/experiment` runs first: throwaway worktrees, no spec or gate, ending in a handover prompt for `/change`. A prototype is evidence, never a contract; the proper change still defines behavior with scenarios.
 
 1. Shape the contract with the user: ask, weigh the options, and agree on the spec statements and scenario titles before writing them.
-2. Write the spec lines, the scenarios, and their step definitions. Confirm the new scenarios fail for the right reason: missing behavior, not harness noise. The user commits the spec and the scenarios, since they are protected.
+2. Write the spec lines, the scenarios, and their step definitions. Confirm the new scenarios fail for the right reason: missing behavior, not harness noise. Once the user approves the proposal, the orchestrator checks the diff and commits the protected files with `uv run tools/contract_commit.py`.
 3. Implement the smallest change that makes them pass. Use Odin unit tests and Vitest as inner loops for pure logic.
 4. Run the scenarios, then their feature file. A scenario that passed earlier must still pass.
 5. Have an independent reviewer check the diff: behavior really implemented, steps really asserting, no protected files touched, no architecture violations.
@@ -62,6 +62,8 @@ Write a one-page record in `spec/adr/`, from `0000-template.md`, when a dependen
 ## Commits
 
 Conventional commits, with types narrowed to `feat`, `fix`, `test`, `doc`, `chore`, `ci`. Commit each logical piece once its tests pass, before moving on. One logical change per commit; never bundle unrelated edits such as feature files and docs. Do not add a `Co-Authored-By: Claude` line to commit messages.
+
+Approved spec and scenario changes go in their own commits ahead of other work. The orchestrator makes them with `uv run tools/contract_commit.py --kind spec|scenarios --message "..."`, which stages only those paths and sets a one-shot marker so the fast gate still checks them. Agents never use `git commit --no-verify` or set `CUDGEL_CONTRACT_COMMIT` by hand.
 
 `/tidy-branch` replays approved commits with `CUDGEL_TIDY_REWRITE=1`, which skips the fast hook only while a rebase is in progress. The full gate still decides whether the rewritten history is acceptable.
 

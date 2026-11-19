@@ -23,9 +23,14 @@ Show the proposal to the user. Relay any changes they want, the same way. When t
 
 ## 3. Commit the contract
 
-The pre-commit gate refuses staged changes to `spec/vtt-spec.md` and `tests/features/**`, and `--no-verify` is denied to you. Write the spec commit and the scenarios commit to a script in the scratchpad, one `git add` and `git commit --no-verify -m` per piece, using the agent's suggested messages, and ask the user to run it with `! sh <path>`.
+The user's approval of the proposal is the authorization for its protected files. Check `git diff -- spec/vtt-spec.md tests/features` against what they approved; stop and ask if it adds or weakens anything else. Then commit the pieces yourself, using the agent's suggested messages:
 
-Then commit the ADR (`doc:`), if any, and the steps (`test:`) yourself. New scenarios are red, which the gate allows; it only refuses losing a scenario that passed.
+- `uv run tools/contract_commit.py --kind spec --message "doc: ..."` for `spec/vtt-spec.md`.
+- `uv run tools/contract_commit.py --kind scenarios --message "test: ..."` for `tests/features/**`.
+
+The helper stages only those paths and sets a one-shot marker so the fast gate still checks them; it leaves the index as it found it if the gate refuses. Never run `git commit --no-verify` or set `CUDGEL_CONTRACT_COMMIT` yourself.
+
+Then commit the ADR (`doc:`), if any, and the steps (`test:`) with the normal hook. New scenarios are red, which the gate allows; it only refuses losing a scenario that passed.
 
 ## 4. Implement
 

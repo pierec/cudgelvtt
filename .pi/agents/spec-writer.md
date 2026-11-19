@@ -47,7 +47,7 @@ End with:
 - **Written:** files and what changed in each.
 - **IDs:** the spec IDs added, changed, or tombstoned.
 - **Selector:** the pytest marker expression covering the new scenarios, and the failure each one shows now.
-- **Commits:** a suggested conventional commit message for each logical piece: `doc:` spec, `test:` scenarios, `doc:` ADR, `test:` steps.
+- **Commits:** suggested conventional commit messages for the orchestrator, one per logical piece: `doc:` spec, `test:` scenarios, `doc:` ADR, `test:` steps.
 
 ## Boundaries
 

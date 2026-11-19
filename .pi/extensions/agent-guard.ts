@@ -1,14 +1,17 @@
 /**
  * Enforce the cudgelvtt contract rules for pi agents.
  *
- * Protected spec/scenario files need user confirmation. Bypassing the
- * pre-commit gate with `--no-verify` or a changed core.hooksPath is denied.
+ * Approved spec/scenario files are committed by tools/contract_commit.py
+ * through a one-shot marker. Raw `--no-verify`, a hand-set marker, or a
+ * changed core.hooksPath is denied.
  */
 
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, relative, resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
+const CONTRACT_ENV = "CUDGEL_CONTRACT_COMMIT";
 
 const GLOBAL_VALUE_OPTIONS = new Set([
 	"-c", "-C", "--config-env", "--exec-path", "--git-dir", "--work-tree", "--namespace", "--super-prefix",
@@ -157,6 +160,10 @@ function commitSkipsHooks(args: string[]): boolean {
 
 function bashViolation(command: string): string | undefined {
 	for (const tokens of shellTokens(command)) {
+		if (tokens.some((token) => token.startsWith(`${CONTRACT_ENV}=`))) {
+			return `Only tools/contract_commit.py may set ${CONTRACT_ENV}; use uv run tools/contract_commit.py.`;
+		}
+
 		const gitIndex = tokens.findIndex((token) => isGit(token));
 		if (gitIndex === -1 || !envPrefixAllowsGit(tokens.slice(0, gitIndex))) continue;
 
@@ -177,7 +184,7 @@ function bashViolation(command: string): string | undefined {
 			return "Changing core.hooksPath is forbidden; run make hooks instead.";
 		}
 		if (subcommand === "commit" && commitSkipsHooks(args.slice(subcommandIndex + 1))) {
-			return "git commit --no-verify is forbidden; ask the user to run the contract commit.";
+			return "git commit --no-verify is forbidden; use uv run tools/contract_commit.py for approved contract files.";
 		}
 	}
 	return undefined;

@@ -52,7 +52,7 @@ Run every Python script and pytest through `uv run` (for example `uv run tools/c
 
 Pi needs the `pi-subagents` package and `/trust` once in this directory so project resources load. Subagent models come from `subagents.agentOverrides` in `.pi/settings.json`; without an override a child inherits the orchestrator's model.
 
-`.pi/extensions/agent-guard.ts` enforces the protected-file and `--no-verify` rules for pi. Claude Code keeps its rules in `.claude/settings.json` and the git pre-commit hook.
+`.pi/extensions/agent-guard.ts` enforces the protected-file, `--no-verify`, and contract-marker rules for pi. Claude Code keeps its rules in `.claude/settings.json` and the git pre-commit hook.
 
 ### Project layout
 
@@ -101,7 +101,7 @@ Run `make gate` rather than `make spec-coverage` before committing. A narrow tes
 ### Rules worth knowing
 
 - **Scenarios and the spec are protected.** Don't edit, weaken, or skip a scenario to make progress. If one looks wrong, record it in `spec/vtt-defects.md` and work on something else.
-- **Approved changes to them go in their own commit**, ahead of other work. The hook rejects them, so the author commits with `git commit --no-verify`.
+- **Approved changes to them go in their own commit**, ahead of other work. The orchestrator commits them with `uv run tools/contract_commit.py --kind spec|scenarios --message "..."`, which stages only those paths and runs the fast gate through a one-shot marker. Agents never use `git commit --no-verify`.
 - **`/tidy-branch` may replay protected commits** with `CUDGEL_TIDY_REWRITE=1`, which skips the fast hook only while a rebase is in progress. It never skips the full gate.
 - **Spec IDs are immutable.** Withdraw a statement with a tombstone instead of renumbering.
 - **Hard-to-reverse decisions get an ADR**, written from `spec/adr/0000-template.md`.

@@ -7,4 +7,9 @@ if [ "${CUDGEL_TIDY_REWRITE:-}" = "1" ] && { [ -d "$(git rev-parse --git-path re
     exit 0
 fi
 
+# tools/contract_commit.py sets this for one commit after the proposal is approved.
+if [ "${CUDGEL_CONTRACT_COMMIT:-}" = "1" ]; then
+    exec uv run tools/gate.py --fast --contract
+fi
+
 exec uv run tools/gate.py --fast

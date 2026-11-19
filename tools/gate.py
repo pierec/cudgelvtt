@@ -194,8 +194,8 @@ def require_all_green() -> None:
         raise GateFailure(f"{len(entries)} entries in spec/vtt-defects.md are still open")
 
 
-def fast_gate() -> None:
-    require_contract_intact(staged_protected_paths())
+def fast_gate(contract_allowed: bool = False) -> None:
+    require_contract_intact([] if contract_allowed else staged_protected_paths())
     require_staged_acceptance_keeps_passes()
     require_make("step-lint")
 
@@ -222,10 +222,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--final", action="store_true", help="also require every scenario to pass and no parked work to be open")
     parser.add_argument("--fast", action="store_true", help="run only the pre-commit checks on staged files")
+    parser.add_argument("--contract", action="store_true", help="allow staged contract files in the fast gate (used by the commit marker)")
     args = parser.parse_args()
+    if args.contract and not args.fast:
+        parser.error("--contract requires --fast")
 
     try:
-        fast_gate() if args.fast else full_gate(args.final)
+        fast_gate(args.contract) if args.fast else full_gate(args.final)
     except GateFailure as failure:
         print(f"gate: FAIL: {failure}", file=sys.stderr)
         return 1
