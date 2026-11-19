@@ -24,11 +24,14 @@ export interface RecordedEffect extends Effect {
   before: BoardObject | null;
 }
 
-// An applied op and what it changed, as it was just before.
+// An applied op and what it changed, as it was just before. A delete's `deletedBefore` holds the children the
+// server removed with its target, in the order their ids arrived ([UNDO-7d]).
 export interface OpRecord {
   op: AppliedOp;
   before: BoardObject | null;
   effects: RecordedEffect[];
+  deleted?: string[];
+  deletedBefore?: BoardObject[];
 }
 
 // How an op this tab sent stopped pending; see `createOpQueue`.
@@ -281,36 +284,40 @@ export function recordsOf(event: OpEvent, objects: Objects): OpRecord[] {
 
   return applied.map((each) => {
     const record = recordOf(each, scratch);
-    applyToObjects(scratch, each.op, each.effects);
+    applyToObjects(scratch, each.op, each.effects, each.deleted);
 
     return record;
   });
 }
 
-export function recordOf(applied: { op: AppliedOp; effects?: readonly Effect[] }, objects: Objects): OpRecord {
-  const { op, effects } = applied;
+export function recordOf(applied: { op: AppliedOp; effects?: readonly Effect[]; deleted?: readonly string[] }, objects: Objects): OpRecord {
+  const { op, effects, deleted } = applied;
   const target = op.type === "add" ? undefined : "id" in op ? objects.get(op.id) : undefined;
+  const deletedBefore = (deleted ?? []).flatMap((id) => {
+    const child = objects.get(id);
+    return child ? [structuredClone(child)] : [];
+  });
 
   return {
     op: structuredClone(op),
     before: target ? structuredClone(target) : null,
     effects: (effects ?? []).map((effect) => ({ ...structuredClone(effect), before: structuredClone(objects.get(effect.id) ?? null) })),
+    ...(deleted?.length ? { deleted: [...deleted], deletedBefore } : {}),
   };
 }
 
-// The ids of the objects some op events or records changed: each op's target and each of its effects', every op of
-// a batch counted ([UNDO-14]). A `clear` or `meta` op changes no object by id.
-export function changedIds(events: readonly { op: Op | AppliedOp; effects?: readonly Effect[] }[]): string[] {
-  return events.flatMap(appliedOps).flatMap(({ op, effects }) => {
+// The ids of the objects some op events or records changed: each op's target, each of its effects' and each delete's
+// deleted children, every op of a batch counted ([UNDO-14]). A `clear` or `meta` op changes no object by id.
+export function changedIds(events: readonly { op: Op | AppliedOp; effects?: readonly Effect[]; deleted?: readonly string[] }[]): string[] {
+  return events.flatMap(appliedOps).flatMap(({ op, effects, deleted }) => {
     const target = op.type === "add" ? [op.object.id] : "id" in op && op.id ? [op.id] : [];
 
-    return [...target, ...effects.map((effect) => effect.id)];
+    return [...target, ...effects.map((effect) => effect.id), ...(deleted ?? [])];
   });
 }
 
-// The ops that take one record's op back ([UNDO-5], [UNDO-6], [UNDO-7]). A delete's effects are taken back too, which
-// puts each child back into the re-added room where it is in the world ([UNDO-7b]) and attaches each freed line end
-// again ([UNDO-7c]).
+// The ops that take one record's op back ([UNDO-5], [UNDO-6], [UNDO-7]). A delete's children are added back after
+// their parent and before its effects restore each freed line end ([UNDO-7d], [UNDO-7c]).
 export function inverseOps(record: OpRecord): ObjectOpDraft[] {
   const { op, before } = record;
 
@@ -322,7 +329,13 @@ export function inverseOps(record: OpRecord): ObjectOpDraft[] {
       return before ? [updateOf(before, restoredFields(before, op.patch))] : [];
 
     case "delete":
-      return before ? [{ type: "add", object: before }, ...record.effects.filter((effect) => effect.before).map(restoredEffect)] : [];
+      return before
+        ? [
+            { type: "add", object: before },
+            ...(record.deletedBefore ?? []).map((object) => ({ type: "add" as const, object })),
+            ...record.effects.filter((effect) => effect.before && !record.deleted?.includes(effect.id)).map(restoredEffect),
+          ]
+        : [];
   }
 
   return [];

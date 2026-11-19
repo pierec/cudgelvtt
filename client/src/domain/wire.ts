@@ -167,8 +167,9 @@ export type DeleteOp = DeleteOpDraft & { op_id: string };
 export type ClearOp = ClearOpDraft & { op_id: string };
 export type MetaOp = MetaOpDraft & { op_id: string };
 
-// An op of a batch as applied: an `add` with its `z`, and a `delete` with its own effects ([SYNC-11b]).
-export type BatchedOp = { type: "add"; object: BoardObject } | UpdateOpDraft | (DeleteOpDraft & { effects?: Effect[] });
+// An op of a batch as applied: an `add` with its `z`, and a `delete` with its own effects and deleted children
+// ([SYNC-11b], [ROOM-6d]).
+export type BatchedOp = { type: "add"; object: BoardObject } | UpdateOpDraft | (DeleteOpDraft & { effects?: Effect[]; deleted?: readonly string[] });
 export type BatchOp = { op_id: string; type: "batch"; ops: BatchedOp[] };
 
 export type Op = AddOp | UpdateOp | DeleteOp | ClearOp | MetaOp | BatchOp;
@@ -178,6 +179,7 @@ export interface OpEvent {
   client_id: string;
   op: Op;
   effects: Effect[];
+  deleted?: readonly string[];
 }
 
 export interface Peer {

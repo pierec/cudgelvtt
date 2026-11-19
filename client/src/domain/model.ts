@@ -137,19 +137,19 @@ export function ownName(model: Model): string {
 }
 
 export function applyOpEvent(model: Model, event: OpEvent): void {
-  for (const { op, effects } of appliedOps(event)) {
+  for (const { op, effects, deleted } of appliedOps(event)) {
     if (op.type === "meta") {
       model.meta = { ...model.meta, ...op.patch };
     } else {
-      applyToObjects(model.objects, op, effects);
+      applyToObjects(model.objects, op, effects, deleted);
     }
   }
 
   model.seq = event.seq;
 }
 
-// Applies one op as applied, outside any batch, and its effects to `objects` ([ROOM-6b], [LINE-4b]).
-export function applyToObjects(objects: Map<string, BoardObject>, op: AppliedOp, effects: readonly Effect[]): void {
+// Applies one op as applied, its effects and its deleted children to `objects` ([LINE-4b], [ROOM-6d]).
+export function applyToObjects(objects: Map<string, BoardObject>, op: AppliedOp, effects: readonly Effect[], deleted: readonly string[] = []): void {
   switch (op.type) {
     case "add":
       objects.set(op.object.id, op.object);
@@ -161,6 +161,9 @@ export function applyToObjects(objects: Map<string, BoardObject>, op: AppliedOp,
 
     case "delete":
       objects.delete(op.id);
+      for (const id of deleted) {
+        objects.delete(id);
+      }
       break;
 
     case "clear":
