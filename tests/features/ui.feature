@@ -1803,6 +1803,27 @@ Feature: User interface
     When Alice clicks the wordmark
     Then Alice is on the landing page
 
+  @UI-32b @ui
+  Scenario: The landing wordmark leads to the landing page
+    Given a visitor on the landing page
+    When the visitor clicks the wordmark
+    Then the visitor is on the landing page
+    And the wordmark links to the landing page
+
+  @UI-32b @ui
+  Scenario: The revealed-obol wordmark leads to the landing page
+    Given a visitor shown the obol of a new chamber
+    When the visitor clicks the wordmark
+    Then the visitor is on the landing page
+    And the wordmark links to the landing page
+
+  @UI-32b @ui
+  Scenario: The chamber login wordmark leads to the landing page
+    Given a visitor on the join form of a chamber
+    When the visitor clicks the wordmark
+    Then the visitor is on the landing page
+    And the wordmark links to the landing page
+
   @UI-33 @UI-33b @mapping @ui
   Scenario Outline: A placing tool shows its options
     When Alice selects the <tool> tool
