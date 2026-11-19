@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.57, frozen for the v1 acceptance suite.
+Status: v0.58, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -218,8 +218,11 @@ Containment:
 - [ROOM-3e] Dropping a room inside a larger room leaves the dropped room world-parented.
 - [ROOM-4] A patch changing `parent` MUST carry `{parent, x, y}` together, with coordinates against the new parent's anchor or the world.
 - [ROOM-5] Moving a room is one op on the room; its children's stored coordinates do not change and their world positions follow.
-- [ROOM-6] Deleting a room unparents its children, converting their relative coordinates to world coordinates, as part of the delete.
-- [ROOM-6b] The room's `delete` event carries each conversion in `effects` as `{id, patch: {parent: "", x, y}}`; clients apply effects as given.
+- [ROOM-6] (tombstone) withdrawn: deleting a room no longer frees its children; it deletes them ([ROOM-6c]).
+- [ROOM-6b] (tombstone) withdrawn: a room's children are no longer converted and patched; they are deleted with the room ([ROOM-6c], [ROOM-6d]).
+- [ROOM-6c] Deleting a room deletes each object whose `parent` is that room in the same op, with one seq and one `op` event.
+- [ROOM-6d] A room delete's event carries the ids of the children it deleted in `deleted`: at the event's top level for a plain delete and on the delete in `op.ops` for a batch; clients remove those objects from their projection when they apply the event.
+- [ROOM-6e] Rooms are never children: a room drawn inside a deleted room is world-parented and survives ([ROOM-1b], [ROOM-3e]).
 - [ROOM-7] Shrinking a room leaves children outside its walls parented, with unchanged relative coordinates.
 - [ROOM-8] A room's children render above every room, whatever their `z`.
 - [ROOM-8b] Rooms render below every POI, note, image and line, whatever their `z`.
@@ -280,7 +283,8 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [LINE-3] The projection stores attachment references, never resolved coordinates.
 - [LINE-3b] Moving, resizing or reparenting an object requires no line op: the ends attached to it follow on every client.
 - [LINE-4] When an object is deleted, the server converts each line end attached to it to Free at that object's last world center, relative to the line anchor, as part of the delete.
-- [LINE-4b] The object's `delete` event carries each conversion in `effects` as `{id, patch: {props}}`; clients apply effects as given.
+- [LINE-4b] A delete event carries each conversion for every object that delete removes in `effects` as `{id, patch: {props}}`; clients apply effects as given.
+- [LINE-4c] A room delete's event carries the line conversions for the room and for each child it deletes as effects on that same event ([LINE-4b], [ROOM-6c]).
 - [LINE-5] Releasing a dragged or freshly drawn line end attaches it to the topmost object other than a line whose drawn outline contains the pointer, or else to the object whose drawn outline is nearest within snap distance.
 - [LINE-5b] Snap distance is one grid period, measured from the unsnapped pointer position.
 - [LINE-5c] A line end released away from every object is Free at its dropped position, snapped per [UI-8b].
@@ -344,7 +348,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [SYNC-2] On connect the first event is `snapshot`: `{client_id, meta: {name, grid_period}, seq, objects[], peers[]}`. `seq` is 0 before any op has applied, and `peers` includes the connecting client.
 - [SYNC-2b] Each applied op appears in the snapshot or as a later event for a connecting subscriber, exactly one of the two.
 - [SYNC-3b] An `op` event's `op` is the op as applied, including any server-assigned `z`.
-- [SYNC-3] Subsequent `op` events arrive in seq order without gaps, each with SSE `id: <seq>` and data `{seq, client_id, op, effects}`; `effects` is an empty array unless the op is a delete of a room with children ([ROOM-6b]) or of an object with attached line ends ([LINE-4b]); a batch carries its effects in its ops ([SYNC-11b]).
+- [SYNC-3] Subsequent `op` events arrive in seq order without gaps, each with SSE `id: <seq>` and data `{seq, client_id, op, effects, deleted}`; `effects` and `deleted` are empty arrays unless a delete converted line ends or deleted children ([LINE-4b], [ROOM-6d]); a batch carries its effects and deleted ids in its ops ([SYNC-11b]).
 - [SYNC-4] `presence` events carry `{status, client_id, name, count}`; `status` is `join`, `leave`, or `rename`.
 - [SYNC-5] The server emits an SSE comment line roughly every `keepalive_seconds`.
 - [SYNC-6] A reconnect performs a fresh full handshake with a new snapshot; `Last-Event-ID` is not consulted.
@@ -357,7 +361,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [SYNC-9b] A dropped client resyncs via [SYNC-6].
 - [SYNC-10] A client submits its ops one at a time, in the order issued, awaiting each response.
 - [SYNC-11] The `op` event of a batch lists in `op.ops` only the ops that applied, in the order they applied.
-- [SYNC-11b] Each `delete` in a batch's `op` event carries its own `effects`, as that delete alone would ([ROOM-6b], [LINE-4b]).
+- [SYNC-11b] Each `delete` in a batch's `op` event carries its own `effects` and `deleted` ids, as that delete alone would ([LINE-4b], [ROOM-6d]).
 - [SYNC-12] A user action, undo or redo that comes to several ops sends them as one `batch`; one that comes to a single op sends it plain.
 
 ## UNDO — Undo & redo
@@ -372,7 +376,8 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [UNDO-5] Undoing an `add` deletes the object.
 - [UNDO-6] Undoing an `update` restores the patched fields to their values just before that update applied.
 - [UNDO-7] Undoing a `delete` re-adds the object with its original `id`, `z`, `props`, and position.
-- [UNDO-7b] Undoing a room `delete` re-parents each child from that delete's `effects`, keeping its world position.
+- [UNDO-7b] (tombstone) withdrawn: undo no longer re-parents children from effects; it re-adds the children the delete removed ([UNDO-7d]).
+- [UNDO-7d] Undoing a room delete re-adds the room and every child listed in that delete's `deleted` ids in one batch, with the room before its children, restoring each object's original id, parent, position, z and props.
 - [UNDO-7c] Undoing a `delete` re-attaches each line end from that delete's `effects`.
 - [UNDO-8] Redo re-applies the most recently undone step.
 - [UNDO-8b] A new user action empties the redo list.
@@ -383,7 +388,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [UNDO-12b] Receipt of a `clear` event empties the undo and redo lists on every client.
 - [UNDO-13] Undo and redo are Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z.
 - [UNDO-13b] While a note's text is being edited, the keyboard shortcuts act on the text and not on the history.
-- [UNDO-14] A step is superseded once an op from another client, this member's other tabs included, changes or deletes any object the step changed, counting every op of a batch and every op's `effects`. Undoing a superseded step sends no ops, discards the step, and shows a transient notice. An undo op that responds `{seq: null}` ends its step the same way.
+- [UNDO-14] A step is superseded once an op from another client, this member's other tabs included, changes or deletes any object the step changed, counting every op of a batch, every op's `effects` and every delete's `deleted` ids. Undoing a superseded step sends no ops, discards the step, and shows a transient notice. An undo op that responds `{seq: null}` ends its step the same way.
 - [UNDO-14b] Redo is superseded by the same rule as undo.
 - [UNDO-14c] Supersession is per object: another member's edits to objects the step did not change leave it undoable.
 - [UNDO-15] A step of one `batch` is undone and redone by one `batch` holding the inverses of its applied ops, ordered per [UNDO-3b].
@@ -786,6 +791,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.58: deleting a room deletes its children in the same op instead of freeing them; the delete event and op-log payload name the deleted children, undo restores them in one batch, and lines attached to any deleted child are freed on the same event. Visually nested rooms stay world-parented and survive. Reworded [LINE-4b], [SYNC-3], [SYNC-11b], [UNDO-14]; withdrew [ROOM-6], [ROOM-6b], [UNDO-7b]; added [ROOM-6c], [ROOM-6d], [ROOM-6e], [LINE-4c], [UNDO-7d] (ADR 0047).
 - v0.57: the wordmark is a way back from every page that shows it. Its landing-page form, including beside a freshly revealed obol, and its chamber-login form now link to the landing page as the board's top bar already did. No wire or storage change. Added [UI-32b].
 - v0.56: Ctrl/Cmd+D duplicates the selected objects beside the originals, one grid period right and down, without reading or changing the system clipboard. The copy comes from the whole selection: it lands as a paste does, carries a selected room's children, keeps line ends attached within the copy, becomes the selection and is one undo step. Ops, wire and storage are unchanged — duplicate emits the same `add`/`batch` ops as paste. The help lists the shortcut. Reworded [UI-35b]; added [UI-48] to [UI-48g].
 - v0.55: swatch rows open with 16 fixed pastel colors in two rows of eight, and recommitting a color already shown no longer moves it. A committed color absent from the row still goes first, with pastels filling the remaining slots; the pastels stay client constants and only committed colors are stored per chamber. Ops and wire are unchanged. Reworded [UI-22], [UI-22b], [UI-22c], [UI-22d]; added [UI-47] to [UI-47d].
