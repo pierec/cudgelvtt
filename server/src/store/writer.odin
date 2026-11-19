@@ -189,7 +189,7 @@ free_pending_op :: proc(pending: Pending_Op, allocator: runtime.Allocator) {
 }
 
 // The `ops.payload` format: the op's set fields, with only the listed fields of a patch. A batch
-// holds its applied ops, each without an `op_id` and a delete with its own effects.
+// holds its applied ops, each without an `op_id` and a delete with its own effects and deleted ids.
 @(private = "file")
 Stored_Op :: struct {
 	op_id:   string `json:",omitempty"`,
@@ -200,6 +200,7 @@ Stored_Op :: struct {
 	patch:   Maybe(Stored_Patch) `json:",omitempty"`,
 	meta:    Maybe(Stored_Meta_Patch) `json:",omitempty"`,
 	effects: []Stored_Effect `json:",omitempty"`,
+	deleted: []string `json:",omitempty"`,
 	ops:     []Stored_Op `json:",omitempty"`,
 }
 
@@ -244,6 +245,8 @@ stored_op :: proc(op: core.Op, effects: []core.Effect) -> Stored_Op {
 	for effect, index in effects {
 		stored.effects[index] = Stored_Effect{effect.id, stored_patch(effect.patch)}
 	}
+
+	stored.deleted = op.deleted
 
 	if op.type == .batch {
 		stored.ops = make([]Stored_Op, len(op.ops), context.temp_allocator)

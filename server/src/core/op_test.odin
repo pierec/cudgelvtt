@@ -616,7 +616,7 @@ a_reparent_patch_needs_both_coordinates :: proc(t: ^testing.T) {
 }
 
 @(test)
-a_room_delete_releases_its_children_and_attached_line_ends :: proc(t: ^testing.T) {
+a_room_delete_removes_its_children_and_frees_their_line_ends :: proc(t: ^testing.T) {
 	double: Storage_Double
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
@@ -624,6 +624,7 @@ a_room_delete_releases_its_children_and_attached_line_ends :: proc(t: ^testing.T
 	hall := Object{id = "hall", kind = .room, x = 100, y = 100, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect}}
 	scrap := test_note("scrap", 5, 6)
 	scrap.parent = "hall"
+	scrap.w, scrap.h = 10, 10
 	rope := test_line("rope", 10, 20, Attached_End{"hall"}, Attached_End{"scrap"})
 	bystander := test_note("bystander")
 
@@ -632,27 +633,26 @@ a_room_delete_releases_its_children_and_attached_line_ends :: proc(t: ^testing.T
 	}
 	submit_op(&chambers, chamber, client, Op{op_id = "op-delete", type = .delete, id = "hall"})
 
-	released := chamber.objects["scrap"]
-	testing.expect_value(t, released.parent, "")
-	testing.expect_value(t, released.x, 105.0)
-	testing.expect_value(t, released.y, 106.0)
+	testing.expect(t, "hall" not_in chamber.objects)
+	testing.expect(t, "scrap" not_in chamber.objects)
 
 	ends := chamber.objects["rope"].props.(Line_Props).points
 	testing.expect_value(t, ends[0].(Free_End), Free_End{110, 90})
-	testing.expect_value(t, ends[1].(Attached_End).object, "scrap")
+	testing.expect_value(t, ends[1].(Free_End), Free_End{100, 91})
 
 	applied, change := double.appended[4], double.changes[4]
-	testing.expect_value(t, len(applied.effects), 2)
+	testing.expect_value(t, len(applied.op.deleted), 1)
+	testing.expect_value(t, applied.op.deleted[0], "scrap")
+	testing.expect_value(t, len(applied.effects), 1)
 	testing.expect_value(t, applied.effects[0].id, "rope")
 	testing.expect_value(t, applied.effects[0].patch.props.(Line_Props).points[0].(Free_End), Free_End{110, 90})
-	testing.expect_value(t, applied.effects[1].id, "scrap")
-	testing.expect_value(t, applied.effects[1].patch.parent.?, "")
-	testing.expect_value(t, applied.effects[1].patch.x.?, 105.0)
+	testing.expect_value(t, applied.effects[0].patch.props.(Line_Props).points[1].(Free_End), Free_End{100, 91})
 
-	testing.expect_value(t, len(change.upserted), 2)
+	testing.expect_value(t, len(change.upserted), 1)
 	testing.expect_value(t, change.upserted[0].id, "rope")
-	testing.expect_value(t, change.upserted[1].parent, "")
+	testing.expect_value(t, len(change.removed), 2)
 	testing.expect_value(t, change.removed[0], "hall")
+	testing.expect_value(t, change.removed[1], "scrap")
 }
 
 @(test)

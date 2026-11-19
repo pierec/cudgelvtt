@@ -20,8 +20,9 @@ Meta_Patch :: struct {
 
 // Only the fields of the op's type are set; `kind` is set on an `update`, naming the kind of the
 // object it patches ([OPS-3c]). `assign_z` marks an `add` whose object came without a `z` ([OBJ-4]).
-// A `batch` holds its ops in `ops` ([OPS-12]), which carry no `op_id`. `effects` is set only on a
-// delete within an applied batch: the effects that delete made ([SYNC-11b]).
+// A `batch` holds its ops in `ops` ([OPS-12]), which carry no `op_id`. `effects` and `deleted` are
+// set only on an applied delete: the line conversions it made and the children it removed
+// ([SYNC-11b], [ROOM-6d], [LINE-4b]).
 Op :: struct {
 	op_id:    string,
 	type:     Op_Type,
@@ -33,10 +34,10 @@ Op :: struct {
 	assign_z: bool,
 	ops:      []Op,
 	effects:  []Effect,
+	deleted:  []string,
 }
 
-// Effects are the changes a delete makes to other objects: a room delete unparents its children
-// ([ROOM-6b]), and any delete frees the line ends attached to the deleted object ([LINE-4b]).
+// Effects are the line conversions a delete makes to other objects ([LINE-4b]).
 Op_Applied :: struct {
 	seq:       i64,
 	client_id: string,
@@ -247,6 +248,11 @@ batch_entry :: proc(applied: Op, effects: []Effect) -> Op {
 		entry.effects = make([]Effect, len(effects), context.temp_allocator)
 		for effect, index in effects {
 			entry.effects[index] = Effect{strings.clone(effect.id, context.temp_allocator), clone_patch(effect.patch, context.temp_allocator)}
+		}
+
+		entry.deleted = make([]string, len(applied.deleted), context.temp_allocator)
+		for id, index in applied.deleted {
+			entry.deleted[index] = strings.clone(id, context.temp_allocator)
 		}
 	}
 
@@ -545,35 +551,72 @@ delete_object :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^
 	}
 
 	touch(touched, chamber, op.id)
-	effects = release_object(chambers, chamber, current, touched)
+	children := deleted_children(chamber, current)
+	effects = release_object(chambers, chamber, current, children, touched)
+
+	for id in children {
+		child := chamber.objects[id]
+		touch(touched, chamber, id)
+		drop_object(chambers, chamber, child)
+	}
+
 	drop_object(chambers, chamber, current)
 
-	return op, effects, false, .none
+	applied = op
+	applied.deleted = children
+
+	return applied, effects, false, .none
 }
 
-// Unparents a deleted room's children to world coordinates ([ROOM-6]) and frees the line ends
-// attached to the deleted object at its world center ([LINE-4]), returning one effect per changed
-// object, ordered by id.
+// A room's children go with it ([ROOM-6c]); rooms themselves can never be children ([ROOM-6e]),
+// so there is no deeper chain to follow.
 @(private = "file")
-release_object :: proc(chambers: ^Chambers, chamber: ^Chamber, deleted: Object, touched: ^Touched) -> []Effect {
-	effects := make([dynamic]Effect, context.temp_allocator)
-	center := world_center(chamber, deleted)
+deleted_children :: proc(chamber: ^Chamber, deleted: Object) -> []string {
+	children := make([dynamic]string, context.temp_allocator)
+	if deleted.kind != .room {
+		return children[:]
+	}
 
-	for _, object in chamber.objects {
-		if deleted.kind == .room && object.parent == deleted.id {
-			patch := Object_Patch{parent = "", x = deleted.x + object.x, y = deleted.y + object.y}
-			append(&effects, Effect{object.id, patch})
-			continue
+	for id, object in chamber.objects {
+		if object.parent == deleted.id {
+			append(&children, strings.clone(id, context.temp_allocator))
 		}
+	}
 
+	slice.sort(children[:])
+
+	return children[:]
+}
+
+// Frees line ends attached to the deleted object or any child going with it, at that object's last
+// world center ([LINE-4], [LINE-4c]). The returned conversions are ordered by id.
+@(private = "file")
+release_object :: proc(chambers: ^Chambers, chamber: ^Chamber, deleted: Object, children: []string, touched: ^Touched) -> []Effect {
+	targets := make([dynamic]Deleting_Object, 0, len(children) + 1, context.temp_allocator)
+	append(&targets, Deleting_Object{deleted.id, world_center(chamber, deleted)})
+
+	for id in children {
+		child := chamber.objects[id]
+		append(&targets, Deleting_Object{id, world_center(chamber, child)})
+	}
+
+	effects := make([dynamic]Effect, context.temp_allocator)
+	for _, object in chamber.objects {
 		if line, is_line := object.props.(Line_Props); is_line {
-			if freed, attached := freed_line(line, object, deleted.id, center); attached {
+			if freed, attached := freed_line(line, object, targets[:]); attached {
 				append(&effects, Effect{object.id, Object_Patch{props = freed}})
 			}
 		}
 	}
 
 	return apply_effects(chambers, chamber, effects[:], touched)
+}
+
+// An object going away in this delete, with the center its attached line ends last saw.
+@(private = "file")
+Deleting_Object :: struct {
+	id:     string,
+	center: [2]f64,
 }
 
 // Applies each effect to the object it names, in id order, so the effects carry the props as stored.
@@ -600,17 +643,25 @@ apply_effects :: proc(chambers: ^Chambers, chamber: ^Chamber, effects: []Effect,
 }
 
 @(private = "file")
-freed_line :: proc(line: Line_Props, object: Object, deleted_id: string, center: [2]f64) -> (freed: Line_Props, attached: bool) {
+freed_line :: proc(line: Line_Props, object: Object, targets: []Deleting_Object) -> (freed: Line_Props, attached: bool) {
 	freed = line
 	freed.points = slice.clone(line.points, context.temp_allocator)
 
 	for &end in freed.points {
-		if anchor, is_attached := end.(Attached_End); !is_attached || anchor.object != deleted_id {
+		anchor, is_attached := end.(Attached_End)
+		if !is_attached {
 			continue
 		}
 
-		end = Free_End{center.x - object.x, center.y - object.y}
-		attached = true
+		for target in targets {
+			if anchor.object != target.id {
+				continue
+			}
+
+			end = Free_End{target.center.x - object.x, target.center.y - object.y}
+			attached = true
+			break
+		}
 	}
 
 	return freed, attached

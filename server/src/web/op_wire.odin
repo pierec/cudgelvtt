@@ -75,6 +75,7 @@ Batched_Delete_Wire :: struct {
 	type:    core.Op_Type,
 	id:      string,
 	effects: []Effect_Wire,
+	deleted: []string,
 }
 
 // Only the fields a patch lists appear on the wire ([OPS-3]).
@@ -147,6 +148,7 @@ delete_op_wire :: proc(wire: Op_Wire, allocator := context.allocator) {
 	for batched in batch.ops {
 		if deleted, is_delete := batched.(Batched_Delete_Wire); is_delete {
 			delete(deleted.effects, allocator)
+			delete(deleted.deleted, allocator)
 		}
 	}
 
@@ -166,7 +168,9 @@ batched_ops_wire :: proc(ops: []core.Op, allocator: runtime.Allocator) -> []Batc
 			wire[index] = Batched_Update_Wire{op.type, op.id, op.kind, object_patch_wire(op.patch.? or_else {})}
 
 		case .delete:
-			wire[index] = Batched_Delete_Wire{op.type, op.id, effects_wire(op.effects, allocator)}
+			ids := make([]string, len(op.deleted), allocator)
+			copy(ids, op.deleted)
+			wire[index] = Batched_Delete_Wire{op.type, op.id, effects_wire(op.effects, allocator), ids}
 		}
 	}
 

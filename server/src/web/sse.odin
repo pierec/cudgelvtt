@@ -50,6 +50,7 @@ Op_Event_Body :: struct {
 	client_id: string,
 	op:        Op_Wire,
 	effects:   []Effect_Wire,
+	deleted:   []string,
 }
 
 handle_events :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.Client, request: ^httpd.Request, response: ^httpd.Response) {
@@ -180,10 +181,14 @@ deliver_chamber_event :: proc(user_data: rawptr, event: core.Chamber_Event) {
 		effects := effects_wire(typed.effects, runtime.heap_allocator())
 		defer delete(effects, runtime.heap_allocator())
 
+		deleted := make([]string, len(typed.op.deleted), runtime.heap_allocator())
+		defer delete(deleted, runtime.heap_allocator())
+		copy(deleted, typed.op.deleted)
+
 		op := op_wire(typed.op, runtime.heap_allocator())
 		defer delete_op_wire(op, runtime.heap_allocator())
 
-		body := Op_Event_Body{typed.seq, typed.client_id, op, effects}
+		body := Op_Event_Body{typed.seq, typed.client_id, op, effects, deleted}
 		sse_stream_queue(stream, sse_render_frame(&stream.scratch, "op", typed.seq, body))
 
 	case core.Presence_Update:

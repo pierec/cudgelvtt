@@ -1144,13 +1144,14 @@ a_stored_update_payload_lists_only_the_patched_fields :: proc(t: ^testing.T) {
 }
 
 @(test)
-a_stored_room_delete_payload_carries_its_effects :: proc(t: ^testing.T) {
-	delete_op := core.Op{op_id = "op", type = .delete, id = "hall"}
+a_stored_room_delete_payload_carries_its_effects_and_deleted_ids :: proc(t: ^testing.T) {
+	delete_op := core.Op{op_id = "op", type = .delete, id = "hall", deleted = []string{"scrap"}}
 	effects := []core.Effect{{"scrap", core.Object_Patch{parent = "", x = 105, y = 106}}}
 	pending := pending_op_record("AAAAAAAA", core.Op_Applied{1, "client", delete_op, effects}, {}, {}, context.temp_allocator)
 
 	testing.expect(t, strings.has_prefix(pending.payload, `{"op_id":"op","type":"delete","id":"hall","effects":[{"id":"scrap","patch":{"parent":"","x":105`))
 	testing.expect(t, strings.contains(pending.payload, `"y":106`))
+	testing.expect(t, strings.has_suffix(pending.payload, `,"deleted":["scrap"]}`))
 }
 
 @(test)
@@ -1324,11 +1325,11 @@ a_chamber_that_lost_ops_stays_unwritten :: proc(t: ^testing.T) {
 }
 
 @(test)
-a_stored_batch_payload_holds_its_ops_with_their_effects :: proc(t: ^testing.T) {
+a_stored_batch_payload_holds_its_ops_with_their_effects_and_deleted_ids :: proc(t: ^testing.T) {
 	effects := []core.Effect{{"scrap", core.Object_Patch{parent = "", x = 105, y = 106}}}
-	ops := []core.Op{{type = .update, id = "a", kind = .note, patch = core.Object_Patch{x = 9}}, {type = .delete, id = "hall", effects = effects}}
+	ops := []core.Op{{type = .update, id = "a", kind = .note, patch = core.Object_Patch{x = 9}}, {type = .delete, id = "hall", effects = effects, deleted = []string{"scrap"}}}
 	pending := pending_op_record("AAAAAAAA", core.Op_Applied{1, "client", core.Op{op_id = "b", type = .batch, ops = ops}, nil}, {}, {}, context.temp_allocator)
 
 	testing.expect_value(t, pending.type, core.Op_Type.batch)
-	testing.expect_value(t, pending.payload, `{"op_id":"b","type":"batch","ops":[{"type":"update","id":"a","kind":"note","patch":{"x":9}},{"type":"delete","id":"hall","effects":[{"id":"scrap","patch":{"parent":"","x":105,"y":106}}]}]}`)
+	testing.expect_value(t, pending.payload, `{"op_id":"b","type":"batch","ops":[{"type":"update","id":"a","kind":"note","patch":{"x":9}},{"type":"delete","id":"hall","effects":[{"id":"scrap","patch":{"parent":"","x":105,"y":106}}],"deleted":["scrap"]}]}`)
 }

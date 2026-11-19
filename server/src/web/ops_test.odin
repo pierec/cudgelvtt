@@ -268,11 +268,11 @@ malformed_batches_are_invalid_payloads :: proc(t: ^testing.T) {
 @(test)
 a_batch_event_lists_its_ops_without_op_ids :: proc(t: ^testing.T) {
 	effects := []core.Effect{{"scrap", core.Object_Patch{parent = "", x = 105, y = 106}}}
-	ops := []core.Op{{type = .update, id = "a", kind = .note, patch = core.Object_Patch{x = 10}}, {type = .delete, id = "hall", effects = effects}, {type = .delete, id = "stool"}}
+	ops := []core.Op{{type = .update, id = "a", kind = .note, patch = core.Object_Patch{x = 10}}, {type = .delete, id = "hall", effects = effects, deleted = []string{"scrap"}}, {type = .delete, id = "stool"}}
 
 	wire := op_wire(core.Op{op_id = "b", type = .batch, ops = ops}, context.temp_allocator)
 	encoded, _ := json.marshal(wire, {use_enum_names = true}, context.temp_allocator)
 
-	expected := `{"op_id":"b","type":"batch","ops":[{"type":"update","id":"a","kind":"note","patch":{"x":10}},{"type":"delete","id":"hall","effects":[{"id":"scrap","patch":{"parent":"","x":105,"y":106}}]},{"type":"delete","id":"stool","effects":[]}]}`
+	expected := `{"op_id":"b","type":"batch","ops":[{"type":"update","id":"a","kind":"note","patch":{"x":10}},{"type":"delete","id":"hall","effects":[{"id":"scrap","patch":{"parent":"","x":105,"y":106}}],"deleted":["scrap"]},{"type":"delete","id":"stool","effects":[],"deleted":[]}]}`
 	testing.expect_value(t, string(encoded), expected)
 }

@@ -148,7 +148,7 @@ a_batch_of_only_vanished_ids_is_a_no_op :: proc(t: ^testing.T) {
 }
 
 @(test)
-each_delete_in_a_batch_carries_its_own_effects :: proc(t: ^testing.T) {
+each_delete_in_a_batch_carries_its_own_effects_and_deleted_ids :: proc(t: ^testing.T) {
 	double: Storage_Double
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
@@ -163,15 +163,15 @@ each_delete_in_a_batch_carries_its_own_effects :: proc(t: ^testing.T) {
 
 	applied := double.appended[3]
 	testing.expect_value(t, len(applied.effects), 0)
-	testing.expect_value(t, len(applied.op.ops[0].effects), 1)
-	testing.expect_value(t, applied.op.ops[0].effects[0].id, "scrap")
-	testing.expect_value(t, applied.op.ops[0].effects[0].patch.x.?, 105.0)
+	testing.expect_value(t, len(applied.op.ops[0].effects), 0)
+	testing.expect_value(t, len(applied.op.ops[0].deleted), 1)
+	testing.expect_value(t, applied.op.ops[0].deleted[0], "scrap")
 	testing.expect_value(t, len(applied.op.ops[1].effects), 0)
+	testing.expect_value(t, len(applied.op.ops[1].deleted), 0)
 
 	change := double.changes[3]
-	testing.expect_value(t, len(change.upserted), 1)
-	testing.expect_value(t, change.upserted[0].id, "scrap")
-	testing.expect_value(t, len(change.removed), 2)
+	testing.expect_value(t, len(change.upserted), 0)
+	testing.expect_value(t, len(change.removed), 3)
 }
 
 @(test)
