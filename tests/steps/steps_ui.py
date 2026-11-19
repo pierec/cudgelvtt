@@ -5,6 +5,7 @@ import math
 import re
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import urljoin
 
 import pytest
 from pytest_bdd import given, then, when
@@ -567,14 +568,27 @@ def _(vtt: Vtt, who: str, period: float):
 
 
 @when(rx("{who} clicks the wordmark", who=WHO()))
-def _(vtt: Vtt, who: str):
-    page_of(vtt, who).loc("wordmark").click()
+@when("the visitor clicks the wordmark")
+def _(vtt: Vtt, ui_memo: JSON, who: str = VISITOR):
+    page = page_of(vtt, who)
+    href = page.loc("wordmark").get_attribute("href")
+    assert href is not None, "UI contract: the wordmark must be a link"
+    ui_memo["wordmark_target"] = urljoin(page.page.url, href)
+    page.loc("wordmark").click()
 
 
 @then(rx("{who} is on the landing page", who=WHO()))
-def _(vtt: Vtt, who: str):
+@then("the visitor is on the landing page")
+def _(vtt: Vtt, who: str = VISITOR):
     page = page_of(vtt, who)
     expect_eventually(page.landing_shown, RECEIVE_SECONDS, f"{who} reaching the landing page")
+
+
+@then("the wordmark links to the landing page")
+def _(vtt: Vtt, ui_memo: JSON):
+    landing = f"{vtt.server.base}/"
+    target = ui_memo["wordmark_target"]
+    assert target == landing, f"the wordmark links to {target}, not {landing}"
 
 
 @given("a visitor on the landing page")
