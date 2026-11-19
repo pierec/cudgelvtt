@@ -1,6 +1,6 @@
 # 0048. Keep the skull in chamber meta
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-19
 
 ## Context
