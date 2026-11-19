@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.55, frozen for the v1 acceptance suite.
+Status: v0.56, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -707,7 +707,7 @@ Selected-room popover:
 - [UI-34o] A pasted line end that was Attached, when copied, to an object in the copy, a room's children included, is attached to that object's pasted copy.
 - [UI-34p] A selected child whose room is also selected is copied only as that room's child.
 - [UI-35] A help button at the end of the toolbar opens a dialog that lists the keyboard shortcuts and explains that dropping an image file on the canvas or pasting an image adds it to the board ([UI-5], [UI-5b]); Esc or its close button dismisses it.
-- [UI-35b] The help lists the tool keys ([UI-1d]), Space-, middle- and right-drag to pan and the wheel to zoom ([UI-1b], [UI-1c]), Delete or Backspace to delete, Shift held to keep the tool ([UI-24j]), Enter and Esc to finish and abandon a polygon, Enter to open the selected note's page ([UI-42c]) and Esc to finish editing it ([UI-42d]), Esc to drop a picked-up style ([UI-23c]), Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo ([UNDO-13]), and Ctrl/Cmd+C and Ctrl/Cmd+V to copy and paste ([UI-34], [UI-34d]).
+- [UI-35b] The help lists the tool keys ([UI-1d]), Space-, middle- and right-drag to pan and the wheel to zoom ([UI-1b], [UI-1c]), Delete or Backspace to delete, Shift held to keep the tool ([UI-24j]), Enter and Esc to finish and abandon a polygon, Enter to open the selected note's page ([UI-42c]) and Esc to finish editing it ([UI-42d]), Esc to drop a picked-up style ([UI-23c]), Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo ([UNDO-13]), Ctrl/Cmd+C and Ctrl/Cmd+V to copy and paste ([UI-34], [UI-34d]), and Ctrl/Cmd+D to duplicate ([UI-48]).
 - [UI-36] With the select tool, a drag that starts where a click would hit no object ([UI-7c]) selects exactly the objects whose drawn outline, or a line's drawn path, lies wholly inside the dragged rectangle.
 - [UI-36b] Such a drag with Shift held adds those objects to the selection.
 - [UI-37] Dragging a selected object moves every selected object by the offset the dragged object moves.
@@ -757,6 +757,13 @@ Selected-room popover:
 - [UI-47b] Committing a color already in the swatch row leaves its colors and their order unchanged.
 - [UI-47c] Committing a color absent from the swatch row puts it first, dropping the last color when the row already holds 16.
 - [UI-47d] The pastel colors are client constants shown in every chamber, including one whose `localStorage` holds no colors.
+- [UI-48] Ctrl/Cmd+D with one or more objects selected duplicates the selection: it adds each selected object as a new object with a new id and the copy's kind, size, rotation and props, keeping their arrangement, as a paste adds a copied object ([UI-34d]); a selected room carries its children ([UI-34i]) and a line keeps an end attached to an object in the selection ([UI-34o], [UI-34p]). With nothing selected it sends no op ([UI-34c]).
+- [UI-48b] Duplicate takes its copy from the current selection: it neither reads nor changes the system clipboard, and a later Ctrl/Cmd+V still pastes whatever was copied last ([UI-34m]).
+- [UI-48c] The duplicate lands one grid period right of and below the originals, or 20 world units with no grid ([UI-34f]); it uses no pointer position.
+- [UI-48d] A duplicate lands as a paste does: snapped per [UI-8b] and [UI-26c], parented per [ROOM-3], and, for several objects, as a group move drops them ([UI-37c], [UI-37d], [UI-37f]), with the first copied object as the dragged one.
+- [UI-48e] The duplicated objects become the only selection when the duplicate is echoed, except children duplicated with their room ([UI-34h], [UI-34i]).
+- [UI-48f] One duplicate is one undo step ([UNDO-3]), and each duplicate of the same selection adds new objects ([UI-34k]).
+- [UI-48g] During text entry Ctrl/Cmd+D acts on the text, never on the board ([UI-34l]).
 
 ## TRACE — Traceability
 
@@ -778,6 +785,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.56: Ctrl/Cmd+D duplicates the selected objects beside the originals, one grid period right and down, without reading or changing the system clipboard. The copy comes from the whole selection: it lands as a paste does, carries a selected room's children, keeps line ends attached within the copy, becomes the selection and is one undo step. Ops, wire and storage are unchanged — duplicate emits the same `add`/`batch` ops as paste. The help lists the shortcut. Reworded [UI-35b]; added [UI-48] to [UI-48g].
 - v0.55: swatch rows open with 16 fixed pastel colors in two rows of eight, and recommitting a color already shown no longer moves it. A committed color absent from the row still goes first, with pastels filling the remaining slots; the pastels stay client constants and only committed colors are stored per chamber. Ops and wire are unchanged. Reworded [UI-22], [UI-22b], [UI-22c], [UI-22d]; added [UI-47] to [UI-47d].
 - v0.54: clicking the visible `wrap` label while editing a note keeps the text and focus in the page's field instead of restoring the stored text, and still changes `wrap` with one `update`. Ops, wire and storage are unchanged. Added [UI-46n].
 - v0.53: the note page is tall enough to read about 25 lines of source at the default font size, so a short character sheet no longer feels cramped, while longer text still scrolls and the page stays viewport-bounded, clamped and independent of the note's box and zoom. Look is reviewed through screenshots. Ops, wire and storage are unchanged. Added [UI-46m].
