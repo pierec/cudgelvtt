@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 406/406. Scenarios passing: 744/744.
+IDs green: 408/408. Scenarios passing: 753/753.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -88,11 +88,12 @@ IDs green: 406/406. Scenarios passing: 744/744.
 | ROOM-3b | GREEN | 1 | ui |
 | ROOM-3c | GREEN | 1 | ui |
 | ROOM-3d | GREEN | 1 | ui |
-| ROOM-3e | GREEN | 1 | ui |
+| ROOM-3e | GREEN | 2 | http, ui |
 | ROOM-4 | GREEN | 4 | http, ui |
 | ROOM-5 | GREEN | 4 | http, ui |
-| ROOM-6 | GREEN | 1 | http |
-| ROOM-6b | GREEN | 2 | http, ui |
+| ROOM-6c | GREEN | 7 | http, ui |
+| ROOM-6d | GREEN | 3 | http, ui |
+| ROOM-6e | GREEN | 1 | http |
 | ROOM-7 | GREEN | 1 | http |
 | ROOM-8 | GREEN | 2 | ui |
 | ROOM-8b | GREEN | 1 | ui |
@@ -104,6 +105,7 @@ IDs green: 406/406. Scenarios passing: 744/744.
 | LINE-3b | GREEN | 6 | http, ui |
 | LINE-4 | GREEN | 2 | http |
 | LINE-4b | GREEN | 3 | http, ui |
+| LINE-4c | GREEN | 2 | http, ui |
 | LINE-5 | GREEN | 10 | ui |
 | LINE-5b | GREEN | 4 | ui |
 | LINE-5c | GREEN | 4 | ui |
@@ -153,7 +155,7 @@ IDs green: 406/406. Scenarios passing: 744/744.
 | SYNC-2 | GREEN | 3 | http |
 | SYNC-2b | GREEN | 1 | http |
 | SYNC-3b | GREEN | 2 | http |
-| SYNC-3 | GREEN | 5 | http |
+| SYNC-3 | GREEN | 6 | http |
 | SYNC-4 | GREEN | 3 | http |
 | SYNC-5 | GREEN | 1 | http |
 | SYNC-6 | GREEN | 2 | http |
@@ -176,9 +178,9 @@ IDs green: 406/406. Scenarios passing: 744/744.
 | UNDO-5 | GREEN | 1 | ui |
 | UNDO-6 | GREEN | 2 | ui |
 | UNDO-7 | GREEN | 2 | ui |
-| UNDO-7b | GREEN | 1 | ui |
-| UNDO-7c | GREEN | 2 | ui |
-| UNDO-8 | GREEN | 2 | ui |
+| UNDO-7d | GREEN | 3 | ui |
+| UNDO-7c | GREEN | 3 | ui |
+| UNDO-8 | GREEN | 3 | ui |
 | UNDO-8b | GREEN | 1 | ui |
 | UNDO-9 | GREEN | 1 | ui |
 | UNDO-11 | GREEN | 2 | ui |
@@ -189,14 +191,14 @@ IDs green: 406/406. Scenarios passing: 744/744.
 | UNDO-14 | GREEN | 5 | ui |
 | UNDO-14b | GREEN | 1 | ui |
 | UNDO-14c | GREEN | 1 | ui |
-| UNDO-15 | GREEN | 3 | ui |
+| UNDO-15 | GREEN | 4 | ui |
 | PER-1 | GREEN | 2 | http |
 | PER-2 | GREEN | 1 | http |
 | PER-2b | GREEN | 3 | http |
 | PER-2c | GREEN | 1 | http |
 | PER-2e | GREEN | 1 | http |
 | PER-2f | GREEN | 1 | http |
-| PER-3 | GREEN | 7 | http |
+| PER-3 | GREEN | 8 | http |
 | PER-3b | GREEN | 2 | http |
 | PER-4 | GREEN | 2 | http |
 | PER-4b | GREEN | 2 | http |
@@ -268,7 +270,7 @@ IDs green: 406/406. Scenarios passing: 744/744.
 | UI-7 | GREEN | 2 | ui |
 | UI-7d | GREEN | 1 | ui |
 | UI-7c | GREEN | 4 | ui |
-| UI-7b | GREEN | 4 | ui |
+| UI-7b | GREEN | 5 | ui |
 | UI-8 | GREEN | 2 | ui |
 | UI-8b | GREEN | 11 | ui |
 | UI-8c | GREEN | 6 | ui |
@@ -529,10 +531,12 @@ IDs green: 406/406. Scenarios passing: 744/744.
 | line.feature | Deleting an object frees attached ends in the stored state | PASS |
 | line.feature | The delete event carries the line conversion | PASS |
 | line.feature | A deleted child frees ends at its world center | PASS |
+| line.feature | A cascaded child frees its line ends | PASS |
 | line.feature | An attached end follows a moved room | PASS |
 | line.feature | An attached end follows a resized room | PASS |
 | line.feature | An end attached to a child follows its room | PASS |
 | line.feature | The client applies the line conversion | PASS |
+| line.feature | The client applies a cascaded line conversion | PASS |
 | line.feature | Releasing an end over an object attaches it | PASS |
 | line.feature | A freshly drawn line attaches its last end | PASS |
 | line.feature | A freshly drawn line attaches its first end | PASS |
@@ -692,6 +696,7 @@ IDs green: 406/406. Scenarios passing: 744/744.
 | per.feature | A write that drops ops is reported at error | PASS |
 | per.feature | A crash under load leaves consistent state | PASS |
 | per.feature | A restart preserves objects | PASS |
+| per.feature | A restart keeps a cascaded delete | PASS |
 | per.feature | A restart preserves chamber meta | PASS |
 | per.feature | A restart continues the seq sequence | PASS |
 | per.feature | A session survives a restart | PASS |
@@ -751,9 +756,12 @@ IDs green: 406/406. Scenarios passing: 744/744.
 | room.feature | A reparent patch needs both coordinates | PASS |
 | room.feature | A complete reparent patch applies | PASS |
 | room.feature | Moving a room is a single op | PASS |
-| room.feature | Deleting a room converts children to world coordinates | PASS |
-| room.feature | The delete event carries child conversions | PASS |
-| room.feature | The client applies delete effects | PASS |
+| room.feature | Deleting a room removes its children | PASS |
+| room.feature | The delete event names deleted children | PASS |
+| room.feature | Deleting a room with children is one op | PASS |
+| room.feature | A nested room survives its outer room's delete | PASS |
+| room.feature | The client removes children named by a delete | PASS |
+| room.feature | Deleting a room clears its children from the deleter's board | PASS |
 | room.feature | Shrinking a room strands children without changing them | PASS |
 | room.feature | A rect POI is drawn by its outline | PASS |
 | room.feature | A polygon room is drawn through its points | PASS |
@@ -767,7 +775,7 @@ IDs green: 406/406. Scenarios passing: 744/744.
 | sync.feature | Ops racing a connect appear exactly once | PASS |
 | sync.feature | Op events carry their seq as the SSE id | PASS |
 | sync.feature | Op events arrive in order without gaps | PASS |
-| sync.feature | An ordinary op event has empty effects | PASS |
+| sync.feature | An ordinary op event has empty arrays | PASS |
 | sync.feature | Moving an object with attached lines carries no effects | PASS |
 | sync.feature | Deleting an object with nothing attached carries no effects | PASS |
 | sync.feature | Keepalive comments arrive at the configured interval | PASS |
@@ -788,7 +796,7 @@ IDs green: 406/406. Scenarios passing: 744/744.
 | sync.feature | A client sends ops one at a time | PASS |
 | sync.feature | A batch arrives as one op event | PASS |
 | sync.feature | A batch event omits skipped ops | PASS |
-| sync.feature | A delete in a batch carries its own effects | PASS |
+| sync.feature | A delete in a batch names its deleted children | PASS |
 | sync.feature | A batch event carries the assigned z of each add | PASS |
 | ui.feature | Each tool can be selected | PASS |
 | ui.feature | The wheel zooms the view | PASS |
@@ -1137,11 +1145,14 @@ IDs green: 406/406. Scenarios passing: 744/744.
 | undo.feature | Undoing a delete restores the object | PASS |
 | undo.feature | Undoing an image delete restores the picture | PASS |
 | undo.feature | Undoing a room delete restores its children | PASS |
-| undo.feature | A move of a freed child blocks the room delete undo | PASS |
+| undo.feature | Undoing a room delete sends one batch, room first | PASS |
+| undo.feature | Undoing a room delete restores a child's freed line | PASS |
+| undo.feature | A re-added child blocks the room delete undo | PASS |
 | undo.feature | Undoing a room delete re-attaches lines | PASS |
 | undo.feature | Undoing a POI delete re-attaches lines | PASS |
 | undo.feature | A move of a freed line end blocks the delete undo | PASS |
 | undo.feature | Redo re-applies an undone move | PASS |
+| undo.feature | Redo deletes the restored children | PASS |
 | undo.feature | A new action empties the redo list | PASS |
 | undo.feature | History keeps the latest 100 steps | PASS |
 | undo.feature | A step on an object someone else deleted is discarded | PASS |
