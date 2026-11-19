@@ -36,7 +36,7 @@
   {/each}
   <div role="group" aria-label="grid">
     <label class="grid-label" for="grid-period">grid</label>
-    <input id="grid-period" type="text" inputmode="decimal" aria-label="grid" size="4" use:typedValue={String(store.meta.grid_period)} onchange={commitGrid} />
+    <input id="grid-period" type="text" inputmode="decimal" aria-label="grid" size="3" use:typedValue={String(store.meta.grid_period)} onchange={commitGrid} />
     <label class="toggle" use:keepsKeyboard><input type="checkbox" id="snap" bind:checked={store.snapping} /> snap</label>
   </div>
   <button type="button" id="reset-zoom" use:keepsKeyboard onclick={resetZoom}>reset zoom</button>

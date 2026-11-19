@@ -440,8 +440,13 @@
   align-items: center;
   gap: 6px;
   margin-left: 16px;
-  padding: 3px 8px;
+  padding: 2px 8px;
   border: 1px solid var(--hairline);
+}
+
+.board [role="toolbar"] [role="group"] input[type="text"],
+.board [role="toolbar"] [role="group"] .toggle {
+  height: 24px;
 }
 
 .board [role="toolbar"] [role="group"] .grid-label {
@@ -451,7 +456,8 @@
 }
 
 .board #grid-period {
-  width: 4.5em;
+  width: 3em;
+  text-align: right;
 }
 
 .board select {
