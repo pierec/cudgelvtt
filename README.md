@@ -8,7 +8,7 @@ Each game happens in a **chamber**, one shared board. Players join with an **obo
 
 - Create a chamber and share its obol; joining needs nothing else.
 - Build locations using **rooms**, place **points of interest (POIs)** and **notes** to flesh them out.
-- Drag-and-drop **images** onto the board to set the mood, share handouts, or serve as props!
+- Drag-and-drop (or paste from clipboard) **images** onto the board to set the mood, share handouts, or serve as props!
 - Lightweight web interface that won't make your potato laptop sweat.
 
 ## How to build
