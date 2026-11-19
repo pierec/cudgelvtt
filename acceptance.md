@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 398/398. Scenarios passing: 726/726.
+IDs green: 405/405. Scenarios passing: 741/741.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -402,6 +402,13 @@ IDs green: 398/398. Scenarios passing: 726/726.
 | UI-47b | GREEN | 3 | ui |
 | UI-47c | GREEN | 2 | ui |
 | UI-47d | GREEN | 2 | ui |
+| UI-48 | GREEN | 5 | ui |
+| UI-48b | GREEN | 1 | ui |
+| UI-48c | GREEN | 1 | ui |
+| UI-48d | GREEN | 3 | ui |
+| UI-48e | GREEN | 2 | ui |
+| UI-48f | GREEN | 2 | ui |
+| UI-48g | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -1087,6 +1094,21 @@ IDs green: 398/398. Scenarios passing: 726/726.
 | ui.feature | Pasted objects become the selection | PASS |
 | ui.feature | A line between copied objects stays attached to their copies | PASS |
 | ui.feature | A child copied with its room is pasted once | PASS |
+| ui.feature | Duplicating a selection adds a copy of each object | PASS |
+| ui.feature | A duplicate keeps the original's shape | PASS |
+| ui.feature | A duplicated room brings its children | PASS |
+| ui.feature | A line between duplicated objects stays attached to their copies | PASS |
+| ui.feature | Duplicating with nothing selected sends no op | PASS |
+| ui.feature | Duplicating leaves the clipboard unchanged | PASS |
+| ui.feature | A duplicate lands beside the original | PASS |
+| ui.feature | A duplicate snaps to the grid | PASS |
+| ui.feature | A duplicate inside a room joins that room | PASS |
+| ui.feature | Duplicating several objects snaps the first copied object | PASS |
+| ui.feature | Duplicated objects become the selection | PASS |
+| ui.feature | A duplicated room becomes the selection without its contents | PASS |
+| ui.feature | Undo removes a duplicate with its contents | PASS |
+| ui.feature | Each duplicate of the same selection adds new objects | PASS |
+| ui.feature | Ctrl+D while editing a note duplicates no object | PASS |
 | ui.feature | A drag on empty board selects the objects inside | PASS |
 | ui.feature | An object partly inside the rectangle stays unselected | PASS |
 | ui.feature | A drag around nothing clears the selection | PASS |
