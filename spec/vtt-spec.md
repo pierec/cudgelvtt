@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.59, frozen for the v1 acceptance suite.
+Status: v0.62, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -46,6 +46,8 @@ Non-goals for v1 (the explicit cut line):
 - In-app TLS (a reverse proxy handles it). Op rate limiting (a reverse proxy handles it).
 - POI open/closed state. Room nesting. Room, line or POI rotation. Line arrowheads and line styles. Shape flip/variant fields. Ellipse POIs.
 - Undo of `clear` or `meta` ops. Undo history that survives a page reload.
+- A clear control in the board UI; members delete objects individually.
+- A paintbrush tool or style-copy control in the board UI; members edit each object's properties individually.
 - Unit conversion: "1 square = 5 ft" is a display annotation at most.
 - Stretching an image out of its aspect ratio; the server still accepts any positive image size ([OPS-10n]).
 - Client addresses in the server log; a reverse proxy logs them.
@@ -319,7 +321,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-4] `id` and `kind` are immutable ([OPS-10h]).
 - [OPS-5] `update` or `delete` naming an unknown id responds `{seq: null}`: the op is neither persisted nor broadcast.
 - [OPS-6] `clear` removes all objects unconditionally.
-- [OPS-6b] The client MUST confirm with the user before sending `clear`.
+- [OPS-6b] (tombstone) withdrawn: the board has no clear control, so no client path sends a clear op; the server still accepts `clear` and clients still clear history on a received clear event ([OPS-6], [UNDO-12b]).
 - [OPS-7] `meta` carries a chamber-meta patch with fields `name`, `grid_period` and `skull`; it is persisted and broadcast like object ops ([SKULL-2]).
 - [OPS-8] Every op carries a client-generated `op_id` of 1 to 64 bytes. Resubmitting an applied op with the same `(client_id, op_id)` returns its original `seq` without re-applying or re-broadcasting it, provided the op is among that client's last 16 applied ops and was applied within the last 2 minutes.
 - [OPS-8b] Rejected and no-op submissions are not remembered: a retry is evaluated afresh.
@@ -605,7 +607,7 @@ Selected-room popover:
 
 ### Behaviors
 
-- [UI-1] Tools, in toolbar order, are pan, select/move, room, POI, note, line, paintbrush.
+- [UI-1] Tools, in toolbar order, are pan, select/move, room, POI, note, line.
 - [UI-1b] The wheel zooms and a control resets the zoom to 100%, where one world unit is one CSS pixel; a new view starts at 100% with integer screen offsets.
 - [UI-1c] Space-drag, middle-drag and right-drag pan the view; a right press on the canvas opens no context menu.
 - [UI-1d] Outside a text field and without Ctrl, Cmd or Alt, the keys `1`, `2`, `3`, `Q`, `W` and `E` choose the pan, select, room, POI, note and line tool, by key position rather than the character typed.
@@ -666,9 +668,9 @@ Selected-room popover:
 - [UI-22b] A swatch row under every color input shows the swatch colors in two rows of eight, and clicking a swatch commits its color as the input would.
 - [UI-22c] Colors committed through a color input are kept per chamber in the browser's `localStorage`, keyed by chamber id, so they survive a reload and do not appear in other chambers; the preset pastel colors are not stored.
 - [UI-22d] Every swatch row begins with a `default color` swatch, kept apart from the swatch colors, showing the default color of the kind whose color the row sets, the selected object's or the active tool's ([UI-33]); clicking it commits that color as any swatch does.
-- [UI-23] With the paintbrush tool, the first click on an object picks up its style, and each later click on an object applies that style with one `update`.
-- [UI-23b] A style is `color` and `shape` for rooms, `color`, `size` and `wrap` for notes, `color`, `width` and `route` for lines, and `color` for POIs; applying it sets only the fields both styles have, and sends nothing when they share none. A `poly` shape is not applied: a room picked up as `poly` gives only its `color`.
-- [UI-23c] Esc or choosing another tool drops the picked-up style.
+- [UI-23] (tombstone) withdrawn: the paintbrush tool is gone; object colors and props are edited in each object's popover or page.
+- [UI-23b] (tombstone) withdrawn: style pickup and application are gone with the paintbrush tool ([UI-23]).
+- [UI-23c] (tombstone) withdrawn: no picked-up style remains to drop ([UI-23]).
 - [UI-24] (tombstone) withdrawn: placing returns to the select tool ([UI-24g]) unless the tool is kept ([UI-24i]).
 - [UI-24b] An object this tab placed becomes the only selection when its `add` event arrives; a placed note's note page takes the focus, with the caret at the end ([UI-4]).
 - [UI-24c] With the room tool, a click on an object without a drag selects it and adds nothing, unless a polygon is being drawn ([UI-27c]).
@@ -732,7 +734,7 @@ Selected-room popover:
 - [UI-34o] A pasted line end that was Attached, when copied, to an object in the copy, a room's children included, is attached to that object's pasted copy.
 - [UI-34p] A selected child whose room is also selected is copied only as that room's child.
 - [UI-35] A help button at the end of the toolbar opens a dialog that lists the keyboard shortcuts and explains that dropping an image file on the canvas or pasting an image adds it to the board ([UI-5], [UI-5b]); Esc or its close button dismisses it.
-- [UI-35b] The help lists the tool keys ([UI-1d]), Space-, middle- and right-drag to pan and the wheel to zoom ([UI-1b], [UI-1c]), Delete or Backspace to delete, Shift held to keep the tool ([UI-24j]), Enter and Esc to finish and abandon a polygon, Enter to open the selected note's page ([UI-42c]) and Esc to finish editing it ([UI-42d]), Esc to drop a picked-up style ([UI-23c]), Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo ([UNDO-13]), Ctrl/Cmd+C and Ctrl/Cmd+V to copy and paste ([UI-34], [UI-34d]), and Ctrl/Cmd+D to duplicate ([UI-48]).
+- [UI-35b] The help lists the tool keys ([UI-1d]), Space-, middle- and right-drag to pan and the wheel to zoom ([UI-1b], [UI-1c]), Delete or Backspace to delete, Shift held to keep the tool ([UI-24j]), Enter and Esc to finish and abandon a polygon, Enter to open the selected note's page ([UI-42c]) and Esc to finish editing it ([UI-42d]), Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo ([UNDO-13]), Ctrl/Cmd+C and Ctrl/Cmd+V to copy and paste ([UI-34], [UI-34d]), and Ctrl/Cmd+D to duplicate ([UI-48]).
 - [UI-36] With the select tool, a drag that starts where a click would hit no object ([UI-7c]) selects exactly the objects whose drawn outline, or a line's drawn path, lies wholly inside the dragged rectangle.
 - [UI-36b] Such a drag with Shift held adds those objects to the selection.
 - [UI-37] Dragging a selected object moves every selected object by the offset the dragged object moves.
@@ -789,6 +791,11 @@ Selected-room popover:
 - [UI-48e] The duplicated objects become the only selection when the duplicate is echoed, except children duplicated with their room ([UI-34h], [UI-34i]).
 - [UI-48f] One duplicate is one undo step ([UNDO-3]), and each duplicate of the same selection adds new objects ([UI-34k]).
 - [UI-48g] During text entry Ctrl/Cmd+D acts on the text, never on the board ([UI-34l]).
+- [UI-49] The tool bar presents the grid period field and the snap control together in one group named `grid`.
+- [UI-49b] The `grid` group shows a visible label reading `grid` and keeps the accessible name `grid`.
+- [UI-50] The top bar places the rename button beside the roster count, immediately to its left in the same row with no other top-bar control or stretched gap between them.
+- [UI-51] The top bar's controls are the chamber name field, the rename button, the roster count and the skull button. (Umbrella ID over the top-bar control set.)
+- [UI-52] The tool bar places the reset zoom control immediately left of the help button at the right end of the bar.
 
 ## TRACE — Traceability
 
@@ -810,6 +817,9 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.62: the paintbrush tool and its style-copy behavior go; the grid group moves into the tool bar, visibly apart from the tool buttons, and reset zoom moves to the tool bar immediately left of help, which stays at the right end. The roster count and the other bar buttons share one button face. Spacing and text styling are screenshot-reviewed; no wire or storage change. Reworded [UI-1], [UI-35b], [UI-49], [UI-51]; tombstoned [UI-23], [UI-23b], [UI-23c]; added [UI-52].
+- v0.61: the grid group gains a visible `grid` section label while keeping its accessible name and the grid field's name, and rename sits visually beside the roster count instead of merely before it in the DOM. Skull stays immediately right of the count ([SKULL-4]); look is reviewed through screenshots. No wire or storage change. Added [UI-49b]; reworded [UI-50].
+- v0.60: the top bar groups the grid period field and snap control in one `grid` group, moves rename immediately left of the roster count, and drops the clear control and its confirmation. Skull stays immediately right of the count ([SKULL-4]) and reset zoom stays a separate view control ([UI-1b]); the server still accepts `clear` ops and clients still clear history on a received clear event ([UNDO-12b]). No wire or storage change. Tombstoned [OPS-6b]; added [UI-49], [UI-50], [UI-51].
 - v0.59: the board header gains a shared skull beside the roster count. Any member toggles it with a meta op, so the state is persisted, broadcast on SSE and present in later snapshots; old chambers and snapshots without the field read as off, and the store UPSERTs the key on the next meta change (ADR 0048). Each applied toggle adds one randomly phrased notice naming the actor to the existing playful notice stream, with no notice text on the wire, no coalescing, no notice when the actor is absent from peers, and no undo entry. Look is reviewed through screenshots; the canvas watermark, cursor companion, rattle animation and centred banner stay out of scope. Reworded [OPS-7], [SYNC-2], [UNDO-12], [UI-13]; added [SKULL-1] to [SKULL-14].
 - v0.58: deleting a room deletes its children in the same op instead of freeing them; the delete event and op-log payload name the deleted children, undo restores them in one batch, and lines attached to any deleted child are freed on the same event. Visually nested rooms stay world-parented and survive. Reworded [LINE-4b], [SYNC-3], [SYNC-11b], [UNDO-14]; withdrew [ROOM-6], [ROOM-6b], [UNDO-7b]; added [ROOM-6c], [ROOM-6d], [ROOM-6e], [LINE-4c], [UNDO-7d] (ADR 0047).
 - v0.57: the wordmark is a way back from every page that shows it. Its landing-page form, including beside a freshly revealed obol, and its chamber-login form now link to the landing page as the board's top bar already did. No wire or storage change. Added [UI-32b].
