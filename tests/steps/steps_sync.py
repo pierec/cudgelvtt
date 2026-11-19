@@ -175,6 +175,12 @@ def _(vtt: Vtt, who: str):
     assert data.get("effects") == [], f"effects are {data.get('effects')!r}"
 
 
+@then(rx("{who}'s op event has empty deleted", who=WHO()))
+def _(vtt: Vtt, who: str):
+    data = expect_op_event(vtt, who).data
+    assert data.get("deleted") == [], f"deleted ids are {data.get('deleted')!r}"
+
+
 @then(rx("{who}'s stream has received at least {n} comment lines", who=WHO(), n=INT("n")))
 def _(vtt: Vtt, who: str, n: int):
     stream = vtt.member(who).stream
@@ -270,6 +276,16 @@ def _(vtt: Vtt, target: str, who: str, nick: str, x: float, y: float):
     assert patch.get("parent") == "", f"the effect on {nick!r} does not unparent it: {patch}"
     expect_close(patch["x"], x, f"{nick} x", TOLERANCE)
     expect_close(patch["y"], y, f"{nick} y", TOLERANCE)
+
+
+@then(rx("the delete of {target} in {who}'s op event deletes {nick}", target=QUOTED("target"), who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, target: str, who: str, nick: str):
+    ops = batch_event_ops(vtt, who)
+    target_id = vtt.objects.id_of(target)
+    delete = next((op for op in ops if op["type"] == "delete" and op["id"] == target_id), None)
+    assert delete is not None, f"{who}'s batch event holds no delete of {target!r}: {ops}"
+    deleted = delete.get("deleted", [])
+    assert vtt.objects.id_of(nick) in deleted, f"the delete of {target!r} carries deleted ids {deleted!r}, expected {nick!r}"
 
 
 @then(rx("{who}'s op event gives {nick} z {z} and {other} z {other_z}", who=WHO(), nick=QUOTED("nick"), z=INT("z"), other=QUOTED("other"), other_z=INT("other_z")))

@@ -71,3 +71,9 @@ def _(vtt: Vtt, who: str, room: str, nick: str, parent: str, x: float, y: float)
     assert patch.get("parent") == expected_parent, f"effect parent is {patch.get('parent')!r}, expected {parent!r}"
     expect_close(patch["x"], x, "effect x")
     expect_close(patch["y"], y, "effect y")
+
+
+@then(rx("{who}'s delete event for {room} has {nick} in deleted", who=WHO(), room=QUOTED("room"), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, room: str, nick: str):
+    deleted = expect_op_event(vtt, who, "delete", room).data.get("deleted", [])
+    assert vtt.objects.id_of(nick) in deleted, f"{nick!r} is not in {who}'s delete event's deleted ids: {deleted}"

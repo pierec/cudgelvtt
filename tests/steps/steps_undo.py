@@ -150,6 +150,13 @@ def _(vtt: Vtt, nick: str, room: str):
     post_by_another_member(vtt, vtt.objects.update_of(nick, patch))
 
 
+@given(rx("another member re-added {nick} at {at}", nick=QUOTED("nick"), at=POINT()))
+def _(vtt: Vtt, nick: str, x: float, y: float):
+    note = objs.note(x=x, y=y)
+    note["id"] = vtt.objects.id_of(nick)
+    post_by_another_member(vtt, objs.add_op(note))
+
+
 @given(rx("another member moved the last end of {nick} to {to}", nick=QUOTED("nick"), to=POINT()))
 def _(vtt: Vtt, nick: str, x: float, y: float):
     patch = free_last_end_patch(vtt, nick, "Alice", x, y)
@@ -275,6 +282,21 @@ def _(vtt: Vtt):
     known = {op["op_id"] for op in earlier}
     assert last["op_id"], f"the op carries no op id: {last}"
     assert last["op_id"] not in known, f"the op reuses the op id {last['op_id']} of an earlier op"
+
+
+@then(rx("that batch adds {first} before {second}", first=QUOTED("first"), second=QUOTED("second")))
+def _(vtt: Vtt, first: str, second: str):
+    page = vtt.chamber_page("Alice")
+    expected = [vtt.objects.id_of(first), vtt.objects.id_of(second)]
+
+    def adds_in_order() -> bool:
+        ops = page.sent_ops()
+        if not ops or ops[-1].get("type") != "batch":
+            return False
+        added = [op.get("object", {}).get("id") for op in ops[-1].get("ops", []) if op.get("type") == "add"]
+        return added == expected
+
+    expect_eventually(adds_in_order, RECEIVE_SECONDS, f"Alice's last batch adding {first!r} before {second!r}")
 
 
 @then(rx("the image {nick} loads successfully", nick=QUOTED("nick")))
