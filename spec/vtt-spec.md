@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.58, frozen for the v1 acceptance suite.
+Status: v0.59, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -160,6 +160,25 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 
 ---
 
+## SKULL — The shared skull
+
+*(informative — the skull is a small hand-drawn SVG relic in the board header. Only its lit state changes the board; its look is reviewed through screenshots, not scenarios. A chamber or snapshot without `skull` reads as off, and the store UPSERTs the key on the next meta change; see ADR 0048. That storage compatibility is covered by Odin and Vitest unit tests, not by black-box scenarios.)*
+
+- [SKULL-1] A chamber's shared meta carries a boolean `skull`, default `false` in a new chamber.
+- [SKULL-2] Any member MAY toggle the skull with a `meta` op whose patch lists only `skull`; it is applied, broadcast and persisted like other chamber meta ([OPS-7]).
+- [SKULL-3] A skull toggle is not an object op and never enters undo or redo history ([UNDO-12]).
+- [SKULL-4] The board header shows one button named `skull` immediately to the right of the roster count.
+- [SKULL-5] The skull button's `aria-pressed` reflects the chamber's shared skull state.
+- [SKULL-6] Activating the skull button submits one `meta` op holding the opposite boolean.
+- [SKULL-7] The skull button changes its pressed state only when the applied op event arrives, including for the acting member ([SYNC-7]).
+- [SKULL-8] Every member's skull button reflects the same shared state from op events.
+- [SKULL-9] A later snapshot, including after a reload, carries the persisted skull state.
+- [SKULL-10] Every applied skull toggle shows one transient notice in the existing playful notice stream, its phrase picked at random from a built-in list and naming the member who acted ([PRES-8]).
+- [SKULL-11] The acting member sees the skull notice for their own toggle.
+- [SKULL-12] Each client picks its own phrase; no phrase text appears in the op event.
+- [SKULL-13] Successive skull toggles are not coalesced: each applied op produces its own notice.
+- [SKULL-14] An applied skull toggle whose `client_id` has no peer in the event's roster shows no skull notice.
+
 ## OBJ — Object model
 
 - [OBJ-1] Every object has: `id` (client-generated uuid), `kind`, `parent` (empty = world), anchor `x,y`, size `w,h`, `rot` (degrees), `z`, and kind-specific `props`. (Umbrella ID over the field set.)
@@ -301,7 +320,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-5] `update` or `delete` naming an unknown id responds `{seq: null}`: the op is neither persisted nor broadcast.
 - [OPS-6] `clear` removes all objects unconditionally.
 - [OPS-6b] The client MUST confirm with the user before sending `clear`.
-- [OPS-7] `meta` carries a chamber-meta patch with fields `name` and `grid_period`; it is persisted and broadcast like object ops.
+- [OPS-7] `meta` carries a chamber-meta patch with fields `name`, `grid_period` and `skull`; it is persisted and broadcast like object ops ([SKULL-2]).
 - [OPS-8] Every op carries a client-generated `op_id` of 1 to 64 bytes. Resubmitting an applied op with the same `(client_id, op_id)` returns its original `seq` without re-applying or re-broadcasting it, provided the op is among that client's last 16 applied ops and was applied within the last 2 minutes.
 - [OPS-8b] Rejected and no-op submissions are not remembered: a retry is evaluated afresh.
 - [OPS-8c] An op MAY carry `age_ms`, a non-negative integer: the milliseconds since the client first submitted it, measured on the client's monotonic clock, so client and server clocks never need to agree. Absent means 0. A client sets it on every retry. An op with `age_ms` over 60000 is rejected with `stale_op`.
@@ -345,7 +364,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 ## SYNC — Synchronization
 
 - [SYNC-1] Transport is one SSE stream server→client and one POST per op client→server.
-- [SYNC-2] On connect the first event is `snapshot`: `{client_id, meta: {name, grid_period}, seq, objects[], peers[]}`. `seq` is 0 before any op has applied, and `peers` includes the connecting client.
+- [SYNC-2] On connect the first event is `snapshot`: `{client_id, meta: {name, grid_period, skull}, seq, objects[], peers[]}`. `seq` is 0 before any op has applied, and `peers` includes the connecting client.
 - [SYNC-2b] Each applied op appears in the snapshot or as a later event for a connecting subscriber, exactly one of the two.
 - [SYNC-3b] An `op` event's `op` is the op as applied, including any server-assigned `z`.
 - [SYNC-3] Subsequent `op` events arrive in seq order without gaps, each with SSE `id: <seq>` and data `{seq, client_id, op, effects, deleted}`; `effects` and `deleted` are empty arrays unless a delete converted line ends or deleted children ([LINE-4b], [ROOM-6d]); a batch carries its effects and deleted ids in its ops ([SYNC-11b]).
@@ -384,7 +403,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [UNDO-9] The history holds the latest 100 steps; older steps are dropped.
 - [UNDO-10] (tombstone) withdrawn: a step whose target another member deleted is superseded ([UNDO-14]).
 - [UNDO-11] When an op of a step is rejected, the step's remaining ops are not sent, the step is discarded, and the client shows a transient notice.
-- [UNDO-12] `clear` and `meta` ops never enter the history.
+- [UNDO-12] `clear` and `meta` ops, including skull toggles, never enter the history.
 - [UNDO-12b] Receipt of a `clear` event empties the undo and redo lists on every client.
 - [UNDO-13] Undo and redo are Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z.
 - [UNDO-13b] While a note's text is being edited, the keyboard shortcuts act on the text and not on the history.
@@ -621,7 +640,7 @@ Selected-room popover:
 - [UI-10d] Creating a chamber from the landing page asks for nothing: the page names the chamber `The {adjective} {place}` from built-in word lists, and any member can rename it later ([CHAM-7]).
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
 - [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as HTML, in both server-rendered pages and the client; note text is interpreted only as [OBJ-9f] to [OBJ-9i] say.
-- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, with every room before every non-room object, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; rooms, POIs, lines and images with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines`, the available `textWidth` and `textHeight`, and `clipped`, each line `{text, width, height}` with `text` the drawn text without markers, plus `heading: true` on a heading line, `rule: true` on a rule line, and `bold` as `[from, to]` character ranges of the drawn text, end exclusive, on a line with bold text), `worldToScreen(x, y)`, `notices` (every transient notice except presence notices), `presenceNotices` (the shown presence notices of [PRES-8] to [PRES-8c], each `{status, name, text}` with `status` `join`, `leave` or `rename` and `name` the member's current display name), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
+- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, with every room before every non-room object, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; rooms, POIs, lines and images with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines`, the available `textWidth` and `textHeight`, and `clipped`, each line `{text, width, height}` with `text` the drawn text without markers, plus `heading: true` on a heading line, `rule: true` on a rule line, and `bold` as `[from, to]` character ranges of the drawn text, end exclusive, on a line with bold text), `worldToScreen(x, y)`, `notices` (every transient notice except playful notices), `presenceNotices` (the shown playful notices of [PRES-8] to [PRES-8c] and [SKULL-10] to [SKULL-14], each `{name, text}` with `name` the member's display name; presence entries also carry `status` `join`, `leave` or `rename`), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
 - [UI-14] Entering the board under a lost-soul name ([CHAM-4f]) prompts for a display name unless the browser remembers one; dismissing the prompt keeps the current name.
 - [UI-14b] Entering the board under a lost-soul name applies the display name last chosen in the same browser, in any chamber, without a prompt; if that name is taken ([CHAM-5c]), the board prompts instead.
 - [UI-14d] A name refused as taken shows a message in the name prompt, which stays open.
@@ -791,6 +810,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.59: the board header gains a shared skull beside the roster count. Any member toggles it with a meta op, so the state is persisted, broadcast on SSE and present in later snapshots; old chambers and snapshots without the field read as off, and the store UPSERTs the key on the next meta change (ADR 0048). Each applied toggle adds one randomly phrased notice naming the actor to the existing playful notice stream, with no notice text on the wire, no coalescing, no notice when the actor is absent from peers, and no undo entry. Look is reviewed through screenshots; the canvas watermark, cursor companion, rattle animation and centred banner stay out of scope. Reworded [OPS-7], [SYNC-2], [UNDO-12], [UI-13]; added [SKULL-1] to [SKULL-14].
 - v0.58: deleting a room deletes its children in the same op instead of freeing them; the delete event and op-log payload name the deleted children, undo restores them in one batch, and lines attached to any deleted child are freed on the same event. Visually nested rooms stay world-parented and survive. Reworded [LINE-4b], [SYNC-3], [SYNC-11b], [UNDO-14]; withdrew [ROOM-6], [ROOM-6b], [UNDO-7b]; added [ROOM-6c], [ROOM-6d], [ROOM-6e], [LINE-4c], [UNDO-7d] (ADR 0047).
 - v0.57: the wordmark is a way back from every page that shows it. Its landing-page form, including beside a freshly revealed obol, and its chamber-login form now link to the landing page as the board's top bar already did. No wire or storage change. Added [UI-32b].
 - v0.56: Ctrl/Cmd+D duplicates the selected objects beside the originals, one grid period right and down, without reading or changing the system clipboard. The copy comes from the whole selection: it lands as a paste does, carries a selected room's children, keeps line ends attached within the copy, becomes the selection and is one undo step. Ops, wire and storage are unchanged — duplicate emits the same `add`/`batch` ops as paste. The help lists the shortcut. Reworded [UI-35b]; added [UI-48] to [UI-48g].
