@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.64, frozen for the v1 acceptance suite.
+Status: v0.65, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -639,8 +639,9 @@ Selected-room popover:
 - [UI-7b] The Delete or Backspace key and the popover delete the selection, with one `delete` per object ([SYNC-12]).
 - [UI-8] Grid snapping is a per-client preference: on by default, toggleable, not synced.
 - [UI-8b] With snapping on, creating, moving and resizing any object, Free line ends, and polygon vertices snap to grid intersections, except as [UI-8c] says for POIs, [UI-8d] for images, and [UI-38c] for resized images.
-- [UI-8c] With snapping on, creating, moving and resizing a POI, and moving its polygon vertices, snap to the half-grid: the grid lines and the lines halfway between them.
-- [UI-8d] With snapping on, creating and moving an image snap to the half-grid, as a POI does ([UI-8c]).
+- [UI-8c] With snapping on, creating, moving and resizing a POI, and moving its polygon vertices, snap to the half-grid: the grid lines and the lines halfway between them. A moved POI snaps its top-left corner, except as [UI-8e] says.
+- [UI-8d] With snapping on, creating and moving an image snap its top-left corner to the half-grid, except as [UI-8e] says.
+- [UI-8e] With snapping on, a `rect` POI or an image that is moved, pasted, duplicated or dropped as a file snaps its center to the half-grid, instead of its top-left corner, along each axis on which its size is less than one grid period. Along any other axis, and for a `poly` POI, its top-left corner snaps. Drawing, resizing and polygon vertices are unaffected.
 - [UI-9] The chamber name and grid period are editable in the top bar, emitting a `meta` op.
 - [UI-10] (tombstone) withdrawn: the board has no share panel; the chamber URL in the browser's address bar is the link to share ([CHAM-2]).
 - [UI-10b] After creating a chamber, the obol is shown once, with a warning that it cannot be shown again.
@@ -786,7 +787,7 @@ Selected-room popover:
 - [UI-46n] Activating the `wrap` checkbox through its visible label while the note page's text field has the focus leaves that field focused with its text unchanged and changes the note's `wrap` with one `update` ([UI-41], [UI-46f]).
 - [UI-46o] The note page's text field renders at the note's `size`, with a minimum of 14.
 - [UI-43] The default color of a note is #f2e3bd.
-- [UI-45] The client draws the grid after all room fills and before every other painted object, keeping its period ([OBJ-3]) and snapping ([UI-8b] to [UI-8d]) unchanged.
+- [UI-45] The client draws the grid after all room fills and before every other painted object, keeping its period ([OBJ-3]) and snapping ([UI-8b] to [UI-8e]) unchanged.
 - [UI-47] The swatch row starts with these 16 pastel colors in this order: #f3cdcd, #edbbbb, #e7acac, #e09e9e, #cdddf3, #bbcfed, #acc5e7, #9ebae0, #f3edcd, #ede4bb, #e7ddac, #e0d59e, #e4cdf3, #d8bbed, #ceace7, #c59ee0.
 - [UI-47b] Committing a color already in the swatch row leaves its colors and their order unchanged.
 - [UI-47c] Committing a color absent from the swatch row puts it first, dropping the last color when the row already holds 16.
@@ -824,6 +825,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.65: a `rect` POI or image smaller than one grid period along an axis snaps its center, not its top-left corner, to the half-grid along that axis when moved, pasted, duplicated or dropped. The default half-grid POI and small token images therefore stay centered in their cell, as a click already places them. Since v0.63 halved the default POI size, a dragged default POI fell a quarter period off-center. Larger sides, `poly` POIs, drawing, resizing and wall snapping keep their behavior. No op, wire or storage change. Reworded [UI-8c], [UI-8d], [UI-45]; added [UI-8e].
 - v0.64: a skull toggle that shows a notice also plays one client-chosen clip from a five-sound built-in bank; a toggle while a clip is playing drops the sound (the notice still shows) and nothing is queued; a no-peer toggle shows no notice and plays no sound. Clips are embedded static assets served by the binary; no dependency, op, snapshot or storage change. Reworded [SKULL-14]; added [SKULL-15] to [SKULL-19].
 - v0.63: the new-chamber grid period is 25 units; a click-placed rect POI and a point POI given an outline are half a grid period square; a new note defaults to the 11px label base on the board, while its note page keeps the old 14px text minimum. Ops, wire and storage are unchanged — existing chambers keep their stored grid period and note props. Reworded [OBJ-3], [UI-26], [UI-31e]; added [OBJ-9m], [UI-46o].
 - v0.62: the paintbrush tool and its style-copy behavior go; the grid group moves into the tool bar, visibly apart from the tool buttons, and reset zoom moves to the tool bar immediately left of help, which stays at the right end. The roster count and the other bar buttons share one button face. Spacing and text styling are screenshot-reviewed; no wire or storage change. Reworded [UI-1], [UI-35b], [UI-49], [UI-51]; tombstoned [UI-23], [UI-23b], [UI-23c]; added [UI-52].
