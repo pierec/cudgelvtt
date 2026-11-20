@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 425/425. Scenarios passing: 762/762.
+IDs green: 430/430. Scenarios passing: 769/769.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -58,7 +58,12 @@ IDs green: 425/425. Scenarios passing: 762/762.
 | SKULL-11 | GREEN | 1 | ui |
 | SKULL-12 | GREEN | 1 | http |
 | SKULL-13 | GREEN | 1 | ui |
-| SKULL-14 | GREEN | 1 | ui |
+| SKULL-14 | GREEN | 2 | ui |
+| SKULL-15 | GREEN | 2 | ui |
+| SKULL-16 | GREEN | 1 | http |
+| SKULL-17 | GREEN | 1 | ui |
+| SKULL-18 | GREEN | 1 | ui |
+| SKULL-19 | GREEN | 1 | ui |
 | OBJ-1 | GREEN | 1 | http |
 | OBJ-1c | GREEN | 1 | http |
 | OBJ-1b | GREEN | 1 | ui |
@@ -798,6 +803,13 @@ IDs green: 425/425. Scenarios passing: 762/762.
 | skull.feature | The acting member sees their own skull notice | PASS |
 | skull.feature | Two skull toggles show two notices | PASS |
 | skull.feature | A toggle without a peer shows no notice | PASS |
+| skull.feature | A skull toggle plays a sound | PASS |
+| skull.feature | A remote toggle plays a sound | PASS |
+| skull.feature | The skull op carries no sound field | PASS |
+| skull.feature | A toggle without a peer plays no sound | PASS |
+| skull.feature | An overlapping toggle plays no sound | PASS |
+| skull.feature | A dropped sound is not queued | PASS |
+| skull.feature | A later toggle plays after the sound ends | PASS |
 | sync.feature | The event stream is served as SSE | PASS |
 | sync.feature | One POST submits one op | PASS |
 | sync.feature | The first event is a snapshot | PASS |
