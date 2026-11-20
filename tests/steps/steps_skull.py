@@ -14,10 +14,21 @@ from steps.vtt import Vtt
 PRESENCE_STATUSES = {"join", "leave", "rename"}
 SKULL_STATE = ENUM("state", "on", "off")
 PRESSED = ENUM("pressed", "pressed", "unpressed")
+SKULL_CLIPS = {"skull-chatter.mp3", "skull-cloth.mp3", "skull-thud.mp3", "skull-coin.mp3", "skull-tinkle.mp3"}
+SOUND_FIELDS = {"sound", "clip", "audio", "src", "url", "filename"}
 
 
 def wanted(state: str) -> bool:
     return state == "on"
+
+
+def sound_plays(vtt: Vtt, who: str) -> list[dict[str, Any]]:
+    return vtt.chamber_page(who).sound_plays()
+
+
+def really_played(play: dict[str, Any]) -> bool:
+    name = str(play.get("src", "")).rsplit("/", 1)[-1]
+    return name in SKULL_CLIPS and (bool(play.get("ended")) or (not play.get("paused") and not play.get("error")))
 
 
 def set_skull(vtt: Vtt, who: str, state: str) -> None:
@@ -46,11 +57,30 @@ def _(vtt: Vtt, who: str, state: str):
     set_skull(vtt, who, state)
 
 
+@given(rx("a skull sound is playing for {who}", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    page.toggle_skull()
+    page.await_sound_started()
+
+
+@given(rx("{who} has interacted with the board", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    page.page.keyboard.press("Escape")
+    page.settle()
+
+
 @when("a member who has not connected toggles the skull")
 def _(vtt: Vtt):
     reply = vtt.post_op(vtt.helper.name, objs.meta_op(skull=True))
     expect_applied(reply)
     vtt.await_echo(reply.seq)
+
+
+@when(rx("{who}'s skull sound ends", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.chamber_page(who).await_sound_end()
 
 
 @then(rx("{who}'s snapshot has the skull {state}", who=WHO(), state=SKULL_STATE))
@@ -153,3 +183,46 @@ def _(vtt: Vtt, who: str):
     page.page.wait_for_timeout(PRESENCE_QUIET_SECONDS * 1000)
     shown = skull_notices(vtt, who)
     assert shown == [], f"{who} sees skull notices: {shown}"
+
+
+@then(rx("{who}'s skull op event carries no sound field", who=WHO()))
+def _(vtt: Vtt, who: str):
+    def checked() -> bool:
+        events = op_events_since_mark(vtt, who, "meta")
+        if not events:
+            return False
+
+        found = sorted({key for key in _keys(events[0].data) if key in SOUND_FIELDS})
+        assert not found, f"{who}'s op event carries sound fields: {found}"
+        return True
+
+    expect_eventually(checked, RECEIVE_SECONDS, f"{who} receiving a skull op event without sound fields")
+
+
+@then(rx("{who} has played {n} skull sound{s}", who=WHO(), n=INT("n"), s=S()))
+def _(vtt: Vtt, who: str, n: int):
+    vtt.chamber_page(who).barrier()
+
+    def checked() -> bool:
+        plays = sound_plays(vtt, who)
+        return len(plays) == n and all(really_played(play) for play in plays)
+
+    expect_eventually(checked, RECEIVE_SECONDS, f"{who} having played {n} skull sounds")
+
+
+@then(rx("{who} has played no skull sound", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    page.barrier()
+    page.page.wait_for_timeout(PRESENCE_QUIET_SECONDS * 1000)
+    plays = sound_plays(vtt, who)
+    assert plays == [], f"{who} played skull sounds: {plays}"
+
+
+@then(rx("{who} has played no further skull sound after it ends", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    page.await_sound_end()
+    before = [play["src"] for play in sound_plays(vtt, who)]
+    page.page.wait_for_timeout(PRESENCE_QUIET_SECONDS * 1000)
+    assert [play["src"] for play in sound_plays(vtt, who)] == before, f"{who} played a further sound after the clip ended"

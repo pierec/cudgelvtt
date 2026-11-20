@@ -47,6 +47,7 @@ PICK_INSET = 3.0
 READ_RETRIES = 5
 TRANSIENT_READ_ERRORS = ("Execution context was destroyed", "Cannot find context", "navigat")
 PROBE_SCRIPT = Path(__file__).with_name("fetch_probe.js").read_text()
+SOUND_PROBE_SCRIPT = Path(__file__).with_name("sound_probe.js").read_text()
 OPS_PATH = re.compile(r"/c/[^/]+/ops$")
 IMAGE_PATH = re.compile(r"/c/[^/]+/img/[^/]+$")
 
@@ -156,6 +157,7 @@ class BrowserHost:
         )
         context.set_default_timeout(ACTION_TIMEOUT_MS)
         context.add_init_script(PROBE_SCRIPT)
+        context.add_init_script(SOUND_PROBE_SCRIPT)
         return context
 
     def shutdown(self) -> None:
@@ -1392,6 +1394,24 @@ class Chamber:
 
     def snapshots_received(self) -> int:
         return int(self._eval("() => window.__probe.snapshots"))
+
+    def sound_plays(self) -> list[JSON]:
+        """Real media play calls, with the media element's live playback state."""
+        plays = self._eval("() => (window.__soundProbe ? window.__soundProbe.snapshot() : null)")
+        assert isinstance(plays, list), f"{self.name}: window.__soundProbe is missing: {plays!r}"
+        return plays
+
+    def await_sound_started(self, timeout: float = ECHO_SECONDS) -> None:
+        def started() -> bool:
+            return any(play["ended"] or (not play["paused"] and not play["error"]) for play in self.sound_plays())
+
+        expect_eventually(started, timeout, f"{self.name}'s skull sound starting")
+
+    def await_sound_end(self, timeout: float = ECHO_SECONDS) -> None:
+        def ended() -> bool:
+            return any(play["ended"] or play["error"] for play in self.sound_plays())
+
+        expect_eventually(ended, timeout, f"{self.name}'s skull sound ending")
 
     def set_popover_size(self, field: Literal["w", "h"], value: float) -> None:
         box = self.loc(f"popover.{field}")
