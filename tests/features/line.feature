@@ -94,6 +94,12 @@ Feature: Lines
       When Alice deletes "Hall"
       Then Bob's delete event for "Hall" has an effect on "Rope" whose last end is Free at dx 100 and dy 91
 
+    @LINE-4 @LINE-4d @curves @mapping @http
+    Scenario: A delete keeps the bends of a freed line
+      Given a line "Rope" anchored at (10, 20) from (10, 20) to "Hall" bending at (60, 160)
+      When Alice deletes "Hall"
+      Then Bob's delete event for "Hall" has an effect on "Rope" whose bends are at dx 50 and dy 140
+
   Rule: Client behavior
 
     Background:
@@ -105,6 +111,12 @@ Feature: Lines
       Given a line "Rope" from (300, 300) to "Hall"
       When another member moves "Hall" to (500, 100)
       Then Alice's render list places the last end of "Rope" at world (520, 110)
+
+    @LINE-6 @LINE-3b @curves @mapping @ui
+    Scenario: A line's bends stay put when its room moves
+      Given a line "Rope" from (300, 300) to "Hall" bending at (250, 150)
+      When another member moves "Hall" to (500, 100)
+      Then Alice's render list draws "Rope" as a curve through (300, 300) (250, 150) (520, 110)
 
     @LINE-3b @mapping @ui
     Scenario: An attached end follows a resized room

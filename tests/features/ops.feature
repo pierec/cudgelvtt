@@ -297,15 +297,31 @@ Feature: Operations
     When Alice adds an ellipse POI "Altar" at (0, 0) sized 20 by 20
     Then the op is rejected with status 400 and code "invalid_payload"
 
-  @OPS-10o @mapping @http
-  Scenario Outline: An unknown line route is rejected
-    When Alice adds a line "Rope" with route "<route>"
+  @OPS-10o @curves @mapping @http
+  Scenario Outline: An unknown line weight or dash is rejected
+    When Alice adds a line "Rope" with <prop> "<value>"
     Then the op is rejected with status 400 and code "invalid_payload"
 
     Examples:
-      | route    |
-      | diagonal |
-      | manual   |
+      | prop   | value   |
+      | weight | heavy   |
+      | dash   | dashdot |
+
+  @OPS-10o @curves @mapping @http
+  Scenario Outline: A line carrying a retired prop is rejected
+    When Alice adds a line "Rope" carrying the retired prop "<prop>"
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+    Examples:
+      | prop  |
+      | width |
+      | route |
+
+  @OPS-10o @curves @mapping @http
+  Scenario: A line bend attached to an object is rejected
+    Given a rect room "Hall" at (100, 100) sized 40 by 20
+    When Alice adds a line "Rope" with a bend attached to "Hall"
+    Then the op is rejected with status 400 and code "invalid_payload"
 
   @OPS-10o @mapping @http
   Scenario: A line end addressing a wall is rejected
@@ -322,15 +338,15 @@ Feature: Operations
       | 1 |
       | 3 |
 
-  @OPS-10x @mapping @http
-  Scenario Outline: A line needs positive width
-    When Alice adds a line of width <width>
+  @OPS-10x @curves @mapping @http
+  Scenario: A line holds at most 32 bends
+    When Alice adds a line "Rope" with 33 bends
     Then the op is rejected with status 422 and code "invalid_line"
 
-    Examples:
-      | width |
-      | 0     |
-      | -2    |
+  @OPS-10x @curves @mapping @http
+  Scenario: A line with 32 bends is accepted
+    When Alice adds a line "Rope" with 32 bends
+    Then the op is applied
 
   @OPS-10z @mapping @http
   Scenario Outline: A polygon needs 3 to 64 points

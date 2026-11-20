@@ -329,10 +329,10 @@ Feature: Object model
       | 400   | 800    | 200 | 400 |
       | 100   | 50     | 100 | 50  |
 
-  @OBJ-14 @mapping @http
+  @OBJ-14 @curves @mapping @http
   Scenario: A line carries its props
     When Alice adds a line "Rope" from (0, 0) to (40, 20)
-    Then Bob receives "Rope" with props "width, route, color, label, points"
+    Then Bob receives "Rope" with props "weight, dash, color, label, points"
 
   @OBJ-14 @mapping @http
   Scenario: A line can mix a free end and an attached end
@@ -341,15 +341,25 @@ Feature: Object model
     Then Bob receives "Rope" with its first end Free
     And Bob receives "Rope" with its last end attached to "Hall"
 
-  @OBJ-14 @mapping @http
-  Scenario Outline: A line keeps its route
-    When Alice adds a line "Rope" with route "<route>"
-    Then Bob receives "Rope" with route "<route>"
+  @OBJ-14 @curves @mapping @http
+  Scenario Outline: A line keeps its style
+    When Alice adds a line "Rope" with weight "<weight>" and dash "<dash>"
+    Then Bob receives "Rope" with weight "<weight>" and dash "<dash>"
 
     Examples:
-      | route    |
-      | straight |
-      | elbow    |
+      | weight | dash   |
+      | hair   | dashed |
+      | bold   | dotted |
+
+  @OBJ-14 @OBJ-14c @curves @mapping @http
+  Scenario: A line keeps its bends
+    When Alice adds a line "Rope" from (0, 0) to (200, 0) bending at (50, 40) (150, -40)
+    Then Bob receives "Rope" with bends at (50, 40) (150, -40)
+
+  @OBJ-14c @curves @mapping @http
+  Scenario: A line without bends carries no bends
+    When Alice adds a line "Rope" from (0, 0) to (40, 20)
+    Then Bob receives "Rope" without bends
 
   @OBJ-14b @OPS-10n @mapping @http
   Scenario: A line with a size is rejected

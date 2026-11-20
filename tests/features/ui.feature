@@ -1033,62 +1033,64 @@ Feature: User interface
       | drawing     |
       | sizeReadout |
 
-  @UI-16 @mapping @ui
-  Scenario: Dragging with the line tool draws an elbow line
+  @UI-16 @curves @mapping @ui
+  Scenario: Dragging with the line tool draws a line
     Given the grid period is 10
     When Alice drags with the line tool from (10, 10) to (100, 60)
     Then Alice sent exactly 1 op during the gesture
-    And the new line has route "elbow"
+    And the new line has no bends in Alice's model
     And the new line's ends are at (10, 10) and (100, 60)
 
-  @UI-17 @UI-17b @UI-17c @mapping @ui
-  Scenario: An elbow between free ends turns as a Z
-    Given an elbow line "Rope" from (100, 100) to (300, 160)
-    Then Alice's render list draws "Rope" through (100, 100) (200, 100) (200, 160) (300, 160)
+  @UI-16 @UI-16c @curves @mapping @ui
+  Scenario: A near-straight drag draws a line without bends
+    When Alice drags with the line tool through (100, 100), (150, 104), (200, 100), (250, 96), and (300, 100)
+    Then the new line has no bends in Alice's model
+    And the new line's ends are at (100, 100) and (300, 100)
 
-  @UI-17b @UI-17c @mapping @ui
-  Scenario: An elbow leaves along the axis on which its ends lie farther apart
-    Given an elbow line "Rope" from (100, 100) to (160, 300)
-    Then Alice's render list draws "Rope" through (100, 100) (100, 200) (160, 200) (160, 300)
+  @UI-16 @UI-16d @curves @mapping @ui
+  Scenario: A curved drag draws a line through bends
+    When Alice drags with the line tool through (100, 200), (150, 130), (200, 100), (250, 130), and (300, 200)
+    Then the new line has bends in Alice's model
+    And Alice's render list draws the new line within 8 screen pixels of the stroke
 
-  @UI-17c @mapping @ui
-  Scenario: An elbow between level ends is one segment
-    Given an elbow line "Rope" from (100, 100) to (300, 100)
-    Then Alice's render list draws "Rope" through (100, 100) (300, 100)
+  @UI-16e @curves @mapping @ui
+  Scenario: A drag that starts and ends on one room adds no line
+    Given a rect room "Hall" at (100, 100) sized 200 by 100
+    When Alice drags with the line tool through (150, 150), (200, 300), and (250, 150)
+    Then Alice sent no op during the gesture
 
-  @UI-17 @UI-17e @mapping @ui
-  Scenario: An elbow between rooms runs from outline to outline
+  @UI-17 @curves @mapping @ui
+  Scenario: A line is drawn through its bends as a curve
+    Given a line "Rope" from (100, 100) to (300, 100) bending at (200, 160)
+    Then Alice's render list draws "Rope" as a curve through (100, 100) (200, 160) (300, 100)
+
+  @UI-17 @curves @mapping @ui
+  Scenario: A line is drawn through several bends in order
+    Given a line "Rope" from (100, 100) to (400, 100) bending at (175, 50) (325, 150)
+    Then Alice's render list draws "Rope" as a curve through (100, 100) (175, 50) (325, 150) (400, 100)
+
+  @UI-17 @UI-17d @UI-17e @curves @mapping @ui
+  Scenario: A line between rooms runs from outline to outline
     Given a rect room "A" at (100, 100) sized 40 by 20
-    And a rect room "B" at (300, 200) sized 40 by 20
-    And an elbow line "Rope" from "A" to "B"
-    Then Alice's render list draws "Rope" through (140, 110) (220, 110) (220, 210) (300, 210)
+    And a rect room "B" at (300, 100) sized 40 by 20
+    And a straight line "Rope" from "A" to "B"
+    Then Alice's render list draws "Rope" through (140, 110) (300, 110)
 
-  @UI-17 @UI-17b @UI-17e @mapping @ui
-  Scenario: An attached elbow leaves its room along the longer axis
+  @UI-17 @LINE-3b @curves @mapping @ui
+  Scenario: A line is redrawn when its room moves
     Given a rect room "A" at (100, 100) sized 40 by 20
-    And an elbow line "Rope" from "A" to (130, 300)
-    Then Alice's render list draws "Rope" through (120, 120) (120, 205) (130, 205) (130, 300)
-
-  @UI-17 @LINE-3b @mapping @ui
-  Scenario: An elbow is redrawn when its room moves
-    Given a rect room "A" at (100, 100) sized 40 by 20
-    And a rect room "B" at (300, 200) sized 40 by 20
-    And an elbow line "Rope" from "A" to "B"
-    When another member moves "B" to (300, 260)
-    Then Alice's render list draws "Rope" through (140, 110) (220, 110) (220, 270) (300, 270)
-
-  @UI-17b @mapping @ui
-  Scenario: An elbow between ends equally far apart on both axes leaves horizontally
-    Given an elbow line "Rope" from (100, 100) to (200, 200)
-    Then Alice's render list draws "Rope" through (100, 100) (150, 100) (150, 200) (200, 200)
+    And a rect room "B" at (300, 100) sized 40 by 20
+    And a straight line "Rope" from "A" to "B"
+    When another member moves "B" to (300, 300)
+    Then Alice's render list draws "Rope" through (130, 120) (310, 300)
 
   @UI-17d @mapping @ui
-  Scenario: A straight line is one segment
+  Scenario: A line without bends is one segment
     Given a straight line "Rope" from (100, 100) to (200, 160)
     Then Alice's render list draws "Rope" through (100, 100) (200, 160)
 
   @UI-17d @UI-17e @mapping @ui
-  Scenario: A straight line stops at its room's outline
+  Scenario: A line without bends stops at its room's outline
     Given a rect room "A" at (100, 100) sized 40 by 20
     And a straight line "Rope" from (300, 210) to "A"
     Then Alice's render list draws "Rope" through (300, 210) (138, 120)
@@ -1099,19 +1101,178 @@ Feature: User interface
     And a straight line "Rope" from (300, 300) to "Pool"
     Then Alice's render list draws "Rope" through (300, 300) (134.142, 134.142)
 
-  @UI-18 @mapping @ui
-  Scenario: The route picker changes a line's route
-    Given a straight line "Rope" from (10, 10) to (100, 60)
+  @UI-53 @curves @mapping @ui
+  Scenario: Dragging a bend handle moves the bend
+    Given a line "Rope" from (100, 100) to (300, 100) bending at (200, 150)
     And Alice selected "Rope"
-    When Alice picks route "elbow" in the popover
+    When Alice drags the bend of "Rope" at (200, 150) to (200, 200)
     Then Alice sent exactly 1 op during the gesture
-    And "Rope" has route "elbow" in Alice's model
+    And "Rope" has bends at (200, 200) in Alice's model
 
-  @UI-18 @mapping @ui
-  Scenario: The route picker offers the two routes
+  @UI-53 @UI-8b @curves @mapping @ui
+  Scenario: A dragged bend keeps its exact position
+    Given a line "Rope" from (100, 100) to (300, 100) bending at (200, 150)
+    And Alice selected "Rope"
+    When Alice drags the bend of "Rope" at (200, 150) to (203, 207)
+    Then "Rope" has bends at (203, 207) in Alice's model
+
+  @UI-53 @UNDO-3 @curves @mapping @ui
+  Scenario: Undoing a bend drag restores the bend
+    Given a line "Rope" from (100, 100) to (300, 100) bending at (200, 150)
+    And Alice selected "Rope"
+    And Alice dragged the bend of "Rope" at (200, 150) to (200, 200)
+    When Alice presses Ctrl+Z
+    Then "Rope" has bends at (200, 150) in Alice's model
+
+  @UI-54 @curves @mapping @ui
+  Scenario: Dragging a span handle inserts a bend
+    Given a straight line "Rope" from (100, 100) to (300, 100)
+    And Alice selected "Rope"
+    When Alice drags the span handle of "Rope" at (200, 100) to (200, 160)
+    Then Alice sent exactly 1 op during the gesture
+    And "Rope" has bends at (200, 160) in Alice's model
+
+  @UI-54 @curves @mapping @ui
+  Scenario: A span handle inserts the bend between its knots
+    Given a line "Rope" from (100, 100) to (300, 100) bending at (200, 150)
+    And Alice selected "Rope"
+    When Alice drags the span handle of "Rope" nearest (250, 125) to (260, 60)
+    Then "Rope" has bends at (200, 150) (260, 60) in Alice's model
+
+  @UI-54 @curves @mapping @ui
+  Scenario: A line with 32 bends takes no more
+    Given a line "Rope" from (100, 100) to (760, 100) with 32 bends
+    And Alice selected "Rope"
+    When Alice drags from the middle of the first span of "Rope" to (110, 300)
+    Then Alice sent no op giving "Rope" more than 32 bends
+
+  @UI-55 @curves @mapping @ui
+  Scenario: Double-clicking a bend handle removes the bend
+    Given a line "Rope" from (100, 100) to (300, 100) bending at (200, 150)
+    And Alice selected "Rope"
+    When Alice double-clicks the bend of "Rope" at (200, 150)
+    Then Alice sent exactly 1 op during the gesture
+    And "Rope" has no bends in Alice's model
+
+  @UI-37g @curves @mapping @ui
+  Scenario: Dragging a fully attached line moves its bends
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (300, 100) sized 40 by 40
+    And a line "Rope" from "A" to "B" bending at (220, 200)
+    When Alice drags "Rope" by (13, 47)
+    Then Alice sent exactly 1 op during the gesture
+    And "Rope" has bends at (233, 247) in Alice's model
+
+  @UI-37g @curves @mapping @ui
+  Scenario: Dragging a line with a free end carries its bends
+    Given a line "Rope" from (100, 100) to (300, 100) bending at (200, 160)
+    When Alice drags "Rope" by (50, 50)
+    Then the first end of "Rope" is Free at (150, 150) in Alice's model
+    And "Rope" has bends at (250, 210) in Alice's model
+
+  @UI-37e @UI-37g @curves @mapping @ui
+  Scenario: A group move carries a fully attached line's bends
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (300, 100) sized 40 by 40
+    And a line "Rope" from "A" to "B" bending at (220, 200)
+    And Alice selected "A, B, Rope"
+    When Alice drags "A" so its anchor lands at (100, 300)
+    Then Alice's last op sent is a batch of 3 updates
+    And "Rope" has bends at (220, 400) in Alice's model
+
+  @UI-48 @curves @mapping @ui
+  Scenario: A duplicated line keeps its bends beside the original
+    Given a line "Rope" from (100, 100) to (300, 100) bending at (200, 160)
+    And Alice selected "Rope"
+    When Alice presses Ctrl+D
+    Then the new line has bends at (225, 185) in Alice's model
+
+  @UI-36 @curves @mapping @ui
+  Scenario: A curved line inside the rectangle is selected
+    Given a line "Rope" from (100, 100) to (300, 100) bending at (200, 200)
+    When Alice drags from (80, 80) to (320, 230)
+    Then the selection is "Rope"
+
+  @UI-36 @curves @mapping @ui
+  Scenario: A curved line whose bow leaves the rectangle stays unselected
+    Given a line "Rope" from (100, 100) to (300, 100) bending at (200, 200)
+    When Alice drags from (80, 80) to (320, 150)
+    Then nothing is selected
+
+  @UI-56 @curves @mapping @ui
+  Scenario: The weight picker changes a line's weight
     Given a straight line "Rope" from (10, 10) to (100, 60)
     And Alice selected "Rope"
-    Then the route picker offers "straight, elbow"
+    When Alice picks weight "bold" in the popover
+    Then Alice sent exactly 1 op during the gesture
+    And "Rope" has weight "bold" in Alice's model
+
+  @UI-56 @curves @mapping @ui
+  Scenario: The weight picker offers three weights
+    Given a straight line "Rope" from (10, 10) to (100, 60)
+    And Alice selected "Rope"
+    Then the weight picker offers "hair, fine, bold"
+
+  @UI-57 @curves @mapping @ui
+  Scenario: The dash picker changes a line's dash
+    Given a straight line "Rope" from (10, 10) to (100, 60)
+    And Alice selected "Rope"
+    When Alice picks dash "dotted" in the popover
+    Then Alice sent exactly 1 op during the gesture
+    And "Rope" has dash "dotted" in Alice's model
+
+  @UI-57 @curves @mapping @ui
+  Scenario: The dash picker offers three dashes
+    Given a straight line "Rope" from (10, 10) to (100, 60)
+    And Alice selected "Rope"
+    Then the dash picker offers "solid, dashed, dotted"
+
+  @UI-58 @curves @mapping @ui
+  Scenario: The color input changes a line's color
+    Given a straight line "Rope" from (10, 10) to (100, 60)
+    And Alice selected "Rope"
+    When Alice picks the color "#aa0000" in the popover
+    Then Alice sent exactly 1 op during the gesture
+    And "Rope" has color "#aa0000" in Alice's model
+
+  @UI-47e @UI-58 @curves @mapping @ui
+  Scenario: A selected line's swatch row offers line inks
+    Given a straight line "Rope" from (10, 10) to (100, 60)
+    And Alice selected "Rope"
+    Then Alice's swatches are the line inks
+
+  @UI-47c @UI-47e @curves @mapping @ui
+  Scenario: A color committed for a line leads its swatch row
+    Given a straight line "Rope" from (10, 10) to (100, 60)
+    And Alice selected "Rope"
+    When Alice picks the color "#aa0000" in the popover
+    Then Alice's swatches are "#aa0000" followed by line inks
+
+  @UI-22e @curves @mapping @ui
+  Scenario: A color committed for a line stays out of POI swatches
+    Given a straight line "Rope" from (10, 10) to (100, 60)
+    And a POI "Altar" at (200, 200) sized 20 by 20
+    And Alice selected "Rope"
+    And Alice picked the color "#aa0000" in the popover
+    When Alice clicks "Altar"
+    Then Alice's swatches are the pastel swatches
+
+  @UI-22e @curves @mapping @ui
+  Scenario: A color committed for a POI stays out of line swatches
+    Given a straight line "Rope" from (10, 10) to (100, 60)
+    And a POI "Altar" at (200, 200) sized 20 by 20
+    And Alice selected "Altar"
+    And Alice picked the fill color "#aa0000" in the popover
+    When Alice clicks "Rope"
+    Then Alice's swatches are the line inks
+
+  @UI-22d @UI-59 @curves @mapping @ui
+  Scenario: The default swatch restores a line's default color
+    Given a straight line "Rope" from (10, 10) to (100, 60)
+    And Alice selected "Rope"
+    And Alice picked the color "#aa0000" in the popover
+    When Alice clicks the default color swatch
+    Then "Rope" has color "#4a4036" in Alice's model
 
   @UI-22 @UI-47c @mapping @ui
   Scenario: A committed color joins the swatches
@@ -1803,9 +1964,9 @@ Feature: User interface
     And "Well" is at (143.75, 143.75) in Alice's model
     And "Well" has size 12.5 by 12.5 in Alice's model
 
-  @UI-31b @mapping @ui
+  @UI-31b @curves @mapping @ui
   Scenario: A line label sits at the middle of its path
-    Given an elbow line "Rope" from (100, 100) to (300, 160) labelled "Bridge"
+    Given a straight line "Rope" from (100, 100) to (300, 160) labelled "Bridge"
     Then Alice's render list labels "Rope" with "Bridge" at (200, 130)
 
   @UI-31b @UI-17e @mapping @ui
@@ -1825,9 +1986,9 @@ Feature: User interface
     And an image "Map" referencing that upload at (100, 100) sized 300 by 200 labelled "Cellar" with label offset (20, -30)
     Then Alice's render list labels "Map" with "Cellar" offset by (20, -30) from below its box
 
-  @UI-31c @mapping @ui
+  @UI-31c @curves @mapping @ui
   Scenario: A line label with an offset is drawn off the middle of its path
-    Given an elbow line "Rope" from (100, 100) to (300, 160) labelled "Bridge" with label offset (0, 20)
+    Given a straight line "Rope" from (100, 100) to (300, 160) labelled "Bridge" with label offset (0, 20)
     Then Alice's render list labels "Rope" with "Bridge" at (200, 150)
 
   @UI-32 @ui
@@ -1856,16 +2017,16 @@ Feature: User interface
     Then the visitor is on the landing page
     And the wordmark links to the landing page
 
-  @UI-33 @UI-33b @mapping @ui
+  @UI-33 @UI-33b @curves @mapping @ui
   Scenario Outline: A placing tool shows its options
     When Alice selects the <tool> tool
     Then the popover shows only <options>
 
     Examples:
-      | tool  | options        |
-      | room  | "shape, color" |
-      | POI   | "shape, color" |
-      | line  | "route"        |
+      | tool  | options               |
+      | room  | "shape, color"        |
+      | POI   | "shape, color"        |
+      | line  | "weight, dash, color" |
 
   @UI-33 @mapping @ui
   Scenario Outline: A tool without options shows no popover
@@ -1878,12 +2039,12 @@ Feature: User interface
       | select     |
       | note       |
 
-  @UI-33 @mapping @ui
+  @UI-33 @curves @mapping @ui
   Scenario: A placing tool's options replace the selection's properties
     Given a rect room "Hall" at (100, 100) sized 40 by 20
     And Alice selected "Hall"
     When Alice selects the line tool
-    Then the popover shows only "route"
+    Then the popover shows only "weight, dash, color"
 
   @UI-33c @mapping @ui
   Scenario: A shape chosen for the room tool shapes the drawn room
@@ -1906,12 +2067,12 @@ Feature: User interface
     When Alice clicks (150, 150) with the POI tool
     Then the new POI has color "#aa0000" in Alice's model
 
-  @UI-33c @mapping @ui
-  Scenario: A route chosen for the line tool routes the drawn line
+  @UI-33c @curves @mapping @ui
+  Scenario: A dash chosen for the line tool styles the drawn line
     Given Alice selected the line tool
-    And Alice picked route "straight" in the popover
+    And Alice picked dash "dotted" in the popover
     When Alice drags with the line tool from (10, 10) to (100, 60)
-    Then the new line has route "straight"
+    Then the new line has dash "dotted" in Alice's model
 
   @UI-33c @mapping @ui
   Scenario: A polygon takes the tool's color and stays a polygon
@@ -1934,7 +2095,17 @@ Feature: User interface
       | room  | color  | "#d9d2c3" |
       | POI   | shape  | "rect"    |
       | POI   | color  | "#c9a66b" |
-      | line  | route  | "elbow"   |
+
+  @UI-33d @UI-59 @curves @mapping @ui
+  Scenario Outline: The line tool's options start at the line defaults
+    When Alice selects the line tool
+    Then the popover shows <option> <value>
+
+    Examples:
+      | option | value     |
+      | weight | "fine"    |
+      | dash   | "solid"   |
+      | color  | "#4a4036" |
 
   @UI-33d @mapping @ui
   Scenario: A tool option holds for later placements
