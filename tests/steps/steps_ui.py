@@ -1348,6 +1348,11 @@ def _(vtt: Vtt, nick: str, color: str, who: str):
     expect_model(page_of(vtt, who), vtt.objects.id_of(nick), lambda obj: str(obj["props"].get("color", "")).lower() == color.lower(), f"{nick!r} colored {color} in {who}'s model")
 
 
+@then(rx("{nick} has font size {size} in {who}'s model", nick=QUOTED("nick"), size=NUM("size"), who=WHO()))
+def _(vtt: Vtt, nick: str, size: float, who: str):
+    expect_model(page_of(vtt, who), vtt.objects.id_of(nick), lambda obj: approx(float(obj["props"].get("size", 0)), size), f"{nick!r} sized {size} in {who}'s model")
+
+
 @when(rx("{who} clicks {nicks} with the {tool} tool", who=WHO(), nicks=NICKS, tool=TOOL))
 def _(vtt: Vtt, who: str, nicks: str, tool: str):
     page = page_of(vtt, who)
@@ -1888,6 +1893,12 @@ def _(vtt: Vtt, n: int):
         return line_height > 0 and abs(content / line_height - n) <= 1
 
     expect_eventually(shows, RECEIVE_SECONDS, f"the note page field showing about {n} lines")
+
+
+@then(rx("the note page field shows font size {size}", size=NUM("size")))
+def _(vtt: Vtt, size: float):
+    page = sole_page(vtt)
+    expect_eventually(lambda: approx(pixels(page.note_page_text_scroll()["fontSize"]), size), RECEIVE_SECONDS, f"the note page field showing font size {size}")
 
 
 @then("the note page field does not scroll vertically")
