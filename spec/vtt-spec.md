@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.65, frozen for the v1 acceptance suite.
+Status: v0.66, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -44,7 +44,7 @@ Non-goals for v1 (the explicit cut line):
 - Obol display after creation, obol recovery, obol rotation. A lost obol means no new member can join that chamber.
 - Chamber deletion in the app (the operator removes the chamber's data directory). Admin API (administration is config file + filesystem).
 - In-app TLS (a reverse proxy handles it). Op rate limiting (a reverse proxy handles it).
-- POI open/closed state. Room nesting. Room, line or POI rotation. Line arrowheads and line styles. Shape flip/variant fields. Ellipse POIs.
+- POI open/closed state. Room nesting. Room, line or POI rotation. Line arrowheads. Shape flip/variant fields. Ellipse POIs.
 - Undo of `clear` or `meta` ops. Undo history that survives a page reload.
 - A clear control in the board UI; members delete objects individually.
 - A paintbrush tool or style-copy control in the board UI; members edit each object's properties individually.
@@ -224,8 +224,9 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-12] (tombstone) withdrawn: doors are replaced by features ([OBJ-15]).
 - [OBJ-12b] (tombstone) withdrawn: doors are replaced by features ([OBJ-15]).
 - [OBJ-13] A `color` prop is `#` followed by six hexadecimal digits, in either case ([OPS-10t]).
-- [OBJ-14] `line` props: `width`, `route` (straight | elbow), `color`, `label`, and `points`, exactly two ends. Each end is either `{"dx", "dy"}` (Free, relative to the line anchor) or `{"object"}` (Attached to the object with that id). (Umbrella ID over the prop set.)
+- [OBJ-14] `line` props: `weight` (hair | fine | bold), `dash` (solid | dashed | dotted), `color`, `label`, `points`, exactly two ends, and optionally `bends`. Each end is either `{"dx", "dy"}` (Free, relative to the line anchor) or `{"object"}` (Attached to the object with that id); each bend is `{"dx", "dy"}`, relative to the line anchor. (Umbrella ID over the prop set.)
 - [OBJ-14b] A line's `w` and `h` MUST be 0; its extent is defined by its ends.
+- [OBJ-14c] A line MAY carry `bends`, its bend points in order from its first end to its last; omitted means none, and an empty `bends` is never sent.
 - [OBJ-15] `poi` props: `shape` (point | rect | poly), `label`, fill `color`, and `points` when `shape` is `poly` ([OBJ-16]). (Umbrella ID over the prop set.)
 - [OBJ-15b] A `point` POI has `w` and `h` of 0; its `x`, `y` is the point.
 - [OBJ-16] A polygon's `points` are its vertices in drawing order, each `{"x", "y"}` a fraction in [0,1] of the object's `w × h` box: 3 to 64 of them ([OPS-10z]).
@@ -312,9 +313,11 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [LINE-4] When an object is deleted, the server converts each line end attached to it to Free at that object's last world center, relative to the line anchor, as part of the delete.
 - [LINE-4b] A delete event carries each conversion for every object that delete removes in `effects` as `{id, patch: {props}}`; clients apply effects as given.
 - [LINE-4c] A room delete's event carries the line conversions for the room and for each child it deletes as effects on that same event ([LINE-4b], [ROOM-6c]).
+- [LINE-4d] A delete's conversion of a line's ends ([LINE-4]) leaves the line's bends unchanged.
 - [LINE-5] Releasing a dragged or freshly drawn line end attaches it to the topmost object other than a line whose drawn outline contains the pointer, or else to the object whose drawn outline is nearest within snap distance.
 - [LINE-5b] Snap distance is one grid period, measured from the unsnapped pointer position.
 - [LINE-5c] A line end released away from every object is Free at its dropped position, snapped per [UI-8b].
+- [LINE-6] A line's bends are fixed in the world: moving, resizing or deleting an object one of its ends is attached to leaves them where they are.
 
 ## OPS — Operations
 
@@ -358,7 +361,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-10u] (tombstone) withdrawn: replaced by [OPS-10x].
 - [OPS-10v] (tombstone) withdrawn: doors are replaced by features, which lines attach to as objects ([OPS-10y]).
 - [OPS-10w] Reject `line_cannot_have_parent`: a line with a non-empty `parent`.
-- [OPS-10x] Reject `invalid_line`: a line with other than 2 ends, or a non-positive `width`.
+- [OPS-10x] Reject `invalid_line`: a line with other than 2 ends, or with more than 32 bends.
 - [OPS-10y] Reject `invalid_attachment`: an Attached end naming an object that is not live, or a line.
 - [OPS-10z] Reject `invalid_polygon`: a `poly` room or POI with fewer than 3 or more than 64 `points`, a point coordinate outside [0,1], or `points` on any other shape.
 - [OPS-11] Reject `kind_mismatch`: an `update` whose `kind` is not the kind of the live object its `id` names.
@@ -638,7 +641,7 @@ Selected-room popover:
 - [UI-7c] A click hits the topmost object whose drawn outline contains the point; a point inside an object's box but outside its outline does not hit it.
 - [UI-7b] The Delete or Backspace key and the popover delete the selection, with one `delete` per object ([SYNC-12]).
 - [UI-8] Grid snapping is a per-client preference: on by default, toggleable, not synced.
-- [UI-8b] With snapping on, creating, moving and resizing any object, Free line ends, and polygon vertices snap to grid intersections, except as [UI-8c] says for POIs, [UI-8d] for images, and [UI-38c] for resized images.
+- [UI-8b] With snapping on, creating, moving and resizing any object, Free line ends, and polygon vertices snap to grid intersections, except as [UI-8c] says for POIs, [UI-8d] for images, and [UI-38c] for resized images. Line bends never snap.
 - [UI-8c] With snapping on, creating, moving and resizing a POI, and moving its polygon vertices, snap to the half-grid: the grid lines and the lines halfway between them. A moved POI snaps its top-left corner, except as [UI-8e] says.
 - [UI-8d] With snapping on, creating and moving an image snap its top-left corner to the half-grid, except as [UI-8e] says.
 - [UI-8e] With snapping on, a `rect` POI or an image that is moved, pasted, duplicated or dropped as a file snaps its center to the half-grid, instead of its top-left corner, along each axis on which its size is less than one grid period. Along any other axis, and for a `poly` POI, its top-left corner snaps. Drawing, resizing and polygon vertices are unaffected.
@@ -649,7 +652,7 @@ Selected-room popover:
 - [UI-10d] Creating a chamber from the landing page asks for nothing: the page names the chamber `The {adjective} {place}` from built-in word lists, and any member can rename it later ([CHAM-7]).
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
 - [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as HTML, in both server-rendered pages and the client; note text is interpreted only as [OBJ-9f] to [OBJ-9i] say.
-- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, with every room before every non-room object, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; rooms, POIs, lines and images with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices, with no vertex inside a straight run; notes include `lines`, the available `textWidth` and `textHeight`, and `clipped`, each line `{text, width, height}` with `text` the drawn text without markers, plus `heading: true` on a heading line, `rule: true` on a rule line, and `bold` as `[from, to]` character ranges of the drawn text, end exclusive, on a line with bold text), `worldToScreen(x, y)`, `notices` (every transient notice except playful notices), `presenceNotices` (the shown playful notices of [PRES-8] to [PRES-8c] and [SKULL-10] to [SKULL-14], each `{name, text}` with `name` the member's display name; presence entries also carry `status` `join`, `leave` or `rename`), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
+- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, with every room before every non-room object, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; rooms, POIs, lines and images with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices sampled along their curve, passing through each bend, and being exactly the two drawn end points for a line without bends; notes include `lines`, the available `textWidth` and `textHeight`, and `clipped`, each line `{text, width, height}` with `text` the drawn text without markers, plus `heading: true` on a heading line, `rule: true` on a rule line, and `bold` as `[from, to]` character ranges of the drawn text, end exclusive, on a line with bold text), `worldToScreen(x, y)`, `notices` (every transient notice except playful notices), `presenceNotices` (the shown playful notices of [PRES-8] to [PRES-8c] and [SKULL-10] to [SKULL-14], each `{name, text}` with `name` the member's display name; presence entries also carry `status` `join`, `leave` or `rename`), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`).
 - [UI-14] Entering the board under a lost-soul name ([CHAM-4f]) prompts for a display name unless the browser remembers one; dismissing the prompt keeps the current name.
 - [UI-14b] Entering the board under a lost-soul name applies the display name last chosen in the same browser, in any chamber, without a prompt; if that name is taken ([CHAM-5c]), the board prompts instead.
 - [UI-14d] A name refused as taken shows a message in the name prompt, which stays open.
@@ -658,22 +661,26 @@ Selected-room popover:
 - [UI-15] The client draws each room with the outline of its `shape` prop ([ROOM-10b]), filled with its `color`; an ellipse is inscribed in its `w × h` box.
 - [UI-15b] The client draws the `label` of a room as text centered on the centroid of its outline's area, or on the center of its box when that centroid lies outside the outline.
 - [UI-15c] The client draws an image object's file stretched to the object's box and rotated with it ([OBJ-5]).
-- [UI-16] With the line tool, dragging from one point to another emits one `add` of an `elbow` line between them, each end attached or Free per [LINE-5].
+- [UI-16] With the line tool, dragging emits one `add` of a line whose ends are where the stroke starts and ends, each end attached or Free per [LINE-5], with bends fitted to the stroke ([UI-16c], [UI-16d]).
 - [UI-16b] (tombstone) withdrawn: lines have no `manual` route.
-- [UI-17] The client draws an `elbow` line as an orthogonal path between its ends' resolved points, derived on every render and never stored; an Attached end resolves to its object's center.
-- [UI-17b] An `elbow` line leaves each end along the axis on which its ends lie farther apart, or horizontally when they lie equally far apart on both.
-- [UI-17c] The two runs of an `elbow` line are joined by one segment halfway between its ends, as a Z; ends level on that axis give one straight segment.
-- [UI-17d] The client draws a `straight` line as one segment between its ends.
+- [UI-16c] A line-tool stroke whose every point lies within 8 screen pixels of the straight segment between its first and last points gives a line with no bends.
+- [UI-16d] Any other line-tool stroke gives a line with bends whose drawn curve passes within 8 screen pixels of every point of the stroke, except where its ends snap or attach.
+- [UI-16e] A line-tool stroke whose two ends resolve to the same end, Free at one point or attached to one object, adds nothing.
+- [UI-17] The client draws a line as a centripetal Catmull-Rom curve through its first end, its bends in order, and its last end, with each end's missing neighbour mirrored through that end; the curve is derived on every render and never stored, and an Attached end resolves to its object's center.
+- [UI-17b] (tombstone) withdrawn: lines have no elbow route; a line bends through its bends ([UI-17]).
+- [UI-17c] (tombstone) withdrawn: lines have no elbow route ([UI-17]).
+- [UI-17d] A line without bends is drawn as one straight segment between its ends.
 - [UI-17e] The drawn path of a line stops where it first leaves each attached object's drawn outline, so it touches the outline rather than reaching the center.
-- [UI-18] The popover of a selected line offers a route picker, which changes the line's `route` with one `update`.
+- [UI-18] (tombstone) withdrawn: lines have no route; the popover offers weight, dash and color ([UI-56], [UI-57], [UI-58]).
 - [UI-18b] (tombstone) withdrawn: lines have no `manual` route.
 - [UI-19] (tombstone) withdrawn: labels are edited in the popover ([UI-29]).
 - [UI-20] (tombstone) withdrawn: labels are edited in the popover ([UI-29]).
 - [UI-21] (tombstone) withdrawn: features carry free-text labels and no numbers, so nearby features are not told apart automatically.
 - [UI-21b] (tombstone) withdrawn: see [UI-21].
-- [UI-22] The client keeps at most 16 distinct swatch colors, compared ignoring case.
+- [UI-22] The client keeps at most 16 distinct swatch colors for lines and 16 for rooms and POIs ([UI-22e]), compared ignoring case.
 - [UI-22b] A swatch row under every color input shows the swatch colors in two rows of eight, and clicking a swatch commits its color as the input would.
-- [UI-22c] Colors committed through a color input are kept per chamber in the browser's `localStorage`, keyed by chamber id, so they survive a reload and do not appear in other chambers; the preset pastel colors are not stored.
+- [UI-22c] Colors committed through a color input are kept per chamber in the browser's `localStorage`, keyed by chamber id, so they survive a reload and do not appear in other chambers; the preset pastel colors and line inks are not stored.
+- [UI-22e] Colors committed for lines are kept apart from those committed for rooms and POIs: each swatch row shows only the committed colors of its own group.
 - [UI-22d] Every swatch row begins with a `default color` swatch, kept apart from the swatch colors, showing the default color of the kind whose color the row sets, the selected object's or the active tool's ([UI-33]); clicking it commits that color as any swatch does.
 - [UI-23] (tombstone) withdrawn: the paintbrush tool is gone; object colors and props are edited in each object's popover or page.
 - [UI-23b] (tombstone) withdrawn: style pickup and application are gone with the paintbrush tool ([UI-23]).
@@ -719,7 +726,7 @@ Selected-room popover:
 - [UI-32] The board's top bar shows the product's wordmark, which links to the landing page.
 - [UI-32b] The product's wordmark on the landing page, before and after the obol reveal, and on a chamber's login form links to the landing page.
 - [UI-33] While the room, POI or line tool is active, the popover shows that tool's options in place of the selection's properties, whether or not anything is selected.
-- [UI-33b] The tool options are a shape picker and a fill color for the room and POI tools, and a route picker for the line tool; they offer no size, label, reordering or delete.
+- [UI-33b] The tool options are a shape picker and a fill color for the room and POI tools, and a weight picker, a dash picker and a color for the line tool; they offer no size, label, reordering or delete.
 - [UI-33c] Each object a tool places takes the options chosen for that tool; a polygon ([UI-27b]) takes the color and stays `poly`.
 - [UI-33d] A tool's options start at its kind's defaults and hold until changed or the page is reloaded; they are never sent or stored, and editing a selected object's properties does not change them.
 - [UI-33e] Choosing a tool option sends no op.
@@ -748,8 +755,9 @@ Selected-room popover:
 - [UI-37b] Dragging an object that is not selected moves only that object and makes it the only selection.
 - [UI-37c] In a group move, the dragged object snaps to the grid as it would if moved alone ([UI-8b], [UI-8c]), and the others keep their offsets from it.
 - [UI-37d] No object in a group move snaps to a room's outline ([UI-26c]).
-- [UI-37e] An object that follows another moved object gets no patch of its own: a child whose room is in the moved selection ([ROOM-5]), and a line with no Free end ([LINE-3b]).
+- [UI-37e] An object that follows another moved object gets no patch of its own: a child whose room is in the moved selection ([ROOM-5]), and a line with no Free end and no bends ([LINE-3b]).
 - [UI-37f] When a group move drops, each object it patches is parented per [ROOM-3] where it lands, with every moved room at its new position.
+- [UI-37g] Moving a line moves its bends with it: by the same distance as its Free ends, or by the pointer's travel, unsnapped, when it has no Free end.
 - [UI-38] Dragging a resize handle of an image keeps the aspect ratio of its file, `natural_w : natural_h`, with the opposite corner in place: of the two sizes with that ratio whose width or whose height reaches the pointer, the image takes the larger.
 - [UI-38b] An image whose box has lost its file's aspect ratio takes that ratio again when resized with its handles.
 - [UI-38c] With snapping on, an image resize snaps the moving edge of the image's longer side, or of its width when the file is square, to the half-grid ([UI-8d]); the other side follows the ratio and may lie off the grid.
@@ -788,10 +796,11 @@ Selected-room popover:
 - [UI-46o] The note page's text field renders at the note's `size`, with a minimum of 14.
 - [UI-43] The default color of a note is #f2e3bd.
 - [UI-45] The client draws the grid after all room fills and before every other painted object, keeping its period ([OBJ-3]) and snapping ([UI-8b] to [UI-8e]) unchanged.
-- [UI-47] The swatch row starts with these 16 pastel colors in this order: #f3cdcd, #edbbbb, #e7acac, #e09e9e, #cdddf3, #bbcfed, #acc5e7, #9ebae0, #f3edcd, #ede4bb, #e7ddac, #e0d59e, #e4cdf3, #d8bbed, #ceace7, #c59ee0.
+- [UI-47] The swatch row of a room or POI starts with these 16 pastel colors in this order: #f3cdcd, #edbbbb, #e7acac, #e09e9e, #cdddf3, #bbcfed, #acc5e7, #9ebae0, #f3edcd, #ede4bb, #e7ddac, #e0d59e, #e4cdf3, #d8bbed, #ceace7, #c59ee0.
 - [UI-47b] Committing a color already in the swatch row leaves its colors and their order unchanged.
 - [UI-47c] Committing a color absent from the swatch row puts it first, dropping the last color when the row already holds 16.
-- [UI-47d] The pastel colors are client constants shown in every chamber, including one whose `localStorage` holds no colors.
+- [UI-47d] The pastel colors and line inks are client constants shown in every chamber, including one whose `localStorage` holds no colors.
+- [UI-47e] The swatch row of a line starts with these 16 inks in this order: #171310, #2e2822, #6b5b45, #8a7a63, #5e2219, #8c3a2e, #a8553f, #a87a2c, #26323d, #3d5a80, #4f6470, #6f8796, #3b4a28, #5b6b3e, #7a8a55, #5e4a6e.
 - [UI-48] Ctrl/Cmd+D with one or more objects selected duplicates the selection: it adds each selected object as a new object with a new id and the copy's kind, size, rotation and props, keeping their arrangement, as a paste adds a copied object ([UI-34d]); a selected room carries its children ([UI-34i]) and a line keeps an end attached to an object in the selection ([UI-34o], [UI-34p]). With nothing selected it sends no op ([UI-34c]).
 - [UI-48b] Duplicate takes its copy from the current selection: it neither reads nor changes the system clipboard, and a later Ctrl/Cmd+V still pastes whatever was copied last ([UI-34m]).
 - [UI-48c] The duplicate lands one grid period right of and below the originals, or 20 world units with no grid ([UI-34f]); it uses no pointer position.
@@ -804,6 +813,13 @@ Selected-room popover:
 - [UI-50] The top bar places the rename button beside the roster count, immediately to its left in the same row with no other top-bar control or stretched gap between them.
 - [UI-51] The top bar's controls are the chamber name field, the rename button, the roster count and the skull button. (Umbrella ID over the top-bar control set.)
 - [UI-52] The tool bar places the reset zoom control immediately left of the help button at the right end of the bar.
+- [UI-53] Dragging a bend handle of the one selected line moves that bend, emitting one `update` of its `props`.
+- [UI-54] Dragging the handle at the middle of the drawn part of a span of the one selected line inserts a bend there and moves it, emitting one `update`; a line with 32 bends shows no such handles.
+- [UI-55] Double-clicking a bend handle removes that bend, emitting one `update`.
+- [UI-56] The popover of a selected line offers a weight picker (hair, fine, bold), which changes the line's `weight` with one `update`.
+- [UI-57] The popover of a selected line offers a dash picker (solid, dashed, dotted), which changes the line's `dash` with one `update`.
+- [UI-58] The popover of a selected line offers a color input with its swatch row ([UI-22b], [UI-22d]); a committed color is sent as one `update`.
+- [UI-59] A new line's defaults are weight `fine`, dash `solid` and color #4a4036.
 
 ## TRACE — Traceability
 
@@ -825,6 +841,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.66: lines become a light diagramming tool. A line is a smooth centripetal Catmull-Rom curve from its first end through an ordered list of optional bends to its last end, and a straight segment with no bends; the `straight` and `elbow` routes and the route picker go. Dragging with the line tool fits the stroke into its two ends and as few bends as keep the curve within 8 screen pixels of it, so a near-straight drag gives a two-end connector in one gesture; ends attach and snap as before. Bends are edited like polygon vertices (drag a bend, drag a span's middle to insert one, double-click to remove), one `update` per edit. Bends are Free positions relative to the line anchor that never snap: they stay put when an attached object moves, move when the line itself is dragged or group-moved, and are untouched by delete conversions. `weight` (hair, fine, bold) and `dash` (solid, dashed, dotted) replace `width` and `route`. Lines gain the POIs' color input, default swatch and swatch row, with 16 line inks in place of the pastels and their own committed colors, kept apart from those of rooms and POIs. A new line is fine, solid and #4a4036. Stroke widths and dash patterns are drawn at a constant on-screen size and reviewed through screenshots. An op carrying `width` or `route` is refused, and lines stored before this change load as fine, solid and without bends, so existing elbow lines are drawn straight (ADR 0049). Label stacking is unchanged. Reworded [OBJ-14], [OPS-10x], [UI-8b], [UI-13], [UI-16], [UI-17], [UI-17d], [UI-22], [UI-22c], [UI-33b], [UI-37e], [UI-47], [UI-47d]; withdrew [UI-17b], [UI-17c], [UI-18]; added [OBJ-14c], [LINE-4d], [LINE-6], [UI-16c], [UI-16d], [UI-16e], [UI-22e], [UI-37g], [UI-47e], [UI-53] to [UI-59].
 - v0.65: a `rect` POI or image smaller than one grid period along an axis snaps its center, not its top-left corner, to the half-grid along that axis when moved, pasted, duplicated or dropped. The default half-grid POI and small token images therefore stay centered in their cell, as a click already places them. Since v0.63 halved the default POI size, a dragged default POI fell a quarter period off-center. Larger sides, `poly` POIs, drawing, resizing and wall snapping keep their behavior. No op, wire or storage change. Reworded [UI-8c], [UI-8d], [UI-45]; added [UI-8e].
 - v0.64: a skull toggle that shows a notice also plays one client-chosen clip from a five-sound built-in bank; a toggle while a clip is playing drops the sound (the notice still shows) and nothing is queued; a no-peer toggle shows no notice and plays no sound. Clips are embedded static assets served by the binary; no dependency, op, snapshot or storage change. Reworded [SKULL-14]; added [SKULL-15] to [SKULL-19].
 - v0.63: the new-chamber grid period is 25 units; a click-placed rect POI and a point POI given an outline are half a grid period square; a new note defaults to the 11px label base on the board, while its note page keeps the old 14px text minimum. Ops, wire and storage are unchanged — existing chambers keep their stored grid period and note props. Reworded [OBJ-3], [UI-26], [UI-31e]; added [OBJ-9m], [UI-46o].
