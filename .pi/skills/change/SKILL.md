@@ -1,15 +1,26 @@
 ---
 name: change
-description: Take one cudgelvtt change from an idea to a branch ready to merge, through the spec-writer, implementer, and reviewer subagents and the commit gate. Use whenever asked to add, change, or fix product behavior, or to resume such a change.
+description: 'Take one cudgelvtt change to a branch ready to merge: the spec-writer, implementer, and reviewer loop for behavior, or a screenshot-reviewed visual polish lane for concrete look-only tweaks. Use when asked to add, change, or fix behavior or to apply a specific CSS or markup change; also resume either route.'
 ---
 
 # Make a change
 
-The argument is a free-text description of the change. You orchestrate and integrate; the subagents shape the contract, write the code, and judge it. Git, `acceptance.md`, and `spec/vtt-defects.md` hold the state, so a fresh session resumes by reading the branch's commits and picking up at the first step not done.
+The argument is a free-text description of the change. You orchestrate and integrate; in the full loop, the subagents shape the contract, write the code, and judge it. Git, `acceptance.md`, and `spec/vtt-defects.md` hold the state, so a fresh session resumes by reading the branch's commits and picking up at the first step not done.
 
 Pure chores (a refactor with no behavior change, docs, tooling, a dependency bump the user approved) do not need this skill: commit them directly after `make gate`.
 
 An experiment handover from `/skill:experiment` is an input to this loop, not a contract. Start on a fresh branch and use the named prototype worktrees as evidence.
+
+## Triage
+
+Pick the route before touching files:
+
+- Behavior, state, wire or storage, accessibility names, or any spec ID or scenario change: the full loop below.
+- Uncertain look, several plausible directions, or a feeling rather than concrete changes: `/skill:experiment` first, then the full loop with scenarios for the chosen behavior.
+- Concrete visual polish with no behavior change — spacing, size, alignment, colour, typography the user has already specified: the **Visual polish lane** below.
+- Pure chore: no skill; commit directly after `make gate`, as today.
+
+If a visual tweak changes a group's structure, names, or behavior, it is not polish: leave the lane and start the full loop.
 
 ## 1. Branch
 
@@ -63,6 +74,20 @@ Run `make gate FINAL=1`: every scenario green and no open entry in `spec/vtt-def
 - whether `FINAL=1` passed
 - `Proposed` ADRs, which the user accepts before the merge
 - parked entries awaiting triage
+
+## Visual polish lane
+
+For the concrete look-only tweaks selected in triage. Do not dispatch a spec-writer, implementer, or reviewer, and do not make a contract commit.
+
+1. Branch from an up-to-date `main` on `fix/<slug>` and run `make hooks` as in §1. Keep the tree clean.
+2. Run `make build`, then capture the current surface with `uv run tools/shots.py <surface> --out out/shots/<slug>-before/` and read the image. Use any screenshot the user supplied as well.
+3. Implement the CSS/markup change directly. Do not touch protected files, step definitions, the spec, ADRs, or `acceptance.md`, and keep structure, accessible names, and behavior unchanged.
+4. Capture `out/shots/<slug>-after/` with the same command, read both images, and recapture as you adjust until the requested difference is visible and nothing else moved.
+5. Run the narrow BDD slice covering the affected controls (`make build && make test-bdd ARGS='-m "<selector>"'`) plus `make check check-arch client-check client-test`. Never assert pixel geometry in a scenario: spacing and text styling are screenshot-reviewed.
+6. Commit once as `fix:` with the normal hook. Do not run a separate pre-commit `make gate` in this lane: the hook's fast gate and the single final gate below are enough.
+7. Run `make gate FINAL=1` once after the commit. Stop there, whatever the result, and do not merge; the user does that. Report the commit, the before/after screenshot paths, and whether `FINAL=1` passed.
+
+A failure that needs a spec ID, scenario, or behavior change is not polish: abandon this lane and start the full loop at §1.
 
 ## Waiting and stray runs
 
