@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.63, frozen for the v1 acceptance suite.
+Status: v0.64, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -179,7 +179,12 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [SKULL-11] The acting member sees the skull notice for their own toggle.
 - [SKULL-12] Each client picks its own phrase; no phrase text appears in the op event.
 - [SKULL-13] Successive skull toggles are not coalesced: each applied op produces its own notice.
-- [SKULL-14] An applied skull toggle whose `client_id` has no peer in the event's roster shows no skull notice.
+- [SKULL-14] An applied skull toggle whose `client_id` has no peer in the event's roster shows no skull notice and plays no skull sound.
+- [SKULL-15] An applied skull toggle plays one sound in each client that shows its notice, picked at random from a built-in bank of five clips.
+- [SKULL-16] Each client picks its own clip; no clip name or sound identifier appears in the op event.
+- [SKULL-17] While a client is playing a skull sound, a later applied toggle still shows its notice but plays no sound.
+- [SKULL-18] A dropped skull sound is never queued: its clip does not play after the current clip ends.
+- [SKULL-19] A client stops treating a skull sound as playing when that clip ends or fails, so a later toggle may play a sound.
 
 ## OBJ — Object model
 
@@ -819,6 +824,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.64: a skull toggle that shows a notice also plays one client-chosen clip from a five-sound built-in bank; a toggle while a clip is playing drops the sound (the notice still shows) and nothing is queued; a no-peer toggle shows no notice and plays no sound. Clips are embedded static assets served by the binary; no dependency, op, snapshot or storage change. Reworded [SKULL-14]; added [SKULL-15] to [SKULL-19].
 - v0.63: the new-chamber grid period is 25 units; a click-placed rect POI and a point POI given an outline are half a grid period square; a new note defaults to the 11px label base on the board, while its note page keeps the old 14px text minimum. Ops, wire and storage are unchanged — existing chambers keep their stored grid period and note props. Reworded [OBJ-3], [UI-26], [UI-31e]; added [OBJ-9m], [UI-46o].
 - v0.62: the paintbrush tool and its style-copy behavior go; the grid group moves into the tool bar, visibly apart from the tool buttons, and reset zoom moves to the tool bar immediately left of help, which stays at the right end. The roster count and the other bar buttons share one button face. Spacing and text styling are screenshot-reviewed; no wire or storage change. Reworded [UI-1], [UI-35b], [UI-49], [UI-51]; tombstoned [UI-23], [UI-23b], [UI-23c]; added [UI-52].
 - v0.61: the grid group gains a visible `grid` section label while keeping its accessible name and the grid field's name, and rename sits visually beside the roster count instead of merely before it in the DOM. Skull stays immediately right of the count ([SKULL-4]); look is reviewed through screenshots. No wire or storage change. Added [UI-49b]; reworded [UI-50].
