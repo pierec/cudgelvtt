@@ -90,6 +90,7 @@ Feature: User interface
 
   @UI-2 @ui
   Scenario Outline: Dragging out a box creates one object
+    Given the grid period is 10
     When Alice drags a box with the <tool> tool from (100, 100) to (200, 160)
     Then Alice sent exactly 1 op during the gesture
     And Alice's model contains a <kind> at (100, 100) sized 100 by 60
@@ -166,6 +167,13 @@ Feature: User interface
   Scenario: A placed note uses the parchment default
     When Alice clicks (100, 100) with the note tool
     Then the new note has color "#f2e3bd" in Alice's model
+
+  @OBJ-9m @UI-46o @ui
+  Scenario: A placed note uses the label base font size
+    When Alice places a note "Page"
+    And Alice opens "Page" for editing
+    Then "Page" has font size 11 in Alice's model
+    And the note page field shows font size 14
 
   @UI-42 @ui
   Scenario: Double-clicking a note opens its page
@@ -259,6 +267,7 @@ Feature: User interface
 
   @UI-4c @ui
   Scenario: A drag handle resizes a note
+    Given the grid period is 10
     Given a note "Scrap" at (100, 100) sized 80 by 40
     And Alice selected "Scrap"
     When Alice drags the bottom-right handle of "Scrap" to (260, 200)
@@ -403,17 +412,20 @@ Feature: User interface
 
   @UI-8b @ui
   Scenario: A created room snaps to the grid
+    Given the grid period is 10
     When Alice drags a box with the room tool from (103, 104) to (198, 156)
     Then Alice's model contains a room at (100, 100) sized 100 by 60
 
   @UI-8b @ui
   Scenario: A moved room snaps to the grid
+    Given the grid period is 10
     Given a rect room "Hall" at (100, 100) sized 40 by 20
     When Alice drags "Hall" so its anchor lands at (153, 207)
     Then "Hall" is at (150, 210) in Alice's model
 
   @UI-8b @ui
   Scenario: A room resize snaps to the grid
+    Given the grid period is 10
     Given a rect room "Hall" at (100, 100) sized 40 by 20
     And Alice selected "Hall"
     When Alice drags the bottom-right handle of "Hall" to (183, 147)
@@ -426,12 +438,14 @@ Feature: User interface
 
   @UI-8b @ui
   Scenario: A moved note snaps to the grid
+    Given the grid period is 10
     Given a note "Scrap" at (100, 100) sized 80 by 40
     When Alice drags "Scrap" so its anchor lands at (153, 207)
     Then "Scrap" is at (150, 210) in Alice's model
 
   @UI-8b @ui
   Scenario: A note resize snaps to the grid
+    Given the grid period is 10
     Given a note "Scrap" at (100, 100) sized 80 by 40
     And Alice selected "Scrap"
     When Alice drags the bottom-right handle of "Scrap" to (183, 147)
@@ -439,6 +453,7 @@ Feature: User interface
 
   @UI-8b @LINE-5c @mapping @ui
   Scenario: A drawn line's free ends snap to the grid
+    Given the grid period is 10
     When Alice drags with the line tool from (13, 12) to (57, 18)
     Then the new line's ends are at (10, 10) and (60, 20)
 
@@ -457,12 +472,14 @@ Feature: User interface
 
   @UI-8c @poikinds @mapping @ui
   Scenario: A moved POI snaps to the half-grid
+    Given the grid period is 10
     Given a POI "Gate" at (100, 100) sized 10 by 10
     When Alice drags "Gate" so its anchor lands at (153, 207)
     Then "Gate" is at (155, 205) in Alice's model
 
   @UI-8c @poikinds @mapping @ui
   Scenario: A POI resize snaps to the half-grid
+    Given the grid period is 10
     Given a POI "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     When Alice drags the bottom-right handle of "Altar" to (133, 147)
@@ -470,6 +487,7 @@ Feature: User interface
 
   @UI-8c @poikinds @mapping @ui
   Scenario: POI polygon vertices snap to the half-grid
+    Given the grid period is 10
     Given Alice selected the POI tool
     And Alice picked shape "poly" in the popover
     When Alice clicks points (103, 104), (198, 102), and (152, 197) with the POI tool
@@ -478,11 +496,13 @@ Feature: User interface
 
   @UI-8d @ui
   Scenario: A dropped image snaps to the half-grid
+    Given the grid period is 10
     When Alice drops a 300 by 200 image on the canvas at (103, 104)
     Then the new image is at (105, 105) in Alice's model
 
   @UI-8d @ui
   Scenario: A moved image snaps to the half-grid
+    Given the grid period is 10
     Given Alice uploaded a 300 by 200 PNG
     And an image "Map" referencing that upload at (100, 100) sized 300 by 200
     When Alice drags "Map" so its anchor lands at (153, 207)
@@ -490,6 +510,7 @@ Feature: User interface
 
   @UI-8d @UI-5b @ui
   Scenario: A pasted image snaps to the half-grid
+    Given the grid period is 10
     Given Alice has a 400 by 200 image on the clipboard
     When Alice presses Ctrl+V with the pointer at (503, 302)
     Then the new image is at (305, 200) in Alice's model
@@ -953,6 +974,7 @@ Feature: User interface
 
   @UI-16 @mapping @ui
   Scenario: Dragging with the line tool draws an elbow line
+    Given the grid period is 10
     When Alice drags with the line tool from (10, 10) to (100, 60)
     Then Alice sent exactly 1 op during the gesture
     And the new line has route "elbow"
@@ -1168,7 +1190,7 @@ Feature: User interface
   @UI-24j @mapping @ui
   Scenario: A POI placed with Shift held keeps the POI tool
     When Alice shift-clicks (150, 150) with the POI tool
-    Then Alice's model contains a POI at (145, 145) sized 10 by 10
+    Then Alice's model contains a POI at (143.75, 143.75) sized 12.5 by 12.5
     And the POI tool is active
 
   @UI-24j @mapping @ui
@@ -1205,6 +1227,7 @@ Feature: User interface
 
   @UI-24c @UI-27c @mapping @ui
   Scenario: A click on an object while drawing a polygon adds a vertex
+    Given the grid period is 10
     Given a note "A" at (150, 150) sized 40 by 40
     When Alice clicks points (100, 100), (200, 100), and (170, 170) with the room tool
     Then Alice is drawing a polygon through (100, 100) (200, 100) (170, 170)
@@ -1263,11 +1286,13 @@ Feature: User interface
 
   @UI-25 @mapping @ui
   Scenario: Drawing a room shows its size
+    Given the grid period is 10
     When Alice holds a box with the room tool from (100, 100) to (140, 130) without releasing
     Then Alice's size readout shows "40 × 30"
 
   @UI-25b @mapping @ui
   Scenario: Resizing a POI shows its size
+    Given the grid period is 10
     Given a POI "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     When Alice holds the bottom-right handle of "Altar" at (160, 150) without releasing
@@ -1275,11 +1300,13 @@ Feature: User interface
 
   @UI-25c @mapping @ui
   Scenario: The readout shows the snapped size
+    Given the grid period is 10
     When Alice holds a box with the room tool from (100, 100) to (143, 127) without releasing
     Then Alice's size readout shows "40 × 30"
 
   @UI-25 @UI-8c @poikinds @mapping @ui
   Scenario: Drawing a POI shows its half-grid size
+    Given the grid period is 10
     When Alice holds a box with the POI tool from (100, 100) to (143, 127) without releasing
     Then Alice's size readout shows "45 × 25"
 
@@ -1297,23 +1324,26 @@ Feature: User interface
 
   @UI-26 @mapping @ui
   Scenario: The POI tool places a POI centered on the click
+    Given the grid period is 10
     Given Alice turned snapping off
     When Alice clicks (133, 147) with the POI tool
-    Then Alice's model contains a POI at (128, 142) sized 10 by 10
+    Then Alice's model contains a POI at (130.5, 144.5) sized 5 by 5
 
   @UI-26 @UI-8c @poikinds @mapping @ui
   Scenario: A placed POI centers on the nearest half-grid intersection
+    Given the grid period is 10
     When Alice clicks (133, 147) with the POI tool
-    Then Alice's model contains a POI at (130, 140) sized 10 by 10
+    Then Alice's model contains a POI at (132.5, 142.5) sized 5 by 5
 
   @UI-26 @poikinds @mapping @ui
-  Scenario: A placed POI is one grid period square
+  Scenario: A placed POI is half a grid period square
     Given the grid period is 20
     When Alice clicks (133, 147) with the POI tool
-    Then Alice's model contains a POI at (120, 140) sized 20 by 20
+    Then Alice's model contains a POI at (125, 145) sized 10 by 10
 
   @UI-26h @UI-8c @poikinds @mapping @ui
   Scenario: The POI tool set to point places a point
+    Given the grid period is 10
     Given Alice selected the POI tool
     And Alice picked shape "point" in the popover
     When Alice clicks (133, 147) with the POI tool
@@ -1329,6 +1359,7 @@ Feature: User interface
 
   @UI-26b @UI-27 @poikinds @mapping @ui
   Scenario: The POI tool set to polygon starts a polygon inside a room
+    Given the grid period is 10
     Given a rect room "Hall" at (100, 100) sized 100 by 100
     And Alice selected the POI tool
     And Alice picked shape "poly" in the popover
@@ -1356,6 +1387,7 @@ Feature: User interface
 
   @UI-26c @UI-26d @mapping @ui
   Scenario: A POI placed near a wall lands on the wall
+    Given the grid period is 10
     Given a rect room "Hall" at (103, 100) sized 100 by 100
     When Alice clicks (106, 147) with the POI tool
     Then Alice's render list has the center of the new POI at (103, 145)
@@ -1370,24 +1402,28 @@ Feature: User interface
 
   @UI-26c @mapping @ui
   Scenario: A POI placed beyond 0.4 of a grid period from a wall snaps to the grid
+    Given the grid period is 10
     Given a rect room "Hall" at (103.5, 100) sized 100 by 100
     When Alice clicks (108, 150) with the POI tool
     Then Alice's render list has the center of the new POI at (110, 150)
 
   @UI-26c @mapping @ui
   Scenario: A POI in the cell beside a wall stays on the grid
+    Given the grid period is 10
     Given a rect room "Hall" at (100, 100) sized 100 by 100
     When Alice clicks (110, 150) with the POI tool
     Then Alice's render list has the center of the new POI at (110, 150)
 
   @UI-26c @poikinds @mapping @ui
   Scenario: A POI placed beyond one grid period of every wall snaps to the half-grid
+    Given the grid period is 10
     Given a rect room "Hall" at (100, 100) sized 100 by 100
     When Alice clicks (133, 147) with the POI tool
     Then Alice's render list has the center of the new POI at (135, 145)
 
   @UI-26c @UI-26h @poikinds @mapping @ui
   Scenario: A point placed near a wall lands on the wall
+    Given the grid period is 10
     Given a rect room "Hall" at (103, 100) sized 100 by 100
     And Alice selected the POI tool
     And Alice picked shape "point" in the popover
@@ -1397,6 +1433,7 @@ Feature: User interface
 
   @UI-26c @poikinds @mapping @ui
   Scenario: A dragged POI lands on the nearest wall
+    Given the grid period is 10
     Given a rect room "Hall" at (100, 100) sized 103 by 100
     And a POI "Gate" at (140, 140) sized 10 by 10
     When Alice drags "Gate" so its center lands at (200, 163)
@@ -1453,6 +1490,7 @@ Feature: User interface
 
   @UI-26d @mapping @ui
   Scenario: A POI near an ellipse room lands on its outline
+    Given the grid period is 10
     Given an ellipse room "Tower" at (97, 97) sized 106 by 106
     When Alice clicks (189, 117) with the POI tool
     Then Alice's render list has the center of the new POI at (189.89, 115.1)
@@ -1466,6 +1504,7 @@ Feature: User interface
 
   @UI-26e @poikinds @mapping @ui
   Scenario: A polygon POI does not snap to a wall
+    Given the grid period is 10
     Given a rect room "Hall" at (103, 100) sized 100 by 100
     And a poly POI "Spire" at (140, 140) sized 10 by 10 with points (0.5, 0) (1, 1) (0, 1)
     When Alice drags "Spire" so its center lands at (106, 147)
@@ -1473,6 +1512,7 @@ Feature: User interface
 
   @UI-26f @mapping @ui
   Scenario: A dragged POI shows where it will land on a wall
+    Given the grid period is 10
     Given a rect room "Hall" at (100, 100) sized 103 by 100
     And a POI "Gate" at (140, 140) sized 10 by 10
     When Alice holds "Gate" so its center is at (200, 163) without releasing
@@ -1516,6 +1556,7 @@ Feature: User interface
 
   @UI-27b @OBJ-16 @mapping @ui
   Scenario: A finished polygon's box fits its vertices
+    Given the grid period is 10
     When Alice clicks points (120, 100), (200, 140), and (100, 180) with the room tool
     And Alice presses Enter
     Then Alice's model contains a room at (100, 100) sized 100 by 80
@@ -1633,6 +1674,7 @@ Feature: User interface
 
   @UI-30b @mapping @ui
   Scenario: Dragging the label of an unselected POI moves the POI
+    Given the grid period is 10
     Given a POI "Gate" at (100, 100) sized 10 by 10 labelled "Gate"
     When Alice drags the label of "Gate" by (50, 30)
     Then "Gate" is at (150, 130) in Alice's model
@@ -1692,13 +1734,13 @@ Feature: User interface
     And "Altar" has size 0 by 0 in Alice's model
 
   @UI-31e @poikinds @mapping @ui
-  Scenario: Picking rect gives a point POI one grid period square
+  Scenario: Picking rect gives a point POI half a grid period square
     Given a point POI "Well" at (150, 150)
     And Alice selected "Well"
     When Alice picks shape "rect" in the popover
     Then "Well" has shape "rect" in Alice's model
-    And "Well" is at (145, 145) in Alice's model
-    And "Well" has size 10 by 10 in Alice's model
+    And "Well" is at (143.75, 143.75) in Alice's model
+    And "Well" has size 12.5 by 12.5 in Alice's model
 
   @UI-31b @mapping @ui
   Scenario: A line label sits at the middle of its path
@@ -1917,6 +1959,7 @@ Feature: User interface
 
   @UI-34d @ui
   Scenario: A paste centers the copy on the pointer
+    Given the grid period is 10
     Given an ellipse room "Hall" at (100, 100) sized 40 by 20
     And Alice selected "Hall"
     And Alice pressed Ctrl+C
@@ -1936,6 +1979,7 @@ Feature: User interface
 
   @UI-34e @ui
   Scenario: A paste snaps to the grid
+    Given the grid period is 10
     Given a note "A" at (100, 100) sized 40 by 40
     And Alice selected "A"
     And Alice pressed Ctrl+C
@@ -1953,6 +1997,7 @@ Feature: User interface
 
   @UI-34f @ui
   Scenario: A paste with the pointer off the board lands beside the original
+    Given the grid period is 10
     Given a note "A" at (100, 100) sized 40 by 40
     And Alice selected "A"
     And Alice pressed Ctrl+C
@@ -2044,6 +2089,7 @@ Feature: User interface
 
   @UI-34m @ui
   Scenario: A copy outlasts a reload
+    Given the grid period is 10
     Given a note "A" at (100, 100) sized 40 by 40
     And Alice selected "A"
     And Alice pressed Ctrl+C
@@ -2062,6 +2108,7 @@ Feature: User interface
 
   @UI-34m @ui
   Scenario: An object copied after an image is pasted instead of it
+    Given the grid period is 10
     Given Alice has a 400 by 200 image on the clipboard
     And a note "A" at (100, 100) sized 40 by 40
     And Alice selected "A"
@@ -2076,6 +2123,7 @@ Feature: User interface
     And Alice selected "A"
     And Alice pressed Ctrl+C
     And Alice moved to another chamber
+    And the grid period is 10
     When Alice presses Ctrl+V with the pointer at (300, 200)
     Then the new note is at (280, 180) in Alice's model
 
@@ -2165,6 +2213,7 @@ Feature: User interface
 
   @UI-34d @ui
   Scenario: Pasting several objects keeps their arrangement
+    Given the grid period is 10
     Given a note "A" at (100, 100) sized 40 by 40
     And a note "B" at (200, 100) sized 40 by 40
     And Alice selected "A, B"
@@ -2184,6 +2233,7 @@ Feature: User interface
 
   @UI-34e @ui
   Scenario: A paste of several objects snaps the first copied object
+    Given the grid period is 10
     Given a note "A" at (100, 100) sized 40 by 40
     And a note "B" at (203, 100) sized 40 by 40
     And Alice selected "A, B"
@@ -2222,6 +2272,7 @@ Feature: User interface
 
   @UI-48 @ui
   Scenario: Duplicating a selection adds a copy of each object
+    Given the grid period is 10
     Given a note "A" at (100, 100) sized 40 by 40
     And a note "B" at (200, 100) sized 40 by 40
     And Alice selected "A, B"
@@ -2232,6 +2283,7 @@ Feature: User interface
 
   @UI-48 @ui
   Scenario: A duplicate keeps the original's shape
+    Given the grid period is 10
     Given an ellipse room "Hall" at (100, 100) sized 40 by 20
     And Alice selected "Hall"
     When Alice presses Ctrl+D
@@ -2240,6 +2292,7 @@ Feature: User interface
 
   @UI-48 @ui
   Scenario: A duplicated room brings its children
+    Given the grid period is 10
     Given a rect room "Hall" at (100, 100) sized 100 by 100
     And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
     And Alice selected "Hall"
@@ -2277,6 +2330,7 @@ Feature: User interface
 
   @UI-48c @ui
   Scenario: A duplicate lands beside the original
+    Given the grid period is 10
     Given a note "A" at (100, 100) sized 40 by 40
     And Alice selected "A"
     When Alice presses Ctrl+D
@@ -2284,6 +2338,7 @@ Feature: User interface
 
   @UI-48d @ui
   Scenario: A duplicate snaps to the grid
+    Given the grid period is 10
     Given a note "A" at (103, 107) sized 40 by 40
     And Alice selected "A"
     When Alice presses Ctrl+D
@@ -2299,6 +2354,7 @@ Feature: User interface
 
   @UI-48d @ui
   Scenario: Duplicating several objects snaps the first copied object
+    Given the grid period is 10
     Given a note "A" at (100, 100) sized 40 by 40
     And a note "B" at (203, 100) sized 40 by 40
     And Alice selected "A, B"
@@ -2397,6 +2453,7 @@ Feature: User interface
 
   @UI-37c @mapping @ui
   Scenario: A group move snaps the dragged object
+    Given the grid period is 10
     Given a note "A" at (100, 100) sized 40 by 40
     And a note "B" at (203, 100) sized 40 by 40
     And Alice selected "A, B"
@@ -2406,6 +2463,7 @@ Feature: User interface
 
   @UI-37d @poikinds @mapping @ui
   Scenario: A group move snaps no POI to a room's outline
+    Given the grid period is 10
     Given a rect room "Hall" at (100, 100) sized 100 by 100
     And a POI "Gate" at (302, 100) sized 10 by 10
     And a note "A" at (400, 100) sized 40 by 40

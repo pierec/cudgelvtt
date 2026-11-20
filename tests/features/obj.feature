@@ -30,10 +30,10 @@ Feature: Object model
     Then Carol's snapshot has "Scrap" at (5, 6) inside "Hall"
 
   @OBJ-3 @http
-  Scenario: A new chamber has a grid period of 10
+  Scenario: A new chamber has a grid period of 25
     When Carol joins the chamber
     And Carol connects
-    Then Carol's snapshot has grid period 10
+    Then Carol's snapshot has grid period 25
 
   @OBJ-3 @http
   Scenario: The grid period changes through a meta op

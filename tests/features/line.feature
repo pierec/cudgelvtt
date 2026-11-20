@@ -185,6 +185,7 @@ Feature: Lines
 
     @LINE-5b @mapping @ui
     Scenario: An end beyond one grid period stays free
+      Given the grid period is 10
       Given a line "Rope" from (300, 300) to (400, 300)
       When Alice drags the last end of "Rope" to (122, 88)
       Then the last end of "Rope" is Free in Alice's model
@@ -198,6 +199,7 @@ Feature: Lines
 
     @LINE-5 @LINE-5b @mapping @ui
     Scenario: Snap distance is measured to the drawn outline
+      Given the grid period is 10
       Given an ellipse room "Pool" at (200, 100) sized 40 by 40
       And a line "Rope" from (300, 300) to (400, 300)
       When Alice drags the last end of "Rope" to (195, 95)

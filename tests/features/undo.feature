@@ -281,6 +281,7 @@ Feature: Undo and redo
 
   @UNDO-15 @ui
   Scenario: Undoing a group move sends one batch
+    Given the grid period is 10
     Given a note "A" at (10, 10)
     And a note "B" at (200, 10)
     And Alice selected "A, B"
@@ -291,6 +292,7 @@ Feature: Undo and redo
 
   @UNDO-6 @UNDO-15 @ui
   Scenario: Undoing a group move returns every object
+    Given the grid period is 10
     Given a note "A" at (10, 10)
     And a note "B" at (200, 10)
     And Alice selected "A, B"
@@ -300,6 +302,7 @@ Feature: Undo and redo
 
   @UNDO-8 @UNDO-15 @ui
   Scenario: Redo re-applies a group move
+    Given the grid period is 10
     Given a note "A" at (10, 10)
     And a note "B" at (200, 10)
     And Alice selected "A, B"
@@ -310,6 +313,7 @@ Feature: Undo and redo
 
   @UNDO-14 @ui
   Scenario: A group move by someone else blocks the undo
+    Given the grid period is 10
     Given a board open for Bob in the same chamber
     And a note "Scrap" at (40, 40)
     And a note "Other" at (200, 40)
