@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.66, frozen for the v1 acceptance suite.
+Status: v0.67, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -99,7 +99,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [ARCH-6b] Storage concepts (files, pages, SQL) MUST NOT appear in the core or the web adapter, including in the fields of domain types.
 - [ARCH-7] The domain model is canonical; wire JSON is a derived mapping defined at the adapter boundary.
 - [ARCH-8] (tombstone) withdrawn: the server holds no wall or outline geometry, so nothing needs a second implementation ([ARCH-10]).
-- [ARCH-10] Outline geometry ([ROOM-10b], [ROOM-10f]), containment rules ([ROOM-2], [ROOM-3b], [ROOM-3c]) and line paths exist only in the client.
+- [ARCH-10] Outline geometry ([ROOM-10b], [ROOM-10f]), containment rules ([ROOM-2], [ROOM-2b], [ROOM-3b], [ROOM-3c]) and line paths exist only in the client.
 - [ARCH-9] Config values, the clock, and id/random generation are supplied to the core from outside.
 
 ---
@@ -239,6 +239,7 @@ Containment:
 - [ROOM-1] Rooms are the only containers, and the hierarchy is flat.
 - [ROOM-1b] Rooms never take a parent ([OPS-10b]).
 - [ROOM-2] "Inside" means the object's center point lies within the room's outline; points on the boundary are inside.
+- [ROOM-2b] A line is inside a room when both its ends, at their resolved positions, lie within the room's outline; its bends play no part.
 - [ROOM-3] The client computes parenting at creation and at drop-end, never mid-drag.
 - [ROOM-3b] The drop-parent is the smallest containing room by area.
 - [ROOM-3c] Drop-parent ties resolve to the topmost by `z`.
@@ -306,7 +307,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 
 ## LINE — Lines
 
-- [LINE-1] Lines are always world-parented ([OPS-10w]).
+- [LINE-1] (tombstone) withdrawn: lines are parented like other objects ([ROOM-2b], [ROOM-3]).
 - [LINE-2] An Attached end may name any live object except a line ([OPS-10y]).
 - [LINE-3] The projection stores attachment references, never resolved coordinates.
 - [LINE-3b] Moving, resizing or reparenting an object requires no line op: the ends attached to it follow on every client.
@@ -314,10 +315,13 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [LINE-4b] A delete event carries each conversion for every object that delete removes in `effects` as `{id, patch: {props}}`; clients apply effects as given.
 - [LINE-4c] A room delete's event carries the line conversions for the room and for each child it deletes as effects on that same event ([LINE-4b], [ROOM-6c]).
 - [LINE-4d] A delete's conversion of a line's ends ([LINE-4]) leaves the line's bends unchanged.
+- [LINE-4e] A delete converts no end of a line that the same delete removes ([ROOM-6c]).
 - [LINE-5] Releasing a dragged or freshly drawn line end attaches it to the topmost object other than a line whose drawn outline contains the pointer, or else to the object whose drawn outline is nearest within snap distance.
 - [LINE-5b] Snap distance is one grid period, measured from the unsnapped pointer position.
 - [LINE-5c] A line end released away from every object is Free at its dropped position, snapped per [UI-8b].
-- [LINE-6] A line's bends are fixed in the world: moving, resizing or deleting an object one of its ends is attached to leaves them where they are.
+- [LINE-6] A line's bends are fixed relative to its anchor: moving, resizing or deleting an object one of its ends is attached to leaves them where they are, and moving the line or the room it is a child of moves them with it.
+- [LINE-7] Releasing a dragged line end parents the line per [ROOM-3] in the same `update` that sets the end.
+- [LINE-7b] Moving, inserting or removing a bend never changes a line's parent.
 
 ## OPS — Operations
 
@@ -360,7 +364,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-10t] Reject `invalid_payload`: a `color` failing [OBJ-13].
 - [OPS-10u] (tombstone) withdrawn: replaced by [OPS-10x].
 - [OPS-10v] (tombstone) withdrawn: doors are replaced by features, which lines attach to as objects ([OPS-10y]).
-- [OPS-10w] Reject `line_cannot_have_parent`: a line with a non-empty `parent`.
+- [OPS-10w] (tombstone) withdrawn: a line may name a room as its `parent` ([ROOM-2b]).
 - [OPS-10x] Reject `invalid_line`: a line with other than 2 ends, or with more than 32 bends.
 - [OPS-10y] Reject `invalid_attachment`: an Attached end naming an object that is not live, or a line.
 - [OPS-10z] Reject `invalid_polygon`: a `poly` room or POI with fewer than 3 or more than 64 `points`, a point coordinate outside [0,1], or `points` on any other shape.
@@ -407,7 +411,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [UNDO-6] Undoing an `update` restores the patched fields to their values just before that update applied.
 - [UNDO-7] Undoing a `delete` re-adds the object with its original `id`, `z`, `props`, and position.
 - [UNDO-7b] (tombstone) withdrawn: undo no longer re-parents children from effects; it re-adds the children the delete removed ([UNDO-7d]).
-- [UNDO-7d] Undoing a room delete re-adds the room and every child listed in that delete's `deleted` ids in one batch, with the room before its children, restoring each object's original id, parent, position, z and props.
+- [UNDO-7d] Undoing a room delete re-adds the room and every child listed in that delete's `deleted` ids in one batch: the room first, then its children other than lines, then its lines, restoring each object's original id, parent, position, z and props.
 - [UNDO-7c] Undoing a `delete` re-attaches each line end from that delete's `effects`.
 - [UNDO-8] Redo re-applies the most recently undone step.
 - [UNDO-8b] A new user action empties the redo list.
@@ -563,7 +567,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | 409 | `duplicate_id`, `stale_op`, `name_taken` |
   | 413 | `payload_too_large`, `image_too_large` |
   | 415 | `unsupported_image` |
-  | 422 | `invalid_name`, `invalid_display_name`, `parent_not_room`, `room_cannot_have_parent`, `line_cannot_have_parent`, `invalid_attachment`, `unknown_kind`, `kind_mismatch`, `immutable_field`, `invalid_grid_period`, `rotation_not_allowed`, `parent_without_coordinates`, `invalid_size`, `invalid_line`, `invalid_polygon`, `unknown_image`, `object_quota_exceeded`, `image_quota_exceeded` |
+  | 422 | `invalid_name`, `invalid_display_name`, `parent_not_room`, `room_cannot_have_parent`, `invalid_attachment`, `unknown_kind`, `kind_mismatch`, `immutable_field`, `invalid_grid_period`, `rotation_not_allowed`, `parent_without_coordinates`, `invalid_size`, `invalid_line`, `invalid_polygon`, `unknown_image`, `object_quota_exceeded`, `image_quota_exceeded` |
   | 429 | `subscriber_limit`, `chamber_limit` |
 
 - [API-5] Image uploads accept PNG, JPEG, WebP, and GIF identified by magic bytes, whatever the declared type; anything else is rejected with `unsupported_image`.
@@ -841,6 +845,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.67: a line can be a room's child, so a room takes the lines drawn inside it along when it is deleted, moved, copied or duplicated, as it already did its POIs, notes and images. A line is inside a room when both its ends lie within the room's outline, an attached end counting at its object's center; bends play no part. Like any object, a line is parented by the client when it is drawn, dropped, pasted or duplicated, and also when one of its ends is released; editing a bend never reparents it, and moving an attached object sends no line op, so it never reparents one either. A child line's anchor is relative to its room, so its Free ends and bends move with the room. A delete converts no end of a line it removes, and undo restores a room's lines after the objects they attach to. `line_cannot_have_parent` goes. Lines stored before this change stay world-parented until a member moves or edits them (ADR 0050). Reworded [ARCH-10], [LINE-6], [UNDO-7d], [API-4]; withdrew [LINE-1], [OPS-10w]; added [ROOM-2b], [LINE-4e], [LINE-7], [LINE-7b].
 - v0.66: lines become a light diagramming tool. A line is a smooth centripetal Catmull-Rom curve from its first end through an ordered list of optional bends to its last end, and a straight segment with no bends; the `straight` and `elbow` routes and the route picker go. Dragging with the line tool fits the stroke into its two ends and as few bends as keep the curve within 8 screen pixels of it, so a near-straight drag gives a two-end connector in one gesture; ends attach and snap as before. Bends are edited like polygon vertices (drag a bend, drag a span's middle to insert one, double-click to remove), one `update` per edit. Bends are Free positions relative to the line anchor that never snap: they stay put when an attached object moves, move when the line itself is dragged or group-moved, and are untouched by delete conversions. `weight` (hair, fine, bold) and `dash` (solid, dashed, dotted) replace `width` and `route`. Lines gain the POIs' color input, default swatch and swatch row, with 16 line inks in place of the pastels and their own committed colors, kept apart from those of rooms and POIs; a committed color is stored unless already in its swatch row, preset or not. A new line is fine, solid and #4a4036. Stroke widths and dash patterns are drawn at a constant on-screen size and reviewed through screenshots. An op carrying `width` or `route` is refused, and lines stored before this change load as fine, solid and without bends, so existing elbow lines are drawn straight (ADR 0049). Label stacking is unchanged. Reworded [OBJ-14], [OPS-10x], [UI-8b], [UI-13], [UI-16], [UI-17], [UI-17d], [UI-22], [UI-22c], [UI-33b], [UI-37e], [UI-47], [UI-47d]; withdrew [UI-17b], [UI-17c], [UI-18]; added [OBJ-14c], [LINE-4d], [LINE-6], [UI-16c], [UI-16d], [UI-16e], [UI-22e], [UI-37g], [UI-47e], [UI-53] to [UI-59].
 - v0.65: a `rect` POI or image smaller than one grid period along an axis snaps its center, not its top-left corner, to the half-grid along that axis when moved, pasted, duplicated or dropped. The default half-grid POI and small token images therefore stay centered in their cell, as a click already places them. Since v0.63 halved the default POI size, a dragged default POI fell a quarter period off-center. Larger sides, `poly` POIs, drawing, resizing and wall snapping keep their behavior. No op, wire or storage change. Reworded [UI-8c], [UI-8d], [UI-45]; added [UI-8e].
 - v0.64: a skull toggle that shows a notice also plays one client-chosen clip from a five-sound built-in bank; a toggle while a clip is playing drops the sound (the notice still shows) and nothing is queued; a no-peer toggle shows no notice and plays no sound. Clips are embedded static assets served by the binary; no dependency, op, snapshot or storage change. Reworded [SKULL-14]; added [SKULL-15] to [SKULL-19].
