@@ -274,6 +274,28 @@ def _(vtt: Vtt):
     assert last["op_id"] not in known, f"the op reuses the op id {last['op_id']} of an earlier op"
 
 
+@given(rx("the line {nick} sorts before the note {other} by id", nick=QUOTED("nick"), other=QUOTED("other")))
+def _(vtt: Vtt, nick: str, other: str):
+    shared = objs.new_id()[1:]
+    vtt.objects.adopt(nick, "0" + shared)
+    vtt.objects.adopt(other, "f" + shared)
+
+
+@then(rx("that batch adds {names} in that order", names=QUOTED("names")))
+def _(vtt: Vtt, names: str):
+    page = vtt.chamber_page("Alice")
+    expected = [vtt.objects.id_of(nick) for nick in names.split(", ")]
+
+    def added() -> list[str] | None:
+        ops = page.sent_ops()
+        if not ops or ops[-1].get("type") != "batch":
+            return None
+        return [op.get("object", {}).get("id") for op in ops[-1].get("ops", []) if op.get("type") == "add"]
+
+    expect_eventually(lambda: added() == expected, RECEIVE_SECONDS, f"Alice's last batch adding {names} in that order")
+    assert added() == expected, f"Alice's last batch adds {added()}, expected {expected}"
+
+
 @then(rx("that batch adds {first} before {second}", first=QUOTED("first"), second=QUOTED("second")))
 def _(vtt: Vtt, first: str, second: str):
     page = vtt.chamber_page("Alice")

@@ -273,10 +273,11 @@ LINE_CLAUSES = COMPOSITE(
 )
 
 
-def line_object(vtt: Vtt, straight: str | None, clauses: LineClauses) -> dict:
+def line_object(vtt: Vtt, straight: str | None, clauses: LineClauses, parent: str | None = None) -> dict:
     """A line whose Free ends and bends are stored relative to its anchor, whose Attached ends name registered objects.
 
-    `a straight line` names a line without bends, so it cannot be given any."""
+    `a straight line` names a line without bends, so it cannot be given any. A line `inside` a room takes every
+    point, its anchor included, relative to that room's anchor ([OBJ-2b])."""
     ax, ay = clauses.anchor
     assert not (straight and clauses.bends), "a straight line has no bends"
 
@@ -288,7 +289,8 @@ def line_object(vtt: Vtt, straight: str | None, clauses: LineClauses) -> dict:
     props: dict = {**clauses.decor.props(), "points": [stored(clauses.start), stored(clauses.end)]}
     if clauses.bends:
         props["bends"] = objs.bends_at(list(clauses.bends), (ax, ay))
-    return objs.line(x=ax, y=ay, **props)
+    placement = {} if parent is None else {"parent": vtt.objects.id_of(parent)}
+    return objs.line(x=ax, y=ay, **placement, **props)
 
 
 def points_match(actual: list[dict] | None, expected: list[tuple[float, float]], tolerance: float) -> bool:
@@ -583,9 +585,9 @@ def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, z: int | None
     vtt.seed(nick, objs.poi(props=outlined_props("poi", "rect", None, decor), **object_fields(vtt, x, y, w, h, z)))
 
 
-@given(rx("a{straight} line {nick}{clauses}", straight=STRAIGHT_WORD, nick=QUOTED("nick"), clauses=LINE_CLAUSES))
-def _(vtt: Vtt, straight: str | None, nick: str, clauses: LineClauses):
-    vtt.seed(nick, line_object(vtt, straight, clauses))
+@given(rx("a{straight} line {nick}{clauses}{inside}", straight=STRAIGHT_WORD, nick=QUOTED("nick"), clauses=LINE_CLAUSES, inside=OPT(" inside ", QUOTED("parent"))))
+def _(vtt: Vtt, straight: str | None, nick: str, clauses: LineClauses, parent: str | None):
+    vtt.seed(nick, line_object(vtt, straight, clauses, parent))
 
 
 @given(rx("a valid {kind} {nick}", kind=ENUM("kind", *VALID_KINDS), nick=QUOTED("nick")))
@@ -659,9 +661,9 @@ def _(vtt: Vtt, who: str, kind: str, n: int):
     vtt.post_op(who, objs.add_op(objs.build_object(kind, props=props)))
 
 
-@when(rx("{who} adds a{straight} line {nick}{clauses}", who=WHO(), straight=STRAIGHT_WORD, nick=QUOTED("nick"), clauses=LINE_CLAUSES))
-def _(vtt: Vtt, who: str, straight: str | None, nick: str, clauses: LineClauses):
-    vtt.add_object(who, nick, line_object(vtt, straight, clauses))
+@when(rx("{who} adds a{straight} line {nick}{clauses}{inside}", who=WHO(), straight=STRAIGHT_WORD, nick=QUOTED("nick"), clauses=LINE_CLAUSES, inside=OPT(" inside ", QUOTED("parent"))))
+def _(vtt: Vtt, who: str, straight: str | None, nick: str, clauses: LineClauses, parent: str | None):
+    vtt.add_object(who, nick, line_object(vtt, straight, clauses, parent))
 
 
 @when(rx("{who} adds a line {nick} with parent {parent}", who=WHO(), nick=QUOTED("nick"), parent=QUOTED("parent")))
@@ -890,6 +892,33 @@ def _(vtt: Vtt, nick: str, z: int, who: str):
 @then(rx("{nick} is a child of {parent} in {who}'s model", nick=QUOTED("nick"), parent=QUOTED("parent"), who=WHO()))
 def _(vtt: Vtt, nick: str, parent: str, who: str):
     expect_eventually(lambda: model_of(vtt, who, nick).get("parent") == vtt.objects.id_of(parent), RECEIVE_SECONDS, f"{nick!r} a child of {parent!r} in {who}'s model")
+
+
+def expect_new_line_parent(vtt: Vtt, who: str, parent: Callable[[], str]) -> None:
+    page = vtt.chamber_page(who)
+    line_id = page.new_object_id_of_kind("line")
+    page.barrier()
+
+    def parented() -> bool:
+        line = page.model_object(line_id)
+        return line is not None and (line.get("parent") or "") == parent()
+
+    expect_eventually(parented, RECEIVE_SECONDS, f"the new line with parent {parent()!r} in {who}'s model")
+
+
+@then(rx("the new line is a child of {parent} in {who}'s model", parent=QUOTED("parent"), who=WHO()))
+def _(vtt: Vtt, parent: str, who: str):
+    expect_new_line_parent(vtt, who, lambda: vtt.objects.id_of(parent))
+
+
+@then(rx("the new line is a child of the new room in {who}'s model", who=WHO()))
+def _(vtt: Vtt, who: str):
+    expect_new_line_parent(vtt, who, lambda: vtt.chamber_page(who).new_object_id_of_kind("room"))
+
+
+@then(rx("the new line has no parent in {who}'s model", who=WHO()))
+def _(vtt: Vtt, who: str):
+    expect_new_line_parent(vtt, who, lambda: "")
 
 
 @then(rx("{nick} is gone from {who}'s board", nick=QUOTED("nick"), who=WHO()))

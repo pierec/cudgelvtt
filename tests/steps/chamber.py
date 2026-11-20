@@ -984,11 +984,18 @@ class Chamber:
         assert "path" in entry, f"{object_id} has no path in {self.name}'s render list: {entry}"
         return [_point(p) for p in entry["path"]]
 
+    def world_anchor(self, obj: JSON) -> Point:
+        """An object's anchor in the world: a child's is relative to its room's ([OBJ-2b])."""
+        room = self.model_object(obj["parent"]) if obj.get("parent") else None
+        offset = (float(room["x"]), float(room["y"])) if room else (0.0, 0.0)
+        return (float(obj["x"]) + offset[0], float(obj["y"]) + offset[1])
+
     def line_bends(self, object_id: str) -> list[Point]:
-        """A line's bends in the world, from the model: its anchor plus each `{dx, dy}`."""
+        """A line's bends in the world, from the model: its world anchor plus each `{dx, dy}`."""
         line = self.model_object(object_id)
         assert line is not None, f"{object_id} is not in {self.name}'s model"
-        return [(float(line["x"]) + float(b["dx"]), float(line["y"]) + float(b["dy"])) for b in line["props"].get("bends") or []]
+        x, y = self.world_anchor(line)
+        return [(x + float(b["dx"]), y + float(b["dy"])) for b in line["props"].get("bends") or []]
 
     def span_middles(self, object_id: str) -> list[Point]:
         """Where the span handles of a selected line sit: the middle of the drawn part of each span ([UI-54])."""

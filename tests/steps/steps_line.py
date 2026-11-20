@@ -2,7 +2,7 @@
 
 from pytest_bdd import then, when
 
-from steps.harness import TOLERANCE, approx
+from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx
 from steps.rx import NUM, POINT, QUOTED, WHO, rx
 from steps.steps_common import END_WORD, DRAG_INTERMEDIATE, expect_op_event
 from steps.vtt import Vtt
@@ -22,3 +22,9 @@ def _(vtt: Vtt, who: str, target: str, nick: str, dx: float, dy: float):
     bends = effects[0]["patch"]["props"].get("bends")
     assert isinstance(bends, list) and len(bends) == 1, f"the effect leaves {nick!r} with bends {bends!r}, expected one bend"
     assert {"dx", "dy"} <= set(bends[0]) and approx(bends[0]["dx"], dx, TOLERANCE) and approx(bends[0]["dy"], dy, TOLERANCE), f"the effect leaves the bend of {nick!r} at {bends[0]}, expected dx {dx} and dy {dy}"
+
+
+@then(rx("{who} receives {nick} at {at} inside {parent}", who=WHO(), nick=QUOTED("nick"), at=POINT(), parent=QUOTED("parent")))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, parent: str):
+    room = vtt.objects.id_of(parent)
+    vtt.expect_observed(who, nick, lambda o: o.get("parent") == room and approx(o["x"], x, ECHO_TOLERANCE) and approx(o["y"], y, ECHO_TOLERANCE))

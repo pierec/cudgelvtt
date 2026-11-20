@@ -1597,45 +1597,47 @@ def _(vtt: Vtt, nick: str, who: str):
     expect_model(page, vtt.objects.id_of(nick), lambda obj: label_offset_of(obj) is None, f"{nick!r} without a label offset in {who}'s model")
 
 
-def world_bends(line: JSON) -> list[Point]:
-    return [(float(line["x"]) + float(b["dx"]), float(line["y"]) + float(b["dy"])) for b in line["props"].get("bends") or []]
+def world_bends(page: Chamber, line: JSON) -> list[Point]:
+    x, y = page.world_anchor(line)
+    return [(x + float(b["dx"]), y + float(b["dy"])) for b in line["props"].get("bends") or []]
 
 
-def bends_are(expected: list[Point]) -> Callable[[JSON], bool]:
-    return lambda line: same_points(world_bends(line), expected)
+def bends_are(page: Chamber, expected: list[Point]) -> Callable[[JSON], bool]:
+    return lambda line: same_points(world_bends(page, line), expected)
 
 
 @then(rx("{nick} has bends at {points} in {who}'s model", nick=QUOTED("nick"), points=POINTS, who=WHO()))
 def _(vtt: Vtt, nick: str, points: str, who: str):
     expected = parse_points(points)
-    expect_model(page_of(vtt, who), vtt.objects.id_of(nick), bends_are(expected), f"{nick!r} with bends at {expected} in {who}'s model")
+    page = page_of(vtt, who)
+    expect_model(page, vtt.objects.id_of(nick), bends_are(page, expected), f"{nick!r} with bends at {expected} in {who}'s model")
 
 
 @then(rx("{nick} has no bends in {who}'s model", nick=QUOTED("nick"), who=WHO()))
 def _(vtt: Vtt, nick: str, who: str):
     page = page_of(vtt, who)
     page.barrier()
-    expect_model(page, vtt.objects.id_of(nick), bends_are([]), f"{nick!r} without bends in {who}'s model")
+    expect_model(page, vtt.objects.id_of(nick), bends_are(page, []), f"{nick!r} without bends in {who}'s model")
 
 
 @then(rx("the new line has bends at {points} in {who}'s model", points=POINTS, who=WHO()))
 def _(vtt: Vtt, points: str, who: str):
     page = page_of(vtt, who)
     expected = parse_points(points)
-    expect_model(page, new_object_of_kind(page, "line"), bends_are(expected), f"the new line with bends at {expected} in {who}'s model")
+    expect_model(page, new_object_of_kind(page, "line"), bends_are(page, expected), f"the new line with bends at {expected} in {who}'s model")
 
 
 @then(rx("the new line has no bends in {who}'s model", who=WHO()))
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
     page.barrier()
-    expect_model(page, new_object_of_kind(page, "line"), bends_are([]), f"the new line without bends in {who}'s model")
+    expect_model(page, new_object_of_kind(page, "line"), bends_are(page, []), f"the new line without bends in {who}'s model")
 
 
 @then(rx("the new line has bends in {who}'s model", who=WHO()))
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
-    expect_model(page, new_object_of_kind(page, "line"), lambda line: len(world_bends(line)) > 0, f"the new line with bends in {who}'s model")
+    expect_model(page, new_object_of_kind(page, "line"), lambda line: len(world_bends(page, line)) > 0, f"the new line with bends in {who}'s model")
 
 
 @when(rx("{who} drags with the line tool through {points}", who=WHO(), points=CLICKED("points")))
