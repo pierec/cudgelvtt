@@ -572,7 +572,7 @@ an_image_needs_a_stored_upload_and_storage_to_answer :: proc(t: ^testing.T) {
 }
 
 @(test)
-structural_kinds_take_neither_parent_nor_rotation :: proc(t: ^testing.T) {
+rooms_take_no_parent_and_structural_kinds_no_rotation :: proc(t: ^testing.T) {
 	double: Storage_Double
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
@@ -588,7 +588,7 @@ structural_kinds_take_neither_parent_nor_rotation :: proc(t: ^testing.T) {
 	rope := test_line("rope", 0, 0, Free_End{0, 0}, Free_End{1, 1})
 	rope.parent = "hall"
 	_, rejection = submit_op(&chambers, chamber, client, add_op("op-3", rope))
-	testing.expect_value(t, rejection, Op_Rejection.line_cannot_have_parent)
+	testing.expect_value(t, rejection, Op_Rejection.none)
 
 	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "hall", kind = .room, patch = Object_Patch{rot = 45.0}})
 	testing.expect_value(t, rejection, Op_Rejection.rotation_not_allowed)
@@ -681,6 +681,49 @@ a_child_delete_frees_attached_ends_at_its_world_center :: proc(t: ^testing.T) {
 	testing.expect_value(t, double.appended[3].effects[0].patch.props.(Line_Props).points[1].(Free_End), Free_End{100, 91})
 	testing.expect_value(t, double.appended[3].effects[0].patch.props.(Line_Props).bends[0], Line_Bend{50, 140})
 	testing.expect_value(t, chamber.objects["rope"].props.(Line_Props).bends[0], Line_Bend{50, 140})
+}
+
+@(test)
+a_room_delete_converts_no_end_of_a_line_it_removes :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	hall := Object{id = "hall", kind = .room, x = 100, y = 100, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect}}
+	scrap := test_note("scrap", 5, 6)
+	scrap.parent = "hall"
+	scrap.w, scrap.h = 10, 10
+	rope := test_line("rope", 2, 2, Free_End{0, 0}, Attached_End{"scrap"})
+	rope.parent = "hall"
+
+	for object in ([]Object{hall, scrap, rope}) {
+		submit_op(&chambers, chamber, client, add_op(object.id, object))
+	}
+	submit_op(&chambers, chamber, client, Op{op_id = "op-delete", type = .delete, id = "hall"})
+
+	testing.expect_value(t, len(chamber.objects), 0)
+	testing.expect_value(t, len(double.appended[3].op.deleted), 2)
+	testing.expect_value(t, len(double.appended[3].effects), 0)
+}
+
+@(test)
+a_delete_frees_a_child_line_end_against_its_world_anchor :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	hall := Object{id = "hall", kind = .room, x = 100, y = 100, w = 40, h = 20, props = Room_Props{color = "#d9d2c3", shape = .rect}}
+	scrap := test_note("scrap", 120, 105)
+	scrap.w, scrap.h = 10, 10
+	rope := test_line("rope", 2, 2, Free_End{0, 0}, Attached_End{"scrap"})
+	rope.parent = "hall"
+
+	for object in ([]Object{hall, scrap, rope}) {
+		submit_op(&chambers, chamber, client, add_op(object.id, object))
+	}
+	submit_op(&chambers, chamber, client, Op{op_id = "op-delete", type = .delete, id = "scrap"})
+
+	testing.expect_value(t, chamber.objects["rope"].props.(Line_Props).points[1].(Free_End), Free_End{23, 8})
 }
 
 @(test)

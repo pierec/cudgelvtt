@@ -8,8 +8,8 @@ import { byZThenId } from "./order";
 import type { BoardObject, LineEnd, LineObject, NewObject, ObjectKind, Point } from "./wire";
 
 // A snapshot of copied objects as they were when copied, in the order to add them: each top-level object
-// world-parented at its world anchor, a room's children after it and against it ([UI-34i]), and lines after the
-// objects they stay attached to ([UI-34o]). `center` is the center of the box bounding them ([UI-34d]).
+// world-parented at its world anchor, a room's children after it and against it ([UI-34i]), and lines, a room's
+// included, after the objects they stay attached to ([UI-34o]). `center` is the center of the box bounding them ([UI-34d]).
 export interface Clipping {
   objects: NewObject[];
   center: Point;
@@ -39,28 +39,34 @@ function worldParented(object: BoardObject, objects: Objects): NewObject {
   return { ...withoutZ(object), parent: "", x: anchor.x, y: anchor.y } as NewObject;
 }
 
-function childrenOf(object: BoardObject, objects: Objects): NewObject[] {
+function childrenOf(object: BoardObject, objects: Objects): BoardObject[] {
   if (object.kind !== "room") {
     return [];
   }
 
-  return [...objects.values()].filter((child) => child.parent === object.id).sort(byZThenId).map(withoutZ);
+  return [...objects.values()].filter((child) => child.parent === object.id).sort(byZThenId);
 }
 
 // A line whose ends stay attached to the objects in the copy, any other end Free where it was ([UI-34j], [UI-34o]).
-function lineCopy(line: LineObject, copied: ReadonlySet<string>, objects: Objects): NewObject {
+// `placed` is the line as it goes into the copy, world-parented or still its room's child.
+function lineCopy(line: LineObject, placed: NewObject, copied: ReadonlySet<string>, objects: Objects): NewObject {
   const ends = lineEnds(line, objects);
+  const anchor = worldAnchor(line, objects);
   const points = line.props.points.map((end, index): LineEnd => {
     if ("object" in end && copied.has(end.object)) {
       return end;
     }
 
-    const at = ends[index] ?? line;
+    const at = ends[index] ?? anchor;
 
-    return { dx: at.x - line.x, dy: at.y - line.y };
+    return { dx: at.x - anchor.x, dy: at.y - anchor.y };
   });
 
-  return { ...withoutZ(line), props: { ...line.props, points } } as NewObject;
+  return { ...placed, props: { ...line.props, points } } as NewObject;
+}
+
+function isLine(object: BoardObject): object is LineObject {
+  return object.kind === "line";
 }
 
 function placedAmong(objects: readonly NewObject[]): Objects {
@@ -92,9 +98,14 @@ export function copyOf(selection: readonly string[], objects: Objects): Clipping
   const chosen = selection.map((id) => objects.get(id)).filter((object): object is BoardObject => object !== undefined);
   const chosenIds = new Set(chosen.map((object) => object.id));
   const topLevel = chosen.filter((object) => !chosenIds.has(object.parent));
-  const copied = topLevel.filter((object) => object.kind !== "line").flatMap((object) => [worldParented(object, objects), ...childrenOf(object, objects)]);
+  const children = topLevel.flatMap((object) => childrenOf(object, objects));
+  const withChildren = (object: BoardObject): NewObject[] => [worldParented(object, objects), ...childrenOf(object, objects).filter((child) => !isLine(child)).map(withoutZ)];
+  const copied = topLevel.filter((object) => !isLine(object)).flatMap(withChildren);
   const copiedIds = new Set(copied.map((object) => object.id));
-  const lines = topLevel.filter((object): object is LineObject => object.kind === "line").map((line) => lineCopy(line, copiedIds, objects));
+  const lines = [
+    ...topLevel.filter(isLine).map((line) => lineCopy(line, worldParented(line, objects), copiedIds, objects)),
+    ...children.filter(isLine).map((line) => lineCopy(line, withoutZ(line), copiedIds, objects)),
+  ];
   const all = [...copied, ...lines];
 
   return all.length > 0 ? { objects: all, center: boundingCenter(all) } : null;
@@ -138,11 +149,13 @@ function landedAlone(object: NewObject, travel: Point, objects: Objects, grid: n
   return { ...moved, ...dropPatch(moved, anchor, objects, grid) } as NewObject;
 }
 
-// Several objects land as a group move drops them, the first copied being the dragged one ([UI-34e]).
-function landedTogether(topLevel: readonly NewObject[], travel: Point, objects: Objects, grid: number): NewObject[] {
+// Several objects land as a group move drops them, the first copied being the dragged one ([UI-34e]); a line lands by
+// where its ends lie, wherever the objects they attach to in the copy land ([ROOM-2b]).
+function landedTogether(topLevel: readonly NewObject[], copy: readonly NewObject[], travel: Point, objects: Objects, grid: number): NewObject[] {
   const movers = topLevel as unknown as BoardObject[];
   const offset = groupOffset(movers[0]!, travel, objects, grid);
-  const patches = groupLandingPatches(movers, offset, objects);
+  const among: Objects = new Map([...objects, ...placedAmong(copy.filter((object) => object.parent !== ""))]);
+  const patches = groupLandingPatches(movers, offset, among);
 
   return topLevel.map((object) => ({ ...object, ...patches.get(object.id) }) as NewObject);
 }
@@ -163,7 +176,7 @@ export function pasted(clipping: Clipping, at: Point | null, objects: Objects, g
   const copy = renamed(clipping.objects, newId);
   const topLevel = copy.filter((object) => object.parent === "");
   const travel = pasteTravel(clipping.center, at, gridPeriod);
-  const landed = topLevel.length === 1 ? [landedAlone(topLevel[0]!, travel, objects, grid)] : landedTogether(topLevel, travel, objects, grid);
+  const landed = topLevel.length === 1 ? [landedAlone(topLevel[0]!, travel, objects, grid)] : landedTogether(topLevel, copy, travel, objects, grid);
   const landedById = new Map(landed.map((object) => [object.id, object]));
   const added = copy.map((object) => landedById.get(object.id) ?? object).sort(addOrder);
 

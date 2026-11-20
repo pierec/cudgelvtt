@@ -96,7 +96,7 @@ describe("line paths", () => {
     const near = objectsOf(room("a", 0, 0, 100, 100));
     const moved = objectsOf(room("a", 550, 250, 100, 100));
 
-    expect(lineBends(bent)).toEqual([{ x: 175, y: -75 }]);
+    expect(lineBends(bent, near)).toEqual([{ x: 175, y: -75 }]);
     expect(lineShape(bent, near).bends).toEqual([{ x: 175, y: -75 }]);
     expect(lineShape(bent, moved).bends).toEqual([{ x: 175, y: -75 }]);
   });
@@ -104,7 +104,7 @@ describe("line paths", () => {
   it("moves its bends with its anchor", () => {
     const bent = line("l", 10, 20, [{ dx: 0, dy: 0 }, { dx: 300, dy: 50 }], {}, [{ dx: 100, dy: 100 }]);
 
-    expect(lineBends({ ...bent, x: 23, y: 67 })).toEqual([{ x: 123, y: 167 }]);
+    expect(lineBends({ ...bent, x: 23, y: 67 }, new Map())).toEqual([{ x: 123, y: 167 }]);
   });
 
   it("finds the bend at a world point against the anchor, unsnapped", () => {
@@ -241,6 +241,6 @@ describe("drawing a line between attached objects", () => {
     const drawn = newLine("l2", arch, objects, 10, 10, 8)!;
 
     expect(drawn.props.points).toEqual([{ object: "a" }, { object: "b" }]);
-    expect(lineBends(drawn)).toEqual([{ x: 250, y: 300 }]);
+    expect(lineBends(drawn, objects)).toEqual([{ x: 250, y: 300 }]);
   });
 });

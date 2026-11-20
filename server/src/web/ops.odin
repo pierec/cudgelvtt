@@ -70,7 +70,7 @@ handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.
 	case .storage_failed:
 		respond_failure(response)
 
-	case .invalid_name, .immutable_field, .kind_mismatch, .invalid_size, .parent_not_room, .invalid_attachment, .invalid_grid_period, .invalid_line, .invalid_polygon, .room_cannot_have_parent, .line_cannot_have_parent, .rotation_not_allowed, .parent_without_coordinates, .unknown_image, .object_quota_exceeded:
+	case .invalid_name, .immutable_field, .kind_mismatch, .invalid_size, .parent_not_room, .invalid_attachment, .invalid_grid_period, .invalid_line, .invalid_polygon, .room_cannot_have_parent, .rotation_not_allowed, .parent_without_coordinates, .unknown_image, .object_quota_exceeded:
 		code, _ := reflect.enum_name_from_value(rejection)
 		respond_error(response, code, .Unprocessable_Content)
 	}

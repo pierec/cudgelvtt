@@ -74,7 +74,6 @@ Op_Rejection :: enum {
 	invalid_line,
 	invalid_polygon,
 	room_cannot_have_parent,
-	line_cannot_have_parent,
 	rotation_not_allowed,
 	parent_without_coordinates,
 	unknown_image,
@@ -363,14 +362,8 @@ valid_color :: proc(color: string) -> bool {
 
 @(private = "file")
 validate_structural_placement :: proc(object: Object) -> Op_Rejection {
-	if object.parent != "" {
-		#partial switch object.kind {
-		case .room:
-			return .room_cannot_have_parent
-
-		case .line:
-			return .line_cannot_have_parent
-		}
+	if object.parent != "" && object.kind == .room {
+		return .room_cannot_have_parent
 	}
 
 	if object.kind in STRUCTURAL_KINDS && object.rot != 0 {
@@ -590,7 +583,8 @@ deleted_children :: proc(chamber: ^Chamber, deleted: Object) -> []string {
 }
 
 // Frees line ends attached to the deleted object or any child going with it, at that object's last
-// world center ([LINE-4], [LINE-4c]). The returned conversions are ordered by id.
+// world center ([LINE-4], [LINE-4c]), except on lines this delete removes ([LINE-4e]). The returned
+// conversions are ordered by id.
 @(private = "file")
 release_object :: proc(chambers: ^Chambers, chamber: ^Chamber, deleted: Object, children: []string, touched: ^Touched) -> []Effect {
 	targets := make([dynamic]Deleting_Object, 0, len(children) + 1, context.temp_allocator)
@@ -603,8 +597,12 @@ release_object :: proc(chambers: ^Chambers, chamber: ^Chamber, deleted: Object, 
 
 	effects := make([dynamic]Effect, context.temp_allocator)
 	for _, object in chamber.objects {
+		if object.id == deleted.id || slice.contains(children, object.id) {
+			continue
+		}
+
 		if line, is_line := object.props.(Line_Props); is_line {
-			if freed, attached := freed_line(line, object, targets[:]); attached {
+			if freed, attached := freed_line(line, world_anchor(chamber, object), targets[:]); attached {
 				append(&effects, Effect{object.id, Object_Patch{props = freed}})
 			}
 		}
@@ -644,22 +642,22 @@ apply_effects :: proc(chambers: ^Chambers, chamber: ^Chamber, effects: []Effect,
 }
 
 @(private = "file")
-freed_line :: proc(line: Line_Props, object: Object, targets: []Deleting_Object) -> (freed: Line_Props, attached: bool) {
+freed_line :: proc(line: Line_Props, anchor: [2]f64, targets: []Deleting_Object) -> (freed: Line_Props, attached: bool) {
 	freed = line
 	freed.points = slice.clone(line.points, context.temp_allocator)
 
 	for &end in freed.points {
-		anchor, is_attached := end.(Attached_End)
+		attachment, is_attached := end.(Attached_End)
 		if !is_attached {
 			continue
 		}
 
 		for target in targets {
-			if anchor.object != target.id {
+			if attachment.object != target.id {
 				continue
 			}
 
-			end = Free_End{target.center.x - object.x, target.center.y - object.y}
+			end = Free_End{target.center.x - anchor.x, target.center.y - anchor.y}
 			attached = true
 			break
 		}
@@ -668,16 +666,21 @@ freed_line :: proc(line: Line_Props, object: Object, targets: []Deleting_Object)
 	return freed, attached
 }
 
-// A child's anchor is relative to its room's ([OBJ-2b]).
 @(private = "file")
 world_center :: proc(chamber: ^Chamber, object: Object) -> [2]f64 {
-	center := [2]f64{object.x + object.w / 2, object.y + object.h / 2}
+	return world_anchor(chamber, object) + {object.w / 2, object.h / 2}
+}
+
+// A child's anchor is relative to its room's ([OBJ-2b]).
+@(private = "file")
+world_anchor :: proc(chamber: ^Chamber, object: Object) -> [2]f64 {
+	anchor := [2]f64{object.x, object.y}
 
 	if room, parented := chamber.objects[object.parent]; parented && object.parent != "" {
-		center += {room.x, room.y}
+		anchor += {room.x, room.y}
 	}
 
-	return center
+	return anchor
 }
 
 @(private = "file")

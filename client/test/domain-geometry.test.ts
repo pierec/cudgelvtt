@@ -197,8 +197,17 @@ describe("dropping into rooms", () => {
     expect(dropParent(note("n", 0, 0, { w: 10, h: 10 }), { x: 10, y: 10 }, objects)?.id).toBe("a");
   });
 
-  it("gives rooms and lines no parent", () => {
+  it("gives rooms no parent", () => {
     expect(dropParent(room("r", 0, 0, 10, 10), { x: 60, y: 60 }, objectsOf(big))).toBeNull();
+  });
+
+  it("puts a line in the smallest room holding both its ends, whatever its bends", () => {
+    const objects = objectsOf(big, small, note("n", 10, 10, { parent: "small", w: 20, h: 20 }));
+    const bent = line("l", 0, 0, [{ object: "n" }, { dx: 30, dy: 30 }], {}, [{ dx: 500, dy: 500 }]);
+
+    expect(dropParent(bent, { x: 60, y: 60 }, objects)?.id).toBe("small");
+    expect(dropParent(bent, { x: 160, y: 160 }, objects)?.id).toBe("big");
+    expect(dropParent(bent, { x: 300, y: 300 }, objects)).toBeNull();
   });
 
   it("reparents a dropped object against its new room", () => {

@@ -115,10 +115,11 @@ describe("group drop patches", () => {
     expect(groupDropPatches(movers, { x: 0, y: 300 }, objects).get("n")).toEqual({ parent: "", x: 110, y: 410 });
   });
 
-  it("keeps a line world-parented, carrying its Free ends", () => {
+  it("parents a line by where both its ends land, carrying its Free ends", () => {
     const objects = objectsOf(room("hall", 0, 0, 500, 500), line("l", 10, 10, [{ dx: 0, dy: 0 }, { dx: 20, dy: 0 }]));
 
-    expect(groupDropPatches([objects.get("l")!], { x: 30, y: 30 }, objects).get("l")).toEqual({ parent: "", x: 40, y: 40 });
+    expect(groupDropPatches([objects.get("l")!], { x: 30, y: 30 }, objects).get("l")).toEqual({ parent: "hall", x: 40, y: 40 });
+    expect(groupDropPatches([objects.get("l")!], { x: 480, y: 30 }, objects).get("l")).toEqual({ parent: "", x: 490, y: 40 });
   });
 
   it("lands an object someone reparented since the press where the move takes it in the world", () => {

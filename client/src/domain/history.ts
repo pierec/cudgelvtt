@@ -317,7 +317,8 @@ export function changedIds(events: readonly { op: Op | AppliedOp; effects?: read
 }
 
 // The ops that take one record's op back ([UNDO-5], [UNDO-6], [UNDO-7]). A delete's children are added back after
-// their parent and before its effects restore each freed line end ([UNDO-7d], [UNDO-7c]).
+// their parent, its lines after the objects they may attach to, and before its effects restore each freed line end
+// ([UNDO-7d], [UNDO-7c]).
 export function inverseOps(record: OpRecord): ObjectOpDraft[] {
   const { op, before } = record;
 
@@ -332,13 +333,17 @@ export function inverseOps(record: OpRecord): ObjectOpDraft[] {
       return before
         ? [
             { type: "add", object: before },
-            ...(record.deletedBefore ?? []).map((object) => ({ type: "add" as const, object })),
+            ...linesLast(record.deletedBefore ?? []).map((object) => ({ type: "add" as const, object })),
             ...record.effects.filter((effect) => effect.before && !record.deleted?.includes(effect.id)).map(restoredEffect),
           ]
         : [];
   }
 
   return [];
+}
+
+function linesLast(objects: readonly BoardObject[]): BoardObject[] {
+  return [...objects.filter((object) => object.kind !== "line"), ...objects.filter((object) => object.kind === "line")];
 }
 
 function restoredEffect(effect: RecordedEffect): ObjectOpDraft {

@@ -1,27 +1,17 @@
 // Line ends, free or attached to objects, and the curves drawn between them through a line's bends ([LINE-*], [UI-17]).
 
 import { fittedKnots, sampleSpline } from "./curve";
-import { crossingsAlong, gridPoint, objectCenter, outlineContains, outlineDistance, pathLength, pointAlong, subPath, worldOutline } from "./geometry";
+import { crossingsAlong, dropParent, gridPoint, lineEndPoints, outlineContains, outlineDistance, pathLength, pointAlong, subPath, worldAnchor, worldOutline } from "./geometry";
 import type { Objects, Outline } from "./geometry";
 import type { Style } from "./model";
 import { drawOrder } from "./order";
-import type { BoardObject, LineBend, LineDash, LineEnd, LineObject, LineProps, LineWeight, NewObject, Point } from "./wire";
+import type { BoardObject, LineBend, LineDash, LineEnd, LineObject, LineProps, LineWeight, NewObject, ObjectPatch, Point } from "./wire";
 
-type Line = Pick<LineObject, "x" | "y" | "props">;
+type Line = Pick<LineObject, "parent" | "x" | "y" | "props">;
 
-// The world points a line's ends resolve to: a Free end against the line's anchor, an Attached end at its object's
-// center wherever that object is now ([LINE-3b], [UI-17]). An end whose object is gone stays at the anchor until
-// the delete's effects free it ([LINE-4b]).
+// The world points a line's ends resolve to, against its world anchor ([OBJ-2b], [lineEndPoints]).
 export function lineEnds(line: Line, objects: Objects): Point[] {
-  return (line.props?.points ?? []).map((end) => {
-    if (!("object" in end)) {
-      return { x: line.x + end.dx, y: line.y + end.dy };
-    }
-
-    const object = objects.get(end.object);
-
-    return object ? objectCenter(object, objects) : { x: line.x, y: line.y };
-  });
+  return lineEndPoints(line.props?.points ?? [], worldAnchor(line, objects), objects);
 }
 
 // How far along a path, walking forward (`direction` 1) or back from its far end (-1), it first goes from inside a
@@ -41,14 +31,17 @@ function attachedOutline(end: LineEnd, objects: Objects, dot: number): Outline |
   return object && worldOutline(object, objects, dot);
 }
 
-// A line's bends in the world, against its anchor; they stay put when an object its ends attach to moves ([LINE-6]).
-export function lineBends(line: Line): Point[] {
-  return (line.props?.bends ?? []).map((bend) => ({ x: line.x + bend.dx, y: line.y + bend.dy }));
+// A line's bends in the world, against its world anchor; they stay put when an object its ends attach to moves, and
+// follow the line and the room it is a child of ([LINE-6]).
+export function lineBends(line: Line, objects: Objects): Point[] {
+  const anchor = worldAnchor(line, objects);
+
+  return (line.props?.bends ?? []).map((bend) => ({ x: anchor.x + bend.dx, y: anchor.y + bend.dy }));
 }
 
-// A bend at a world point, against the line's anchor; never snapped ([UI-8b]).
-export function bendAt(line: Point, point: Point): LineBend {
-  return { dx: point.x - line.x, dy: point.y - line.y };
+// A bend at a world point, against the line's world anchor; never snapped ([UI-8b]).
+export function bendAt(anchor: Point, point: Point): LineBend {
+  return { dx: point.x - anchor.x, dy: point.y - anchor.y };
 }
 
 // The props of a line with `bends`, leaving `bends` out when there are none ([OBJ-14c]).
@@ -72,7 +65,7 @@ export interface LineShape {
 // its dot of world radius `dot` ([UI-31d]). Ends whose outlines leave nothing between them are not clipped.
 export function lineShape(line: Line, objects: Objects, dot = 0): LineShape {
   const ends = lineEnds(line, objects);
-  const bends = lineBends(line);
+  const bends = lineBends(line, objects);
   const knots = [ends[0]!, ...bends, ends[ends.length - 1]!];
   const { path, spanStarts } = sampleSpline(knots);
   const [first, last] = [line.props.points[0]!, line.props.points[line.props.points.length - 1]!];
@@ -130,7 +123,7 @@ export function attachmentAt(objects: Objects, point: Point, reach: number, dot 
 }
 
 // The end a line end released with the unsnapped pointer at `pointer` takes: Attached per [attachmentAt], or Free
-// against the line's anchor at `dropped`, where the end was carried to, snapped to `grid` ([LINE-5c]).
+// against the line's world anchor `line` at `dropped`, where the end was carried to, snapped to `grid` ([LINE-5c]).
 export function lineEndAt(line: Point, pointer: Point, dropped: Point, objects: Objects, reach: number, grid: number, dot = 0): LineEnd {
   const object = attachmentAt(objects, pointer, reach, dot);
   if (object) {
@@ -140,6 +133,22 @@ export function lineEndAt(line: Point, pointer: Point, dropped: Point, objects: 
   const at = gridPoint(dropped, grid);
 
   return { dx: at.x - line.x, dy: at.y - line.y };
+}
+
+// The patch parenting a line by where its ends now lie, keeping it where it is in the world ([LINE-7], [ROOM-3]);
+// empty when its parent stays.
+export function lineParentPatch(line: LineObject, objects: Objects): ObjectPatch {
+  const anchor = worldAnchor(line, objects);
+  const parent = dropParent(line, anchor, objects);
+  const parentId = parent?.id ?? "";
+
+  if (parentId === line.parent) {
+    return {};
+  }
+
+  const origin = parent ? worldAnchor(parent, objects) : { x: 0, y: 0 };
+
+  return { parent: parentId, x: anchor.x - origin.x, y: anchor.y - origin.y };
 }
 
 export function sameLineEnd(a: LineEnd | undefined, b: LineEnd | undefined): boolean {

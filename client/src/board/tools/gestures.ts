@@ -3,13 +3,13 @@
 import { aspectResizePatch, dragPosition, dropPatch, gridPoint, gridResizePatch, polygonVertices, reshapedPolygon, resizePatch, snapPeriod, worldAnchor } from "../../domain/geometry";
 import type { Objects, Size } from "../../domain/geometry";
 import { groupDragPatches, groupDropPatches, groupMovers, groupOffset } from "../../domain/group";
-import { bendAt, lineEndAt, newLine, sameLineEnd, withBends } from "../../domain/lines";
+import { bendAt, lineEndAt, lineParentPatch, newLine, sameLineEnd, withBends } from "../../domain/lines";
 import { objectsInside } from "../../domain/marquee";
 import { createPreview, gesturePatch, hasArea, newBox, pendingPlacement, poiShapeOf, previewedObjects, reframed } from "../../domain/model";
 import type { BoxKind } from "../../domain/model";
 import { panBy } from "../../domain/view";
 import { newId } from "../../domain/sync";
-import type { BoardObject, ImageProps, LabelOffset, LineProps, NewObject, ObjectPatch, OutlineProps, PatchField, Point, UpdateOpDraft } from "../../domain/wire";
+import type { BoardObject, ImageProps, LabelOffset, LineObject, LineProps, NewObject, ObjectPatch, OutlineProps, PatchField, Point, UpdateOpDraft } from "../../domain/wire";
 import { updateOf } from "../../domain/wire";
 import { HANDLE_REACH } from "../../render/pick";
 import type { BoardStore, Gesture, PointerAt, Tool } from "../../state/board.svelte";
@@ -102,7 +102,8 @@ function editGesture(store: BoardStore, pressed: Point, object: BoardObject, poi
 }
 
 // Dragging an end of the selected line attaches it to the object it is released over or near, or leaves it Free
-// where it is dropped ([LINE-5], [LINE-5b], [LINE-5c]).
+// where it is dropped ([LINE-5], [LINE-5b], [LINE-5c]); the release parents the line by where its ends then lie
+// ([LINE-7]).
 function lineEndGesture(store: BoardStore, pressed: Point): Gesture | null {
   const end = lineEndUnder(store, pressed);
   if (!end) {
@@ -116,7 +117,7 @@ function lineEndGesture(store: BoardStore, pressed: Point): Gesture | null {
   function draggedTo(basis: BoardObject, carried: Point): ObjectPatch {
     const props = basis.props as LineProps;
     const pointer = { x: carried.x + grab.x, y: carried.y + grab.y };
-    const moved = lineEndAt(basis, pointer, carried, store.shown, reach, grid, store.dotRadius());
+    const moved = lineEndAt(worldAnchor(basis, store.shown), pointer, carried, store.shown, reach, grid, store.dotRadius());
 
     if (sameLineEnd(moved, props.points[end!.index])) {
       return { props };
@@ -125,7 +126,14 @@ function lineEndGesture(store: BoardStore, pressed: Point): Gesture | null {
     return { props: { ...props, points: props.points.map((each, index) => (index === end!.index ? moved : each)) } };
   }
 
-  return editGesture(store, pressed, end.line, end.at, ["props"], draggedTo);
+  function releasedAt(basis: BoardObject, carried: Point): ObjectPatch {
+    const values = draggedTo(basis, carried);
+    const line = { ...basis, ...values } as LineObject;
+
+    return { ...values, ...lineParentPatch(line, store.shown) };
+  }
+
+  return editGesture(store, pressed, end.line, end.at, ["props"], draggedTo, releasedAt);
 }
 
 // Dragging a bend handle of the selected line moves that bend, and dragging the handle in the middle of a span
@@ -141,7 +149,7 @@ function lineBendGesture(store: BoardStore, pressed: Point): Gesture | null {
   function bentTo(basis: BoardObject, carried: Point): ObjectPatch {
     const props = basis.props as LineProps;
     const bends = props.bends ?? [];
-    const bend = bendAt(basis, carried);
+    const bend = bendAt(worldAnchor(basis, store.shown), carried);
     const moved = insert ? [...bends.slice(0, index), bend, ...bends.slice(index)] : bends.map((each, position) => (position === index ? bend : each));
 
     return { props: withBends(props, moved) };
@@ -359,7 +367,7 @@ function boxGesture(store: BoardStore, kind: BoxKind, pressed: Point): Gesture {
 
 // Dragging with the line tool draws a stroke, shown as drawn, which on release becomes a line bending through the
 // stroke simplified, each end attached or Free as a dragged end would be ([UI-16]); a click without a drag draws
-// nothing ([UI-24e]).
+// nothing ([UI-24e]). The line is parented by where its ends lie ([ROOM-2b], [ROOM-3]).
 function lineGesture(store: BoardStore, pressed: Point): Gesture {
   const id = newId();
   const grid = store.gestureGrid();
@@ -377,11 +385,12 @@ function lineGesture(store: BoardStore, pressed: Point): Gesture {
     },
 
     release() {
-      const line = newLine(id, stroke, store.shown, reach, grid, tolerance, store.toolStyle(), store.dotRadius());
-      if (!line) {
+      const drawn = newLine(id, stroke, store.shown, reach, grid, tolerance, store.toolStyle(), store.dotRadius());
+      if (!drawn) {
         return [];
       }
 
+      const line = { ...drawn, ...dropPatch(drawn, { x: drawn.x, y: drawn.y }, store.shown) } as NewObject;
       preview.adds.set(id, line);
 
       return [{ type: "add", object: line }];

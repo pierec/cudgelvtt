@@ -403,6 +403,18 @@ describe("records", () => {
     expect(inverseOps({ op: { type: "delete", id: "n" }, before, effects: [{ id: "gone", patch: { x: 1 }, before: null }] })).toEqual([{ type: "add", object: before }]);
   });
 
+  it("re-adds a deleted room's lines after its other children", () => {
+    const hall = room("r", 0, 0, 100, 100);
+    const rope = line("a", 1, 1, [{ object: "z" }, { object: "r" }], { parent: "r" });
+    const scrap = note("z", 5, 5, { parent: "r" });
+
+    expect(inverseOps({ op: { type: "delete", id: "r" }, before: hall, effects: [], deleted: ["a", "z"], deletedBefore: [rope, scrap] })).toEqual([
+      { type: "add", object: hall },
+      { type: "add", object: scrap },
+      { type: "add", object: rope },
+    ]);
+  });
+
   it("names the objects ops changed, never for a clear or meta", () => {
     expect(
       changedIds([

@@ -84,6 +84,28 @@ describe("copyOf", () => {
     expect(clipping.objects.at(-1)!.props).toMatchObject({ points: [{ object: "c" }, { object: "b" }] });
   });
 
+  it("carries a room's lines after its other children, still under the room", () => {
+    const objects = objectsOf(
+      room("r", 100, 100, 100, 100),
+      line("l", 5, 5, [{ object: "c" }, { object: "r" }], { parent: "r", z: 1 }),
+      note("c", 10, 10, { parent: "r", w: 20, h: 20, z: 2 }),
+    );
+    const clipping = copied(["r"], objects);
+
+    expect(clipping.objects.map((object) => [object.id, object.parent, object.x])).toEqual([
+      ["r", "", 100],
+      ["c", "r", 10],
+      ["l", "r", 5],
+    ]);
+    expect(clippingFrom(clippingText(clipping, "here"))).not.toBeNull();
+  });
+
+  it("copies a room's selected line world-parented, its Free ends against its world anchor", () => {
+    const objects = objectsOf(room("r", 100, 100, 100, 100), line("l", 5, 5, [{ dx: 0, dy: 0 }, { object: "r" }], { parent: "r" }));
+
+    expect(only(copied(["l"], objects).objects)).toMatchObject({ parent: "", x: 105, y: 105, props: { points: [{ dx: 0, dy: 0 }, { dx: 45, dy: 45 }] } });
+  });
+
   it("centers the copy on the box bounding every copied object", () => {
     const clipping = copied(["a", "b"], objectsOf(note("a", 100, 100, { w: 40, h: 40 }), note("b", 200, 100, { w: 40, h: 40 })));
 
@@ -129,6 +151,12 @@ describe("pasted", () => {
 
     expect(only(pasted(copied(["n"], objects), null, objects, 10, 10, ids()).objects)).toMatchObject({ x: 110, y: 110 });
     expect(only(pasted(copied(["n"], objects), null, objects, 0, 0, ids()).objects)).toMatchObject({ x: 120, y: 120 });
+  });
+
+  it("parents a pasted line to the room both its ends land in", () => {
+    const objects = objectsOf(room("r", 200, 100, 200, 200), line("l", 10, 10, [{ dx: 0, dy: 0 }, { dx: 40, dy: 0 }]));
+
+    expect(only(pasted(copied(["l"], objects), { x: 300, y: 200 }, objects, 0, 10, ids()).objects)).toMatchObject({ parent: "r", x: 80, y: 100 });
   });
 
   it("adds a room before its children, which go under the new room and stay out of the selection", () => {

@@ -1,7 +1,7 @@
 // World geometry of objects: anchors, outlines, grid snapping, resizing, dropping into rooms, and paths.
 
 import { byZThenId } from "./order";
-import type { BoardObject, LabelOffset, NewObject, ObjectPatch, OutlineProps, Point, Props, RoomObject, Shape, Vertex } from "./wire";
+import type { BoardObject, LabelOffset, LineEnd, NewObject, ObjectPatch, OutlineProps, Point, Props, RoomObject, Shape, Vertex } from "./wire";
 
 export type Objects = ReadonlyMap<string, BoardObject>;
 
@@ -42,7 +42,7 @@ export interface Placement {
 }
 
 const EPSILON = 1e-9;
-const CHILD_KINDS = ["note", "image", "poi"];
+const CHILD_KINDS = ["note", "image", "poi", "line"];
 const WALL_REACH = 0.4;
 const ELLIPSE_SAMPLES = 64;
 
@@ -468,18 +468,43 @@ export function roomContains(room: BoardObject | NewObject, point: Point, object
   return outlineContains(worldOutline(room, objects), point);
 }
 
-// The room an object dropped with its anchor at `anchor` belongs to: the smallest room containing its
-// center, the topmost on a tie ([ROOM-3b], [ROOM-3c]). Rooms and lines take no parent.
+// The world points a line anchored at `anchor` in the world has its ends at: a Free end against that anchor, an
+// Attached end at its object's center wherever that object is now ([LINE-3b], [UI-17]). An end whose object is gone
+// stays at the anchor until the delete's effects free it ([LINE-4b]).
+export function lineEndPoints(points: readonly LineEnd[], anchor: Point, objects: Objects): Point[] {
+  return points.map((end) => {
+    if (!("object" in end)) {
+      return { x: anchor.x + end.dx, y: anchor.y + end.dy };
+    }
+
+    const object = objects.get(end.object);
+
+    return object ? objectCenter(object, objects) : anchor;
+  });
+}
+
+// The points that must lie within a room for an object anchored at `anchor` to be inside it: a line's ends, its bends
+// playing no part ([ROOM-2b]), or any other object's center ([ROOM-2]).
+function containedPoints(object: BoardObject | NewObject, anchor: Point, objects: Objects): Point[] {
+  if (object.kind === "line") {
+    return lineEndPoints(object.props.points ?? [], anchor, objects);
+  }
+
+  return [{ x: anchor.x + object.w / 2, y: anchor.y + object.h / 2 }];
+}
+
+// The room an object dropped with its anchor at `anchor` belongs to: the smallest room containing it, the topmost on
+// a tie ([ROOM-3b], [ROOM-3c]). Rooms take no parent.
 export function dropParent(object: BoardObject | NewObject, anchor: Point, objects: Objects): RoomObject | null {
   if (!CHILD_KINDS.includes(object.kind)) {
     return null;
   }
 
-  const center = { x: anchor.x + object.w / 2, y: anchor.y + object.h / 2 };
+  const points = containedPoints(object, anchor, objects);
   let best: RoomObject | null = null;
 
   for (const room of objects.values()) {
-    if (room.kind !== "room" || room.id === object.id || !roomContains(room, center, objects)) {
+    if (room.kind !== "room" || room.id === object.id || !points.every((point) => roomContains(room, point, objects))) {
       continue;
     }
 
