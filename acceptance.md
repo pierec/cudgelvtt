@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 431/431. Scenarios passing: 777/777.
+IDs green: 444/444. Scenarios passing: 806/806.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -95,8 +95,9 @@ IDs green: 431/431. Scenarios passing: 777/777.
 | OBJ-10 | GREEN | 2 | http |
 | OBJ-10b | GREEN | 2 | ui |
 | OBJ-13 | GREEN | 4 | http |
-| OBJ-14 | GREEN | 3 | http |
+| OBJ-14 | GREEN | 4 | http |
 | OBJ-14b | GREEN | 1 | http |
+| OBJ-14c | GREEN | 2 | http |
 | OBJ-15 | GREEN | 4 | http |
 | OBJ-15b | GREEN | 3 | http, ui |
 | OBJ-16 | GREEN | 3 | http, ui |
@@ -122,13 +123,15 @@ IDs green: 431/431. Scenarios passing: 777/777.
 | LINE-1 | GREEN | 2 | http |
 | LINE-2 | GREEN | 2 | http |
 | LINE-3 | GREEN | 2 | http |
-| LINE-3b | GREEN | 6 | http, ui |
-| LINE-4 | GREEN | 2 | http |
+| LINE-3b | GREEN | 7 | http, ui |
+| LINE-4 | GREEN | 3 | http |
 | LINE-4b | GREEN | 3 | http, ui |
 | LINE-4c | GREEN | 2 | http, ui |
+| LINE-4d | GREEN | 1 | http |
 | LINE-5 | GREEN | 10 | ui |
 | LINE-5b | GREEN | 4 | ui |
 | LINE-5c | GREEN | 4 | ui |
+| LINE-6 | GREEN | 1 | ui |
 | OPS-1 | GREEN | 4 | http |
 | OPS-2 | GREEN | 2 | http |
 | OPS-2b | GREEN | 1 | http |
@@ -154,13 +157,13 @@ IDs green: 431/431. Scenarios passing: 777/777.
 | OPS-10j | GREEN | 1 | http |
 | OPS-10l | GREEN | 1 | http |
 | OPS-10n | GREEN | 4 | http |
-| OPS-10o | GREEN | 9 | http |
+| OPS-10o | GREEN | 11 | http |
 | OPS-10q | GREEN | 1 | http |
 | OPS-10r | GREEN | 1 | http |
 | OPS-10s | GREEN | 2 | http |
 | OPS-10t | GREEN | 3 | http |
 | OPS-10w | GREEN | 2 | http |
-| OPS-10x | GREEN | 2 | http |
+| OPS-10x | GREEN | 3 | http |
 | OPS-10y | GREEN | 3 | http |
 | OPS-10z | GREEN | 5 | http |
 | OPS-11 | GREEN | 1 | http |
@@ -191,7 +194,7 @@ IDs green: 431/431. Scenarios passing: 777/777.
 | SYNC-12 | GREEN | 5 | ui |
 | UNDO-1 | GREEN | 2 | ui |
 | UNDO-2 | GREEN | 2 | ui |
-| UNDO-3 | GREEN | 1 | ui |
+| UNDO-3 | GREEN | 2 | ui |
 | UNDO-3b | GREEN | 1 | ui |
 | UNDO-4 | GREEN | 1 | ui |
 | UNDO-5 | GREEN | 1 | ui |
@@ -291,7 +294,7 @@ IDs green: 431/431. Scenarios passing: 777/777.
 | UI-7c | GREEN | 4 | ui |
 | UI-7b | GREEN | 5 | ui |
 | UI-8 | GREEN | 2 | ui |
-| UI-8b | GREEN | 11 | ui |
+| UI-8b | GREEN | 12 | ui |
 | UI-8c | GREEN | 7 | ui |
 | UI-8d | GREEN | 3 | ui |
 | UI-8e | GREEN | 8 | ui |
@@ -309,17 +312,18 @@ IDs green: 431/431. Scenarios passing: 777/777.
 | UI-15 | GREEN | 4 | ui |
 | UI-15b | GREEN | 4 | ui |
 | UI-15c | GREEN | 3 | ui |
-| UI-16 | GREEN | 3 | ui |
+| UI-16 | GREEN | 5 | ui |
+| UI-16c | GREEN | 1 | ui |
+| UI-16d | GREEN | 1 | ui |
+| UI-16e | GREEN | 1 | ui |
 | UI-17 | GREEN | 5 | ui |
-| UI-17b | GREEN | 4 | ui |
-| UI-17c | GREEN | 3 | ui |
-| UI-17d | GREEN | 2 | ui |
-| UI-17e | GREEN | 5 | ui |
-| UI-18 | GREEN | 2 | ui |
+| UI-17d | GREEN | 3 | ui |
+| UI-17e | GREEN | 4 | ui |
 | UI-22 | GREEN | 3 | ui |
 | UI-22b | GREEN | 3 | ui |
 | UI-22c | GREEN | 2 | ui |
-| UI-22d | GREEN | 2 | ui |
+| UI-22e | GREEN | 2 | ui |
+| UI-22d | GREEN | 3 | ui |
 | UI-24b | GREEN | 4 | ui |
 | UI-24c | GREEN | 2 | ui |
 | UI-24d | GREEN | 1 | ui |
@@ -361,7 +365,7 @@ IDs green: 431/431. Scenarios passing: 777/777.
 | UI-33 | GREEN | 5 | ui |
 | UI-33b | GREEN | 1 | ui |
 | UI-33c | GREEN | 5 | ui |
-| UI-33d | GREEN | 6 | ui |
+| UI-33d | GREEN | 7 | ui |
 | UI-33e | GREEN | 1 | ui |
 | UI-33f | GREEN | 2 | ui |
 | UI-34 | GREEN | 2 | ui |
@@ -381,14 +385,15 @@ IDs green: 431/431. Scenarios passing: 777/777.
 | UI-34p | GREEN | 1 | ui |
 | UI-35 | GREEN | 6 | ui |
 | UI-35b | GREEN | 2 | ui |
-| UI-36 | GREEN | 3 | ui |
+| UI-36 | GREEN | 5 | ui |
 | UI-36b | GREEN | 1 | ui |
 | UI-37 | GREEN | 1 | ui |
 | UI-37b | GREEN | 1 | ui |
 | UI-37c | GREEN | 2 | ui |
 | UI-37d | GREEN | 1 | ui |
-| UI-37e | GREEN | 2 | ui |
+| UI-37e | GREEN | 3 | ui |
 | UI-37f | GREEN | 1 | ui |
+| UI-37g | GREEN | 3 | ui |
 | UI-38 | GREEN | 1 | ui |
 | UI-38b | GREEN | 1 | ui |
 | UI-38c | GREEN | 1 | ui |
@@ -421,9 +426,10 @@ IDs green: 431/431. Scenarios passing: 777/777.
 | UI-45 | GREEN | 2 | ui |
 | UI-47 | GREEN | 1 | ui |
 | UI-47b | GREEN | 3 | ui |
-| UI-47c | GREEN | 2 | ui |
+| UI-47c | GREEN | 3 | ui |
 | UI-47d | GREEN | 2 | ui |
-| UI-48 | GREEN | 5 | ui |
+| UI-47e | GREEN | 2 | ui |
+| UI-48 | GREEN | 6 | ui |
 | UI-48b | GREEN | 1 | ui |
 | UI-48c | GREEN | 1 | ui |
 | UI-48d | GREEN | 3 | ui |
@@ -435,6 +441,13 @@ IDs green: 431/431. Scenarios passing: 777/777.
 | UI-50 | GREEN | 1 | ui |
 | UI-51 | GREEN | 2 | ui |
 | UI-52 | GREEN | 1 | ui |
+| UI-53 | GREEN | 3 | ui |
+| UI-54 | GREEN | 3 | ui |
+| UI-55 | GREEN | 1 | ui |
+| UI-56 | GREEN | 2 | ui |
+| UI-57 | GREEN | 2 | ui |
+| UI-58 | GREEN | 2 | ui |
+| UI-59 | GREEN | 2 | ui |
 
 ## Scenarios
 
@@ -555,7 +568,9 @@ IDs green: 431/431. Scenarios passing: 777/777.
 | line.feature | The delete event carries the line conversion | PASS |
 | line.feature | A deleted child frees ends at its world center | PASS |
 | line.feature | A cascaded child frees its line ends | PASS |
+| line.feature | A delete keeps the bends of a freed line | PASS |
 | line.feature | An attached end follows a moved room | PASS |
+| line.feature | A line's bends stay put when its room moves | PASS |
 | line.feature | An attached end follows a resized room | PASS |
 | line.feature | An end attached to a child follows its room | PASS |
 | line.feature | The client applies the line conversion | PASS |
@@ -641,7 +656,9 @@ IDs green: 431/431. Scenarios passing: 777/777.
 | obj.feature | A dropped image fits the default size | PASS |
 | obj.feature | A line carries its props | PASS |
 | obj.feature | A line can mix a free end and an attached end | PASS |
-| obj.feature | A line keeps its route | PASS |
+| obj.feature | A line keeps its style | PASS |
+| obj.feature | A line keeps its bends | PASS |
+| obj.feature | A line without bends carries no bends | PASS |
 | obj.feature | A line with a size is rejected | PASS |
 | obj.feature | A POI carries its props | PASS |
 | obj.feature | A polygon POI carries its points | PASS |
@@ -687,10 +704,13 @@ IDs green: 431/431. Scenarios passing: 777/777.
 | ops.feature | A malformed op is rejected | PASS |
 | ops.feature | A point room is rejected | PASS |
 | ops.feature | An ellipse POI is rejected | PASS |
-| ops.feature | An unknown line route is rejected | PASS |
+| ops.feature | An unknown line weight or dash is rejected | PASS |
+| ops.feature | A line carrying a retired prop is rejected | PASS |
+| ops.feature | A line bend attached to an object is rejected | PASS |
 | ops.feature | A line end addressing a wall is rejected | PASS |
 | ops.feature | A line holds exactly two ends | PASS |
-| ops.feature | A line needs positive width | PASS |
+| ops.feature | A line holds at most 32 bends | PASS |
+| ops.feature | A line with 32 bends is accepted | PASS |
 | ops.feature | A polygon needs 3 to 64 points | PASS |
 | ops.feature | A polygon may have 3 to 64 points | PASS |
 | ops.feature | A polygon point lies within the box | PASS |
@@ -984,19 +1004,40 @@ IDs green: 431/431. Scenarios passing: 777/777.
 | ui.feature | The close button ends editing and keeps the note selected | PASS |
 | ui.feature | The toolbar has no paintbrush control | PASS |
 | ui.feature | The test seam exposes the mapping hooks | PASS |
-| ui.feature | Dragging with the line tool draws an elbow line | PASS |
-| ui.feature | An elbow between free ends turns as a Z | PASS |
-| ui.feature | An elbow leaves along the axis on which its ends lie farther apart | PASS |
-| ui.feature | An elbow between level ends is one segment | PASS |
-| ui.feature | An elbow between rooms runs from outline to outline | PASS |
-| ui.feature | An attached elbow leaves its room along the longer axis | PASS |
-| ui.feature | An elbow is redrawn when its room moves | PASS |
-| ui.feature | An elbow between ends equally far apart on both axes leaves horizontally | PASS |
-| ui.feature | A straight line is one segment | PASS |
-| ui.feature | A straight line stops at its room's outline | PASS |
+| ui.feature | Dragging with the line tool draws a line | PASS |
+| ui.feature | A near-straight drag draws a line without bends | PASS |
+| ui.feature | A curved drag draws a line through bends | PASS |
+| ui.feature | A drag that starts and ends on one room adds no line | PASS |
+| ui.feature | A line is drawn through its bends as a curve | PASS |
+| ui.feature | A line is drawn through several bends in order | PASS |
+| ui.feature | A line between rooms runs from outline to outline | PASS |
+| ui.feature | A line is redrawn when its room moves | PASS |
+| ui.feature | A line without bends is one segment | PASS |
+| ui.feature | A line without bends stops at its room's outline | PASS |
 | ui.feature | A line stops at an ellipse's drawn outline | PASS |
-| ui.feature | The route picker changes a line's route | PASS |
-| ui.feature | The route picker offers the two routes | PASS |
+| ui.feature | Dragging a bend handle moves the bend | PASS |
+| ui.feature | A dragged bend keeps its exact position | PASS |
+| ui.feature | Undoing a bend drag restores the bend | PASS |
+| ui.feature | Dragging a span handle inserts a bend | PASS |
+| ui.feature | A span handle inserts the bend between its knots | PASS |
+| ui.feature | A line with 32 bends takes no more | PASS |
+| ui.feature | Double-clicking a bend handle removes the bend | PASS |
+| ui.feature | Dragging a fully attached line moves its bends | PASS |
+| ui.feature | Dragging a line with a free end carries its bends | PASS |
+| ui.feature | A group move carries a fully attached line's bends | PASS |
+| ui.feature | A duplicated line keeps its bends beside the original | PASS |
+| ui.feature | A curved line inside the rectangle is selected | PASS |
+| ui.feature | A curved line whose bow leaves the rectangle stays unselected | PASS |
+| ui.feature | The weight picker changes a line's weight | PASS |
+| ui.feature | The weight picker offers three weights | PASS |
+| ui.feature | The dash picker changes a line's dash | PASS |
+| ui.feature | The dash picker offers three dashes | PASS |
+| ui.feature | The color input changes a line's color | PASS |
+| ui.feature | A selected line's swatch row offers line inks | PASS |
+| ui.feature | A color committed for a line leads its swatch row | PASS |
+| ui.feature | A color committed for a line stays out of POI swatches | PASS |
+| ui.feature | A color committed for a POI stays out of line swatches | PASS |
+| ui.feature | The default swatch restores a line's default color | PASS |
 | ui.feature | A committed color joins the swatches | PASS |
 | ui.feature | An untouched chamber offers pastel swatches | PASS |
 | ui.feature | Clicking a pastel swatch keeps its place | PASS |
@@ -1107,9 +1148,10 @@ IDs green: 431/431. Scenarios passing: 777/777.
 | ui.feature | A shape chosen for the room tool shapes the drawn room | PASS |
 | ui.feature | A shape chosen for the POI tool shapes the placed POI | PASS |
 | ui.feature | A color chosen for the POI tool colors the placed POI | PASS |
-| ui.feature | A route chosen for the line tool routes the drawn line | PASS |
+| ui.feature | A dash chosen for the line tool styles the drawn line | PASS |
 | ui.feature | A polygon takes the tool's color and stays a polygon | PASS |
 | ui.feature | A placing tool's options start at its kind's defaults | PASS |
+| ui.feature | The line tool's options start at the line defaults | PASS |
 | ui.feature | A tool option holds for later placements | PASS |
 | ui.feature | A tool option survives switching tools | PASS |
 | ui.feature | A reload resets tool options | PASS |
