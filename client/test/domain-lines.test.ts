@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { attachmentAt, lineEndAt, lineEnds, linePath, newLine, sameLineEnd } from "../src/domain/lines";
+import { MAX_LINE_BENDS, attachmentAt, bendAt, lineBends, lineEndAt, lineEnds, linePath, lineShape, newLine, sameLineEnd, withBends } from "../src/domain/lines";
 import { applyOpEvent, applySnapshot, createModel } from "../src/domain/model";
 import { line, note, objectsOf, opEvent, room } from "./domain-fixtures";
 
@@ -63,14 +63,74 @@ describe("line paths", () => {
     expect(linePath(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 30, dy: 40 }]), new Map())).toEqual([{ x: 0, y: 0 }, { x: 30, y: 40 }]);
   });
 
-  it("bends an elbow halfway along the wider axis", () => {
-    const wide = line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 40 }], {}, "elbow");
-    const tall = line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 40, dy: 100 }], {}, "elbow");
-    const level = line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }], {}, "elbow");
+  it("curves through each bend, against its anchor", () => {
+    const path = linePath(line("l", 10, 10, [{ dx: 0, dy: 0 }, { dx: 200, dy: 0 }], {}, [{ dx: 100, dy: 50 }]), new Map());
 
-    expect(linePath(wide, new Map())).toEqual([{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 40 }, { x: 100, y: 40 }]);
-    expect(linePath(tall, new Map())).toEqual([{ x: 0, y: 0 }, { x: 0, y: 50 }, { x: 40, y: 50 }, { x: 40, y: 100 }]);
-    expect(linePath(level, new Map())).toEqual([{ x: 0, y: 0 }, { x: 100, y: 0 }]);
+    expect(path[0]).toEqual({ x: 10, y: 10 });
+    expect(path.at(-1)).toEqual({ x: 210, y: 10 });
+    expect(path).toContainEqual({ x: 110, y: 60 });
+    expect(path.length).toBeGreaterThan(10);
+  });
+
+  it("ignores a route stored by an older client", () => {
+    const legacy = line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 40 }]);
+    (legacy.props as unknown as Record<string, unknown>).route = "elbow";
+
+    expect(linePath(legacy, new Map())).toEqual([{ x: 0, y: 0 }, { x: 100, y: 40 }]);
+  });
+
+  it("clips a curved line where it leaves an attached outline", () => {
+    const objects = objectsOf(room("a", 0, 0, 100, 100), room("b", 300, 0, 100, 100));
+    const path = linePath(line("l", 0, 0, [{ object: "a" }, { object: "b" }], {}, [{ dx: 200, dy: 200 }]), objects);
+
+    const onEdge = (point: { x: number; y: number }, side: number): number => Math.min(Math.abs(point.x - side), Math.abs(point.y - 100));
+
+    expect(onEdge(path[0]!, 100)).toBeCloseTo(0, 6);
+    expect(path[0]!.y).toBeGreaterThan(50);
+    expect(onEdge(path.at(-1)!, 300)).toBeCloseTo(0, 6);
+    expect(path).toContainEqual({ x: 200, y: 200 });
+  });
+
+  it("keeps its bends in the world when an attached object moves, with no op", () => {
+    const bent = line("l", 10, 20, [{ object: "a" }, { dx: 300, dy: 50 }], {}, [{ dx: 165, dy: -95 }]);
+    const near = objectsOf(room("a", 0, 0, 100, 100));
+    const moved = objectsOf(room("a", 550, 250, 100, 100));
+
+    expect(lineBends(bent)).toEqual([{ x: 175, y: -75 }]);
+    expect(lineShape(bent, near).bends).toEqual([{ x: 175, y: -75 }]);
+    expect(lineShape(bent, moved).bends).toEqual([{ x: 175, y: -75 }]);
+  });
+
+  it("moves its bends with its anchor", () => {
+    const bent = line("l", 10, 20, [{ dx: 0, dy: 0 }, { dx: 300, dy: 50 }], {}, [{ dx: 100, dy: 100 }]);
+
+    expect(lineBends({ ...bent, x: 23, y: 67 })).toEqual([{ x: 123, y: 167 }]);
+  });
+
+  it("finds the bend at a world point against the anchor, unsnapped", () => {
+    expect(bendAt({ x: 10, y: 20 }, { x: 77.5, y: 91 })).toEqual({ dx: 67.5, dy: 71 });
+  });
+
+  it("leaves an empty bends out of the props", () => {
+    const props = line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 1, dy: 1 }], {}, [{ dx: 5, dy: 5 }]).props;
+
+    expect(withBends(props, [])).not.toHaveProperty("bends");
+    expect(withBends(props, [{ dx: 1, dy: 2 }]).bends).toEqual([{ dx: 1, dy: 2 }]);
+  });
+
+  it("offers a span handle between the knots of a looped line", () => {
+    const objects = objectsOf(room("a", 0, 0, 100, 100));
+    const looped = line("l", 0, 0, [{ object: "a" }, { object: "a" }], {}, [{ dx: 50, dy: 300 }]);
+
+    expect(lineShape(looped, objects).bends).toEqual([{ x: 50, y: 300 }]);
+    expect(lineShape(looped, objects).middles).toHaveLength(2);
+  });
+
+  it("offers each span's handle in the middle of what is drawn of it", () => {
+    const objects = objectsOf(room("a", 0, 0, 100, 100));
+    const shape = lineShape(line("l", 0, 0, [{ object: "a" }, { dx: 300, dy: 50 }]), objects);
+
+    expect(shape.middles).toEqual([{ x: 200, y: 50 }]);
   });
 
   it("stops where it leaves the outline of each attached object", () => {
@@ -104,8 +164,8 @@ describe("attaching", () => {
     expect(lineEndAt({ x: 100, y: 100 }, { x: 50, y: 50 }, { x: 403, y: 398 }, objects, 10, 10)).toEqual({ object: "n" });
   });
 
-  it("draws a new elbow line anchored at its snapped start", () => {
-    expect(newLine("l2", { x: 302, y: 301 }, { x: 50, y: 50 }, objects, 10, 10)).toEqual({
+  it("draws a new line anchored at its snapped start", () => {
+    expect(newLine("l2", [{ x: 302, y: 301 }, { x: 50, y: 50 }], objects, 10, 10, 8)).toEqual({
       id: "l2",
       kind: "line",
       parent: "",
@@ -114,19 +174,73 @@ describe("attaching", () => {
       w: 0,
       h: 0,
       rot: 0,
-      props: { width: 4, route: "elbow", color: "#6b5b45", label: "", points: [{ dx: 0, dy: 0 }, { object: "n" }] },
+      props: { weight: "fine", dash: "solid", color: "#4a4036", label: "", points: [{ dx: 0, dy: 0 }, { object: "n" }] },
     });
   });
 
-  it("draws a new line with the route of its style", () => {
-    expect(newLine("l2", { x: 302, y: 301 }, { x: 50, y: 50 }, objects, 10, 10, { route: "straight", color: "#aa0000" })?.props).toMatchObject({ route: "straight", color: "#6b5b45" });
+  it("draws a new line with the weight, dash and color of its style", () => {
+    expect(newLine("l2", [{ x: 302, y: 301 }, { x: 50, y: 50 }], objects, 10, 10, 8, { weight: "bold", dash: "dotted", color: "#aa0000" })?.props).toMatchObject({ weight: "bold", dash: "dotted", color: "#aa0000" });
   });
 
-  it("ignores a route its style does not know", () => {
-    expect(newLine("l2", { x: 302, y: 301 }, { x: 50, y: 50 }, objects, 10, 10, { route: "manual" })?.props).toMatchObject({ route: "elbow" });
+  it("ignores a style it does not know", () => {
+    expect(newLine("l2", [{ x: 302, y: 301 }, { x: 50, y: 50 }], objects, 10, 10, 8, { weight: "huge", dash: "wavy", color: "red" })?.props).toMatchObject({ weight: "fine", dash: "solid", color: "#4a4036" });
   });
 
   it("refuses a line whose ends come to the same", () => {
-    expect(newLine("l2", { x: 40, y: 40 }, { x: 60, y: 60 }, objects, 10, 10)).toBeNull();
+    expect(newLine("l2", [{ x: 40, y: 40 }, { x: 60, y: 60 }], objects, 10, 10, 8)).toBeNull();
+    expect(newLine("l2", [{ x: 400, y: 400 }], objects, 10, 10, 8)).toBeNull();
+  });
+
+  it("draws a near-straight stroke as a line with no bends", () => {
+    const wobbly = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((step) => ({ x: 400 + step * 30, y: 400 + (step % 2 ? 3 : -3) }));
+
+    expect(newLine("l2", wobbly, objects, 10, 10, 8)?.props.bends).toBeUndefined();
+  });
+
+  it("bends a curved stroke through its turns, relative to the anchor, unsnapped", () => {
+    const hook = [
+      { x: 302, y: 301 },
+      { x: 350, y: 303 },
+      { x: 401, y: 302 },
+      { x: 403, y: 350 },
+      { x: 404, y: 401 },
+    ];
+
+    expect(newLine("l2", hook, objects, 10, 10, 8)?.props.bends).toEqual([{ dx: 101, dy: 2 }]);
+  });
+
+  it("drops bends a stroke made inside an outline its end attaches to", () => {
+    const fromNote = [
+      { x: 30, y: 30 },
+      { x: 90, y: 40 },
+      { x: 60, y: 70 },
+      { x: 400, y: 400 },
+    ];
+
+    const drawn = newLine("l2", fromNote, objects, 10, 10, 8)?.props;
+
+    expect(drawn).toMatchObject({ points: [{ object: "n" }, { dx: 370, dy: 370 }] });
+    expect(drawn?.bends).toBeUndefined();
+  });
+
+  it("gives a line no more bends than it may have", () => {
+    const zigzag = Array.from({ length: 200 }, (_, step) => ({ x: 400 + step * 5, y: 400 + (step % 2 ? 40 : 0) }));
+
+    expect(newLine("l2", zigzag, objects, 10, 10, 1)?.props.bends).toHaveLength(MAX_LINE_BENDS);
+  });
+});
+
+describe("drawing a line between attached objects", () => {
+  it("bends where the stroke turned, against the line's anchor", () => {
+    const objects = objectsOf(room("a", 0, 0, 100, 100), room("b", 400, 0, 100, 100));
+    const arch = [
+      { x: 90, y: 50 },
+      { x: 250, y: 300 },
+      { x: 410, y: 50 },
+    ];
+    const drawn = newLine("l2", arch, objects, 10, 10, 8)!;
+
+    expect(drawn.props.points).toEqual([{ object: "a" }, { object: "b" }]);
+    expect(lineBends(drawn)).toEqual([{ x: 250, y: 300 }]);
   });
 });

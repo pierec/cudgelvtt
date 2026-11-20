@@ -124,6 +124,8 @@ export class BoardStore {
   connection = $state<Connection>("connecting");
   drawing = $state.raw<Drawing | null>(null);
   marquee = $state.raw<Marquee | null>(null);
+  // The stroke being drawn with the line tool, as drawn ([UI-16]).
+  stroke = $state.raw<Point[] | null>(null);
   view = $state.raw<View>(createView());
   meta = $state.raw<ChamberMeta>(this.model.meta);
   peers = $state.raw<Peer[]>([]);
@@ -333,6 +335,7 @@ export class BoardStore {
     const preview = this.gesture?.preview;
     this.gesture = null;
     this.marquee = null;
+    this.stroke = null;
 
     this.expectSelectionOnEcho(issued);
     const opId = this.submitAction(issued);

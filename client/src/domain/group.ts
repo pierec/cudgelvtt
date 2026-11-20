@@ -1,15 +1,16 @@
 // Moving the selection together: dragging one selected object moves every selected object by as much ([UI-37]).
 
-import { dropParent, snappedCorner, worldAnchor } from "./geometry";
+import { dropParent, isFullyAttached, snappedCorner, worldAnchor } from "./geometry";
 import type { Objects } from "./geometry";
 import type { BoardObject, ObjectPatch, Point } from "./wire";
 
 // The selected objects a group move patches. A child whose room is selected follows its room ([ROOM-5]) and a line
-// with no Free end follows the objects its ends are attached to ([LINE-3b]), so neither is patched ([UI-37e]).
+// with no Free end and no bends follows the objects its ends are attached to ([LINE-3b]), so neither is patched
+// ([UI-37e]); a line with bends is patched to carry them ([UI-37g]).
 export function groupMovers(selection: readonly string[], objects: Objects): BoardObject[] {
   const selected = new Set(selection);
   const follows = (object: BoardObject): boolean =>
-    (object.parent !== "" && selected.has(object.parent)) || (object.kind === "line" && object.props.points.every((end) => "object" in end));
+    (object.parent !== "" && selected.has(object.parent)) || (object.kind === "line" && isFullyAttached(object) && (object.props.bends ?? []).length === 0);
 
   return selection.map((id) => objects.get(id)).filter((object): object is BoardObject => object !== undefined && !follows(object));
 }

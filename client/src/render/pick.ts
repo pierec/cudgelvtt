@@ -1,16 +1,17 @@
 // Hit-testing against the render list, in world coordinates.
 
+import { distanceToPath } from "../domain/curve";
 import { outlineContains } from "../domain/geometry";
 import type { Outline } from "../domain/geometry";
 import type { Point } from "../domain/wire";
 import { outlinePoints } from "./layout";
-import type { LineItem, RenderItem } from "./layout";
+import type { RenderItem } from "./layout";
 
 // How close, in CSS pixels, a press must be to a corner to grab its resize handle.
 export const HANDLE_REACH = 8;
 
-// How far, in CSS pixels, beyond a line's drawn width a click still hits it.
-export const LINE_REACH = 4;
+// How far, in CSS pixels, beyond a line's drawn width a click still hits it; generous, since most lines are hairlines.
+export const LINE_REACH = 6;
 
 // The topmost item under a world point. A line is hit within `lineReach` of its drawn width.
 export function entryAt(renderList: readonly RenderItem[], point: Point, lineReach = 0): RenderItem | undefined {
@@ -26,7 +27,7 @@ export function entryAt(renderList: readonly RenderItem[], point: Point, lineRea
 
 function itemHit(item: RenderItem, point: Point, lineReach: number): boolean {
   if (item.kind === "line") {
-    return pathDistance(item.path, point) <= item.width / 2 + lineReach;
+    return distanceToPath(item.path, point) <= item.width / 2 + lineReach;
   }
 
   const outline: Outline =
@@ -35,23 +36,6 @@ function itemHit(item: RenderItem, point: Point, lineReach: number): boolean {
       : { polygon: outlinePoints(item) };
 
   return outlineContains(outline, point);
-}
-
-function pathDistance(path: LineItem["path"], point: Point): number {
-  let nearest = Infinity;
-
-  for (let index = 1; index < path.length; index += 1) {
-    const a = path[index - 1] as Point;
-    const b = path[index] as Point;
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const length = dx * dx + dy * dy;
-    const t = length === 0 ? 0 : Math.min(1, Math.max(0, ((point.x - a.x) * dx + (point.y - a.y) * dy) / length));
-
-    nearest = Math.min(nearest, Math.hypot(a.x + t * dx - point.x, a.y + t * dy - point.y));
-  }
-
-  return nearest;
 }
 
 // The corner of an item whose handle lies within `reach` of the point, nearest first; -1 for none.

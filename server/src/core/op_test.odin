@@ -435,7 +435,7 @@ an_op_id_is_one_to_64_bytes :: proc(t: ^testing.T) {
 test_line :: proc(id: string, x, y: f64, ends: ..Line_End) -> Object {
 	points := slice.clone(ends, context.temp_allocator)
 
-	return Object{id = id, kind = .line, x = x, y = y, props = Line_Props{width = 2, route = .straight, color = "#6b5b45", points = points}}
+	return Object{id = id, kind = .line, x = x, y = y, props = Line_Props{color = "#6b5b45", points = points}}
 }
 
 @(test)
@@ -448,8 +448,10 @@ line_ends_must_be_valid :: proc(t: ^testing.T) {
 	submit_op(&chambers, chamber, client, add_op("op-1", hall))
 	submit_op(&chambers, chamber, client, add_op("op-2", test_line("rope", 0, 0, Free_End{0, 0}, Free_End{1, 1})))
 
-	thin := test_line("c", 0, 0, Free_End{0, 0}, Free_End{1, 1})
-	thin.props = Line_Props{width = 0, route = .elbow, color = "#6b5b45", points = (thin.props.(Line_Props)).points}
+	winding := test_line("c", 0, 0, Free_End{0, 0}, Free_End{1, 1})
+	most := test_line("c", 0, 0, Free_End{0, 0}, Free_End{1, 1})
+	(&winding.props.(Line_Props)).bends = make([]Line_Bend, MAX_LINE_BENDS + 1, context.temp_allocator)
+	(&most.props.(Line_Props)).bends = make([]Line_Bend, MAX_LINE_BENDS, context.temp_allocator)
 
 	cases := []struct {
 		object:   Object,
@@ -457,7 +459,8 @@ line_ends_must_be_valid :: proc(t: ^testing.T) {
 	} {
 		{test_line("c", 0, 0, Free_End{0, 0}), .invalid_line},
 		{test_line("c", 0, 0, Free_End{0, 0}, Free_End{1, 1}, Free_End{2, 2}), .invalid_line},
-		{thin, .invalid_line},
+		{winding, .invalid_line},
+		{most, .none},
 		{test_line("c", 0, 0, Free_End{0, 0}, Attached_End{"nowhere"}), .invalid_attachment},
 		{test_line("c", 0, 0, Free_End{0, 0}, Attached_End{"rope"}), .invalid_attachment},
 		{test_line("c", 0, 0, Attached_End{"hall"}, Free_End{1, 1}), .none},
@@ -666,6 +669,7 @@ a_child_delete_frees_attached_ends_at_its_world_center :: proc(t: ^testing.T) {
 	scrap.parent = "hall"
 	scrap.w, scrap.h = 10, 10
 	rope := test_line("rope", 10, 20, Free_End{0, 0}, Attached_End{"scrap"})
+	(&rope.props.(Line_Props)).bends = slice.clone([]Line_Bend{{50, 140}}, context.temp_allocator)
 
 	for object in ([]Object{hall, scrap, rope}) {
 		submit_op(&chambers, chamber, client, add_op(object.id, object))
@@ -675,6 +679,8 @@ a_child_delete_frees_attached_ends_at_its_world_center :: proc(t: ^testing.T) {
 	testing.expect_value(t, chamber.objects["rope"].props.(Line_Props).points[1].(Free_End), Free_End{100, 91})
 	testing.expect_value(t, len(double.appended[3].effects), 1)
 	testing.expect_value(t, double.appended[3].effects[0].patch.props.(Line_Props).points[1].(Free_End), Free_End{100, 91})
+	testing.expect_value(t, double.appended[3].effects[0].patch.props.(Line_Props).bends[0], Line_Bend{50, 140})
+	testing.expect_value(t, chamber.objects["rope"].props.(Line_Props).bends[0], Line_Bend{50, 140})
 }
 
 @(test)

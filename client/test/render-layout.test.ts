@@ -114,13 +114,29 @@ describe("layout of labels", () => {
 
 describe("layout of lines", () => {
   it("resolves ends and path, with corners widened by half the width", () => {
-    const item = only<LineItem>(layout(objectsOf(line("l", 10, 10, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }])), measure));
+    const item = only<LineItem>(layout(objectsOf(line("l", 10, 10, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }], { props: { weight: "bold", dash: "solid", color: "#000", label: "", points: [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }] } })), measure, 0.5));
 
     expect(item.ends).toEqual([{ x: 10, y: 10 }, { x: 110, y: 10 }]);
     expect(item.path).toEqual(item.ends);
-    expect(item.width).toBe(4);
+    expect(item.width).toBe(5);
     expect(item.center).toEqual({ x: 60, y: 10 });
-    expect(item.corners).toEqual([{ x: 8, y: 8 }, { x: 112, y: 8 }, { x: 112, y: 12 }, { x: 8, y: 12 }]);
+    expect(item.corners).toEqual([{ x: 7.5, y: 7.5 }, { x: 112.5, y: 7.5 }, { x: 112.5, y: 12.5 }, { x: 7.5, y: 12.5 }]);
+  });
+
+  it("keeps a weight's width the same on screen at every zoom", () => {
+    const at = (zoom: number): number => only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }])), measure, zoom)).width * zoom;
+
+    expect(at(0.25)).toBeCloseTo(at(4));
+  });
+
+  it("offers a bend handle at each bend and a handle mid-span on each span", () => {
+    const item = only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 200, dy: 0 }], {}, [{ dx: 100, dy: 50 }])), measure));
+
+    expect(item.bends).toEqual([{ x: 100, y: 50 }]);
+    expect(item.middles).toHaveLength(2);
+    expect(item.middles[0]!.x).toBeGreaterThan(0);
+    expect(item.middles[0]!.x).toBeLessThan(100);
+    expect(item.middles[1]!.x).toBeGreaterThan(100);
   });
 
   it("follows an attached end to its object's center", () => {
@@ -130,8 +146,8 @@ describe("layout of lines", () => {
     expect(item.ends[1]).toEqual({ x: 150, y: 130 });
   });
 
-  it("routes an elbow through a bend", () => {
-    const item = only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 50 }], {}, "elbow")), measure));
+  it("curves through a bend", () => {
+    const item = only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 50 }], {}, [{ dx: 75, dy: 0 }])), measure));
 
     expect(item.path.length).toBeGreaterThan(2);
     expect(item.path[0]).toEqual({ x: 0, y: 0 });
@@ -139,7 +155,7 @@ describe("layout of lines", () => {
   });
 
   it("labels at the middle of the path", () => {
-    const item = only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }], { props: { width: 4, route: "straight", color: "#000", label: "Rope", points: [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }] } })), measure));
+    const item = only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }], { props: { weight: "fine", dash: "solid", color: "#000", label: "Rope", points: [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }] } })), measure));
 
     expect(item.label).toEqual({ text: "Rope", x: 50, y: 0, size: 11, width: 22 });
   });

@@ -32,7 +32,7 @@ import {
 } from "../src/domain/geometry";
 import { newPoi, newImage } from "../src/domain/model";
 import { createView, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "../src/domain/view";
-import { poi, note, objectsOf, point, room } from "./domain-fixtures";
+import { line, poi, note, objectsOf, point, room } from "./domain-fixtures";
 
 const NO_SMALLER = { w: 1, h: 1 };
 
@@ -252,6 +252,22 @@ describe("dropping into rooms", () => {
     const image = newImage("i", 60, 60, { file: "f", natural_w: 10, natural_h: 10 });
 
     expect(dropPatch(image, { x: 60, y: 60 }, objectsOf(big, small))).toEqual({ parent: "small", x: 10, y: 10 });
+  });
+});
+
+describe("moving lines", () => {
+  it("snaps a line with a Free end, carrying its bends", () => {
+    const loose = line("l", 0, 0, [{ dx: 100, dy: 100 }, { dx: 300, dy: 100 }], {}, [{ dx: 200, dy: 160 }]);
+
+    expect(dropPatch(loose, { x: 47, y: 53 }, new Map(), 25)).toEqual({ x: 50, y: 50 });
+  });
+
+  it("moves a line with no Free end by the pointer's travel, unsnapped", () => {
+    const objects = objectsOf(note("a", 0, 0), note("b", 300, 0));
+    const tied = line("l", 0, 0, [{ object: "a" }, { object: "b" }], {}, [{ dx: 220, dy: 200 }]);
+
+    expect(dropPatch(tied, { x: 13, y: 47 }, objects, 25)).toEqual({ x: 13, y: 47 });
+    expect(dragPosition(tied, { x: 13, y: 47 }, objects, 25)).toEqual({ x: 13, y: 47 });
   });
 });
 

@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { isIdle } from "../render/highlight";
+  import { lineStyle } from "../domain/lines";
   import { createImageCache, draw } from "../render/paint";
+  import type { StrokeShown } from "../render/paint";
   import { paletteOf } from "../render/palette";
   import { NOTE_FONT_FAMILY } from "../render/style";
   import type { Point } from "../domain/wire";
@@ -35,7 +37,7 @@
       requestAnimationFrame(() => {
         scheduled = false;
         const highlights = store.highlights.live(performance.now());
-        draw(context, devicePixelRatio, store.view, palette, store.meta.grid_period, store.renderList, store.shown, store.selection, images, store.drawing?.vertices ?? null, store.sizeReadout(), highlights, marqueeCorners());
+        draw(context, devicePixelRatio, store.view, palette, store.meta.grid_period, store.renderList, store.shown, store.selection, images, store.drawing?.vertices ?? null, store.sizeReadout(), highlights, marqueeCorners(), strokeShown());
 
         if (!isIdle(highlights)) {
           paint();
@@ -44,6 +46,7 @@
     };
 
     const marqueeCorners = (): [Point, Point] | null => (store.marquee ? [store.marquee.from, store.marquee.to] : null);
+    const strokeShown = (): StrokeShown | null => (store.stroke ? { points: store.stroke, color: lineStyle(store.toolStyle()).color } : null);
 
     input = createInput(store, canvas);
     store.canvas = canvas;
@@ -81,7 +84,7 @@
   });
 
   $effect(() => {
-    void [store.view, store.meta.grid_period, store.renderList, store.shown, store.selection, store.drawing, store.marquee];
+    void [store.view, store.meta.grid_period, store.renderList, store.shown, store.selection, store.drawing, store.marquee, store.stroke];
     paint();
   });
 </script>

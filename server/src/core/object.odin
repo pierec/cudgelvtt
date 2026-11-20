@@ -71,17 +71,35 @@ Line_End :: union {
 	Attached_End,
 }
 
-Line_Route :: enum {
-	straight,
-	elbow,
+// `fine` and `solid` come first, so they are the defaults (ADR 0049).
+Line_Weight :: enum {
+	fine,
+	hair,
+	bold,
 }
 
+Line_Dash :: enum {
+	solid,
+	dashed,
+	dotted,
+}
+
+MAX_LINE_BENDS :: 32
+
+// A point the line's curve passes through between its ends, relative to the line's anchor and fixed
+// in the world ([OBJ-14c], [LINE-6]).
+Line_Bend :: struct {
+	dx, dy: f64,
+}
+
+// A line has exactly two `points`, its ends; `bends` lie between them, in order.
 Line_Props :: struct {
-	width:    f64,
-	route:    Line_Route,
+	weight:   Line_Weight,
+	dash:     Line_Dash,
 	color:    string,
 	label:    string,
 	points:   []Line_End,
+	bends:    []Line_Bend `json:",omitempty"`,
 	label_at: Maybe(Label_Offset) `json:",omitempty"`,
 }
 
@@ -250,6 +268,7 @@ clone_props :: proc(props: Props, allocator: runtime.Allocator) -> Props {
 		cloned.color = strings.clone(typed.color, allocator)
 		cloned.label = strings.clone(typed.label, allocator)
 		cloned.points = clone_slice(typed.points, allocator)
+		cloned.bends = clone_slice(typed.bends, allocator)
 		for &end in cloned.points {
 			if attached, is_attached := &end.(Attached_End); is_attached {
 				attached.object = strings.clone(attached.object, allocator)
@@ -295,6 +314,7 @@ free_props :: proc(props: Props, allocator: runtime.Allocator) {
 			}
 		}
 		delete(typed.points, allocator)
+		delete(typed.bends, allocator)
 
 	case Image_Props:
 		delete(typed.file, allocator)

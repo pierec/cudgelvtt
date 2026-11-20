@@ -14,7 +14,10 @@ export type PoiShape = "point" | "rect" | "poly";
 
 export type Shape = RoomShape | PoiShape;
 
-export type LineRoute = "straight" | "elbow";
+// How heavy a line is drawn: a preset the board keeps the same on screen at every zoom.
+export type LineWeight = "hair" | "fine" | "bold";
+
+export type LineDash = "solid" | "dashed" | "dotted";
 
 // A polygon vertex as fractions of the object's `w × h` box ([OBJ-16]).
 export type Vertex = Point;
@@ -57,12 +60,20 @@ export interface PolygonProps extends ShapedProps<"poly"> {
   points: Vertex[];
 }
 
+// A point a line's curve bends through, relative to the line's anchor and fixed in the world ([OBJ-14], [LINE-6]).
+export interface LineBend {
+  dx: number;
+  dy: number;
+}
+
+// A line runs from its first end to its last through `bends`, in order; an empty `bends` is never sent ([OBJ-14c]).
 export interface LineProps {
-  width: number;
-  route: LineRoute;
+  weight: LineWeight;
+  dash: LineDash;
   color: string;
   label: string;
   points: LineEnd[];
+  bends?: LineBend[];
   label_at?: LabelOffset;
 }
 

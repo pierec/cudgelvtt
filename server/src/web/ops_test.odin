@@ -72,8 +72,14 @@ malformed_ops_are_invalid_payloads :: proc(t: ^testing.T) {
 		`{"op_id":"o","type":"explode"}`,
 		`{"type":"clear"}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"room","x":1,"y":2,"w":30,"h":40,"props":{"shape":"pentagon","label":"","color":"red"}}}`,
-		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"width":2,"route":"manual","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"dx":1,"dy":1}]}}}`,
-		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"width":2,"route":"straight","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"object":"b","side":"N"}]}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"weight":"fine","dash":"wavy","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"dx":1,"dy":1}]}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"weight":"huge","dash":"solid","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"dx":1,"dy":1}]}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"weight":"fine","dash":"solid","width":2,"color":"#000000","label":"","points":[{"dx":0,"dy":0},{"dx":1,"dy":1}]}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"weight":"fine","dash":"solid","route":"elbow","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"dx":1,"dy":1}]}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"weight":"fine","dash":"solid","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"dx":1,"dy":1}],"bends":[{"object":"b"}]}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"weight":"fine","dash":"solid","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"dx":1,"dy":1}],"bends":[{"dx":1}]}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"weight":"fine","dash":"solid","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"dx":1,"dy":1}],"bends":{"dx":1,"dy":1}}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"weight":"fine","dash":"solid","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"object":"b","side":"N"}]}}}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"poi","x":0,"y":0,"w":10,"h":10,"props":{"label":"","color":"#000000","points":[]}}}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"poi","x":0,"y":0,"w":10,"h":10,"props":{"shape":"star","label":"","color":"#000000"}}}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"note","x":1,"y":2,"w":30,"props":{"text":"t","color":"red","size":12}}}`,
@@ -86,6 +92,26 @@ malformed_ops_are_invalid_payloads :: proc(t: ^testing.T) {
 		_, failure := parsed_op(t, body)
 		testing.expectf(t, failure == .invalid_payload, "%s parsed as %v", body, failure)
 	}
+}
+
+@(test)
+line_props_carry_weight_dash_and_bends :: proc(t: ^testing.T) {
+	bent, bent_failure := parsed_op(t, `{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"weight":"bold","dash":"dotted","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"object":"b"}],"bends":[{"dx":25,"dy":-50},{"dx":75,"dy":12.5}]}}}`)
+	plain, plain_failure := parsed_op(t, `{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"weight":"hair","dash":"dashed","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"dx":1,"dy":1}]}}}`)
+
+	testing.expect_value(t, bent_failure, Op_Parse_Failure.none)
+	testing.expect_value(t, plain_failure, Op_Parse_Failure.none)
+
+	line := bent.object.?.props.(core.Line_Props)
+	testing.expect_value(t, line.weight, core.Line_Weight.bold)
+	testing.expect_value(t, line.dash, core.Line_Dash.dotted)
+	testing.expect_value(t, len(line.bends), 2)
+	testing.expect_value(t, line.bends[1], core.Line_Bend{75, 12.5})
+
+	unbent := plain.object.?.props.(core.Line_Props)
+	testing.expect_value(t, unbent.weight, core.Line_Weight.hair)
+	testing.expect_value(t, unbent.dash, core.Line_Dash.dashed)
+	testing.expect_value(t, len(unbent.bends), 0)
 }
 
 @(test)

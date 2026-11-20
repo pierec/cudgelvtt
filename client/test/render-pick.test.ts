@@ -41,15 +41,16 @@ describe("entryAt", () => {
 
   it("hits a line within half its width plus the reach", () => {
     const list = layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }])), measure);
+    const half = 0.75;
 
-    expect(entryAt(list, { x: 50, y: 2 })?.id).toBe("l");
-    expect(entryAt(list, { x: 50, y: 5 })).toBeUndefined();
-    expect(entryAt(list, { x: 50, y: 5 }, LINE_REACH)?.id).toBe("l");
-    expect(entryAt(list, { x: 50, y: 7 }, LINE_REACH)).toBeUndefined();
+    expect(entryAt(list, { x: 50, y: half - 0.1 })?.id).toBe("l");
+    expect(entryAt(list, { x: 50, y: half + 0.1 })).toBeUndefined();
+    expect(entryAt(list, { x: 50, y: half + LINE_REACH - 0.1 }, LINE_REACH)?.id).toBe("l");
+    expect(entryAt(list, { x: 50, y: half + LINE_REACH + 0.1 }, LINE_REACH)).toBeUndefined();
   });
 
-  it("measures to the nearest segment of an elbow path", () => {
-    const list = layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 50 }], {}, "elbow")), measure);
+  it("measures to the nearest segment of a curved path", () => {
+    const list = layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 50 }], {}, [{ dx: 75, dy: 0 }])), measure);
 
     expect(entryAt(list, { x: 0, y: 0 })?.id).toBe("l");
     expect(entryAt(list, { x: 100, y: 50 })?.id).toBe("l");

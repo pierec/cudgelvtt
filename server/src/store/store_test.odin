@@ -1205,7 +1205,7 @@ projected_objects_load_back_with_their_props :: proc(t: ^testing.T) {
 	vertices := []core.Vertex{{0, 0}, {1, 0.5}, {0, 1}}
 	written := []core.Object {
 		{id = "hall", kind = .room, x = 10, y = 20, w = 30, h = 40, z = 1, props = core.Room_Props{.ellipse, "Hall", "#d9d2c3", nil, core.Label_Offset{5, -3}}},
-		{id = "path", kind = .line, z = 2, props = core.Line_Props{2, .elbow, "#6b5b45", "Path", ends, nil}},
+		{id = "path", kind = .line, z = 2, props = core.Line_Props{.bold, .dotted, "#6b5b45", "Path", ends, {{25, -50}}, nil}},
 		{id = "map", kind = .image, parent = "hall", x = 1, y = 2, w = 300, h = 200, rot = 90, z = 3, props = core.Image_Props{"abc.png", 300, 200, "Cellar", core.Label_Offset{0, 12}}},
 		{id = "scrap", kind = .note, x = 1, y = 2, w = 30, h = 40, z = 4, props = core.Note_Props{"Scrap", "red", 12, false}},
 		{id = "altar", kind = .poi, x = 5, y = 6, w = 7, h = 8, z = 5, props = core.Poi_Props{.poly, "", "#9fc5e8", vertices, nil}},
@@ -1248,8 +1248,12 @@ expect_same_object :: proc(t: ^testing.T, loaded: core.Object, expected: core.Ob
 
 	case core.Line_Props:
 		line := loaded.props.(core.Line_Props)
-		testing.expect_value(t, line.width, props.width)
-		testing.expect_value(t, line.route, props.route)
+		testing.expect_value(t, line.weight, props.weight)
+		testing.expect_value(t, line.dash, props.dash)
+		testing.expect_value(t, len(line.bends), len(props.bends))
+		for bend, index in props.bends {
+			testing.expect_value(t, line.bends[index], bend)
+		}
 		testing.expect_value(t, line.color, props.color)
 		testing.expect_value(t, line.label, props.label)
 		testing.expect_value(t, line.label_at, props.label_at)

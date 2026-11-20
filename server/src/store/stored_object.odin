@@ -14,13 +14,16 @@ Stored_Line_End :: struct {
 	object: Maybe(string),
 }
 
+// Lines stored before [OBJ-14] gained a weight, a dash and bends carry a `width` and a `route`, which
+// are ignored: such a line loads `fine`, `solid` and without bends (ADR 0049).
 @(private = "file")
 Stored_Line_Props :: struct {
-	width:    f64,
-	route:    core.Line_Route,
+	weight:   core.Line_Weight,
+	dash:     core.Line_Dash,
 	color:    string,
 	label:    string,
 	points:   []Stored_Line_End,
+	bends:    []core.Line_Bend,
 	label_at: Maybe(core.Label_Offset),
 }
 
@@ -93,7 +96,7 @@ line_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (p
 		}
 	}
 
-	return core.Line_Props{stored.width, stored.route, stored.color, stored.label, ends, stored.label_at}, true
+	return core.Line_Props{stored.weight, stored.dash, stored.color, stored.label, ends, stored.bends, stored.label_at}, true
 }
 
 @(private = "file")

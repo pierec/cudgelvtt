@@ -380,7 +380,7 @@ describe("defaultColorOf", () => {
   it("names each kind's default color", () => {
     expect(defaultColorOf("room")).toBe("#d9d2c3");
     expect(defaultColorOf("note")).toBe("#f2e3bd");
-    expect(defaultColorOf("line")).toBe("#6b5b45");
+    expect(defaultColorOf("line")).toBe("#4a4036");
     expect(defaultColorOf("poi")).toBe("#c9a66b");
   });
 

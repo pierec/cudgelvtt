@@ -364,13 +364,14 @@ parse_props :: proc(fields: json.Object, kind: core.Object_Kind) -> (props: core
 		}
 
 	case .line:
-		ok = has_names(fields, {"width", "route", "color", "label", "points"}, {"label_at"})
+		ok = has_names(fields, {"weight", "dash", "color", "label", "points"}, {"bends", "label_at"})
 		props = core.Line_Props {
-			width    = required_number(fields, "width", &ok),
-			route    = required_enum(core.Line_Route, fields, "route", &ok),
+			weight   = required_enum(core.Line_Weight, fields, "weight", &ok),
+			dash     = required_enum(core.Line_Dash, fields, "dash", &ok),
 			color    = required_string(fields, "color", &ok),
 			label    = required_string(fields, "label", &ok),
 			points   = parse_line_ends(fields["points"], &ok),
+			bends    = parse_line_bends(fields, &ok),
 			label_at = parse_label_offset(fields, &ok),
 		}
 	}
@@ -420,6 +421,34 @@ parse_label_offset :: proc(fields: json.Object, ok: ^bool) -> Maybe(core.Label_O
 	}
 
 	return core.Label_Offset{required_number(offset, "dx", ok), required_number(offset, "dy", ok)}
+}
+
+// An absent `bends` is a line without bends.
+@(private = "file")
+parse_line_bends :: proc(fields: json.Object, ok: ^bool) -> []core.Line_Bend {
+	if "bends" not_in fields {
+		return nil
+	}
+
+	entries, is_array := fields["bends"].(json.Array)
+	if !is_array {
+		ok^ = false
+		return nil
+	}
+
+	bends := make([]core.Line_Bend, len(entries), context.temp_allocator)
+
+	for entry, index in entries {
+		bend, is_object := entry.(json.Object)
+		if !is_object || !has_names(bend, {"dx", "dy"}) {
+			ok^ = false
+			return nil
+		}
+
+		bends[index] = core.Line_Bend{required_number(bend, "dx", ok), required_number(bend, "dy", ok)}
+	}
+
+	return bends
 }
 
 @(private = "file")

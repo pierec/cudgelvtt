@@ -82,7 +82,7 @@ export function defaultStyleOf(kind: "room" | "poi" | "line"): Style {
       return { shape, color };
     }
     case "line":
-      return { route: LINE_PROPS.route };
+      return { weight: LINE_PROPS.weight, dash: LINE_PROPS.dash, color: LINE_PROPS.color };
   }
 }
 

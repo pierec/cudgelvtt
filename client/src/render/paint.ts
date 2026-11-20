@@ -2,6 +2,7 @@
 
 import { edgeMiddles } from "../domain/geometry";
 import type { Objects } from "../domain/geometry";
+import { MAX_LINE_BENDS } from "../domain/lines";
 import { isPolygon, isResizable } from "../domain/model";
 import type { View } from "../domain/view";
 import type { BoardObject, Point } from "../domain/wire";
@@ -11,7 +12,7 @@ import { outlinePoints } from "./layout";
 import type { ItemLabel, LineItem, Measure, NoteItem, NoteLine, OutlinedItem, RenderItem } from "./layout";
 import { headingSize, weightRuns } from "./note-text";
 import type { Palette } from "./palette";
-import { FALLBACK_FILL, NOTE_FONT, NOTE_PADDING, SELECTION_COLOR, SIZE_READOUT_SIZE } from "./style";
+import { FALLBACK_FILL, LINE_DASH_PIXELS, NOTE_FONT, NOTE_PADDING, SELECTION_COLOR, SIZE_READOUT_SIZE } from "./style";
 
 const SELECTION_LINE_WIDTH = 3;
 const NOTE_TEXT_COLOR = "#1a1a1a";
@@ -26,6 +27,11 @@ const CLIP_MARK_SIZE = 6;
 const HALO_WIDTH = 10;
 const GHOST_LINE_WIDTH = 1.5;
 const MARQUEE_DASH = 4;
+const DOT_MIN_PIXELS = 2;
+const STROKE_WIDTH = 2;
+const RING_RADIUS = 4;
+const RING_LINE_WIDTH = 1.5;
+const STROKE_ALPHA = 0.6;
 
 export interface ImageSource {
   get(file: string): CanvasImageSource | undefined;
@@ -33,6 +39,11 @@ export interface ImageSource {
 
 export interface LabelText extends Point {
   text: string;
+}
+
+export interface StrokeShown {
+  points: readonly Point[];
+  color: string;
 }
 
 export function noteMeasurer(context: CanvasRenderingContext2D): Measure {
@@ -79,6 +90,7 @@ export function draw(
   sizeReadout?: LabelText | null,
   highlights?: LiveHighlights,
   marquee?: readonly [Point, Point] | null,
+  stroke?: StrokeShown | null,
 ): void {
   const canvas = context.canvas;
   const scale = pixelRatio * view.zoom;
@@ -134,6 +146,23 @@ export function draw(
   if (marquee) {
     drawMarquee(context, marquee, view.zoom);
   }
+
+  if (stroke) {
+    drawStroke(context, stroke, view.zoom);
+  }
+}
+
+function drawStroke(context: CanvasRenderingContext2D, stroke: StrokeShown, zoom: number): void {
+  context.save();
+  context.beginPath();
+  tracePath(context, stroke.points);
+  context.lineJoin = "round";
+  context.lineCap = "round";
+  context.lineWidth = STROKE_WIDTH / zoom;
+  context.globalAlpha = STROKE_ALPHA;
+  context.strokeStyle = stroke.color;
+  context.stroke();
+  context.restore();
 }
 
 function drawWithHighlight(context: CanvasRenderingContext2D, item: RenderItem, highlights: LiveHighlights | undefined, paint: () => void): void {
@@ -193,7 +222,28 @@ function drawHandlesOf(context: CanvasRenderingContext2D, only: RenderItem, obje
     drawHandles(context, only.corners, zoom);
   } else if (only.kind === "line") {
     drawHandles(context, only.ends, zoom);
+    drawHandles(context, only.bends, zoom);
+    if (only.bends.length < MAX_LINE_BENDS) {
+      drawRings(context, only.middles, zoom);
+    }
   }
+}
+
+// Round and open, so a handle that inserts a bend reads apart from the square handles of ends and bends.
+function drawRings(context: CanvasRenderingContext2D, points: readonly Point[], zoom: number): void {
+  context.save();
+  context.fillStyle = FALLBACK_FILL;
+  context.strokeStyle = SELECTION_COLOR;
+  context.lineWidth = RING_LINE_WIDTH / zoom;
+
+  for (const point of points) {
+    context.beginPath();
+    context.arc(point.x, point.y, RING_RADIUS / zoom, 0, 2 * Math.PI);
+    context.fill();
+    context.stroke();
+  }
+
+  context.restore();
 }
 
 function drawPolygonInProgress(context: CanvasRenderingContext2D, vertices: readonly Point[], zoom: number): void {
@@ -376,19 +426,33 @@ function drawLabel(context: CanvasRenderingContext2D, label: Pick<ItemLabel, "te
   context.restore();
 }
 
-function drawLine(context: CanvasRenderingContext2D, item: LineItem, object: BoardObject | undefined, palette: Palette): void {
-  const hairline = context.lineWidth;
+// A dotted line's dots are round and never thinner than DOT_MIN_PIXELS, so a hairline's still show.
+function strokeDash(context: CanvasRenderingContext2D, item: LineItem): void {
+  const pixel = context.lineWidth;
 
+  context.lineJoin = "round";
+  context.lineWidth = item.width;
+
+  if (item.dash === "dashed") {
+    context.lineCap = "butt";
+    context.setLineDash([LINE_DASH_PIXELS.dash * pixel, LINE_DASH_PIXELS.gap * pixel]);
+  } else if (item.dash === "dotted") {
+    context.lineCap = "round";
+    context.lineWidth = Math.max(item.width, DOT_MIN_PIXELS * pixel);
+    context.setLineDash([0, context.lineWidth + LINE_DASH_PIXELS.dotGap * pixel]);
+  } else {
+    context.lineCap = "round";
+  }
+
+  context.stroke();
+}
+
+function drawLine(context: CanvasRenderingContext2D, item: LineItem, object: BoardObject | undefined, palette: Palette): void {
   context.save();
   context.beginPath();
   tracePath(context, item.path);
-  context.lineJoin = "round";
-  context.lineWidth = item.width + 2 * hairline;
-  context.strokeStyle = palette.outline;
-  context.stroke();
-  context.lineWidth = item.width;
   context.strokeStyle = colorOf(object) || palette.outline;
-  context.stroke();
+  strokeDash(context, item);
   context.restore();
 
   if (item.label) {

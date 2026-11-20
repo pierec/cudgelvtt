@@ -77,8 +77,14 @@ export function gridPoint(point: Point, period: number): Point {
 // Where an object whose top-left corner is at `corner` lands on a grid of `grid` ([UI-8b] to [UI-8e]): a `rect` POI or
 // an image snaps its center to the half-grid along each axis on which it is smaller than one grid period, and any
 // other object, or axis, snaps its top-left corner to its kind's period. Without a grid the corner stays.
+// Whether a line has no Free end, so that moving it shifts only its anchor and bends ([UI-37g]).
+export function isFullyAttached(object: { kind: string; props: Props }): boolean {
+  return object.kind === "line" && "points" in object.props && (object.props.points ?? []).every((end) => "object" in end);
+}
+
+// A line without a Free end moves with the pointer, unsnapped ([UI-37g]).
 export function snappedCorner(object: { kind: string; w: number; h: number; props: Props }, corner: Point, grid: number): Point {
-  const period = snapPeriod(object.kind, grid);
+  const period = isFullyAttached(object) ? 0 : snapPeriod(object.kind, grid);
   const centers = object.kind === "image" || (object.kind === "poi" && !("shape" in object.props && object.props.shape === "poly"));
   const snapAxis = (at: number, size: number): number => {
     if (!(period > 0)) {

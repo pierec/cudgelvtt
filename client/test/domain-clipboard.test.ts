@@ -194,6 +194,14 @@ describe("pasted", () => {
     expect(paste.objects.at(-1)!.props).toMatchObject({ points: [{ object: "new-1" }, { object: "new-2" }] });
   });
 
+  it("carries a line's bends with its anchor", () => {
+    const objects = objectsOf(line("l", 0, 0, [{ dx: 100, dy: 100 }, { dx: 300, dy: 100 }], {}, [{ dx: 200, dy: 160 }]));
+    const copy = only(pasted(copied(["l"], objects), null, objects, 25, 25, ids()).objects);
+
+    expect(copy).toMatchObject({ x: 25, y: 25 });
+    expect(copy.props).toMatchObject({ bends: [{ dx: 200, dy: 160 }] });
+  });
+
   it("gives each paste of the same copy new ids", () => {
     const objects = objectsOf(note("n", 0, 0));
     const clipping = copied(["n"], objects);

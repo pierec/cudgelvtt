@@ -2,6 +2,7 @@
 // one selected object. Reaches are in CSS pixels, so they shrink in world units as the view zooms in.
 
 import { MAX_POLYGON_POINTS, edgeMiddles, labelContains, polygonVertices } from "../../domain/geometry";
+import { MAX_LINE_BENDS } from "../../domain/lines";
 import type { Corner } from "../../domain/geometry";
 import { isPolygon, isResizable } from "../../domain/model";
 import type { BoardObject, LineObject, Point, PolygonObject } from "../../domain/wire";
@@ -97,6 +98,36 @@ export function lineEndUnder(store: BoardStore, point: Point): LineEndHandle | n
     .sort((a, b) => a.distance - b.distance);
 
   return nearest && nearest.distance <= reach ? { line: selected.object, index: nearest.index, at: nearest.at } : null;
+}
+
+export interface LineBendHandle {
+  line: LineObject;
+  index: number;
+  at: Point;
+  insert: boolean;
+}
+
+// The bend handle, or the handle in the middle of a span, of the one selected line that lies under a point, if any:
+// `index` is the bend, or for a span's handle the index a bend inserted there takes. A line with as many bends as
+// it may have offers no span handles.
+export function lineBendUnder(store: BoardStore, point: Point): LineBendHandle | null {
+  const selected = onlySelected(store);
+  if (!selected || selected.object.kind !== "line" || selected.entry.kind !== "line") {
+    return null;
+  }
+
+  const { bends, middles } = selected.entry;
+  const reach = HANDLE_REACH / store.view.zoom;
+  const near = (at: Point): boolean => Math.hypot(at.x - point.x, at.y - point.y) <= reach;
+  const bend = bends.findIndex(near);
+
+  if (bend >= 0) {
+    return { line: selected.object, index: bend, at: bends[bend]!, insert: false };
+  }
+
+  const middle = bends.length < MAX_LINE_BENDS ? middles.findIndex(near) : -1;
+
+  return middle < 0 ? null : { line: selected.object, index: middle, at: middles[middle]!, insert: true };
 }
 
 // The label of the one selected object, when it lies under a point.

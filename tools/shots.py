@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import math
 import re
 import sys
 import tempfile
@@ -193,6 +194,124 @@ def board_rejoin(page: Page, server: ServerProcess) -> None:
     settle(page)
 
 
+LINE_COLOR = "#4a4036"
+
+
+def trail(start: objs.JSON, end: objs.JSON, *, bends: tuple[tuple[float, float], ...] = (), weight: str = "fine", dash: str = "solid", color: str = LINE_COLOR, label: str = "") -> objs.JSON:
+    """A line anchored at the world origin between two objects, bending through world points."""
+    props = {"weight": weight, "dash": dash, "color": color, "label": label, "points": [objs.attached_end(start["id"]), objs.attached_end(end["id"])]}
+    if bends:
+        props["bends"] = objs.bends_at(list(bends))
+    return objs.line(x=0, y=0, props=props)
+
+
+def place(name: str, x: float, y: float) -> objs.JSON:
+    return objs.poi(x=x, y=y, w=0, h=0, shape="point", label=name)
+
+
+def line_objects() -> list[objs.JSON]:
+    """Rooms joined by lines, a note pinned to a room, and an overland map of places joined by trails of each style."""
+    crypt = objs.room(x=80, y=100, w=220, h=150, label="Crypt")
+    nave = objs.room(x=440, y=60, w=200, h=130, label="Nave")
+    vestry = objs.room(x=430, y=330, w=150, h=110, label="Vestry")
+    lever = objs.note(x=90, y=380, w=180, h=70, text="A lever hides behind the altar.")
+    hollow = place("Hollow", 780, 140)
+    mill = place("Mill", 1000, 110)
+    barrow = place("Barrow", 1220, 230)
+    tower = place("Tower", 930, 380)
+    ford = place("Ford", 1160, 470)
+    shrine = place("Shrine", 800, 590)
+    places = [hollow, mill, barrow, tower, ford, shrine]
+    trails = [
+        trail(crypt, nave, bends=[(370, 210)]),
+        trail(nave, vestry, bends=[(560, 260)]),
+        trail(lever, crypt),
+        trail(hollow, mill, bends=[(890, 100)], weight="bold", label="King's road"),
+        trail(mill, barrow, bends=[(1110, 150)], weight="bold"),
+        trail(hollow, tower, bends=[(820, 260), (880, 330)], weight="hair", dash="dashed"),
+        trail(tower, ford, bends=[(1040, 400)], dash="dashed", label="Drovers' path"),
+        trail(barrow, ford, bends=[(1250, 340), (1180, 400)], weight="bold", color="#4f6470", label="Wyrm"),
+        trail(tower, shrine, bends=[(900, 500)], dash="dotted", color="#8c3a2e"),
+    ]
+    return [crypt, nave, vestry, lever, *places, *trails]
+
+
+def lines_board(page: Page, server: ServerProcess) -> Locator:
+    canvas = open_board(page, server.base, line_objects())
+    name_field(page).fill(MEMBER_NAME)
+    name_field(page).press("Enter")
+    settle(page)
+    return canvas
+
+
+def drag_along(page: Page, canvas: Locator, points: list[tuple[float, float]], release: bool = True) -> None:
+    box = canvas.bounding_box()
+    assert box is not None
+    page.mouse.move(box["x"] + points[0][0], box["y"] + points[0][1])
+    page.mouse.down()
+    for x, y in points[1:]:
+        page.mouse.move(box["x"] + x, box["y"] + y)
+    if release:
+        page.mouse.up()
+
+
+def sweep() -> list[tuple[float, float]]:
+    """A smooth S-shaped hand stroke, sampled as a pointer reports it, with a little jitter."""
+    return [(60 + 640 * (step / 80), 690 + 70 * math.sin(step / 80 * 2 * math.pi + 0.6) + 1.5 * math.sin(step * 2.3)) for step in range(81)]
+
+
+NEAR_STRAIGHT = [(180, 420), (240, 417), (300, 423), (360, 418), (420, 422), (480, 419)]
+
+
+def board_lines(page: Page, server: ServerProcess) -> None:
+    """The crypt-to-nave line selected, with its bend and span handles."""
+    canvas = lines_board(page, server)
+    canvas.click(position={"x": 372, "y": 205})
+    settle(page)
+
+
+def board_lines_tool(page: Page, server: ServerProcess) -> None:
+    lines_board(page, server)
+    page.get_by_role("button", name="line", exact=True).click()
+    settle(page)
+
+
+def board_lines_stroke(page: Page, server: ServerProcess) -> None:
+    canvas = lines_board(page, server)
+    page.get_by_role("button", name="line", exact=True).click()
+    drag_along(page, canvas, sweep(), release=False)
+    settle(page)
+
+
+def board_lines_drawn(page: Page, server: ServerProcess) -> None:
+    canvas = lines_board(page, server)
+    for stroke in (NEAR_STRAIGHT, sweep()):
+        page.get_by_role("button", name="line", exact=True).click()
+        drag_along(page, canvas, stroke)
+        settle(page)
+    page.get_by_role("button", name="select", exact=True).click()
+    canvas.click(position={"x": 60 + 640 * 0.4, "y": 690 + 70 * math.sin(0.4 * 2 * math.pi + 0.6)})
+    settle(page)
+
+
+def board_lines_moved(page: Page, server: ServerProcess) -> None:
+    """The crypt dragged away: its lines' ends follow it, their bends stay where they were."""
+    canvas = lines_board(page, server)
+    drag_along(page, canvas, [(150, 140), (150, 330), (150, 520)])
+    settle(page)
+
+
+def board_lines_far(page: Page, server: ServerProcess) -> None:
+    canvas = lines_board(page, server)
+    box = canvas.bounding_box()
+    assert box is not None
+    page.mouse.move(box["x"] + 40, box["y"] + 40)
+    for _ in range(3):
+        page.mouse.wheel(0, 120)
+        page.wait_for_timeout(50)
+    settle(page)
+
+
 SURFACES: dict[str, Capture] = {
     "landing-initial": landing_initial,
     "landing-error": landing_error,
@@ -205,6 +324,12 @@ SURFACES: dict[str, Capture] = {
     "board-notice": board_notice,
     "board-disconnected": board_disconnected,
     "board-rejoin": board_rejoin,
+    "board-lines": board_lines,
+    "board-lines-far": board_lines_far,
+    "board-lines-tool": board_lines_tool,
+    "board-lines-stroke": board_lines_stroke,
+    "board-lines-drawn": board_lines_drawn,
+    "board-lines-moved": board_lines_moved,
 }
 
 

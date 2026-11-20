@@ -3,7 +3,7 @@
 import { aspectResizePatch, dragPosition, dropPatch, gridPoint, gridResizePatch, polygonVertices, reshapedPolygon, resizePatch, snapPeriod, worldAnchor } from "../../domain/geometry";
 import type { Objects, Size } from "../../domain/geometry";
 import { groupDragPatches, groupDropPatches, groupMovers, groupOffset } from "../../domain/group";
-import { lineEndAt, newLine, sameLineEnd } from "../../domain/lines";
+import { bendAt, lineEndAt, newLine, sameLineEnd, withBends } from "../../domain/lines";
 import { objectsInside } from "../../domain/marquee";
 import { createPreview, gesturePatch, hasArea, newBox, pendingPlacement, poiShapeOf, previewedObjects, reframed } from "../../domain/model";
 import type { BoxKind } from "../../domain/model";
@@ -13,7 +13,10 @@ import type { BoardObject, ImageProps, LabelOffset, LineProps, NewObject, Object
 import { updateOf } from "../../domain/wire";
 import { HANDLE_REACH } from "../../render/pick";
 import type { BoardStore, Gesture, PointerAt, Tool } from "../../state/board.svelte";
-import { entryUnder, labelEntryUnder, lineEndUnder, polygonHandleUnder, resizeHandleUnder, selectedLabelUnder } from "./handles";
+import { entryUnder, labelEntryUnder, lineBendUnder, lineEndUnder, polygonHandleUnder, resizeHandleUnder, selectedLabelUnder } from "./handles";
+
+// How far, in CSS pixels, a drawn stroke may stray from the line it comes down to.
+const STROKE_TOLERANCE = 8;
 
 type ValuesAt = (basis: BoardObject, carried: Point) => ObjectPatch;
 
@@ -123,6 +126,28 @@ function lineEndGesture(store: BoardStore, pressed: Point): Gesture | null {
   }
 
   return editGesture(store, pressed, end.line, end.at, ["props"], draggedTo);
+}
+
+// Dragging a bend handle of the selected line moves that bend, and dragging the handle in the middle of a span
+// inserts a bend there and moves it ([UI-53], [UI-54]); bends are never snapped ([UI-8b]).
+function lineBendGesture(store: BoardStore, pressed: Point): Gesture | null {
+  const handle = lineBendUnder(store, pressed);
+  if (!handle) {
+    return null;
+  }
+
+  const { index, insert } = handle;
+
+  function bentTo(basis: BoardObject, carried: Point): ObjectPatch {
+    const props = basis.props as LineProps;
+    const bends = props.bends ?? [];
+    const bend = bendAt(basis, carried);
+    const moved = insert ? [...bends.slice(0, index), bend, ...bends.slice(index)] : bends.map((each, position) => (position === index ? bend : each));
+
+    return { props: withBends(props, moved) };
+  }
+
+  return editGesture(store, pressed, handle.line, handle.at, ["props"], bentTo);
 }
 
 // Dragging a vertex handle of the selected polygon moves that vertex, and dragging an edge handle inserts one
@@ -332,29 +357,35 @@ function boxGesture(store: BoardStore, kind: BoxKind, pressed: Point): Gesture {
   };
 }
 
-// Dragging with the line tool draws an elbow line from the press to the release, each end attached or Free as a
-// dragged end would be ([UI-16]); a click without a drag draws nothing ([UI-24e]).
+// Dragging with the line tool draws a stroke, shown as drawn, which on release becomes a line bending through the
+// stroke simplified, each end attached or Free as a dragged end would be ([UI-16]); a click without a drag draws
+// nothing ([UI-24e]).
 function lineGesture(store: BoardStore, pressed: Point): Gesture {
   const id = newId();
   const grid = store.gestureGrid();
   const reach = store.model.meta.grid_period;
+  const tolerance = STROKE_TOLERANCE / store.view.zoom;
   const preview = createPreview();
-  let line: NewObject | null = null;
+  const stroke: Point[] = [pressed];
 
   return {
     preview,
 
     move(moved) {
-      line = newLine(id, pressed, moved.world, store.shown, reach, grid, store.toolStyle(), store.dotRadius());
-
-      if (line) {
-        preview.adds.set(id, line);
-      } else {
-        preview.adds.delete(id);
-      }
+      stroke.push(moved.world);
+      store.stroke = [...stroke];
     },
 
-    release: () => (line ? [{ type: "add", object: line }] : []),
+    release() {
+      const line = newLine(id, stroke, store.shown, reach, grid, tolerance, store.toolStyle(), store.dotRadius());
+      if (!line) {
+        return [];
+      }
+
+      preview.adds.set(id, line);
+
+      return [{ type: "add", object: line }];
+    },
   };
 }
 
@@ -368,6 +399,7 @@ export function toolGesture(store: BoardStore, tool: Tool, at: PointerAt): Gestu
         polygonGesture(store, pressed) ??
         resizeGesture(store, pressed) ??
         lineEndGesture(store, pressed) ??
+        lineBendGesture(store, pressed) ??
         labelGesture(store, pressed) ??
         moveGesture(store, pressed) ??
         marqueeGesture(store, pressed)

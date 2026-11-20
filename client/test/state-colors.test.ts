@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  LINE_INKS,
   PASTEL_COLORS,
   RECENT_COLORS,
+  colorGroupOf,
   colorsKey,
   loadColors,
   parseColors,
+  presetsOf,
   rememberColor,
   swatchColors,
   withColor,
@@ -84,5 +87,47 @@ describe("stored colors", () => {
 
     expect(rememberColor(key, "#111111")).toEqual(["#222222", "#111111"]);
     expect(loadColors(key)).toEqual(["#222222", "#111111"]);
+  });
+
+  it("stores a preset of the other group, which its row does not show", () => {
+    const key = colorsKey("/c/ABCDEFGH", "line");
+
+    expect(rememberColor(key, PASTEL_COLORS[1]!, presetsOf("line"))).toEqual([PASTEL_COLORS[1]]);
+    expect(rememberColor(colorsKey("/c/ABCDEFGH"), LINE_INKS[2]!)).toEqual([LINE_INKS[2]]);
+  });
+
+  it("stores its own preset first once committed colors have pushed it out of the row", () => {
+    const key = colorsKey("/c/ABCDEFGH");
+    const full = Array.from({ length: RECENT_COLORS }, (_, index) => `#${(index + 1).toString(16).padStart(6, "0")}`);
+    for (const color of [...full].reverse()) {
+      rememberColor(key, color);
+    }
+
+    expect(loadColors(key)).toEqual(full);
+    expect(rememberColor(key, PASTEL_COLORS[0]!)).toEqual([PASTEL_COLORS[0], ...full.slice(0, RECENT_COLORS - 1)]);
+  });
+
+  it("does not store the line inks for a line", () => {
+    const key = colorsKey("/c/ABCDEFGH", "line");
+
+    expect(rememberColor(key, LINE_INKS[3]!, presetsOf("line"))).toEqual([]);
+    expect(stored.has(key)).toBe(false);
+  });
+
+  it("keeps the colors committed for lines apart from those for rooms and POIs", () => {
+    const fills = colorsKey("/c/ABCDEFGH", colorGroupOf("poi"));
+    const lines = colorsKey("/c/ABCDEFGH", colorGroupOf("line"));
+    rememberColor(lines, "#aa0000", presetsOf("line"));
+
+    expect(fills).toBe(colorsKey("/c/ABCDEFGH", colorGroupOf("room")));
+    expect(loadColors(fills)).toEqual([]);
+    expect(loadColors(lines)).toEqual(["#aa0000"]);
+  });
+});
+
+describe("line swatches", () => {
+  it("fills a line's swatch row with the line inks", () => {
+    expect(swatchColors([], presetsOf("line"))).toEqual(LINE_INKS);
+    expect(swatchColors(["#aa0000"], presetsOf("line"))).toEqual(["#aa0000", ...LINE_INKS.slice(0, RECENT_COLORS - 1)]);
   });
 });

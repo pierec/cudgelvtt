@@ -617,6 +617,33 @@
   border-left: 1px solid var(--hairline);
 }
 
+.board #popover .line-style {
+  gap: 0;
+}
+
+.board #popover .line-style button {
+  height: 26px;
+  padding: 0 5px;
+  color: var(--bone);
+}
+
+.board #popover .line-style button + button {
+  margin-left: -1px;
+}
+
+.board #popover .line-style button[aria-pressed="true"] {
+  position: relative;
+}
+
+.board #popover .line-style svg line {
+  stroke: currentColor;
+}
+
+.board #popover button[aria-pressed="true"] {
+  border-color: var(--flame);
+  color: var(--bone);
+}
+
 .board #popover .swatch:hover {
   border-color: var(--flame);
 }

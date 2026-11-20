@@ -23,6 +23,12 @@ describe("group movers", () => {
     expect(groupMovers(["a", "b", "tied", "loose"], objects).map((object) => object.id)).toEqual(["a", "b", "loose"]);
   });
 
+  it("keeps a line with no Free end that has bends, to carry them", () => {
+    const objects = objectsOf(note("a", 0, 0), note("b", 300, 0), line("bent", 0, 0, [{ object: "a" }, { object: "b" }], {}, [{ dx: 200, dy: 200 }]));
+
+    expect(groupMovers(["a", "b", "bent"], objects).map((object) => object.id)).toEqual(["a", "b", "bent"]);
+  });
+
   it("skips selected ids that are not shown", () => {
     expect(groupMovers(["gone"], objectsOf())).toEqual([]);
   });
@@ -45,6 +51,12 @@ describe("group offset", () => {
     const objects = objectsOf(note("a", 100, 100));
 
     expect(groupOffset(objects.get("a")!, { x: 3.5, y: -2 }, objects, 0)).toEqual({ x: 3.5, y: -2 });
+  });
+
+  it("moves a line with no Free end by the pointer's travel, unsnapped", () => {
+    const objects = objectsOf(note("a", 0, 0), note("b", 300, 0), line("bent", 0, 0, [{ object: "a" }, { object: "b" }], {}, [{ dx: 200, dy: 200 }]));
+
+    expect(groupOffset(objects.get("bent")!, { x: 13, y: 47 }, objects, 25)).toEqual({ x: 13, y: 47 });
   });
 
   it("never snaps a POI to a room's outline", () => {

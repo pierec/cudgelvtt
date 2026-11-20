@@ -1,4 +1,5 @@
-// The colors this browser committed through color inputs, per chamber ([UI-22], [UI-22c]).
+// The colors this browser committed through color inputs, per chamber ([UI-22], [UI-22c]), kept apart for lines and
+// for rooms and POIs ([UI-22e]).
 
 export const RECENT_COLORS = 16;
 
@@ -22,7 +23,36 @@ export const PASTEL_COLORS: readonly string[] = [
   "#c59ee0",
 ];
 
-const PASTEL_SET = new Set(PASTEL_COLORS);
+// Preset swatches of a line, shown in every chamber and never stored ([UI-47e], [UI-22c], [UI-47d]).
+export const LINE_INKS: readonly string[] = [
+  "#171310",
+  "#2e2822",
+  "#6b5b45",
+  "#8a7a63",
+  "#5e2219",
+  "#8c3a2e",
+  "#a8553f",
+  "#a87a2c",
+  "#26323d",
+  "#3d5a80",
+  "#4f6470",
+  "#6f8796",
+  "#3b4a28",
+  "#5b6b3e",
+  "#7a8a55",
+  "#5e4a6e",
+];
+
+// Lines keep their committed colors apart from rooms and POIs, whose colors are fills ([UI-22e]).
+export type ColorGroup = "fill" | "line";
+
+export function colorGroupOf(kind: string): ColorGroup {
+  return kind === "line" ? "line" : "fill";
+}
+
+export function presetsOf(group: ColorGroup): readonly string[] {
+  return group === "line" ? LINE_INKS : PASTEL_COLORS;
+}
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
 export function isHexColor(value: unknown): value is string {
@@ -52,27 +82,27 @@ export function withColor(colors: readonly string[], color: string): string[] {
   return [committed, ...colors].slice(0, RECENT_COLORS);
 }
 
-// The swatches shown: committed colors first, pastels filling the remaining slots ([UI-47], [UI-47c]).
-export function swatchColors(committed: readonly string[]): string[] {
+// The swatches shown: committed colors first, the presets filling the remaining slots ([UI-47], [UI-47c], [UI-47e]).
+export function swatchColors(committed: readonly string[], presets: readonly string[] = PASTEL_COLORS): string[] {
   const swatches = [...committed];
   const seen = new Set(swatches.map((color) => color.toLowerCase()));
 
-  for (const pastel of PASTEL_COLORS) {
+  for (const preset of presets) {
     if (swatches.length >= RECENT_COLORS) {
       break;
     }
 
-    if (!seen.has(pastel)) {
-      swatches.push(pastel);
-      seen.add(pastel);
+    if (!seen.has(preset)) {
+      swatches.push(preset);
+      seen.add(preset);
     }
   }
 
   return swatches;
 }
 
-export function colorsKey(chamberPath: string): string {
-  return `cudgelvtt.colors.${chamberPath}`;
+export function colorsKey(chamberPath: string, group: ColorGroup = "fill"): string {
+  return group === "line" ? `cudgelvtt.line-colors.${chamberPath}` : `cudgelvtt.colors.${chamberPath}`;
 }
 
 export function loadColors(key: string): string[] {
@@ -83,16 +113,18 @@ export function loadColors(key: string): string[] {
   }
 }
 
-// Commits `color` to the colors kept under `key` and returns those kept; pastels are presets, never stored.
-export function rememberColor(key: string, color: string): string[] {
+// Commits `color` to the colors kept under `key` and returns those kept. A color already in the swatch row as shown,
+// preset or not, keeps its place and stores nothing ([UI-22c], [UI-47b]); any other goes first ([UI-47c]).
+export function rememberColor(key: string, color: string, presets: readonly string[] = PASTEL_COLORS): string[] {
   const committed = color.toLowerCase();
+  const kept = loadColors(key);
 
-  if (PASTEL_SET.has(committed)) {
-    return loadColors(key);
+  if (swatchColors(kept, presets).includes(committed)) {
+    return kept;
   }
 
   try {
-    localStorage.setItem(key, JSON.stringify(withColor(loadColors(key), committed)));
+    localStorage.setItem(key, JSON.stringify(withColor(kept, committed)));
   } catch {
     return [];
   }

@@ -31,10 +31,11 @@ stored_props_keep_every_float :: proc(t: ^testing.T) {
 		ends := []core.Line_End{core.Free_End{entry.value, entry.value}, core.Attached_End{"r1"}}
 
 		room_text := marshal_stored(core.Props(core.Room_Props{shape = .poly, points = vertices}), context.temp_allocator)
-		line_text := marshal_stored(core.Props(core.Line_Props{width = entry.value, points = ends}), context.temp_allocator)
+		bends := []core.Line_Bend{{entry.value, entry.value}}
+		line_text := marshal_stored(core.Props(core.Line_Props{points = ends, bends = bends}), context.temp_allocator)
 
 		testing.expect(t, strings.contains(room_text, fmt.tprintf(`"y":%s}`, entry.text)), room_text)
-		testing.expect(t, strings.contains(line_text, fmt.tprintf(`"width":%s,`, entry.text)), line_text)
+		testing.expect(t, strings.contains(line_text, strings.concatenate({`"bends":[{"dx":`, entry.text, `,`}, context.temp_allocator)), line_text)
 
 		room, room_ok := object_from_row(Object_Row{id = "r1", kind = .room, props = room_text}, context.temp_allocator)
 		testing.expect(t, room_ok, room_text)
@@ -43,7 +44,7 @@ stored_props_keep_every_float :: proc(t: ^testing.T) {
 		line, line_ok := object_from_row(Object_Row{id = "c1", kind = .line, props = line_text}, context.temp_allocator)
 		testing.expect(t, line_ok, line_text)
 		stored := line.props.(core.Line_Props)
-		testing.expect_value(t, stored.width, entry.value)
+		testing.expect_value(t, stored.bends[0], core.Line_Bend{entry.value, entry.value})
 		testing.expect_value(t, stored.points[0].(core.Free_End), core.Free_End{entry.value, entry.value})
 		testing.expect_value(t, stored.points[1].(core.Attached_End).object, "r1")
 	}
@@ -56,9 +57,26 @@ stored_props_read_back_bit_for_bit :: proc(t: ^testing.T) {
 			continue
 		}
 
-		text := marshal_stored(core.Props(core.Line_Props{width = entry.value}), context.temp_allocator)
+		bends := []core.Line_Bend{{entry.value, 0}}
+		text := marshal_stored(core.Props(core.Line_Props{bends = bends}), context.temp_allocator)
 		line, ok := object_from_row(Object_Row{id = "c1", kind = .line, props = text}, context.temp_allocator)
 		testing.expect(t, ok, text)
-		testing.expect_value(t, transmute(u64)line.props.(core.Line_Props).width, transmute(u64)entry.value)
+		testing.expect_value(t, transmute(u64)line.props.(core.Line_Props).bends[0].dx, transmute(u64)entry.value)
 	}
+}
+
+@(test)
+lines_stored_before_bends_load_at_the_defaults :: proc(t: ^testing.T) {
+	text := `{"width":4,"route":"elbow","color":"#6b5b45","label":"Path","points":[{"dx":1,"dy":2,"object":null},{"dx":0,"dy":0,"object":"r1"}]}`
+	line, ok := object_from_row(Object_Row{id = "c1", kind = .line, props = text}, context.temp_allocator)
+	testing.expect(t, ok, text)
+
+	props := line.props.(core.Line_Props)
+	testing.expect_value(t, props.weight, core.Line_Weight.fine)
+	testing.expect_value(t, props.dash, core.Line_Dash.solid)
+	testing.expect_value(t, len(props.bends), 0)
+	testing.expect_value(t, props.color, "#6b5b45")
+	testing.expect_value(t, props.label, "Path")
+	testing.expect_value(t, props.points[0].(core.Free_End), core.Free_End{1, 2})
+	testing.expect_value(t, props.points[1].(core.Attached_End).object, "r1")
 }

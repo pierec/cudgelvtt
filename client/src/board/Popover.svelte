@@ -1,15 +1,18 @@
 <script lang="ts">
+  import { LINE_DASHES, LINE_WEIGHTS } from "../domain/lines";
+  import { LINE_WEIGHT_PIXELS } from "../render/style";
   import { defaultColorOf, defaultStyleOf, shapePatch } from "../domain/model";
   import type { BoardObject } from "../domain/wire";
   import type { BoardStore } from "../state/board.svelte";
-  import { colorsKey, isHexColor, loadColors, rememberColor, swatchColors } from "../state/colors";
+  import { colorGroupOf, colorsKey, isHexColor, loadColors, presetsOf, rememberColor, swatchColors } from "../state/colors";
   import { keepsKeyboard, shownValue, typedValue } from "./fields";
 
   // While a placing tool is active the popover shows that tool's options, whatever is selected ([UI-33]); otherwise
   // it is the popover of the selection: sizes, shape, fill color and label for a lone room or POI, a `point` POI
-  // having no size ([UI-2b]), the label for a lone image ([UI-29]), the route picker for a lone line ([UI-18]),
-  // and the reordering and delete buttons for any selection. A note's text and wrap live on its own page ([UI-42],
-  // [UI-46g]); a swatch row under the color input shows the committed colors followed by pastel presets ([UI-22b], [UI-47]).
+  // having no size ([UI-2b]), the label for a lone image ([UI-29]), weight, dash, color and label for a lone line
+  // ([UI-56], [UI-57], [UI-58]), and the reordering and delete buttons for any selection. A note's text and wrap live
+  // on its own page ([UI-42], [UI-46g]); a swatch row under the color input shows the committed colors of its group
+  // followed by its presets: pastels for rooms and POIs, inks for lines ([UI-22b], [UI-22e], [UI-47], [UI-47e]).
 
   let { store }: { store: BoardStore } = $props();
 
@@ -20,13 +23,14 @@
     room: [{ value: "rect", text: "rect" }, { value: "ellipse", text: "ellipse" }, POLYGON],
     poi: [{ value: "point", text: "point" }, { value: "rect", text: "rect" }, POLYGON],
   };
-  const ROUTES = ["straight", "elbow"];
+  // Each weight's and dash's sample, drawn as the board draws it, in a 28 × 10 box.
+  const DASH_SAMPLE: Record<string, { dash: string; cap: "butt" | "round"; width: number }> = {
+    solid: { dash: "none", cap: "round", width: 1.5 },
+    dashed: { dash: "7 5", cap: "butt", width: 1.5 },
+    dotted: { dash: "0 6", cap: "round", width: 2 },
+  };
   const TOOL_KINDS = ["room", "poi", "line"] as const;
 
-  const colorKey = $derived(colorsKey(store.chamberPath));
-
-  let committedColors = $derived(loadColors(colorKey));
-  let swatches = $derived(swatchColors(committedColors));
   let colorField: HTMLInputElement;
 
   const selected = $derived(store.selection.map((id) => store.shown.get(id)).filter((object): object is BoardObject => object !== undefined));
@@ -37,6 +41,13 @@
   const fields = $derived(
     (toolKind ? { ...defaultStyleOf(toolKind), ...store.toolStyles[toolKind] } : (current?.props ?? {})) as unknown as Record<string, unknown>,
   );
+
+  const colorGroup = $derived(colorGroupOf(shownKind ?? ""));
+  const presets = $derived(presetsOf(colorGroup));
+  const colorKey = $derived(colorsKey(store.chamberPath, colorGroup));
+
+  let committedColors = $derived(loadColors(colorKey));
+  let swatches = $derived(swatchColors(committedColors, presets));
 
   const defaultColor = $derived(shownKind && shownKind !== "image" ? defaultColorOf(shownKind) : undefined);
   const shapes = $derived(SHAPES[shownKind ?? ""] ?? []);
@@ -85,7 +96,7 @@
     const object = current;
     const stored = propText("color").toLowerCase();
 
-    committedColors = rememberColor(colorKey, color);
+    committedColors = rememberColor(colorKey, color, presets);
 
     if (toolKind) {
       store.setToolStyle(toolKind, { color });
@@ -116,7 +127,7 @@
         {/each}
       </select>{/key}</span
   >
-  <div hidden={!shownFor("room poi")}>
+  <div hidden={!shownFor("room poi line")}>
     <label for="popover-color">color</label>
     <input
       bind:this={colorField}
@@ -139,13 +150,22 @@
     ><label for="popover-label">label</label>
     <input id="popover-label" data-part="label" type="text" use:typedValue={propText("label")} onchange={(event) => commitProp("label", event.currentTarget.value)} /></span
   >
-  <span hidden={!shownFor("line")}
-    ><select data-part="route" aria-label="route" use:shownValue={propText("route")} onchange={(event) => commitProp("route", event.currentTarget.value)}>
-      {#each ROUTES as route (route)}
-        <option value={route}>{route}</option>
-      {/each}
-    </select></span
-  >
+  <div hidden={!shownFor("line")} class="line-style" role="group" aria-label="weight" data-part="weight">
+    {#each LINE_WEIGHTS as weight (weight)}
+      <button type="button" class="sample" aria-label={weight} title={weight} aria-pressed={propText("weight") === weight ? "true" : "false"} use:keepsKeyboard onclick={() => commitProp("weight", weight)}>
+        <svg viewBox="0 0 28 10" width="28" height="10" aria-hidden="true"><line x1="2" y1="5" x2="26" y2="5" stroke-width={LINE_WEIGHT_PIXELS[weight]} /></svg>
+      </button>
+    {/each}
+  </div>
+  <div hidden={!shownFor("line")} class="line-style" role="group" aria-label="dash" data-part="dash">
+    {#each LINE_DASHES as dash (dash)}
+      <button type="button" class="sample" aria-label={dash} title={dash} aria-pressed={propText("dash") === dash ? "true" : "false"} use:keepsKeyboard onclick={() => commitProp("dash", dash)}>
+        <svg viewBox="0 0 28 10" width="28" height="10" aria-hidden="true"
+          ><line x1="2" y1="5" x2="26" y2="5" stroke-width={DASH_SAMPLE[dash]?.width} stroke-dasharray={DASH_SAMPLE[dash]?.dash} stroke-linecap={DASH_SAMPLE[dash]?.cap} /></svg
+        >
+      </button>
+    {/each}
+  </div>
   <div data-part="actions" hidden={toolKind !== undefined}>
     <button type="button" data-part="front" use:keepsKeyboard onclick={() => store.reorderSelection(true)}>front</button>
     <button type="button" data-part="back" use:keepsKeyboard onclick={() => store.reorderSelection(false)}>back</button>

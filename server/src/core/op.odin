@@ -407,7 +407,7 @@ validate_polygon :: proc(is_poly: bool, outline_points: Maybe([]Vertex)) -> Op_R
 
 @(private = "file")
 validate_line :: proc(chamber: ^Chamber, line: Line_Props) -> Op_Rejection {
-	if len(line.points) != 2 || !(line.width > 0) {
+	if len(line.points) != 2 || len(line.bends) > MAX_LINE_BENDS {
 		return .invalid_line
 	}
 

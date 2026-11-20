@@ -1,15 +1,16 @@
 // What a click, a double click or a dropped file does with each tool.
 
 import { MIN_POLYGON_POINTS, dropPatch, gridPoint, polygonVertices, reshapedPolygon, snapPeriod, wallSnap } from "../../domain/geometry";
+import { withBends } from "../../domain/lines";
 import { createPreview, newPoi, newImage, newNote, newPolygon, poiShapeOf } from "../../domain/model";
 import type { BoxKind } from "../../domain/model";
 import { newId, uploadImage } from "../../domain/sync";
-import type { NewObject, Point, UploadedImage } from "../../domain/wire";
+import type { LineProps, NewObject, Point, UploadedImage } from "../../domain/wire";
 import type { RenderItem } from "../../render/layout";
 import { noteCaretAt } from "../../render/note-caret";
 import { HANDLE_REACH } from "../../render/pick";
 import type { BoardStore, PointerAt, Tool } from "../../state/board.svelte";
-import { entryUnder, polygonHandleUnder, resizeHandleUnder } from "./handles";
+import { entryUnder, lineBendUnder, polygonHandleUnder, resizeHandleUnder } from "./handles";
 import { polygonClick } from "./polygon";
 
 // A click selects the object it hits, or nothing; with Shift held it adds the object to the selection or removes it
@@ -172,13 +173,27 @@ function removePolygonVertex(store: BoardStore, point: Point): boolean {
   return true;
 }
 
+// Double-clicking a bend handle of the selected line removes that bend ([UI-55]).
+function removeLineBend(store: BoardStore, point: Point): boolean {
+  const handle = lineBendUnder(store, point);
+  if (!handle || handle.insert) {
+    return false;
+  }
+
+  const props = handle.line.props as LineProps;
+  const bends = (props.bends ?? []).filter((_, index) => index !== handle.index);
+  store.submitPatch(handle.line, { props: withBends(props, bends) });
+
+  return true;
+}
+
 // A double click finishes the polygon being drawn ([UI-27b]); with the select tool it removes a polygon vertex
 // ([UI-28c]) or opens a note's page with the caret where the drawn text was clicked ([UI-46h], [UI-46i]).
 export function doubleClick(store: BoardStore, at: PointerAt): void {
   if (store.drawing) {
     finishPolygon(store);
   } else if (store.tool === "select") {
-    if (!removePolygonVertex(store, at.world)) {
+    if (!removePolygonVertex(store, at.world) && !removeLineBend(store, at.world)) {
       const hit = entryUnder(store, at.world);
       const object = hit ? store.shown.get(hit.id) : undefined;
       const item = store.renderList.find((entry) => entry.id === hit?.id);

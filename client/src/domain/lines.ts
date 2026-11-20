@@ -1,10 +1,11 @@
-// Line ends, free or attached to objects, and the paths drawn between them ([LINE-*], [UI-17]).
+// Line ends, free or attached to objects, and the curves drawn between them through a line's bends ([LINE-*], [UI-17]).
 
+import { fittedKnots, sampleSpline } from "./curve";
 import { crossingsAlong, gridPoint, objectCenter, outlineContains, outlineDistance, pathLength, pointAlong, subPath, worldOutline } from "./geometry";
 import type { Objects, Outline } from "./geometry";
 import type { Style } from "./model";
 import { drawOrder } from "./order";
-import type { BoardObject, LineEnd, LineObject, LineRoute, NewObject, Point } from "./wire";
+import type { BoardObject, LineBend, LineDash, LineEnd, LineObject, LineProps, LineWeight, NewObject, Point } from "./wire";
 
 type Line = Pick<LineObject, "x" | "y" | "props">;
 
@@ -21,24 +22,6 @@ export function lineEnds(line: Line, objects: Objects): Point[] {
 
     return object ? objectCenter(object, objects) : { x: line.x, y: line.y };
   });
-}
-
-// The path between two resolved ends: one segment for a `straight` line ([UI-17d]); for an `elbow`, runs leaving
-// each end along the axis on which the ends lie farther apart, horizontally on a tie ([UI-17b]), joined halfway as
-// a Z, or one segment between level ends ([UI-17c]).
-function routeBetween(route: LineRoute | undefined, from: Point, to: Point): Point[] {
-  if (route !== "elbow" || from.x === to.x || from.y === to.y) {
-    return [from, to];
-  }
-
-  if (Math.abs(to.x - from.x) >= Math.abs(to.y - from.y)) {
-    const middle = (from.x + to.x) / 2;
-    return [from, { x: middle, y: from.y }, { x: middle, y: to.y }, to];
-  }
-
-  const middle = (from.y + to.y) / 2;
-
-  return [from, { x: from.x, y: middle }, { x: to.x, y: middle }, to];
 }
 
 // How far along a path, walking forward (`direction` 1) or back from its far end (-1), it first goes from inside a
@@ -58,12 +41,40 @@ function attachedOutline(end: LineEnd, objects: Objects, dot: number): Outline |
   return object && worldOutline(object, objects, dot);
 }
 
-// A line's drawn path in the world: its route between its resolved ends, stopping where it first leaves the drawn
-// outline of each object an end is attached to ([UI-17e]), a `point` POI's being its dot of world radius `dot`
-// ([UI-31d]). Ends whose outlines leave nothing between them are not clipped.
-export function linePath(line: Line, objects: Objects, dot = 0): Point[] {
+// A line's bends in the world, against its anchor; they stay put when an object its ends attach to moves ([LINE-6]).
+export function lineBends(line: Line): Point[] {
+  return (line.props?.bends ?? []).map((bend) => ({ x: line.x + bend.dx, y: line.y + bend.dy }));
+}
+
+// A bend at a world point, against the line's anchor; never snapped ([UI-8b]).
+export function bendAt(line: Point, point: Point): LineBend {
+  return { dx: point.x - line.x, dy: point.y - line.y };
+}
+
+// The props of a line with `bends`, leaving `bends` out when there are none ([OBJ-14c]).
+export function withBends(props: LineProps, bends: readonly LineBend[]): LineProps {
+  const { bends: _bends, ...rest } = props;
+
+  return bends.length > 0 ? { ...rest, bends: [...bends] } : rest;
+}
+
+export interface LineShape {
+  // The drawn curve, sampled.
+  path: Point[];
+  ends: Point[];
+  bends: Point[];
+  // Where a bend may be inserted: the middle of what is drawn of each span between two consecutive knots.
+  middles: Point[];
+}
+
+// A line's drawn shape in the world: the smooth curve from its first end through its bends to its last, stopping
+// where it first leaves the drawn outline of each object an end is attached to ([UI-17e]), a `point` POI's being
+// its dot of world radius `dot` ([UI-31d]). Ends whose outlines leave nothing between them are not clipped.
+export function lineShape(line: Line, objects: Objects, dot = 0): LineShape {
   const ends = lineEnds(line, objects);
-  const path = routeBetween(line.props?.route, ends[0]!, ends[ends.length - 1]!);
+  const bends = lineBends(line);
+  const knots = [ends[0]!, ...bends, ends[ends.length - 1]!];
+  const { path, spanStarts } = sampleSpline(knots);
   const [first, last] = [line.props.points[0]!, line.props.points[line.props.points.length - 1]!];
   const startOutline = attachedOutline(first, objects, dot);
   const endOutline = attachedOutline(last, objects, dot);
@@ -71,8 +82,20 @@ export function linePath(line: Line, objects: Objects, dot = 0): Point[] {
   const total = pathLength(path);
   const from = startOutline ? (firstExit(path, startOutline, 1) ?? 0) : 0;
   const to = endOutline ? (firstExit(path, endOutline, -1) ?? total) : total;
+  const clipped = from < to;
 
-  return from < to ? subPath(path, from, to) : path;
+  const middles = spanStarts.map((start, index) => {
+    const finish = spanStarts[index + 1] ?? total;
+    const [shownFrom, shownTo] = clipped ? [Math.max(start, from), Math.min(finish, to)] : [start, finish];
+
+    return pointAlong(path, shownFrom < shownTo ? (shownFrom + shownTo) / 2 : (start + finish) / 2);
+  });
+
+  return { path: clipped ? subPath(path, from, to) : path, ends, bends, middles };
+}
+
+export function linePath(line: Line, objects: Objects, dot = 0): Point[] {
+  return lineShape(line, objects, dot).path;
 }
 
 // Every object but lines, topmost first: non-rooms in reverse draw order, then rooms.
@@ -126,20 +149,58 @@ export function sameLineEnd(a: LineEnd | undefined, b: LineEnd | undefined): boo
   return left?.object === right?.object && left?.dx === right?.dx && left?.dy === right?.dy;
 }
 
-export const LINE_PROPS = { width: 4, route: "elbow", color: "#6b5b45", label: "" } as const;
+export const LINE_WEIGHTS: readonly LineWeight[] = ["hair", "fine", "bold"];
 
-const LINE_ROUTES: readonly unknown[] = ["straight", "elbow"] satisfies LineRoute[];
+export const LINE_DASHES: readonly LineDash[] = ["solid", "dashed", "dotted"];
 
-function routeOf(style: Style): { route: LineRoute } | Record<string, never> {
-  return LINE_ROUTES.includes(style.route) ? { route: style.route as LineRoute } : {};
+export const MAX_LINE_BENDS = 32;
+
+// A new line's props before the tool's options apply ([UI-59]).
+export const LINE_PROPS = { weight: "fine", dash: "solid", color: "#4a4036", label: "" } as const satisfies Partial<LineProps>;
+
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+// The weight, dash and color a line tool set to `style` draws with, the defaults standing in for what it does not know.
+export function lineStyle(style: Style): Pick<LineProps, "weight" | "dash" | "color"> {
+  const pick = <T>(known: readonly T[], value: unknown, fallback: T): T => (known.includes(value as T) ? (value as T) : fallback);
+
+  return {
+    weight: pick(LINE_WEIGHTS, style.weight, LINE_PROPS.weight),
+    dash: pick(LINE_DASHES, style.dash, LINE_PROPS.dash),
+    color: typeof style.color === "string" && HEX_COLOR.test(style.color) ? style.color : LINE_PROPS.color,
+  };
 }
 
-// The `elbow` line drawn by dragging from one world point to another ([UI-16]), anchored at the first, snapped;
-// null when both ends come to the same.
-export function newLine(id: string, from: Point, to: Point, objects: Objects, reach: number, grid: number, style: Style = {}, dot = 0): Extract<NewObject, { kind: "line" }> | null {
+// The line drawn by dragging along `stroke` ([UI-16]), anchored at its snapped start: each end attached or Free as a
+// dragged end would be, bending through as few of the stroke's points as keep the curve within `tolerance` of it
+// ([UI-16c], [UI-16d]), the bends never snapped ([UI-8b]). What the stroke drew inside an outline an end attaches to
+// neither bends nor counts. Null when both ends come to the same ([UI-16e]).
+export function newLine(
+  id: string,
+  stroke: readonly Point[],
+  objects: Objects,
+  reach: number,
+  grid: number,
+  tolerance: number,
+  style: Style = {},
+  dot = 0,
+): Extract<NewObject, { kind: "line" }> | null {
+  const from = stroke[0];
+  const to = stroke[stroke.length - 1];
+  if (!from || !to || stroke.length < 2) {
+    return null;
+  }
+
   const anchor = gridPoint(from, grid);
   const line = { id, kind: "line" as const, parent: "", x: anchor.x, y: anchor.y, w: 0, h: 0, rot: 0 };
   const ends = [lineEndAt(line, from, from, objects, reach, grid, dot), lineEndAt(line, to, to, objects, reach, grid, dot)];
+  if (sameLineEnd(ends[0], ends[1])) {
+    return null;
+  }
 
-  return sameLineEnd(ends[0], ends[1]) ? null : { ...line, props: { ...LINE_PROPS, ...routeOf(style), points: ends } };
+  const outlines = ends.map((end) => attachedOutline(end, objects, dot)).filter((outline): outline is Outline => outline !== undefined);
+  const inside = (point: Point): boolean => outlines.some((outline) => outlineContains(outline, point));
+  const bends = fittedKnots(stroke, tolerance, MAX_LINE_BENDS, inside).map((knot) => bendAt(anchor, knot));
+
+  return { ...line, props: withBends({ ...LINE_PROPS, ...lineStyle(style), points: ends }, bends) };
 }
