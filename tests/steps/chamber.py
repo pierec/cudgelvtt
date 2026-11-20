@@ -268,6 +268,7 @@ class Chamber:
         self._network_ops: list[str] = []
         self._mark = 0
         self._network_mark = 0
+        self._sound_mark = 0
         self._note_slot = 0
         self._canvas_checked = False
         self._dialog: Dialog | None = None
@@ -621,6 +622,7 @@ class Chamber:
         requests = self._verified_requests(since_mark=False)
         self._mark = len(requests)
         self._network_mark = len(self._network_ops)
+        self._sound_mark = len(self.sound_plays())
 
     def sent_requests(self, since_mark: bool = True) -> list[JSON]:
         return self._verified_requests(since_mark)
@@ -1400,6 +1402,11 @@ class Chamber:
         plays = self._eval("() => (window.__soundProbe ? window.__soundProbe.snapshot() : null)")
         assert isinstance(plays, list), f"{self.name}: window.__soundProbe is missing: {plays!r}"
         return plays
+
+    @property
+    def sound_mark(self) -> int:
+        """Plays recorded when the first When began, before its action ran."""
+        return self._sound_mark
 
     def await_sound_started(self, timeout: float = ECHO_SECONDS) -> None:
         def started() -> bool:

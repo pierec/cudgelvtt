@@ -222,7 +222,8 @@ def _(vtt: Vtt, who: str):
 @then(rx("{who} has played no further skull sound after it ends", who=WHO()))
 def _(vtt: Vtt, who: str):
     page = vtt.chamber_page(who)
+    before = page.sound_mark
+    assert before >= 1, f"{who} had no skull sound playing when the dropped toggle ran"
     page.await_sound_end()
-    before = [play["src"] for play in sound_plays(vtt, who)]
     page.page.wait_for_timeout(PRESENCE_QUIET_SECONDS * 1000)
-    assert [play["src"] for play in sound_plays(vtt, who)] == before, f"{who} played a further sound after the clip ended"
+    assert len(sound_plays(vtt, who)) == before, f"{who} played a further sound after the clip ended"
