@@ -25,6 +25,7 @@ import {
   resizePatch,
   rotatedAround,
   snapPeriod,
+  snappedCorner,
   wallSnap,
   worldAnchor,
   worldOutline,
@@ -225,6 +226,26 @@ describe("dropping into rooms", () => {
     const child = note("n", 9.5, 0.5, { w: 10, h: 10, parent: "offset" });
 
     expect(positionAt(child, { x: 12, y: 23 }, objects, 10)).toEqual({ x: 9.5, y: 20 });
+  });
+
+  it("snaps the center of a rect POI or image smaller than a grid period, per axis", () => {
+    const gate = poi("p", 0, 0, { w: 10, h: 10 });
+    const bench = poi("p", 0, 0, { w: 10, h: 30 });
+    const token = newImage("i", 0, 0, { file: "f", natural_w: 10, natural_h: 10 });
+
+    expect(snappedCorner(gate, { x: 128, y: 122 }, 20)).toEqual({ x: 125, y: 125 });
+    expect(snappedCorner(bench, { x: 128, y: 132 }, 20)).toEqual({ x: 125, y: 130 });
+    expect(snappedCorner({ ...token, w: 10, h: 10 }, { x: 103, y: 104 }, 20)).toEqual({ x: 105, y: 105 });
+  });
+
+  it("snaps the corner of larger objects, polygon POIs, and anything without a grid", () => {
+    const dais = poi("p", 0, 0, { w: 30, h: 30 });
+    const spire = { ...poi("p", 0, 0, { w: 10, h: 10 }), props: { ...poi("p", 0, 0).props, shape: "poly" } } as typeof dais;
+
+    expect(snappedCorner(dais, { x: 128, y: 132 }, 20)).toEqual({ x: 130, y: 130 });
+    expect(snappedCorner(spire, { x: 128, y: 122 }, 20)).toEqual({ x: 130, y: 120 });
+    expect(snappedCorner(note("n", 0, 0, { w: 10, h: 10 }), { x: 128, y: 122 }, 20)).toEqual({ x: 120, y: 120 });
+    expect(snappedCorner(poi("p", 0, 0, { w: 10, h: 10 }), { x: 128, y: 122 }, 0)).toEqual({ x: 128, y: 122 });
   });
 
   it("moves an image dropped from outside into the room it lands in", () => {

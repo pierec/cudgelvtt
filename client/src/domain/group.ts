@@ -1,6 +1,6 @@
 // Moving the selection together: dragging one selected object moves every selected object by as much ([UI-37]).
 
-import { dropParent, gridPoint, snapPeriod, worldAnchor } from "./geometry";
+import { dropParent, snappedCorner, worldAnchor } from "./geometry";
 import type { Objects } from "./geometry";
 import type { BoardObject, ObjectPatch, Point } from "./wire";
 
@@ -19,7 +19,7 @@ export function groupMovers(selection: readonly string[], objects: Objects): Boa
 // ([UI-37d]). An axis whose anchor snaps back to where it was does not move ([SYNC-8b]).
 export function groupOffset(dragged: BoardObject, travel: Point, objects: Objects, grid: number): Point {
   const from = worldAnchor(dragged, objects);
-  const to = gridPoint({ x: from.x + travel.x, y: from.y + travel.y }, snapPeriod(dragged.kind, grid));
+  const to = snappedCorner(dragged, { x: from.x + travel.x, y: from.y + travel.y }, grid);
 
   return { x: to.x - from.x, y: to.y - from.y };
 }

@@ -74,6 +74,23 @@ export function gridPoint(point: Point, period: number): Point {
   return { x: Math.round(point.x / period) * period, y: Math.round(point.y / period) * period };
 }
 
+// Where an object whose top-left corner is at `corner` lands on a grid of `grid` ([UI-8b] to [UI-8e]): a `rect` POI or
+// an image snaps its center to the half-grid along each axis on which it is smaller than one grid period, and any
+// other object, or axis, snaps its top-left corner to its kind's period. Without a grid the corner stays.
+export function snappedCorner(object: { kind: string; w: number; h: number; props: Props }, corner: Point, grid: number): Point {
+  const period = snapPeriod(object.kind, grid);
+  const centers = object.kind === "image" || (object.kind === "poi" && !("shape" in object.props && object.props.shape === "poly"));
+  const snapAxis = (at: number, size: number): number => {
+    if (!(period > 0)) {
+      return at;
+    }
+
+    return centers && size < grid ? Math.round((at + size / 2) / period) * period - size / 2 : Math.round(at / period) * period;
+  };
+
+  return { x: snapAxis(corner.x, object.w), y: snapAxis(corner.y, object.h) };
+}
+
 // Cosine and sine of an object's rotation, exact on quarter turns so an upright drag stays on one axis.
 function turnOf(rot: number | undefined): Turn {
   const quarters = (rot || 0) / 90;
@@ -477,19 +494,24 @@ export function dropParent(object: BoardObject | NewObject, anchor: Point, objec
 // against the parent's anchor, so they are exact multiples of the period while the parent is on the grid. An
 // anchor that snaps back to where it was keeps the object's own values ([SYNC-8b]).
 export function positionAt(object: Placement, anchor: Point, objects: Objects, grid = 0): Point {
+  return grid > 0 ? positionOnGrid(object, gridPoint(anchor, grid), objects) : positionBy(object, anchor, objects);
+}
+
+function positionBy(object: Placement, anchor: Point, objects: Objects): Point {
   const from = worldAnchor(object, objects);
 
-  if (grid > 0) {
-    const snapped = gridPoint(anchor, grid);
-    const origin = worldAnchor({ parent: object.parent, x: 0, y: 0 }, objects);
-
-    return {
-      x: snapped.x === from.x ? object.x : snapped.x - origin.x,
-      y: snapped.y === from.y ? object.y : snapped.y - origin.y,
-    };
-  }
-
   return { x: object.x + (anchor.x - from.x), y: object.y + (anchor.y - from.y) };
+}
+
+// The coordinates of an object once its anchor is at `snapped`, an intersection already chosen.
+function positionOnGrid(object: Placement, snapped: Point, objects: Objects): Point {
+  const from = worldAnchor(object, objects);
+  const origin = worldAnchor({ parent: object.parent, x: 0, y: 0 }, objects);
+
+  return {
+    x: snapped.x === from.x ? object.x : snapped.x - origin.x,
+    y: snapped.y === from.y ? object.y : snapped.y - origin.y,
+  };
 }
 
 // The patch placing an object whose anchor is `anchor` in the world, snapped to `grid` if there is one: its
@@ -497,13 +519,13 @@ export function positionAt(object: Placement, anchor: Point, objects: Objects, g
 // it ([ROOM-4]). The drop-parent is the one for where the object lands.
 // A POI snapped to a room's wall belongs to that room ([UI-26g]); `wallRoom` names the room an earlier snap chose.
 export function dropPatch(object: BoardObject | NewObject, anchor: Point, objects: Objects, grid = 0, wallRoom: RoomObject | null = null): ObjectPatch {
-  const { target, period, room } = snappedAnchor(object, anchor, objects, grid);
-  const landed = gridPoint(target, period);
+  const { target, snapped, room } = snappedAnchor(object, anchor, objects, grid);
+  const landed = snapped ?? target;
   const parent = wallRoom ?? room ?? dropParent(object, landed, objects);
   const parentId = parent ? parent.id : "";
 
   if (parentId === (object.parent ?? "")) {
-    return positionAt(object, target, objects, period);
+    return snapped ? positionOnGrid(object, snapped, objects) : positionBy(object, target, objects);
   }
 
   const origin = parent ? worldAnchor(parent, objects) : { x: 0, y: 0 };
@@ -511,27 +533,27 @@ export function dropPatch(object: BoardObject | NewObject, anchor: Point, object
   return { parent: parentId, x: landed.x - origin.x, y: landed.y - origin.y };
 }
 
-// The anchor an object lands at and the grid period still to apply to it: a `point` or `rect` POI within reach of a
-// room's wall lands centered on it, with no further snapping ([UI-26c], [UI-26e]); anything else snaps to its period
-// on `grid` ([UI-8b], [UI-8c]).
-function snappedAnchor(object: BoardObject | NewObject, anchor: Point, objects: Objects, grid: number): { target: Point; period: number; room: RoomObject | null } {
+// The anchor an object lands at, and the intersection it snaps to if it is not already exact: a `point` or `rect` POI
+// within reach of a room's wall lands centered on it, with no further snapping ([UI-26c], [UI-26e]); anything else
+// snaps as `snappedCorner` says ([UI-8b] to [UI-8e]).
+function snappedAnchor(object: BoardObject | NewObject, anchor: Point, objects: Objects, grid: number): { target: Point; snapped: Point | null; room: RoomObject | null } {
   if (object.kind === "poi" && object.props.shape !== "poly") {
     const half = { x: object.w / 2, y: object.h / 2 };
     const wall = wallSnap({ x: anchor.x + half.x, y: anchor.y + half.y }, objects, grid);
 
     if (wall) {
-      return { target: { x: wall.point.x - half.x, y: wall.point.y - half.y }, period: 0, room: wall.room };
+      return { target: { x: wall.point.x - half.x, y: wall.point.y - half.y }, snapped: null, room: wall.room };
     }
   }
 
-  return { target: anchor, period: snapPeriod(object.kind, grid), room: null };
+  return { target: anchor, snapped: grid > 0 ? snappedCorner(object, anchor, grid) : null, room: null };
 }
 
 // The position previewing a drag of `object` to `anchor`, under the parent it has: where a drop lands it, wall included ([UI-26f]).
 export function dragPosition(object: BoardObject | NewObject, anchor: Point, objects: Objects, grid = 0): Point {
-  const { target, period } = snappedAnchor(object, anchor, objects, grid);
+  const { target, snapped } = snappedAnchor(object, anchor, objects, grid);
 
-  return positionAt(object, target, objects, period);
+  return snapped ? positionOnGrid(object, snapped, objects) : positionBy(object, target, objects);
 }
 
 export interface WallSnap {

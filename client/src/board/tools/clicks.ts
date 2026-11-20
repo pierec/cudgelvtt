@@ -206,17 +206,17 @@ async function uploaded(store: BoardStore, file: File): Promise<UploadedImage | 
   return null;
 }
 
-// A dropped image is uploaded, then added where it was dropped, snapped to the half-grid ([UI-5], [UI-8d]).
+// A dropped image is uploaded, then added with its top-left corner where it was dropped, snapped to the half-grid
+// as a moved one is ([UI-5], [UI-8d], [UI-8e]).
 export async function placeImage(store: BoardStore, file: File, dropped: Point): Promise<void> {
-  const at = gridPoint(dropped, snapPeriod("image", store.gestureGrid()));
   const image = await uploaded(store, file);
   if (!image) {
     return;
   }
 
-  const placed = newImage(newId(), at.x, at.y, image);
+  const placed = newImage(newId(), dropped.x, dropped.y, image);
 
-  place(store, { ...placed, ...dropPatch(placed, at, store.shown) } as NewObject);
+  place(store, { ...placed, ...dropPatch(placed, dropped, store.shown, store.gestureGrid()) } as NewObject);
 }
 
 // A pasted image is uploaded, then pasted as a copied object is, centered on `at` ([UI-5b]).
