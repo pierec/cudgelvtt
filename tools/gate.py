@@ -42,8 +42,12 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     items[:] = [item for item in items if scenario_key(item) in wanted]
 
 
-def scenario_key(item: pytest.Item) -> ScenarioKey:
-    feature_path, _, name = item.obj.__doc__.partition(": ")
+def scenario_key(item: pytest.Item) -> ScenarioKey | None:
+    doc = getattr(getattr(item, "obj", None), "__doc__", None)
+    if doc is None:
+        return None
+
+    feature_path, _, name = doc.partition(": ")
     return (Path(feature_path).name, name)
 
 
