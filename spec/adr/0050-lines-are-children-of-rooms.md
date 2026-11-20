@@ -1,6 +1,6 @@
 # 0050. Lines are children of rooms
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-20
 
 ## Context
