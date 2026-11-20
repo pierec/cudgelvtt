@@ -515,6 +515,67 @@ Feature: User interface
     When Alice presses Ctrl+V with the pointer at (503, 302)
     Then the new image is at (305, 200) in Alice's model
 
+  @UI-8e @poikinds @mapping @ui
+  Scenario: A moved POI smaller than the grid centers in its cell
+    Given the grid period is 20
+    Given a POI "Gate" at (100, 100) sized 10 by 10
+    When Alice drags "Gate" so its center lands at (133, 127)
+    Then Alice's render list has the center of "Gate" at (130, 130)
+
+  @UI-8e @poikinds @mapping @ui
+  Scenario: A POI narrower than the grid centers across its column
+    Given the grid period is 20
+    Given a POI "Bench" at (100, 100) sized 10 by 30
+    When Alice drags "Bench" so its center lands at (133, 147)
+    Then Alice's render list has the center of "Bench" at (130, 145)
+
+  @UI-8e @UI-8c @poikinds @mapping @ui
+  Scenario: A moved POI of a grid period or more snaps its corner
+    Given the grid period is 20
+    Given a POI "Dais" at (100, 100) sized 30 by 30
+    When Alice drags "Dais" so its center lands at (133, 147)
+    Then "Dais" is at (120, 130) in Alice's model
+
+  @UI-8e @poikinds @mapping @ui
+  Scenario: A moved polygon POI snaps its corner
+    Given the grid period is 20
+    Given a poly POI "Spire" at (100, 100) sized 10 by 10 with points (0.5, 0) (1, 1) (0, 1)
+    When Alice drags "Spire" so its center lands at (133, 127)
+    Then "Spire" is at (130, 120) in Alice's model
+
+  @UI-8e @UI-34e @poikinds @mapping @ui
+  Scenario: A pasted POI smaller than the grid centers in its cell
+    Given the grid period is 20
+    Given a POI "Gate" at (100, 100) sized 10 by 10
+    And Alice selected "Gate"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (133, 127)
+    Then Alice's render list has the center of the new POI at (130, 130)
+
+  @UI-8e @UI-37c @poikinds @mapping @ui
+  Scenario: A group move centers a dragged POI smaller than the grid
+    Given the grid period is 20
+    Given a POI "Gate" at (100, 100) sized 10 by 10
+    And a note "B" at (200, 100) sized 40 by 40
+    And Alice selected "Gate, B"
+    When Alice drags "Gate" so its center lands at (133, 127)
+    Then Alice's render list has the center of "Gate" at (130, 130)
+    And "B" is at (225, 125) in Alice's model
+
+  @UI-8e @UI-5 @ui
+  Scenario: A dropped image smaller than the grid centers in its cell
+    Given the grid period is 20
+    When Alice drops a 10 by 10 image on the canvas at (103, 104)
+    Then the new image is at (105, 105) in Alice's model
+
+  @UI-8e @ui
+  Scenario: A moved image smaller than the grid centers in its cell
+    Given the grid period is 20
+    Given Alice uploaded a 10 by 10 PNG
+    And an image "Token" referencing that upload at (100, 100) sized 10 by 10
+    When Alice drags "Token" so its center lands at (133, 127)
+    Then Alice's render list has the center of "Token" at (130, 130)
+
   @UI-8b @ui
   Scenario: Snapping off keeps exact positions
     Given Alice turned snapping off
