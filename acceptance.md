@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 423/423. Scenarios passing: 761/761.
+IDs green: 425/425. Scenarios passing: 762/762.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -86,6 +86,7 @@ IDs green: 423/423. Scenarios passing: 761/761.
 | OBJ-9j | GREEN | 1 | ui |
 | OBJ-9k | GREEN | 3 | ui |
 | OBJ-9l | GREEN | 2 | ui |
+| OBJ-9m | GREEN | 1 | ui |
 | OBJ-10 | GREEN | 2 | http |
 | OBJ-10b | GREEN | 2 | ui |
 | OBJ-13 | GREEN | 4 | http |
@@ -409,6 +410,7 @@ IDs green: 423/423. Scenarios passing: 761/761.
 | UI-46l | GREEN | 2 | ui |
 | UI-46m | GREEN | 1 | ui |
 | UI-46n | GREEN | 1 | ui |
+| UI-46o | GREEN | 1 | ui |
 | UI-43 | GREEN | 1 | ui |
 | UI-45 | GREEN | 2 | ui |
 | UI-47 | GREEN | 1 | ui |
@@ -588,7 +590,7 @@ IDs green: 423/423. Scenarios passing: 761/761.
 | obj.feature | The anchor is the top-left corner | PASS |
 | obj.feature | Fractional coordinates survive a round trip | PASS |
 | obj.feature | A child keeps relative coordinates when its room moves | PASS |
-| obj.feature | A new chamber has a grid period of 10 | PASS |
+| obj.feature | A new chamber has a grid period of 25 | PASS |
 | obj.feature | The grid period changes through a meta op | PASS |
 | obj.feature | Changing the grid period leaves objects in place | PASS |
 | obj.feature | Optional object fields take defaults | PASS |
@@ -847,6 +849,7 @@ IDs green: 423/423. Scenarios passing: 761/761.
 | ui.feature | Picking polygon traces an ellipse with 16 vertices | PASS |
 | ui.feature | The note tool opens the new note's page | PASS |
 | ui.feature | A placed note uses the parchment default | PASS |
+| ui.feature | A placed note uses the label base font size | PASS |
 | ui.feature | Double-clicking a note opens its page | PASS |
 | ui.feature | The note page holds the source text | PASS |
 | ui.feature | The note page opens near its note | PASS |
@@ -1014,7 +1017,7 @@ IDs green: 423/423. Scenarios passing: 761/761.
 | ui.feature | The readout clears on release | PASS |
 | ui.feature | The POI tool places a POI centered on the click | PASS |
 | ui.feature | A placed POI centers on the nearest half-grid intersection | PASS |
-| ui.feature | A placed POI is one grid period square | PASS |
+| ui.feature | A placed POI is half a grid period square | PASS |
 | ui.feature | The POI tool set to point places a point | PASS |
 | ui.feature | A point placed inside a room belongs to it | PASS |
 | ui.feature | The POI tool set to polygon starts a polygon inside a room | PASS |
@@ -1067,7 +1070,7 @@ IDs green: 423/423. Scenarios passing: 761/761.
 | ui.feature | A click on a point POI's dot selects it | PASS |
 | ui.feature | A line end released on a point POI's dot attaches to it | PASS |
 | ui.feature | Picking point collapses a POI to the center of its box | PASS |
-| ui.feature | Picking rect gives a point POI one grid period square | PASS |
+| ui.feature | Picking rect gives a point POI half a grid period square | PASS |
 | ui.feature | A line label sits at the middle of its path | PASS |
 | ui.feature | A line label sits at the middle of its drawn path | PASS |
 | ui.feature | A room label with an offset is drawn off its default position | PASS |
