@@ -12,6 +12,8 @@ import type { BoxKind, Model, Preview, Style } from "../domain/model";
 import { presenceNoticeOf } from "../domain/presence-notices";
 import { skullNoticesOf } from "../domain/skull-notices";
 import type { PlayfulNotice } from "../domain/skull-notices";
+import { createSkullSound } from "../domain/skull-sound";
+import type { SkullSound } from "../domain/skull-sound";
 import { createOpQueue, keepEventStream, newId, postName } from "../domain/sync";
 import type { OpQueue, StreamKeeper } from "../domain/sync";
 import { createView } from "../domain/view";
@@ -143,6 +145,7 @@ export class BoardStore {
   readonly highlights: Highlights = createHighlights();
 
   private readonly measure: Measure;
+  private readonly sound: SkullSound = createSkullSound((name) => new Audio(`${import.meta.env.BASE_URL}${name}`));
   private readonly pendingDeletes = new Set<string>();
   private readonly selectOnEcho = new Set<string>();
   private stream: StreamKeeper | null = null;
@@ -710,6 +713,7 @@ export class BoardStore {
         op: (event) => {
           for (const notice of skullNoticesOf(this.model.peers, event)) {
             this.announce(notice);
+            this.sound.play();
           }
 
           this.history.observe(event, this.model.objects);

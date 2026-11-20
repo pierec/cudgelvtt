@@ -100,6 +100,19 @@ fonts_and_images_are_served_with_their_own_content_types :: proc(t: ^testing.T) 
 }
 
 @(test)
+skull_clips_are_served_as_mpeg_audio :: proc(t: ^testing.T) {
+	clips := []string{"skull-chatter.mp3", "skull-cloth.mp3", "skull-thud.mp3", "skull-coin.mp3", "skull-tinkle.mp3"}
+
+	for name in clips {
+		clip, known := static_asset(name)
+
+		testing.expectf(t, known, "%s is not a static asset", name)
+		testing.expect_value(t, content_type_of(name), "audio/mpeg")
+		testing.expectf(t, len(clip) > 1 && clip[0] == 0xff && (clip[1] & 0xe0) == 0xe0, "%s is not an mp3 clip", name)
+	}
+}
+
+@(test)
 the_hero_art_and_favicon_are_served_images :: proc(t: ^testing.T) {
 	hero, hero_known := static_asset("vanitas-hero.webp")
 	favicon, favicon_known := static_asset("favicon.png")

@@ -21,6 +21,11 @@ IM_FELL_ENGLISH_ITALIC_FONT :: #load("../../../out/client/im-fell-english-italic
 COURIER_PRIME_FONT :: #load("../../../out/client/courier-prime.woff2", string)
 VANITAS_HERO_IMAGE :: #load("../../../out/client/vanitas-hero.webp", string)
 FAVICON_IMAGE :: #load("../../../out/client/favicon.png", string)
+SKULL_CHATTER_AUDIO :: #load("../../../out/client/skull-chatter.mp3", string)
+SKULL_CLOTH_AUDIO :: #load("../../../out/client/skull-cloth.mp3", string)
+SKULL_THUD_AUDIO :: #load("../../../out/client/skull-thud.mp3", string)
+SKULL_COIN_AUDIO :: #load("../../../out/client/skull-coin.mp3", string)
+SKULL_TINKLE_AUDIO :: #load("../../../out/client/skull-tinkle.mp3", string)
 
 PLACEHOLDER_OPEN :: "{{"
 NAME_PLACEHOLDER :: "{{name}}"
@@ -62,6 +67,9 @@ content_type_of :: proc(name: string) -> string {
 
 	case strings.has_suffix(name, ".png"):
 		return "image/png"
+
+	case strings.has_suffix(name, ".mp3"):
+		return "audio/mpeg"
 	}
 
 	return "application/javascript"
@@ -112,6 +120,21 @@ static_asset :: proc(name: string) -> (content: string, known: bool) {
 
 	case "favicon.png":
 		return FAVICON_IMAGE, true
+
+	case "skull-chatter.mp3":
+		return SKULL_CHATTER_AUDIO, true
+
+	case "skull-cloth.mp3":
+		return SKULL_CLOTH_AUDIO, true
+
+	case "skull-thud.mp3":
+		return SKULL_THUD_AUDIO, true
+
+	case "skull-coin.mp3":
+		return SKULL_COIN_AUDIO, true
+
+	case "skull-tinkle.mp3":
+		return SKULL_TINKLE_AUDIO, true
 	}
 
 	return "", false
