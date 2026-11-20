@@ -17,7 +17,7 @@ Start from an up-to-date `main` on `feat/<slug>` or `fix/<slug>`, in its own wor
 
 ## 2. Shape the contract
 
-Dispatch the `spec-writer` agent on `opus` with the description and anything the user already said about it. It returns **Questions**: put them to the user with AskUserQuestion, keeping its options, pros and cons, and recommendation, and send the answers back with SendMessage to the same agent. Repeat until it returns a **Proposal**.
+Dispatch the `spec-writer` agent on `opus` with the description and anything the user already said about it. It returns **Questions**: put them to the user with AskUserQuestion, keeping its options, pros and cons, and recommendation, and send the answers back with SendMessage to the same agent. Expect challenge, not just clarification: relay objections and recommendations faithfully, including a recommendation to change or drop the request, and do not answer the agent's questions for it. Keep the same agent across rounds. Repeat until it returns a **Proposal**.
 
 Show the proposal to the user. Relay any changes they want, the same way. When they approve it, tell the agent to write it, and check its claim yourself: the new scenarios run, and fail for missing behavior.
 
