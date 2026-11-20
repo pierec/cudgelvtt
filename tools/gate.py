@@ -25,30 +25,11 @@ PROTECTED = ("tests/features", "spec/vtt-spec.md")
 FEATURE_ESCAPE_RE = re.compile(r"(?<!\S)@(wip|skip|xfail)\b")
 PYTHON_ESCAPE_RE = re.compile(r"pytest\.(skip|xfail|importorskip)|mark\.(skip|skipif|xfail)|collect_ignore|--deselect|--ignore\b")
 SCENARIO_ROW_RE = re.compile(r"^\| (\S+\.feature) \| (.+) \| (PASS|FAIL|NOT RUN) \|$", re.M)
-RETRY_ENV = "GATE_RETRY_SCENARIOS"
 WORKERS = os.environ.get("BDD_WORKERS", "3")
 
 
 class GateFailure(Exception):
     pass
-
-
-def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    raw = os.environ.get(RETRY_ENV)
-    if raw is None:
-        return
-
-    wanted = {tuple(key) for key in json.loads(raw)}
-    items[:] = [item for item in items if scenario_key(item) in wanted]
-
-
-def scenario_key(item: pytest.Item) -> ScenarioKey | None:
-    doc = getattr(getattr(item, "obj", None), "__doc__", None)
-    if doc is None:
-        return None
-
-    feature_path, _, name = doc.partition(": ")
-    return (Path(feature_path).name, name)
 
 
 def git(*args: str) -> str:
@@ -126,8 +107,8 @@ def require_staged_acceptance_keeps_passes() -> None:
         raise GateFailure("the staged acceptance.md loses passing scenarios; run make gate first: " + describe(lost))
 
 
-def run_scenarios(args: list[str], env: dict[str, str] | None = None) -> int:
-    return subprocess.run([sys.executable, "-m", "pytest", *args], cwd=ROOT, env=env).returncode
+def run_scenarios(args: list[str]) -> int:
+    return subprocess.run([sys.executable, "-m", "pytest", *args], cwd=ROOT).returncode
 
 
 def run_suite() -> None:
@@ -140,13 +121,17 @@ def run_suite() -> None:
 
 def retry_scenarios(keys: list[ScenarioKey]) -> set[ScenarioKey]:
     first_run = json.loads(RESULTS.read_text())
-    env = {**os.environ, RETRY_ENV: json.dumps(keys), "PYTHONPATH": str(ROOT / "tools")}
-    returncode = run_scenarios(["-p", "gate"], env)
+    wanted = set(keys)
+    nodeids = [nodeid for row in first_run if (row["file"], row["scenario"]) in wanted for nodeid in row["nodeids"]]
+    RESULTS.unlink()
+    returncode = run_scenarios(nodeids)
+    retried = json.loads(RESULTS.read_text()) if RESULTS.exists() else None
 
-    if returncode not in (pytest.ExitCode.OK, pytest.ExitCode.TESTS_FAILED):
+    if returncode not in (pytest.ExitCode.OK, pytest.ExitCode.TESTS_FAILED) or retried is None:
+        RESULTS.write_text(json.dumps(first_run, indent=1))
         raise GateFailure(f"the flake retry did not complete (pytest exit code {returncode})")
 
-    passed = {(row["file"], row["scenario"]) for row in json.loads(RESULTS.read_text()) if row["status"] == "PASS"} & set(keys)
+    passed = {(row["file"], row["scenario"]) for row in retried if row["status"] == "PASS"} & wanted
     for row in first_run:
         if (row["file"], row["scenario"]) in passed:
             row["status"] = "PASS"
