@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.62, frozen for the v1 acceptance suite.
+Status: v0.63, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -188,7 +188,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-1b] The world y axis grows downward; north is up. An object's anchor is the top-left corner of its unrotated bounding box and its center is `(x + w/2, y + h/2)`.
 - [OBJ-2] Coordinates are floats in abstract world units; fractional values round-trip without loss.
 - [OBJ-2b] A parented object's `x,y` is relative to its room's anchor.
-- [OBJ-3] The grid is square; its period is chamber meta (default 10 units), changeable via a `meta` op ([OPS-7]).
+- [OBJ-3] The grid is square; its period is chamber meta (default 25 units), changeable via a `meta` op ([OPS-7]).
 - [OBJ-3b] Changing the grid period never changes object coordinates.
 - [OBJ-4] On `add`, a missing `z` is assigned `max(z)+1` over live objects, or 1 in an empty chamber.
 - [OBJ-4b] On `add`, a supplied `z` is kept as given.
@@ -211,6 +211,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-9j] Nothing else in note text is interpreted: HTML tags, links, `*` or `_` emphasis, lists and pipe tables are drawn as written.
 - [OBJ-9k] Note wrapping and clipping are measured on the drawn text: a heading takes its larger line height, and removed markers take no width.
 - [OBJ-9l] A note with `wrap` off breaks its text only at its line breaks; a line wider than the box is overflow ([OBJ-9d]).
+- [OBJ-9m] A new note's `size` prop defaults to 11, the base font size used for board labels.
 - [OBJ-10] `image` props: `file` reference, `natural_w`, `natural_h`, `label`. (Umbrella ID over the prop set.)
 - [OBJ-10b] A dropped image's initial size preserves its aspect ratio and fits within 400 world units on its longer side; resizing it keeps that ratio ([UI-38]).
 - [OBJ-11] (tombstone) withdrawn: corridors are replaced by lines ([OBJ-14]).
@@ -685,7 +686,7 @@ Selected-room popover:
 - [UI-25b] While a room or POI is being resized with its handles, the client shows a size readout next to it.
 - [UI-25c] The size readout reads `<w> × <h>` in world units, each rounded to the nearest whole unit, after any grid snapping (`40 × 30`).
 - [UI-25d] The size readout disappears when the gesture ends; it is never stored or sent.
-- [UI-26] With the POI tool set to `rect`, a click places a POI one grid period square, centered on the click, or on the nearest half-grid intersection with snapping on ([UI-8c]), and parented per [ROOM-3].
+- [UI-26] With the POI tool set to `rect`, a click places a POI half a grid period square, centered on the click, or on the nearest half-grid intersection with snapping on ([UI-8c]), and parented per [ROOM-3].
 - [UI-26h] With the POI tool set to `point`, a click places a `point` POI at the click, or at the nearest half-grid intersection with snapping on ([UI-8c]), parented per [ROOM-3].
 - [UI-26b] With the POI tool, a click on a POI selects it and adds nothing; a click anywhere else, including inside a room, still places a POI or, set to `polygon`, starts one ([UI-27]).
 - [UI-26c] With snapping on, a `point` or `rect` POI placed or dropped with its unsnapped center within 0.4 of a grid period of a room's drawn outline is centered on that outline instead of snapping per [UI-8c]. The nearest outline wins; on a tie, a room whose outline contains the unsnapped center, then the topmost room.
@@ -706,7 +707,7 @@ Selected-room popover:
 - [UI-30c] A dragged label does not snap to the grid.
 - [UI-31] The client draws a `rect` or `poly` POI with its outline ([ROOM-10b]), a `point` POI as a dot of fixed on-screen size, each filled with its `color`, and its `label` as text centered just below its box or dot.
 - [UI-31d] A `point` POI's dot is its drawn outline, for hits ([UI-7c]), line ends ([LINE-5]) and clipped line paths ([UI-17e]).
-- [UI-31e] Picking `point` for a selected POI collapses it to the center of its box; picking `rect` or `polygon` for a `point` POI gives it a box one grid period square centered on its point.
+- [UI-31e] Picking `point` for a selected POI collapses it to the center of its box; picking `rect` or `polygon` for a `point` POI gives it a box half a grid period square centered on its point.
 - [UI-31b] The client draws a line's `label` as text centered on the middle of its drawn path, by length.
 - [UI-31c] A label with `label_at` is drawn offset by `(dx, dy)` world units from its default position.
 - [UI-32] The board's top bar shows the product's wordmark, which links to the landing page.
@@ -778,6 +779,7 @@ Selected-room popover:
 - [UI-46l] The page's text field wraps when the note's `wrap` is on and scrolls sideways when it is off.
 - [UI-46m] At the note's default font size, the note page's text field shows about 25 lines of source without vertical scrolling.
 - [UI-46n] Activating the `wrap` checkbox through its visible label while the note page's text field has the focus leaves that field focused with its text unchanged and changes the note's `wrap` with one `update` ([UI-41], [UI-46f]).
+- [UI-46o] The note page's text field renders at the note's `size`, with a minimum of 14.
 - [UI-43] The default color of a note is #f2e3bd.
 - [UI-45] The client draws the grid after all room fills and before every other painted object, keeping its period ([OBJ-3]) and snapping ([UI-8b] to [UI-8d]) unchanged.
 - [UI-47] The swatch row starts with these 16 pastel colors in this order: #f3cdcd, #edbbbb, #e7acac, #e09e9e, #cdddf3, #bbcfed, #acc5e7, #9ebae0, #f3edcd, #ede4bb, #e7ddac, #e0d59e, #e4cdf3, #d8bbed, #ceace7, #c59ee0.
@@ -817,6 +819,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.63: the new-chamber grid period is 25 units; a click-placed rect POI and a point POI given an outline are half a grid period square; a new note defaults to the 11px label base on the board, while its note page keeps the old 14px text minimum. Ops, wire and storage are unchanged — existing chambers keep their stored grid period and note props. Reworded [OBJ-3], [UI-26], [UI-31e]; added [OBJ-9m], [UI-46o].
 - v0.62: the paintbrush tool and its style-copy behavior go; the grid group moves into the tool bar, visibly apart from the tool buttons, and reset zoom moves to the tool bar immediately left of help, which stays at the right end. The roster count and the other bar buttons share one button face. Spacing and text styling are screenshot-reviewed; no wire or storage change. Reworded [UI-1], [UI-35b], [UI-49], [UI-51]; tombstoned [UI-23], [UI-23b], [UI-23c]; added [UI-52].
 - v0.61: the grid group gains a visible `grid` section label while keeping its accessible name and the grid field's name, and rename sits visually beside the roster count instead of merely before it in the DOM. Skull stays immediately right of the count ([SKULL-4]); look is reviewed through screenshots. No wire or storage change. Added [UI-49b]; reworded [UI-50].
 - v0.60: the top bar groups the grid period field and snap control in one `grid` group, moves rename immediately left of the roster count, and drops the clear control and its confirmation. Skull stays immediately right of the count ([SKULL-4]) and reset zoom stays a separate view control ([UI-1b]); the server still accepts `clear` ops and clients still clear history on a received clear event ([UNDO-12b]). No wire or storage change. Tombstoned [OPS-6b]; added [UI-49], [UI-50], [UI-51].
