@@ -245,7 +245,7 @@ describe("walls", () => {
     expect(snap?.point).toEqual({ x: 50, y: 100 });
 
     const door = newPoi("d", { x: 52, y: 103 }, 10);
-    expect(dropPatch(door, { x: door.x, y: door.y }, objects, 10)).toEqual({ parent: "vault", x: 45, y: 95 });
+    expect(dropPatch(door, { x: door.x, y: door.y }, objects, 10)).toEqual({ parent: "vault", x: 47.5, y: 97.5 });
   });
 
   it("does not snap beyond reach or without a grid", () => {

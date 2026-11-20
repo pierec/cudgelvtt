@@ -21,7 +21,7 @@ MAX_DISPLAY_NAME_LENGTH :: 40
 CLIENT_ID_LENGTH :: 24
 LOST_SOUL_PREFIX :: "Lost soul #"
 LOST_SOUL_SUFFIX_LENGTH :: 4
-DEFAULT_GRID_PERIOD :: 10.0
+DEFAULT_GRID_PERIOD :: 25.0
 
 Quotas :: struct {
 	objects_per_chamber:     int,

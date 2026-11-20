@@ -6,6 +6,7 @@ export const FALLBACK_FILL = "#ffffff";
 export const NOTE_FONT_FAMILY = "Courier Prime";
 export const NOTE_FONT = `"${NOTE_FONT_FAMILY}", ui-monospace, monospace`;
 export const NOTE_PADDING = 4;
+// The fallback for a note with no stored size; new notes store the 11px label base ([OBJ-9m]).
 export const DEFAULT_NOTE_SIZE = 14;
 export const LINE_HEIGHT_RATIO = 1.25;
 export const ROOM_LABEL_SIZE = 11;

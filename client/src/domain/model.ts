@@ -43,7 +43,7 @@ interface BoxPropsOf {
   poi: PoiProps;
 }
 
-const NOTE_DEFAULTS = { w: 100, h: 60, props: { text: "", color: "#f2e3bd", size: 14, wrap: true } };
+const NOTE_DEFAULTS = { w: 100, h: 60, props: { text: "", color: "#f2e3bd", size: 11, wrap: true } };
 
 const BOX_PROPS: { [K in BoxKind]: () => BoxPropsOf[K] } = {
   room: () => ({ shape: "rect", label: "", color: "#d9d2c3" }),
@@ -58,7 +58,7 @@ const SHAPES_OF: Record<BoxKind, readonly string[]> = {
 
 const IMAGE_LONGER_SIDE = 400;
 
-const POI_PERIOD = 10;
+const DEFAULT_GRID_PERIOD = 25;
 
 export function defaultColorOf(kind: "room" | "note" | "line" | "poi"): string {
   switch (kind) {
@@ -216,10 +216,10 @@ export function newBox<K extends BoxKind>(kind: K, id: string, from: Point, to: 
 }
 
 function periodOr(period: number): number {
-  return period > 0 ? period : POI_PERIOD;
+  return period > 0 ? period : DEFAULT_GRID_PERIOD;
 }
 
-// A POI placed by a click centered on `center` ([UI-26], [UI-26h]): a `point` there, or a `rect` one grid period
+// A POI placed by a click centered on `center` ([UI-26], [UI-26h]): a `point` there, or a `rect` half a grid period
 // square, the default period standing in when the chamber has none.
 export function newPoi(id: string, center: Point, period: number, style: Style = {}): NewOf<"poi"> {
   const props = optionedProps("poi", style);
@@ -228,7 +228,7 @@ export function newPoi(id: string, center: Point, period: number, style: Style =
     return { id, kind: "poi", parent: "", x: center.x, y: center.y, w: 0, h: 0, rot: 0, props };
   }
 
-  const side = periodOr(period);
+  const side = periodOr(period) / 2;
 
   return { id, kind: "poi", parent: "", x: center.x - side / 2, y: center.y - side / 2, w: side, h: side, rot: 0, props: { ...props, shape: "rect" } };
 }
@@ -248,7 +248,7 @@ export function newPolygon<K extends BoxKind>(kind: K, id: string, vertices: rea
 
 // The patch that gives a room or POI the shape `shape` ([UI-2c], [UI-2d], [UI-31e]). Picking `polygon` traces the
 // outline it had; a POI made a `point` collapses to the center of its box, and a `point` given an outline grows a box
-// one grid period square around it.
+// half a grid period square around it.
 export function shapePatch(object: BoardObject, shape: string, period: number): ObjectPatch {
   if (object.kind !== "room" && object.kind !== "poi") {
     return {};
@@ -263,7 +263,7 @@ export function shapePatch(object: BoardObject, shape: string, period: number): 
   }
 
   if (object.kind === "poi" && current === "point") {
-    const side = periodOr(period);
+    const side = periodOr(period) / 2;
 
     return { x: object.x - side / 2, y: object.y - side / 2, w: side, h: side, props };
   }

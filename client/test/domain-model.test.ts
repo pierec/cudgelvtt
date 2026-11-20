@@ -164,7 +164,7 @@ describe("presence", () => {
 
 describe("new objects", () => {
   it("builds a note with its defaults", () => {
-    expect(newNote("n", 3, 4)).toEqual({ id: "n", kind: "note", parent: "", x: 3, y: 4, w: 100, h: 60, rot: 0, props: { text: "", color: "#f2e3bd", size: 14, wrap: true } });
+    expect(newNote("n", 3, 4)).toEqual({ id: "n", kind: "note", parent: "", x: 3, y: 4, w: 100, h: 60, rot: 0, props: { text: "", color: "#f2e3bd", size: 11, wrap: true } });
   });
 
   it("fits a dropped image within 400 on its longer side, keeping its aspect", () => {
@@ -187,9 +187,9 @@ describe("new objects", () => {
     expect(newBox("poi", "s", { x: 0, y: 0 }, { x: 1, y: 1 }).props).toEqual({ shape: "rect", label: "", color: "#c9a66b" });
   });
 
-  it("centers a POI on one grid period, or the default period without a grid", () => {
-    expect(newPoi("f", { x: 50, y: 50 }, 20)).toMatchObject({ x: 40, y: 40, w: 20, h: 20 });
-    expect(newPoi("f", { x: 50, y: 50 }, 0)).toMatchObject({ x: 45, y: 45, w: 10, h: 10 });
+  it("centers a POI on half a grid period, or half the default period without a grid", () => {
+    expect(newPoi("f", { x: 50, y: 50 }, 20)).toMatchObject({ x: 45, y: 45, w: 10, h: 10 });
+    expect(newPoi("f", { x: 50, y: 50 }, 0)).toMatchObject({ x: 43.75, y: 43.75, w: 12.5, h: 12.5 });
   });
 
   it("places a point POI at its point, with no size", () => {
@@ -364,9 +364,9 @@ describe("shapePatch", () => {
     expect(shapePatch(poi("a", 100, 100, { w: 20, h: 20 }), "point", 10)).toEqual({ x: 110, y: 110, w: 0, h: 0, props: { shape: "point", label: "", color: "#c9a66b" } });
   });
 
-  it("gives a point picked as a rect or polygon a box one grid period square around it", () => {
-    expect(shapePatch(point("w", 150, 150), "rect", 10)).toMatchObject({ x: 145, y: 145, w: 10, h: 10, props: { shape: "rect" } });
-    expect(shapePatch(point("w", 150, 150), "poly", 0)).toMatchObject({ x: 145, y: 145, w: 10, h: 10, props: { shape: "poly", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] } });
+  it("gives a point picked as a rect or polygon a box half a grid period square around it", () => {
+    expect(shapePatch(point("w", 150, 150), "rect", 10)).toMatchObject({ x: 147.5, y: 147.5, w: 5, h: 5, props: { shape: "rect" } });
+    expect(shapePatch(point("w", 150, 150), "poly", 0)).toMatchObject({ x: 143.75, y: 143.75, w: 12.5, h: 12.5, props: { shape: "poly", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] } });
   });
 
   it("traces a room's or rect POI's outline when picked as a polygon, and changes only props otherwise", () => {
