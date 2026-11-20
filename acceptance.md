@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 430/430. Scenarios passing: 769/769.
+IDs green: 431/431. Scenarios passing: 777/777.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -284,7 +284,7 @@ IDs green: 430/430. Scenarios passing: 769/769.
 | UI-4b | GREEN | 3 | ui |
 | UI-4d | GREEN | 1 | ui |
 | UI-4c | GREEN | 1 | ui |
-| UI-5 | GREEN | 1 | ui |
+| UI-5 | GREEN | 2 | ui |
 | UI-5b | GREEN | 5 | ui |
 | UI-7 | GREEN | 2 | ui |
 | UI-7d | GREEN | 1 | ui |
@@ -292,8 +292,9 @@ IDs green: 430/430. Scenarios passing: 769/769.
 | UI-7b | GREEN | 5 | ui |
 | UI-8 | GREEN | 2 | ui |
 | UI-8b | GREEN | 11 | ui |
-| UI-8c | GREEN | 6 | ui |
+| UI-8c | GREEN | 7 | ui |
 | UI-8d | GREEN | 3 | ui |
+| UI-8e | GREEN | 8 | ui |
 | UI-9 | GREEN | 2 | ui |
 | UI-10b | GREEN | 1 | ui |
 | UI-10c | GREEN | 1 | ui |
@@ -366,7 +367,7 @@ IDs green: 430/430. Scenarios passing: 769/769.
 | UI-34 | GREEN | 2 | ui |
 | UI-34c | GREEN | 1 | ui |
 | UI-34d | GREEN | 2 | ui |
-| UI-34e | GREEN | 3 | ui |
+| UI-34e | GREEN | 4 | ui |
 | UI-34f | GREEN | 1 | ui |
 | UI-34g | GREEN | 1 | ui |
 | UI-34h | GREEN | 3 | ui |
@@ -384,7 +385,7 @@ IDs green: 430/430. Scenarios passing: 769/769.
 | UI-36b | GREEN | 1 | ui |
 | UI-37 | GREEN | 1 | ui |
 | UI-37b | GREEN | 1 | ui |
-| UI-37c | GREEN | 1 | ui |
+| UI-37c | GREEN | 2 | ui |
 | UI-37d | GREEN | 1 | ui |
 | UI-37e | GREEN | 2 | ui |
 | UI-37f | GREEN | 1 | ui |
@@ -910,6 +911,14 @@ IDs green: 430/430. Scenarios passing: 769/769.
 | ui.feature | A dropped image snaps to the half-grid | PASS |
 | ui.feature | A moved image snaps to the half-grid | PASS |
 | ui.feature | A pasted image snaps to the half-grid | PASS |
+| ui.feature | A moved POI smaller than the grid centers in its cell | PASS |
+| ui.feature | A POI narrower than the grid centers across its column | PASS |
+| ui.feature | A moved POI of a grid period or more snaps its corner | PASS |
+| ui.feature | A moved polygon POI snaps its corner | PASS |
+| ui.feature | A pasted POI smaller than the grid centers in its cell | PASS |
+| ui.feature | A group move centers a dragged POI smaller than the grid | PASS |
+| ui.feature | A dropped image smaller than the grid centers in its cell | PASS |
+| ui.feature | A moved image smaller than the grid centers in its cell | PASS |
 | ui.feature | Snapping off keeps exact positions | PASS |
 | ui.feature | Renaming in the top bar reaches other members | PASS |
 | ui.feature | Changing the grid in the top bar reaches other members | PASS |
