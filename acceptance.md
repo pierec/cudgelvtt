@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 444/444. Scenarios passing: 806/806.
+IDs green: 446/446. Scenarios passing: 824/824.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -68,7 +68,7 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | OBJ-1c | GREEN | 1 | http |
 | OBJ-1b | GREEN | 1 | ui |
 | OBJ-2 | GREEN | 1 | http |
-| OBJ-2b | GREEN | 2 | http, ui |
+| OBJ-2b | GREEN | 4 | http, ui |
 | OBJ-3 | GREEN | 2 | http |
 | OBJ-3b | GREEN | 1 | http |
 | OBJ-4 | GREEN | 2 | http |
@@ -105,14 +105,15 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | ROOM-1 | GREEN | 3 | http, ui |
 | ROOM-1b | GREEN | 2 | http, ui |
 | ROOM-2 | GREEN | 3 | ui |
-| ROOM-3 | GREEN | 5 | ui |
+| ROOM-2b | GREEN | 6 | ui |
+| ROOM-3 | GREEN | 7 | ui |
 | ROOM-3b | GREEN | 1 | ui |
 | ROOM-3c | GREEN | 1 | ui |
-| ROOM-3d | GREEN | 1 | ui |
+| ROOM-3d | GREEN | 2 | ui |
 | ROOM-3e | GREEN | 2 | http, ui |
-| ROOM-4 | GREEN | 4 | http, ui |
-| ROOM-5 | GREEN | 4 | http, ui |
-| ROOM-6c | GREEN | 7 | http, ui |
+| ROOM-4 | GREEN | 5 | http, ui |
+| ROOM-5 | GREEN | 5 | http, ui |
+| ROOM-6c | GREEN | 10 | http, ui |
 | ROOM-6d | GREEN | 3 | http, ui |
 | ROOM-6e | GREEN | 1 | http |
 | ROOM-7 | GREEN | 1 | http |
@@ -120,18 +121,20 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | ROOM-8b | GREEN | 1 | ui |
 | ROOM-10b | GREEN | 1 | ui |
 | ROOM-10f | GREEN | 4 | ui |
-| LINE-1 | GREEN | 2 | http |
 | LINE-2 | GREEN | 2 | http |
 | LINE-3 | GREEN | 2 | http |
 | LINE-3b | GREEN | 7 | http, ui |
-| LINE-4 | GREEN | 3 | http |
+| LINE-4 | GREEN | 4 | http |
 | LINE-4b | GREEN | 3 | http, ui |
 | LINE-4c | GREEN | 2 | http, ui |
 | LINE-4d | GREEN | 1 | http |
+| LINE-4e | GREEN | 1 | http |
 | LINE-5 | GREEN | 10 | ui |
 | LINE-5b | GREEN | 4 | ui |
 | LINE-5c | GREEN | 4 | ui |
-| LINE-6 | GREEN | 1 | ui |
+| LINE-6 | GREEN | 2 | ui |
+| LINE-7 | GREEN | 2 | ui |
+| LINE-7b | GREEN | 1 | ui |
 | OPS-1 | GREEN | 4 | http |
 | OPS-2 | GREEN | 2 | http |
 | OPS-2b | GREEN | 1 | http |
@@ -148,7 +151,7 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | OPS-9 | GREEN | 2 | http |
 | OPS-9b | GREEN | 2 | http |
 | OPS-10 | GREEN | 1 | http |
-| OPS-10a | GREEN | 2 | http |
+| OPS-10a | GREEN | 3 | http |
 | OPS-10b | GREEN | 1 | http |
 | OPS-10f | GREEN | 1 | http |
 | OPS-10g | GREEN | 1 | http |
@@ -162,7 +165,6 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | OPS-10r | GREEN | 1 | http |
 | OPS-10s | GREEN | 2 | http |
 | OPS-10t | GREEN | 3 | http |
-| OPS-10w | GREEN | 2 | http |
 | OPS-10x | GREEN | 3 | http |
 | OPS-10y | GREEN | 3 | http |
 | OPS-10z | GREEN | 5 | http |
@@ -200,7 +202,7 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | UNDO-5 | GREEN | 1 | ui |
 | UNDO-6 | GREEN | 2 | ui |
 | UNDO-7 | GREEN | 2 | ui |
-| UNDO-7d | GREEN | 3 | ui |
+| UNDO-7d | GREEN | 4 | ui |
 | UNDO-7c | GREEN | 3 | ui |
 | UNDO-8 | GREEN | 3 | ui |
 | UNDO-8b | GREEN | 1 | ui |
@@ -292,7 +294,7 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | UI-7 | GREEN | 2 | ui |
 | UI-7d | GREEN | 1 | ui |
 | UI-7c | GREEN | 4 | ui |
-| UI-7b | GREEN | 5 | ui |
+| UI-7b | GREEN | 6 | ui |
 | UI-8 | GREEN | 2 | ui |
 | UI-8b | GREEN | 12 | ui |
 | UI-8c | GREEN | 7 | ui |
@@ -371,11 +373,11 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | UI-34 | GREEN | 2 | ui |
 | UI-34c | GREEN | 1 | ui |
 | UI-34d | GREEN | 2 | ui |
-| UI-34e | GREEN | 4 | ui |
+| UI-34e | GREEN | 5 | ui |
 | UI-34f | GREEN | 1 | ui |
 | UI-34g | GREEN | 1 | ui |
 | UI-34h | GREEN | 3 | ui |
-| UI-34i | GREEN | 2 | ui |
+| UI-34i | GREEN | 3 | ui |
 | UI-34j | GREEN | 1 | ui |
 | UI-34k | GREEN | 2 | ui |
 | UI-34l | GREEN | 2 | ui |
@@ -391,7 +393,7 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | UI-37b | GREEN | 1 | ui |
 | UI-37c | GREEN | 2 | ui |
 | UI-37d | GREEN | 1 | ui |
-| UI-37e | GREEN | 3 | ui |
+| UI-37e | GREEN | 4 | ui |
 | UI-37f | GREEN | 1 | ui |
 | UI-37g | GREEN | 3 | ui |
 | UI-38 | GREEN | 1 | ui |
@@ -429,7 +431,7 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | UI-47c | GREEN | 3 | ui |
 | UI-47d | GREEN | 2 | ui |
 | UI-47e | GREEN | 2 | ui |
-| UI-48 | GREEN | 6 | ui |
+| UI-48 | GREEN | 7 | ui |
 | UI-48b | GREEN | 1 | ui |
 | UI-48c | GREEN | 1 | ui |
 | UI-48d | GREEN | 3 | ui |
@@ -556,8 +558,9 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | conf.feature | The metrics reveal no chamber or member | PASS |
 | conf.feature | Every metric is listed with its help and type | PASS |
 | conf.feature | The metrics count a member's ops and connection | PASS |
-| line.feature | A line cannot be added with a parent | PASS |
-| line.feature | A line cannot be moved into a room | PASS |
+| line.feature | A line can be added inside a room | PASS |
+| line.feature | A line can be moved into a room | PASS |
+| line.feature | A line naming a note as its parent is refused | PASS |
 | line.feature | A line end can attach to any other kind of object | PASS |
 | line.feature | A line end cannot attach to another line | PASS |
 | line.feature | The snapshot keeps the attachment reference | PASS |
@@ -568,6 +571,8 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | line.feature | The delete event carries the line conversion | PASS |
 | line.feature | A deleted child frees ends at its world center | PASS |
 | line.feature | A cascaded child frees its line ends | PASS |
+| line.feature | A cascaded line is not converted | PASS |
+| line.feature | A delete frees a child line's end against its anchor | PASS |
 | line.feature | A delete keeps the bends of a freed line | PASS |
 | line.feature | An attached end follows a moved room | PASS |
 | line.feature | A line's bends stay put when its room moves | PASS |
@@ -589,6 +594,11 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | line.feature | An end released away from every object is free on the grid | PASS |
 | line.feature | A free end keeps its exact position with snapping off | PASS |
 | line.feature | Dragging an attached end away detaches it | PASS |
+| line.feature | Dragging a line end into a room parents the line | PASS |
+| line.feature | Dragging a line end out of a room unparents the line | PASS |
+| line.feature | Dragging a line into a room parents it | PASS |
+| line.feature | Dragging a bend out of a room keeps the line's parent | PASS |
+| line.feature | A line inside a room moves with the room | PASS |
 | mem.feature | The object quota rejects further objects | PASS |
 | mem.feature | A batch over the object quota adds nothing | PASS |
 | mem.feature | Deleting an object frees quota | PASS |
@@ -789,6 +799,9 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | room.feature | An area tie goes to the topmost room | PASS |
 | room.feature | Dragging a child out unparents it | PASS |
 | room.feature | A room dropped in a larger room stays world-parented | PASS |
+| room.feature | A line drawn between objects in a room becomes its child | PASS |
+| room.feature | A line reaching out of a room stays world-parented | PASS |
+| room.feature | A line's bends play no part in its room | PASS |
 | room.feature | Children draw above every room | PASS |
 | room.feature | A low-z child draws above a high-z room | PASS |
 | room.feature | A high-z room draws below a POI | PASS |
@@ -804,6 +817,8 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | room.feature | A nested room survives its outer room's delete | PASS |
 | room.feature | The client removes children named by a delete | PASS |
 | room.feature | Deleting a room clears its children from the deleter's board | PASS |
+| room.feature | Deleting a room removes the lines inside it | PASS |
+| room.feature | Deleting a room clears its lines from the deleter's board | PASS |
 | room.feature | Shrinking a room strands children without changing them | PASS |
 | room.feature | A rect POI is drawn by its outline | PASS |
 | room.feature | A polygon room is drawn through its points | PASS |
@@ -1167,10 +1182,12 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | ui.feature | Copying with nothing selected keeps the earlier copy | PASS |
 | ui.feature | A paste snaps to the grid | PASS |
 | ui.feature | A paste inside a room joins that room | PASS |
+| ui.feature | A line pasted inside a room becomes its child | PASS |
 | ui.feature | A paste with the pointer off the board lands beside the original | PASS |
 | ui.feature | A paste with nothing copied sends nothing | PASS |
 | ui.feature | A pasted object becomes the selection | PASS |
 | ui.feature | A pasted room brings its contents | PASS |
+| ui.feature | A pasted room brings the lines inside it | PASS |
 | ui.feature | A pasted room becomes the selection without its contents | PASS |
 | ui.feature | A pasted line comes detached | PASS |
 | ui.feature | Undo removes a pasted room with its contents | PASS |
@@ -1199,6 +1216,7 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | ui.feature | Duplicating a selection adds a copy of each object | PASS |
 | ui.feature | A duplicate keeps the original's shape | PASS |
 | ui.feature | A duplicated room brings its children | PASS |
+| ui.feature | A duplicated room brings the lines inside it | PASS |
 | ui.feature | A line between duplicated objects stays attached to their copies | PASS |
 | ui.feature | Duplicating with nothing selected sends no op | PASS |
 | ui.feature | Duplicating leaves the clipboard unchanged | PASS |
@@ -1220,6 +1238,7 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | ui.feature | A group move snaps the dragged object | PASS |
 | ui.feature | A group move snaps no POI to a room's outline | PASS |
 | ui.feature | A child moves with its selected room | PASS |
+| ui.feature | A line inside a moved room gets no patch of its own | PASS |
 | ui.feature | A group move leaves a fully attached line unpatched | PASS |
 | ui.feature | A group move parents each object where it lands | PASS |
 | undo.feature | A reload empties the history | PASS |
@@ -1236,6 +1255,7 @@ IDs green: 444/444. Scenarios passing: 806/806.
 | undo.feature | Undoing an image delete restores the picture | PASS |
 | undo.feature | Undoing a room delete restores its children | PASS |
 | undo.feature | Undoing a room delete sends one batch, room first | PASS |
+| undo.feature | Undoing a room delete restores its lines after their objects | PASS |
 | undo.feature | Undoing a room delete restores a child's freed line | PASS |
 | undo.feature | A re-added child blocks the room delete undo | PASS |
 | undo.feature | Undoing a room delete re-attaches lines | PASS |
