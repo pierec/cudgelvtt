@@ -107,3 +107,52 @@ Feature: The skull
     When a member who has not connected toggles the skull
     Then Alice's skull button is pressed
     And Alice sees no skull notice
+
+  @SKULL-15 @ui
+  Scenario: A skull toggle plays a sound
+    Given a board open for Alice
+    When Alice turns the skull on
+    Then Alice has played 1 skull sound
+
+  @SKULL-15 @ui
+  Scenario: A remote toggle plays a sound
+    Given a board open for Alice
+    And a board open for Bob in the same chamber
+    And Alice has interacted with the board
+    When Bob turns the skull on
+    Then Alice has played 1 skull sound
+
+  @SKULL-16 @http
+  Scenario: The skull op carries no sound field
+    Given a chamber with Alice and Bob connected
+    When Alice turns the skull on
+    Then Bob's skull op event carries no sound field
+
+  @SKULL-14 @ui
+  Scenario: A toggle without a peer plays no sound
+    Given a board open for Alice
+    When a member who has not connected toggles the skull
+    Then Alice has played no skull sound
+
+  @SKULL-17 @ui
+  Scenario: An overlapping toggle plays no sound
+    Given a board open for Alice
+    And a skull sound is playing for Alice
+    When Alice turns the skull off
+    Then Alice sees 2 skull notices naming "Alice"
+    And Alice has played 1 skull sound
+
+  @SKULL-18 @ui
+  Scenario: A dropped sound is not queued
+    Given a board open for Alice
+    And a skull sound is playing for Alice
+    When Alice turns the skull off
+    Then Alice has played no further skull sound after it ends
+
+  @SKULL-19 @ui
+  Scenario: A later toggle plays after the sound ends
+    Given a board open for Alice
+    And a skull sound is playing for Alice
+    When Alice's skull sound ends
+    And Alice turns the skull off
+    Then Alice has played 2 skull sounds
