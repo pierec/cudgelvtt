@@ -10,6 +10,7 @@ from urllib.parse import urljoin
 import pytest
 from pytest_bdd import given, then, when
 
+from steps import curves
 from steps import images
 from steps import objects as objs
 from steps.chamber import Chamber
@@ -21,6 +22,7 @@ from steps.vtt import VISITOR, Vtt
 
 JSON = dict[str, Any]
 Point = tuple[float, float]
+STROKE_INTERMEDIATE = 6
 
 FULL_ZOOM = 1.0
 ZOOM_TOLERANCE = 1e-6
@@ -1208,6 +1210,24 @@ PASTEL_COLORS = [
     "#ceace7",
     "#c59ee0",
 ]
+LINE_INKS = [
+    "#171310",
+    "#2e2822",
+    "#6b5b45",
+    "#8a7a63",
+    "#5e2219",
+    "#8c3a2e",
+    "#a8553f",
+    "#a87a2c",
+    "#26323d",
+    "#3d5a80",
+    "#4f6470",
+    "#6f8796",
+    "#3b4a28",
+    "#5b6b3e",
+    "#7a8a55",
+    "#5e4a6e",
+]
 
 
 @then(rx("{who}'s render list draws {nick} through {points}", who=WHO(), nick=QUOTED("nick"), points=POINTS))
@@ -1226,22 +1246,40 @@ def _(vtt: Vtt, who: str, nick: str, points: str):
     expect_eventually(drawn, RECEIVE_SECONDS, f"{nick!r} drawn through {expected} in {who}'s render list")
 
 
-@when(rx("{who} picks route {route} in the popover", who=WHO(), route=QUOTED("route")))
-@given(rx("{who} picked route {route} in the popover", who=WHO(), route=QUOTED("route")))
-def _(vtt: Vtt, who: str, route: str):
+LINE_STYLE = ENUM("style", "weight", "dash")
+
+
+@when(rx("{who} picks {style} {value} in the popover", who=WHO(), style=LINE_STYLE, value=QUOTED("value")))
+@given(rx("{who} picked {style} {value} in the popover", who=WHO(), style=LINE_STYLE, value=QUOTED("value")))
+def _(vtt: Vtt, who: str, style: str, value: str):
     page = page_of(vtt, who)
-    page.pick_popover_route(route)
+    page.pick_popover_choice(style, value)
     page.settle()
 
 
-@then(rx("{nick} has route {route} in {who}'s model", nick=QUOTED("nick"), route=QUOTED("route"), who=WHO()))
-def _(vtt: Vtt, nick: str, route: str, who: str):
+@then(rx("{nick} has {style} {value} in {who}'s model", nick=QUOTED("nick"), style=LINE_STYLE, value=QUOTED("value"), who=WHO()))
+def _(vtt: Vtt, nick: str, style: str, value: str, who: str):
     page = page_of(vtt, who)
-    expect_model(page, vtt.objects.id_of(nick), lambda obj: obj["props"].get("route") == route, f"{nick!r} with route {route!r} in {who}'s model")
+    expect_model(page, vtt.objects.id_of(nick), lambda obj: obj["props"].get(style) == value, f"{nick!r} with {style} {value!r} in {who}'s model")
+
+
+@then(rx("the new line has {style} {value} in {who}'s model", style=LINE_STYLE, value=QUOTED("value"), who=WHO()))
+def _(vtt: Vtt, style: str, value: str, who: str):
+    page = page_of(vtt, who)
+    expect_model(page, new_object_of_kind(page, "line"), lambda obj: obj["props"].get(style) == value, f"the new line with {style} {value!r} in {who}'s model")
+
+
+@then(rx("the {style} picker offers {names}", style=LINE_STYLE, names=QUOTED("names")))
+def _(vtt: Vtt, style: str, names: str):
+    page = sole_page(vtt)
+    expected = names.split(", ")
+    expect_eventually(lambda: page.popover_choices(style) == expected, RECEIVE_SECONDS, f"the {style} picker offering {expected}")
 
 
 @when(rx("{who} picks the fill color {color} in the popover", who=WHO(), color=QUOTED("color")))
 @given(rx("{who} picked the fill color {color} in the popover", who=WHO(), color=QUOTED("color")))
+@when(rx("{who} picks the color {color} in the popover", who=WHO(), color=QUOTED("color")))
+@given(rx("{who} picked the color {color} in the popover", who=WHO(), color=QUOTED("color")))
 def _(vtt: Vtt, who: str, color: str):
     pick_fill_color(page_of(vtt, who), color)
 
@@ -1276,6 +1314,20 @@ def _(vtt: Vtt, ui_memo: JSON, who: str, n: int):
     page = page_of(vtt, who)
     expected = list(reversed(picked[-n:]))
     expect_eventually(lambda: page.recent_colors() == expected, RECEIVE_SECONDS, f"{who}'s recent colors being {expected}")
+
+
+@then(rx("{who}'s swatches are the line inks", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    expect_eventually(lambda: page.recent_colors() == LINE_INKS, RECEIVE_SECONDS, f"{who}'s swatches being the line inks")
+
+
+@then(rx("{who}'s swatches are {colors} followed by line inks", who=WHO(), colors=QUOTED("colors")))
+def _(vtt: Vtt, who: str, colors: str):
+    prefix = [color.lower() for color in colors.split(", ")]
+    expected = prefix + LINE_INKS[: SWATCH_MEMORY - len(prefix)]
+    page = page_of(vtt, who)
+    expect_eventually(lambda: page.recent_colors() == expected, RECEIVE_SECONDS, f"{who}'s swatches being {expected}")
 
 
 @then(rx("{who}'s swatches are the pastel swatches", who=WHO()))
@@ -1545,15 +1597,114 @@ def _(vtt: Vtt, nick: str, who: str):
     expect_model(page, vtt.objects.id_of(nick), lambda obj: label_offset_of(obj) is None, f"{nick!r} without a label offset in {who}'s model")
 
 
-@then(rx("{nick} has width {width} in {who}'s model", nick=QUOTED("nick"), width=NUM("width"), who=WHO()))
-def _(vtt: Vtt, nick: str, width: float, who: str):
-    expect_model(page_of(vtt, who), vtt.objects.id_of(nick), lambda obj: approx(obj["props"].get("width", float("nan")), width), f"{nick!r} with width {width} in {who}'s model")
+def world_bends(line: JSON) -> list[Point]:
+    return [(float(line["x"]) + float(b["dx"]), float(line["y"]) + float(b["dy"])) for b in line["props"].get("bends") or []]
 
 
-@then(rx("the new line has route {route}", route=QUOTED("route")))
-def _(vtt: Vtt, route: str):
-    page = sole_page(vtt)
-    expect_model(page, new_object_of_kind(page, "line"), lambda obj: obj["props"].get("route") == route, f"the new line having route {route!r}")
+def bends_are(expected: list[Point]) -> Callable[[JSON], bool]:
+    return lambda line: same_points(world_bends(line), expected)
+
+
+@then(rx("{nick} has bends at {points} in {who}'s model", nick=QUOTED("nick"), points=POINTS, who=WHO()))
+def _(vtt: Vtt, nick: str, points: str, who: str):
+    expected = parse_points(points)
+    expect_model(page_of(vtt, who), vtt.objects.id_of(nick), bends_are(expected), f"{nick!r} with bends at {expected} in {who}'s model")
+
+
+@then(rx("{nick} has no bends in {who}'s model", nick=QUOTED("nick"), who=WHO()))
+def _(vtt: Vtt, nick: str, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    expect_model(page, vtt.objects.id_of(nick), bends_are([]), f"{nick!r} without bends in {who}'s model")
+
+
+@then(rx("the new line has bends at {points} in {who}'s model", points=POINTS, who=WHO()))
+def _(vtt: Vtt, points: str, who: str):
+    page = page_of(vtt, who)
+    expected = parse_points(points)
+    expect_model(page, new_object_of_kind(page, "line"), bends_are(expected), f"the new line with bends at {expected} in {who}'s model")
+
+
+@then(rx("the new line has no bends in {who}'s model", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    expect_model(page, new_object_of_kind(page, "line"), bends_are([]), f"the new line without bends in {who}'s model")
+
+
+@then(rx("the new line has bends in {who}'s model", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    expect_model(page, new_object_of_kind(page, "line"), lambda line: len(world_bends(line)) > 0, f"the new line with bends in {who}'s model")
+
+
+@when(rx("{who} drags with the line tool through {points}", who=WHO(), points=CLICKED("points")))
+def _(vtt: Vtt, ui_memo: JSON, who: str, points: str):
+    ui_memo["stroke"] = page_of(vtt, who).draw_stroke("line", parse_points(points), intermediate=STROKE_INTERMEDIATE)
+
+
+@then(rx("{who}'s render list draws the new line within {pixels} screen pixels of the stroke", who=WHO(), pixels=NUM("pixels")))
+def _(vtt: Vtt, ui_memo: JSON, who: str, pixels: float):
+    page = page_of(vtt, who)
+    stroke: list[Point] = ui_memo["stroke"]
+    object_id = new_object_of_kind(page, "line")
+
+    def near_stroke() -> bool:
+        path = page.render_path(object_id)
+        reach = pixels / float(page.view()["zoom"])
+        far = [(p, round(curves.distance_to_path(p, path), 2)) for p in stroke if curves.distance_to_path(p, path) > reach]
+        assert not far, f"the new line is drawn farther than {pixels} screen pixels from the stroke at {far[:5]}: {path}"
+        return True
+
+    expect_eventually(near_stroke, RECEIVE_SECONDS, f"the new line drawn within {pixels} screen pixels of the stroke")
+
+
+@when(rx("{who} drags the bend of {nick} at {at} to {to}", who=WHO(), nick=QUOTED("nick"), at=POINT("ax", "ay"), to=POINT("tx", "ty")))
+@given(rx("{who} dragged the bend of {nick} at {at} to {to}", who=WHO(), nick=QUOTED("nick"), at=POINT("ax", "ay"), to=POINT("tx", "ty")))
+def _(vtt: Vtt, who: str, nick: str, ax: float, ay: float, tx: float, ty: float):
+    page_of(vtt, who).drag_bend(vtt.objects.id_of(nick), (ax, ay), (tx, ty), intermediate=DRAG_INTERMEDIATE)
+
+
+@when(rx("{who} double-clicks the bend of {nick} at {at}", who=WHO(), nick=QUOTED("nick"), at=POINT()))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
+    page_of(vtt, who).double_click_bend(vtt.objects.id_of(nick), (x, y))
+
+
+@when(rx("{who} drags the span handle of {nick} at {at} to {to}", who=WHO(), nick=QUOTED("nick"), at=POINT("ax", "ay"), to=POINT("tx", "ty")))
+def _(vtt: Vtt, who: str, nick: str, ax: float, ay: float, tx: float, ty: float):
+    page_of(vtt, who).drag_span_handle(vtt.objects.id_of(nick), (ax, ay), (tx, ty), intermediate=DRAG_INTERMEDIATE)
+
+
+@when(rx("{who} drags the span handle of {nick} nearest {near} to {to}", who=WHO(), nick=QUOTED("nick"), near=POINT("nx", "ny"), to=POINT("tx", "ty")))
+def _(vtt: Vtt, who: str, nick: str, nx: float, ny: float, tx: float, ty: float):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+    page.select([object_id])
+    middle = min(page.span_middles(object_id), key=lambda point: curves.distance(point, (nx, ny)))
+    page.drag_span_handle(object_id, middle, (tx, ty), intermediate=DRAG_INTERMEDIATE)
+
+
+@when(rx("{who} drags from the middle of the first span of {nick} to {to}", who=WHO(), nick=QUOTED("nick"), to=POINT()))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
+    page = page_of(vtt, who)
+    middle = page.span_middles(vtt.objects.id_of(nick))[0]
+    page.drag(middle, (x, y), intermediate=DRAG_INTERMEDIATE)
+
+
+@then(rx("{who} sent no op giving {nick} more than {n} bends", who=WHO(), nick=QUOTED("nick"), n=INT("n")))
+def _(vtt: Vtt, who: str, nick: str, n: int):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+    page.barrier()
+    sent = objs.flattened(page.sent_ops())
+    assert sent, f"{who} sent no op during the gesture, so nothing shows whether a bend could be added"
+    grown = [op for op in sent if op.get("id") == object_id and len(((op.get("patch") or {}).get("props") or {}).get("bends") or []) > n]
+    assert not grown, f"{who} sent ops giving {nick!r} more than {n} bends: {grown}"
+
+
+@when(rx("{who} drags {nick} by {delta}", who=WHO(), nick=QUOTED("nick"), delta=POINT("dx", "dy")))
+def _(vtt: Vtt, who: str, nick: str, dx: float, dy: float):
+    page_of(vtt, who).drag_line_body(vtt.objects.id_of(nick), (dx, dy), intermediate=DRAG_INTERMEDIATE)
 
 
 @then(rx("the new line's ends are at {first} and {last}", first=POINT("fx", "fy"), last=POINT("lx", "ly")))
@@ -1582,14 +1733,14 @@ def _(vtt: Vtt, parent: str, who: str):
     expect_model(page, new_object_of_kind(page, "poi"), lambda obj: obj.get("parent") == expected, f"the new POI a child of {parent!r} in {who}'s model")
 
 
-@then(rx("the {picker} picker offers {names}", picker=ENUM("picker", "shape", "route"), names=QUOTED("names")))
+@then(rx("the {picker} picker offers {names}", picker=ENUM("picker", "shape"), names=QUOTED("names")))
 def _(vtt: Vtt, picker: str, names: str):
     page = sole_page(vtt)
     expected = names.split(", ")
     expect_eventually(lambda: page.popover_options(f"popover.{picker}") == expected, RECEIVE_SECONDS, f"the {picker} picker offering {expected}")
 
 
-POPOVER_OPTION = ENUM("option", "shape", "color", "route")
+POPOVER_OPTION = ENUM("option", "shape", "color", "weight", "dash")
 
 
 @then(rx("the popover shows only {options}", options=QUOTED("options")))

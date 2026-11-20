@@ -407,3 +407,28 @@ def _(vtt: Vtt, sent_ops: dict, who: str, op_id: str, nick: str, x: float, y: fl
 @when(rx("{who} sends a batch {content}", who=WHO(), content=ENUM("content", *MALFORMED_BATCHES)))
 def _(vtt: Vtt, who: str, content: str):
     vtt.post_op(who, malformed_batches()[content])
+
+
+RETIRED_LINE_PROPS = {"width": 4, "route": "straight"}
+
+
+@when(rx("{who} adds a line {nick} with {prop} {value}", who=WHO(), nick=QUOTED("nick"), prop=ENUM("prop", "weight", "dash"), value=QUOTED("value")))
+def _(vtt: Vtt, who: str, nick: str, prop: str, value: str):
+    vtt.add_object(who, nick, objs.line(**{prop: value}))
+
+
+@when(rx("{who} adds a line {nick} carrying the retired prop {prop}", who=WHO(), nick=QUOTED("nick"), prop=QUOTED("prop")))
+def _(vtt: Vtt, who: str, nick: str, prop: str):
+    line = objs.line()
+    line["props"][prop] = RETIRED_LINE_PROPS[prop]
+    vtt.add_object(who, nick, line)
+
+
+@when(rx("{who} adds a line {nick} with a bend attached to {target}", who=WHO(), nick=QUOTED("nick"), target=QUOTED("target")))
+def _(vtt: Vtt, who: str, nick: str, target: str):
+    vtt.add_object(who, nick, objs.line(bends=[objs.attached_end(vtt.objects.id_of(target))]))
+
+
+@when(rx("{who} adds a line {nick} with {n} bends", who=WHO(), nick=QUOTED("nick"), n=INT("n")))
+def _(vtt: Vtt, who: str, nick: str, n: int):
+    vtt.add_object(who, nick, objs.line(bends=objs.bends_at(objs.zigzag((0, 0), (50, 0), n))))

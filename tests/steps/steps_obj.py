@@ -146,6 +146,33 @@ def _(vtt: Vtt, nick: str, points: str):
     expect_every_member_sees(vtt, nick, lambda obj: points_match(obj.get("props", {}).get("points"), expected, ECHO_TOLERANCE))
 
 
-@then(rx("{who} receives {nick} with route {route}", who=WHO(), nick=QUOTED("nick"), route=QUOTED("route")))
-def _(vtt: Vtt, who: str, nick: str, route: str):
-    vtt.expect_observed(who, nick, lambda line: line.get("props", {}).get("route") == route)
+@when(rx("{who} adds a line {nick} with weight {weight} and dash {dash}", who=WHO(), nick=QUOTED("nick"), weight=QUOTED("weight"), dash=QUOTED("dash")))
+def _(vtt: Vtt, who: str, nick: str, weight: str, dash: str):
+    vtt.add_object(who, nick, objs.line(weight=weight, dash=dash))
+
+
+@then(rx("{who} receives {nick} with weight {weight} and dash {dash}", who=WHO(), nick=QUOTED("nick"), weight=QUOTED("weight"), dash=QUOTED("dash")))
+def _(vtt: Vtt, who: str, nick: str, weight: str, dash: str):
+    vtt.expect_observed(who, nick, lambda line: line.get("props", {}).get("weight") == weight and line.get("props", {}).get("dash") == dash)
+
+
+def bends_match(line: JSON, expected: list[tuple[float, float]]) -> bool:
+    """Whether a line's bends lie at the world `expected` points, in order."""
+    bends = line.get("props", {}).get("bends")
+    return (
+        isinstance(bends, list)
+        and len(bends) == len(expected)
+        and all(approx(line["x"] + b["dx"], x, ECHO_TOLERANCE) and approx(line["y"] + b["dy"], y, ECHO_TOLERANCE) for b, (x, y) in zip(bends, expected))
+    )
+
+
+@then(rx("{who} receives {nick} with bends at {points}", who=WHO(), nick=QUOTED("nick"), points=VERTICES("points")))
+def _(vtt: Vtt, who: str, nick: str, points: str):
+    expected = parse_points(points)
+    vtt.expect_observed(who, nick, lambda line: bends_match(line, expected))
+
+
+@then(rx("{who} receives {nick} without bends", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    found = vtt.expect_observed(who, nick, lambda line: isinstance(line.get("props"), dict))
+    assert "bends" not in found["props"], f"{nick} carries bends {found['props']['bends']!r}, expected none sent"

@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from pytest_bdd import given, then, when
 
+from steps import curves
 from steps import images
 from steps import objects as objs
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_close, expect_eventually
@@ -228,7 +229,7 @@ DECOR = COMPOSITE(
     offset=OPT(" with label offset ", POINT("ox", "oy")),
     color=OPT(" with color ", QUOTED("color")),
 )
-ROUTE_WORD = Fragment(r"(?: (?P<route>straight|elbow))?")
+STRAIGHT_WORD = Fragment(r"(?: (?P<straight>straight))?")
 VALID_KINDS = ("room", "note", "image", "line", "poi")
 UPLOAD_SIZE = (300, 200)
 
@@ -239,7 +240,7 @@ class LineClauses:
 
     start: tuple[float, float] | str
     end: tuple[float, float] | str
-    width: float | None = None
+    bends: tuple[tuple[float, float], ...] = ()
     anchor: tuple[float, float] = (0.0, 0.0)
     decor: Decor = Decor()
 
@@ -251,24 +252,33 @@ def line_end_of(groups: dict, prefix: str) -> tuple[float, float] | str:
 
 def build_line_clauses(groups: dict) -> LineClauses:
     anchor = (0.0, 0.0) if groups.get("ax") is None else (groups["ax"], groups["ay"])
-    return LineClauses(line_end_of(groups, "start"), line_end_of(groups, "end"), groups.get("width"), anchor, groups["decor"])
+    start, end = line_end_of(groups, "start"), line_end_of(groups, "end")
+    bends = parse_points(groups["bends"]) if groups.get("bends") else []
+    if groups.get("bend_count") is not None:
+        assert isinstance(start, tuple) and isinstance(end, tuple), "a line given a count of bends needs Free ends"
+        bends = objs.zigzag(start, end, groups["bend_count"])
+    return LineClauses(start, end, tuple(bends), anchor, groups["decor"])
 
 
 LINE_CLAUSES = COMPOSITE(
     "clauses",
-    "{width}{anchor} from {start} to {end}{decor}",
+    "{anchor} from {start} to {end}{bends}{bend_count}{decor}",
     build_line_clauses,
-    width=OPT(" of width ", NUM("width")),
     anchor=OPT(" anchored at ", POINT("ax", "ay")),
     start=END("start"),
     end=END("end"),
+    bends=OPT(" bending at ", VERTICES("bends")),
+    bend_count=Fragment(r"(?: with (?P<bend_count>\d+) bends)?", {"bend_count": int}),
     decor=DECOR,
 )
 
 
-def line_object(vtt: Vtt, route: str | None, clauses: LineClauses) -> dict:
-    """A line whose Free ends are stored relative to its anchor, whose Attached ends name registered objects."""
+def line_object(vtt: Vtt, straight: str | None, clauses: LineClauses) -> dict:
+    """A line whose Free ends and bends are stored relative to its anchor, whose Attached ends name registered objects.
+
+    `a straight line` names a line without bends, so it cannot be given any."""
     ax, ay = clauses.anchor
+    assert not (straight and clauses.bends), "a straight line has no bends"
 
     def stored(end: tuple[float, float] | str) -> dict:
         if isinstance(end, str):
@@ -276,10 +286,8 @@ def line_object(vtt: Vtt, route: str | None, clauses: LineClauses) -> dict:
         return objs.free_end(end[0] - ax, end[1] - ay)
 
     props: dict = {**clauses.decor.props(), "points": [stored(clauses.start), stored(clauses.end)]}
-    if route is not None:
-        props["route"] = route
-    if clauses.width is not None:
-        props["width"] = clauses.width
+    if clauses.bends:
+        props["bends"] = objs.bends_at(list(clauses.bends), (ax, ay))
     return objs.line(x=ax, y=ay, **props)
 
 
@@ -575,9 +583,9 @@ def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, z: int | None
     vtt.seed(nick, objs.poi(props=outlined_props("poi", "rect", None, decor), **object_fields(vtt, x, y, w, h, z)))
 
 
-@given(rx("{article}{route} line {nick}{clauses}", article=ENUM("article", "a", "an"), route=ROUTE_WORD, nick=QUOTED("nick"), clauses=LINE_CLAUSES))
-def _(vtt: Vtt, route: str | None, nick: str, clauses: LineClauses):
-    vtt.seed(nick, line_object(vtt, route, clauses))
+@given(rx("a{straight} line {nick}{clauses}", straight=STRAIGHT_WORD, nick=QUOTED("nick"), clauses=LINE_CLAUSES))
+def _(vtt: Vtt, straight: str | None, nick: str, clauses: LineClauses):
+    vtt.seed(nick, line_object(vtt, straight, clauses))
 
 
 @given(rx("a valid {kind} {nick}", kind=ENUM("kind", *VALID_KINDS), nick=QUOTED("nick")))
@@ -651,19 +659,14 @@ def _(vtt: Vtt, who: str, kind: str, n: int):
     vtt.post_op(who, objs.add_op(objs.build_object(kind, props=props)))
 
 
-@when(rx("{who} adds {article}{route} line {nick}{clauses}", who=WHO(), article=ENUM("article", "a", "an"), route=ROUTE_WORD, nick=QUOTED("nick"), clauses=LINE_CLAUSES))
-def _(vtt: Vtt, who: str, route: str | None, nick: str, clauses: LineClauses):
-    vtt.add_object(who, nick, line_object(vtt, route, clauses))
+@when(rx("{who} adds a{straight} line {nick}{clauses}", who=WHO(), straight=STRAIGHT_WORD, nick=QUOTED("nick"), clauses=LINE_CLAUSES))
+def _(vtt: Vtt, who: str, straight: str | None, nick: str, clauses: LineClauses):
+    vtt.add_object(who, nick, line_object(vtt, straight, clauses))
 
 
 @when(rx("{who} adds a line {nick} with parent {parent}", who=WHO(), nick=QUOTED("nick"), parent=QUOTED("parent")))
 def _(vtt: Vtt, who: str, nick: str, parent: str):
     vtt.add_object(who, nick, objs.line(parent=vtt.objects.id_of(parent)))
-
-
-@when(rx("{who} adds a line {nick} with route {route}", who=WHO(), nick=QUOTED("nick"), route=QUOTED("route")))
-def _(vtt: Vtt, who: str, nick: str, route: str):
-    vtt.add_object(who, nick, objs.line(route=route))
 
 
 @when(rx("{who} adds a line {nick} sized {size}", who=WHO(), nick=QUOTED("nick"), size=SIZE()))
@@ -674,11 +677,6 @@ def _(vtt: Vtt, who: str, nick: str, w: float, h: float):
 @when(rx("{who} adds a line with {n} ends", who=WHO(), n=INT("n")))
 def _(vtt: Vtt, who: str, n: int):
     vtt.post_op(who, objs.add_op(objs.line(points=[objs.free_end(index * 10, 0) for index in range(n)])))
-
-
-@when(rx("{who} adds a line of width {width}", who=WHO(), width=NUM("width")))
-def _(vtt: Vtt, who: str, width: float):
-    vtt.post_op(who, objs.add_op(objs.line(width=width)))
 
 
 @given(rx("{who} deleted {nick}", who=WHO(), nick=QUOTED("nick")))
@@ -1175,3 +1173,32 @@ def _(vtt: Vtt, who: str, n: int, kind: str):
     assert batch.get("type") == "batch", f"{who}'s last op sent is not a batch: {batch}"
     types = [op.get("type") for op in batch.get("ops", [])]
     assert types == [BATCHED[kind]] * n, f"{who}'s last batch holds {types}, expected {n} {kind}"
+
+
+CURVE_TOLERANCE = 0.5
+
+
+@then(rx("{who}'s render list draws {nick} as a curve through {points}", who=WHO(), nick=QUOTED("nick"), points=VERTICES("points")))
+def _(vtt: Vtt, who: str, nick: str, points: str):
+    """Every drawn vertex lies on the centripetal Catmull-Rom curve through the knots ([UI-17]), each bend is a drawn
+    vertex, and a Free end is where the drawn path starts or stops; an Attached end's path stops at its outline."""
+    page = vtt.chamber_page(who)
+    object_id = vtt.objects.id_of(nick)
+    knots = parse_points(points)
+    curve = curves.spline(knots)
+
+    def drawn() -> bool:
+        path = page.render_path(object_id)
+        line = page.model_object(object_id)
+        assert line is not None, f"{nick!r} is not in {who}'s model"
+        strays = [p for p in path if curves.distance_to_path(p, curve) > CURVE_TOLERANCE]
+        assert not strays, f"{nick!r} is drawn off the curve through {knots} at {strays[:5]} in {who}'s render list"
+        missed = [k for k in knots[1:-1] if min(curves.distance(k, p) for p in path) > CURVE_TOLERANCE]
+        assert not missed, f"{nick!r} is not drawn through its bends {missed} in {who}'s render list: {path}"
+        ends = line["props"]["points"]
+        for end, knot, drawn_end in ((ends[0], knots[0], path[0]), (ends[-1], knots[-1], path[-1])):
+            if is_free(end):
+                assert curves.distance(knot, drawn_end) <= CURVE_TOLERANCE, f"{nick!r} is drawn to {drawn_end}, expected its Free end at {knot}"
+        return True
+
+    expect_eventually(drawn, RECEIVE_SECONDS, f"{nick!r} drawn as a curve through {knots} in {who}'s render list")

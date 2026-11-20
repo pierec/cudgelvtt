@@ -3,7 +3,7 @@
 Every builder returns a complete, valid object. Keyword arguments override the
 defaults: top-level fields (`x`, `y`, `w`, `h`, `z`, `parent`, `rot`, `id`) and the
 props of the kind. `omit=(...)` drops top-level fields to exercise the defaults of
-[OBJ-1c] and [OBJ-4]. `label_at` and `points` are props that a kind carries only when given.
+[OBJ-1c] and [OBJ-4]. `label_at`, `points` and a line's `bends` are props that a kind carries only when given.
 """
 
 import copy
@@ -18,7 +18,7 @@ PROP_NAMES = {
     "note": ("text", "color", "size", "wrap"),
     "room": ("shape", "label", "color", "points", "label_at"),
     "image": ("file", "natural_w", "natural_h", "label", "label_at"),
-    "line": ("width", "route", "color", "label", "points", "label_at"),
+    "line": ("weight", "dash", "color", "label", "points", "bends", "label_at"),
     "poi": ("shape", "label", "color", "points", "label_at"),
 }
 
@@ -35,6 +35,19 @@ def attached_end(object_id: str) -> JSON:
     return {"object": object_id}
 
 
+def bends_at(points: list[tuple[float, float]], anchor: tuple[float, float] = (0.0, 0.0)) -> list[JSON]:
+    """Bends at world `points`, stored relative to the line anchor ([OBJ-14])."""
+    return [free_end(x - anchor[0], y - anchor[1]) for x, y in points]
+
+
+def zigzag(start: tuple[float, float], end: tuple[float, float], count: int, swing: float = 20) -> list[tuple[float, float]]:
+    """`count` world points evenly spaced between `start` and `end`, alternately `swing` below and above."""
+    return [
+        (start[0] + (end[0] - start[0]) * (i + 1) / (count + 1), start[1] + (end[1] - start[1]) * (i + 1) / (count + 1) + (swing if i % 2 == 0 else -swing))
+        for i in range(count)
+    ]
+
+
 def label_at(dx: float, dy: float) -> JSON:
     return free_end(dx, dy)
 
@@ -49,7 +62,7 @@ def default_props(kind: str) -> JSON:
     if kind == "room":
         return {"shape": "rect", "label": "", "color": "#d9d2c3"}
     if kind == "line":
-        return {"width": 4, "route": "straight", "color": "#6b5b45", "label": "", "points": [free_end(0, 0), free_end(50, 0)]}
+        return {"weight": "fine", "dash": "solid", "color": "#4a4036", "label": "", "points": [free_end(0, 0), free_end(50, 0)]}
     if kind == "poi":
         return {"shape": "rect", "label": "", "color": "#c9a66b"}
     raise ValueError(f"no default props for kind {kind!r}")

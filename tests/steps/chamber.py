@@ -29,6 +29,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import Browser, BrowserContext, Dialog, Error as PlaywrightError, Locator, Page, Playwright, Request, Response, sync_playwright
 
+from steps import curves
 from steps import images
 from steps import objects as objs
 from steps.harness import expect_eventually, launch_chromium
@@ -51,10 +52,12 @@ SOUND_PROBE_SCRIPT = Path(__file__).with_name("sound_probe.js").read_text()
 OPS_PATH = re.compile(r"/c/[^/]+/ops$")
 IMAGE_PATH = re.compile(r"/c/[^/]+/img/[^/]+$")
 
-POPOVER_PARTS = ("w", "h", "shape", "color", "label", "route", "front", "back", "delete")
+POPOVER_PARTS = ("w", "h", "shape", "weight", "dash", "color", "label", "front", "back", "delete")
+CHOICE_PARTS = ("weight", "dash")
 SWATCH_BUTTON = re.compile(r'^\s*- button "([^"]*)"', re.M)
 HANDLE_CORNER: dict[str, int] = {"top-left": 0, "top-right": 1, "bottom-right": 2, "bottom-left": 3}
 HANDLE_REACH = 0.5
+LINE_BODY_CLEARANCE = 12
 NOTE_LATTICE: list[Point] = [(60.0 + 160.0 * column, 60.0 + 100.0 * row) for row in range(7) for column in range(8)]
 NOTE_FOOTPRINT = (-60.0, -40.0, 110.0, 70.0)
 
@@ -86,7 +89,8 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "popover.label": lambda page: page.get_by_label("label", exact=True),
     "popover.shape": _name("combobox", "shape"),
     "popover.color": lambda page: page.get_by_label("color", exact=True),
-    "popover.route": _name("combobox", "route"),
+    "popover.weight": _name("group", "weight"),
+    "popover.dash": _name("group", "dash"),
     "recent_colors": _name("list", "recent colors"),
     "default_color": _name("button", "default color"),
     "popover.front": _name("button", "front"),
@@ -786,6 +790,16 @@ class Chamber:
             if settle:
                 self.settle()
 
+    def draw_stroke(self, tool: str, points: list[Point], intermediate: int = 0, settle: bool = True) -> list[Point]:
+        """Press at the first point, move through the others with `intermediate` extra positions per leg, and release
+        at the last; returns every world position the pointer passed through, in order."""
+        self.use_tool(tool)
+        self.drag(points[0], points[-1], via=points[1:-1], intermediate=intermediate, settle=settle)
+        passed = [points[0]]
+        for previous, waypoint in zip(points, points[1:]):
+            passed += [_lerp(previous, waypoint, step / (intermediate + 1)) for step in range(1, intermediate + 2)]
+        return passed
+
     def release_mouse(self, settle: bool = True) -> None:
         self.page.mouse.up()
         if settle:
@@ -964,6 +978,61 @@ class Chamber:
         assert isinstance(label, dict), f"UI contract: the render list entry of {object_id} must carry a label {{text, x, y}}, found {label!r}"
         start = (float(label["x"]), float(label["y"]))
         self.drag(start, (start[0] + delta[0], start[1] + delta[1]), intermediate=intermediate, settle=settle)
+
+    def render_path(self, object_id: str) -> list[Point]:
+        entry = self.render_entry(object_id)
+        assert "path" in entry, f"{object_id} has no path in {self.name}'s render list: {entry}"
+        return [_point(p) for p in entry["path"]]
+
+    def line_bends(self, object_id: str) -> list[Point]:
+        """A line's bends in the world, from the model: its anchor plus each `{dx, dy}`."""
+        line = self.model_object(object_id)
+        assert line is not None, f"{object_id} is not in {self.name}'s model"
+        return [(float(line["x"]) + float(b["dx"]), float(line["y"]) + float(b["dy"])) for b in line["props"].get("bends") or []]
+
+    def span_middles(self, object_id: str) -> list[Point]:
+        """Where the span handles of a selected line sit: the middle of the drawn part of each span ([UI-54])."""
+        return curves.span_middles(self.render_path(object_id), self.line_bends(object_id))
+
+    def _expect_bend(self, object_id: str, at: Point) -> None:
+        bends = self.line_bends(object_id)
+        assert any(_near(at, bend, HANDLE_REACH) for bend in bends), f"{object_id} has no bend at {at} in {self.name}'s model: {bends}"
+
+    def drag_bend(self, object_id: str, at: Point, to: Point, intermediate: int = 0, settle: bool = True) -> None:
+        """Bend handles sit at the line's bends; the line is selected first."""
+        self.select([object_id])
+        self._expect_bend(object_id, at)
+        self.drag(at, to, intermediate=intermediate, settle=settle)
+
+    def double_click_bend(self, object_id: str, at: Point) -> None:
+        self.select([object_id])
+        self._expect_bend(object_id, at)
+        self.double_click(at)
+        self.settle()
+
+    def drag_span_handle(self, object_id: str, at: Point, to: Point, intermediate: int = 0, settle: bool = True) -> None:
+        """Span handles sit at the middle of the drawn part of each span; `at` must be one of them."""
+        self.select([object_id])
+        middles = self.span_middles(object_id)
+        assert any(_near(at, middle, HANDLE_REACH) for middle in middles), f"{object_id} has no span middle at {at} in {self.name}'s render list: {middles}"
+        self.drag(at, to, intermediate=intermediate, settle=settle)
+
+    def line_body_point(self, object_id: str) -> Point:
+        """A point on a line's drawn path clear of its ends, bends and span middles, so a press there grabs the line itself."""
+        path = self.render_path(object_id)
+        handles = [path[0], path[-1], *self.line_bends(object_id), *self.span_middles(object_id)]
+        total = curves.length(path)
+        reach = LINE_BODY_CLEARANCE / float((self.view() or {}).get("zoom") or 1)
+        for fraction in (0.25, 0.75, 0.15, 0.35, 0.65, 0.85, 0.1, 0.4, 0.6, 0.9):
+            point = curves.point_along(path, total * fraction)
+            if all(curves.distance(point, handle) >= reach for handle in handles) and self._on_screen(point):
+                return point
+        raise AssertionError(f"no point of {object_id}'s path is clear of its handles in {self.name}'s view: {path}")
+
+    def drag_line_body(self, object_id: str, delta: Point, intermediate: int = 0, settle: bool = True) -> None:
+        self.use_tool("select")
+        grab = self.line_body_point(object_id)
+        self.drag(grab, (grab[0] + delta[0], grab[1] + delta[1]), intermediate=intermediate, settle=settle)
 
     def drag_line_end(self, object_id: str, which: Literal["first", "last"], to: Point, intermediate: int = 0, settle: bool = True) -> None:
         """Once the line is selected, an end is draggable at its resolved position in the render list."""
@@ -1438,14 +1507,18 @@ class Chamber:
         self.loc("popover.color").fill(color)
         return color
 
-    def pick_popover_route(self, route: str) -> None:
-        """Works with a native `<select>`, or with a custom combobox whose options are clicked."""
-        control = self.loc("popover.route")
-        if control.evaluate("(element) => element.tagName") == "SELECT":
-            control.select_option(route)
-        else:
-            control.click()
-            self.page.get_by_role("option", name=route, exact=True).click()
+    def pick_popover_choice(self, part: str, name: str) -> None:
+        """Presses the button `name` of the popover's `weight` or `dash` group."""
+        self.loc(f"popover.{part}").get_by_role("button", name=name, exact=True).click()
+
+    def popover_choices(self, part: str) -> list[str]:
+        """The names of the buttons a `weight` or `dash` group offers, in order."""
+        return SWATCH_BUTTON.findall(self.loc(f"popover.{part}").aria_snapshot())
+
+    def popover_choice(self, part: str) -> str:
+        """The name of the pressed button of a `weight` or `dash` group, or "" when none is pressed."""
+        pressed = self.loc(f"popover.{part}").get_by_role("button", pressed=True)
+        return pressed.first.get_attribute("aria-label") or pressed.first.inner_text() if pressed.count() == 1 else ""
 
     def recent_colors_present(self) -> bool:
         return self.loc("recent_colors").count() > 0
@@ -1480,6 +1553,8 @@ class Chamber:
         return [part for part in POPOVER_PARTS if self.loc(f"popover.{part}").is_visible()]
 
     def popover_value(self, part: str) -> str:
+        if part in CHOICE_PARTS:
+            return self.popover_choice(part)
         return self.loc(f"popover.{part}").input_value()
 
     def popover_front(self) -> None:
