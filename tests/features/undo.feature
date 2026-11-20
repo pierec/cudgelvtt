@@ -115,6 +115,16 @@ Feature: Undo and redo
     And Alice's last op sent is a batch of 2 adds
     And that batch adds "Hall" before "Scrap"
 
+  @UNDO-7d @ui
+  Scenario: Undoing a room delete restores its lines after their objects
+    Given the line "Rope" sorts before the note "Scrap" by id
+    And a rect room "Hall" at (100, 100) sized 40 by 20
+    And a note "Scrap" at (5, 6) sized 10 by 10 inside "Hall"
+    And a line "Rope" from "Scrap" to "Hall" inside "Hall"
+    And Alice deleted "Hall"
+    When Alice presses undo
+    Then that batch adds "Hall, Scrap, Rope" in that order
+
   @UNDO-7d @UNDO-7c @mapping @ui
   Scenario: Undoing a room delete restores a child's freed line
     Given a rect room "Hall" at (100, 100) sized 40 by 20

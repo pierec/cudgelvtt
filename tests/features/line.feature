@@ -8,16 +8,22 @@ Feature: Lines
       Given a chamber with Alice and Bob connected
       And a rect room "Hall" at (100, 100) sized 40 by 20
 
-    @LINE-1 @OPS-10w @mapping @http
-    Scenario: A line cannot be added with a parent
-      When Alice adds a line "Rope" with parent "Hall"
-      Then the op is rejected with status 422 and code "line_cannot_have_parent"
+    @OBJ-2b @mapping @http
+    Scenario: A line can be added inside a room
+      When Alice adds a line "Rope" anchored at (5, 5) from (5, 5) to (30, 15) inside "Hall"
+      Then Bob receives "Rope" at (5, 5) inside "Hall"
 
-    @LINE-1 @OPS-10w @mapping @http
-    Scenario: A line cannot be moved into a room
-      Given a line "Rope" from (0, 0) to (40, 20)
-      When Alice patches "Rope" with parent "Hall" at (3, 4)
-      Then the op is rejected with status 422 and code "line_cannot_have_parent"
+    @ROOM-4 @mapping @http
+    Scenario: A line can be moved into a room
+      Given a line "Rope" anchored at (110, 105) from (110, 105) to (130, 115)
+      When Alice patches "Rope" with parent "Hall" at (10, 5)
+      Then Bob receives an update of "Rope" with parent "Hall" at (10, 5)
+
+    @OPS-10a @mapping @http
+    Scenario: A line naming a note as its parent is refused
+      Given a note "Scrap" at (300, 300)
+      When Alice adds a line "Rope" with parent "Scrap"
+      Then the op is rejected with status 422 and code "parent_not_room"
 
     @LINE-2 @mapping @http
     Scenario Outline: A line end can attach to any other kind of object
@@ -93,6 +99,20 @@ Feature: Lines
       And a line "Rope" anchored at (10, 20) from (10, 20) to "Scrap"
       When Alice deletes "Hall"
       Then Bob's delete event for "Hall" has an effect on "Rope" whose last end is Free at dx 100 and dy 91
+
+    @LINE-4e @ROOM-6c @mapping @http
+    Scenario: A cascaded line is not converted
+      Given a note "Scrap" at (5, 6) sized 10 by 10 inside "Hall"
+      And a line "Rope" anchored at (2, 2) from (2, 2) to "Scrap" inside "Hall"
+      When Alice deletes "Hall"
+      Then Bob's op event has empty effects
+
+    @LINE-4 @OBJ-2b @mapping @http
+    Scenario: A delete frees a child line's end against its anchor
+      Given a note "Scrap" at (120, 105) sized 10 by 10
+      And a line "Rope" anchored at (2, 2) from (2, 2) to "Scrap" inside "Hall"
+      When Alice deletes "Scrap"
+      Then Bob's delete event for "Scrap" has an effect on "Rope" whose last end is Free at dx 23 and dy 8
 
     @LINE-4 @LINE-4d @curves @mapping @http
     Scenario: A delete keeps the bends of a freed line
@@ -235,3 +255,38 @@ Feature: Lines
       Given a line "Rope" from (300, 300) to "Hall"
       When Alice drags the last end of "Rope" to (400, 400)
       Then the last end of "Rope" is Free at (400, 400) in Alice's model
+
+    @LINE-7 @ROOM-2b @mapping @ui
+    Scenario: Dragging a line end into a room parents the line
+      Given a note "Scrap" at (2, 2) sized 10 by 10 inside "Hall"
+      And a line "Rope" from "Scrap" to (300, 300)
+      When Alice drags the last end of "Rope" to (130, 110)
+      Then "Rope" is a child of "Hall" in Alice's model
+
+    @LINE-7 @ROOM-3d @mapping @ui
+    Scenario: Dragging a line end out of a room unparents the line
+      Given a note "Scrap" at (2, 2) sized 10 by 10 inside "Hall"
+      And a line "Rope" from "Scrap" to "Hall" inside "Hall"
+      When Alice drags the last end of "Rope" to (400, 400)
+      Then "Rope" has no parent in Alice's model
+
+    @ROOM-3 @ROOM-2b @mapping @ui
+    Scenario: Dragging a line into a room parents it
+      Given Alice turned snapping off
+      And a rect room "Cavern" at (400, 100) sized 200 by 100
+      And a line "Rope" anchored at (300, 400) from (300, 400) to (360, 400)
+      When Alice drags "Rope" by (150, -250)
+      Then "Rope" is a child of "Cavern" in Alice's model
+
+    @LINE-7b @curves @mapping @ui
+    Scenario: Dragging a bend out of a room keeps the line's parent
+      Given a note "Scrap" at (2, 2) sized 10 by 10 inside "Hall"
+      And a line "Rope" from "Scrap" to "Hall" bending at (30, 2) inside "Hall"
+      When Alice drags the bend of "Rope" at (130, 102) to (300, 300)
+      Then "Rope" is a child of "Hall" in Alice's model
+
+    @LINE-6 @ROOM-5 @curves @mapping @ui
+    Scenario: A line inside a room moves with the room
+      Given a line "Rope" anchored at (5, 5) from (5, 5) to (35, 15) bending at (20, 5) inside "Hall"
+      When another member moves "Hall" to (500, 100)
+      Then Alice's render list draws "Rope" as a curve through (505, 105) (520, 105) (535, 115)

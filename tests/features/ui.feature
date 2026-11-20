@@ -2227,6 +2227,15 @@ Feature: User interface
     When Alice presses Ctrl+V with the pointer at (300, 200)
     Then the new note is a child of "Hall" in Alice's model
 
+  @UI-34e @ROOM-2b @ui
+  Scenario: A line pasted inside a room becomes its child
+    Given a rect room "Hall" at (200, 100) sized 200 by 200
+    And a line "Rope" from (10, 10) to (50, 10)
+    And Alice selected "Rope"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (300, 200)
+    Then the new line is a child of "Hall" in Alice's model
+
   @UI-34f @ui
   Scenario: A paste with the pointer off the board lands beside the original
     Given the grid period is 10
@@ -2263,6 +2272,16 @@ Feature: User interface
     And the new room is at (400, 200) in Alice's model
     And the new note is a child of the new room in Alice's model
     And the new note is at (10, 10) in Alice's model
+
+  @UI-34i @ui
+  Scenario: A pasted room brings the lines inside it
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
+    And a line "Rope" from "A" to "Hall" inside "Hall"
+    And Alice selected "Hall"
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (450, 250)
+    Then the new line is a child of the new room in Alice's model
 
   @UI-34h @UI-34i @ui
   Scenario: A pasted room becomes the selection without its contents
@@ -2535,6 +2554,16 @@ Feature: User interface
     And the new note is at (10, 10) in Alice's model
 
   @UI-48 @ui
+  Scenario: A duplicated room brings the lines inside it
+    Given the grid period is 10
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
+    And a line "Rope" from "A" to "Hall" inside "Hall"
+    And Alice selected "Hall"
+    When Alice presses Ctrl+D
+    Then the new line is a child of the new room in Alice's model
+
+  @UI-48 @ui
   Scenario: A line between duplicated objects stays attached to their copies
     Given a note "A" at (100, 100) sized 40 by 40
     And a note "B" at (300, 100) sized 40 by 40
@@ -2711,6 +2740,14 @@ Feature: User interface
     When Alice drags "Hall" so its anchor lands at (300, 100)
     Then "A" is at (10, 10) in Alice's model
     And "A" is a child of "Hall" in Alice's model
+
+  @UI-37e @curves @ui
+  Scenario: A line inside a moved room gets no patch of its own
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And a line "Rope" anchored at (10, 10) from (10, 10) to (60, 10) bending at (30, 40) inside "Hall"
+    And Alice selected "Hall, Rope"
+    When Alice drags "Hall" so its anchor lands at (300, 100)
+    Then Alice sent exactly 1 op during the gesture
 
   @UI-37e @mapping @ui
   Scenario: A group move leaves a fully attached line unpatched

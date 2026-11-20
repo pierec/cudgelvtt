@@ -116,6 +116,27 @@ Feature: Room semantics
       When Alice drags "Hut" so its center lands at (100, 100)
       Then "Hut" has no parent in Alice's model
 
+    @ROOM-2b @ROOM-3 @ui
+    Scenario: A line drawn between objects in a room becomes its child
+      Given a rect room "Hall" at (100, 100) sized 100 by 100
+      And a note "Scrap" at (10, 10) sized 20 by 20 inside "Hall"
+      When Alice drags with the line tool from (120, 120) to (180, 180)
+      Then the new line is a child of "Hall" in Alice's model
+
+    @ROOM-2b @ui
+    Scenario: A line reaching out of a room stays world-parented
+      Given a rect room "Hall" at (100, 100) sized 100 by 100
+      And a note "Scrap" at (10, 10) sized 20 by 20 inside "Hall"
+      When Alice drags with the line tool from (120, 120) to (400, 400)
+      Then the new line has no parent in Alice's model
+
+    @ROOM-2b @ui
+    Scenario: A line's bends play no part in its room
+      Given a rect room "Hall" at (100, 100) sized 100 by 100
+      And a note "Scrap" at (10, 10) sized 20 by 20 inside "Hall"
+      When Alice drags with the line tool through (120, 120), (250, 150), (300, 150), and (180, 180)
+      Then the new line is a child of "Hall" in Alice's model
+
     @ROOM-8 @ui
     Scenario: Children draw above every room
       Given a rect room "Low" at (0, 0) sized 100 by 100 with z 1
@@ -239,6 +260,25 @@ Feature: Room semantics
       When Alice deletes the selection
       Then "Scrap" is gone from Alice's board
       And Alice sent exactly 1 op during the gesture
+
+    @ROOM-6c @http
+    Scenario: Deleting a room removes the lines inside it
+      Given a rect room "Hall" at (100, 100) sized 40 by 20
+      And a line "Rope" anchored at (5, 5) from (5, 5) to (30, 15) inside "Hall"
+      When Alice deletes "Hall"
+      And Carol joins the chamber
+      And Carol connects
+      Then Carol's snapshot has 0 objects
+
+    @ROOM-6c @UI-7b @ui
+    Scenario: Deleting a room clears its lines from the deleter's board
+      Given a board open for Alice in a new chamber
+      And a rect room "Hall" at (100, 100) sized 40 by 20
+      And a note "Scrap" at (5, 6) sized 10 by 10 inside "Hall"
+      And a line "Rope" from "Scrap" to "Hall" inside "Hall"
+      And Alice selected "Hall"
+      When Alice deletes the selection
+      Then "Rope" is gone from Alice's board
 
     @ROOM-7 @http
     Scenario: Shrinking a room strands children without changing them
