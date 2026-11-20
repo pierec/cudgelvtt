@@ -28,7 +28,7 @@ Start from an up-to-date `main` on `feat/<slug>` or `fix/<slug>`, in its own wor
 
 ## 2. Shape the contract
 
-Dispatch the `spec-writer` agent with the description and anything the user already said about it. It asks questions with `contact_supervisor` (`interview_request`): put them to the user in your own words, keeping the options, pros and cons, and recommendation, then resume the same child with the answers (`subagent({ action: "resume", id, message })`, or `steer` if it is still running). Repeat until it returns a **Proposal**.
+Dispatch the `spec-writer` agent with the description and anything the user already said about it. It asks questions with `contact_supervisor` (`interview_request`): put them to the user in your own words, keeping the options, pros and cons, and recommendation, then resume the same child with the answers (`subagent({ action: "resume", id, message })`, or `steer` if it is still running). Expect challenge, not just clarification: relay objections and recommendations faithfully, including a recommendation to change or drop the request, and do not answer the child's questions for it. Keep the same child across rounds. Repeat until it returns a **Proposal**.
 
 Show the proposal to the user. Relay any changes they want, the same way. When they approve it, resume the child to write it, and check its claim yourself: the new scenarios run, and fail for missing behavior.
 
