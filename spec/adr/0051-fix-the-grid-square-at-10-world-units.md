@@ -1,6 +1,6 @@
 # 0051. Fix the grid square at 10 world units
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-21
 
 ## Context
