@@ -224,7 +224,11 @@ CSS custom properties rather than hardcoding them.
 The surrounding chrome gets the threshold's palette and grain: dark textured
 header and tool rail, a small `Cudgel VTT` wordmark and the chamber name in
 Pirata One, active tool marked by a blood treatment instead of bare bold,
-popover as a small double-rule panel.
+popover as a fixed-width inspector at the top right: a title row (`PLACING`
+with a small blood mark echoing the active tool, or `SELECTED`), then labelled
+rows in one fixed order (shape, size, fill or ink with its swatch grid,
+weight, dash, label) and an actions footer under a hairline, rows that don't
+apply being absent; reviewed through the `board-popover-*` screenshots.
 Controls themselves stay crisp and high-contrast. **No DOM restructuring** —
 class hooks and stylesheet only — so this never fights the canvas client work.
 On the board, blood has one meaning: **the active tool** (solid blood). The
