@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 446/446. Scenarios passing: 824/824.
+IDs green: 447/447. Scenarios passing: 841/841.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -69,8 +69,7 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | OBJ-1b | GREEN | 1 | ui |
 | OBJ-2 | GREEN | 1 | http |
 | OBJ-2b | GREEN | 4 | http, ui |
-| OBJ-3 | GREEN | 2 | http |
-| OBJ-3b | GREEN | 1 | http |
+| OBJ-3 | GREEN | 1 | http |
 | OBJ-4 | GREEN | 2 | http |
 | OBJ-4b | GREEN | 1 | http |
 | OBJ-4c | GREEN | 1 | ui |
@@ -130,7 +129,7 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | LINE-4d | GREEN | 1 | http |
 | LINE-4e | GREEN | 1 | http |
 | LINE-5 | GREEN | 10 | ui |
-| LINE-5b | GREEN | 4 | ui |
+| LINE-5b | GREEN | 3 | ui |
 | LINE-5c | GREEN | 4 | ui |
 | LINE-6 | GREEN | 2 | ui |
 | LINE-7 | GREEN | 2 | ui |
@@ -144,7 +143,7 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | OPS-4 | GREEN | 1 | http |
 | OPS-5 | GREEN | 1 | http |
 | OPS-6 | GREEN | 1 | http |
-| OPS-7 | GREEN | 2 | http |
+| OPS-7 | GREEN | 3 | http |
 | OPS-8 | GREEN | 4 | http |
 | OPS-8b | GREEN | 1 | http |
 | OPS-8c | GREEN | 2 | http |
@@ -156,11 +155,10 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | OPS-10f | GREEN | 1 | http |
 | OPS-10g | GREEN | 1 | http |
 | OPS-10h | GREEN | 1 | http |
-| OPS-10i | GREEN | 1 | http |
 | OPS-10j | GREEN | 1 | http |
 | OPS-10l | GREEN | 1 | http |
 | OPS-10n | GREEN | 4 | http |
-| OPS-10o | GREEN | 11 | http |
+| OPS-10o | GREEN | 12 | http |
 | OPS-10q | GREEN | 1 | http |
 | OPS-10r | GREEN | 1 | http |
 | OPS-10s | GREEN | 2 | http |
@@ -176,7 +174,7 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | OPS-12e | GREEN | 1 | http |
 | OPS-12f | GREEN | 1 | http |
 | SYNC-1 | GREEN | 2 | http |
-| SYNC-2 | GREEN | 4 | http |
+| SYNC-2 | GREEN | 5 | http |
 | SYNC-2b | GREEN | 1 | http |
 | SYNC-3b | GREEN | 2 | http |
 | SYNC-3 | GREEN | 6 | http |
@@ -277,7 +275,7 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | API-9b | GREEN | 4 | http |
 | API-9c | GREEN | 1 | http |
 | UI-1 | GREEN | 2 | ui |
-| UI-1b | GREEN | 2 | ui |
+| UI-1b | GREEN | 3 | ui |
 | UI-1c | GREEN | 2 | ui |
 | UI-1d | GREEN | 3 | ui |
 | UI-1e | GREEN | 1 | ui |
@@ -296,11 +294,11 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | UI-7c | GREEN | 4 | ui |
 | UI-7b | GREEN | 6 | ui |
 | UI-8 | GREEN | 2 | ui |
-| UI-8b | GREEN | 12 | ui |
+| UI-8b | GREEN | 13 | ui |
 | UI-8c | GREEN | 7 | ui |
 | UI-8d | GREEN | 3 | ui |
 | UI-8e | GREEN | 8 | ui |
-| UI-9 | GREEN | 2 | ui |
+| UI-9 | GREEN | 1 | ui |
 | UI-10b | GREEN | 1 | ui |
 | UI-10c | GREEN | 1 | ui |
 | UI-10d | GREEN | 1 | ui |
@@ -326,19 +324,19 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | UI-22c | GREEN | 2 | ui |
 | UI-22e | GREEN | 2 | ui |
 | UI-22d | GREEN | 3 | ui |
-| UI-24b | GREEN | 4 | ui |
-| UI-24c | GREEN | 2 | ui |
+| UI-24b | GREEN | 5 | ui |
+| UI-24c | GREEN | 3 | ui |
 | UI-24d | GREEN | 1 | ui |
 | UI-24e | GREEN | 3 | ui |
 | UI-24f | GREEN | 3 | ui |
-| UI-24g | GREEN | 6 | ui |
+| UI-24g | GREEN | 7 | ui |
 | UI-24h | GREEN | 2 | ui |
-| UI-24j | GREEN | 4 | ui |
+| UI-24j | GREEN | 5 | ui |
 | UI-25 | GREEN | 2 | ui |
-| UI-25b | GREEN | 1 | ui |
+| UI-25b | GREEN | 3 | ui |
 | UI-25c | GREEN | 2 | ui |
 | UI-25d | GREEN | 1 | ui |
-| UI-26 | GREEN | 5 | ui |
+| UI-26 | GREEN | 6 | ui |
 | UI-26h | GREEN | 3 | ui |
 | UI-26b | GREEN | 3 | ui |
 | UI-26c | GREEN | 11 | ui |
@@ -364,12 +362,14 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | UI-31c | GREEN | 3 | ui |
 | UI-32 | GREEN | 1 | ui |
 | UI-32b | GREEN | 3 | ui |
-| UI-33 | GREEN | 5 | ui |
-| UI-33b | GREEN | 1 | ui |
-| UI-33c | GREEN | 5 | ui |
-| UI-33d | GREEN | 7 | ui |
+| UI-33 | GREEN | 6 | ui |
+| UI-33b | GREEN | 2 | ui |
+| UI-33c | GREEN | 7 | ui |
+| UI-33d | GREEN | 8 | ui |
 | UI-33e | GREEN | 1 | ui |
 | UI-33f | GREEN | 2 | ui |
+| UI-33g | GREEN | 4 | ui |
+| UI-33h | GREEN | 1 | ui |
 | UI-34 | GREEN | 2 | ui |
 | UI-34c | GREEN | 1 | ui |
 | UI-34d | GREEN | 2 | ui |
@@ -438,8 +438,6 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | UI-48e | GREEN | 2 | ui |
 | UI-48f | GREEN | 2 | ui |
 | UI-48g | GREEN | 1 | ui |
-| UI-49 | GREEN | 1 | ui |
-| UI-49b | GREEN | 1 | ui |
 | UI-50 | GREEN | 1 | ui |
 | UI-51 | GREEN | 2 | ui |
 | UI-52 | GREEN | 1 | ui |
@@ -450,6 +448,9 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | UI-57 | GREEN | 2 | ui |
 | UI-58 | GREEN | 2 | ui |
 | UI-59 | GREEN | 2 | ui |
+| UI-60 | GREEN | 7 | ui |
+| UI-61 | GREEN | 3 | ui |
+| UI-62 | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -587,9 +588,8 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | line.feature | An object under the end wins over a nearer one | PASS |
 | line.feature | The nearest outline wins near several objects | PASS |
 | line.feature | A line end never attaches to another line | PASS |
-| line.feature | An end within one grid period attaches | PASS |
-| line.feature | An end beyond one grid period stays free | PASS |
-| line.feature | Snap distance scales with the grid | PASS |
+| line.feature | An end within half a square attaches | PASS |
+| line.feature | An end beyond half a square stays free | PASS |
 | line.feature | Snap distance is measured to the drawn outline | PASS |
 | line.feature | An end released away from every object is free on the grid | PASS |
 | line.feature | A free end keeps its exact position with snapping off | PASS |
@@ -621,9 +621,7 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | obj.feature | The anchor is the top-left corner | PASS |
 | obj.feature | Fractional coordinates survive a round trip | PASS |
 | obj.feature | A child keeps relative coordinates when its room moves | PASS |
-| obj.feature | A new chamber has a grid period of 25 | PASS |
-| obj.feature | The grid period changes through a meta op | PASS |
-| obj.feature | Changing the grid period leaves objects in place | PASS |
+| obj.feature | A snapshot's meta holds only the name and skull | PASS |
 | obj.feature | Optional object fields take defaults | PASS |
 | obj.feature | The first object gets z of 1 | PASS |
 | obj.feature | A new object lands above the highest z | PASS |
@@ -708,7 +706,7 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | ops.feature | Attaching to an unknown object is rejected | PASS |
 | ops.feature | Attaching to a deleted object is rejected | PASS |
 | ops.feature | An unknown kind is rejected | PASS |
-| ops.feature | A non-positive grid period is rejected | PASS |
+| ops.feature | A meta patch naming a grid period is rejected | PASS |
 | ops.feature | A non-positive size is rejected | PASS |
 | ops.feature | A rect POI without a size is rejected | PASS |
 | ops.feature | A malformed op is rejected | PASS |
@@ -880,6 +878,7 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | ui.feature | Each tool can be selected | PASS |
 | ui.feature | The wheel zooms the view | PASS |
 | ui.feature | The reset control restores the zoom | PASS |
+| ui.feature | A square spans 40 pixels at 100% | PASS |
 | ui.feature | The view pans | PASS |
 | ui.feature | A right press on the canvas opens no context menu | PASS |
 | ui.feature | A key chooses a tool | PASS |
@@ -897,7 +896,7 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | ui.feature | Picking polygon traces an ellipse with 16 vertices | PASS |
 | ui.feature | The note tool opens the new note's page | PASS |
 | ui.feature | A placed note uses the parchment default | PASS |
-| ui.feature | A placed note uses the label base font size | PASS |
+| ui.feature | A placed note uses the default font size | PASS |
 | ui.feature | Double-clicking a note opens its page | PASS |
 | ui.feature | The note page holds the source text | PASS |
 | ui.feature | The note page opens near its note | PASS |
@@ -931,6 +930,7 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | ui.feature | The popover deletes the selection | PASS |
 | ui.feature | Snapping starts on | PASS |
 | ui.feature | Toggling snapping stays local to one client | PASS |
+| ui.feature | The snap checkbox follows the tool buttons | PASS |
 | ui.feature | A created room snaps to the grid | PASS |
 | ui.feature | A moved room snaps to the grid | PASS |
 | ui.feature | A room resize snaps to the grid | PASS |
@@ -948,7 +948,7 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | ui.feature | A pasted image snaps to the half-grid | PASS |
 | ui.feature | A moved POI smaller than the grid centers in its cell | PASS |
 | ui.feature | A POI narrower than the grid centers across its column | PASS |
-| ui.feature | A moved POI of a grid period or more snaps its corner | PASS |
+| ui.feature | A moved POI of a square or more snaps its corner | PASS |
 | ui.feature | A moved polygon POI snaps its corner | PASS |
 | ui.feature | A pasted POI smaller than the grid centers in its cell | PASS |
 | ui.feature | A group move centers a dragged POI smaller than the grid | PASS |
@@ -956,8 +956,6 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | ui.feature | A moved image smaller than the grid centers in its cell | PASS |
 | ui.feature | Snapping off keeps exact positions | PASS |
 | ui.feature | Renaming in the top bar reaches other members | PASS |
-| ui.feature | Changing the grid in the top bar reaches other members | PASS |
-| ui.feature | The grid controls share one group | PASS |
 | ui.feature | The rename button sits beside the roster count | PASS |
 | ui.feature | The top bar has no clear control | PASS |
 | ui.feature | The top bar holds no grid or zoom controls | PASS |
@@ -1079,6 +1077,7 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | ui.feature | A drawn line becomes the selection | PASS |
 | ui.feature | A plain click with the room tool selects an object | PASS |
 | ui.feature | A click on an object while drawing a polygon adds a vertex | PASS |
+| ui.feature | A room-tool click inside a room selects the room | PASS |
 | ui.feature | A click on a note with the note tool selects it | PASS |
 | ui.feature | A click on a line with the line tool selects it | PASS |
 | ui.feature | A click on a room with the line tool selects it | PASS |
@@ -1088,13 +1087,15 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | ui.feature | Shift-click with the POI tool extends the selection | PASS |
 | ui.feature | Drawing a room shows its size | PASS |
 | ui.feature | Resizing a POI shows its size | PASS |
+| ui.feature | Resizing an image shows its size | PASS |
+| ui.feature | Resizing a note shows its size | PASS |
 | ui.feature | The readout shows the snapped size | PASS |
 | ui.feature | Drawing a POI shows its half-grid size | PASS |
 | ui.feature | An unsnapped size is rounded to whole units | PASS |
 | ui.feature | The readout clears on release | PASS |
 | ui.feature | The POI tool places a POI centered on the click | PASS |
 | ui.feature | A placed POI centers on the nearest half-grid intersection | PASS |
-| ui.feature | A placed POI is half a grid period square | PASS |
+| ui.feature | A placed POI is half a square | PASS |
 | ui.feature | The POI tool set to point places a point | PASS |
 | ui.feature | A point placed inside a room belongs to it | PASS |
 | ui.feature | The POI tool set to polygon starts a polygon inside a room | PASS |
@@ -1103,9 +1104,9 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | ui.feature | A placed POI becomes the selection | PASS |
 | ui.feature | A POI placed near a wall lands on the wall | PASS |
 | ui.feature | A POI placed just outside a room lands on its wall | PASS |
-| ui.feature | A POI placed beyond 0.4 of a grid period from a wall snaps to the grid | PASS |
+| ui.feature | A POI placed beyond 0.4 of a square from a wall snaps to the grid | PASS |
 | ui.feature | A POI in the cell beside a wall stays on the grid | PASS |
-| ui.feature | A POI placed beyond one grid period of every wall snaps to the half-grid | PASS |
+| ui.feature | A POI placed beyond one square of every wall snaps to the half-grid | PASS |
 | ui.feature | A point placed near a wall lands on the wall | PASS |
 | ui.feature | A dragged POI lands on the nearest wall | PASS |
 | ui.feature | The nearest of two rooms takes the POI | PASS |
@@ -1118,7 +1119,7 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | ui.feature | A POI does not snap to another POI's outline | PASS |
 | ui.feature | A polygon POI does not snap to a wall | PASS |
 | ui.feature | A dragged POI shows where it will land on a wall | PASS |
-| ui.feature | Clicks with the room tool draw a polygon | PASS |
+| ui.feature | Clicks with the room tool set to polygon draw a polygon | PASS |
 | ui.feature | Enter finishes a polygon | PASS |
 | ui.feature | Enter finishes a POI polygon | PASS |
 | ui.feature | Clicking the first vertex finishes a polygon | PASS |
@@ -1127,6 +1128,13 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | ui.feature | A polygon of two vertices adds nothing | PASS |
 | ui.feature | Esc abandons a polygon | PASS |
 | ui.feature | Choosing another tool abandons a polygon | PASS |
+| ui.feature | The room tool places a room centered on a click | PASS |
+| ui.feature | A click-placed room snaps its corner to the grid | PASS |
+| ui.feature | A click-placed room takes the room tool's shape | PASS |
+| ui.feature | A click-placed room takes a typed size | PASS |
+| ui.feature | A click-placed room becomes the selection | PASS |
+| ui.feature | Placing a room by a click returns to the select tool | PASS |
+| ui.feature | A room placed by a shift-click keeps the room tool | PASS |
 | ui.feature | Dragging a vertex handle moves the vertex | PASS |
 | ui.feature | A vertex dragged past the box refits it | PASS |
 | ui.feature | Dragging an edge handle inserts a vertex | PASS |
@@ -1147,7 +1155,7 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | ui.feature | A click on a point POI's dot selects it | PASS |
 | ui.feature | A line end released on a point POI's dot attaches to it | PASS |
 | ui.feature | Picking point collapses a POI to the center of its box | PASS |
-| ui.feature | Picking rect gives a point POI half a grid period square | PASS |
+| ui.feature | Picking rect gives a point POI half a square | PASS |
 | ui.feature | A line label sits at the middle of its path | PASS |
 | ui.feature | A line label sits at the middle of its drawn path | PASS |
 | ui.feature | A room label with an offset is drawn off its default position | PASS |
@@ -1159,12 +1167,15 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | ui.feature | The chamber login wordmark leads to the landing page | PASS |
 | ui.feature | A placing tool shows its options | PASS |
 | ui.feature | A tool without options shows no popover | PASS |
+| ui.feature | The popover names the placing tool | PASS |
+| ui.feature | The popover names the selection | PASS |
+| ui.feature | A placing tool's title replaces the selection's | PASS |
 | ui.feature | A placing tool's options replace the selection's properties | PASS |
 | ui.feature | A shape chosen for the room tool shapes the drawn room | PASS |
 | ui.feature | A shape chosen for the POI tool shapes the placed POI | PASS |
 | ui.feature | A color chosen for the POI tool colors the placed POI | PASS |
 | ui.feature | A dash chosen for the line tool styles the drawn line | PASS |
-| ui.feature | A polygon takes the tool's color and stays a polygon | PASS |
+| ui.feature | A polygon takes the room tool's color | PASS |
 | ui.feature | A placing tool's options start at its kind's defaults | PASS |
 | ui.feature | The line tool's options start at the line defaults | PASS |
 | ui.feature | A tool option holds for later placements | PASS |
@@ -1175,6 +1186,13 @@ IDs green: 446/446. Scenarios passing: 824/824.
 | ui.feature | Choosing a tool option sends nothing | PASS |
 | ui.feature | A box dragged with polygon chosen becomes a four-cornered polygon | PASS |
 | ui.feature | A box dragged with the POI tool set to polygon becomes a four-cornered polygon | PASS |
+| ui.feature | The room tool's size starts at 40 by 30 | PASS |
+| ui.feature | The POI tool's size starts at 5 by 5 | PASS |
+| ui.feature | A placed POI takes the POI tool's typed size | PASS |
+| ui.feature | A dragged room ignores the room tool's size | PASS |
+| ui.feature | A non-positive tool size is refused | PASS |
+| ui.feature | Resizing a selected room leaves the room tool's size | PASS |
+| ui.feature | A tool shape without a box hides the size | PASS |
 | ui.feature | A color chosen for a tool joins the recent colors | PASS |
 | ui.feature | The tool options' default swatch restores the kind's default color | PASS |
 | ui.feature | Copying an object sends nothing | PASS |
