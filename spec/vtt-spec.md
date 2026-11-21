@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.69, frozen for the v1 acceptance suite.
+Status: v0.69.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
