@@ -12,7 +12,9 @@ import {
   isPolygon,
   isResizable,
   newBox,
+  newClickedRoom,
   newPoi,
+  placedSizeOf,
   shapePatch,
   newImage,
   newNote,
@@ -190,6 +192,29 @@ describe("new objects", () => {
   it("centers a POI on half a grid period, or half the default period without a grid", () => {
     expect(newPoi("f", { x: 50, y: 50 }, 20)).toMatchObject({ x: 45, y: 45, w: 10, h: 10 });
     expect(newPoi("f", { x: 50, y: 50 }, 0)).toMatchObject({ x: 43.75, y: 43.75, w: 12.5, h: 12.5 });
+  });
+
+  it("places a POI of the tool's size when the tool names one", () => {
+    expect(newPoi("f", { x: 50, y: 50 }, 20, { w: 30, h: 10 })).toMatchObject({ x: 35, y: 45, w: 30, h: 10 });
+  });
+
+  it("sizes a placed room four by three grid periods unless the tool names a size", () => {
+    expect(placedSizeOf("room", {}, 20)).toEqual({ w: 80, h: 60 });
+    expect(placedSizeOf("room", {}, 0)).toEqual({ w: 100, h: 75 });
+    expect(placedSizeOf("room", { w: 40, h: -1 }, 20)).toEqual({ w: 40, h: 60 });
+    expect(placedSizeOf("poi", { w: "12" }, 20)).toEqual({ w: 10, h: 10 });
+  });
+
+  it("places a clicked room of the tool's size centered on the click without snapping", () => {
+    expect(newClickedRoom("r", { x: 107, y: 52 }, 20, 0, { w: 30, h: 10 })).toMatchObject({ x: 92, y: 47, w: 30, h: 10, props: { shape: "rect" } });
+  });
+
+  it("snaps a clicked room's top-left corner to the grid, keeping its size", () => {
+    expect(newClickedRoom("r", { x: 107, y: 52 }, 20, 20, { w: 30, h: 10, shape: "ellipse" })).toMatchObject({ x: 100, y: 40, w: 30, h: 10, props: { shape: "ellipse" } });
+  });
+
+  it("keeps the tool's size out of a clicked room's props", () => {
+    expect(newClickedRoom("r", { x: 0, y: 0 }, 20, 0, { w: 30, h: 10 }).props).not.toHaveProperty("w");
   });
 
   it("places a point POI at its point, with no size", () => {

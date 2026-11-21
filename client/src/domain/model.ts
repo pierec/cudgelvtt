@@ -2,7 +2,7 @@
 
 import { appliedOps } from "./batch";
 import type { AppliedOp } from "./batch";
-import { MIN_POLYGON_POINTS, fittedPolygon, presetPoints, worldAnchor } from "./geometry";
+import { MIN_POLYGON_POINTS, fittedPolygon, gridPoint, presetPoints, worldAnchor } from "./geometry";
 import type { Objects } from "./geometry";
 import { LINE_PROPS } from "./lines";
 import type {
@@ -89,6 +89,11 @@ export function defaultStyleOf(kind: "room" | "poi" | "line"): Style {
 // The shape a POI tool set to `style` places ([UI-33c]).
 export function poiShapeOf(style: Style): PoiShape {
   return optionedProps("poi", style).shape;
+}
+
+// The shape a room tool set to `style` places ([UI-33c]).
+export function roomShapeOf(style: Style): RoomProps["shape"] {
+  return optionedProps("room", style).shape;
 }
 
 const RESIZABLE_KINDS = ["note", "image", "room", "poi"];
@@ -219,8 +224,34 @@ function periodOr(period: number): number {
   return period > 0 ? period : DEFAULT_GRID_PERIOD;
 }
 
-// A POI placed by a click centered on `center` ([UI-26], [UI-26h]): a `point` there, or a `rect` half a grid period
-// square, the default period standing in when the chamber has none.
+// In grid periods, the size a click places when the tool options name none: a room four by three, a POI half square.
+const PLACED_PERIODS: Record<BoxKind, { w: number; h: number }> = {
+  room: { w: 4, h: 3 },
+  poi: { w: 0.5, h: 0.5 },
+};
+
+function positiveOr(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+// The size a click with the `kind` tool places: the tool options' `w` and `h`, else the kind's default in grid periods,
+// the default period standing in when the chamber has none.
+export function placedSizeOf(kind: BoxKind, style: Style, period: number): { w: number; h: number } {
+  const periods = PLACED_PERIODS[kind];
+
+  return { w: positiveOr(style.w, periods.w * periodOr(period)), h: positiveOr(style.h, periods.h * periodOr(period)) };
+}
+
+// A room placed by a click centered on `center` ([UI-60]): of the tool's shape and size, its top-left corner then
+// snapped to the nearest intersection of `grid` (0 without snapping), keeping its size.
+export function newClickedRoom(id: string, center: Point, period: number, grid: number, style: Style = {}): NewOf<"room"> {
+  const { w, h } = placedSizeOf("room", style, period);
+  const corner = gridPoint({ x: center.x - w / 2, y: center.y - h / 2 }, grid);
+
+  return newBox("room", id, corner, { x: corner.x + w, y: corner.y + h }, style);
+}
+
+// A POI placed by a click centered on `center` ([UI-26], [UI-26h]): a `point` there, or a `rect` of the placed size.
 export function newPoi(id: string, center: Point, period: number, style: Style = {}): NewOf<"poi"> {
   const props = optionedProps("poi", style);
 
@@ -228,9 +259,9 @@ export function newPoi(id: string, center: Point, period: number, style: Style =
     return { id, kind: "poi", parent: "", x: center.x, y: center.y, w: 0, h: 0, rot: 0, props };
   }
 
-  const side = periodOr(period) / 2;
+  const { w, h } = placedSizeOf("poi", style, period);
 
-  return { id, kind: "poi", parent: "", x: center.x - side / 2, y: center.y - side / 2, w: side, h: side, rot: 0, props: { ...props, shape: "rect" } };
+  return { id, kind: "poi", parent: "", x: center.x - w / 2, y: center.y - h / 2, w, h, rot: 0, props: { ...props, shape: "rect" } };
 }
 
 // The `poly` room or POI whose box fits world `vertices` ([UI-27b]); null for fewer than three or no area. It takes the

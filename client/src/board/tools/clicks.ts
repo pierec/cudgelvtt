@@ -2,7 +2,7 @@
 
 import { MIN_POLYGON_POINTS, dropPatch, gridPoint, polygonVertices, reshapedPolygon, snapPeriod, wallSnap } from "../../domain/geometry";
 import { withBends } from "../../domain/lines";
-import { createPreview, newPoi, newImage, newNote, newPolygon, poiShapeOf } from "../../domain/model";
+import { createPreview, newClickedRoom, newPoi, newImage, newNote, newPolygon, poiShapeOf, roomShapeOf } from "../../domain/model";
 import type { BoxKind } from "../../domain/model";
 import { newId, uploadImage } from "../../domain/sync";
 import type { LineProps, NewObject, Point, UploadedImage } from "../../domain/wire";
@@ -136,13 +136,32 @@ function placePoiOrSelect(store: BoardStore, clicked: Point, shift: boolean): vo
   store.returnToSelect();
 }
 
+// With the room tool, a click on an object selects it ([UI-24c]); on empty board it places a room of the tool's size
+// centered on the click ([UI-60]), or set to `polygon`, starts one ([UI-27]).
+function clickRoomTool(store: BoardStore, clicked: Point, shift: boolean): void {
+  if (store.drawing || roomShapeOf(store.toolStyle()) === "poly") {
+    clickPolygonTool(store, "room", clicked, shift, () => true);
+    return;
+  }
+
+  if (entryUnder(store, clicked)) {
+    selectWithTool(store, clicked, shift);
+    return;
+  }
+
+  const room = newClickedRoom(newId(), clicked, store.meta.grid_period, store.gestureGrid(), store.toolStyle());
+
+  place(store, { ...room, ...dropPatch(room, { x: room.x, y: room.y }, store.shown) } as NewObject);
+  store.returnToSelect();
+}
+
 export function clickWithTool(store: BoardStore, tool: Tool, clicked: Point, shift: boolean): void {
   switch (tool) {
     case "select":
       clickToSelect(store, clicked, shift);
       break;
     case "room":
-      clickPolygonTool(store, "room", clicked, shift, () => true);
+      clickRoomTool(store, clicked, shift);
       break;
     case "line":
       selectWithTool(store, clicked, shift);
