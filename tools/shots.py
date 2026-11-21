@@ -15,6 +15,7 @@ from playwright.sync_api import Browser, Locator, Page, Route, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 
+from steps import images  # noqa: E402
 from steps import objects as objs  # noqa: E402
 from steps.harness import ServerProcess, launch_chromium  # noqa: E402
 
@@ -90,14 +91,14 @@ def join_error(page: Page, server: ServerProcess) -> None:
 
 def sample_objects() -> list[objs.JSON]:
     """A small map: two rooms, a polygon room, a POI, a dark polygon POI, a line between rooms, and a note."""
-    crypt = objs.room(x=120, y=120, w=220, h=160, label="Crypt")
-    nave = objs.room(x=340, y=150, w=180, h=100, label="Nave")
-    chapel = objs.room(x=620, y=120, w=160, h=180, shape="poly", label="Chapel", points=objs.poly_points([(0, 0), (1, 0.1), (0.9, 1), (0.1, 0.9)]))
-    well = objs.poi(x=420, y=240, w=20, h=20, label="Well")
+    crypt = objs.room(x=30, y=30, w=55, h=40, label="Crypt")
+    nave = objs.room(x=85, y=37.5, w=45, h=25, label="Nave")
+    chapel = objs.room(x=155, y=30, w=40, h=45, shape="poly", label="Chapel", points=objs.poly_points([(0, 0), (1, 0.1), (0.9, 1), (0.1, 0.9)]))
+    well = objs.poi(x=105, y=60, w=5, h=5, label="Well")
     idol_points = objs.poly_points([(0.5, 0), (0.9, 0.2), (1, 0.5), (0.9, 0.8), (0.5, 1), (0.1, 0.8), (0, 0.5), (0.1, 0.2)])
-    idol = objs.poi(x=200, y=330, w=60, h=60, shape="poly", points=idol_points, color="#2b2420", label="Idol")
+    idol = objs.poi(x=50, y=82.5, w=15, h=15, shape="poly", points=idol_points, color="#2b2420", label="Idol")
     passage = objs.line(label="Passage", points=[objs.attached_end(nave["id"]), objs.attached_end(chapel["id"])])
-    note = objs.note(x=840, y=160, w=180, h=90, text="The vault door is barred from within.")
+    note = objs.note(x=210, y=40, w=45, h=22.5, text="The vault door is barred from within.")
     return [crypt, nave, chapel, well, idol, passage, note]
 
 
@@ -130,14 +131,14 @@ def board_entered(page: Page, base: str) -> Locator:
 
 def board_notes(page: Page, server: ServerProcess) -> None:
     sheet = objs.note(
-        x=200,
-        y=660,
-        w=300,
-        h=150,
+        x=50,
+        y=165,
+        w=75,
+        h=37.5,
         text="# Inventory\n|---|---|\nHP   12   AC   14\nPotion  **2**\nRope   1",
         color="#f2e3bd",
     )
-    reminder = objs.note(x=520, y=660, w=180, h=100, text="The vault door is barred from within.", color="#f2e3bd")
+    reminder = objs.note(x=130, y=165, w=45, h=25, text="The vault door is barred from within.", color="#f2e3bd")
     canvas = open_board(page, server.base, [sheet, reminder])
     name_field(page).fill(MEMBER_NAME)
     name_field(page).press("Enter")
@@ -211,27 +212,27 @@ def place(name: str, x: float, y: float) -> objs.JSON:
 
 def line_objects() -> list[objs.JSON]:
     """Rooms joined by lines, a note pinned to a room, and an overland map of places joined by trails of each style."""
-    crypt = objs.room(x=80, y=100, w=220, h=150, label="Crypt")
-    nave = objs.room(x=440, y=60, w=200, h=130, label="Nave")
-    vestry = objs.room(x=430, y=330, w=150, h=110, label="Vestry")
-    lever = objs.note(x=90, y=380, w=180, h=70, text="A lever hides behind the altar.")
-    hollow = place("Hollow", 780, 140)
-    mill = place("Mill", 1000, 110)
-    barrow = place("Barrow", 1220, 230)
-    tower = place("Tower", 930, 380)
-    ford = place("Ford", 1160, 470)
-    shrine = place("Shrine", 800, 590)
+    crypt = objs.room(x=20, y=25, w=55, h=37.5, label="Crypt")
+    nave = objs.room(x=110, y=15, w=50, h=32.5, label="Nave")
+    vestry = objs.room(x=107.5, y=82.5, w=37.5, h=27.5, label="Vestry")
+    lever = objs.note(x=22.5, y=95, w=45, h=17.5, text="A lever hides behind the altar.")
+    hollow = place("Hollow", 195, 35)
+    mill = place("Mill", 250, 27.5)
+    barrow = place("Barrow", 305, 57.5)
+    tower = place("Tower", 232.5, 95)
+    ford = place("Ford", 290, 117.5)
+    shrine = place("Shrine", 200, 147.5)
     places = [hollow, mill, barrow, tower, ford, shrine]
     trails = [
-        trail(crypt, nave, bends=[(370, 210)]),
-        trail(nave, vestry, bends=[(560, 260)]),
+        trail(crypt, nave, bends=[(92.5, 52.5)]),
+        trail(nave, vestry, bends=[(140, 65)]),
         trail(lever, crypt),
-        trail(hollow, mill, bends=[(890, 100)], weight="bold", label="King's road"),
-        trail(mill, barrow, bends=[(1110, 150)], weight="bold"),
-        trail(hollow, tower, bends=[(820, 260), (880, 330)], weight="hair", dash="dashed"),
-        trail(tower, ford, bends=[(1040, 400)], dash="dashed", label="Drovers' path"),
-        trail(barrow, ford, bends=[(1250, 340), (1180, 400)], weight="bold", color="#4f6470", label="Wyrm"),
-        trail(tower, shrine, bends=[(900, 500)], dash="dotted", color="#8c3a2e"),
+        trail(hollow, mill, bends=[(222.5, 25)], weight="bold", label="King's road"),
+        trail(mill, barrow, bends=[(277.5, 37.5)], weight="bold"),
+        trail(hollow, tower, bends=[(205, 65), (220, 82.5)], weight="hair", dash="dashed"),
+        trail(tower, ford, bends=[(260, 100)], dash="dashed", label="Drovers' path"),
+        trail(barrow, ford, bends=[(312.5, 85), (295, 100)], weight="bold", color="#4f6470", label="Wyrm"),
+        trail(tower, shrine, bends=[(225, 125)], dash="dotted", color="#8c3a2e"),
     ]
     return [crypt, nave, vestry, lever, *places, *trails]
 
@@ -312,6 +313,95 @@ def board_lines_far(page: Page, server: ServerProcess) -> None:
     settle(page)
 
 
+def inspected_board(page: Page, base: str, target: Callable[[objs.JSON], list[objs.JSON]]) -> Locator:
+    """A board holding what `target` builds from an uploaded picture, entered under a name."""
+    chamber = create_chamber(page, base)
+    joined = page.request.post(f"{base}/join", data={"obol": chamber["obol"]})
+    assert joined.ok, f"could not join the chamber: {joined.status} {joined.text()}"
+    uploaded = page.request.post(f"{base}/c/{chamber['id']}/img", data=images.png_solid(160, 120, (120, 96, 72)), headers={"Content-Type": "image/png"})
+    assert uploaded.ok, f"could not upload a picture: {uploaded.status} {uploaded.text()}"
+
+    for obj in target(uploaded.json()):
+        added = page.request.post(f"{base}/c/{chamber['id']}/ops", data=objs.add_op(obj))
+        assert added.ok, f"could not add a {obj['kind']}: {added.status} {added.text()}"
+
+    open_page(page, f"{base}/c/{chamber['id']}")
+    canvas = page.locator("canvas").first
+    canvas.wait_for()
+    name_field(page).fill(MEMBER_NAME)
+    name_field(page).press("Enter")
+    settle(page)
+    return canvas
+
+
+INSPECTED_AT = {"x": 110, "y": 110}
+
+
+def inspected(build: Callable[[objs.JSON], list[objs.JSON]], *, shift_at: tuple[float, float] | None = None) -> Capture:
+    """Selects the object under INSPECTED_AT, and with `shift_at`, Shift-clicks another."""
+
+    def capture(page: Page, server: ServerProcess) -> None:
+        canvas = inspected_board(page, server.base, build)
+        canvas.click(position=INSPECTED_AT)
+        if shift_at is not None:
+            canvas.click(position={"x": shift_at[0], "y": shift_at[1]}, modifiers=["Shift"])
+        settle(page)
+
+    return capture
+
+
+def placing(tool: str, shape: str | None = None) -> Capture:
+    def capture(page: Page, server: ServerProcess) -> None:
+        canvas = inspected_board(page, server.base, lambda _: [objs.room(x=15, y=15, w=25, h=25, label="Crypt")])
+        canvas.click(position=INSPECTED_AT)
+        page.locator(f'button[data-tool="{tool}"]').click()
+        if shape is not None:
+            page.get_by_role("combobox", name="shape", exact=True).select_option(shape)
+        settle(page)
+
+    return capture
+
+
+def ellipse_room(_: objs.JSON) -> list[objs.JSON]:
+    return [objs.room(x=12.5, y=17.5, w=30, h=20, shape="ellipse", label="Cistern", color="#c9d3c0")]
+
+
+def poly_room(_: objs.JSON) -> list[objs.JSON]:
+    return [objs.room(x=10, y=12.5, w=35, h=30, shape="poly", label="Chapel", points=objs.poly_points([(0, 0), (1, 0.1), (0.9, 1), (0.1, 0.9)]))]
+
+
+def inspected_image(picture: objs.JSON) -> list[objs.JSON]:
+    return [objs.image(file=picture["file"], natural_w=picture["natural_w"], natural_h=picture["natural_h"], x=10, y=15, w=40, h=30, label="Map of the vault")]
+
+
+def inspected_line(_: objs.JSON) -> list[objs.JSON]:
+    crypt = objs.room(x=2.5, y=37.5, w=15, h=15, label="Crypt")
+    nave = objs.room(x=37.5, y=2.5, w=15, h=15, label="Nave")
+    return [crypt, nave, trail(crypt, nave, weight="bold", dash="dashed", label="Passage")]
+
+
+def mixed(_: objs.JSON) -> list[objs.JSON]:
+    return [objs.room(x=15, y=15, w=25, h=25, label="Crypt"), objs.note(x=5, y=47.5, w=35, h=15, text="Barred.")]
+
+
+POPOVER_SURFACES: dict[str, Capture] = {
+    "board-popover-room": inspected(lambda _: [objs.room(x=10, y=15, w=40, h=27.5, label="Crypt")]),
+    "board-popover-room-ellipse": inspected(ellipse_room),
+    "board-popover-room-poly": inspected(poly_room),
+    "board-popover-poi-point": inspected(lambda _: [objs.poi(x=27.5, y=27.5, w=0, h=0, shape="point", label="Altar")]),
+    "board-popover-poi-rect": inspected(lambda _: [objs.poi(x=25, y=25, w=5, h=5, label="Chest")]),
+    "board-popover-line": inspected(inspected_line),
+    "board-popover-image": inspected(inspected_image),
+    "board-popover-note": inspected(lambda _: [objs.note(x=10, y=15, w=45, h=22.5, text="The vault door is barred from within.")]),
+    "board-popover-multi": inspected(mixed, shift_at=(50, 220)),
+    "board-popover-tool-room": placing("room"),
+    "board-popover-tool-room-poly": placing("room", "poly"),
+    "board-popover-tool-poi": placing("poi"),
+    "board-popover-tool-poi-point": placing("poi", "point"),
+    "board-popover-tool-line": placing("line"),
+}
+
+
 SURFACES: dict[str, Capture] = {
     "landing-initial": landing_initial,
     "landing-error": landing_error,
@@ -330,6 +420,7 @@ SURFACES: dict[str, Capture] = {
     "board-lines-stroke": board_lines_stroke,
     "board-lines-drawn": board_lines_drawn,
     "board-lines-moved": board_lines_moved,
+    **POPOVER_SURFACES,
 }
 
 
