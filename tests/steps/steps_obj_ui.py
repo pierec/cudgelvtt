@@ -11,9 +11,9 @@ from steps.rx import ENUM, INT, POINT, QUOTED, SIZE, WHO, S, rx
 from steps.steps_common import RECEIVE_SECONDS, object_fields, post_by_another_member, sole_page
 from steps.vtt import Vtt
 
-FIT_TOLERANCE = 0.01  # the client computes the fit-within-400 size, which can be fractional
+FIT_TOLERANCE = 0.01  # the client computes the fit-within-100 size, which can be fractional
 NOTE_ORIGIN = (50.0, 50.0)
-NOTE_SPACING = 160.0
+NOTE_SPACING = 40.0
 FIT_SLACK = 0.01  # keeps a box that fits its body lines exactly from clipping on float rounding
 
 

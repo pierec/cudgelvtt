@@ -26,6 +26,7 @@ STROKE_INTERMEDIATE = 6
 
 FULL_ZOOM = 1.0
 ZOOM_TOLERANCE = 1e-6
+SQUARE = 10.0
 OBOL = re.compile(r"\b[2-9A-HJKMNP-Z]{8}-[2-9A-HJKMNP-Z]{9}\b")
 GENERATED_CHAMBER_NAME = re.compile(r"The \S+( \S+)+")
 CHAMBER_TITLE = re.compile(r'<h1 class="chamber-title">(.*?)</h1>', re.DOTALL)
@@ -258,8 +259,15 @@ def _(vtt: Vtt, who: str):
 
 
 @when(rx("{who} types width {width} in the popover", who=WHO(), width=NUM("width")))
+@given(rx("{who} typed width {width} in the popover", who=WHO(), width=NUM("width")))
 def _(vtt: Vtt, who: str, width: float):
     page_of(vtt, who).set_popover_size("w", width)
+
+
+@when(rx("{who} types height {height} in the popover", who=WHO(), height=NUM("height")))
+@given(rx("{who} typed height {height} in the popover", who=WHO(), height=NUM("height")))
+def _(vtt: Vtt, who: str, height: float):
+    page_of(vtt, who).set_popover_size("h", height)
 
 
 @when(rx("{who} picks shape {shape} in the popover", who=WHO(), shape=QUOTED("shape")))
@@ -558,21 +566,23 @@ def _(vtt: Vtt, who: str, name: str):
     expect_eventually(lambda: page.chamber_name() == name, RECEIVE_SECONDS, f"{who}'s top bar showing {name!r}")
 
 
-@when(rx("{who} sets the grid period to {period} in the top bar", who=WHO(), period=NUM("period")))
-def _(vtt: Vtt, who: str, period: float):
-    page_of(vtt, who).set_grid_period(period)
-
-
-@then(rx("{who}'s grid period is {period}", who=WHO(), period=NUM("period")))
-def _(vtt: Vtt, who: str, period: float):
+@then(rx("{who}'s snap to grid checkbox comes right after the tool buttons", who=WHO()))
+def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
-    expect_eventually(lambda: approx(page.grid_period(), period, ECHO_TOLERANCE), RECEIVE_SECONDS, f"{who}'s grid period being {period}")
+    expect_eventually(page.snap_follows_tools, RECEIVE_SECONDS, f"{who}'s snap to grid checkbox right after the tool buttons")
 
 
-@then(rx("{who}'s grid controls are grouped under {name} in the tool bar", who=WHO(), name=QUOTED("name")))
-def _(vtt: Vtt, who: str, name: str):
+@then(rx("one square spans {pixels} screen pixels on {who}'s board", pixels=NUM("pixels"), who=WHO()))
+def _(vtt: Vtt, pixels: float, who: str):
     page = page_of(vtt, who)
-    expect_eventually(lambda: page.grid_controls_grouped(name), RECEIVE_SECONDS, f"{who}'s grid controls grouped under {name!r}")
+
+    def spans() -> bool:
+        left, right = page.world_to_screen((0.0, 0.0)), page.world_to_screen((SQUARE, 0.0))
+        span = right[0] - left[0]
+        assert approx(span, pixels, TOLERANCE), f"one square spans {span} screen pixels on {who}'s board, expected {pixels}"
+        return True
+
+    expect_eventually(spans, RECEIVE_SECONDS, f"one square spanning {pixels} screen pixels on {who}'s board")
 
 
 @then(rx("{who}'s toolbar has no paintbrush button", who=WHO()))
@@ -593,12 +603,6 @@ def _(vtt: Vtt, who: str):
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
     expect_eventually(page.reset_zoom_beside_help, RECEIVE_SECONDS, f"{who}'s reset zoom control beside the help button")
-
-
-@then(rx("{who}'s grid group shows a visible {label} label", who=WHO(), label=QUOTED("label")))
-def _(vtt: Vtt, who: str, label: str):
-    page = page_of(vtt, who)
-    expect_eventually(lambda: page.grid_group_visible_label("grid", label), RECEIVE_SECONDS, f"{who}'s grid group showing a visible {label!r} label")
 
 
 @then(rx("{who}'s rename button is beside the roster count", who=WHO()))
@@ -867,7 +871,7 @@ def _(vtt: Vtt, name: str):
 @when(rx("that member labels a room {label}", label=QUOTED("label")))
 def _(vtt: Vtt, label: str):
     member = page_of(vtt, "Bob")
-    member.drag_box("room", (100, 100), (300, 200))
+    member.drag_box("room", (40, 40), (120, 90))
     member.select([member.new_object_id()])
     member.set_popover_label(label)
     member.settle()
@@ -1054,17 +1058,16 @@ def _(vtt: Vtt, who: str):
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
     object_id = page.new_object_id_of_kind("image")
-    grid = float(page.model_meta().get("grid_period") or 0)
 
     def centered() -> bool:
         found = page.model_object(object_id) or {}
         if "x" not in found:
             return False
         view_x, view_y = page.view_center()
-        slack = grid / 2 + 1e-6
+        slack = SQUARE / 2 + 1e-6
         return abs(found["x"] + found["w"] / 2 - view_x) <= slack and abs(found["y"] + found["h"] / 2 - view_y) <= slack
 
-    expect_eventually(centered, RECEIVE_SECONDS, f"the new image centered in {who}'s view, within snapping by grid period {grid}")
+    expect_eventually(centered, RECEIVE_SECONDS, f"the new image centered in {who}'s view, within snapping by half a square")
 
 
 @then("the help explains that pasting an image adds it")
@@ -1132,8 +1135,7 @@ def _(vtt: Vtt, who: str, nick: str):
         corners = page.render_corners(object_id)
         left, right = min(x for x, _ in corners), max(x for x, _ in corners)
         top, bottom = min(y for _, y in corners), max(y for _, y in corners)
-        period = float(page.model_meta().get("grid_period") or 0)
-        assert period > 0, f"{who}'s model has no grid period to show inside {nick!r}"
+        period = SQUARE
 
         line_x = math.ceil((left + 1) / period) * period
         line_y = math.ceil((top + 1) / period) * period
@@ -1653,7 +1655,7 @@ def _(vtt: Vtt, ui_memo: JSON, who: str, pixels: float):
 
     def near_stroke() -> bool:
         path = page.render_path(object_id)
-        reach = pixels / float(page.view()["zoom"])
+        reach = pixels / page.pixels_per_unit()
         far = [(p, round(curves.distance_to_path(p, path), 2)) for p in stroke if curves.distance_to_path(p, path) > reach]
         assert not far, f"the new line is drawn farther than {pixels} screen pixels from the stroke at {far[:5]}: {path}"
         return True
@@ -1742,7 +1744,7 @@ def _(vtt: Vtt, picker: str, names: str):
     expect_eventually(lambda: page.popover_options(f"popover.{picker}") == expected, RECEIVE_SECONDS, f"the {picker} picker offering {expected}")
 
 
-POPOVER_OPTION = ENUM("option", "shape", "color", "weight", "dash")
+POPOVER_OPTION = ENUM("option", "w", "h", "shape", "color", "weight", "dash")
 
 
 @then(rx("the popover shows only {options}", options=QUOTED("options")))
@@ -1751,6 +1753,13 @@ def _(vtt: Vtt, options: str):
     expected = options.split(", ")
     page.barrier()
     expect_eventually(lambda: page.popover_parts_shown() == expected, RECEIVE_SECONDS, f"the popover showing only {expected}, found {page.popover_parts_shown()}")
+
+
+@then(rx("the popover is titled {title}", title=QUOTED("title")))
+def _(vtt: Vtt, title: str):
+    page = sole_page(vtt)
+    page.barrier()
+    expect_eventually(lambda: page.popover_title() == title.casefold(), RECEIVE_SECONDS, f"the popover titled {title!r}, found {page.popover_title()!r}")
 
 
 @then("the popover is hidden")

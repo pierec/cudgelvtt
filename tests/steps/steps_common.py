@@ -118,10 +118,6 @@ def expect_op_event(vtt: Vtt, who: str, op_type: str | None = None, nick: str | 
     return expect_eventually(lambda: next(iter(op_events_since_mark(vtt, who, op_type, nick)), None), RECEIVE_SECONDS, what)
 
 
-def is_valid_grid_period(period: float) -> bool:
-    return period > 0
-
-
 def forms_of(html: str) -> list[str]:
     return FORM_BLOCK.findall(html)
 
@@ -595,11 +591,6 @@ def _(vtt: Vtt, kind: str, nick: str):
     vtt.seed(nick, valid_object_of(vtt, vtt.helper.name, kind))
 
 
-@given(rx("the grid period is {period}", period=NUM("period")))
-def _(vtt: Vtt, period: float):
-    post_by_another_member(vtt, objs.meta_op(grid_period=period))
-
-
 @given(rx("{who} added {n} notes", who=WHO(), n=INT("n")))
 @when(rx("{who} adds {n} notes", who=WHO(), n=INT("n")))
 def _(vtt: Vtt, who: str, n: int):
@@ -709,11 +700,9 @@ def _(vtt: Vtt, who: str, name: str):
     vtt.post_op(who, objs.meta_op(name=name))
 
 
-@when(rx("{who} sets the grid period to {period}", who=WHO(), period=NUM("period")))
+@when(rx("{who} sends a meta patch with grid period {period}", who=WHO(), period=NUM("period")))
 def _(vtt: Vtt, who: str, period: float):
-    reply = vtt.post_op(who, objs.meta_op(grid_period=period))
-    if is_valid_grid_period(period):
-        expect_applied(reply)
+    vtt.post_op(who, objs.meta_op(grid_period=period))
 
 
 @when(rx("{who} moves {nick} to {to}", who=WHO(), nick=QUOTED("nick"), to=POINT()))

@@ -40,7 +40,7 @@ def bends_at(points: list[tuple[float, float]], anchor: tuple[float, float] = (0
     return [free_end(x - anchor[0], y - anchor[1]) for x, y in points]
 
 
-def zigzag(start: tuple[float, float], end: tuple[float, float], count: int, swing: float = 20) -> list[tuple[float, float]]:
+def zigzag(start: tuple[float, float], end: tuple[float, float], count: int, swing: float = 5) -> list[tuple[float, float]]:
     """`count` world points evenly spaced between `start` and `end`, alternately `swing` below and above."""
     return [
         (start[0] + (end[0] - start[0]) * (i + 1) / (count + 1), start[1] + (end[1] - start[1]) * (i + 1) / (count + 1) + (swing if i % 2 == 0 else -swing))
@@ -68,7 +68,7 @@ def default_props(kind: str) -> JSON:
     raise ValueError(f"no default props for kind {kind!r}")
 
 
-DEFAULT_SIZE = {"note": (100, 60), "room": (100, 80), "image": (100, 100), "line": (0, 0), "poi": (10, 10)}
+DEFAULT_SIZE = {"note": (30, 20), "room": (40, 30), "image": (25, 25), "line": (0, 0), "poi": (5, 5)}
 
 
 def build_object(kind: str, *, omit: tuple[str, ...] = (), props: JSON | None = None, **fields: Any) -> JSON:

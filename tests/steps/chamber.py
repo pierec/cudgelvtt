@@ -58,8 +58,8 @@ SWATCH_BUTTON = re.compile(r'^\s*- button "([^"]*)"', re.M)
 HANDLE_CORNER: dict[str, int] = {"top-left": 0, "top-right": 1, "bottom-right": 2, "bottom-left": 3}
 HANDLE_REACH = 0.5
 LINE_BODY_CLEARANCE = 12
-NOTE_LATTICE: list[Point] = [(60.0 + 160.0 * column, 60.0 + 100.0 * row) for row in range(7) for column in range(8)]
-NOTE_FOOTPRINT = (-60.0, -40.0, 110.0, 70.0)
+NOTE_LATTICE: list[Point] = [(15.0 + 50.0 * column, 15.0 + 35.0 * row) for row in range(5) for column in range(6)]
+NOTE_FOOTPRINT = (-15.0, -10.0, 35.0, 25.0)
 
 
 def _name(role: Any, name: str) -> Callable[[Page], Locator]:
@@ -77,13 +77,13 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "wordmark": _name("link", "Cudgel VTT"),
     "clear": _name("button", "clear"),
     "chamber_name": lambda page: page.get_by_label("chamber name", exact=True),
-    "grid": lambda page: page.get_by_role("textbox", name="grid", exact=True),
-    "snap": _name("checkbox", "snap"),
+    "snap": _name("checkbox", "snap to grid"),
     "roster_count": lambda page: page.get_by_role("button", name=re.compile(r"^\d+ connected$")),
     "roster": _name("list", "roster"),
     "roster_item": lambda page: page.get_by_role("list", name="roster", exact=True).get_by_role("listitem"),
     "skull": _name("button", "skull"),
     "popover": _name("form", "properties"),
+    "popover.title": lambda page: page.get_by_role("form", name="properties", exact=True).get_by_role("heading"),
     "popover.w": lambda page: page.get_by_label("w", exact=True),
     "popover.h": lambda page: page.get_by_label("h", exact=True),
     "popover.label": lambda page: page.get_by_label("label", exact=True),
@@ -580,6 +580,11 @@ class Chamber:
     def world_to_screen(self, point: Point) -> Point:
         return _point(self._eval("([x, y]) => window.__vtt.worldToScreen(x, y)", list(point)))
 
+    def pixels_per_unit(self) -> float:
+        """The screen pixels one world unit spans in the current view."""
+        origin, unit = self.world_to_screen((0.0, 0.0)), self.world_to_screen((1.0, 0.0))
+        return abs(unit[0] - origin[0]) or 1.0
+
     def _canvas_box(self) -> JSON:
         box = self.loc("canvas").bounding_box()
         assert box is not None, "the canvas is not visible"
@@ -864,12 +869,12 @@ class Chamber:
     def _pick_candidates(self, entry: JSON) -> list[tuple[Point, bool]]:
         corners = [_point(c) for c in entry["corners"]]
         center = _point(entry["center"])
-        zoom = float((self.view() or {}).get("zoom") or 1)
+        scale = self.pixels_per_unit()
 
         def inset(point: Point) -> Point:
             dx, dy = center[0] - point[0], center[1] - point[1]
             distance = (dx * dx + dy * dy) ** 0.5
-            return _lerp(point, center, min(1.0, PICK_INSET / zoom / distance)) if distance else point
+            return _lerp(point, center, min(1.0, PICK_INSET / scale / distance)) if distance else point
 
         edges = [_lerp(corners[i], corners[(i + 1) % len(corners)], 0.5) for i in range(len(corners))]
         path = [_point(p) for p in entry.get("path") or []]
@@ -1029,7 +1034,7 @@ class Chamber:
         path = self.render_path(object_id)
         handles = [path[0], path[-1], *self.line_bends(object_id), *self.span_middles(object_id)]
         total = curves.length(path)
-        reach = LINE_BODY_CLEARANCE / float((self.view() or {}).get("zoom") or 1)
+        reach = LINE_BODY_CLEARANCE / self.pixels_per_unit()
         for fraction in (0.25, 0.75, 0.15, 0.35, 0.65, 0.85, 0.1, 0.4, 0.6, 0.9):
             point = curves.point_along(path, total * fraction)
             if all(curves.distance(point, handle) >= reach for handle in handles) and self._on_screen(point):
@@ -1315,14 +1320,6 @@ class Chamber:
         field.fill(name)
         field.press("Enter")
 
-    def grid_period(self) -> float:
-        return float(self.loc("grid").input_value())
-
-    def set_grid_period(self, period: float) -> None:
-        field = self.loc("grid")
-        field.fill(f"{period:g}")
-        field.press("Enter")
-
     def set_snapping(self, on: bool) -> None:
         self.loc("snap").set_checked(on)
 
@@ -1353,32 +1350,31 @@ class Chamber:
             self.click_roster_count()
         expect_eventually(self.roster_open, ECHO_SECONDS, f"{self.name}'s roster opening")
 
-    def grid_controls_grouped(self, name: str) -> bool:
-        """Whether one group named `name` in the tool bar holds the grid field and snap, but not reset zoom."""
+    def snap_follows_tools(self) -> bool:
+        """Whether the tool bar's one `snap to grid` checkbox shows that text and is the next control after the last tool button."""
         toolbar = self.page.get_by_role("toolbar", name="tools", exact=True)
-        group = toolbar.get_by_role("group", name=name, exact=True)
-        return (
-            group.count() == 1
-            and group.get_by_role("textbox", name="grid", exact=True).count() == 1
-            and group.get_by_role("checkbox", name="snap", exact=True).count() == 1
-            and group.get_by_role("button", name="reset zoom", exact=True).count() == 0
-        )
-
-    def grid_group_visible_label(self, name: str, label: str) -> bool:
-        """Whether one group named `name` shows visible text `label` and holds exactly one grid textbox."""
-        group = self.page.get_by_role("group", name=name, exact=True)
-        return (
-            group.count() == 1
-            and label in group.inner_text()
-            and group.get_by_role("textbox", name="grid", exact=True).count() == 1
+        snap = toolbar.get_by_role("checkbox", name="snap to grid", exact=True)
+        last_tool = toolbar.get_by_role("button", name="line", exact=True)
+        if toolbar.count() != 1 or snap.count() != 1 or last_tool.count() != 1:
+            return False
+        if not toolbar.get_by_text("snap to grid", exact=True).first.is_visible():
+            return False
+        return bool(
+            snap.evaluate(
+                """(snap, tool) => {
+                  const controls = [...snap.closest('[role="toolbar"]').querySelectorAll("button, input, select, textarea")];
+                  return controls.indexOf(snap) === controls.indexOf(tool) + 1;
+                }""",
+                last_tool.element_handle(),
+            )
         )
 
     def top_bar_has_no_grid_or_zoom(self) -> bool:
-        """Whether the top bar holds neither the grid group nor the reset zoom button."""
+        """Whether the top bar holds neither the snap to grid control nor the reset zoom button."""
         header = self.page.locator("header").first
         return (
             header.count() == 1
-            and header.get_by_role("group", name="grid", exact=True).count() == 0
+            and header.get_by_role("checkbox", name="snap to grid", exact=True).count() == 0
             and header.get_by_role("button", name="reset zoom", exact=True).count() == 0
         )
 
@@ -1551,6 +1547,13 @@ class Chamber:
         names = [text.strip() for text in self.page.get_by_role("option").all_inner_texts()]
         control.click()
         return names
+
+    def popover_title(self) -> str | None:
+        """The popover's one heading, whitespace normalized and casefolded, or None when it has none shown."""
+        heading = self.loc("popover.title")
+        if heading.count() != 1 or not heading.is_visible():
+            return None
+        return " ".join(heading.inner_text().split()).casefold()
 
     def popover_visible(self) -> bool:
         return self.loc("popover").is_visible()

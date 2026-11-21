@@ -13,9 +13,10 @@ from steps.steps_common import RECEIVE_SECONDS, expect_model_object, expect_stil
 from steps.vtt import Vtt
 
 SECOND_TAB = "Alice's second tab"
-IMAGE_SIZE = (300, 200)
-IMAGE_ANCHOR = (700, 300)
-OUTSIDE_THE_HALL = (400, 300)
+IMAGE_FILE_SIZE = (240, 160)
+IMAGE_SIZE = (60, 40)
+IMAGE_ANCHOR = (140, 60)
+OUTSIDE_THE_HALL = (220, 150)
 EDIT_STRIDE = 60
 HISTORY = ENUM("history", "undo", "redo")
 
@@ -131,7 +132,7 @@ def _(vtt: Vtt, nick: str, x: float, y: float, z: int, text: str):
 
 @given(rx("an image {nick} on the board", nick=QUOTED("nick")))
 def _(vtt: Vtt, nick: str):
-    reply = upload_recorded(vtt, vtt.helper.name, images.png(*IMAGE_SIZE))
+    reply = upload_recorded(vtt, vtt.helper.name, images.png(*IMAGE_FILE_SIZE))
     assert reply.status == 201, f"upload failed: {reply.status} {reply.text}"
     uploaded = reply.json
     w, h = IMAGE_SIZE

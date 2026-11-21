@@ -31,20 +31,9 @@ def _(vtt: Vtt, who: str, nick: str, fields: str):
     expect_fields(found, fields, nick)
 
 
-@then(rx("{who}'s snapshot has grid period {period}", who=WHO(), period=NUM("period")))
-def _(vtt: Vtt, who: str, period: float):
-    actual = vtt.member(who).snapshot["meta"]["grid_period"]
-    assert approx(actual, period, ECHO_TOLERANCE), f"{who}'s snapshot has grid period {actual}, expected {period}"
-
-
-@then(rx("{who} receives a meta op with grid period {period}", who=WHO(), period=NUM("period")))
-def _(vtt: Vtt, who: str, period: float):
-    def arrived() -> bool:
-        events = vtt.member(who).stream.events_named("op", since_mark=True)
-        patches = [e.data["op"].get("patch", {}) for e in events if e.data["op"]["type"] == "meta"]
-        return any("grid_period" in p and approx(p["grid_period"], period, ECHO_TOLERANCE) for p in patches)
-
-    expect_eventually(arrived, RECEIVE_SECONDS, f"{who} receiving a meta op with grid period {period}")
+@then(rx("{who}'s snapshot meta has fields {fields}", who=WHO(), fields=QUOTED("fields")))
+def _(vtt: Vtt, who: str, fields: str):
+    expect_fields(vtt.member(who).snapshot["meta"], fields, f"{who}'s snapshot meta")
 
 
 @when(rx("{who} adds a note {nick} at {at} without parent or rot", who=WHO(), nick=QUOTED("nick"), at=POINT()))

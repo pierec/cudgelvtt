@@ -10,8 +10,8 @@ from steps.steps_common import RECEIVE_SECONDS
 from steps.vtt import Vtt
 
 SECOND_TAB = "Alice's rejoined tab"
-NOTE_ROW = (100, 100)
-NOTE_SPACING = 200
+NOTE_ROW = (20, 20)
+NOTE_SPACING = 50
 SELECTED_NOTES = 3
 RENDER_TOLERANCE = 0.01
 THROUGH = OPT(" through ", Fragment(INT("steps").regex + " intermediate positions", INT("steps").casts))
