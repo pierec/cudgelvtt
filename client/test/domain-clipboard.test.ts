@@ -122,7 +122,7 @@ describe("copyOf", () => {
 describe("pasted", () => {
   it("centers the copy on the pointer with a new id", () => {
     const objects = objectsOf(note("n", 100, 100, { w: 40, h: 40 }));
-    const paste = pasted(copied(["n"], objects), { x: 300, y: 200 }, objects, 0, 10, ids());
+    const paste = pasted(copied(["n"], objects), { x: 300, y: 200 }, objects, 0, ids());
 
     expect(only(paste.objects)).toMatchObject({ id: "new-1", kind: "note", parent: "", x: 280, y: 180, w: 40, h: 40 });
     expect(paste.selection).toEqual(["new-1"]);
@@ -131,37 +131,37 @@ describe("pasted", () => {
   it("snaps the copy to the grid", () => {
     const objects = objectsOf(note("n", 100, 100, { w: 40, h: 40 }));
 
-    expect(only(pasted(copied(["n"], objects), { x: 303, y: 207 }, objects, 10, 10, ids()).objects)).toMatchObject({ x: 280, y: 190 });
+    expect(only(pasted(copied(["n"], objects), { x: 303, y: 207 }, objects, 10, ids()).objects)).toMatchObject({ x: 280, y: 190 });
   });
 
   it("parents the copy to the room it lands in", () => {
     const objects = objectsOf(room("r", 200, 100, 200, 200), note("n", 10, 10, { w: 40, h: 40 }));
 
-    expect(only(pasted(copied(["n"], objects), { x: 300, y: 200 }, objects, 0, 10, ids()).objects)).toMatchObject({ parent: "r", x: 80, y: 80 });
+    expect(only(pasted(copied(["n"], objects), { x: 300, y: 200 }, objects, 0, ids()).objects)).toMatchObject({ parent: "r", x: 80, y: 80 });
   });
 
   it("centers a POI near a room's wall on the wall", () => {
     const objects = objectsOf(room("r", 100, 100, 100, 100), poi("p", 0, 0));
 
-    expect(only(pasted(copied(["p"], objects), { x: 202, y: 150 }, objects, 10, 10, ids()).objects)).toMatchObject({ parent: "r", x: 95, y: 45 });
+    expect(only(pasted(copied(["p"], objects), { x: 202, y: 150 }, objects, 10, ids()).objects)).toMatchObject({ parent: "r", x: 95, y: 45 });
   });
 
   it("lands one grid period beside the original with the pointer off the board", () => {
     const objects = objectsOf(note("n", 100, 100, { w: 40, h: 40 }));
 
-    expect(only(pasted(copied(["n"], objects), null, objects, 10, 10, ids()).objects)).toMatchObject({ x: 110, y: 110 });
-    expect(only(pasted(copied(["n"], objects), null, objects, 0, 0, ids()).objects)).toMatchObject({ x: 120, y: 120 });
+    expect(only(pasted(copied(["n"], objects), null, objects, 10, ids()).objects)).toMatchObject({ x: 110, y: 110 });
+    expect(only(pasted(copied(["n"], objects), null, objects, 0, ids()).objects)).toMatchObject({ x: 110, y: 110 });
   });
 
   it("parents a pasted line to the room both its ends land in", () => {
     const objects = objectsOf(room("r", 200, 100, 200, 200), line("l", 10, 10, [{ dx: 0, dy: 0 }, { dx: 40, dy: 0 }]));
 
-    expect(only(pasted(copied(["l"], objects), { x: 300, y: 200 }, objects, 0, 10, ids()).objects)).toMatchObject({ parent: "r", x: 80, y: 100 });
+    expect(only(pasted(copied(["l"], objects), { x: 300, y: 200 }, objects, 0, ids()).objects)).toMatchObject({ parent: "r", x: 80, y: 100 });
   });
 
   it("adds a room before its children, which go under the new room and stay out of the selection", () => {
     const objects = objectsOf(room("r", 100, 100, 100, 100), note("n", 10, 10, { parent: "r", w: 20, h: 20 }));
-    const paste = pasted(copied(["r"], objects), { x: 450, y: 250 }, objects, 0, 10, ids());
+    const paste = pasted(copied(["r"], objects), { x: 450, y: 250 }, objects, 0, ids());
 
     expect(paste.objects).toEqual([
       expect.objectContaining({ id: "new-1", kind: "room", x: 400, y: 200 }),
@@ -173,12 +173,12 @@ describe("pasted", () => {
   it("moves a detached line so the midpoint of its ends is on the pointer", () => {
     const objects = objectsOf(note("n", 100, 100, { w: 40, h: 40 }), line("l", 300, 120, [{ object: "n" }, { dx: 0, dy: 0 }]));
 
-    expect(only(pasted(copied(["l"], objects), { x: 210, y: 320 }, objects, 10, 10, ids()).objects)).toMatchObject({ kind: "line", parent: "", x: 300, y: 320 });
+    expect(only(pasted(copied(["l"], objects), { x: 210, y: 320 }, objects, 10, ids()).objects)).toMatchObject({ kind: "line", parent: "", x: 300, y: 320 });
   });
 
   it("keeps the arrangement of several objects, snapping the first copied one", () => {
     const objects = objectsOf(note("a", 100, 100, { w: 40, h: 40 }), note("b", 203, 100, { w: 40, h: 40 }));
-    const paste = pasted(copied(["a", "b"], objects), { x: 503, y: 304 }, objects, 10, 10, ids());
+    const paste = pasted(copied(["a", "b"], objects), { x: 503, y: 304 }, objects, 10, ids());
 
     expect(paste.objects.map((object) => [object.x, object.y])).toEqual([
       [430, 280],
@@ -189,7 +189,7 @@ describe("pasted", () => {
 
   it("parents several objects by where they land, a pasted room included, adding rooms first", () => {
     const objects = objectsOf(note("n", 20, 20, { w: 20, h: 20 }), room("r", 0, 0, 100, 100));
-    const paste = pasted(copied(["n", "r"], objects), { x: 550, y: 550 }, objects, 0, 10, ids());
+    const paste = pasted(copied(["n", "r"], objects), { x: 550, y: 550 }, objects, 0, ids());
 
     expect(paste.objects).toEqual([
       expect.objectContaining({ id: "new-2", kind: "room", x: 500, y: 500 }),
@@ -203,30 +203,30 @@ describe("pasted", () => {
       image("top", 50, 50, { parent: "r", z: 9 }),
       note("low", 10, 10, { parent: "r", z: 2, w: 20, h: 20 }),
     );
-    const paste = pasted(copied(["r"], objects), { x: 500, y: 500 }, objects, 0, 10, ids());
+    const paste = pasted(copied(["r"], objects), { x: 500, y: 500 }, objects, 0, ids());
 
     expect(paste.objects.map((object) => object.kind)).toEqual(["room", "note", "image"]);
   });
 
   it("keeps the copy order of objects other than rooms and lines", () => {
     const objects = objectsOf(poi("p", 0, 0), note("n", 100, 0, { w: 20, h: 20 }), image("i", 200, 0), room("r", 400, 400, 50, 50));
-    const paste = pasted(copied(["p", "n", "i", "r"], objects), { x: 500, y: 500 }, objects, 0, 10, ids());
+    const paste = pasted(copied(["p", "n", "i", "r"], objects), { x: 500, y: 500 }, objects, 0, ids());
 
     expect(paste.objects.map((object) => object.kind)).toEqual(["room", "poi", "note", "image"]);
   });
 
   it("attaches a line to the pasted copies of the objects it was attached to", () => {
     const objects = objectsOf(note("a", 100, 100, { w: 40, h: 40 }), note("b", 300, 100, { w: 40, h: 40 }), line("l", 0, 0, [{ object: "a" }, { object: "b" }]));
-    const paste = pasted(copied(["a", "b", "l"], objects), { x: 300, y: 400 }, objects, 10, 10, ids());
+    const paste = pasted(copied(["a", "b", "l"], objects), { x: 300, y: 400 }, objects, 10, ids());
 
     expect(paste.objects.at(-1)!.props).toMatchObject({ points: [{ object: "new-1" }, { object: "new-2" }] });
   });
 
   it("carries a line's bends with its anchor", () => {
     const objects = objectsOf(line("l", 0, 0, [{ dx: 100, dy: 100 }, { dx: 300, dy: 100 }], {}, [{ dx: 200, dy: 160 }]));
-    const copy = only(pasted(copied(["l"], objects), null, objects, 25, 25, ids()).objects);
+    const copy = only(pasted(copied(["l"], objects), null, objects, 10, ids()).objects);
 
-    expect(copy).toMatchObject({ x: 25, y: 25 });
+    expect(copy).toMatchObject({ x: 10, y: 10 });
     expect(copy.props).toMatchObject({ bends: [{ dx: 200, dy: 160 }] });
   });
 
@@ -235,7 +235,7 @@ describe("pasted", () => {
     const clipping = copied(["n"], objects);
     const newId = ids();
 
-    expect([pasted(clipping, null, objects, 0, 10, newId).objects[0]!.id, pasted(clipping, null, objects, 0, 10, newId).objects[0]!.id]).toEqual(["new-1", "new-2"]);
+    expect([pasted(clipping, null, objects, 0, newId).objects[0]!.id, pasted(clipping, null, objects, 0, newId).objects[0]!.id]).toEqual(["new-1", "new-2"]);
   });
 });
 

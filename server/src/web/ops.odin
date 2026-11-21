@@ -70,7 +70,7 @@ handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.
 	case .storage_failed:
 		respond_failure(response)
 
-	case .invalid_name, .immutable_field, .kind_mismatch, .invalid_size, .parent_not_room, .invalid_attachment, .invalid_grid_period, .invalid_line, .invalid_polygon, .room_cannot_have_parent, .rotation_not_allowed, .parent_without_coordinates, .unknown_image, .object_quota_exceeded:
+	case .invalid_name, .immutable_field, .kind_mismatch, .invalid_size, .parent_not_room, .invalid_attachment, .invalid_line, .invalid_polygon, .room_cannot_have_parent, .rotation_not_allowed, .parent_without_coordinates, .unknown_image, .object_quota_exceeded:
 		code, _ := reflect.enum_name_from_value(rejection)
 		respond_error(response, code, .Unprocessable_Content)
 	}
@@ -153,7 +153,7 @@ parse_op_fields :: proc(fields: json.Object, envelope: Op_Envelope) -> (op: core
 
 	case .meta:
 		patch_fields, has_patch := fields["patch"].(json.Object)
-		if !has_op_fields(fields, envelope, "patch") || !has_patch || len(patch_fields) == 0 || !has_only(patch_fields, {"name", "grid_period", "skull"}) {
+		if !has_op_fields(fields, envelope, "patch") || !has_patch || len(patch_fields) == 0 || !has_only(patch_fields, {"name", "skull"}) {
 			return {}, .invalid_payload
 		}
 
@@ -168,7 +168,7 @@ parse_op_fields :: proc(fields: json.Object, envelope: Op_Envelope) -> (op: core
 			skull = required_bool(patch_fields, "skull", &ok)
 		}
 
-		op.meta = core.Meta_Patch{name = name, grid_period = optional_number(patch_fields, "grid_period", &ok), skull = skull}
+		op.meta = core.Meta_Patch{name = name, skull = skull}
 		return op, .none if ok else .invalid_payload
 
 	case .batch:

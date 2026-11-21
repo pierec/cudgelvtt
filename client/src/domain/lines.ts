@@ -1,13 +1,16 @@
 // Line ends, free or attached to objects, and the curves drawn between them through a line's bends ([LINE-*], [UI-17]).
 
 import { fittedKnots, sampleSpline } from "./curve";
-import { crossingsAlong, dropParent, gridPoint, lineEndPoints, outlineContains, outlineDistance, pathLength, pointAlong, subPath, worldAnchor, worldOutline } from "./geometry";
+import { GRID_PERIOD, crossingsAlong, dropParent, gridPoint, lineEndPoints, outlineContains, outlineDistance, pathLength, pointAlong, subPath, worldAnchor, worldOutline } from "./geometry";
 import type { Objects, Outline } from "./geometry";
 import type { Style } from "./model";
 import { drawOrder } from "./order";
 import type { BoardObject, LineBend, LineDash, LineEnd, LineObject, LineProps, LineWeight, NewObject, ObjectPatch, Point } from "./wire";
 
 type Line = Pick<LineObject, "parent" | "x" | "y" | "props">;
+
+// How near a line end must come to an object's drawn outline to attach to it: half a square ([LINE-5b]).
+export const ATTACH_REACH = GRID_PERIOD / 2;
 
 // The world points a line's ends resolve to, against its world anchor ([OBJ-2b], [lineEndPoints]).
 export function lineEnds(line: Line, objects: Objects): Point[] {

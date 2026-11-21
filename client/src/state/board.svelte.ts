@@ -4,6 +4,7 @@
 import { appliedOps, batched, sentOps } from "../domain/batch";
 import { copyOf, holdsImage, pasted } from "../domain/clipboard";
 import type { Clipping } from "../domain/clipboard";
+import { GRID_PERIOD } from "../domain/geometry";
 import type { Objects } from "../domain/geometry";
 import { createHistory } from "../domain/history";
 import type { History, Outcome } from "../domain/history";
@@ -16,7 +17,7 @@ import { createSkullSound } from "../domain/skull-sound";
 import type { SkullSound } from "../domain/skull-sound";
 import { createOpQueue, keepEventStream, newId, postName } from "../domain/sync";
 import type { OpQueue, StreamKeeper } from "../domain/sync";
-import { createView } from "../domain/view";
+import { createView, viewScale } from "../domain/view";
 import type { View } from "../domain/view";
 import type { BoardObject, ChamberMeta, ObjectOpDraft, ObjectPatch, OpEvent, Peer, Point, Props, SubmittedOp } from "../domain/wire";
 import { updateOf } from "../domain/wire";
@@ -56,7 +57,7 @@ export interface PointerAt {
 
 // A gesture runs from a press to its release. `move` follows the pointer and may fill `preview`; `release`
 // returns the ops the gesture comes to, none when it changed nothing, sent as one op ([SYNC-8], [SYNC-12]).
-// `reshow` restates the preview when the board changes under it; `sizedId` names the room or POI whose size it
+// `reshow` restates the preview when the board changes under it; `sizedId` names the object whose size it
 // shows. A gesture without a preview takes over the press, which then does nothing else, unless it is `passive`.
 export interface Gesture {
   preview?: Preview;
@@ -95,6 +96,7 @@ export interface NoteEdit {
 const NOTICE_MS = 6000;
 const SESSION_REFUSAL = "invalid_session";
 const DISCARDED_STEP_MESSAGE = "Cannot undo.";
+// The gap between the size readout and the object it measures, in CSS pixels at every zoom.
 const SIZE_READOUT_GAP = 16;
 
 const REFUSAL_MESSAGES: Record<string, string> = {
@@ -171,7 +173,7 @@ export class BoardStore {
 
     this.meta = this.model.meta;
     this.shown = shown === this.model.objects ? new Map(shown) : shown;
-    this.renderList = layout(this.shown, this.measure, this.view.zoom);
+    this.renderList = layout(this.shown, this.measure, viewScale(this.view));
 
     if (this.selection.some((id) => !this.shown.has(id))) {
       this.selection = this.selection.filter((id) => this.shown.has(id));
@@ -262,11 +264,10 @@ export class BoardStore {
     return this.renderList.find((entry) => entry.id === id);
   }
 
-  // The grid period that what this member creates, moves or resizes now snaps to ([UI-8b]), or 0 while they have
-  // snapping off ([UI-8]). A gesture asks once at its press, so a period changed meanwhile applies from the next
-  // gesture and moves nothing already placed ([OBJ-3b]).
+  // The grid period that what this member creates, moves or resizes now snaps to ([UI-8b]): a square, or 0 while they
+  // have snapping off ([UI-8]).
   gestureGrid(): number {
-    return this.snapping ? this.model.meta.grid_period : 0;
+    return this.snapping ? GRID_PERIOD : 0;
   }
 
   // A `point` POI's dot keeps its size on screen ([UI-31]), so a new zoom lays the board out again.
@@ -283,7 +284,7 @@ export class BoardStore {
 
   // The world radius of a `point` POI's dot at the current zoom ([UI-31d]).
   dotRadius(): number {
-    return POINT_DOT_RADIUS / this.view.zoom;
+    return POINT_DOT_RADIUS / viewScale(this.view);
   }
 
   selectTool(tool: Tool): void {
@@ -306,7 +307,7 @@ export class BoardStore {
     this.drawing = null;
   }
 
-  // The size of the room or POI being drawn or resized, as `<w> × <h>` in whole world units just below it ([UI-25],
+  // The size of the room or POI being drawn, or of any object being resized, as `<w> × <h>` in whole world units just below it ([UI-25],
   // [UI-25b], [UI-25c]), or null when no such gesture is under way ([UI-25d]).
   sizeReadout(): LabelText | null {
     const gesture = this.gesture;
@@ -320,7 +321,7 @@ export class BoardStore {
 
     const bottom = Math.max(...entry.corners.map((corner) => corner.y));
 
-    return { text: `${Math.round(object.w)} × ${Math.round(object.h)}`, x: entry.center.x, y: bottom + SIZE_READOUT_GAP };
+    return { text: `${Math.round(object.w)} × ${Math.round(object.h)}`, x: entry.center.x, y: bottom + SIZE_READOUT_GAP / viewScale(this.view) };
   }
 
   beginGesture(gesture: Gesture): void {
@@ -485,7 +486,7 @@ export class BoardStore {
       return;
     }
 
-    const paste = pasted(clipping, at, this.shown, this.gestureGrid(), this.model.meta.grid_period, newId);
+    const paste = pasted(clipping, at, this.shown, this.gestureGrid(), newId);
     for (const id of paste.selection) {
       this.selectOnEcho.add(id);
     }

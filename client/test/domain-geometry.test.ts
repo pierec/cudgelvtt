@@ -31,7 +31,7 @@ import {
   worldOutline,
 } from "../src/domain/geometry";
 import { newPoi, newImage } from "../src/domain/model";
-import { createView, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "../src/domain/view";
+import { PX_PER_UNIT, createView, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "../src/domain/view";
 import { line, poi, note, objectsOf, point, room } from "./domain-fixtures";
 
 const NO_SMALLER = { w: 1, h: 1 };
@@ -290,7 +290,7 @@ describe("walls", () => {
     expect(snap?.room.id).toBe("vault");
     expect(snap?.point).toEqual({ x: 50, y: 100 });
 
-    const door = newPoi("d", { x: 52, y: 103 }, 10);
+    const door = newPoi("d", { x: 52, y: 103 });
     expect(dropPatch(door, { x: door.x, y: door.y }, objects, 10)).toEqual({ parent: "vault", x: 47.5, y: 97.5 });
   });
 
@@ -389,8 +389,10 @@ describe("view", () => {
   it("maps between screen and world", () => {
     const view = { x: 10, y: 20, zoom: 2 };
 
-    expect(worldToScreen(view, 5, 5)).toEqual({ x: 20, y: 30 });
-    expect(screenToWorld(view, 20, 30)).toEqual({ x: 5, y: 5 });
+    const screen = { x: 10 + 5 * 2 * PX_PER_UNIT, y: 20 + 5 * 2 * PX_PER_UNIT };
+
+    expect(worldToScreen(view, 5, 5)).toEqual(screen);
+    expect(screenToWorld(view, screen.x, screen.y)).toEqual({ x: 5, y: 5 });
   });
 
   it("zooms around a screen point, within bounds", () => {

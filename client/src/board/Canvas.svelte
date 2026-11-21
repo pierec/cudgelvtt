@@ -37,7 +37,7 @@
       requestAnimationFrame(() => {
         scheduled = false;
         const highlights = store.highlights.live(performance.now());
-        draw(context, devicePixelRatio, store.view, palette, store.meta.grid_period, store.renderList, store.shown, store.selection, images, store.drawing?.vertices ?? null, store.sizeReadout(), highlights, marqueeCorners(), strokeShown());
+        draw(context, devicePixelRatio, store.view, palette, store.renderList, store.shown, store.selection, images, store.drawing?.vertices ?? null, store.sizeReadout(), highlights, marqueeCorners(), strokeShown());
 
         if (!isIdle(highlights)) {
           paint();
@@ -84,7 +84,7 @@
   });
 
   $effect(() => {
-    void [store.view, store.meta.grid_period, store.renderList, store.shown, store.selection, store.drawing, store.marquee, store.stroke];
+    void [store.view, store.renderList, store.shown, store.selection, store.drawing, store.marquee, store.stroke];
     paint();
   });
 </script>

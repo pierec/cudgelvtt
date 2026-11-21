@@ -25,8 +25,8 @@ describe("skull notices", () => {
   });
 
   it("says nothing for another kind of op or an actor without a peer", () => {
-    const gridChange = opEvent(4, { op_id: "grid", type: "meta", patch: { grid_period: 25 } }, [], "bob");
-    expect(skullNoticesOf([ALICE, BOB], gridChange)).toEqual([]);
+    const rename = opEvent(4, { op_id: "rename", type: "meta", patch: { name: "Crypt" } }, [], "bob");
+    expect(skullNoticesOf([ALICE, BOB], rename)).toEqual([]);
     expect(skullNoticesOf([ALICE], toggle("bob", true))).toEqual([]);
   });
 

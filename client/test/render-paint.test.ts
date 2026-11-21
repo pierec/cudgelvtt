@@ -87,7 +87,7 @@ describe("canvas paint order", () => {
     const items = layout(objects, (text) => text.length * 5);
     const { context, fills, strokes } = recorder();
 
-    draw(context as unknown as CanvasRenderingContext2D, 1, { x: 0, y: 0, zoom: 1 }, DEFAULT_PALETTE, 10, items, objects, [], { get: () => undefined });
+    draw(context as unknown as CanvasRenderingContext2D, 1, { x: 0, y: 0, zoom: 1 }, DEFAULT_PALETTE, items, objects, [], { get: () => undefined });
 
     expect(fills.map((fill) => fill.color)).toEqual(["#123456", "#ff0000"]);
     const grid = strokes.findIndex((stroke) => stroke.alpha < 1);

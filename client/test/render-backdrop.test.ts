@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { PX_PER_UNIT } from "../src/domain/view";
 import { gridLines, MIN_GRID_SPACING } from "../src/render/grid";
 import { DEFAULT_PALETTE, paletteOf } from "../src/render/palette";
 
@@ -20,25 +21,26 @@ describe("palette from CSS custom properties", () => {
 
 describe("grid lines", () => {
   const unpanned = { x: 0, y: 0, zoom: 1 };
+  const tenPixels = 10 / PX_PER_UNIT;
 
   it("draws a line every grid period from the world origin", () => {
-    expect(gridLines(unpanned, 1, 50, 25, 10)).toEqual({ xs: [0, 10, 20, 30, 40], ys: [0, 10, 20] });
+    expect(gridLines(unpanned, 1, 50, 25, tenPixels)).toEqual({ xs: [0, 10, 20, 30, 40], ys: [0, 10, 20] });
   });
 
   it("follows the pan", () => {
-    expect(gridLines({ x: 13, y: -4, zoom: 1 }, 1, 40, 20, 10).xs).toEqual([3, 13, 23, 33]);
-    expect(gridLines({ x: 13, y: -4, zoom: 1 }, 1, 40, 20, 10).ys).toEqual([6, 16]);
+    expect(gridLines({ x: 13, y: -4, zoom: 1 }, 1, 40, 20, tenPixels).xs).toEqual([3, 13, 23, 33]);
+    expect(gridLines({ x: 13, y: -4, zoom: 1 }, 1, 40, 20, tenPixels).ys).toEqual([6, 16]);
   });
 
   it("scales with zoom and pixel ratio", () => {
-    expect(gridLines({ x: 5, y: 0, zoom: 2 }, 2, 100, 1, 10).xs).toEqual([10, 50, 90]);
+    expect(gridLines({ x: 5, y: 0, zoom: 2 }, 2, 100, 1, tenPixels).xs).toEqual([10, 50, 90]);
   });
 
   it("draws every second period while lines would crowd closer than the minimum spacing", () => {
-    const zoom = (MIN_GRID_SPACING - 1) / 10;
+    const zoom = (MIN_GRID_SPACING - 1) / (10 * PX_PER_UNIT);
     const { xs } = gridLines({ x: 0, y: 0, zoom }, 1, 100, 1, 10);
 
-    expect(xs[1]! - xs[0]!).toBeCloseTo(20 * zoom);
+    expect(xs[1]! - xs[0]!).toBeCloseTo(20 * zoom * PX_PER_UNIT);
   });
 
   it("draws nothing without a positive grid period", () => {

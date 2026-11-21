@@ -58,7 +58,7 @@
     toolKind ? (PLACED_SHAPES[toolKind] ?? []).includes(propText("shape")) : current !== undefined && BOXED_KINDS.includes(current.kind) && propText("shape") !== "point",
   );
   const size = $derived(
-    toolKind === "room" || toolKind === "poi" ? placedSizeOf(toolKind, fields, store.meta.grid_period) : { w: current?.w ?? "", h: current?.h ?? "" },
+    toolKind === "room" || toolKind === "poi" ? placedSizeOf(toolKind, fields) : { w: current?.w ?? "", h: current?.h ?? "" },
   );
   const colorName = $derived(shownKind === "line" ? "ink" : "fill");
   const title = $derived(inspectorTitle(toolKind, selected.map((object) => object.kind)));
@@ -103,7 +103,7 @@
     if (toolKind) {
       store.setToolStyle(toolKind, { shape: value });
     } else if (object && value !== propText("shape")) {
-      store.submitPatch(object, shapePatch(object, value, store.model.meta.grid_period));
+      store.submitPatch(object, shapePatch(object, value));
     }
   }
 

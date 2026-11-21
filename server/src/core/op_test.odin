@@ -530,23 +530,6 @@ a_polygon_needs_3_to_64_points_within_its_box :: proc(t: ^testing.T) {
 }
 
 @(test)
-a_grid_period_must_be_positive :: proc(t: ^testing.T) {
-	double: Storage_Double
-	chambers := test_chambers(&double, 10)
-	chamber, client := op_chamber(t, &double, &chambers)
-
-	for period in ([]f64{0, -5}) {
-		seq, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op", type = .meta, meta = Meta_Patch{grid_period = period}})
-		testing.expect_value(t, rejection, Op_Rejection.invalid_grid_period)
-		testing.expect(t, seq == nil)
-	}
-
-	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-ok", type = .meta, meta = Meta_Patch{grid_period = 25.0}})
-	testing.expect_value(t, rejection, Op_Rejection.none)
-	testing.expect_value(t, chamber.meta.grid_period, 25.0)
-}
-
-@(test)
 an_image_needs_a_stored_upload_and_storage_to_answer :: proc(t: ^testing.T) {
 	double: Storage_Double
 	chambers := test_chambers(&double, 10)

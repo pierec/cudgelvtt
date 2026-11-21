@@ -28,7 +28,7 @@ scratch_store :: proc(t: ^testing.T, label: string) -> (store: Store, root: stri
 stored_chamber :: proc(id: string) -> core.Stored_Chamber {
 	return core.Stored_Chamber {
 		id = id,
-		meta = core.Chamber_Meta{name = "The Sunken Vault", grid_period = core.DEFAULT_GRID_PERIOD},
+		meta = core.Chamber_Meta{name = "The Sunken Vault"},
 		obol_hash = core.Obol_Hash{0 = 1},
 		salt = core.Obol_Salt{0 = 2},
 	}
@@ -93,9 +93,21 @@ a_created_chamber_loads_back :: proc(t: ^testing.T) {
 	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
 	testing.expect_value(t, loaded.id, stored.id)
 	testing.expect_value(t, loaded.meta.name, stored.meta.name)
-	testing.expect_value(t, loaded.meta.grid_period, stored.meta.grid_period)
 	testing.expect_value(t, loaded.obol_hash, stored.obol_hash)
 	testing.expect_value(t, loaded.salt, stored.salt)
+}
+
+@(test)
+a_chamber_with_a_stored_grid_period_loads :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "grid-period-legacy")
+	defer os.remove_all(root)
+
+	db_path := created_chamber_db(t, &store, "AAAAAAAA")
+	expect_raw_exec(t, db_path, "INSERT INTO meta (key, value) VALUES ('grid_period', 25.0)")
+
+	legacy, outcome := loaded_chamber(&store, "AAAAAAAA")
+	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
+	testing.expect_value(t, legacy.meta.name, "The Sunken Vault")
 }
 
 @(test)
@@ -129,7 +141,7 @@ a_meta_write_gives_a_chamber_without_a_skull_key_one :: proc(t: ^testing.T) {
 	applied := core.Op_Applied{2, "client", core.Op{op_id = "op", type = .meta, meta = core.Meta_Patch{skull = true}}, nil}
 	batch := make([]Pending_Op, 1, context.temp_allocator)
 	batch[0] = pending_op_record("AAAAAAAA", applied, core.Projection_Change{
-		meta = core.Chamber_Meta{name = "The Sunken Vault", grid_period = core.DEFAULT_GRID_PERIOD, skull = true},
+		meta = core.Chamber_Meta{name = "The Sunken Vault", skull = true},
 	}, {}, context.temp_allocator)
 	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", batch), Chamber_Commit_Outcome.settled)
 
@@ -242,7 +254,7 @@ double_commit :: proc(user_data: rawptr, chamber_id: string, batch: []Pending_Op
 
 rename_record :: proc(chamber_id: string, seq: i64, allocator: runtime.Allocator) -> Pending_Op {
 	applied := core.Op_Applied{seq, "client", core.Op{op_id = "op", type = .meta, meta = core.Meta_Patch{name = "Name"}}, nil}
-	change := core.Projection_Change{meta = core.Chamber_Meta{name = "Name", grid_period = core.DEFAULT_GRID_PERIOD, skull = false}}
+	change := core.Projection_Change{meta = core.Chamber_Meta{name = "Name", skull = false}}
 
 	return pending_op_record(chamber_id, applied, change, {}, allocator)
 }

@@ -14,9 +14,8 @@ Op_Type :: enum {
 }
 
 Meta_Patch :: struct {
-	name:        Maybe(string),
-	grid_period: Maybe(f64),
-	skull:       Maybe(bool),
+	name:  Maybe(string),
+	skull: Maybe(bool),
 }
 
 // Only the fields of the op's type are set; `kind` is set on an `update`, naming the kind of the
@@ -70,7 +69,6 @@ Op_Rejection :: enum {
 	invalid_size,
 	parent_not_room,
 	invalid_attachment,
-	invalid_grid_period,
 	invalid_line,
 	invalid_polygon,
 	room_cannot_have_parent,
@@ -712,21 +710,13 @@ update_meta :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: 
 		name = trimmed
 	}
 
-	if period, has_period := patch.grid_period.?; has_period && !(period > 0) {
-		return nil, .invalid_grid_period
-	}
-
 	applied := op
-	applied.meta = Meta_Patch{grid_period = patch.grid_period, skull = patch.skull}
+	applied.meta = Meta_Patch{skull = patch.skull}
 
 	if patch.name != nil {
 		delete(chamber.meta.name, chambers.allocator)
 		chamber.meta.name = strings.clone(name, chambers.allocator)
-		applied.meta = Meta_Patch{name = chamber.meta.name, grid_period = patch.grid_period, skull = patch.skull}
-	}
-
-	if period, has_period := patch.grid_period.?; has_period {
-		chamber.meta.grid_period = period
+		applied.meta = Meta_Patch{name = chamber.meta.name, skull = patch.skull}
 	}
 
 	if skull, has_skull := patch.skull.?; has_skull {

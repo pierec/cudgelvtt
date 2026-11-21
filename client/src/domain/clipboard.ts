@@ -1,6 +1,6 @@
 // Copying the selected objects to the system clipboard and pasting them as new ones ([UI-34] to [UI-34p], ADR 0037).
 
-import { dropPatch, worldAnchor } from "./geometry";
+import { GRID_PERIOD, dropPatch, worldAnchor } from "./geometry";
 import type { Objects } from "./geometry";
 import { groupLandingPatches, groupOffset } from "./group";
 import { lineEnds } from "./lines";
@@ -23,7 +23,6 @@ export interface Paste {
 
 export const CLIPPING_TYPE = "application/x-cudgelvtt+json";
 
-const NO_GRID_STEP = 20;
 const OBJECT_KINDS: readonly string[] = ["room", "line", "image", "note", "poi"] satisfies ObjectKind[];
 const OBJECT_NUMBERS = ["x", "y", "w", "h"];
 
@@ -129,16 +128,14 @@ function renamed(objects: readonly NewObject[], newId: () => string): NewObject[
   });
 }
 
-// How far the paste carries the copy: its center onto the pointer ([UI-34d]), or one grid step right and down when
+// How far the paste carries the copy: its center onto the pointer ([UI-34d]), or one square right and down when
 // the pointer is off the board ([UI-34f]).
-function pasteTravel(center: Point, at: Point | null, gridPeriod: number): Point {
+function pasteTravel(center: Point, at: Point | null): Point {
   if (at) {
     return { x: at.x - center.x, y: at.y - center.y };
   }
 
-  const step = gridPeriod > 0 ? gridPeriod : NO_GRID_STEP;
-
-  return { x: step, y: step };
+  return { x: GRID_PERIOD, y: GRID_PERIOD };
 }
 
 // One object lands as a dropped one does ([UI-34e]).
@@ -172,10 +169,10 @@ function addOrder(a: NewObject, b: NewObject): number {
 
 // The objects one paste adds and selects ([UI-34d] to [UI-34p]). Rooms go first, as a pasted object may land in a
 // pasted room, and lines last, after the objects they are attached to.
-export function pasted(clipping: Clipping, at: Point | null, objects: Objects, grid: number, gridPeriod: number, newId: () => string): Paste {
+export function pasted(clipping: Clipping, at: Point | null, objects: Objects, grid: number, newId: () => string): Paste {
   const copy = renamed(clipping.objects, newId);
   const topLevel = copy.filter((object) => object.parent === "");
-  const travel = pasteTravel(clipping.center, at, gridPeriod);
+  const travel = pasteTravel(clipping.center, at);
   const landed = topLevel.length === 1 ? [landedAlone(topLevel[0]!, travel, objects, grid)] : landedTogether(topLevel, copy, travel, objects, grid);
   const landedById = new Map(landed.map((object) => [object.id, object]));
   const added = copy.map((object) => landedById.get(object.id) ?? object).sort(addOrder);

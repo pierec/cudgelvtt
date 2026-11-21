@@ -727,7 +727,7 @@ a_skull_toggle_is_applied_broadcast_and_projected :: proc(t: ^testing.T) {
 	testing.expect_value(t, log.ops[0].op.meta.?.skull.?, true)
 	testing.expect_value(t, double.changes[0].meta.?.skull, true)
 
-	_, rejection = submit_op(&chambers, chamber, member, Op{op_id = "grid", type = .meta, meta = Meta_Patch{grid_period = 25}})
+	_, rejection = submit_op(&chambers, chamber, member, Op{op_id = "rename", type = .meta, meta = Meta_Patch{name = "Renamed"}})
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, chamber.meta.skull, true)
 	testing.expect(t, log.ops[1].op.meta.?.skull == nil)

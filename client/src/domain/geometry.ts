@@ -46,6 +46,9 @@ const CHILD_KINDS = ["note", "image", "poi", "line"];
 const WALL_REACH = 0.4;
 const ELLIPSE_SAMPLES = 64;
 
+// The side of one grid square in world units, the same in every chamber; everything is measured in squares.
+export const GRID_PERIOD = 10;
+
 export const MIN_POLYGON_POINTS = 3;
 export const MAX_POLYGON_POINTS = 64;
 

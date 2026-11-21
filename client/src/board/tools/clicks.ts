@@ -5,6 +5,7 @@ import { withBends } from "../../domain/lines";
 import { createPreview, newClickedRoom, newPoi, newImage, newNote, newPolygon, poiShapeOf, roomShapeOf } from "../../domain/model";
 import type { BoxKind } from "../../domain/model";
 import { newId, uploadImage } from "../../domain/sync";
+import { viewScale } from "../../domain/view";
 import type { LineProps, NewObject, Point, UploadedImage } from "../../domain/wire";
 import type { RenderItem } from "../../render/layout";
 import { noteCaretAt } from "../../render/note-caret";
@@ -64,7 +65,7 @@ function clickPolygonTool(store: BoardStore, kind: BoxKind, clicked: Point, shif
     return;
   }
 
-  const step = polygonClick(drawing?.vertices ?? [], clicked, HANDLE_REACH / store.view.zoom, snapPeriod(kind, store.gestureGrid()));
+  const step = polygonClick(drawing?.vertices ?? [], clicked, HANDLE_REACH / viewScale(store.view), snapPeriod(kind, store.gestureGrid()));
 
   if (step.finish) {
     finishPolygon(store);
@@ -130,7 +131,7 @@ function placePoiOrSelect(store: BoardStore, clicked: Point, shift: boolean): vo
   const grid = store.gestureGrid();
   const wall = wallSnap(clicked, store.shown, grid);
   const center = wall?.point ?? gridPoint(clicked, snapPeriod("poi", grid));
-  const poi = newPoi(newId(), center, store.model.meta.grid_period, store.toolStyle());
+  const poi = newPoi(newId(), center, store.toolStyle());
 
   place(store, { ...poi, ...dropPatch(poi, { x: poi.x, y: poi.y }, store.shown, 0, wall?.room ?? null) } as NewObject);
   store.returnToSelect();
@@ -149,7 +150,7 @@ function clickRoomTool(store: BoardStore, clicked: Point, shift: boolean): void 
     return;
   }
 
-  const room = newClickedRoom(newId(), clicked, store.meta.grid_period, store.gestureGrid(), store.toolStyle());
+  const room = newClickedRoom(newId(), clicked, store.gestureGrid(), store.toolStyle());
 
   place(store, { ...room, ...dropPatch(room, { x: room.x, y: room.y }, store.shown) } as NewObject);
   store.returnToSelect();

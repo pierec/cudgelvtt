@@ -435,29 +435,15 @@
   border-color: var(--hairline);
 }
 
-.board [role="toolbar"] [role="group"] {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.board [role="toolbar"] .snap-toggle {
   margin-left: 16px;
-  padding: 2px 8px;
-  border: 1px solid var(--hairline);
+  padding: 0 9px;
+  font: 0.9rem/1 var(--body-face);
+  white-space: nowrap;
 }
 
-.board [role="toolbar"] [role="group"] input[type="text"],
-.board [role="toolbar"] [role="group"] .toggle {
-  height: 24px;
-}
-
-.board [role="toolbar"] [role="group"] .grid-label {
-  color: var(--ash);
-  font: 0.8rem/1 var(--obol-face);
-  letter-spacing: 0.04em;
-}
-
-.board #grid-period {
-  width: 3em;
-  text-align: right;
+.board [role="toolbar"] .snap-toggle:hover {
+  color: var(--flame);
 }
 
 .board select {

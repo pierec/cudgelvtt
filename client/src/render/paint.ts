@@ -1,9 +1,10 @@
 // Painting a render list onto a canvas; it positions nothing that layout has not.
 
-import { edgeMiddles } from "../domain/geometry";
+import { GRID_PERIOD, edgeMiddles } from "../domain/geometry";
 import type { Objects } from "../domain/geometry";
 import { MAX_LINE_BENDS } from "../domain/lines";
 import { isPolygon, isResizable } from "../domain/model";
+import { PX_PER_UNIT, viewScale } from "../domain/view";
 import type { View } from "../domain/view";
 import type { BoardObject, Point } from "../domain/wire";
 import { gridLines } from "./grid";
@@ -12,7 +13,7 @@ import { outlinePoints } from "./layout";
 import type { ItemLabel, LineItem, Measure, NoteItem, NoteLine, OutlinedItem, RenderItem } from "./layout";
 import { headingSize, weightRuns } from "./note-text";
 import type { Palette } from "./palette";
-import { FALLBACK_FILL, LINE_DASH_PIXELS, NOTE_FONT, NOTE_PADDING, SELECTION_COLOR, SIZE_READOUT_SIZE } from "./style";
+import { FALLBACK_FILL, LINE_DASH_PIXELS, NOTE_FONT, NOTE_PADDING, SELECTION_COLOR, SIZE_READOUT_PIXELS } from "./style";
 
 const SELECTION_LINE_WIDTH = 3;
 const NOTE_TEXT_COLOR = "#1a1a1a";
@@ -23,7 +24,7 @@ const LABEL_FONT = "sans-serif";
 const RULE_WIDTH_RATIO = 0.08;
 const HANDLE_SIZE = 8;
 const EDGE_HANDLE_SIZE = 6;
-const CLIP_MARK_SIZE = 6;
+const CLIP_MARK_SIZE = 6 / PX_PER_UNIT;
 const HALO_WIDTH = 10;
 const GHOST_LINE_WIDTH = 1.5;
 const MARQUEE_DASH = 4;
@@ -46,11 +47,22 @@ export interface StrokeShown {
   color: string;
 }
 
+// Text is set at its size in CSS pixels at 100% and scaled down into the world, since a browser sets a font of a few
+// pixels with rounded advances that no longer match the glyphs once the view scales them up.
+const TEXT_SCALE = PX_PER_UNIT;
+
 export function noteMeasurer(context: CanvasRenderingContext2D): Measure {
   return (text, size, face) => {
-    context.font = `${size}px ${face === "mono" ? NOTE_FONT : LABEL_FONT}`;
-    return context.measureText(text).width;
+    context.font = `${size * TEXT_SCALE}px ${face === "mono" ? NOTE_FONT : LABEL_FONT}`;
+    return context.measureText(text).width / TEXT_SCALE;
   };
+}
+
+// Sets the font and moves the origin to `at`, at the scale text is set in; the caller saves and restores the context.
+function setText(context: CanvasRenderingContext2D, at: Point, size: number, face: string, bold = false): void {
+  context.translate(at.x, at.y);
+  context.scale(1 / TEXT_SCALE, 1 / TEXT_SCALE);
+  context.font = `${bold ? "bold " : ""}${size * TEXT_SCALE}px ${face}`;
 }
 
 // Image files loaded once each, by `file`; `get` is undefined until a file has loaded, and for good if it fails.
@@ -81,7 +93,6 @@ export function draw(
   pixelRatio: number,
   view: View,
   palette: Palette,
-  gridPeriod: number,
   renderList: readonly RenderItem[],
   objects: Objects,
   selection: readonly string[],
@@ -93,7 +104,8 @@ export function draw(
   stroke?: StrokeShown | null,
 ): void {
   const canvas = context.canvas;
-  const scale = pixelRatio * view.zoom;
+  const zoom = viewScale(view);
+  const scale = pixelRatio * zoom;
   const worldTransform = () => context.setTransform(scale, 0, 0, scale, pixelRatio * view.x, pixelRatio * view.y);
 
   context.setTransform(1, 0, 0, 1, 0, 0);
@@ -108,14 +120,14 @@ export function draw(
   }
 
   context.setTransform(1, 0, 0, 1, 0, 0);
-  drawGrid(context, view, pixelRatio, gridPeriod, palette.grid);
+  drawGrid(context, view, pixelRatio, GRID_PERIOD, palette.grid);
 
   worldTransform();
-  context.lineWidth = 1 / view.zoom;
+  context.lineWidth = 1 / zoom;
   context.strokeStyle = palette.outline;
 
   if (highlights) {
-    drawHalos(context, renderList, highlights, view.zoom, palette.highlight);
+    drawHalos(context, renderList, highlights, zoom, palette.highlight);
   }
 
   for (const item of renderList) {
@@ -123,32 +135,32 @@ export function draw(
   }
 
   if (highlights) {
-    drawGhosts(context, highlights, view.zoom, palette.outline);
+    drawGhosts(context, highlights, zoom, palette.outline);
   }
 
   for (const item of renderList.filter((candidate) => selection.includes(candidate.id))) {
-    drawSelectionMark(context, item, view.zoom);
+    drawSelectionMark(context, item, zoom);
   }
 
   const only = selection.length === 1 ? renderList.find((item) => item.id === selection[0]) : undefined;
   if (only) {
-    drawHandlesOf(context, only, objects.get(only.id), view.zoom);
+    drawHandlesOf(context, only, objects.get(only.id), zoom);
   }
 
   if (drawing && drawing.length > 0) {
-    drawPolygonInProgress(context, drawing, view.zoom);
+    drawPolygonInProgress(context, drawing, zoom);
   }
 
   if (sizeReadout) {
-    drawLabel(context, { ...sizeReadout, size: SIZE_READOUT_SIZE }, palette);
+    drawLabel(context, { ...sizeReadout, size: SIZE_READOUT_PIXELS / zoom }, palette);
   }
 
   if (marquee) {
-    drawMarquee(context, marquee, view.zoom);
+    drawMarquee(context, marquee, zoom);
   }
 
   if (stroke) {
-    drawStroke(context, stroke, view.zoom);
+    drawStroke(context, stroke, zoom);
   }
 }
 
@@ -412,17 +424,17 @@ function drawLabel(context: CanvasRenderingContext2D, label: Pick<ItemLabel, "te
   const size = label.size;
 
   context.save();
-  context.font = `${size}px ${LABEL_FONT}`;
+  setText(context, label, size, LABEL_FONT);
   context.textAlign = "center";
   context.textBaseline = "middle";
 
   context.lineJoin = "round";
-  context.lineWidth = size * LABEL_HALO_RATIO;
+  context.lineWidth = size * TEXT_SCALE * LABEL_HALO_RATIO;
   context.strokeStyle = palette.background;
-  context.strokeText(label.text, label.x, label.y);
+  context.strokeText(label.text, 0, 0);
 
   context.fillStyle = palette.text;
-  context.fillText(label.text, label.x, label.y);
+  context.fillText(label.text, 0, 0);
   context.restore();
 }
 
@@ -470,8 +482,10 @@ function drawRule(context: CanvasRenderingContext2D, left: number, y: number, wi
 
 function drawNoteLine(context: CanvasRenderingContext2D, line: NoteLine, left: number, top: number, size: number, advance: number): void {
   for (const run of weightRuns(line, advance)) {
-    context.font = `${run.bold || line.heading ? "bold " : ""}${size}px ${NOTE_FONT}`;
-    context.fillText(run.text, left + run.x, top);
+    context.save();
+    setText(context, { x: left + run.x, y: top }, size, NOTE_FONT, run.bold || line.heading);
+    context.fillText(run.text, 0, 0);
+    context.restore();
   }
 }
 

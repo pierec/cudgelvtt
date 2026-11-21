@@ -51,11 +51,12 @@ a_snapshot_carries_every_float_exactly :: proc(t: ^testing.T) {
 	for entry in WIRE_NUMBER_CASES {
 		scratch := strings.builder_make(context.temp_allocator)
 
-		body := Snapshot_Body{client_id = "c1", meta = core.Chamber_Meta{grid_period = entry.value}}
+		objects := []core.Object{{id = "n1", kind = .note, x = entry.value, props = core.Note_Props{}}}
+		body := Snapshot_Body{client_id = "c1", objects = objects}
 		frame := string(sse_render_frame(&scratch, "snapshot", nil, body))
 
-		testing.expect(t, strings.contains(frame, fmt.tprintf(`"grid_period":%s`, entry.text)), frame)
-		testing.expect_value(t, wire_f64(frame_data(t, frame)["meta"].(json.Object)["grid_period"]), entry.value)
+		testing.expect(t, strings.contains(frame, fmt.tprintf(`"x":%s,`, entry.text)), frame)
+		testing.expect_value(t, wire_f64(frame_data(t, frame)["objects"].(json.Array)[0].(json.Object)["x"]), entry.value)
 	}
 }
 

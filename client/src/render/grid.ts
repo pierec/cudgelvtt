@@ -1,5 +1,6 @@
-// The grid lines crossing the canvas, at the chamber's grid period in world units.
+// The grid lines crossing the canvas, one square ([OBJ-3]) apart in world units.
 
+import { viewScale } from "../domain/view";
 import type { View } from "../domain/view";
 
 export interface GridLines {
@@ -12,16 +13,17 @@ export const MIN_GRID_SPACING = 6;
 
 // Device-pixel positions of the vertical (`xs`) and horizontal (`ys`) lines on a `width` by `height` device-pixel canvas.
 export function gridLines(view: View, pixelRatio: number, width: number, height: number, period: number): GridLines {
-  if (!(period > 0) || !(view.zoom > 0) || !(pixelRatio > 0)) {
+  const scale = viewScale(view);
+  if (!(period > 0) || !(scale > 0) || !(pixelRatio > 0)) {
     return { xs: [], ys: [] };
   }
 
   let step = period;
-  while (step * view.zoom < MIN_GRID_SPACING) {
+  while (step * scale < MIN_GRID_SPACING) {
     step *= 2;
   }
 
-  const spacing = step * view.zoom * pixelRatio;
+  const spacing = step * scale * pixelRatio;
 
   return {
     xs: positions(view.x * pixelRatio, spacing, width),

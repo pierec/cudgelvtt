@@ -1,9 +1,10 @@
 // Smooth curves through points, and the few points a drawn stroke comes down to.
 
+import { PX_PER_UNIT } from "./view";
 import type { Point } from "./wire";
 
-// World units between samples along a span; each span takes at least two and at most MAX_SPAN_SAMPLES.
-const SAMPLE_STEP = 3;
+// World units between samples along a span, 3 CSS pixels at 100%; each span takes at least two and at most MAX_SPAN_SAMPLES.
+const SAMPLE_STEP = 3 / PX_PER_UNIT;
 const MAX_SPAN_SAMPLES = 64;
 const EPSILON = 1e-9;
 

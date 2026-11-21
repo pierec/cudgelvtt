@@ -2,9 +2,10 @@
 
 import { appliedOps } from "./batch";
 import type { AppliedOp } from "./batch";
-import { MIN_POLYGON_POINTS, fittedPolygon, gridPoint, presetPoints, worldAnchor } from "./geometry";
+import { GRID_PERIOD, MIN_POLYGON_POINTS, fittedPolygon, gridPoint, presetPoints, worldAnchor } from "./geometry";
 import type { Objects } from "./geometry";
 import { LINE_PROPS } from "./lines";
+import { PX_PER_UNIT } from "./view";
 import type {
   BoardObject,
   ChamberMeta,
@@ -43,7 +44,7 @@ interface BoxPropsOf {
   poi: PoiProps;
 }
 
-const NOTE_DEFAULTS = { w: 100, h: 60, props: { text: "", color: "#f2e3bd", size: 11, wrap: true } };
+const NOTE_DEFAULTS = { w: 3 * GRID_PERIOD, h: 2 * GRID_PERIOD, props: { text: "", color: "#f2e3bd", size: 13, wrap: true } };
 
 const BOX_PROPS: { [K in BoxKind]: () => BoxPropsOf[K] } = {
   room: () => ({ shape: "rect", label: "", color: "#d9d2c3" }),
@@ -56,9 +57,7 @@ const SHAPES_OF: Record<BoxKind, readonly string[]> = {
   poi: ["point", "rect", "poly"],
 };
 
-const IMAGE_LONGER_SIDE = 400;
-
-const DEFAULT_GRID_PERIOD = 25;
+const IMAGE_LONGER_SIDE = 10 * GRID_PERIOD;
 
 export function defaultColorOf(kind: "room" | "note" | "line" | "poi"): string {
   switch (kind) {
@@ -102,7 +101,7 @@ const RESIZABLE_KINDS = ["note", "image", "room", "poi"];
 const PLACEMENT = ["parent", "x", "y", "w", "h"] as const;
 
 export function createModel(): Model {
-  return { clientId: "", seq: 0, meta: { name: "", grid_period: 0, skull: false }, objects: new Map(), peers: [] };
+  return { clientId: "", seq: 0, meta: { name: "", skull: false }, objects: new Map(), peers: [] };
 }
 
 export function applySnapshot(model: Model, snapshot: Snapshot): void {
@@ -186,9 +185,10 @@ export function newNote(id: string, x: number, y: number): NewOf<"note"> {
   return { id, kind: "note", parent: "", x, y, w: NOTE_DEFAULTS.w, h: NOTE_DEFAULTS.h, rot: 0, props: { ...NOTE_DEFAULTS.props } };
 }
 
-// A dropped image keeps its aspect ratio and never exceeds the default longer side ([OBJ-10b]).
+// A dropped or pasted image starts at its file's pixel size at 100% zoom, shrunk to fit IMAGE_LONGER_SIDE, keeping its
+// aspect ratio ([OBJ-10b]).
 export function newImage(id: string, x: number, y: number, uploaded: UploadedImage): NewOf<"image"> {
-  const scale = Math.min(1, IMAGE_LONGER_SIDE / Math.max(uploaded.natural_w, uploaded.natural_h));
+  const scale = Math.min(1 / PX_PER_UNIT, IMAGE_LONGER_SIDE / Math.max(uploaded.natural_w, uploaded.natural_h));
   const props = { file: uploaded.file, natural_w: uploaded.natural_w, natural_h: uploaded.natural_h, label: "" };
 
   return { id, kind: "image", parent: "", x, y, w: uploaded.natural_w * scale, h: uploaded.natural_h * scale, rot: 0, props };
@@ -220,46 +220,42 @@ export function newBox<K extends BoxKind>(kind: K, id: string, from: Point, to: 
   } as NewOf<K>;
 }
 
-function periodOr(period: number): number {
-  return period > 0 ? period : DEFAULT_GRID_PERIOD;
-}
-
-// In grid periods, the size a click places when the tool options name none: a room four by three, a POI half square.
-const PLACED_PERIODS: Record<BoxKind, { w: number; h: number }> = {
-  room: { w: 4, h: 3 },
-  poi: { w: 0.5, h: 0.5 },
+// In world units, the size a click places when the tool options name none: a room four by three squares, a POI half
+// a square ([UI-33g]).
+const PLACED_SIZES: Record<BoxKind, { w: number; h: number }> = {
+  room: { w: 4 * GRID_PERIOD, h: 3 * GRID_PERIOD },
+  poi: { w: GRID_PERIOD / 2, h: GRID_PERIOD / 2 },
 };
 
 function positiveOr(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
 }
 
-// The size a click with the `kind` tool places: the tool options' `w` and `h`, else the kind's default in grid periods,
-// the default period standing in when the chamber has none.
-export function placedSizeOf(kind: BoxKind, style: Style, period: number): { w: number; h: number } {
-  const periods = PLACED_PERIODS[kind];
+// The size a click with the `kind` tool places: the tool options' `w` and `h`, else the kind's default.
+export function placedSizeOf(kind: BoxKind, style: Style): { w: number; h: number } {
+  const placed = PLACED_SIZES[kind];
 
-  return { w: positiveOr(style.w, periods.w * periodOr(period)), h: positiveOr(style.h, periods.h * periodOr(period)) };
+  return { w: positiveOr(style.w, placed.w), h: positiveOr(style.h, placed.h) };
 }
 
 // A room placed by a click centered on `center` ([UI-60]): of the tool's shape and size, its top-left corner then
 // snapped to the nearest intersection of `grid` (0 without snapping), keeping its size.
-export function newClickedRoom(id: string, center: Point, period: number, grid: number, style: Style = {}): NewOf<"room"> {
-  const { w, h } = placedSizeOf("room", style, period);
+export function newClickedRoom(id: string, center: Point, grid: number, style: Style = {}): NewOf<"room"> {
+  const { w, h } = placedSizeOf("room", style);
   const corner = gridPoint({ x: center.x - w / 2, y: center.y - h / 2 }, grid);
 
   return newBox("room", id, corner, { x: corner.x + w, y: corner.y + h }, style);
 }
 
 // A POI placed by a click centered on `center` ([UI-26], [UI-26h]): a `point` there, or a `rect` of the placed size.
-export function newPoi(id: string, center: Point, period: number, style: Style = {}): NewOf<"poi"> {
+export function newPoi(id: string, center: Point, style: Style = {}): NewOf<"poi"> {
   const props = optionedProps("poi", style);
 
   if (props.shape === "point") {
     return { id, kind: "poi", parent: "", x: center.x, y: center.y, w: 0, h: 0, rot: 0, props };
   }
 
-  const { w, h } = placedSizeOf("poi", style, period);
+  const { w, h } = placedSizeOf("poi", style);
 
   return { id, kind: "poi", parent: "", x: center.x - w / 2, y: center.y - h / 2, w, h, rot: 0, props: { ...props, shape: "rect" } };
 }
@@ -279,8 +275,8 @@ export function newPolygon<K extends BoxKind>(kind: K, id: string, vertices: rea
 
 // The patch that gives a room or POI the shape `shape` ([UI-2c], [UI-2d], [UI-31e]). Picking `polygon` traces the
 // outline it had; a POI made a `point` collapses to the center of its box, and a `point` given an outline grows a box
-// half a grid period square around it.
-export function shapePatch(object: BoardObject, shape: string, period: number): ObjectPatch {
+// half a square on a side around it.
+export function shapePatch(object: BoardObject, shape: string): ObjectPatch {
   if (object.kind !== "room" && object.kind !== "poi") {
     return {};
   }
@@ -294,7 +290,7 @@ export function shapePatch(object: BoardObject, shape: string, period: number): 
   }
 
   if (object.kind === "poi" && current === "point") {
-    const side = periodOr(period) / 2;
+    const side = GRID_PERIOD / 2;
 
     return { x: object.x - side / 2, y: object.y - side / 2, w: side, h: side, props };
   }

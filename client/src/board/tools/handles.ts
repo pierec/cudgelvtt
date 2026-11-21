@@ -5,13 +5,14 @@ import { MAX_POLYGON_POINTS, edgeMiddles, labelContains, polygonVertices } from 
 import { MAX_LINE_BENDS } from "../../domain/lines";
 import type { Corner } from "../../domain/geometry";
 import { isPolygon, isResizable } from "../../domain/model";
+import { viewScale } from "../../domain/view";
 import type { BoardObject, LineObject, Point, PolygonObject } from "../../domain/wire";
 import type { RenderItem } from "../../render/layout";
 import { HANDLE_REACH, LINE_REACH, entryAt, handleAt } from "../../render/pick";
 import type { BoardStore } from "../../state/board.svelte";
 
 export function entryUnder(store: BoardStore, point: Point): RenderItem | undefined {
-  return entryAt(store.renderList, point, LINE_REACH / store.view.zoom);
+  return entryAt(store.renderList, point, LINE_REACH / viewScale(store.view));
 }
 
 // The entry whose drawn label lies under a point, topmost first.
@@ -40,7 +41,7 @@ export function resizeHandleUnder(store: BoardStore, point: Point): ResizeHandle
     return null;
   }
 
-  const corner = handleAt(selected.entry, point, HANDLE_REACH / store.view.zoom);
+  const corner = handleAt(selected.entry, point, HANDLE_REACH / viewScale(store.view));
 
   return corner < 0 ? null : { object: selected.object, corner: corner as Corner, at: selected.entry.corners[corner as Corner] };
 }
@@ -60,7 +61,7 @@ export function polygonHandleUnder(store: BoardStore, point: Point): PolygonHand
     return null;
   }
 
-  const reach = HANDLE_REACH / store.view.zoom;
+  const reach = HANDLE_REACH / viewScale(store.view);
   const near = (at: Point): boolean => Math.hypot(at.x - point.x, at.y - point.y) <= reach;
   const vertices = polygonVertices(object, store.shown);
   const vertex = vertices.findIndex(near);
@@ -92,7 +93,7 @@ export function lineEndUnder(store: BoardStore, point: Point): LineEndHandle | n
     return null;
   }
 
-  const reach = HANDLE_REACH / store.view.zoom;
+  const reach = HANDLE_REACH / viewScale(store.view);
   const [nearest] = selected.entry.ends
     .map((at, index) => ({ index, at, distance: Math.hypot(at.x - point.x, at.y - point.y) }))
     .sort((a, b) => a.distance - b.distance);
@@ -117,7 +118,7 @@ export function lineBendUnder(store: BoardStore, point: Point): LineBendHandle |
   }
 
   const { bends, middles } = selected.entry;
-  const reach = HANDLE_REACH / store.view.zoom;
+  const reach = HANDLE_REACH / viewScale(store.view);
   const near = (at: Point): boolean => Math.hypot(at.x - point.x, at.y - point.y) <= reach;
   const bend = bends.findIndex(near);
 

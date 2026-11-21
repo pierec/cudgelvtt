@@ -21,7 +21,7 @@ function asApplied(op: SubmittedOp, model: ReturnType<typeof createModel>): Op {
 
 function board(...objects: Parameters<typeof applySnapshot>[1]["objects"]) {
   const model = createModel();
-  applySnapshot(model, { client_id: "me", meta: { name: "", grid_period: 10, skull: false }, seq: 0, objects, peers: [] });
+  applySnapshot(model, { client_id: "me", meta: { name: "", skull: false }, seq: 0, objects, peers: [] });
 
   const sent: SubmittedOp[] = [];
   const counts = { changes: 0, discarded: 0 };

@@ -31,7 +31,7 @@ import { poi, line, note, objectsOf, opEvent, point, room } from "./domain-fixtu
 function snapshot(): Snapshot {
   return {
     client_id: "me",
-    meta: { name: "The Sunken Vault", grid_period: 10, skull: false },
+    meta: { name: "The Sunken Vault", skull: false },
     seq: 4,
     objects: [room("r", 0, 0, 100, 100), note("n", 10, 10, { parent: "r", z: 2 })],
     peers: [{ client_id: "me", name: "Ada" }, { client_id: "other", name: "Bo" }],
@@ -45,7 +45,7 @@ describe("applying events", () => {
 
     expect(model.clientId).toBe("me");
     expect(model.seq).toBe(4);
-    expect(model.meta).toEqual({ name: "The Sunken Vault", grid_period: 10, skull: false });
+    expect(model.meta).toEqual({ name: "The Sunken Vault", skull: false });
     expect([...model.objects.keys()]).toEqual(["r", "n"]);
     expect(ownName(model)).toBe("Ada");
   });
@@ -82,14 +82,14 @@ describe("applying events", () => {
   it("merges a meta patch into the chamber meta", () => {
     const model = createModel();
     applySnapshot(model, snapshot());
-    applyOpEvent(model, opEvent(5, { op_id: "m", type: "meta", patch: { grid_period: 25 } }));
+    applyOpEvent(model, opEvent(5, { op_id: "m", type: "meta", patch: { name: "The Drowned Crypt" } }));
 
-    expect(model.meta).toEqual({ name: "The Sunken Vault", grid_period: 25, skull: false });
+    expect(model.meta).toEqual({ name: "The Drowned Crypt", skull: false });
   });
 
   it("starts the skull off for a snapshot without it", () => {
     const model = createModel();
-    const old = { ...snapshot(), meta: { name: "The Sunken Vault", grid_period: 10 } } as unknown as Snapshot;
+    const old = { ...snapshot(), meta: { name: "The Sunken Vault" } } as unknown as Snapshot;
     applySnapshot(model, old);
 
     expect(model.meta.skull).toBe(false);
@@ -98,7 +98,7 @@ describe("applying events", () => {
   it("keeps the current skull when a meta op does not list it", () => {
     const model = createModel();
     applySnapshot(model, { ...snapshot(), meta: { ...snapshot().meta, skull: true } });
-    applyOpEvent(model, opEvent(5, { op_id: "m", type: "meta", patch: { grid_period: 25 } }));
+    applyOpEvent(model, opEvent(5, { op_id: "m", type: "meta", patch: { name: "The Drowned Crypt" } }));
 
     expect(model.meta.skull).toBe(true);
   });
@@ -166,12 +166,13 @@ describe("presence", () => {
 
 describe("new objects", () => {
   it("builds a note with its defaults", () => {
-    expect(newNote("n", 3, 4)).toEqual({ id: "n", kind: "note", parent: "", x: 3, y: 4, w: 100, h: 60, rot: 0, props: { text: "", color: "#f2e3bd", size: 11, wrap: true } });
+    expect(newNote("n", 3, 4)).toEqual({ id: "n", kind: "note", parent: "", x: 3, y: 4, w: 30, h: 20, rot: 0, props: { text: "", color: "#f2e3bd", size: 13, wrap: true } });
   });
 
-  it("fits a dropped image within 400 on its longer side, keeping its aspect", () => {
-    expect(newImage("i", 0, 0, { file: "f.png", natural_w: 800, natural_h: 200 })).toMatchObject({ w: 400, h: 100 });
-    expect(newImage("i", 0, 0, { file: "f.png", natural_w: 40, natural_h: 20 })).toMatchObject({ w: 40, h: 20, props: { file: "f.png", natural_w: 40, natural_h: 20, label: "" } });
+  it("starts a dropped image at its pixel size at 100%, fitted within ten squares, keeping its aspect", () => {
+    expect(newImage("i", 0, 0, { file: "f.png", natural_w: 800, natural_h: 200 })).toMatchObject({ w: 100, h: 25 });
+    expect(newImage("i", 0, 0, { file: "f.png", natural_w: 400, natural_h: 401 })).toMatchObject({ w: 100 * (400 / 401), h: 100 });
+    expect(newImage("i", 0, 0, { file: "f.png", natural_w: 40, natural_h: 20 })).toMatchObject({ w: 10, h: 5, props: { file: "f.png", natural_w: 40, natural_h: 20, label: "" } });
   });
 
   it("builds a box from any two corners", () => {
@@ -189,43 +190,41 @@ describe("new objects", () => {
     expect(newBox("poi", "s", { x: 0, y: 0 }, { x: 1, y: 1 }).props).toEqual({ shape: "rect", label: "", color: "#c9a66b" });
   });
 
-  it("centers a POI on half a grid period, or half the default period without a grid", () => {
-    expect(newPoi("f", { x: 50, y: 50 }, 20)).toMatchObject({ x: 45, y: 45, w: 10, h: 10 });
-    expect(newPoi("f", { x: 50, y: 50 }, 0)).toMatchObject({ x: 43.75, y: 43.75, w: 12.5, h: 12.5 });
+  it("centers a POI half a square across on its center", () => {
+    expect(newPoi("f", { x: 50, y: 50 })).toMatchObject({ x: 47.5, y: 47.5, w: 5, h: 5 });
   });
 
   it("places a POI of the tool's size when the tool names one", () => {
-    expect(newPoi("f", { x: 50, y: 50 }, 20, { w: 30, h: 10 })).toMatchObject({ x: 35, y: 45, w: 30, h: 10 });
+    expect(newPoi("f", { x: 50, y: 50 }, { w: 30, h: 10 })).toMatchObject({ x: 35, y: 45, w: 30, h: 10 });
   });
 
-  it("sizes a placed room four by three grid periods unless the tool names a size", () => {
-    expect(placedSizeOf("room", {}, 20)).toEqual({ w: 80, h: 60 });
-    expect(placedSizeOf("room", {}, 0)).toEqual({ w: 100, h: 75 });
-    expect(placedSizeOf("room", { w: 40, h: -1 }, 20)).toEqual({ w: 40, h: 60 });
-    expect(placedSizeOf("poi", { w: "12" }, 20)).toEqual({ w: 10, h: 10 });
+  it("sizes a placed room 40 by 30 and a POI 5 by 5 unless the tool names a size", () => {
+    expect(placedSizeOf("room", {})).toEqual({ w: 40, h: 30 });
+    expect(placedSizeOf("room", { w: 60, h: -1 })).toEqual({ w: 60, h: 30 });
+    expect(placedSizeOf("poi", { w: "12" })).toEqual({ w: 5, h: 5 });
   });
 
   it("places a clicked room of the tool's size centered on the click without snapping", () => {
-    expect(newClickedRoom("r", { x: 107, y: 52 }, 20, 0, { w: 30, h: 10 })).toMatchObject({ x: 92, y: 47, w: 30, h: 10, props: { shape: "rect" } });
+    expect(newClickedRoom("r", { x: 107, y: 52 }, 0, { w: 30, h: 10 })).toMatchObject({ x: 92, y: 47, w: 30, h: 10, props: { shape: "rect" } });
   });
 
   it("snaps a clicked room's top-left corner to the grid, keeping its size", () => {
-    expect(newClickedRoom("r", { x: 107, y: 52 }, 20, 20, { w: 30, h: 10, shape: "ellipse" })).toMatchObject({ x: 100, y: 40, w: 30, h: 10, props: { shape: "ellipse" } });
+    expect(newClickedRoom("r", { x: 107, y: 52 }, 20, { w: 30, h: 10, shape: "ellipse" })).toMatchObject({ x: 100, y: 40, w: 30, h: 10, props: { shape: "ellipse" } });
   });
 
   it("keeps the tool's size out of a clicked room's props", () => {
-    expect(newClickedRoom("r", { x: 0, y: 0 }, 20, 0, { w: 30, h: 10 }).props).not.toHaveProperty("w");
+    expect(newClickedRoom("r", { x: 0, y: 0 }, 0, { w: 30, h: 10 }).props).not.toHaveProperty("w");
   });
 
   it("places a point POI at its point, with no size", () => {
-    expect(newPoi("f", { x: 35, y: 45 }, 10, { shape: "point" })).toMatchObject({ x: 35, y: 45, w: 0, h: 0, props: { shape: "point" } });
+    expect(newPoi("f", { x: 35, y: 45 }, { shape: "point" })).toMatchObject({ x: 35, y: 45, w: 0, h: 0, props: { shape: "point" } });
   });
 
   it("applies tool options to a new box, POI and polygon", () => {
     const style = { shape: "ellipse", color: "#123456" };
 
     expect(newBox("room", "r", { x: 0, y: 0 }, { x: 1, y: 1 }, style).props).toMatchObject(style);
-    expect(newPoi("f", { x: 5, y: 5 }, 10, { color: "#123456", shape: "ellipse" }).props).toEqual({ shape: "rect", label: "", color: "#123456" });
+    expect(newPoi("f", { x: 5, y: 5 }, { color: "#123456", shape: "ellipse" }).props).toEqual({ shape: "rect", label: "", color: "#123456" });
 
     expect(newBox("room", "r", { x: 0, y: 0 }, { x: 4, y: 2 }, { shape: "poly" }).props).toMatchObject({ shape: "poly", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] });
 
@@ -386,18 +385,18 @@ describe("props", () => {
 
 describe("shapePatch", () => {
   it("collapses a POI picked as a point to the center of its box", () => {
-    expect(shapePatch(poi("a", 100, 100, { w: 20, h: 20 }), "point", 10)).toEqual({ x: 110, y: 110, w: 0, h: 0, props: { shape: "point", label: "", color: "#c9a66b" } });
+    expect(shapePatch(poi("a", 100, 100, { w: 20, h: 20 }), "point")).toEqual({ x: 110, y: 110, w: 0, h: 0, props: { shape: "point", label: "", color: "#c9a66b" } });
   });
 
   it("gives a point picked as a rect or polygon a box half a grid period square around it", () => {
-    expect(shapePatch(point("w", 150, 150), "rect", 10)).toMatchObject({ x: 147.5, y: 147.5, w: 5, h: 5, props: { shape: "rect" } });
-    expect(shapePatch(point("w", 150, 150), "poly", 0)).toMatchObject({ x: 143.75, y: 143.75, w: 12.5, h: 12.5, props: { shape: "poly", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] } });
+    expect(shapePatch(point("w", 150, 150), "rect")).toMatchObject({ x: 147.5, y: 147.5, w: 5, h: 5, props: { shape: "rect" } });
+    expect(shapePatch(point("w", 150, 150), "poly")).toMatchObject({ x: 147.5, y: 147.5, w: 5, h: 5, props: { shape: "poly", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] } });
   });
 
   it("traces a room's or rect POI's outline when picked as a polygon, and changes only props otherwise", () => {
-    expect(shapePatch(poi("a", 0, 0), "poly", 10)).toEqual({ props: { shape: "poly", label: "", color: "#c9a66b", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] } });
-    expect(shapePatch(room("r", 0, 0, 10, 10, {}, { shape: "ellipse" }), "poly", 10).props).toMatchObject({ shape: "poly" });
-    expect(shapePatch(room("r", 0, 0, 10, 10, {}, { shape: "poly", points: [] }), "rect", 10)).toEqual({ props: { shape: "rect", label: "", color: "#d9d2c3" } });
+    expect(shapePatch(poi("a", 0, 0), "poly")).toEqual({ props: { shape: "poly", label: "", color: "#c9a66b", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] } });
+    expect(shapePatch(room("r", 0, 0, 10, 10, {}, { shape: "ellipse" }), "poly").props).toMatchObject({ shape: "poly" });
+    expect(shapePatch(room("r", 0, 0, 10, 10, {}, { shape: "poly", points: [] }), "rect")).toEqual({ props: { shape: "rect", label: "", color: "#d9d2c3" } });
   });
 });
 

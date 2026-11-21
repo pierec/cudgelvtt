@@ -3,11 +3,11 @@
 import { aspectResizePatch, dragPosition, dropPatch, gridPoint, gridResizePatch, polygonVertices, reshapedPolygon, resizePatch, snapPeriod, worldAnchor } from "../../domain/geometry";
 import type { Objects, Size } from "../../domain/geometry";
 import { groupDragPatches, groupDropPatches, groupMovers, groupOffset } from "../../domain/group";
-import { bendAt, lineEndAt, lineParentPatch, newLine, sameLineEnd, withBends } from "../../domain/lines";
+import { ATTACH_REACH, bendAt, lineEndAt, lineParentPatch, newLine, sameLineEnd, withBends } from "../../domain/lines";
 import { objectsInside } from "../../domain/marquee";
 import { createPreview, gesturePatch, hasArea, newBox, pendingPlacement, poiShapeOf, previewedObjects, reframed } from "../../domain/model";
 import type { BoxKind } from "../../domain/model";
-import { panBy } from "../../domain/view";
+import { panBy, viewScale } from "../../domain/view";
 import { newId } from "../../domain/sync";
 import type { BoardObject, ImageProps, LabelOffset, LineObject, LineProps, NewObject, ObjectPatch, OutlineProps, PatchField, Point, UpdateOpDraft } from "../../domain/wire";
 import { updateOf } from "../../domain/wire";
@@ -111,7 +111,7 @@ function lineEndGesture(store: BoardStore, pressed: Point): Gesture | null {
   }
 
   const grid = store.gestureGrid();
-  const reach = store.model.meta.grid_period;
+  const reach = ATTACH_REACH;
   const grab = { x: pressed.x - end.at.x, y: pressed.y - end.at.y };
 
   function draggedTo(basis: BoardObject, carried: Point): ObjectPatch {
@@ -307,7 +307,7 @@ function resizeGesture(store: BoardStore, pressed: Point): Gesture | null {
   }
 
   const { object, corner, at } = handle;
-  const reach = (2 * HANDLE_REACH) / store.view.zoom;
+  const reach = (2 * HANDLE_REACH) / viewScale(store.view);
   const smallest: Size = { w: Math.min(reach, object.w), h: Math.min(reach, object.h) };
   const grid = snapPeriod(object.kind, store.gestureGrid());
 
@@ -328,7 +328,7 @@ function resizeGesture(store: BoardStore, pressed: Point): Gesture | null {
 
   const gesture = editGesture(store, pressed, object, at, ["x", "y", "w", "h"], resizedTo);
 
-  return object.kind === "room" || object.kind === "poi" ? { ...gesture, sizedId: object.id } : gesture;
+  return { ...gesture, sizedId: object.id };
 }
 
 function boxGesture(store: BoardStore, kind: BoxKind, pressed: Point): Gesture {
@@ -371,8 +371,8 @@ function boxGesture(store: BoardStore, kind: BoxKind, pressed: Point): Gesture {
 function lineGesture(store: BoardStore, pressed: Point): Gesture {
   const id = newId();
   const grid = store.gestureGrid();
-  const reach = store.model.meta.grid_period;
-  const tolerance = STROKE_TOLERANCE / store.view.zoom;
+  const reach = ATTACH_REACH;
+  const tolerance = STROKE_TOLERANCE / viewScale(store.view);
   const preview = createPreview();
   const stroke: Point[] = [pressed];
 

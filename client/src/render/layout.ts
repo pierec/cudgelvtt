@@ -4,10 +4,11 @@ import { labelAnchor, offsetLabel, pathLength, pointAlong, rotatedAround, worldA
 import type { Objects, Outline } from "../domain/geometry";
 import { lineShape } from "../domain/lines";
 import { drawOrder } from "../domain/order";
+import { PX_PER_UNIT } from "../domain/view";
 import type { BoardObject, PoiObject, ImageObject, LabelOffset, LineDash, LineObject, NoteObject, Point, RoomObject } from "../domain/wire";
 import { headingSize, layoutNoteText } from "./note-text";
 import type { NoteLine } from "./note-text";
-import { DEFAULT_NOTE_SIZE, IMAGE_LABEL_GAP_RATIO, IMAGE_LABEL_SIZE, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, LINE_WEIGHT_PIXELS, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
+import { DEFAULT_NOTE_SIZE, fontSize, IMAGE_LABEL_GAP_RATIO, IMAGE_LABEL_SIZE, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, LINE_WEIGHT_PIXELS, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
 
 // `mono` measures in the note font ([OBJ-9e]); otherwise in the label font.
 export type Measure = (text: string, size: number, face?: "mono") => number;
@@ -55,7 +56,7 @@ export interface NoteItem extends ItemBase, NoteText {
   clipped: boolean;
 }
 
-// `width` is the drawn width in world units at the zoom laid out for, the same on screen at every zoom.
+// `width` is the drawn width in world units at the scale laid out for, the same on screen at every zoom.
 export interface LineItem extends ItemBase, Labelled {
   kind: "line";
   ends: Point[];
@@ -70,20 +71,21 @@ export type RenderItem = OutlinedItem | ImageItem | NoteItem | LineItem;
 
 export type BoxItem = Exclude<RenderItem, LineItem>;
 
-// Laid out at `zoom`, which sets how large a `point` POI's dot is in the world ([UI-31]).
-export function layout(objects: Objects, measure: Measure, zoom = 1): RenderItem[] {
-  const dot = POINT_DOT_RADIUS / zoom;
+// Laid out at `scale`, the CSS pixels per world unit, which sets how large a `point` POI's dot and a line's width are
+// in the world ([UI-31]).
+export function layout(objects: Objects, measure: Measure, scale = PX_PER_UNIT): RenderItem[] {
+  const dot = POINT_DOT_RADIUS / scale;
 
-  return drawOrder(objects).map((object) => renderItem(object, objects, measure, dot, zoom));
+  return drawOrder(objects).map((object) => renderItem(object, objects, measure, dot, scale));
 }
 
 export function outlinePoints(item: BoxItem): Point[] {
   return item.kind === "room" || item.kind === "poi" ? item.outline : item.corners;
 }
 
-function renderItem(object: BoardObject, objects: Objects, measure: Measure, dot: number, zoom: number): RenderItem {
+function renderItem(object: BoardObject, objects: Objects, measure: Measure, dot: number, scale: number): RenderItem {
   if (object.kind === "line") {
-    return lineItem(object, objects, measure, dot, zoom);
+    return lineItem(object, objects, measure, dot, scale);
   }
 
   const anchor = worldAnchor(object, objects);
@@ -147,9 +149,9 @@ function labelOf(props: { label?: string; label_at?: LabelOffset } | undefined, 
   return text ? { label: { text, ...offsetLabel(props, at), size, width: measure(text, size) } } : {};
 }
 
-function lineItem(line: LineObject, objects: Objects, measure: Measure, dot: number, zoom: number): LineItem {
+function lineItem(line: LineObject, objects: Objects, measure: Measure, dot: number, scale: number): LineItem {
   const { path, ends, bends, middles } = lineShape(line, objects, dot);
-  const width = (LINE_WEIGHT_PIXELS[line.props?.weight] as number | undefined ?? LINE_WEIGHT_PIXELS.fine) / zoom;
+  const width = (LINE_WEIGHT_PIXELS[line.props?.weight] as number | undefined ?? LINE_WEIGHT_PIXELS.fine) / scale;
   const middle = pointAlong(path, pathLength(path) / 2);
   const xs = path.map((point) => point.x);
   const ys = path.map((point) => point.y);
@@ -187,7 +189,7 @@ export interface NoteText {
 }
 
 export function noteText(object: NoteObject, textWidth: number, measure: Measure): NoteText {
-  const size = object.props?.size || DEFAULT_NOTE_SIZE;
+  const size = fontSize(object.props?.size || DEFAULT_NOTE_SIZE);
   const advance = (at: number): number => measure(ADVANCE_SAMPLE, at, "mono") / ADVANCE_SAMPLE.length;
   const lines = layoutNoteText(String(object.props?.text ?? ""), { size, wrap: object.props?.wrap !== false, textWidth, advance });
 

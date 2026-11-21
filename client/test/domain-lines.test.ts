@@ -23,7 +23,7 @@ describe("line ends", () => {
     const model = createModel();
     applySnapshot(model, {
       client_id: "me",
-      meta: { name: "", grid_period: 10, skull: false },
+      meta: { name: "", skull: false },
       seq: 1,
       objects: [note("n", 0, 0), line("l", 0, 0, [{ dx: 500, dy: 0 }, { object: "n" }])],
       peers: [],
@@ -38,7 +38,7 @@ describe("line ends", () => {
     const model = createModel();
     applySnapshot(model, {
       client_id: "me",
-      meta: { name: "", grid_period: 10, skull: false },
+      meta: { name: "", skull: false },
       seq: 1,
       objects: [note("n", 0, 0), line("l", 0, 0, [{ dx: 500, dy: 0 }, { object: "n" }])],
       peers: [],

@@ -33,14 +33,14 @@ describe("entryAt", () => {
   });
 
   it("hits a point POI by its dot", () => {
-    const list = layout(objectsOf(point("w", 150, 150)), measure);
+    const list = layout(objectsOf(point("w", 150, 150)), measure, 1);
 
     expect(entryAt(list, { x: 152, y: 151 })?.id).toBe("w");
     expect(entryAt(list, { x: 156, y: 150 })).toBeUndefined();
   });
 
   it("hits a line within half its width plus the reach", () => {
-    const list = layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }])), measure);
+    const list = layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }])), measure, 1);
     const half = 0.75;
 
     expect(entryAt(list, { x: 50, y: half - 0.1 })?.id).toBe("l");

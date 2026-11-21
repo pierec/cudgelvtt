@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { layout, noteText } from "../src/render/layout";
 import type { ImageItem, LineItem, NoteItem, OutlinedItem, RenderItem } from "../src/render/layout";
 import type { ImageObject } from "../src/domain/wire";
+import { PX_PER_UNIT } from "../src/domain/view";
+import { fontSize, NOTE_PADDING, POI_LABEL_SIZE, ROOM_LABEL_SIZE } from "../src/render/style";
 import { poi, line, note, objectsOf, point, room } from "./domain-fixtures";
 
 const measure = (text: string, size: number): number => text.length * size * 0.5;
@@ -71,7 +73,7 @@ describe("layout of labels", () => {
   it("centers a rect room's label on its center with the measured width", () => {
     const item = only<OutlinedItem>(layout(objectsOf(room("r", 0, 0, 100, 100, {}, { label: "Hall" })), measure));
 
-    expect(item.label).toEqual({ text: "Hall", x: 50, y: 50, size: 11, width: 22 });
+    expect(item.label).toEqual({ text: "Hall", x: 50, y: 50, size: ROOM_LABEL_SIZE, width: measure("Hall", ROOM_LABEL_SIZE) });
   });
 
   it("moves a label by its offset", () => {
@@ -83,7 +85,8 @@ describe("layout of labels", () => {
   it("puts a POI's label just below its box", () => {
     const item = only<RenderItem>(layout(objectsOf(poi("f", 10, 20, {}, { label: "Door" })), measure));
 
-    expect(item.kind === "poi" && item.label).toMatchObject({ text: "Door", x: 15, y: 38, size: 10 });
+    expect(item.kind === "poi" && item.label).toMatchObject({ text: "Door", x: 15, size: POI_LABEL_SIZE });
+    expect(item.kind === "poi" && item.label && item.label.y).toBeCloseTo(30 + POI_LABEL_SIZE * 0.8);
   });
 
   it("outlines a rect or polygon POI", () => {
@@ -96,15 +99,15 @@ describe("layout of labels", () => {
 
   it("draws a point POI as a dot of fixed on-screen size, labelled below it", () => {
     const labelled = { ...point("w", 150, 120), props: { shape: "point" as const, label: "Well", color: "#fff" } };
-    const near = only<OutlinedItem>(layout(objectsOf(labelled), measure));
+    const near = only<OutlinedItem>(layout(objectsOf(labelled), measure, 1));
     const zoomed = only<OutlinedItem>(layout(objectsOf(labelled), measure, 2));
 
     expect(near.center).toEqual({ x: 150, y: 120 });
     expect(near.outline).toEqual([]);
     expect(near.radii).toEqual({ x: 5, y: 5 });
     expect(zoomed.radii).toEqual({ x: 2.5, y: 2.5 });
-    expect(near.label).toMatchObject({ x: 150, y: 133 });
-    expect(zoomed.label).toMatchObject({ x: 150, y: 130.5 });
+    expect(near.label?.y).toBeCloseTo(125 + POI_LABEL_SIZE * 0.8);
+    expect(zoomed.label?.y).toBeCloseTo(122.5 + POI_LABEL_SIZE * 0.8);
   });
 
   it("omits an empty label", () => {
@@ -157,17 +160,17 @@ describe("layout of lines", () => {
   it("labels at the middle of the path", () => {
     const item = only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }], { props: { weight: "fine", dash: "solid", color: "#000", label: "Rope", points: [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }] } })), measure));
 
-    expect(item.label).toEqual({ text: "Rope", x: 50, y: 0, size: 11, width: 22 });
+    expect(item.label).toEqual({ text: "Rope", x: 50, y: 0, size: ROOM_LABEL_SIZE, width: measure("Rope", ROOM_LABEL_SIZE) });
   });
 });
 
 describe("layout of notes", () => {
-  const textOf = (text: string, extra: object = {}, wrap = true) => note("n", 0, 0, { props: { text, color: "#fff", size: 10, wrap }, ...extra });
+  const textOf = (text: string, extra: object = {}, wrap = true) => note("n", 0, 0, { props: { text, color: "#fff", size: 10 * PX_PER_UNIT, wrap }, ...extra });
 
   it("wraps after the last space that fits, keeping it", () => {
-    const item = only<NoteItem>(layout(objectsOf(textOf("aaaa bbbb cccc", { w: 60, h: 100 })), measure));
+    const item = only<NoteItem>(layout(objectsOf(textOf("aaaa bbbb cccc", { w: 52 + 2 * NOTE_PADDING, h: 100 })), measure));
 
-    expect(item.textWidth).toBe(52);
+    expect(item.textWidth).toBeCloseTo(52);
     expect(item.lines.map((entry) => entry.text)).toEqual(["aaaa bbbb ", "cccc"]);
     expect(item.lines[0]?.width).toBe(50);
     expect(item.lines[0]?.height).toBe(12.5);
@@ -175,15 +178,15 @@ describe("layout of notes", () => {
   });
 
   it("keeps a long line whole when wrap is off, and clips it", () => {
-    const item = only<NoteItem>(layout(objectsOf(textOf("aaaa bbbb cccc", { w: 60, h: 100 }, false)), measure));
+    const item = only<NoteItem>(layout(objectsOf(textOf("aaaa bbbb cccc", { w: 52 + 2 * NOTE_PADDING, h: 100 }, false)), measure));
 
     expect(item.lines.map((entry) => entry.text)).toEqual(["aaaa bbbb cccc"]);
     expect(item.clipped).toBe(true);
   });
 
   it("counts a heading's larger height toward clipping", () => {
-    const fits = only<NoteItem>(layout(objectsOf(textOf("ab\ncd", { w: 100, h: 8 + 25 })), measure));
-    const heading = only<NoteItem>(layout(objectsOf(textOf("# ab\ncd", { w: 100, h: 8 + 25 })), measure));
+    const fits = only<NoteItem>(layout(objectsOf(textOf("ab\ncd", { w: 100, h: 2 * NOTE_PADDING + 25 })), measure));
+    const heading = only<NoteItem>(layout(objectsOf(textOf("# ab\ncd", { w: 100, h: 2 * NOTE_PADDING + 25 })), measure));
 
     expect(fits.clipped).toBe(false);
     expect(heading.clipped).toBe(true);
@@ -196,7 +199,7 @@ describe("layout of notes", () => {
   });
 
   it("breaks a word wider than the note", () => {
-    const item = only<NoteItem>(layout(objectsOf(textOf("abcdefghijklmnop", { w: 40, h: 200 })), measure));
+    const item = only<NoteItem>(layout(objectsOf(textOf("abcdefghijklmnop", { w: 32 + 2 * NOTE_PADDING, h: 200 })), measure));
 
     expect(item.lines.length).toBeGreaterThan(1);
     expect(item.lines.map((entry) => entry.text).join("")).toBe("abcdefghijklmnop");
@@ -204,10 +207,10 @@ describe("layout of notes", () => {
   });
 
   it("clips when the lines overflow the height", () => {
-    const item = only<NoteItem>(layout(objectsOf(textOf("a b c d e f", { w: 20, h: 30 })), measure));
+    const item = only<NoteItem>(layout(objectsOf(textOf("a b c d e f", { w: 12 + 2 * NOTE_PADDING, h: 22 + 2 * NOTE_PADDING })), measure));
 
     expect(item.clipped).toBe(true);
-    expect(item.textHeight).toBe(22);
+    expect(item.textHeight).toBeCloseTo(22);
     expect(item.lineHeight).toBe(12.5);
   });
 
@@ -221,13 +224,13 @@ describe("layout of notes", () => {
     const item = only<NoteItem>(layout(objectsOf(note("n", 0, 0, { props: { text: "", color: "#fff", size: 0, wrap: true } })), measure));
 
     expect(item.lines).toEqual([]);
-    expect(item.size).toBe(14);
+    expect(item.size).toBe(fontSize(14));
     expect(item.clipped).toBe(false);
   });
 });
 
 describe("note text laid out at a width", () => {
-  const textOf = (text: string, wrap: boolean) => note("n", 0, 0, { w: 20, h: 20, props: { text, color: "#fff", size: 10, wrap } });
+  const textOf = (text: string, wrap: boolean) => note("n", 0, 0, { w: 20, h: 20, props: { text, color: "#fff", size: 10 * PX_PER_UNIT, wrap } });
 
   it("wraps at the given width, not the note's, so nothing is clipped away", () => {
     const text = noteText(textOf("aaaa bbbb cccc", true), 30, measure);

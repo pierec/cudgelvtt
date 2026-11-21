@@ -110,7 +110,7 @@ submit_shared_ops :: proc(work: ^Shared_Work) {
 			continue
 		}
 
-		op := Op{op_id = fmt.tprintf("op-%d", round), type = .meta, meta = Meta_Patch{grid_period = f64(round + 1)}}
+		op := Op{op_id = fmt.tprintf("op-%d", round), type = .meta, meta = Meta_Patch{skull = round % 2 == 0}}
 		seq, rejection := submit_op(work.chambers, chamber, client, op)
 		release_chamber(work.chambers, chamber)
 

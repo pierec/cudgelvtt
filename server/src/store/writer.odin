@@ -137,7 +137,7 @@ pending_op_record :: proc(chamber_id: string, applied: core.Op_Applied, change: 
 	}
 
 	if meta, changed := change.meta.?; changed {
-		pending.change.meta = core.Chamber_Meta{name = strings.clone(meta.name, allocator), grid_period = meta.grid_period, skull = meta.skull}
+		pending.change.meta = core.Chamber_Meta{name = strings.clone(meta.name, allocator), skull = meta.skull}
 	}
 
 	pending.change.upserted = make([]Object_Row, len(change.upserted), allocator)
@@ -212,9 +212,8 @@ Stored_Effect :: struct {
 
 @(private = "file")
 Stored_Meta_Patch :: struct {
-	name:        Maybe(string) `json:",omitempty"`,
-	grid_period: Maybe(f64) `json:",omitempty"`,
-	skull:       Maybe(bool) `json:",omitempty"`,
+	name:  Maybe(string) `json:",omitempty"`,
+	skull: Maybe(bool) `json:",omitempty"`,
 }
 
 @(private = "file")
@@ -234,7 +233,7 @@ stored_op :: proc(op: core.Op, effects: []core.Effect) -> Stored_Op {
 	stored := Stored_Op{op_id = op.op_id, type = op.type, object = op.object, id = op.id}
 
 	if meta, listed := op.meta.?; listed {
-		stored.meta = Stored_Meta_Patch{name = meta.name, grid_period = meta.grid_period, skull = meta.skull}
+		stored.meta = Stored_Meta_Patch{name = meta.name, skull = meta.skull}
 	}
 
 	if patch, listed := op.patch.?; listed {

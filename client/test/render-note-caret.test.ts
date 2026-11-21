@@ -22,7 +22,7 @@ function clickAt(item: NoteItem, object: NoteObject, line: number, after: number
   const above = item.lines.slice(0, line).reduce((total, part) => total + part.height, 0);
 
   return {
-    x: object.x + (object.w - item.textWidth) / 2 + (after - 0.5) * advance,
+    x: object.x + (object.w - item.textWidth) / 2 + (after - 0.25) * advance,
     y: object.y + (object.h - item.textHeight) / 2 + above + drawn.height / 2,
   };
 }
@@ -43,7 +43,7 @@ describe("note caret mapping", () => {
   });
 
   it("follows a wrapped continuation", () => {
-    const object = note("n", 100, 100, { w: 140, h: 80, props: { text: "The vault door is barred from within", color: "#f2e3bd", size: 14, wrap: true } });
+    const object = note("n", 100, 100, { w: 56, h: 80, props: { text: "The vault door is barred from within", color: "#f2e3bd", size: 14, wrap: true } });
     const item = itemOf(object);
 
     expect(item.lines.length).toBeGreaterThan(1);
