@@ -29,24 +29,11 @@ Feature: Object model
     And Carol connects
     Then Carol's snapshot has "Scrap" at (5, 6) inside "Hall"
 
-  @OBJ-3 @http
-  Scenario: A new chamber has a grid period of 25
+  @OBJ-3 @SYNC-2 @http
+  Scenario: A snapshot's meta holds only the name and skull
     When Carol joins the chamber
     And Carol connects
-    Then Carol's snapshot has grid period 25
-
-  @OBJ-3 @http
-  Scenario: The grid period changes through a meta op
-    When Alice sets the grid period to 25
-    Then Bob receives a meta op with grid period 25
-
-  @OBJ-3b @http
-  Scenario: Changing the grid period leaves objects in place
-    Given a note "Scrap" at (13, 27)
-    When Alice sets the grid period to 25
-    And Carol joins the chamber
-    And Carol connects
-    Then Carol's snapshot has "Scrap" at (13, 27)
+    Then Carol's snapshot meta has fields "name, skull"
 
   @OBJ-1c @http
   Scenario: Optional object fields take defaults
@@ -175,7 +162,7 @@ Feature: Object model
 
   @OBJ-9d @ui
   Scenario: Overflowing note text is clipped
-    Given a board open for Alice containing a note "Scrap" sized 60 by 20 with text "line after line after line after line after line after line"
+    Given a board open for Alice containing a note "Scrap" sized 15 by 5 with text "line after line after line after line after line after line"
     Then "Scrap" renders as clipped
 
   @OBJ-9d @ui
@@ -185,7 +172,7 @@ Feature: Object model
 
   @OBJ-9c @OBJ-9e @ui
   Scenario: A wrapped note line keeps its inner spaces
-    Given a board open for Alice containing a note "Scrap" sized 100 by 200 with text "a  b  c  d  e  f  g  h  i  j  k  l"
+    Given a board open for Alice containing a note "Scrap" sized 25 by 50 with text "a  b  c  d  e  f  g  h  i  j  k  l"
     Then "Scrap" renders more than one line
     And the lines of "Scrap" together read its text
 
@@ -325,9 +312,9 @@ Feature: Object model
 
     Examples:
       | width | height | w   | h   |
-      | 800   | 400    | 400 | 200 |
-      | 400   | 800    | 200 | 400 |
-      | 100   | 50     | 100 | 50  |
+      | 800   | 400    | 100 | 50  |
+      | 400   | 800    | 50  | 100 |
+      | 100   | 60     | 25  | 15  |
 
   @OBJ-14 @curves @mapping @http
   Scenario: A line carries its props

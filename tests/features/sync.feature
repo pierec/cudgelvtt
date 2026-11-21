@@ -127,30 +127,30 @@ Feature: Synchronization
   @SYNC-7b @ui
   Scenario: A gesture shows a local preview
     Given a board open for Alice containing a note "Scrap" at (40, 40)
-    When Alice holds "Scrap" at (200, 200) without releasing
-    Then Alice's render list shows "Scrap" at (200, 200)
+    When Alice holds "Scrap" at (150, 120) without releasing
+    Then Alice's render list shows "Scrap" at (150, 120)
     And "Scrap" is at (40, 40) in Alice's model
 
   @SYNC-7b @ui
   Scenario: A rejected gesture discards its preview
     Given a board open for Alice containing a note "Scrap" at (40, 40)
     And the server will reject Alice's next op
-    When Alice drags "Scrap" to (200, 200)
+    When Alice drags "Scrap" to (150, 120)
     Then Alice's render list shows "Scrap" at (40, 40)
 
   @SYNC-8 @ui
   Scenario: A drag emits one op on release
     Given a board open for Alice containing a note "Scrap" at (40, 40)
-    When Alice drags "Scrap" to (200, 200) through 10 intermediate positions
+    When Alice drags "Scrap" to (150, 120) through 10 intermediate positions
     Then Alice sent exactly 1 op during the gesture
 
   @SYNC-8 @SYNC-12 @ui
   Scenario: A group drag emits one op on release
     Given a board open for Alice
     And a note "A" at (40, 40)
-    And a note "B" at (200, 40)
+    And a note "B" at (150, 40)
     And Alice selected "A, B"
-    When Alice drags "A" to (100, 200) through 10 intermediate positions
+    When Alice drags "A" to (100, 120) through 10 intermediate positions
     Then Alice sent exactly 1 op during the gesture
     And Alice's last op sent is a batch of 2 updates
 

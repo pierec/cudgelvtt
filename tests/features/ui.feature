@@ -30,6 +30,11 @@ Feature: User interface
     When Alice clicks the zoom reset control
     Then the zoom level is 100%
 
+  @UI-1b @ui
+  Scenario: A square spans 40 pixels at 100%
+    When Alice clicks the zoom reset control
+    Then one square spans 40 screen pixels on Alice's board
+
   @UI-1c @ui
   Scenario Outline: The view pans
     When Alice pans the view using <method>
@@ -90,7 +95,6 @@ Feature: User interface
 
   @UI-2 @ui
   Scenario Outline: Dragging out a box creates one object
-    Given the grid period is 10
     When Alice drags a box with the <tool> tool from (100, 100) to (200, 160)
     Then Alice sent exactly 1 op during the gesture
     And Alice's model contains a <kind> at (100, 100) sized 100 by 60
@@ -169,10 +173,10 @@ Feature: User interface
     Then the new note has color "#f2e3bd" in Alice's model
 
   @OBJ-9m @UI-46o @ui
-  Scenario: A placed note uses the label base font size
+  Scenario: A placed note uses the default font size
     When Alice places a note "Page"
     And Alice opens "Page" for editing
-    Then "Page" has font size 11 in Alice's model
+    Then "Page" has font size 13 in Alice's model
     And the note page field shows font size 14
 
   @UI-42 @ui
@@ -199,20 +203,20 @@ Feature: User interface
 
   @UI-46 @ui
   Scenario: The note page opens near its note
-    Given a note "Scrap" at (100, 100) sized 80 by 40
+    Given a note "Scrap" at (25, 25) sized 20 by 10
     When Alice double-clicks "Scrap"
     Then the note page is open near "Scrap"
 
   @UI-46 @ui
   Scenario: A note at the viewport edge opens a clamped page
-    Given a note "Edge" at (1180, 620) sized 60 by 40
+    Given a note "Edge" at (295, 155) sized 15 by 10
     When Alice double-clicks "Edge"
     Then the note page lies inside the viewport
 
   @UI-46b @ui
   Scenario: The note page size ignores the note's box
-    Given a note "Small" at (100, 100) sized 80 by 40
-    And a note "Large" at (500, 100) sized 500 by 300
+    Given a note "Small" at (25, 25) sized 20 by 10
+    And a note "Large" at (125, 25) sized 125 by 75
     When Alice opens the pages of "Small" and "Large"
     Then the two note pages have the same size
 
@@ -267,37 +271,36 @@ Feature: User interface
 
   @UI-4c @ui
   Scenario: A drag handle resizes a note
-    Given the grid period is 10
-    Given a note "Scrap" at (100, 100) sized 80 by 40
+    Given a note "Scrap" at (40, 40) sized 30 by 20
     And Alice selected "Scrap"
-    When Alice drags the bottom-right handle of "Scrap" to (260, 200)
-    Then "Scrap" has size 160 by 100 in Alice's model
+    When Alice drags the bottom-right handle of "Scrap" to (102, 87)
+    Then "Scrap" has size 60 by 50 in Alice's model
 
   @UI-38 @OBJ-10b @ui
   Scenario: A drag handle resizes an image in proportion
     Given Alice turned snapping off
     And Alice uploaded a 300 by 200 PNG
-    And an image "Map" referencing that upload at (100, 100) sized 300 by 200
+    And an image "Map" referencing that upload at (40, 40) sized 75 by 50
     And Alice selected "Map"
-    When Alice drags the bottom-right handle of "Map" to (250, 400)
-    Then "Map" has size 450 by 300 in Alice's model
+    When Alice drags the bottom-right handle of "Map" to (100, 140)
+    Then "Map" has size 150 by 100 in Alice's model
 
   @UI-38b @ui
   Scenario: A stretched image regains its proportions when resized
     Given Alice turned snapping off
     And Alice uploaded a 300 by 200 PNG
-    And an image "Map" referencing that upload at (100, 100) sized 300 by 300
+    And an image "Map" referencing that upload at (40, 40) sized 75 by 75
     And Alice selected "Map"
-    When Alice drags the bottom-right handle of "Map" to (400, 350)
-    Then "Map" has size 375 by 250 in Alice's model
+    When Alice drags the bottom-right handle of "Map" to (140, 120)
+    Then "Map" has size 120 by 80 in Alice's model
 
   @UI-38c @ui
   Scenario: An image resize snaps its longer side to the half-grid
     Given Alice uploaded a 500 by 100 PNG
-    And an image "Map" referencing that upload at (100, 100) sized 500 by 100
+    And an image "Map" referencing that upload at (40, 40) sized 125 by 25
     And Alice selected "Map"
-    When Alice drags the bottom-right handle of "Map" to (277, 130)
-    Then "Map" has size 175 by 35 in Alice's model
+    When Alice drags the bottom-right handle of "Map" to (117, 52)
+    Then "Map" has size 75 by 15 in Alice's model
 
   @UI-5 @ui
   Scenario: Dropping an image uploads it then adds it
@@ -308,15 +311,15 @@ Feature: User interface
   @UI-5b @ui
   Scenario: Pasting an image uploads it then adds it
     Given Alice has a 400 by 200 image on the clipboard
-    When Alice presses Ctrl+V with the pointer at (500, 300)
+    When Alice presses Ctrl+V with the pointer at (150, 100)
     Then one upload was sent before exactly 1 op
     And Alice's model contains an image
 
   @UI-5b @ui
   Scenario: A pasted image is centered on the pointer
     Given Alice has a 400 by 200 image on the clipboard
-    When Alice presses Ctrl+V with the pointer at (500, 300)
-    Then the new image is at (300, 200) in Alice's model
+    When Alice presses Ctrl+V with the pointer at (150, 100)
+    Then the new image is at (100, 75) in Alice's model
 
   @UI-5b @ui
   Scenario: A pasted image with the pointer off the board lands in the middle of the view
@@ -328,7 +331,7 @@ Feature: User interface
   @UI-5b @ui
   Scenario: A pasted image becomes the selection
     Given Alice has a 400 by 200 image on the clipboard
-    When Alice presses Ctrl+V with the pointer at (500, 300)
+    When Alice presses Ctrl+V with the pointer at (150, 100)
     Then the selection is the new image
 
   @UI-7 @ui
@@ -410,22 +413,23 @@ Feature: User interface
     When Alice turns snapping off
     Then snapping is on for Bob
 
+  @UI-62 @ui
+  Scenario: The snap checkbox follows the tool buttons
+    Then Alice's snap to grid checkbox comes right after the tool buttons
+
   @UI-8b @ui
   Scenario: A created room snaps to the grid
-    Given the grid period is 10
     When Alice drags a box with the room tool from (103, 104) to (198, 156)
     Then Alice's model contains a room at (100, 100) sized 100 by 60
 
   @UI-8b @ui
   Scenario: A moved room snaps to the grid
-    Given the grid period is 10
-    Given a rect room "Hall" at (100, 100) sized 40 by 20
-    When Alice drags "Hall" so its anchor lands at (153, 207)
-    Then "Hall" is at (150, 210) in Alice's model
+    Given a rect room "Hall" at (40, 40) sized 40 by 20
+    When Alice drags "Hall" so its anchor lands at (73, 107)
+    Then "Hall" is at (70, 110) in Alice's model
 
   @UI-8b @ui
   Scenario: A room resize snaps to the grid
-    Given the grid period is 10
     Given a rect room "Hall" at (100, 100) sized 40 by 20
     And Alice selected "Hall"
     When Alice drags the bottom-right handle of "Hall" to (183, 147)
@@ -438,14 +442,12 @@ Feature: User interface
 
   @UI-8b @ui
   Scenario: A moved note snaps to the grid
-    Given the grid period is 10
-    Given a note "Scrap" at (100, 100) sized 80 by 40
-    When Alice drags "Scrap" so its anchor lands at (153, 207)
-    Then "Scrap" is at (150, 210) in Alice's model
+    Given a note "Scrap" at (40, 40) sized 20 by 10
+    When Alice drags "Scrap" so its anchor lands at (73, 107)
+    Then "Scrap" is at (70, 110) in Alice's model
 
   @UI-8b @ui
   Scenario: A note resize snaps to the grid
-    Given the grid period is 10
     Given a note "Scrap" at (100, 100) sized 80 by 40
     And Alice selected "Scrap"
     When Alice drags the bottom-right handle of "Scrap" to (183, 147)
@@ -453,33 +455,32 @@ Feature: User interface
 
   @UI-8b @LINE-5c @mapping @ui
   Scenario: A drawn line's free ends snap to the grid
-    Given the grid period is 10
     When Alice drags with the line tool from (13, 12) to (57, 18)
     Then the new line's ends are at (10, 10) and (60, 20)
 
   @UI-8b @mapping @ui
   Scenario: Polygon vertices snap to the grid
-    When Alice clicks points (103, 104), (198, 102), and (152, 197) with the room tool
+    Given Alice selected the room tool
+    And Alice picked shape "poly" in the popover
+    When Alice clicks points (43, 44), (138, 42), and (92, 137) with the room tool
     And Alice presses Enter
-    Then Alice's render list outlines the new room through (100, 100) (200, 100) (150, 200)
+    Then Alice's render list outlines the new room through (40, 40) (140, 40) (90, 140)
 
   @UI-8b @UI-28 @mapping @ui
   Scenario: A dragged vertex snaps to the grid
-    Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0) (0.5, 1)
+    Given a poly room "Hall" at (40, 40) sized 100 by 100 with points (0, 0) (1, 0) (0.5, 1)
     And Alice selected "Hall"
-    When Alice drags the vertex of "Hall" at (150, 200) to (103, 297)
+    When Alice drags the vertex of "Hall" at (90, 140) to (43, 137)
     Then "Hall" has points (0, 0) (1, 0) (0, 1) in Alice's model
 
   @UI-8c @poikinds @mapping @ui
   Scenario: A moved POI snaps to the half-grid
-    Given the grid period is 10
-    Given a POI "Gate" at (100, 100) sized 10 by 10
-    When Alice drags "Gate" so its anchor lands at (153, 207)
-    Then "Gate" is at (155, 205) in Alice's model
+    Given a POI "Gate" at (40, 40) sized 10 by 10
+    When Alice drags "Gate" so its anchor lands at (73, 107)
+    Then "Gate" is at (75, 105) in Alice's model
 
   @UI-8c @poikinds @mapping @ui
   Scenario: A POI resize snaps to the half-grid
-    Given the grid period is 10
     Given a POI "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     When Alice drags the bottom-right handle of "Altar" to (133, 147)
@@ -487,94 +488,82 @@ Feature: User interface
 
   @UI-8c @poikinds @mapping @ui
   Scenario: POI polygon vertices snap to the half-grid
-    Given the grid period is 10
     Given Alice selected the POI tool
     And Alice picked shape "poly" in the popover
-    When Alice clicks points (103, 104), (198, 102), and (152, 197) with the POI tool
+    When Alice clicks points (43, 44), (138, 42), and (92, 137) with the POI tool
     And Alice presses Enter
-    Then Alice's render list outlines the new POI through (105, 105) (200, 100) (150, 195)
+    Then Alice's render list outlines the new POI through (45, 45) (140, 40) (90, 135)
 
   @UI-8d @ui
   Scenario: A dropped image snaps to the half-grid
-    Given the grid period is 10
     When Alice drops a 300 by 200 image on the canvas at (103, 104)
     Then the new image is at (105, 105) in Alice's model
 
   @UI-8d @ui
   Scenario: A moved image snaps to the half-grid
-    Given the grid period is 10
     Given Alice uploaded a 300 by 200 PNG
-    And an image "Map" referencing that upload at (100, 100) sized 300 by 200
-    When Alice drags "Map" so its anchor lands at (153, 207)
-    Then "Map" is at (155, 205) in Alice's model
+    And an image "Map" referencing that upload at (40, 40) sized 75 by 50
+    When Alice drags "Map" so its anchor lands at (73, 107)
+    Then "Map" is at (75, 105) in Alice's model
 
   @UI-8d @UI-5b @ui
   Scenario: A pasted image snaps to the half-grid
-    Given the grid period is 10
     Given Alice has a 400 by 200 image on the clipboard
-    When Alice presses Ctrl+V with the pointer at (503, 302)
-    Then the new image is at (305, 200) in Alice's model
+    When Alice presses Ctrl+V with the pointer at (153, 102)
+    Then the new image is at (105, 75) in Alice's model
 
   @UI-8e @poikinds @mapping @ui
   Scenario: A moved POI smaller than the grid centers in its cell
-    Given the grid period is 20
-    Given a POI "Gate" at (100, 100) sized 10 by 10
+    Given a POI "Gate" at (100, 100) sized 5 by 5
     When Alice drags "Gate" so its center lands at (133, 127)
-    Then Alice's render list has the center of "Gate" at (130, 130)
+    Then Alice's render list has the center of "Gate" at (135, 125)
 
   @UI-8e @poikinds @mapping @ui
   Scenario: A POI narrower than the grid centers across its column
-    Given the grid period is 20
-    Given a POI "Bench" at (100, 100) sized 10 by 30
+    Given a POI "Bench" at (100, 100) sized 5 by 15
     When Alice drags "Bench" so its center lands at (133, 147)
-    Then Alice's render list has the center of "Bench" at (130, 145)
+    Then Alice's render list has the center of "Bench" at (135, 147.5)
 
   @UI-8e @UI-8c @poikinds @mapping @ui
-  Scenario: A moved POI of a grid period or more snaps its corner
-    Given the grid period is 20
-    Given a POI "Dais" at (100, 100) sized 30 by 30
+  Scenario: A moved POI of a square or more snaps its corner
+    Given a POI "Dais" at (100, 100) sized 15 by 15
     When Alice drags "Dais" so its center lands at (133, 147)
-    Then "Dais" is at (120, 130) in Alice's model
+    Then "Dais" is at (125, 140) in Alice's model
 
   @UI-8e @poikinds @mapping @ui
   Scenario: A moved polygon POI snaps its corner
-    Given the grid period is 20
-    Given a poly POI "Spire" at (100, 100) sized 10 by 10 with points (0.5, 0) (1, 1) (0, 1)
+    Given a poly POI "Spire" at (100, 100) sized 5 by 5 with points (0.5, 0) (1, 1) (0, 1)
     When Alice drags "Spire" so its center lands at (133, 127)
-    Then "Spire" is at (130, 120) in Alice's model
+    Then "Spire" is at (130, 125) in Alice's model
 
   @UI-8e @UI-34e @poikinds @mapping @ui
   Scenario: A pasted POI smaller than the grid centers in its cell
-    Given the grid period is 20
-    Given a POI "Gate" at (100, 100) sized 10 by 10
+    Given a POI "Gate" at (100, 100) sized 5 by 5
     And Alice selected "Gate"
     And Alice pressed Ctrl+C
     When Alice presses Ctrl+V with the pointer at (133, 127)
-    Then Alice's render list has the center of the new POI at (130, 130)
+    Then Alice's render list has the center of the new POI at (135, 125)
 
   @UI-8e @UI-37c @poikinds @mapping @ui
   Scenario: A group move centers a dragged POI smaller than the grid
-    Given the grid period is 20
-    Given a POI "Gate" at (100, 100) sized 10 by 10
+    Given a POI "Gate" at (100, 100) sized 5 by 5
     And a note "B" at (200, 100) sized 40 by 40
     And Alice selected "Gate, B"
     When Alice drags "Gate" so its center lands at (133, 127)
-    Then Alice's render list has the center of "Gate" at (130, 130)
-    And "B" is at (225, 125) in Alice's model
+    Then Alice's render list has the center of "Gate" at (135, 125)
+    And "B" is at (232.5, 122.5) in Alice's model
 
   @UI-8e @UI-5 @ui
   Scenario: A dropped image smaller than the grid centers in its cell
-    Given the grid period is 20
-    When Alice drops a 10 by 10 image on the canvas at (103, 104)
-    Then the new image is at (105, 105) in Alice's model
+    When Alice drops a 20 by 20 image on the canvas at (106, 104)
+    Then the new image is at (107.5, 102.5) in Alice's model
 
   @UI-8e @ui
   Scenario: A moved image smaller than the grid centers in its cell
-    Given the grid period is 20
-    Given Alice uploaded a 10 by 10 PNG
-    And an image "Token" referencing that upload at (100, 100) sized 10 by 10
+    Given Alice uploaded a 20 by 20 PNG
+    And an image "Token" referencing that upload at (100, 100) sized 5 by 5
     When Alice drags "Token" so its center lands at (133, 127)
-    Then Alice's render list has the center of "Token" at (130, 130)
+    Then Alice's render list has the center of "Token" at (135, 125)
 
   @UI-8b @ui
   Scenario: Snapping off keeps exact positions
@@ -587,17 +576,6 @@ Feature: User interface
     Given a board open for Bob in the same chamber
     When Alice renames the chamber to "Vault" in the top bar
     Then Bob's top bar shows "Vault"
-
-  @UI-9 @ui
-  Scenario: Changing the grid in the top bar reaches other members
-    Given a board open for Bob in the same chamber
-    When Alice sets the grid period to 20 in the top bar
-    Then Bob's grid period is 20
-
-  @UI-49 @UI-49b @ui
-  Scenario: The grid controls share one group
-    Then Alice's grid controls are grouped under "grid" in the tool bar
-    And Alice's grid group shows a visible "grid" label
 
   @UI-50 @ui
   Scenario: The rename button sits beside the roster count
@@ -759,14 +737,12 @@ Feature: User interface
 
   @UI-45 @ui
   Scenario: Grid lines show over a room fill
-    Given the grid period is 20
-    And a rect room "Hall" at (100, 100) sized 80 by 60
+    Given a rect room "Hall" at (100, 100) sized 80 by 60
     Then Alice's canvas shows grid lines inside "Hall"
 
   @UI-45 @ui
   Scenario: A POI covers grid lines inside a room
-    Given the grid period is 20
-    And a rect room "Hall" at (100, 100) sized 80 by 60
+    Given a rect room "Hall" at (100, 100) sized 80 by 60
     And a rect POI "Gate" at (108, 108) sized 4 by 4 with color "#ff0000"
     Then Alice's canvas shows red at the center of "Gate"
 
@@ -821,7 +797,7 @@ Feature: User interface
   @UI-15c @ui
   Scenario: A stretched image fills its box
     Given Alice uploaded a 300 by 200 red PNG
-    And an image "Map" referencing that upload at (100, 100) sized 600 by 100
+    And an image "Map" referencing that upload at (40, 40) sized 150 by 25
     Then Alice's canvas shows red 5 units inside each corner of "Map"
 
   @UI-39 @UI-13 @ui
@@ -896,7 +872,7 @@ Feature: User interface
 
   @UI-46i @ui
   Scenario: The caret follows a wrapped line
-    Given a note "Sheet" at (100, 100) sized 140 by 80 with text "The vault door is barred from within"
+    Given a note "Sheet" at (25, 25) sized 35 by 20 with text "The vault door is barred from within"
     When Alice double-clicks the drawn text of "Sheet" at line 2, after 4 characters
     Then the note page caret sits under drawn line 2 after 4 characters
 
@@ -913,10 +889,10 @@ Feature: User interface
 
   @UI-4b @UI-46f @ui
   Scenario: Clicking empty board closes the note page
-    Given a note "Scrap" at (100, 100) sized 80 by 40
+    Given a note "Scrap" at (25, 25) sized 20 by 10
     And Alice opened "Scrap" for editing
     And Alice typed "hidden door"
-    When Alice clicks (900, 300) with the select tool
+    When Alice clicks (225, 75) with the select tool
     Then Alice sent exactly 1 op during the gesture
     And "Scrap" has text "hidden door" in Alice's model
     And no note page is open
@@ -980,13 +956,13 @@ Feature: User interface
 
   @UI-46f @ui
   Scenario: Header clicks do not end the text edit
-    Given a note "Scrap" at (100, 100) sized 80 by 40 with text "old"
+    Given a note "Scrap" at (25, 25) sized 20 by 10 with text "old"
     And Alice opened "Scrap" for editing
     And Alice typed " mine"
     When Alice unchecks wrap in the note page header
     Then the note page is open
     And the note page field holds "old mine"
-    When Alice clicks (900, 300) with the select tool
+    When Alice clicks (225, 75) with the select tool
     Then Alice sent exactly 2 ops during the gesture
     And "Scrap" has text "old mine" in Alice's model
     And no note page is open
@@ -1035,7 +1011,6 @@ Feature: User interface
 
   @UI-16 @curves @mapping @ui
   Scenario: Dragging with the line tool draws a line
-    Given the grid period is 10
     When Alice drags with the line tool from (10, 10) to (100, 60)
     Then Alice sent exactly 1 op during the gesture
     And the new line has no bends in Alice's model
@@ -1043,20 +1018,20 @@ Feature: User interface
 
   @UI-16 @UI-16c @curves @mapping @ui
   Scenario: A near-straight drag draws a line without bends
-    When Alice drags with the line tool through (100, 100), (150, 104), (200, 100), (250, 96), and (300, 100)
+    When Alice drags with the line tool through (30, 30), (42.5, 31), (55, 30), (67.5, 29), and (80, 30)
     Then the new line has no bends in Alice's model
-    And the new line's ends are at (100, 100) and (300, 100)
+    And the new line's ends are at (30, 30) and (80, 30)
 
   @UI-16 @UI-16d @curves @mapping @ui
   Scenario: A curved drag draws a line through bends
-    When Alice drags with the line tool through (100, 200), (150, 130), (200, 100), (250, 130), and (300, 200)
+    When Alice drags with the line tool through (30, 70), (42.5, 47), (55, 40), (67.5, 47), and (80, 70)
     Then the new line has bends in Alice's model
     And Alice's render list draws the new line within 8 screen pixels of the stroke
 
   @UI-16e @curves @mapping @ui
   Scenario: A drag that starts and ends on one room adds no line
-    Given a rect room "Hall" at (100, 100) sized 200 by 100
-    When Alice drags with the line tool through (150, 150), (200, 300), and (250, 150)
+    Given a rect room "Hall" at (40, 40) sized 80 by 40
+    When Alice drags with the line tool through (60, 60), (80, 140), and (100, 60)
     Then Alice sent no op during the gesture
 
   @UI-17 @curves @mapping @ui
@@ -1103,26 +1078,26 @@ Feature: User interface
 
   @UI-53 @curves @mapping @ui
   Scenario: Dragging a bend handle moves the bend
-    Given a line "Rope" from (100, 100) to (300, 100) bending at (200, 150)
+    Given a line "Rope" from (40, 40) to (140, 40) bending at (90, 60)
     And Alice selected "Rope"
-    When Alice drags the bend of "Rope" at (200, 150) to (200, 200)
+    When Alice drags the bend of "Rope" at (90, 60) to (90, 80)
     Then Alice sent exactly 1 op during the gesture
-    And "Rope" has bends at (200, 200) in Alice's model
+    And "Rope" has bends at (90, 80) in Alice's model
 
   @UI-53 @UI-8b @curves @mapping @ui
   Scenario: A dragged bend keeps its exact position
-    Given a line "Rope" from (100, 100) to (300, 100) bending at (200, 150)
+    Given a line "Rope" from (40, 40) to (140, 40) bending at (90, 60)
     And Alice selected "Rope"
-    When Alice drags the bend of "Rope" at (200, 150) to (203, 207)
-    Then "Rope" has bends at (203, 207) in Alice's model
+    When Alice drags the bend of "Rope" at (90, 60) to (93, 87)
+    Then "Rope" has bends at (93, 87) in Alice's model
 
   @UI-53 @UNDO-3 @curves @mapping @ui
   Scenario: Undoing a bend drag restores the bend
-    Given a line "Rope" from (100, 100) to (300, 100) bending at (200, 150)
+    Given a line "Rope" from (40, 40) to (140, 40) bending at (90, 60)
     And Alice selected "Rope"
-    And Alice dragged the bend of "Rope" at (200, 150) to (200, 200)
+    And Alice dragged the bend of "Rope" at (90, 60) to (90, 80)
     When Alice presses Ctrl+Z
-    Then "Rope" has bends at (200, 150) in Alice's model
+    Then "Rope" has bends at (90, 60) in Alice's model
 
   @UI-54 @curves @mapping @ui
   Scenario: Dragging a span handle inserts a bend
@@ -1141,9 +1116,9 @@ Feature: User interface
 
   @UI-54 @curves @mapping @ui
   Scenario: A line with 32 bends takes no more
-    Given a line "Rope" from (100, 100) to (760, 100) with 32 bends
+    Given a line "Rope" from (20, 40) to (230, 40) with 32 bends
     And Alice selected "Rope"
-    When Alice drags from the middle of the first span of "Rope" to (110, 300)
+    When Alice drags from the middle of the first span of "Rope" to (40, 120)
     Then Alice sent no op giving "Rope" more than 32 bends
 
   @UI-55 @curves @mapping @ui
@@ -1156,12 +1131,12 @@ Feature: User interface
 
   @UI-37g @curves @mapping @ui
   Scenario: Dragging a fully attached line moves its bends
-    Given a note "A" at (100, 100) sized 40 by 40
-    And a note "B" at (300, 100) sized 40 by 40
-    And a line "Rope" from "A" to "B" bending at (220, 200)
-    When Alice drags "Rope" by (13, 47)
+    Given a note "A" at (30, 30) sized 20 by 20
+    And a note "B" at (150, 30) sized 20 by 20
+    And a line "Rope" from "A" to "B" bending at (100, 80)
+    When Alice drags "Rope" by (13, 27)
     Then Alice sent exactly 1 op during the gesture
-    And "Rope" has bends at (233, 247) in Alice's model
+    And "Rope" has bends at (113, 107) in Alice's model
 
   @UI-37g @curves @mapping @ui
   Scenario: Dragging a line with a free end carries its bends
@@ -1172,25 +1147,25 @@ Feature: User interface
 
   @UI-37e @UI-37g @curves @mapping @ui
   Scenario: A group move carries a fully attached line's bends
-    Given a note "A" at (100, 100) sized 40 by 40
-    And a note "B" at (300, 100) sized 40 by 40
-    And a line "Rope" from "A" to "B" bending at (220, 200)
+    Given a note "A" at (30, 30) sized 20 by 20
+    And a note "B" at (150, 30) sized 20 by 20
+    And a line "Rope" from "A" to "B" bending at (100, 80)
     And Alice selected "A, B, Rope"
-    When Alice drags "A" so its anchor lands at (100, 300)
+    When Alice drags "A" so its anchor lands at (30, 100)
     Then Alice's last op sent is a batch of 3 updates
-    And "Rope" has bends at (220, 400) in Alice's model
+    And "Rope" has bends at (100, 150) in Alice's model
 
   @UI-48 @curves @mapping @ui
   Scenario: A duplicated line keeps its bends beside the original
     Given a line "Rope" from (100, 100) to (300, 100) bending at (200, 160)
     And Alice selected "Rope"
     When Alice presses Ctrl+D
-    Then the new line has bends at (225, 185) in Alice's model
+    Then the new line has bends at (210, 170) in Alice's model
 
   @UI-36 @curves @mapping @ui
   Scenario: A curved line inside the rectangle is selected
-    Given a line "Rope" from (100, 100) to (300, 100) bending at (200, 200)
-    When Alice drags from (80, 80) to (320, 230)
+    Given a line "Rope" from (40, 40) to (140, 40) bending at (90, 90)
+    When Alice drags from (30, 30) to (150, 105)
     Then the selection is "Rope"
 
   @UI-36 @curves @mapping @ui
@@ -1251,7 +1226,7 @@ Feature: User interface
   @UI-22e @curves @mapping @ui
   Scenario: A color committed for a line stays out of POI swatches
     Given a straight line "Rope" from (10, 10) to (100, 60)
-    And a POI "Altar" at (200, 200) sized 20 by 20
+    And a POI "Altar" at (150, 120) sized 10 by 10
     And Alice selected "Rope"
     And Alice picked the color "#aa0000" in the popover
     When Alice clicks "Altar"
@@ -1260,7 +1235,7 @@ Feature: User interface
   @UI-22e @curves @mapping @ui
   Scenario: A color committed for a POI stays out of line swatches
     Given a straight line "Rope" from (10, 10) to (100, 60)
-    And a POI "Altar" at (200, 200) sized 20 by 20
+    And a POI "Altar" at (150, 120) sized 10 by 10
     And Alice selected "Altar"
     And Alice picked the fill color "#aa0000" in the popover
     When Alice clicks "Rope"
@@ -1363,27 +1338,31 @@ Feature: User interface
 
   @UI-24g @mapping @ui
   Scenario: Finishing a polygon returns to the select tool
-    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the room tool
+    Given Alice selected the room tool
+    And Alice picked shape "poly" in the popover
+    When Alice clicks points (40, 40), (140, 40), and (90, 140) with the room tool
     And Alice presses Enter
     Then the select tool is active
 
   @UI-24g @mapping @ui
   Scenario: Abandoning a polygon keeps the room tool
+    Given Alice selected the room tool
+    And Alice picked shape "poly" in the popover
     When Alice clicks points (100, 100) and (200, 100) with the room tool
     And Alice presses Esc
     Then the room tool is active
 
   @UI-24g @mapping @ui
   Scenario: A click with the line tool that adds nothing keeps the line tool
-    When Alice clicks (300, 300) with the line tool
+    When Alice clicks (150, 120) with the line tool
     Then the line tool is active
 
   @UI-24g @mapping @ui
   Scenario: A just-placed room moves with a drag
-    Given Alice dragged a box with the room tool from (100, 100) to (200, 160)
-    When Alice drags from (150, 130) to (250, 230)
+    Given Alice dragged a box with the room tool from (40, 40) to (100, 80)
+    When Alice drags from (70, 60) to (120, 110)
     Then Alice sent exactly 1 op during the gesture
-    And the new room is at (200, 200) in Alice's model
+    And the new room is at (90, 90) in Alice's model
 
   @UI-24h @mapping @ui
   Scenario Outline: A click that selects with a placing tool returns to the select tool
@@ -1412,12 +1391,14 @@ Feature: User interface
   @UI-24j @mapping @ui
   Scenario: A POI placed with Shift held keeps the POI tool
     When Alice shift-clicks (150, 150) with the POI tool
-    Then Alice's model contains a POI at (143.75, 143.75) sized 12.5 by 12.5
+    Then Alice's model contains a POI at (147.5, 147.5) sized 5 by 5
     And the POI tool is active
 
   @UI-24j @mapping @ui
   Scenario: A polygon finished with Shift held keeps the room tool
-    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the room tool
+    Given Alice selected the room tool
+    And Alice picked shape "poly" in the popover
+    When Alice clicks points (40, 40), (140, 40), and (90, 140) with the room tool
     And Alice presses Shift+Enter
     Then the room tool is active
 
@@ -1449,11 +1430,19 @@ Feature: User interface
 
   @UI-24c @UI-27c @mapping @ui
   Scenario: A click on an object while drawing a polygon adds a vertex
-    Given the grid period is 10
     Given a note "A" at (150, 150) sized 40 by 40
+    And Alice selected the room tool
+    And Alice picked shape "poly" in the popover
     When Alice clicks points (100, 100), (200, 100), and (170, 170) with the room tool
     Then Alice is drawing a polygon through (100, 100) (200, 100) (170, 170)
     And nothing is selected
+
+  @UI-24c @mapping @ui
+  Scenario: A room-tool click inside a room selects the room
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    When Alice clicks (150, 150) with the room tool
+    Then the selection is "Hall"
+    And Alice sent no op during the gesture
 
   @UI-24d @mapping @ui
   Scenario: A click on a note with the note tool selects it
@@ -1464,7 +1453,7 @@ Feature: User interface
 
   @UI-24e @mapping @ui
   Scenario: A click on a line with the line tool selects it
-    Given a line "Rope" from (300, 300) to (400, 300)
+    Given a line "Rope" from (100, 120) to (200, 120)
     When Alice clicks "Rope" with the line tool
     Then the selection is "Rope"
     And Alice sent no op during the gesture
@@ -1478,7 +1467,7 @@ Feature: User interface
 
   @UI-24e @mapping @ui
   Scenario: A click on empty board with the line tool adds nothing
-    When Alice clicks (300, 300) with the line tool
+    When Alice clicks (150, 120) with the line tool
     Then Alice sent no op during the gesture
     And nothing is selected
 
@@ -1492,8 +1481,8 @@ Feature: User interface
 
   @UI-24f @mapping @ui
   Scenario: Shift-click with the line tool extends the selection
-    Given a line "Rope" from (300, 300) to (400, 300)
-    And a line "Cord" from (300, 400) to (400, 400)
+    Given a line "Rope" from (100, 120) to (200, 120)
+    And a line "Cord" from (100, 150) to (200, 150)
     And Alice selected "Rope"
     When Alice shift-clicks "Cord" with the line tool
     Then the selection is "Rope, Cord"
@@ -1508,27 +1497,38 @@ Feature: User interface
 
   @UI-25 @mapping @ui
   Scenario: Drawing a room shows its size
-    Given the grid period is 10
     When Alice holds a box with the room tool from (100, 100) to (140, 130) without releasing
     Then Alice's size readout shows "40 × 30"
 
   @UI-25b @mapping @ui
   Scenario: Resizing a POI shows its size
-    Given the grid period is 10
     Given a POI "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     When Alice holds the bottom-right handle of "Altar" at (160, 150) without releasing
     Then Alice's size readout shows "60 × 50"
 
+  @UI-25b @ui
+  Scenario: Resizing an image shows its size
+    Given Alice uploaded a 400 by 200 PNG
+    And an image "Map" referencing that upload at (100, 100) sized 100 by 50
+    And Alice selected "Map"
+    When Alice holds the bottom-right handle of "Map" at (178, 130) without releasing
+    Then Alice's size readout shows "80 × 40"
+
+  @UI-25b @ui
+  Scenario: Resizing a note shows its size
+    Given a note "Scrap" at (100, 100) sized 40 by 20
+    And Alice selected "Scrap"
+    When Alice holds the bottom-right handle of "Scrap" at (163, 147) without releasing
+    Then Alice's size readout shows "60 × 50"
+
   @UI-25c @mapping @ui
   Scenario: The readout shows the snapped size
-    Given the grid period is 10
     When Alice holds a box with the room tool from (100, 100) to (143, 127) without releasing
     Then Alice's size readout shows "40 × 30"
 
   @UI-25 @UI-8c @poikinds @mapping @ui
   Scenario: Drawing a POI shows its half-grid size
-    Given the grid period is 10
     When Alice holds a box with the POI tool from (100, 100) to (143, 127) without releasing
     Then Alice's size readout shows "45 × 25"
 
@@ -1546,26 +1546,22 @@ Feature: User interface
 
   @UI-26 @mapping @ui
   Scenario: The POI tool places a POI centered on the click
-    Given the grid period is 10
     Given Alice turned snapping off
     When Alice clicks (133, 147) with the POI tool
     Then Alice's model contains a POI at (130.5, 144.5) sized 5 by 5
 
   @UI-26 @UI-8c @poikinds @mapping @ui
   Scenario: A placed POI centers on the nearest half-grid intersection
-    Given the grid period is 10
     When Alice clicks (133, 147) with the POI tool
     Then Alice's model contains a POI at (132.5, 142.5) sized 5 by 5
 
   @UI-26 @poikinds @mapping @ui
-  Scenario: A placed POI is half a grid period square
-    Given the grid period is 20
+  Scenario: A placed POI is half a square
     When Alice clicks (133, 147) with the POI tool
-    Then Alice's model contains a POI at (125, 145) sized 10 by 10
+    Then Alice's model contains a POI at (132.5, 142.5) sized 5 by 5
 
   @UI-26h @UI-8c @poikinds @mapping @ui
   Scenario: The POI tool set to point places a point
-    Given the grid period is 10
     Given Alice selected the POI tool
     And Alice picked shape "point" in the popover
     When Alice clicks (133, 147) with the POI tool
@@ -1581,7 +1577,6 @@ Feature: User interface
 
   @UI-26b @UI-27 @poikinds @mapping @ui
   Scenario: The POI tool set to polygon starts a polygon inside a room
-    Given the grid period is 10
     Given a rect room "Hall" at (100, 100) sized 100 by 100
     And Alice selected the POI tool
     And Alice picked shape "poly" in the popover
@@ -1609,7 +1604,6 @@ Feature: User interface
 
   @UI-26c @UI-26d @mapping @ui
   Scenario: A POI placed near a wall lands on the wall
-    Given the grid period is 10
     Given a rect room "Hall" at (103, 100) sized 100 by 100
     When Alice clicks (106, 147) with the POI tool
     Then Alice's render list has the center of the new POI at (103, 145)
@@ -1623,29 +1617,25 @@ Feature: User interface
     And the new POI is a child of "Hall" in Alice's model
 
   @UI-26c @mapping @ui
-  Scenario: A POI placed beyond 0.4 of a grid period from a wall snaps to the grid
-    Given the grid period is 10
+  Scenario: A POI placed beyond 0.4 of a square from a wall snaps to the grid
     Given a rect room "Hall" at (103.5, 100) sized 100 by 100
     When Alice clicks (108, 150) with the POI tool
     Then Alice's render list has the center of the new POI at (110, 150)
 
   @UI-26c @mapping @ui
   Scenario: A POI in the cell beside a wall stays on the grid
-    Given the grid period is 10
     Given a rect room "Hall" at (100, 100) sized 100 by 100
     When Alice clicks (110, 150) with the POI tool
     Then Alice's render list has the center of the new POI at (110, 150)
 
   @UI-26c @poikinds @mapping @ui
-  Scenario: A POI placed beyond one grid period of every wall snaps to the half-grid
-    Given the grid period is 10
+  Scenario: A POI placed beyond one square of every wall snaps to the half-grid
     Given a rect room "Hall" at (100, 100) sized 100 by 100
     When Alice clicks (133, 147) with the POI tool
     Then Alice's render list has the center of the new POI at (135, 145)
 
   @UI-26c @UI-26h @poikinds @mapping @ui
   Scenario: A point placed near a wall lands on the wall
-    Given the grid period is 10
     Given a rect room "Hall" at (103, 100) sized 100 by 100
     And Alice selected the POI tool
     And Alice picked shape "point" in the popover
@@ -1655,7 +1645,6 @@ Feature: User interface
 
   @UI-26c @poikinds @mapping @ui
   Scenario: A dragged POI lands on the nearest wall
-    Given the grid period is 10
     Given a rect room "Hall" at (100, 100) sized 103 by 100
     And a POI "Gate" at (140, 140) sized 10 by 10
     When Alice drags "Gate" so its center lands at (200, 163)
@@ -1680,10 +1669,10 @@ Feature: User interface
 
   @UI-26c @mapping @ui
   Scenario: Between two equally near rooms the room clicked inside takes the POI
-    Given a rect room "Hall" at (100, 100) sized 203 by 200
-    And a rect room "Closet" at (257, 180) sized 40 by 40
-    When Alice clicks (300, 200) with the POI tool
-    Then Alice's render list has the center of the new POI at (303, 200)
+    Given a rect room "Hall" at (40, 40) sized 153 by 120
+    And a rect room "Closet" at (147, 100) sized 40 by 40
+    When Alice clicks (190, 120) with the POI tool
+    Then Alice's render list has the center of the new POI at (193, 120)
     And the new POI is a child of "Hall" in Alice's model
 
   @UI-26g @mapping @ui
@@ -1712,7 +1701,6 @@ Feature: User interface
 
   @UI-26d @mapping @ui
   Scenario: A POI near an ellipse room lands on its outline
-    Given the grid period is 10
     Given an ellipse room "Tower" at (97, 97) sized 106 by 106
     When Alice clicks (189, 117) with the POI tool
     Then Alice's render list has the center of the new POI at (189.89, 115.1)
@@ -1726,7 +1714,6 @@ Feature: User interface
 
   @UI-26e @poikinds @mapping @ui
   Scenario: A polygon POI does not snap to a wall
-    Given the grid period is 10
     Given a rect room "Hall" at (103, 100) sized 100 by 100
     And a poly POI "Spire" at (140, 140) sized 10 by 10 with points (0.5, 0) (1, 1) (0, 1)
     When Alice drags "Spire" so its center lands at (106, 147)
@@ -1734,7 +1721,6 @@ Feature: User interface
 
   @UI-26f @mapping @ui
   Scenario: A dragged POI shows where it will land on a wall
-    Given the grid period is 10
     Given a rect room "Hall" at (100, 100) sized 103 by 100
     And a POI "Gate" at (140, 140) sized 10 by 10
     When Alice holds "Gate" so its center is at (200, 163) without releasing
@@ -1742,75 +1728,134 @@ Feature: User interface
     And Alice sent no op during the gesture
 
   @UI-27 @mapping @ui
-  Scenario: Clicks with the room tool draw a polygon
+  Scenario: Clicks with the room tool set to polygon draw a polygon
+    Given Alice selected the room tool
+    And Alice picked shape "poly" in the popover
     When Alice clicks points (100, 100) and (200, 100) with the room tool
     Then Alice is drawing a polygon through (100, 100) (200, 100)
     And Alice sent no op during the gesture
 
   @UI-27b @mapping @ui
   Scenario: Enter finishes a polygon
-    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the room tool
+    Given Alice selected the room tool
+    And Alice picked shape "poly" in the popover
+    When Alice clicks points (40, 40), (140, 40), and (90, 140) with the room tool
     And Alice presses Enter
     Then Alice sent exactly 1 op during the gesture
-    And Alice's render list outlines the new room through (100, 100) (200, 100) (150, 200)
+    And Alice's render list outlines the new room through (40, 40) (140, 40) (90, 140)
 
   @UI-27b @poikinds @mapping @ui
   Scenario: Enter finishes a POI polygon
     Given Alice selected the POI tool
     And Alice picked shape "poly" in the popover
-    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the POI tool
+    When Alice clicks points (40, 40), (140, 40), and (90, 140) with the POI tool
     And Alice presses Enter
     Then Alice sent exactly 1 op during the gesture
-    And Alice's render list outlines the new POI through (100, 100) (200, 100) (150, 200)
+    And Alice's render list outlines the new POI through (40, 40) (140, 40) (90, 140)
 
   @UI-27b @mapping @ui
   Scenario: Clicking the first vertex finishes a polygon
-    When Alice clicks points (100, 100), (200, 100), (150, 200), and (100, 100) with the room tool
+    Given Alice selected the room tool
+    And Alice picked shape "poly" in the popover
+    When Alice clicks points (40, 40), (140, 40), (90, 140), and (40, 40) with the room tool
     Then Alice sent exactly 1 op during the gesture
-    And Alice's render list outlines the new room through (100, 100) (200, 100) (150, 200)
+    And Alice's render list outlines the new room through (40, 40) (140, 40) (90, 140)
 
   @UI-27b @mapping @ui
   Scenario: A double-click finishes a polygon
-    When Alice clicks points (100, 100) and (200, 100) with the room tool
-    And Alice double-clicks (150, 200) with the room tool
+    Given Alice selected the room tool
+    And Alice picked shape "poly" in the popover
+    When Alice clicks points (40, 40) and (140, 40) with the room tool
+    And Alice double-clicks (90, 140) with the room tool
     Then Alice sent exactly 1 op during the gesture
-    And Alice's render list outlines the new room through (100, 100) (200, 100) (150, 200)
+    And Alice's render list outlines the new room through (40, 40) (140, 40) (90, 140)
 
   @UI-27b @OBJ-16 @mapping @ui
   Scenario: A finished polygon's box fits its vertices
-    Given the grid period is 10
-    When Alice clicks points (120, 100), (200, 140), and (100, 180) with the room tool
+    Given Alice selected the room tool
+    And Alice picked shape "poly" in the popover
+    When Alice clicks points (60, 40), (140, 80), and (40, 120) with the room tool
     And Alice presses Enter
-    Then Alice's model contains a room at (100, 100) sized 100 by 80
+    Then Alice's model contains a room at (40, 40) sized 100 by 80
     And the new room has points (0.2, 0) (1, 0.5) (0, 1) in Alice's model
 
   @UI-27b @mapping @ui
   Scenario: A polygon of two vertices adds nothing
+    Given Alice selected the room tool
+    And Alice picked shape "poly" in the popover
     When Alice clicks points (100, 100) and (200, 100) with the room tool
     And Alice presses Enter
     Then Alice sent no op during the gesture
 
   @UI-27d @mapping @ui
   Scenario: Esc abandons a polygon
-    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the room tool
+    Given Alice selected the room tool
+    And Alice picked shape "poly" in the popover
+    When Alice clicks points (40, 40), (140, 40), and (90, 140) with the room tool
     And Alice presses Esc
     Then Alice sent no op during the gesture
     And Alice is drawing no polygon
 
   @UI-27d @mapping @ui
   Scenario: Choosing another tool abandons a polygon
-    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the room tool
+    Given Alice selected the room tool
+    And Alice picked shape "poly" in the popover
+    When Alice clicks points (40, 40), (140, 40), and (90, 140) with the room tool
     And Alice selects the select tool
     Then Alice sent no op during the gesture
     And Alice is drawing no polygon
 
+  @UI-60 @mapping @ui
+  Scenario: The room tool places a room centered on a click
+    Given Alice turned snapping off
+    When Alice clicks (133, 147) with the room tool
+    Then Alice's model contains a room at (113, 132) sized 40 by 30
+    And the new room has shape "rect" in Alice's model
+
+  @UI-60 @UI-8b @mapping @ui
+  Scenario: A click-placed room snaps its corner to the grid
+    When Alice clicks (133, 147) with the room tool
+    Then Alice's model contains a room at (110, 130) sized 40 by 30
+
+  @UI-60 @UI-33c @mapping @ui
+  Scenario: A click-placed room takes the room tool's shape
+    Given Alice selected the room tool
+    And Alice picked shape "ellipse" in the popover
+    When Alice clicks (150, 150) with the room tool
+    Then the new room has shape "ellipse" in Alice's model
+
+  @UI-60 @UI-33g @mapping @ui
+  Scenario: A click-placed room takes a typed size
+    Given Alice turned snapping off
+    And Alice selected the room tool
+    And Alice typed width 60 in the popover
+    And Alice typed height 50 in the popover
+    When Alice clicks (100, 100) with the room tool
+    Then Alice's model contains a room at (70, 75) sized 60 by 50
+
+  @UI-24b @UI-60 @mapping @ui
+  Scenario: A click-placed room becomes the selection
+    When Alice clicks (150, 150) with the room tool
+    Then the selection is the new room
+
+  @UI-24g @UI-60 @mapping @ui
+  Scenario: Placing a room by a click returns to the select tool
+    When Alice clicks (150, 150) with the room tool
+    Then the select tool is active
+
+  @UI-24j @UI-60 @mapping @ui
+  Scenario: A room placed by a shift-click keeps the room tool
+    When Alice shift-clicks (133, 147) with the room tool
+    Then Alice's model contains a room at (110, 130) sized 40 by 30
+    And the room tool is active
+
   @UI-28 @mapping @ui
   Scenario: Dragging a vertex handle moves the vertex
-    Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0) (0.5, 1)
+    Given a poly room "Hall" at (40, 20) sized 100 by 70 with points (0, 0) (1, 0) (0.5, 1)
     And Alice selected "Hall"
-    When Alice drags the vertex of "Hall" at (150, 200) to (100, 300)
+    When Alice drags the vertex of "Hall" at (90, 90) to (40, 160)
     Then Alice sent exactly 1 op during the gesture
-    And "Hall" has size 100 by 200 in Alice's model
+    And "Hall" has size 100 by 140 in Alice's model
     And "Hall" has points (0, 0) (1, 0) (0, 1) in Alice's model
 
   @UI-28 @mapping @ui
@@ -1833,17 +1878,17 @@ Feature: User interface
 
   @UI-28c @mapping @ui
   Scenario: Double-clicking a vertex handle removes the vertex
-    Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0) (1, 1) (0, 1)
+    Given a poly room "Hall" at (40, 40) sized 100 by 100 with points (0, 0) (1, 0) (1, 1) (0, 1)
     And Alice selected "Hall"
-    When Alice double-clicks the vertex of "Hall" at (200, 200)
+    When Alice double-clicks the vertex of "Hall" at (140, 140)
     Then Alice sent exactly 1 op during the gesture
     And "Hall" has points (0, 0) (1, 0) (0, 1) in Alice's model
 
   @UI-28c @mapping @ui
   Scenario: A polygon keeps its last three vertices
-    Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0) (0.5, 1)
+    Given a poly room "Hall" at (40, 40) sized 100 by 100 with points (0, 0) (1, 0) (0.5, 1)
     And Alice selected "Hall"
-    When Alice double-clicks the vertex of "Hall" at (150, 200)
+    When Alice double-clicks the vertex of "Hall" at (90, 140)
     Then Alice sent no op during the gesture
 
   @UI-29 @mapping @ui
@@ -1880,11 +1925,11 @@ Feature: User interface
   @UI-30 @ui
   Scenario: Dragging a selected image's label moves only the label
     Given Alice uploaded a 300 by 200 PNG
-    And an image "Map" referencing that upload at (100, 100) sized 300 by 200 labelled "Cellar"
+    And an image "Map" referencing that upload at (40, 40) sized 75 by 50 labelled "Cellar"
     And Alice selected "Map"
     When Alice drags the label of "Map" by (50, -30)
     Then Alice sent exactly 1 op during the gesture
-    And "Map" is at (100, 100) in Alice's model
+    And "Map" is at (40, 40) in Alice's model
     And "Map" has label offset (50, -30) in Alice's model
 
   @UI-30 @mapping @ui
@@ -1896,7 +1941,6 @@ Feature: User interface
 
   @UI-30b @mapping @ui
   Scenario: Dragging the label of an unselected POI moves the POI
-    Given the grid period is 10
     Given a POI "Gate" at (100, 100) sized 10 by 10 labelled "Gate"
     When Alice drags the label of "Gate" by (50, 30)
     Then "Gate" is at (150, 130) in Alice's model
@@ -1937,13 +1981,13 @@ Feature: User interface
   @UI-31d @poikinds @mapping @ui
   Scenario: A click on a point POI's dot selects it
     Given a point POI "Well" at (150, 150)
-    When Alice clicks (152, 151) with the select tool
+    When Alice clicks (150.5, 150.5) with the select tool
     Then the selection is "Well"
 
   @UI-31d @LINE-5 @poikinds @mapping @ui
   Scenario: A line end released on a point POI's dot attaches to it
-    Given a point POI "Well" at (300, 300)
-    When Alice drags with the line tool from (100, 100) to (301, 302)
+    Given a point POI "Well" at (150, 120)
+    When Alice drags with the line tool from (100, 100) to (150.25, 120.5)
     Then the new line's last end is attached to "Well"
 
   @UI-31e @poikinds @mapping @ui
@@ -1956,13 +2000,13 @@ Feature: User interface
     And "Altar" has size 0 by 0 in Alice's model
 
   @UI-31e @poikinds @mapping @ui
-  Scenario: Picking rect gives a point POI half a grid period square
+  Scenario: Picking rect gives a point POI half a square
     Given a point POI "Well" at (150, 150)
     And Alice selected "Well"
     When Alice picks shape "rect" in the popover
     Then "Well" has shape "rect" in Alice's model
-    And "Well" is at (143.75, 143.75) in Alice's model
-    And "Well" has size 12.5 by 12.5 in Alice's model
+    And "Well" is at (147.5, 147.5) in Alice's model
+    And "Well" has size 5 by 5 in Alice's model
 
   @UI-31b @curves @mapping @ui
   Scenario: A line label sits at the middle of its path
@@ -2024,8 +2068,8 @@ Feature: User interface
 
     Examples:
       | tool  | options               |
-      | room  | "shape, color"        |
-      | POI   | "shape, color"        |
+      | room  | "w, h, shape, color"  |
+      | POI   | "w, h, shape, color"  |
       | line  | "weight, dash, color" |
 
   @UI-33 @mapping @ui
@@ -2038,6 +2082,39 @@ Feature: User interface
       | pan        |
       | select     |
       | note       |
+
+  @UI-61 @mapping @ui
+  Scenario Outline: The popover names the placing tool
+    When Alice selects the <tool> tool
+    Then the popover is titled "<title>"
+
+    Examples:
+      | tool | title        |
+      | room | placing room |
+      | POI  | placing POI  |
+      | line | placing line |
+
+  @UI-61 @mapping @ui
+  Scenario Outline: The popover names the selection
+    Given a rect room "Hall" at (40, 40) sized 40 by 20
+    And a rect room "Crypt" at (100, 40) sized 40 by 20
+    And a note "A" at (160, 40) sized 40 by 40
+    When Alice selects "<names>"
+    Then the popover is titled "<title>"
+
+    Examples:
+      | names       | title              |
+      | Hall        | selected room      |
+      | A           | selected note      |
+      | Hall, Crypt | selected 2 rooms   |
+      | Hall, A     | selected 2 objects |
+
+  @UI-61 @UI-33 @mapping @ui
+  Scenario: A placing tool's title replaces the selection's
+    Given a rect room "Hall" at (100, 100) sized 40 by 20
+    And Alice selected "Hall"
+    When Alice selects the line tool
+    Then the popover is titled "placing line"
 
   @UI-33 @curves @mapping @ui
   Scenario: A placing tool's options replace the selection's properties
@@ -2075,11 +2152,11 @@ Feature: User interface
     Then the new line has dash "dotted" in Alice's model
 
   @UI-33c @mapping @ui
-  Scenario: A polygon takes the tool's color and stays a polygon
+  Scenario: A polygon takes the room tool's color
     Given Alice selected the room tool
-    And Alice picked shape "ellipse" in the popover
+    And Alice picked shape "poly" in the popover
     And Alice picked the fill color "#aa0000" in the popover
-    When Alice clicks points (100, 100), (200, 100), and (150, 200) with the room tool
+    When Alice clicks points (40, 40), (140, 40), and (90, 140) with the room tool
     And Alice presses Enter
     Then the new room has shape "poly" in Alice's model
     And the new room has color "#aa0000" in Alice's model
@@ -2168,6 +2245,61 @@ Feature: User interface
     Then the new POI has shape "poly" in Alice's model
     And the new POI has points (0, 0) (1, 0) (1, 1) (0, 1) in Alice's model
 
+  @UI-33g @mapping @ui
+  Scenario: The room tool's size starts at 40 by 30
+    When Alice selects the room tool
+    Then the popover shows w "40"
+    And the popover shows h "30"
+
+  @UI-33g @mapping @ui
+  Scenario: The POI tool's size starts at 5 by 5
+    When Alice selects the POI tool
+    Then the popover shows w "5"
+    And the popover shows h "5"
+
+  @UI-26 @UI-33g @mapping @ui
+  Scenario: A placed POI takes the POI tool's typed size
+    Given Alice turned snapping off
+    And Alice selected the POI tool
+    And Alice typed width 20 in the popover
+    And Alice typed height 10 in the popover
+    When Alice clicks (133, 147) with the POI tool
+    Then Alice's model contains a POI at (123, 142) sized 20 by 10
+
+  @UI-33c @mapping @ui
+  Scenario: A dragged room ignores the room tool's size
+    Given Alice selected the room tool
+    And Alice typed width 60 in the popover
+    When Alice drags a box with the room tool from (100, 100) to (200, 160)
+    Then Alice's model contains a room at (100, 100) sized 100 by 60
+
+  @UI-33h @mapping @ui
+  Scenario: A non-positive tool size is refused
+    Given Alice selected the room tool
+    When Alice types width 0 in the popover
+    Then the popover shows w "40"
+    And Alice sent no op during the gesture
+
+  @UI-33d @mapping @ui
+  Scenario: Resizing a selected room leaves the room tool's size
+    Given a rect room "Hall" at (100, 100) sized 40 by 20
+    And Alice selected "Hall"
+    And Alice typed width 80 in the popover
+    When Alice selects the room tool
+    Then the popover shows w "40"
+
+  @UI-33b @mapping @ui
+  Scenario Outline: A tool shape without a box hides the size
+    Given Alice selected the <tool> tool
+    When Alice picks shape "<shape>" in the popover
+    Then the popover shows only "shape, color"
+
+    Examples:
+      | tool | shape |
+      | room | poly  |
+      | POI  | point |
+      | POI  | poly  |
+
   @UI-22 @UI-33 @UI-47c @mapping @ui
   Scenario: A color chosen for a tool joins the recent colors
     Given Alice selected the room tool
@@ -2191,54 +2323,51 @@ Feature: User interface
 
   @UI-34d @ui
   Scenario: A paste centers the copy on the pointer
-    Given the grid period is 10
-    Given an ellipse room "Hall" at (100, 100) sized 40 by 20
+    Given an ellipse room "Hall" at (40, 40) sized 40 by 20
     And Alice selected "Hall"
     And Alice pressed Ctrl+C
-    When Alice presses Ctrl+V with the pointer at (300, 200)
-    Then the new room is at (280, 190) in Alice's model
+    When Alice presses Ctrl+V with the pointer at (150, 120)
+    Then the new room is at (130, 110) in Alice's model
     And the new room has shape "ellipse" in Alice's model
 
   @UI-34c @ui
   Scenario: Copying with nothing selected keeps the earlier copy
-    Given a note "A" at (100, 100) sized 40 by 40
+    Given a note "A" at (40, 40) sized 40 by 40
     And Alice selected "A"
     And Alice pressed Ctrl+C
-    And Alice clicked (500, 500) with the select tool
+    And Alice clicked (200, 150) with the select tool
     And Alice pressed Ctrl+C
-    When Alice presses Ctrl+V with the pointer at (300, 300)
+    When Alice presses Ctrl+V with the pointer at (150, 100)
     Then the new note has size 40 by 40 in Alice's model
 
   @UI-34e @ui
   Scenario: A paste snaps to the grid
-    Given the grid period is 10
-    Given a note "A" at (100, 100) sized 40 by 40
+    Given a note "A" at (40, 40) sized 40 by 40
     And Alice selected "A"
     And Alice pressed Ctrl+C
-    When Alice presses Ctrl+V with the pointer at (303, 207)
-    Then the new note is at (280, 190) in Alice's model
+    When Alice presses Ctrl+V with the pointer at (153, 127)
+    Then the new note is at (130, 110) in Alice's model
 
   @UI-34e @ui
   Scenario: A paste inside a room joins that room
-    Given a rect room "Hall" at (200, 100) sized 200 by 200
-    And a note "A" at (10, 10) sized 40 by 40
+    Given a rect room "Hall" at (100, 40) sized 120 by 120
+    And a note "A" at (10, 10) sized 20 by 20
     And Alice selected "A"
     And Alice pressed Ctrl+C
-    When Alice presses Ctrl+V with the pointer at (300, 200)
+    When Alice presses Ctrl+V with the pointer at (160, 100)
     Then the new note is a child of "Hall" in Alice's model
 
   @UI-34e @ROOM-2b @ui
   Scenario: A line pasted inside a room becomes its child
-    Given a rect room "Hall" at (200, 100) sized 200 by 200
+    Given a rect room "Hall" at (100, 40) sized 120 by 120
     And a line "Rope" from (10, 10) to (50, 10)
     And Alice selected "Rope"
     And Alice pressed Ctrl+C
-    When Alice presses Ctrl+V with the pointer at (300, 200)
+    When Alice presses Ctrl+V with the pointer at (160, 100)
     Then the new line is a child of "Hall" in Alice's model
 
   @UI-34f @ui
   Scenario: A paste with the pointer off the board lands beside the original
-    Given the grid period is 10
     Given a note "A" at (100, 100) sized 40 by 40
     And Alice selected "A"
     And Alice pressed Ctrl+C
@@ -2248,77 +2377,77 @@ Feature: User interface
 
   @UI-34g @ui
   Scenario: A paste with nothing copied sends nothing
-    Given a note "A" at (100, 100) sized 40 by 40
+    Given a note "A" at (40, 40) sized 40 by 40
     And Alice selected "A"
-    When Alice presses Ctrl+V with the pointer at (300, 200)
+    When Alice presses Ctrl+V with the pointer at (150, 100)
     Then Alice sent no op during the gesture
 
   @UI-34h @ui
   Scenario: A pasted object becomes the selection
-    Given a note "A" at (100, 100) sized 40 by 40
+    Given a note "A" at (40, 40) sized 40 by 40
     And Alice selected "A"
     And Alice pressed Ctrl+C
-    When Alice presses Ctrl+V with the pointer at (300, 200)
+    When Alice presses Ctrl+V with the pointer at (150, 100)
     Then the selection is the new note
 
   @UI-34i @SYNC-12 @ui
   Scenario: A pasted room brings its contents
-    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    Given a rect room "Hall" at (20, 20) sized 60 by 60
     And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
     And Alice selected "Hall"
     And Alice pressed Ctrl+C
-    When Alice presses Ctrl+V with the pointer at (450, 250)
+    When Alice presses Ctrl+V with the pointer at (150, 110)
     Then Alice sent exactly 1 op during the gesture
-    And the new room is at (400, 200) in Alice's model
+    And the new room is at (120, 80) in Alice's model
     And the new note is a child of the new room in Alice's model
     And the new note is at (10, 10) in Alice's model
 
   @UI-34i @ui
   Scenario: A pasted room brings the lines inside it
-    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    Given a rect room "Hall" at (20, 20) sized 60 by 60
     And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
     And a line "Rope" from "A" to "Hall" inside "Hall"
     And Alice selected "Hall"
     And Alice pressed Ctrl+C
-    When Alice presses Ctrl+V with the pointer at (450, 250)
+    When Alice presses Ctrl+V with the pointer at (150, 110)
     Then the new line is a child of the new room in Alice's model
 
   @UI-34h @UI-34i @ui
   Scenario: A pasted room becomes the selection without its contents
-    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    Given a rect room "Hall" at (20, 20) sized 60 by 60
     And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
     And Alice selected "Hall"
     And Alice pressed Ctrl+C
-    When Alice presses Ctrl+V with the pointer at (450, 250)
+    When Alice presses Ctrl+V with the pointer at (150, 110)
     Then the selection is the new room
 
   @UI-34j @ui
   Scenario: A pasted line comes detached
-    Given a note "A" at (100, 100) sized 40 by 40
-    And a straight line "Rope" from "A" to (300, 120)
+    Given a note "A" at (40, 40) sized 20 by 20
+    And a straight line "Rope" from "A" to (150, 50)
     And Alice selected "Rope"
     And Alice pressed Ctrl+C
-    When Alice presses Ctrl+V with the pointer at (210, 320)
-    Then the new line's ends are at (120, 320) and (300, 320)
+    When Alice presses Ctrl+V with the pointer at (100, 130)
+    Then the new line's ends are at (50, 130) and (150, 130)
     And the first end of the new line is Free in Alice's model
 
   @UI-34k @ui
   Scenario: Undo removes a pasted room with its contents
-    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    Given a rect room "Hall" at (20, 20) sized 60 by 60
     And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
     And Alice selected "Hall"
     And Alice pressed Ctrl+C
-    And Alice pressed Ctrl+V with the pointer at (450, 250)
+    And Alice pressed Ctrl+V with the pointer at (150, 110)
     When Alice presses undo
     Then Alice's model holds 2 objects
 
   @UI-34k @ui
   Scenario: Each paste of a copy adds a new object
-    Given a note "A" at (100, 100) sized 40 by 40
+    Given a note "A" at (40, 40) sized 40 by 40
     And Alice selected "A"
     And Alice pressed Ctrl+C
-    And Alice pressed Ctrl+V with the pointer at (300, 200)
-    When Alice presses Ctrl+V with the pointer at (400, 200)
+    And Alice pressed Ctrl+V with the pointer at (150, 100)
+    When Alice presses Ctrl+V with the pointer at (200, 100)
     Then Alice's model holds 3 objects
 
   @UI-34l @ui
@@ -2340,43 +2469,40 @@ Feature: User interface
 
   @UI-34m @ui
   Scenario: A copy outlasts a reload
-    Given the grid period is 10
-    Given a note "A" at (100, 100) sized 40 by 40
+    Given a note "A" at (40, 40) sized 40 by 40
     And Alice selected "A"
     And Alice pressed Ctrl+C
     And Alice reloaded the page
-    When Alice presses Ctrl+V with the pointer at (300, 200)
-    Then the new note is at (280, 180) in Alice's model
+    When Alice presses Ctrl+V with the pointer at (150, 100)
+    Then the new note is at (130, 80) in Alice's model
 
   @UI-34m @ui
   Scenario: An image copied after an object is pasted instead of it
-    Given a note "A" at (100, 100) sized 40 by 40
+    Given a note "A" at (40, 40) sized 40 by 40
     And Alice selected "A"
     And Alice pressed Ctrl+C
     And Alice has a 400 by 200 image on the clipboard
-    When Alice presses Ctrl+V with the pointer at (500, 300)
+    When Alice presses Ctrl+V with the pointer at (150, 100)
     Then Alice's model contains an image
 
   @UI-34m @ui
   Scenario: An object copied after an image is pasted instead of it
-    Given the grid period is 10
     Given Alice has a 400 by 200 image on the clipboard
-    And a note "A" at (100, 100) sized 40 by 40
+    And a note "A" at (40, 40) sized 40 by 40
     And Alice selected "A"
     And Alice pressed Ctrl+C
-    When Alice presses Ctrl+V with the pointer at (300, 200)
+    When Alice presses Ctrl+V with the pointer at (150, 100)
     Then Alice sent no upload during the gesture
-    And the new note is at (280, 180) in Alice's model
+    And the new note is at (130, 80) in Alice's model
 
   @UI-34n @ui
   Scenario: A copied note pastes into another chamber
-    Given a note "A" at (100, 100) sized 40 by 40
+    Given a note "A" at (40, 40) sized 40 by 40
     And Alice selected "A"
     And Alice pressed Ctrl+C
     And Alice moved to another chamber
-    And the grid period is 10
-    When Alice presses Ctrl+V with the pointer at (300, 200)
-    Then the new note is at (280, 180) in Alice's model
+    When Alice presses Ctrl+V with the pointer at (150, 100)
+    Then the new note is at (130, 80) in Alice's model
 
   @UI-34n @ui
   Scenario: A copied image is refused in another chamber
@@ -2384,19 +2510,19 @@ Feature: User interface
     And Alice selected "Map"
     And Alice pressed Ctrl+C
     And Alice moved to another chamber
-    When Alice presses Ctrl+V with the pointer at (300, 200)
+    When Alice presses Ctrl+V with the pointer at (150, 100)
     Then Alice sent no op during the gesture
     And Alice has 1 notice
 
   @UI-34n @ui
   Scenario: A copied room holding an image is refused in another chamber
-    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    Given a rect room "Hall" at (20, 20) sized 60 by 60
     And Alice uploaded a 300 by 200 red PNG
-    And an image "Map" referencing that upload at (10, 10) sized 60 by 40 inside "Hall"
+    And an image "Map" referencing that upload at (10, 10) sized 30 by 20 inside "Hall"
     And Alice selected "Hall"
     And Alice pressed Ctrl+C
     And Alice moved to another chamber
-    When Alice presses Ctrl+V with the pointer at (300, 200)
+    When Alice presses Ctrl+V with the pointer at (150, 100)
     Then Alice sent no op during the gesture
     And Alice has 1 notice
 
@@ -2464,66 +2590,63 @@ Feature: User interface
 
   @UI-34d @ui
   Scenario: Pasting several objects keeps their arrangement
-    Given the grid period is 10
-    Given a note "A" at (100, 100) sized 40 by 40
-    And a note "B" at (200, 100) sized 40 by 40
+    Given a note "A" at (20, 20) sized 20 by 20
+    And a note "B" at (60, 20) sized 20 by 20
     And Alice selected "A, B"
     And Alice pressed Ctrl+C
-    When Alice presses Ctrl+V with the pointer at (500, 300)
-    Then a note exists at (430, 280) in Alice's model
-    And a note exists at (530, 280) in Alice's model
+    When Alice presses Ctrl+V with the pointer at (150, 100)
+    Then a note exists at (120, 90) in Alice's model
+    And a note exists at (160, 90) in Alice's model
 
   @UI-34 @SYNC-12 @ui
   Scenario: A paste of several objects sends one op
-    Given a note "A" at (100, 100) sized 40 by 40
-    And a note "B" at (200, 100) sized 40 by 40
+    Given a note "A" at (20, 20) sized 20 by 20
+    And a note "B" at (60, 20) sized 20 by 20
     And Alice selected "A, B"
     And Alice pressed Ctrl+C
-    When Alice presses Ctrl+V with the pointer at (500, 300)
+    When Alice presses Ctrl+V with the pointer at (150, 100)
     Then Alice sent exactly 1 op during the gesture
 
   @UI-34e @ui
   Scenario: A paste of several objects snaps the first copied object
-    Given the grid period is 10
-    Given a note "A" at (100, 100) sized 40 by 40
-    And a note "B" at (203, 100) sized 40 by 40
+    Given a note "A" at (20, 20) sized 20 by 20
+    And a note "B" at (63, 20) sized 20 by 20
     And Alice selected "A, B"
     And Alice pressed Ctrl+C
-    When Alice presses Ctrl+V with the pointer at (503, 304)
-    Then a note exists at (430, 280) in Alice's model
-    And a note exists at (533, 280) in Alice's model
+    When Alice presses Ctrl+V with the pointer at (153, 104)
+    Then a note exists at (120, 90) in Alice's model
+    And a note exists at (163, 90) in Alice's model
 
   @UI-34h @ui
   Scenario: Pasted objects become the selection
-    Given a note "A" at (100, 100) sized 40 by 40
-    And a note "B" at (200, 100) sized 40 by 40
+    Given a note "A" at (20, 20) sized 20 by 20
+    And a note "B" at (60, 20) sized 20 by 20
     And Alice selected "A, B"
     And Alice pressed Ctrl+C
-    When Alice presses Ctrl+V with the pointer at (500, 300)
+    When Alice presses Ctrl+V with the pointer at (150, 100)
     Then the selection is the 2 new notes
 
   @UI-34o @ui
   Scenario: A line between copied objects stays attached to their copies
-    Given a note "A" at (100, 100) sized 40 by 40
-    And a note "B" at (300, 100) sized 40 by 40
+    Given a note "A" at (20, 20) sized 20 by 20
+    And a note "B" at (100, 20) sized 20 by 20
     And a straight line "Rope" from "A" to "B"
     And Alice selected "A, B, Rope"
     And Alice pressed Ctrl+C
-    When Alice presses Ctrl+V with the pointer at (300, 400)
+    When Alice presses Ctrl+V with the pointer at (100, 120)
     Then both ends of the new line are attached to new notes in Alice's model
 
   @UI-34p @ui
   Scenario: A child copied with its room is pasted once
-    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    Given a rect room "Hall" at (20, 20) sized 60 by 60
     And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
     And Alice selected "Hall, A"
     And Alice pressed Ctrl+C
-    When Alice presses Ctrl+V with the pointer at (450, 250)
+    When Alice presses Ctrl+V with the pointer at (150, 110)
     Then Alice's model holds 4 objects
 
   @UI-48 @ui
   Scenario: Duplicating a selection adds a copy of each object
-    Given the grid period is 10
     Given a note "A" at (100, 100) sized 40 by 40
     And a note "B" at (200, 100) sized 40 by 40
     And Alice selected "A, B"
@@ -2534,7 +2657,6 @@ Feature: User interface
 
   @UI-48 @ui
   Scenario: A duplicate keeps the original's shape
-    Given the grid period is 10
     Given an ellipse room "Hall" at (100, 100) sized 40 by 20
     And Alice selected "Hall"
     When Alice presses Ctrl+D
@@ -2543,7 +2665,6 @@ Feature: User interface
 
   @UI-48 @ui
   Scenario: A duplicated room brings its children
-    Given the grid period is 10
     Given a rect room "Hall" at (100, 100) sized 100 by 100
     And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
     And Alice selected "Hall"
@@ -2555,7 +2676,6 @@ Feature: User interface
 
   @UI-48 @ui
   Scenario: A duplicated room brings the lines inside it
-    Given the grid period is 10
     Given a rect room "Hall" at (100, 100) sized 100 by 100
     And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
     And a line "Rope" from "A" to "Hall" inside "Hall"
@@ -2565,8 +2685,8 @@ Feature: User interface
 
   @UI-48 @ui
   Scenario: A line between duplicated objects stays attached to their copies
-    Given a note "A" at (100, 100) sized 40 by 40
-    And a note "B" at (300, 100) sized 40 by 40
+    Given a note "A" at (20, 20) sized 20 by 20
+    And a note "B" at (100, 20) sized 20 by 20
     And a straight line "Rope" from "A" to "B"
     And Alice selected "A, B, Rope"
     When Alice presses Ctrl+D
@@ -2580,18 +2700,17 @@ Feature: User interface
 
   @UI-48b @ui
   Scenario: Duplicating leaves the clipboard unchanged
-    Given a note "A" at (100, 100) sized 40 by 40
+    Given a note "A" at (40, 40) sized 40 by 40
     And Alice selected "A"
     And Alice pressed Ctrl+C
-    And a note "B" at (400, 100) sized 80 by 80
+    And a note "B" at (100, 40) sized 60 by 60
     And Alice selected "B"
     When Alice presses Ctrl+D
-    And Alice presses Ctrl+V with the pointer at (300, 300)
+    And Alice presses Ctrl+V with the pointer at (200, 140)
     Then the new note has size 40 by 40 in Alice's model
 
   @UI-48c @ui
   Scenario: A duplicate lands beside the original
-    Given the grid period is 10
     Given a note "A" at (100, 100) sized 40 by 40
     And Alice selected "A"
     When Alice presses Ctrl+D
@@ -2599,7 +2718,6 @@ Feature: User interface
 
   @UI-48d @ui
   Scenario: A duplicate snaps to the grid
-    Given the grid period is 10
     Given a note "A" at (103, 107) sized 40 by 40
     And Alice selected "A"
     When Alice presses Ctrl+D
@@ -2615,7 +2733,6 @@ Feature: User interface
 
   @UI-48d @ui
   Scenario: Duplicating several objects snaps the first copied object
-    Given the grid period is 10
     Given a note "A" at (100, 100) sized 40 by 40
     And a note "B" at (203, 100) sized 40 by 40
     And Alice selected "A, B"
@@ -2681,89 +2798,87 @@ Feature: User interface
 
   @UI-36 @ui
   Scenario: A drag around nothing clears the selection
-    Given a note "A" at (100, 100) sized 40 by 40
+    Given a note "A" at (40, 40) sized 40 by 40
     And Alice selected "A"
-    When Alice drags from (300, 300) to (400, 400)
+    When Alice drags from (150, 100) to (200, 150)
     Then nothing is selected
 
   @UI-36b @ui
   Scenario: A shift-drag on empty board adds to the selection
-    Given a note "A" at (100, 100) sized 40 by 40
-    And a note "B" at (300, 100) sized 40 by 40
+    Given a note "A" at (20, 20) sized 20 by 20
+    And a note "B" at (100, 20) sized 20 by 20
     And Alice selected "A"
-    When Alice shift-drags from (280, 80) to (360, 160)
+    When Alice shift-drags from (90, 10) to (130, 50)
     Then the selection is "A, B"
 
   @UI-37 @ui
   Scenario: Dragging a selected object moves the whole selection
-    Given a note "A" at (100, 100) sized 40 by 40
-    And a note "B" at (200, 100) sized 40 by 40
+    Given a note "A" at (20, 20) sized 20 by 20
+    And a note "B" at (70, 20) sized 20 by 20
     And Alice selected "A, B"
-    When Alice drags "A" so its anchor lands at (100, 300)
-    Then "B" is at (200, 300) in Alice's model
+    When Alice drags "A" so its anchor lands at (20, 100)
+    Then "B" is at (70, 100) in Alice's model
 
   @UI-37b @ui
   Scenario: Dragging an unselected object moves it alone
-    Given a note "A" at (100, 100) sized 40 by 40
-    And a note "B" at (200, 100) sized 40 by 40
-    And a note "C" at (300, 100) sized 40 by 40
+    Given a note "A" at (20, 20) sized 20 by 20
+    And a note "B" at (70, 20) sized 20 by 20
+    And a note "C" at (120, 20) sized 20 by 20
     And Alice selected "A, B"
-    When Alice drags "C" so its anchor lands at (300, 300)
-    Then "A" is at (100, 100) in Alice's model
+    When Alice drags "C" so its anchor lands at (120, 100)
+    Then "A" is at (20, 20) in Alice's model
     And the selection is "C"
 
   @UI-37c @mapping @ui
   Scenario: A group move snaps the dragged object
-    Given the grid period is 10
-    Given a note "A" at (100, 100) sized 40 by 40
-    And a note "B" at (203, 100) sized 40 by 40
+    Given a note "A" at (20, 20) sized 20 by 20
+    And a note "B" at (63, 20) sized 20 by 20
     And Alice selected "A, B"
-    When Alice drags "A" so its anchor lands at (153, 207)
-    Then "A" is at (150, 210) in Alice's model
-    And "B" is at (253, 210) in Alice's model
+    When Alice drags "A" so its anchor lands at (53, 107)
+    Then "A" is at (50, 110) in Alice's model
+    And "B" is at (93, 110) in Alice's model
 
   @UI-37d @poikinds @mapping @ui
   Scenario: A group move snaps no POI to a room's outline
-    Given the grid period is 10
-    Given a rect room "Hall" at (100, 100) sized 100 by 100
-    And a POI "Gate" at (302, 100) sized 10 by 10
-    And a note "A" at (400, 100) sized 40 by 40
+    Given a rect room "Hall" at (20, 20) sized 80 by 80
+    And a POI "Gate" at (152, 20) sized 10 by 10
+    And a note "A" at (200, 20) sized 20 by 20
     And Alice selected "A, Gate"
-    When Alice drags "A" so its anchor lands at (290, 100)
-    Then Alice's render list has the first corner of "Gate" at (192, 100)
+    When Alice drags "A" so its anchor lands at (140, 20)
+    Then Alice's render list has the first corner of "Gate" at (92, 20)
 
   @UI-37e @mapping @ui
   Scenario: A child moves with its selected room
-    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    Given a rect room "Hall" at (20, 20) sized 60 by 60
     And a note "A" at (10, 10) sized 20 by 20 inside "Hall"
     And Alice selected "Hall, A"
-    When Alice drags "Hall" so its anchor lands at (300, 100)
+    When Alice drags "Hall" so its anchor lands at (120, 60)
     Then "A" is at (10, 10) in Alice's model
     And "A" is a child of "Hall" in Alice's model
 
   @UI-37e @curves @ui
   Scenario: A line inside a moved room gets no patch of its own
-    Given a rect room "Hall" at (100, 100) sized 100 by 100
-    And a line "Rope" anchored at (10, 10) from (10, 10) to (60, 10) bending at (30, 40) inside "Hall"
+    Given a rect room "Hall" at (20, 20) sized 60 by 60
+    And a line "Rope" anchored at (10, 10) from (10, 10) to (50, 10) bending at (30, 40) inside "Hall"
     And Alice selected "Hall, Rope"
-    When Alice drags "Hall" so its anchor lands at (300, 100)
+    When Alice drags "Hall" so its anchor lands at (120, 60)
     Then Alice sent exactly 1 op during the gesture
 
   @UI-37e @mapping @ui
   Scenario: A group move leaves a fully attached line unpatched
-    Given a note "A" at (100, 100) sized 40 by 40
-    And a note "B" at (300, 100) sized 40 by 40
+    Given a note "A" at (20, 20) sized 20 by 20
+    And a note "B" at (100, 20) sized 20 by 20
     And a straight line "Rope" from "A" to "B"
     And Alice selected "A, B, Rope"
-    When Alice drags "A" so its anchor lands at (100, 300)
+    When Alice drags "A" so its anchor lands at (20, 100)
     Then Alice's last op sent is a batch of 2 updates
 
   @UI-37f @mapping @ui
   Scenario: A group move parents each object where it lands
-    Given a rect room "Hall" at (300, 100) sized 100 by 100
-    And a note "A" at (100, 300) sized 20 by 20
-    And a note "B" at (100, 100) sized 20 by 20
+    Given a rect room "Hall" at (120, 20) sized 80 by 60
+    And a note "A" at (20, 100) sized 10 by 10
+    And a note "B" at (20, 40) sized 10 by 10
     And Alice selected "A, B"
-    When Alice drags "A" so its anchor lands at (340, 340)
+    When Alice drags "A" so its anchor lands at (140, 120)
     Then "B" is a child of "Hall" in Alice's model
     And "A" has no parent in Alice's model

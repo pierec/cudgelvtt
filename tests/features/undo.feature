@@ -65,7 +65,7 @@ Feature: Undo and redo
   @UNDO-6 @ui
   Scenario: Undoing a move restores the position
     Given a note "Scrap" at (40, 40)
-    And Alice dragged "Scrap" to (200, 200)
+    And Alice dragged "Scrap" to (150, 120)
     When Alice presses undo
     Then "Scrap" is at (40, 40) in Alice's model
 
@@ -73,11 +73,11 @@ Feature: Undo and redo
   Scenario: A later edit by someone else blocks the undo
     Given a board open for Bob in the same chamber
     And a note "Scrap" at (40, 40)
-    And Alice dragged "Scrap" to (200, 200)
-    And Bob dragged "Scrap" to (300, 300)
+    And Alice dragged "Scrap" to (150, 120)
+    And Bob dragged "Scrap" to (200, 150)
     When Alice presses undo
     Then Alice has 1 notice
-    And "Scrap" is at (300, 300) in Alice's model
+    And "Scrap" is at (200, 150) in Alice's model
     And Alice's undo depth is 0
 
   @UNDO-7 @ui
@@ -157,8 +157,8 @@ Feature: Undo and redo
 
   @UNDO-7c @mapping @ui
   Scenario: Undoing a POI delete re-attaches lines
-    Given a POI "Gate" at (200, 200) sized 10 by 10
-    And a line "Rope" from (300, 300) to "Gate"
+    Given a POI "Gate" at (150, 120) sized 10 by 10
+    And a line "Rope" from (200, 160) to "Gate"
     And Alice deleted "Gate"
     When Alice presses undo
     Then the last end of "Rope" is attached to "Gate" in Alice's model
@@ -177,10 +177,10 @@ Feature: Undo and redo
   @UNDO-8 @ui
   Scenario: Redo re-applies an undone move
     Given a note "Scrap" at (40, 40)
-    And Alice dragged "Scrap" to (200, 200)
+    And Alice dragged "Scrap" to (150, 120)
     And Alice pressed undo
     When Alice presses redo
-    Then "Scrap" is at (200, 200) in Alice's model
+    Then "Scrap" is at (150, 120) in Alice's model
 
   @UNDO-8 @ROOM-6c @ui
   Scenario: Redo deletes the restored children
@@ -216,12 +216,12 @@ Feature: Undo and redo
   Scenario: A later edit by someone else blocks the redo
     Given a board open for Bob in the same chamber
     And a note "Scrap" at (40, 40)
-    And Alice dragged "Scrap" to (200, 200)
+    And Alice dragged "Scrap" to (150, 120)
     And Alice pressed undo
-    And Bob dragged "Scrap" to (300, 300)
+    And Bob dragged "Scrap" to (200, 150)
     When Alice presses redo
     Then Alice has 1 notice
-    And "Scrap" is at (300, 300) in Alice's model
+    And "Scrap" is at (200, 150) in Alice's model
     And Alice's redo depth is 0
 
   @UNDO-14c @ui
@@ -229,8 +229,8 @@ Feature: Undo and redo
     Given a board open for Bob in the same chamber
     And a note "Scrap" at (40, 40)
     And a note "Other" at (100, 40)
-    And Alice dragged "Scrap" to (200, 200)
-    And Bob dragged "Other" to (300, 300)
+    And Alice dragged "Scrap" to (150, 120)
+    And Bob dragged "Other" to (200, 150)
     When Alice presses undo
     Then "Scrap" is at (40, 40) in Alice's model
     And Alice has no notices
@@ -291,44 +291,40 @@ Feature: Undo and redo
 
   @UNDO-15 @ui
   Scenario: Undoing a group move sends one batch
-    Given the grid period is 10
     Given a note "A" at (10, 10)
-    And a note "B" at (200, 10)
+    And a note "B" at (150, 10)
     And Alice selected "A, B"
-    And Alice dragged the selection by (0, 190)
+    And Alice dragged the selection by (0, 120)
     When Alice presses undo
     Then Alice sent exactly 1 op during the gesture
     And Alice's last op sent is a batch of 2 updates
 
   @UNDO-6 @UNDO-15 @ui
   Scenario: Undoing a group move returns every object
-    Given the grid period is 10
     Given a note "A" at (10, 10)
-    And a note "B" at (200, 10)
+    And a note "B" at (150, 10)
     And Alice selected "A, B"
-    And Alice dragged the selection by (0, 190)
+    And Alice dragged the selection by (0, 120)
     When Alice presses undo
-    Then "B" is at (200, 10) in Alice's model
+    Then "B" is at (150, 10) in Alice's model
 
   @UNDO-8 @UNDO-15 @ui
   Scenario: Redo re-applies a group move
-    Given the grid period is 10
     Given a note "A" at (10, 10)
-    And a note "B" at (200, 10)
+    And a note "B" at (150, 10)
     And Alice selected "A, B"
-    And Alice dragged the selection by (0, 190)
+    And Alice dragged the selection by (0, 120)
     And Alice pressed undo
     When Alice presses redo
-    Then "B" is at (200, 200) in Alice's model
+    Then "B" is at (150, 130) in Alice's model
 
   @UNDO-14 @ui
   Scenario: A group move by someone else blocks the undo
-    Given the grid period is 10
     Given a board open for Bob in the same chamber
     And a note "Scrap" at (40, 40)
-    And a note "Other" at (200, 40)
-    And Alice dragged "Scrap" to (100, 100)
+    And a note "Other" at (150, 40)
+    And Alice dragged "Scrap" to (100, 60)
     And Bob selected "Other, Scrap"
-    And Bob dragged the selection by (0, 200)
+    And Bob dragged the selection by (0, 90)
     When Alice presses undo
     Then Alice has 1 notice

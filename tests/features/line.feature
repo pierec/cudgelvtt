@@ -166,100 +166,91 @@ Feature: Lines
 
     @LINE-5 @mapping @ui
     Scenario: Releasing an end over an object attaches it
-      Given a line "Rope" from (300, 300) to (400, 300)
+      Given a line "Rope" from (200, 150) to (230, 150)
       When Alice drags the last end of "Rope" to (125, 105)
       Then the last end of "Rope" is attached to "Hall" in Alice's model
 
     @LINE-5 @UI-16 @mapping @ui
     Scenario: A freshly drawn line attaches its last end
-      When Alice drags with the line tool from (300, 300) to (125, 105)
+      When Alice drags with the line tool from (200, 150) to (125, 105)
       Then the last end of the new line is attached to "Hall" in Alice's model
 
     @LINE-5 @UI-16 @mapping @ui
     Scenario: A freshly drawn line attaches its first end
-      When Alice drags with the line tool from (125, 105) to (300, 300)
+      When Alice drags with the line tool from (125, 105) to (200, 150)
       Then the first end of the new line is attached to "Hall" in Alice's model
 
     @LINE-5 @mapping @ui
     Scenario: The topmost object under the end wins
       Given a note "Scrap" at (110, 100) sized 20 by 20
-      And a line "Rope" from (300, 300) to (400, 300)
+      And a line "Rope" from (200, 150) to (230, 150)
       When Alice drags the last end of "Rope" to (120, 110)
       Then the last end of "Rope" is attached to "Scrap" in Alice's model
 
     @LINE-5 @mapping @ui
     Scenario: An object under the end wins over a nearer one
-      Given a rect room "Cavern" at (300, 100) sized 100 by 100
-      And a note "Scrap" at (340, 140) sized 20 by 20
-      And a line "Rope" from (500, 300) to (600, 300)
-      When Alice drags the last end of "Rope" to (350, 135)
+      Given a rect room "Cavern" at (160, 40) sized 60 by 60
+      And a note "Scrap" at (190, 70) sized 10 by 10
+      And a line "Rope" from (200, 150) to (230, 150)
+      When Alice drags the last end of "Rope" to (195, 67)
       Then the last end of "Rope" is attached to "Cavern" in Alice's model
 
     @LINE-5 @mapping @ui
     Scenario: The nearest outline wins near several objects
       Given a note "Scrap" at (100, 130) sized 40 by 10
-      And a line "Rope" from (300, 300) to (400, 300)
+      And a line "Rope" from (200, 150) to (230, 150)
       When Alice drags the last end of "Rope" to (120, 126)
       Then the last end of "Rope" is attached to "Scrap" in Alice's model
 
     @LINE-5 @mapping @ui
     Scenario: A line end never attaches to another line
-      Given a line "Cord" from (200, 200) to (200, 300)
-      And a line "Rope" from (400, 250) to (450, 250)
-      When Alice drags the last end of "Rope" to (200, 250)
+      Given a line "Cord" from (180, 100) to (180, 160)
+      And a line "Rope" from (210, 130) to (230, 130)
+      When Alice drags the last end of "Rope" to (180, 130)
       Then the last end of "Rope" is Free in Alice's model
 
     @LINE-5 @LINE-5b @mapping @ui
-    Scenario: An end within one grid period attaches
-      Given a line "Rope" from (300, 300) to (400, 300)
-      When Alice drags the last end of "Rope" to (122, 92)
+    Scenario: An end within half a square attaches
+      Given a line "Rope" from (200, 150) to (230, 150)
+      When Alice drags the last end of "Rope" to (122, 96)
       Then the last end of "Rope" is attached to "Hall" in Alice's model
 
     @LINE-5b @mapping @ui
-    Scenario: An end beyond one grid period stays free
-      Given the grid period is 10
-      Given a line "Rope" from (300, 300) to (400, 300)
-      When Alice drags the last end of "Rope" to (122, 88)
+    Scenario: An end beyond half a square stays free
+      Given a line "Rope" from (200, 150) to (230, 150)
+      When Alice drags the last end of "Rope" to (122, 94)
       Then the last end of "Rope" is Free in Alice's model
-
-    @LINE-5b @mapping @ui
-    Scenario: Snap distance scales with the grid
-      Given the grid period is 25
-      And a line "Rope" from (300, 300) to (400, 300)
-      When Alice drags the last end of "Rope" to (122, 80)
-      Then the last end of "Rope" is attached to "Hall" in Alice's model
 
     @LINE-5 @LINE-5b @mapping @ui
     Scenario: Snap distance is measured to the drawn outline
-      Given the grid period is 10
       Given an ellipse room "Pool" at (200, 100) sized 40 by 40
-      And a line "Rope" from (300, 300) to (400, 300)
-      When Alice drags the last end of "Rope" to (195, 95)
+      And a line "Rope" from (200, 150) to (230, 150)
+      When Alice drags the last end of "Rope" to (197, 97)
       Then the last end of "Rope" is Free in Alice's model
 
     @LINE-5c @UI-8b @mapping @ui
     Scenario: An end released away from every object is free on the grid
-      Given a line "Rope" from (300, 300) to (400, 300)
-      When Alice drags the last end of "Rope" to (403, 397)
-      Then the last end of "Rope" is Free at (400, 400) in Alice's model
+      Given a line "Rope" from (200, 150) to (230, 150)
+      When Alice drags the last end of "Rope" to (173, 157)
+      Then the last end of "Rope" is Free at (170, 160) in Alice's model
 
     @LINE-5c @mapping @ui
     Scenario: A free end keeps its exact position with snapping off
       Given Alice turned snapping off
-      And a line "Rope" from (300, 300) to (400, 300)
-      When Alice drags the last end of "Rope" to (403, 397)
-      Then the last end of "Rope" is Free at (403, 397) in Alice's model
+      And a line "Rope" from (200, 150) to (230, 150)
+      When Alice drags the last end of "Rope" to (173, 157)
+      Then the last end of "Rope" is Free at (173, 157) in Alice's model
 
     @LINE-5c @mapping @ui
     Scenario: Dragging an attached end away detaches it
-      Given a line "Rope" from (300, 300) to "Hall"
-      When Alice drags the last end of "Rope" to (400, 400)
-      Then the last end of "Rope" is Free at (400, 400) in Alice's model
+      Given a line "Rope" from (200, 150) to "Hall"
+      When Alice drags the last end of "Rope" to (190, 60)
+      Then the last end of "Rope" is Free at (190, 60) in Alice's model
 
     @LINE-7 @ROOM-2b @mapping @ui
     Scenario: Dragging a line end into a room parents the line
       Given a note "Scrap" at (2, 2) sized 10 by 10 inside "Hall"
-      And a line "Rope" from "Scrap" to (300, 300)
+      And a line "Rope" from "Scrap" to (200, 150)
       When Alice drags the last end of "Rope" to (130, 110)
       Then "Rope" is a child of "Hall" in Alice's model
 
@@ -267,22 +258,22 @@ Feature: Lines
     Scenario: Dragging a line end out of a room unparents the line
       Given a note "Scrap" at (2, 2) sized 10 by 10 inside "Hall"
       And a line "Rope" from "Scrap" to "Hall" inside "Hall"
-      When Alice drags the last end of "Rope" to (400, 400)
+      When Alice drags the last end of "Rope" to (200, 150)
       Then "Rope" has no parent in Alice's model
 
     @ROOM-3 @ROOM-2b @mapping @ui
     Scenario: Dragging a line into a room parents it
       Given Alice turned snapping off
-      And a rect room "Cavern" at (400, 100) sized 200 by 100
-      And a line "Rope" anchored at (300, 400) from (300, 400) to (360, 400)
-      When Alice drags "Rope" by (150, -250)
+      And a rect room "Cavern" at (150, 30) sized 80 by 60
+      And a line "Rope" anchored at (100, 150) from (100, 150) to (130, 150)
+      When Alice drags "Rope" by (60, -90)
       Then "Rope" is a child of "Cavern" in Alice's model
 
     @LINE-7b @curves @mapping @ui
     Scenario: Dragging a bend out of a room keeps the line's parent
       Given a note "Scrap" at (2, 2) sized 10 by 10 inside "Hall"
       And a line "Rope" from "Scrap" to "Hall" bending at (30, 2) inside "Hall"
-      When Alice drags the bend of "Rope" at (130, 102) to (300, 300)
+      When Alice drags the bend of "Rope" at (130, 102) to (200, 150)
       Then "Rope" is a child of "Hall" in Alice's model
 
     @LINE-6 @ROOM-5 @curves @mapping @ui

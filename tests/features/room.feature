@@ -24,11 +24,11 @@ Feature: Room semantics
 
     @ROOM-4 @ui
     Scenario: A drop out of a room keeps the object where it was dropped
-      Given a rect room "Hall" at (100, 100) sized 100 by 100
+      Given a rect room "Hall" at (40, 40) sized 60 by 60
       And Alice turned snapping off
       And a note "Scrap" at (10, 10) sized 10 by 10 inside "Hall"
-      When Alice drags "Scrap" so its center lands at (500, 500)
-      Then Alice's render list has the center of "Scrap" at (500, 500)
+      When Alice drags "Scrap" so its center lands at (150, 120)
+      Then Alice's render list has the center of "Scrap" at (150, 120)
 
     @OBJ-2b @ROOM-5 @ui
     Scenario: A child follows its moved room on screen
@@ -61,23 +61,23 @@ Feature: Room semantics
 
     @ROOM-2 @ROOM-10f @mapping @ui
     Scenario Outline: Containment follows a polygon outline
-      Given a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (0.1, 0) (0.1, 0.9) (1, 0.9) (1, 1) (0, 1)
+      Given a poly room "Hall" at (40, 40) sized 100 by 100 with points (0, 0) (0.1, 0) (0.1, 0.9) (1, 0.9) (1, 1) (0, 1)
       And Alice turned snapping off
-      And a note "Scrap" at (300, 300) sized 10 by 10
+      And a note "Scrap" at (200, 150) sized 10 by 10
       When Alice drags "Scrap" so its center lands at (<x>, <y>)
       Then "Scrap" <result> a child of "Hall" in Alice's model
 
       Examples:
         | x   | y   | result |
-        | 105 | 150 | is     |
-        | 150 | 195 | is     |
-        | 150 | 150 | is not |
+        | 45  | 90  | is     |
+        | 90  | 135 | is     |
+        | 90  | 90  | is not |
 
     @ROOM-3 @ui
     Scenario: Passing over a room during a drag leaves no parent
-      Given a rect room "Hall" at (100, 100) sized 100 by 100
+      Given a rect room "Hall" at (40, 40) sized 60 by 60
       And a note "Scrap" at (10, 10) sized 10 by 10
-      When Alice drags "Scrap" across "Hall" so its center lands at (500, 500)
+      When Alice drags "Scrap" across "Hall" so its center lands at (200, 150)
       Then "Scrap" has no parent in Alice's model
 
     @ROOM-3 @ui
@@ -88,32 +88,32 @@ Feature: Room semantics
 
     @ROOM-3b @ui
     Scenario: The smallest overlapping room wins
-      Given a rect room "Cavern" at (0, 0) sized 300 by 300 with z 2
-      And a rect room "Closet" at (100, 100) sized 50 by 50 with z 1
-      And a note "Scrap" at (400, 400) sized 10 by 10
-      When Alice drags "Scrap" so its center lands at (120, 120)
+      Given a rect room "Cavern" at (0, 0) sized 160 by 160 with z 2
+      And a rect room "Closet" at (60, 60) sized 30 by 30 with z 1
+      And a note "Scrap" at (200, 150) sized 10 by 10
+      When Alice drags "Scrap" so its center lands at (70, 70)
       Then "Scrap" is a child of "Closet" in Alice's model
 
     @ROOM-3c @ui
     Scenario: An area tie goes to the topmost room
       Given a rect room "Under" at (100, 100) sized 50 by 50 with z 1
       And a rect room "Over" at (100, 100) sized 50 by 50 with z 2
-      And a note "Scrap" at (400, 400) sized 10 by 10
+      And a note "Scrap" at (200, 150) sized 10 by 10
       When Alice drags "Scrap" so its center lands at (120, 120)
       Then "Scrap" is a child of "Over" in Alice's model
 
     @ROOM-3d @ui
     Scenario: Dragging a child out unparents it
-      Given a rect room "Hall" at (100, 100) sized 100 by 100
+      Given a rect room "Hall" at (40, 40) sized 60 by 60
       And a note "Scrap" at (10, 10) sized 10 by 10 inside "Hall"
-      When Alice drags "Scrap" so its center lands at (500, 500)
+      When Alice drags "Scrap" so its center lands at (200, 150)
       Then "Scrap" has no parent in Alice's model
 
     @ROOM-1b @ROOM-3e @ui
     Scenario: A room dropped in a larger room stays world-parented
-      Given a rect room "Cavern" at (0, 0) sized 300 by 300
-      And a rect room "Hut" at (400, 400) sized 40 by 40
-      When Alice drags "Hut" so its center lands at (100, 100)
+      Given a rect room "Cavern" at (0, 0) sized 160 by 160
+      And a rect room "Hut" at (200, 120) sized 20 by 20
+      When Alice drags "Hut" so its center lands at (60, 60)
       Then "Hut" has no parent in Alice's model
 
     @ROOM-2b @ROOM-3 @ui
@@ -125,9 +125,9 @@ Feature: Room semantics
 
     @ROOM-2b @ui
     Scenario: A line reaching out of a room stays world-parented
-      Given a rect room "Hall" at (100, 100) sized 100 by 100
+      Given a rect room "Hall" at (40, 40) sized 60 by 60
       And a note "Scrap" at (10, 10) sized 20 by 20 inside "Hall"
-      When Alice drags with the line tool from (120, 120) to (400, 400)
+      When Alice drags with the line tool from (60, 60) to (200, 150)
       Then the new line has no parent in Alice's model
 
     @ROOM-2b @ui

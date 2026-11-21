@@ -246,15 +246,10 @@ Feature: Operations
     When Alice adds an object of kind "statue"
     Then the op is rejected with status 422 and code "unknown_kind"
 
-  @OPS-10i @http
-  Scenario Outline: A non-positive grid period is rejected
-    When Alice sets the grid period to <period>
-    Then the op is rejected with status 422 and code "invalid_grid_period"
-
-    Examples:
-      | period |
-      | 0      |
-      | -5     |
+  @OPS-7 @OPS-10o @http
+  Scenario: A meta patch naming a grid period is rejected
+    When Alice sends a meta patch with grid period 25
+    Then the op is rejected with status 400 and code "invalid_payload"
 
   @OPS-10n @http
   Scenario Outline: A non-positive size is rejected
