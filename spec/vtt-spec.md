@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.67, frozen for the v1 acceptance suite.
+Status: v0.69, frozen for the v1 acceptance suite.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -48,7 +48,7 @@ Non-goals for v1 (the explicit cut line):
 - Undo of `clear` or `meta` ops. Undo history that survives a page reload.
 - A clear control in the board UI; members delete objects individually.
 - A paintbrush tool or style-copy control in the board UI; members edit each object's properties individually.
-- Unit conversion: "1 square = 5 ft" is a display annotation at most.
+- Unit conversion: "1 square = 10 ft" is implied at most; no unit is shown.
 - Stretching an image out of its aspect ratio; the server still accepts any positive image size ([OPS-10n]).
 - Client addresses in the server log; a reverse proxy logs them.
 
@@ -193,8 +193,8 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-1b] The world y axis grows downward; north is up. An object's anchor is the top-left corner of its unrotated bounding box and its center is `(x + w/2, y + h/2)`.
 - [OBJ-2] Coordinates are floats in abstract world units; fractional values round-trip without loss.
 - [OBJ-2b] A parented object's `x,y` is relative to its room's anchor.
-- [OBJ-3] The grid is square; its period is chamber meta (default 25 units), changeable via a `meta` op ([OPS-7]).
-- [OBJ-3b] Changing the grid period never changes object coordinates.
+- [OBJ-3] The grid is square, with a fixed period of 10 world units, a square; it is not chamber meta, and no op changes it.
+- [OBJ-3b] (tombstone) withdrawn: the square is fixed ([OBJ-3]), so there is no grid period to change.
 - [OBJ-4] On `add`, a missing `z` is assigned `max(z)+1` over live objects, or 1 in an empty chamber.
 - [OBJ-4b] On `add`, a supplied `z` is kept as given.
 - [OBJ-4c] Within rooms and within non-room objects, objects with equal `z` order by ascending `id`, identically on all clients.
@@ -204,7 +204,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-6] Kinds are `room`, `line`, `image`, `note`, `poi`.
 - [OBJ-7] `room` props: `shape` (rect | ellipse | poly), `label`, fill `color`, and `points` when `shape` is `poly` ([OBJ-16]). (Umbrella ID over the prop set.)
 - [OBJ-8] (tombstone) withdrawn: shapes are POIs ([OBJ-15]).
-- [OBJ-9] `note` props: `text`, `color`, font `size`, `wrap` (boolean). (Umbrella ID over the prop set.)
+- [OBJ-9] `note` props: `text`, `color`, font `size` in CSS pixels at 100% zoom ([UI-1b]), `wrap` (boolean). (Umbrella ID over the prop set.)
 - [OBJ-9b] A note's `w,h` are explicit and user-resizable.
 - [OBJ-9c] A note with `wrap` on MUST wrap its text within the box: a line too long for the box breaks after the last space that fits, every other space is kept, and a word wider than the box breaks between characters.
 - [OBJ-9d] Note text overflow MUST be clipped, with a visual indicator.
@@ -216,9 +216,9 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-9j] Nothing else in note text is interpreted: HTML tags, links, `*` or `_` emphasis, lists and pipe tables are drawn as written.
 - [OBJ-9k] Note wrapping and clipping are measured on the drawn text: a heading takes its larger line height, and removed markers take no width.
 - [OBJ-9l] A note with `wrap` off breaks its text only at its line breaks; a line wider than the box is overflow ([OBJ-9d]).
-- [OBJ-9m] A new note's `size` prop defaults to 11, the base font size used for board labels.
+- [OBJ-9m] A new note's `size` prop defaults to 13.
 - [OBJ-10] `image` props: `file` reference, `natural_w`, `natural_h`, `label`. (Umbrella ID over the prop set.)
-- [OBJ-10b] A dropped image's initial size preserves its aspect ratio and fits within 400 world units on its longer side; resizing it keeps that ratio ([UI-38]).
+- [OBJ-10b] A dropped or pasted image starts at its file's pixel size at 100% zoom ([UI-1b]), shrunk to fit within 100 world units on its longer side, keeping its aspect ratio; resizing it keeps that ratio ([UI-38]).
 - [OBJ-11] (tombstone) withdrawn: corridors are replaced by lines ([OBJ-14]).
 - [OBJ-11b] (tombstone) withdrawn: corridors are replaced by lines ([OBJ-14b]).
 - [OBJ-12] (tombstone) withdrawn: doors are replaced by features ([OBJ-15]).
@@ -317,7 +317,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [LINE-4d] A delete's conversion of a line's ends ([LINE-4]) leaves the line's bends unchanged.
 - [LINE-4e] A delete converts no end of a line that the same delete removes ([ROOM-6c]).
 - [LINE-5] Releasing a dragged or freshly drawn line end attaches it to the topmost object other than a line whose drawn outline contains the pointer, or else to the object whose drawn outline is nearest within snap distance.
-- [LINE-5b] Snap distance is one grid period, measured from the unsnapped pointer position.
+- [LINE-5b] Snap distance is half a square ([OBJ-3]), measured from the unsnapped pointer position.
 - [LINE-5c] A line end released away from every object is Free at its dropped position, snapped per [UI-8b].
 - [LINE-6] A line's bends are fixed relative to its anchor: moving, resizing or deleting an object one of its ends is attached to leaves them where they are, and moving the line or the room it is a child of moves them with it.
 - [LINE-7] Releasing a dragged line end parents the line per [ROOM-3] in the same `update` that sets the end.
@@ -335,7 +335,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-5] `update` or `delete` naming an unknown id responds `{seq: null}`: the op is neither persisted nor broadcast.
 - [OPS-6] `clear` removes all objects unconditionally.
 - [OPS-6b] (tombstone) withdrawn: the board has no clear control, so no client path sends a clear op; the server still accepts `clear` and clients still clear history on a received clear event ([OPS-6], [UNDO-12b]).
-- [OPS-7] `meta` carries a chamber-meta patch with fields `name`, `grid_period` and `skull`; it is persisted and broadcast like object ops ([SKULL-2]).
+- [OPS-7] `meta` carries a chamber-meta patch with fields `name` and `skull`; it is persisted and broadcast like object ops ([SKULL-2]).
 - [OPS-8] Every op carries a client-generated `op_id` of 1 to 64 bytes. Resubmitting an applied op with the same `(client_id, op_id)` returns its original `seq` without re-applying or re-broadcasting it, provided the op is among that client's last 16 applied ops and was applied within the last 2 minutes.
 - [OPS-8b] Rejected and no-op submissions are not remembered: a retry is evaluated afresh.
 - [OPS-8c] An op MAY carry `age_ms`, a non-negative integer: the milliseconds since the client first submitted it, measured on the client's monotonic clock, so client and server clocks never need to agree. Absent means 0. A client sets it on every retry. An op with `age_ms` over 60000 is rejected with `stale_op`.
@@ -350,7 +350,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-10f] Reject `payload_too_large`: an op body over the [MEM-1b] limit.
 - [OPS-10g] Reject `unknown_kind`: a `kind` outside [OBJ-6].
 - [OPS-10h] Reject `immutable_field`: a patch naming `id` or `kind`.
-- [OPS-10i] Reject `invalid_grid_period`: a non-positive `grid_period`.
+- [OPS-10i] (tombstone) withdrawn: the grid period is no longer chamber meta ([OBJ-3]); a `grid_period` in a `meta` patch is an unknown field ([OPS-10o]).
 - [OPS-10j] Reject `rotation_not_allowed`: non-zero `rot` on a room, line or POI.
 - [OPS-10k] (tombstone) withdrawn: replaced by [OPS-10w].
 - [OPS-10l] Reject `parent_without_coordinates`: a patch with `parent` lacking `x` or `y`.
@@ -379,7 +379,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 ## SYNC — Synchronization
 
 - [SYNC-1] Transport is one SSE stream server→client and one POST per op client→server.
-- [SYNC-2] On connect the first event is `snapshot`: `{client_id, meta: {name, grid_period, skull}, seq, objects[], peers[]}`. `seq` is 0 before any op has applied, and `peers` includes the connecting client.
+- [SYNC-2] On connect the first event is `snapshot`: `{client_id, meta: {name, skull}, seq, objects[], peers[]}`. `seq` is 0 before any op has applied, and `peers` includes the connecting client.
 - [SYNC-2b] Each applied op appears in the snapshot or as a later event for a connecting subscriber, exactly one of the two.
 - [SYNC-3b] An `op` event's `op` is the op as applied, including any server-assigned `z`.
 - [SYNC-3] Subsequent `op` events arrive in seq order without gaps, each with SSE `id: <seq>` and data `{seq, client_id, op, effects, deleted}`; `effects` and `deleted` are empty arrays unless a delete converted line ends or deleted children ([LINE-4b], [ROOM-6d]); a batch carries its effects and deleted ids in its ops ([SYNC-11b]).
@@ -567,7 +567,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | 409 | `duplicate_id`, `stale_op`, `name_taken` |
   | 413 | `payload_too_large`, `image_too_large` |
   | 415 | `unsupported_image` |
-  | 422 | `invalid_name`, `invalid_display_name`, `parent_not_room`, `room_cannot_have_parent`, `invalid_attachment`, `unknown_kind`, `kind_mismatch`, `immutable_field`, `invalid_grid_period`, `rotation_not_allowed`, `parent_without_coordinates`, `invalid_size`, `invalid_line`, `invalid_polygon`, `unknown_image`, `object_quota_exceeded`, `image_quota_exceeded` |
+  | 422 | `invalid_name`, `invalid_display_name`, `parent_not_room`, `room_cannot_have_parent`, `invalid_attachment`, `unknown_kind`, `kind_mismatch`, `immutable_field`, `rotation_not_allowed`, `parent_without_coordinates`, `invalid_size`, `invalid_line`, `invalid_polygon`, `unknown_image`, `object_quota_exceeded`, `image_quota_exceeded` |
   | 429 | `subscriber_limit`, `chamber_limit` |
 
 - [API-5] Image uploads accept PNG, JPEG, WebP, and GIF identified by magic bytes, whatever the declared type; anything else is rejected with `unsupported_image`.
@@ -600,28 +600,32 @@ Join screen (also the "session expired" rejoin overlay):
 Chamber shell:
 
 +----------------------------------------------------------------------+
-| Cudgel VTT  The Sunken Vault ✎   3 connected    [grid: 10] [snap ✓]  |
+| Cudgel VTT  The Sunken Vault ✎   3 connected                         |
 +----------------------------------------------------------------------+
-| [pan][select][room][poi][note][line][paint]                     100% |
+| [pan][select][room][poi][note][line] [✓ snap to grid]           100% |
 +----------------------------------------------------------------------+
 |                         (infinite canvas)                            |
 +----------------------------------------------------------------------+
 
-Selected-room popover:
+Selected-room popover (the inspector; a placing tool shows the same rows, titled `PLACING room`, without label and actions):
 
 +--------------------------------+
-| shape: [rect ▾]   color: [■]   |
-|   recent: [■][■][■][■]         |
-| w: [ 40 ]  h: [ 30 ]           |
-| label: [________________]      |
-| [front] [back] [delete]        |
+| SELECTED room                  |
+| shape  [rect ▾]                |
+| size   w [ 40 ]  h [ 30 ]      |
+| fill   [■] [default]           |
+|        [■][■][■][■][■][■][■][■]|
+|        [■][■][■][■][■][■][■][■]|
+| label  [________________]      |
+|--------------------------------|
+| [front] [back]        [delete] |
 +--------------------------------+
 ```
 
 ### Behaviors
 
 - [UI-1] Tools, in toolbar order, are pan, select/move, room, POI, note, line.
-- [UI-1b] The wheel zooms and a control resets the zoom to 100%, where one world unit is one CSS pixel; a new view starts at 100% with integer screen offsets.
+- [UI-1b] The wheel zooms and a control resets the zoom to 100%, where one world unit is 4 CSS pixels, so a square ([OBJ-3]) is 40; a new view starts at 100% with integer screen offsets.
 - [UI-1c] Space-drag, middle-drag and right-drag pan the view; a right press on the canvas opens no context menu.
 - [UI-1d] Outside a text field and without Ctrl, Cmd or Alt, the keys `1`, `2`, `3`, `Q`, `W` and `E` choose the pan, select, room, POI, note and line tool, by key position rather than the character typed.
 - [UI-1e] Each tool button with a key shows that key.
@@ -648,8 +652,8 @@ Selected-room popover:
 - [UI-8b] With snapping on, creating, moving and resizing any object, Free line ends, and polygon vertices snap to grid intersections, except as [UI-8c] says for POIs, [UI-8d] for images, and [UI-38c] for resized images. Line bends never snap.
 - [UI-8c] With snapping on, creating, moving and resizing a POI, and moving its polygon vertices, snap to the half-grid: the grid lines and the lines halfway between them. A moved POI snaps its top-left corner, except as [UI-8e] says.
 - [UI-8d] With snapping on, creating and moving an image snap its top-left corner to the half-grid, except as [UI-8e] says.
-- [UI-8e] With snapping on, a `rect` POI or an image that is moved, pasted, duplicated or dropped as a file snaps its center to the half-grid, instead of its top-left corner, along each axis on which its size is less than one grid period. Along any other axis, and for a `poly` POI, its top-left corner snaps. Drawing, resizing and polygon vertices are unaffected.
-- [UI-9] The chamber name and grid period are editable in the top bar, emitting a `meta` op.
+- [UI-8e] With snapping on, a `rect` POI or an image that is moved, pasted, duplicated or dropped as a file snaps its center to the half-grid, instead of its top-left corner, along each axis on which its size is less than one square. Along any other axis, and for a `poly` POI, its top-left corner snaps. Drawing, resizing and polygon vertices are unaffected.
+- [UI-9] The chamber name is editable in the top bar, emitting a `meta` op.
 - [UI-10] (tombstone) withdrawn: the board has no share panel; the chamber URL in the browser's address bar is the link to share ([CHAM-2]).
 - [UI-10b] After creating a chamber, the obol is shown once, with a warning that it cannot be shown again.
 - [UI-10c] A Copy button beside the shown obol puts exactly the obol on the clipboard.
@@ -700,18 +704,18 @@ Selected-room popover:
 - [UI-24i] (tombstone) withdrawn: the `keep tool` toggle is replaced by holding Shift ([UI-24j]).
 - [UI-24j] A placement or selection made with Shift held keeps the active tool, so [UI-24g] and [UI-24h] do not apply to it; a shift-click on an object still changes the selection ([UI-24f]).
 - [UI-25] While a room or POI is being drawn with the room or POI tool, the client shows a size readout next to it.
-- [UI-25b] While a room or POI is being resized with its handles, the client shows a size readout next to it.
+- [UI-25b] While a room, POI, note or image is being resized with its handles, the client shows a size readout next to it.
 - [UI-25c] The size readout reads `<w> × <h>` in world units, each rounded to the nearest whole unit, after any grid snapping (`40 × 30`).
 - [UI-25d] The size readout disappears when the gesture ends; it is never stored or sent.
-- [UI-26] With the POI tool set to `rect`, a click places a POI half a grid period square, centered on the click, or on the nearest half-grid intersection with snapping on ([UI-8c]), and parented per [ROOM-3].
+- [UI-26] With the POI tool set to `rect`, a click places a POI of the tool's size ([UI-33b], [UI-33g]), centered on the click, or on the nearest half-grid intersection with snapping on ([UI-8c]), and parented per [ROOM-3].
 - [UI-26h] With the POI tool set to `point`, a click places a `point` POI at the click, or at the nearest half-grid intersection with snapping on ([UI-8c]), parented per [ROOM-3].
 - [UI-26b] With the POI tool, a click on a POI selects it and adds nothing; a click anywhere else, including inside a room, still places a POI or, set to `polygon`, starts one ([UI-27]).
-- [UI-26c] With snapping on, a `point` or `rect` POI placed or dropped with its unsnapped center within 0.4 of a grid period of a room's drawn outline is centered on that outline instead of snapping per [UI-8c]. The nearest outline wins; on a tie, a room whose outline contains the unsnapped center, then the topmost room.
+- [UI-26c] With snapping on, a `point` or `rect` POI placed or dropped with its unsnapped center within 0.4 of a square of a room's drawn outline is centered on that outline instead of snapping per [UI-8c]. The nearest outline wins; on a tie, a room whose outline contains the unsnapped center, then the topmost room.
 - [UI-26d] A POI snapped to an outline is centered on the point of that outline nearest the half-grid intersection nearest its unsnapped center, so on a grid-aligned wall it lands on a grid or half-grid line.
 - [UI-26e] Only rooms' outlines snap POIs; the outlines of POIs and other objects do not, and a `poly` POI snaps only per [UI-8c].
 - [UI-26f] While a POI is dragged with snapping on, it is shown where it would drop, on a room's outline per [UI-26c] and [UI-26d]; it is reparented only when dropped ([ROOM-3]).
 - [UI-26g] A POI snapped to a room's outline is parented to that room, even where a smaller room also contains the point it lands on ([ROOM-3b]); any other POI is parented per [ROOM-3].
-- [UI-27] With the room tool, a click on empty board, or with the POI tool set to `polygon`, a click anywhere but on a POI, starts a polygon: that click and each later one add a vertex.
+- [UI-27] With the room tool set to `polygon`, a click on empty board, or with the POI tool set to `polygon`, a click anywhere but on a POI, starts a polygon: that click and each later one add a vertex.
 - [UI-27b] Clicking the first vertex, double-clicking, or pressing Enter finishes the polygon as one `add` of a `poly` room or POI whose box fits its vertices; a polygon with fewer than 3 vertices adds nothing.
 - [UI-27c] While a polygon is being drawn, a click on an object adds a vertex there instead of selecting it.
 - [UI-27d] Esc or choosing another tool abandons the polygon being drawn, adding nothing.
@@ -724,23 +728,25 @@ Selected-room popover:
 - [UI-30c] A dragged label does not snap to the grid.
 - [UI-31] The client draws a `rect` or `poly` POI with its outline ([ROOM-10b]), a `point` POI as a dot of fixed on-screen size, each filled with its `color`, and its `label` as text centered just below its box or dot.
 - [UI-31d] A `point` POI's dot is its drawn outline, for hits ([UI-7c]), line ends ([LINE-5]) and clipped line paths ([UI-17e]).
-- [UI-31e] Picking `point` for a selected POI collapses it to the center of its box; picking `rect` or `polygon` for a `point` POI gives it a box half a grid period square centered on its point.
+- [UI-31e] Picking `point` for a selected POI collapses it to the center of its box; picking `rect` or `polygon` for a `point` POI gives it a box half a square on a side centered on its point.
 - [UI-31b] The client draws a line's `label` as text centered on the middle of its drawn path, by length.
 - [UI-31c] A label with `label_at` is drawn offset by `(dx, dy)` world units from its default position.
 - [UI-32] The board's top bar shows the product's wordmark, which links to the landing page.
 - [UI-32b] The product's wordmark on the landing page, before and after the obol reveal, and on a chamber's login form links to the landing page.
 - [UI-33] While the room, POI or line tool is active, the popover shows that tool's options in place of the selection's properties, whether or not anything is selected.
-- [UI-33b] The tool options are a shape picker and a fill color for the room and POI tools, and a weight picker, a dash picker and a color for the line tool; they offer no size, label, reordering or delete.
-- [UI-33c] Each object a tool places takes the options chosen for that tool; a polygon ([UI-27b]) takes the color and stays `poly`.
+- [UI-33b] The tool options are a shape picker and a fill color for the room and POI tools, with a size (`w`, `h`) while the room tool is set to `rect` or `ellipse` or the POI tool to `rect`, and a weight picker, a dash picker and a color for the line tool; they offer no label, reordering or delete.
+- [UI-33c] Each object a tool places takes the options chosen for that tool, except that a dragged room or POI takes the dragged size ([UI-2]) and a polygon the box that fits its vertices ([UI-27b]).
 - [UI-33d] A tool's options start at its kind's defaults and hold until changed or the page is reloaded; they are never sent or stored, and editing a selected object's properties does not change them.
 - [UI-33e] Choosing a tool option sends no op.
 - [UI-33f] With `polygon` chosen for the room or POI tool, a dragged rectangle places a `poly` through the four corners of its box.
+- [UI-33g] A tool's size is in world units. Its default is 40 by 30 for the room tool and 5 by 5 for the POI tool; a typed size holds as [UI-33d] says.
+- [UI-33h] A tool size that is not a positive number is refused, and the field shows the tool's size again.
 - [UI-34] Ctrl/Cmd+C with one or more objects selected copies a snapshot of the selected objects as they are then to the system clipboard, replacing what the clipboard held; copying sends no op.
 - [UI-34b] (tombstone) withdrawn: the copy lives on the system clipboard, so a reload keeps it ([UI-34m]).
 - [UI-34c] Ctrl/Cmd+C with nothing selected leaves the clipboard unchanged.
 - [UI-34d] Ctrl/Cmd+V adds each copied object as a new object with a new id and the copy's kind, size, rotation and props, keeping their arrangement, with the center of the box bounding the copied objects on the last pointer position over the board; a line is bounded by its ends.
 - [UI-34e] A pasted object lands as a dropped one does: snapped per [UI-8b] and [UI-26c], and parented per [ROOM-3]. Several pasted objects land as a group move drops them ([UI-37c], [UI-37d], [UI-37f]), with the first object copied as the dragged one.
-- [UI-34f] When the pointer is not over the board, the paste lands one grid period right of and below the copied objects, or 20 world units with no grid.
+- [UI-34f] When the pointer is not over the board, the paste lands one square right of and below the copied objects.
 - [UI-34g] Ctrl/Cmd+V with neither a copied object nor an image on the clipboard sends no op.
 - [UI-34h] The pasted objects become the only selection when the paste is echoed, except children pasted with their room ([UI-34i]).
 - [UI-34i] A copied room carries its children as they were when copied; pasting adds the room, then each child under the new room at its copied relative position.
@@ -807,13 +813,13 @@ Selected-room popover:
 - [UI-47e] The swatch row of a line starts with these 16 inks in this order: #171310, #2e2822, #6b5b45, #8a7a63, #5e2219, #8c3a2e, #a8553f, #a87a2c, #26323d, #3d5a80, #4f6470, #6f8796, #3b4a28, #5b6b3e, #7a8a55, #5e4a6e.
 - [UI-48] Ctrl/Cmd+D with one or more objects selected duplicates the selection: it adds each selected object as a new object with a new id and the copy's kind, size, rotation and props, keeping their arrangement, as a paste adds a copied object ([UI-34d]); a selected room carries its children ([UI-34i]) and a line keeps an end attached to an object in the selection ([UI-34o], [UI-34p]). With nothing selected it sends no op ([UI-34c]).
 - [UI-48b] Duplicate takes its copy from the current selection: it neither reads nor changes the system clipboard, and a later Ctrl/Cmd+V still pastes whatever was copied last ([UI-34m]).
-- [UI-48c] The duplicate lands one grid period right of and below the originals, or 20 world units with no grid ([UI-34f]); it uses no pointer position.
+- [UI-48c] The duplicate lands one square right of and below the originals ([UI-34f]); it uses no pointer position.
 - [UI-48d] A duplicate lands as a paste does: snapped per [UI-8b] and [UI-26c], parented per [ROOM-3], and, for several objects, as a group move drops them ([UI-37c], [UI-37d], [UI-37f]), with the first copied object as the dragged one.
 - [UI-48e] The duplicated objects become the only selection when the duplicate is echoed, except children duplicated with their room ([UI-34h], [UI-34i]).
 - [UI-48f] One duplicate is one undo step ([UNDO-3]), and each duplicate of the same selection adds new objects ([UI-34k]).
 - [UI-48g] During text entry Ctrl/Cmd+D acts on the text, never on the board ([UI-34l]).
-- [UI-49] The tool bar presents the grid period field and the snap control together in one group named `grid`.
-- [UI-49b] The `grid` group shows a visible label reading `grid` and keeps the accessible name `grid`.
+- [UI-49] (tombstone) withdrawn: the grid period field is gone ([OBJ-3]), and snapping is a lone checkbox ([UI-62]).
+- [UI-49b] (tombstone) withdrawn: the `grid` group is gone ([UI-62]).
 - [UI-50] The top bar places the rename button beside the roster count, immediately to its left in the same row with no other top-bar control or stretched gap between them.
 - [UI-51] The top bar's controls are the chamber name field, the rename button, the roster count and the skull button. (Umbrella ID over the top-bar control set.)
 - [UI-52] The tool bar places the reset zoom control immediately left of the help button at the right end of the bar.
@@ -824,6 +830,9 @@ Selected-room popover:
 - [UI-57] The popover of a selected line offers a dash picker (solid, dashed, dotted), which changes the line's `dash` with one `update`.
 - [UI-58] The popover of a selected line offers a color input with its swatch row ([UI-22b], [UI-22d]); a committed color is sent as one `update`.
 - [UI-59] A new line's defaults are weight `fine`, dash `solid` and color #4a4036.
+- [UI-60] With the room tool set to `rect` or `ellipse`, a click on empty board places a room of the tool's shape and size, centered on the click; with snapping on, its top-left corner is then snapped to the nearest grid intersection ([UI-8b]), keeping its size, so its far corner may fall between grid lines.
+- [UI-61] The popover is titled with what it edits: `placing <kind>` while a placing tool is active ([UI-33]), `selected <kind>` for one selected object, `selected <n> <kinds>` for several objects of one kind, and `selected <n> objects` otherwise; kinds are named `room`, `POI`, `line`, `note` and `image`, and their plurals add `s`.
+- [UI-62] Right after the tool buttons, the tool bar shows a checkbox with the visible label and accessible name `snap to grid`; it shows and toggles the snapping preference ([UI-8]).
 
 ## TRACE — Traceability
 
@@ -845,6 +854,8 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.69: the grid square becomes a fixed unit of the world, 10 world units, and the per-chamber grid period goes from meta, the wire and storage; a `meta` patch carrying `grid_period` is rejected as an unknown field (ADR 0051). At 100% zoom one world unit is 4 CSS pixels, so a square is 40 and sizes read as whole numbers: a default POI is 5 × 5, the room tool's default 40 × 30, and paste and duplicate step one square. A note's `size` is its font size in CSS pixels at 100%, and new notes use 13. A dropped or pasted image starts at its real pixel size at 100%, shrunk to fit 100 units. A line end attaches within half a square. The size readout shows while any object is resized with its handles, images and notes included. The grid group gives way to one `snap to grid` checkbox after the tool buttons. Existing chambers draw about 4× larger and are not migrated. Reworded [OBJ-3], [OBJ-9], [OBJ-9m], [OBJ-10b], [OPS-7], [API-4], [SYNC-2], [LINE-5b], [UI-1b], [UI-8e], [UI-9], [UI-25b], [UI-26c], [UI-31e], [UI-33g], [UI-34f], [UI-48c]; tombstoned [OBJ-3b], [OPS-10i], [UI-49], [UI-49b]; added [UI-62].
+- v0.68: the properties popover becomes an inspector with one fixed anatomy for every kind, titled with what it edits (`placing room`, `selected 2 rooms`). The room and POI tools gain a size, in world units, so a click can place a room: with the room tool set to `rect` or `ellipse`, a click on empty board places a room of the tool's size, by default 4 by 3 grid periods, centered on the click with its corner snapped. A click on an object still selects it. Clicks draw a polygon only with `polygon` chosen, so drawing one by clicks now needs that shape picked first. A `rect` POI takes the tool's size, by default half a grid period square as before. A tool's default size follows the grid period until one is typed. Tool sizes are never sent. Layout and look are reviewed through screenshots. No op, wire or storage change. Reworded [UI-26], [UI-27], [UI-33b], [UI-33c]; added [UI-33g], [UI-33h], [UI-60], [UI-61].
 - v0.67: a line can be a room's child, so a room takes the lines drawn inside it along when it is deleted, moved, copied or duplicated, as it already did its POIs, notes and images. A line is inside a room when both its ends lie within the room's outline, an attached end counting at its object's center; bends play no part. Like any object, a line is parented by the client when it is drawn, dropped, pasted or duplicated, and also when one of its ends is released; editing a bend never reparents it, and moving an attached object sends no line op, so it never reparents one either. A child line's anchor is relative to its room, so its Free ends and bends move with the room. A delete converts no end of a line it removes, and undo restores a room's lines after the objects they attach to. `line_cannot_have_parent` goes. Lines stored before this change stay world-parented until a member moves or edits them (ADR 0050). Reworded [ARCH-10], [LINE-6], [UNDO-7d], [API-4]; withdrew [LINE-1], [OPS-10w]; added [ROOM-2b], [LINE-4e], [LINE-7], [LINE-7b].
 - v0.66: lines become a light diagramming tool. A line is a smooth centripetal Catmull-Rom curve from its first end through an ordered list of optional bends to its last end, and a straight segment with no bends; the `straight` and `elbow` routes and the route picker go. Dragging with the line tool fits the stroke into its two ends and as few bends as keep the curve within 8 screen pixels of it, so a near-straight drag gives a two-end connector in one gesture; ends attach and snap as before. Bends are edited like polygon vertices (drag a bend, drag a span's middle to insert one, double-click to remove), one `update` per edit. Bends are Free positions relative to the line anchor that never snap: they stay put when an attached object moves, move when the line itself is dragged or group-moved, and are untouched by delete conversions. `weight` (hair, fine, bold) and `dash` (solid, dashed, dotted) replace `width` and `route`. Lines gain the POIs' color input, default swatch and swatch row, with 16 line inks in place of the pastels and their own committed colors, kept apart from those of rooms and POIs; a committed color is stored unless already in its swatch row, preset or not. A new line is fine, solid and #4a4036. Stroke widths and dash patterns are drawn at a constant on-screen size and reviewed through screenshots. An op carrying `width` or `route` is refused, and lines stored before this change load as fine, solid and without bends, so existing elbow lines are drawn straight (ADR 0049). Label stacking is unchanged. Reworded [OBJ-14], [OPS-10x], [UI-8b], [UI-13], [UI-16], [UI-17], [UI-17d], [UI-22], [UI-22c], [UI-33b], [UI-37e], [UI-47], [UI-47d]; withdrew [UI-17b], [UI-17c], [UI-18]; added [OBJ-14c], [LINE-4d], [LINE-6], [UI-16c], [UI-16d], [UI-16e], [UI-22e], [UI-37g], [UI-47e], [UI-53] to [UI-59].
 - v0.65: a `rect` POI or image smaller than one grid period along an axis snaps its center, not its top-left corner, to the half-grid along that axis when moved, pasted, duplicated or dropped. The default half-grid POI and small token images therefore stay centered in their cell, as a click already places them. Since v0.63 halved the default POI size, a dragged default POI fell a quarter period off-center. Larger sides, `poly` POIs, drawing, resizing and wall snapping keep their behavior. No op, wire or storage change. Reworded [UI-8c], [UI-8d], [UI-45]; added [UI-8e].
