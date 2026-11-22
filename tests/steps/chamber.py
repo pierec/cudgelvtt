@@ -577,6 +577,11 @@ class Chamber:
     def size_readout(self) -> tuple[bool, JSON | None]:
         return self.nullable_seam("sizeReadout")
 
+    def handles(self) -> list[Point]:
+        """Where the handles drawn for the one selected object sit, as world points ([UI-13])."""
+        assert self.seam_member_exposed("handles"), f"window.__vtt.handles is missing on {self.name}'s page"
+        return [_point(handle) for handle in self._seam("handles")]
+
     def world_to_screen(self, point: Point) -> Point:
         return _point(self._eval("([x, y]) => window.__vtt.worldToScreen(x, y)", list(point)))
 

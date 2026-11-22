@@ -26,6 +26,7 @@ STROKE_INTERMEDIATE = 6
 
 FULL_ZOOM = 1.0
 ZOOM_TOLERANCE = 1e-6
+HANDLE_TOLERANCE = 0.5
 SQUARE = 10.0
 OBOL = re.compile(r"\b[2-9A-HJKMNP-Z]{8}-[2-9A-HJKMNP-Z]{9}\b")
 GENERATED_CHAMBER_NAME = re.compile(r"The \S+( \S+)+")
@@ -1704,6 +1705,64 @@ def _(vtt: Vtt, who: str, nick: str, n: int):
     assert sent, f"{who} sent no op during the gesture, so nothing shows whether a bend could be added"
     grown = [op for op in sent if op.get("id") == object_id and len(((op.get("patch") or {}).get("props") or {}).get("bends") or []) > n]
     assert not grown, f"{who} sent ops giving {nick!r} more than {n} bends: {grown}"
+
+
+@when(rx("{who} drags from the middle of the first edge of {nick} to {to}", who=WHO(), nick=QUOTED("nick"), to=POINT()))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
+    page = page_of(vtt, who)
+    outline = page.render_outline(vtt.objects.id_of(nick))
+    assert outline and len(outline) >= 2, f"{nick!r} has no polygon outline in {who}'s render list: {outline}"
+    page.drag(edge_middles(outline)[0], (x, y), intermediate=DRAG_INTERMEDIATE)
+
+
+@then(rx("{who} sent no op giving {nick} more than {n} points", who=WHO(), nick=QUOTED("nick"), n=INT("n")))
+def _(vtt: Vtt, who: str, nick: str, n: int):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+    page.barrier()
+    sent = objs.flattened(page.sent_ops())
+    assert sent, f"{who} sent no op during the gesture, so nothing shows whether a vertex could be added"
+    grown = [op for op in sent if op.get("id") == object_id and len(((op.get("patch") or {}).get("props") or {}).get("points") or []) > n]
+    assert not grown, f"{who} sent ops giving {nick!r} more than {n} points: {grown}"
+
+
+def edge_middles(outline: list[Point]) -> list[Point]:
+    return [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(outline, outline[1:] + outline[:1])]
+
+
+def handle_near(handles: list[Point], at: Point) -> Point | None:
+    return next((handle for handle in handles if math.dist(handle, at) <= HANDLE_TOLERANCE), None)
+
+
+def expect_vertex_handles(page: Chamber, nick: str, object_id: str) -> list[Point]:
+    """Wait until a handle sits at every vertex of the object's outline, and return the handles."""
+
+    def shown() -> list[Point]:
+        outline = page.render_outline(object_id)
+        assert outline, f"{nick!r} has no polygon outline in {page.name}'s render list"
+        handles = page.handles()
+        bare = [vertex for vertex in outline if handle_near(handles, vertex) is None]
+        assert not bare, f"{page.name}'s board shows no vertex handle at {len(bare)} of {len(outline)} vertices of {nick!r}, first at {bare[0]}; handles: {handles}"
+        return handles
+
+    return expect_eventually(shown, RECEIVE_SECONDS, f"a vertex handle at each vertex of {nick!r} on {page.name}'s board")
+
+
+@then(rx("{who}'s board shows a vertex handle at each vertex of {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    expect_vertex_handles(page_of(vtt, who), nick, vtt.objects.id_of(nick))
+
+
+@then(rx("{who}'s board shows no edge handles on {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+    expect_vertex_handles(page, nick, object_id)
+    page.barrier()
+    handles = page.handles()
+    outline = page.render_outline(object_id) or []
+    shown = [(middle, handle) for middle in edge_middles(outline) if (handle := handle_near(handles, middle)) is not None]
+    assert not shown, f"{who}'s board shows {len(shown)} edge handles on {nick!r}, first at {shown[0][1]} for the edge middle {shown[0][0]}"
 
 
 @when(rx("{who} drags {nick} by {delta}", who=WHO(), nick=QUOTED("nick"), delta=POINT("dx", "dy")))

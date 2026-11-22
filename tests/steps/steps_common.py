@@ -298,10 +298,12 @@ def label_offset_of(obj: dict) -> dict | None:
     return obj.get("props", {}).get("label_at")
 
 
-def outlined_props(kind: str, shape: str, points: str | None, decor: Decor) -> dict:
+def outlined_props(kind: str, shape: str, points: str | None, decor: Decor, point_count: int | None = None) -> dict:
     props = {**objs.default_props(kind), "shape": shape, **decor.props()}
     if points is not None:
         props["points"] = objs.poly_points(parse_points(points))
+    if point_count is not None:
+        props["points"] = objs.poly_points(ring(point_count))
     return props
 
 
@@ -543,7 +545,7 @@ def _(vtt: Vtt, nick: str, x: float, y: float, w: float | None, h: float | None,
 
 @given(
     rx(
-        "{article} {shape} room {nick} at {at} sized {size}{z}{points}{decor}",
+        "{article} {shape} room {nick} at {at} sized {size}{z}{points}{point_count}{decor}",
         article=ENUM("article", "a", "an"),
         shape=SHAPE,
         nick=QUOTED("nick"),
@@ -551,11 +553,12 @@ def _(vtt: Vtt, nick: str, x: float, y: float, w: float | None, h: float | None,
         size=SIZE(),
         z=OPT(" with z ", INT("z")),
         points=OPT(" with points ", VERTICES("points")),
+        point_count=Fragment(r"(?: with (?P<point_count>\d+) points)?", {"point_count": int}),
         decor=DECOR,
     )
 )
-def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, z: int | None, points: str | None, decor: Decor):
-    vtt.seed(nick, objs.room(props=outlined_props("room", shape, points, decor), **object_fields(vtt, x, y, w, h, z)))
+def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, z: int | None, points: str | None, decor: Decor, point_count: int | None = None):
+    vtt.seed(nick, objs.room(props=outlined_props("room", shape, points, decor, point_count), **object_fields(vtt, x, y, w, h, z)))
 
 
 @given(
