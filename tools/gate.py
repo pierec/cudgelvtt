@@ -20,6 +20,7 @@ DEFECTS = ROOT / "spec" / "vtt-defects.md"
 
 ScenarioKey = tuple[str, str]
 Statuses = dict[ScenarioKey, str]
+Fingerprint = tuple[int, int, int]
 
 PROTECTED = ("tests/features", "spec/vtt-spec.md")
 FEATURE_ESCAPE_RE = re.compile(r"(?<!\S)@(wip|skip|xfail)\b")
@@ -107,6 +108,28 @@ def require_staged_acceptance_keeps_passes() -> None:
         raise GateFailure("the staged acceptance.md loses passing scenarios; run make gate first: " + describe(lost))
 
 
+def binary_path() -> Path:
+    return Path(os.environ.get("VTT_BINARY", ROOT / "out" / "cudgelvtt"))
+
+
+def binary_fingerprint() -> Fingerprint:
+    stat = binary_path().stat()
+    return stat.st_ino, stat.st_size, stat.st_mtime_ns
+
+
+def require_binary_unchanged(built: Fingerprint) -> None:
+    try:
+        unchanged = binary_fingerprint() == built
+    except FileNotFoundError:
+        unchanged = False
+
+    if not unchanged:
+        raise GateFailure(
+            f"{binary_path()} was rewritten during the run, likely by a build outside the gate; "
+            "its scenario results are not evidence and no flakes were recorded; rerun the gate"
+        )
+
+
 def run_scenarios(args: list[str]) -> int:
     return subprocess.run([sys.executable, "-m", "pytest", *args], cwd=ROOT).returncode
 
@@ -155,13 +178,14 @@ def record_flake(key: ScenarioKey) -> None:
             queue.write(f"\n- {date.today()} | flake | {label} | failed, then passed on retry | open\n")
 
 
-def require_no_regressions() -> None:
+def require_no_regressions(built: Fingerprint) -> None:
     baseline = baseline_statuses()
     current = parse_statuses(ACCEPTANCE.read_text())
     lost = regressions(baseline, current)
 
     if retryable := [key for key in lost if current[key] == "FAIL"]:
         flakes = retry_scenarios(retryable)
+        require_binary_unchanged(built)
         for key in sorted(flakes):
             record_flake(key)
 
@@ -199,9 +223,11 @@ def full_gate(final: bool) -> None:
     if final:
         require_make("client-audit")
 
+    built = binary_fingerprint()
     run_suite()
+    require_binary_unchanged(built)
     require_make("spec-coverage")
-    require_no_regressions()
+    require_no_regressions(built)
 
     if final:
         require_all_green()
