@@ -24,6 +24,8 @@ import { updateOf } from "../domain/wire";
 import { createAnimator } from "../render/animation/animator";
 import type { Animator } from "../render/animation/animator";
 import { animationsOf } from "../render/animation/policy";
+import { handlesOf } from "../render/handles";
+import type { Handle } from "../render/handles";
 import { layout } from "../render/layout";
 import type { Measure, RenderItem } from "../render/layout";
 import type { LabelText } from "../render/paint";
@@ -227,6 +229,13 @@ export class BoardStore {
 
   entryOf(id: string): RenderItem | undefined {
     return this.renderList.find((entry) => entry.id === id);
+  }
+
+  // The handles of the one selected object, as drawn and as grabbed; none unless exactly one object is selected.
+  handles(): Handle[] {
+    const entry = this.selection.length === 1 ? this.entryOf(this.selection[0]!) : undefined;
+
+    return entry ? handlesOf(entry, this.shown.get(entry.id)) : [];
   }
 
   // The grid period that what this member creates, moves or resizes now snaps to ([UI-8b]): a square, or 0 while they

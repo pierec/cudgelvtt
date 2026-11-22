@@ -9,7 +9,7 @@ import { draw } from "../src/render/paint";
 import type { Overlays, Scene } from "../src/render/paint";
 import { objectsOf, poi, room } from "./domain-fixtures";
 
-const NO_OVERLAYS: Overlays = { selection: [], drawing: null, sizeReadout: null, marquee: null, stroke: null };
+const NO_OVERLAYS: Overlays = { selection: [], handles: [], drawing: null, sizeReadout: null, marquee: null, stroke: null };
 
 function sceneOf(renderList: readonly RenderItem[], objects: Objects): Scene {
   return { pixelRatio: 1, view: { x: 0, y: 0, zoom: 1 }, palette: DEFAULT_PALETTE, renderList, objects, images: { get: () => undefined } };

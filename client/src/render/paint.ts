@@ -1,14 +1,13 @@
 // Painting a render list onto a canvas; it positions nothing that layout has not.
 
-import { GRID_PERIOD, edgeMiddles } from "../domain/geometry";
+import { GRID_PERIOD } from "../domain/geometry";
 import type { Objects } from "../domain/geometry";
-import { MAX_LINE_BENDS } from "../domain/lines";
-import { isPolygon, isResizable } from "../domain/model";
 import { PX_PER_UNIT, viewScale } from "../domain/view";
 import type { View } from "../domain/view";
 import type { BoardObject, Point } from "../domain/wire";
 import type { AnimationLooks } from "./animation/frame";
 import { gridLines } from "./grid";
+import type { Handle } from "./handles";
 import { outlinePoints } from "./layout";
 import type { ItemLabel, LineItem, Measure, NoteItem, NoteLine, OutlinedItem, RenderItem } from "./layout";
 import { headingSize, weightRuns } from "./note-text";
@@ -98,9 +97,10 @@ export interface Scene {
 
 // What this tab alone shows over the board, never moved by an animation. `drawing` is the vertices of the polygon
 // being drawn, if any; `sizeReadout` the size text to show, if any; `marquee` the two corners of the rectangle being
-// dragged to select by, if any ([UI-36]).
+// dragged to select by, if any ([UI-36]); `handles` those of the one selected object.
 export interface Overlays {
   selection: readonly string[];
+  handles: readonly Handle[];
   drawing: readonly Point[] | null;
   sizeReadout: LabelText | null;
   marquee: readonly [Point, Point] | null;
@@ -109,7 +109,7 @@ export interface Overlays {
 
 export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: Overlays, animated: AnimationLooks): void {
   const { pixelRatio, view, palette, renderList, objects, images } = scene;
-  const { selection, drawing, sizeReadout, marquee, stroke } = overlays;
+  const { selection, handles, drawing, sizeReadout, marquee, stroke } = overlays;
   const canvas = context.canvas;
   const zoom = viewScale(view);
   const scale = pixelRatio * zoom;
@@ -145,10 +145,7 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: 
     drawSelectionMark(context, item, zoom);
   }
 
-  const only = selection.length === 1 ? renderList.find((item) => item.id === selection[0]) : undefined;
-  if (only) {
-    drawHandlesOf(context, only, objects.get(only.id), zoom);
-  }
+  drawHandlesOf(context, handles, zoom);
 
   if (drawing && drawing.length > 0) {
     drawPolygonInProgress(context, drawing, zoom);
@@ -226,21 +223,12 @@ function drawGrid(context: CanvasRenderingContext2D, view: View, pixelRatio: num
   context.restore();
 }
 
-function drawHandlesOf(context: CanvasRenderingContext2D, only: RenderItem, object: BoardObject | undefined, zoom: number): void {
-  if (isPolygon(object)) {
-    if (!object.rot && (only.kind === "room" || only.kind === "poi")) {
-      drawHandles(context, only.outline, zoom);
-      drawHandles(context, edgeMiddles(only.outline), zoom, EDGE_HANDLE_SIZE);
-    }
-  } else if (object && isResizable(object)) {
-    drawHandles(context, only.corners, zoom);
-  } else if (only.kind === "line") {
-    drawHandles(context, only.ends, zoom);
-    drawHandles(context, only.bends, zoom);
-    if (only.bends.length < MAX_LINE_BENDS) {
-      drawRings(context, only.middles, zoom);
-    }
-  }
+function drawHandlesOf(context: CanvasRenderingContext2D, handles: readonly Handle[], zoom: number): void {
+  const at = (...roles: Handle["role"][]): Point[] => handles.filter((handle) => roles.includes(handle.role)).map((handle) => handle.at);
+
+  drawHandles(context, at("corner", "vertex", "end", "bend"), zoom);
+  drawHandles(context, at("edge"), zoom, EDGE_HANDLE_SIZE);
+  drawRings(context, at("span"), zoom);
 }
 
 // Round and open, so a handle that inserts a bend reads apart from the square handles of ends and bends.

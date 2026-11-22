@@ -30,6 +30,7 @@
 
     const overlays = (): Overlays => ({
       selection: store.selection,
+      handles: store.handles(),
       drawing: store.drawing?.vertices ?? null,
       sizeReadout: store.sizeReadout(),
       marquee: store.marquee ? [store.marquee.from, store.marquee.to] : null,

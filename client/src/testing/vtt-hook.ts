@@ -42,6 +42,9 @@ export function installVttHook(store: BoardStore): void {
     get snapping() {
       return store.snapping;
     },
+    get handles() {
+      return store.handles().map(({ at }) => ({ x: at.x, y: at.y }));
+    },
     get sizeReadout() {
       return store.sizeReadout();
     },

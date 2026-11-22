@@ -40,8 +40,12 @@ function itemHit(item: RenderItem, point: Point, lineReach: number): boolean {
 
 // The corner of an item whose handle lies within `reach` of the point, nearest first; -1 for none.
 // The reach never exceeds half the distance from a corner to the center, so a small object keeps a body to grab.
-export function handleAt(item: Pick<RenderItem, "center" | "corners">, point: Point, reach: number): number {
+export function handleAt(item: { center: Point; corners: readonly Point[] }, point: Point, reach: number): number {
   const first = item.corners[0];
+  if (!first) {
+    return -1;
+  }
+
   const halfDiagonal = Math.hypot(first.x - item.center.x, first.y - item.center.y);
   let best = -1;
   let bestDistance = Math.min(reach, halfDiagonal / 2);
