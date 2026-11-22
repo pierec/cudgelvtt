@@ -364,15 +364,18 @@ class ServerProcess:
 
         self.log.append(f"--- starting {self.binary} {' '.join(self.args)} in {self.workdir}")
         since = self.log.mark()
-        self.proc = subprocess.Popen(
-            [self.binary, *self.args],
-            cwd=self.workdir,
-            env=env,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            start_new_session=True,
-        )
+        try:
+            self.proc = subprocess.Popen(
+                [self.binary, *self.args],
+                cwd=self.workdir,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                start_new_session=True,
+            )
+        except OSError as error:
+            raise ServerStartError(f"could not execute the VTT binary at {self.binary} ({error.strerror})") from error
         assert self.proc.stdout is not None and self.proc.stderr is not None
         self._readers = [
             threading.Thread(target=self._drain, args=(self.proc.pid, self.proc.stdout, "stdout", self.stdout), daemon=True),
