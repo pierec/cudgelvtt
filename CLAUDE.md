@@ -78,7 +78,7 @@ The lockfile is the source of truth: install only with `npm ci` (via `make clien
 - If a block needs a comment, consider factoring it into a named function.
 - Python: use type hints.
 - TypeScript: strict; member-supplied text only through text bindings, never `{@html}`.
-- Name code after the domain language in the spec's §TERM (chamber, member, obol, op, snapshot), in tests and product alike; don't invent synonyms such as `Board` or `Actor`.
+- Name code after the domain language in the spec's §TERM (chamber, board, seat, selection, member, obol, op, snapshot), in tests and product alike; don't invent synonyms such as `Actor`.
 
 ## Gherkin style
 
