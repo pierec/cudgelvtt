@@ -1891,6 +1891,20 @@ Feature: User interface
     When Alice double-clicks the vertex of "Hall" at (90, 140)
     Then Alice sent no op during the gesture
 
+  @UI-28d @mapping @ui
+  Scenario: A polygon with 64 vertices shows no edge handles
+    Given a poly room "Hall" at (20, 20) sized 160 by 160 with 64 points
+    When Alice selects "Hall"
+    Then Alice's board shows no edge handles on "Hall"
+    And Alice's board shows a vertex handle at each vertex of "Hall"
+
+  @UI-28d @mapping @ui
+  Scenario: Dragging the middle of an edge of a polygon with 64 vertices inserts no vertex
+    Given a poly room "Hall" at (20, 20) sized 160 by 160 with 64 points
+    And Alice selected "Hall"
+    When Alice drags from the middle of the first edge of "Hall" to (260, 100)
+    Then Alice sent no op giving "Hall" more than 64 points
+
   @UI-29 @mapping @ui
   Scenario Outline: The popover edits a label
     Given a valid <kind> "Thing"
