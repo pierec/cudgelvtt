@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 447/447. Scenarios passing: 841/841.
+IDs green: 448/448. Scenarios passing: 843/843.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -351,6 +351,7 @@ IDs green: 447/447. Scenarios passing: 841/841.
 | UI-28 | GREEN | 3 | ui |
 | UI-28b | GREEN | 1 | ui |
 | UI-28c | GREEN | 2 | ui |
+| UI-28d | GREEN | 2 | ui |
 | UI-29 | GREEN | 2 | ui |
 | UI-30 | GREEN | 3 | ui |
 | UI-30b | GREEN | 1 | ui |
@@ -1140,6 +1141,8 @@ IDs green: 447/447. Scenarios passing: 841/841.
 | ui.feature | Dragging an edge handle inserts a vertex | PASS |
 | ui.feature | Double-clicking a vertex handle removes the vertex | PASS |
 | ui.feature | A polygon keeps its last three vertices | PASS |
+| ui.feature | A polygon with 64 vertices shows no edge handles | PASS |
+| ui.feature | Dragging the middle of an edge of a polygon with 64 vertices inserts no vertex | PASS |
 | ui.feature | The popover edits a label | PASS |
 | ui.feature | An unchanged label sends nothing | PASS |
 | ui.feature | Dragging a selected room's label moves only the label | PASS |
