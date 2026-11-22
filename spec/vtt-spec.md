@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.70.
+Status: v0.71.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -19,7 +19,7 @@ Where a scenario and this document disagree, the scenario decides what the produ
 - Statements of absence ("v1 has no X") live in the non-goals list and carry no ID. Informative content is marked `*(informative)*` and never carries RFC-2119 keywords.
 - The decision log records version-level history; tombstones record statement-level lifecycle.
 
-Lingo: a **chamber** is one shared board. An **obol** is the server-generated join token for a chamber: the coin you pay the ferryman.
+Lingo: a **chamber** is one shared set of objects, meta and members, which each seat shows as a **board**. An **obol** is the server-generated join token for a chamber: the coin you pay the ferryman.
 
 ---
 
@@ -60,9 +60,11 @@ Non-goals for v1 (the explicit cut line):
 
 | Term       | Meaning                                                           |
 |------------|-------------------------------------------------------------------|
-| chamber    | One shared board; the aggregate root of all state                 |
+| chamber (server) | One shared set of objects, meta and members; the aggregate root of all state |
+| chamber (client) | One seat's hold on a chamber: its copy of the committed state, the board it shows, its selection and what its member is doing |
+| board | The chamber as one seat shows it: its committed objects with this seat's pending changes over them, laid out at the seat's view |
 | obol       | Server-generated token granting entry to one chamber; names it    |
-| object     | Anything placed on the board (room, line, image, note, POI)       |
+| object     | Anything placed in a chamber (room, line, image, note, POI)       |
 | room       | Container object, outlined by a preset shape or a drawn polygon   |
 | POI        | Point of interest: a labelled mark, such as a door, statue or altar, drawn as a point, a rect or a polygon |
 | line       | Two-ended connector whose ends are free or attached to objects    |
@@ -73,7 +75,8 @@ Non-goals for v1 (the explicit cut line):
 | presence   | Ephemeral set of connected members; never persisted               |
 | seq        | Server-assigned monotonic sequence number of an applied op        |
 | client     | One join: a `client_id` issued at join and kept by its cookie     |
-| selection  | The objects one tab has selected; never sent or stored            |
+| seat | One member's place at a chamber in one browser tab, from loading the page to leaving it: its event stream, undo history, selection and tools; a member may hold several |
+| selection  | The objects one seat has selected; never sent or stored           |
 | batch      | One op carrying several `add`, `update` and `delete` ops that apply together |
 
 ---
@@ -158,13 +161,13 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [PRES-8b] When another member leaves, the board shows a transient presence notice naming them, its message picked at random from a built-in list of leave messages.
 - [PRES-8c] When another member changes their display name, the board shows a transient presence notice naming both the old and the new name, its message picked at random from a built-in list of rename messages.
 - [PRES-8d] A member's own rename shows them no presence notice.
-- [PRES-8e] Members already connected when the board receives a snapshot, on entry or on resync, are not announced.
+- [PRES-8e] Members already connected when a seat receives a snapshot, on entry or on resync, are not announced.
 
 ---
 
 ## SKULL — The shared skull
 
-*(informative — the skull is a small hand-drawn SVG relic in the board header. Only its lit state changes the board; its look is reviewed through screenshots, not scenarios. A chamber or snapshot without `skull` reads as off, and the store UPSERTs the key on the next meta change; see ADR 0048. That storage compatibility is covered by Odin and Vitest unit tests, not by black-box scenarios.)*
+*(informative — the skull is a small hand-drawn SVG relic in the board header. Only its lit state changes the chamber; its look is reviewed through screenshots, not scenarios. A chamber or snapshot without `skull` reads as off, and the store UPSERTs the key on the next meta change; see ADR 0048. That storage compatibility is covered by Odin and Vitest unit tests, not by black-box scenarios.)*
 
 - [SKULL-1] A chamber's shared meta carries a boolean `skull`, default `false` in a new chamber.
 - [SKULL-2] Any member MAY toggle the skull with a `meta` op whose patch lists only `skull`; it is applied, broadcast and persisted like other chamber meta ([OPS-7]).
@@ -387,8 +390,8 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [SYNC-5] The server emits an SSE comment line roughly every `keepalive_seconds`.
 - [SYNC-6] A reconnect performs a fresh full handshake with a new snapshot; `Last-Event-ID` is not consulted.
 - [SYNC-6b] A reconnecting client keeps its `client_id`.
-- [SYNC-7] A client changes committed board state only from events, including for its own ops, which it matches by `op_id`.
-- [SYNC-7b] A client renders its gesture in progress as a local preview that is not board state and is discarded when the gesture's echo or rejection arrives.
+- [SYNC-7] A seat changes committed chamber state only from events, including for its own ops, which it matches by `op_id`.
+- [SYNC-7b] A seat renders its gesture in progress as a local preview that is not chamber state and is discarded when the gesture's echo or rejection arrives.
 - [SYNC-8] A drag emits no ops while moving and exactly one op on release.
 - [SYNC-8b] A release with no net movement emits no op.
 - [SYNC-9] A subscriber that stops reading is disconnected within `sse_write_timeout_seconds` of its stream filling up, and delivery to the other subscribers continues.
@@ -402,8 +405,8 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 
 Undo is a client feature: undo and redo are ordinary ops and the server has no notion of them. Undo never overwrites another member's edit: a step that someone else has touched since cannot be undone ([UNDO-14]). An undo pressed while another member's op is still on its way to this client races with it like any two concurrent edits.
 
-- [UNDO-1] Each browser tab keeps its own in-memory undo history, neither synced nor persisted.
-- [UNDO-2] Only ops from this tab's user actions that were applied (echoed) enter the history; ops sent by undo or redo never do.
+- [UNDO-1] Each seat keeps its own in-memory undo history, neither synced nor persisted.
+- [UNDO-2] Only ops from this seat's user actions that were applied (echoed) enter the history; ops sent by undo or redo never do.
 - [UNDO-3] One user action is one undo step, including a bulk action of many ops.
 - [UNDO-3b] Undo sends a step's inverse ops in reverse of their original order; redo sends them in their original order.
 - [UNDO-4] Undo and redo send ordinary ops with new `op_id`s.
@@ -422,7 +425,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [UNDO-12b] Receipt of a `clear` event empties the undo and redo lists on every client.
 - [UNDO-13] Undo and redo are Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z.
 - [UNDO-13b] While a note's text is being edited, the keyboard shortcuts act on the text and not on the history.
-- [UNDO-14] A step is superseded once an op from another client, this member's other tabs included, changes or deletes any object the step changed, counting every op of a batch, every op's `effects` and every delete's `deleted` ids. Undoing a superseded step sends no ops, discards the step, and shows a transient notice. An undo op that responds `{seq: null}` ends its step the same way.
+- [UNDO-14] A step is superseded once an op from another seat, this member's other seats included, changes or deletes any object the step changed, counting every op of a batch, every op's `effects` and every delete's `deleted` ids. Undoing a superseded step sends no ops, discards the step, and shows a transient notice. An undo op that responds `{seq: null}` ends its step the same way.
 - [UNDO-14b] Redo is superseded by the same rule as undo.
 - [UNDO-14c] Supersession is per object: another member's edits to objects the step did not change leave it undoable.
 - [UNDO-15] A step of one `batch` is undone and redone by one `batch` holding the inverses of its applied ops, ordered per [UNDO-3b].
@@ -694,7 +697,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-23b] (tombstone) withdrawn: style pickup and application are gone with the paintbrush tool ([UI-23]).
 - [UI-23c] (tombstone) withdrawn: no picked-up style remains to drop ([UI-23]).
 - [UI-24] (tombstone) withdrawn: placing returns to the select tool ([UI-24g]) unless the tool is kept ([UI-24i]).
-- [UI-24b] An object this tab placed becomes the only selection when its `add` event arrives; a placed note's note page takes the focus, with the caret at the end ([UI-4]).
+- [UI-24b] An object this seat placed becomes the only selection when its `add` event arrives; a placed note's note page takes the focus, with the caret at the end ([UI-4]).
 - [UI-24c] With the room tool, a click on an object without a drag selects it and adds nothing, unless a polygon is being drawn ([UI-27c]).
 - [UI-24d] With the note tool, a click on a note selects it and adds nothing; a click anywhere else, including inside a room, still places a note.
 - [UI-24e] With the line tool, a click without a drag adds nothing; a click on an object selects that object.
@@ -855,6 +858,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.71: the glossary splits the chamber into the shared chamber and one seat's hold on it, names a member's place at a chamber in one browser tab a seat, and defines the board as the chamber one seat shows, so the client's code can be named after them. Wording only: no behavior, wire or storage change. Reworded [SYNC-7], [SYNC-7b], [PRES-8e], [UNDO-1], [UNDO-2], [UNDO-14], [UI-24b].
 - v0.70: a polygon with as many vertices as it may have shows no edge handles, as a line with 32 bends shows no span handles; before, they were drawn but could not be grabbed. Its vertex handles stay. For testing, `window.__vtt` exposes the handles drawn for the one selected object. Reworded [UI-13]; added [UI-28d].
 - v0.69: the grid square becomes a fixed unit of the world, 10 world units, and the per-chamber grid period goes from meta, the wire and storage; a `meta` patch carrying `grid_period` is rejected as an unknown field (ADR 0051). At 100% zoom one world unit is 4 CSS pixels, so a square is 40 and sizes read as whole numbers: a default POI is 5 × 5, the room tool's default 40 × 30, and paste and duplicate step one square. A note's `size` is its font size in CSS pixels at 100%, and new notes use 13. A dropped or pasted image starts at its real pixel size at 100%, shrunk to fit 100 units. A line end attaches within half a square. The size readout shows while any object is resized with its handles, images and notes included. The grid group gives way to one `snap to grid` checkbox after the tool buttons. Existing chambers draw about 4× larger and are not migrated. Reworded [OBJ-3], [OBJ-9], [OBJ-9m], [OBJ-10b], [OPS-7], [API-4], [SYNC-2], [LINE-5b], [UI-1b], [UI-8e], [UI-9], [UI-25b], [UI-26c], [UI-31e], [UI-33g], [UI-34f], [UI-48c]; tombstoned [OBJ-3b], [OPS-10i], [UI-49], [UI-49b]; added [UI-62].
 - v0.68: the properties popover becomes an inspector with one fixed anatomy for every kind, titled with what it edits (`placing room`, `selected 2 rooms`). The room and POI tools gain a size, in world units, so a click can place a room: with the room tool set to `rect` or `ellipse`, a click on empty board places a room of the tool's size, by default 4 by 3 grid periods, centered on the click with its corner snapped. A click on an object still selects it. Clicks draw a polygon only with `polygon` chosen, so drawing one by clicks now needs that shape picked first. A `rect` POI takes the tool's size, by default half a grid period square as before. A tool's default size follows the grid period until one is typed. Tool sizes are never sent. Layout and look are reviewed through screenshots. No op, wire or storage change. Reworded [UI-26], [UI-27], [UI-33b], [UI-33c]; added [UI-33g], [UI-33h], [UI-60], [UI-61].
