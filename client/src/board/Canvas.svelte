@@ -1,12 +1,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { isIdle } from "../render/highlight";
   import { lineStyle } from "../domain/lines";
   import { createImageCache, draw } from "../render/paint";
-  import type { StrokeShown } from "../render/paint";
+  import type { Overlays, Scene } from "../render/paint";
   import { paletteOf } from "../render/palette";
   import { NOTE_FONT_FAMILY } from "../render/style";
-  import type { Point } from "../domain/wire";
+  import { createTicker } from "../render/ticker";
   import type { BoardStore } from "../state/board.svelte";
   import { createInput } from "./input";
   import type { BoardInput } from "./input";
@@ -23,30 +22,27 @@
       return;
     }
 
-    let scheduled = false;
     const style = getComputedStyle(canvas);
     const palette = paletteOf((property) => style.getPropertyValue(property));
     const images = createImageCache(`${store.chamberPath}/img`, () => paint());
 
-    paint = () => {
-      if (scheduled) {
-        return;
-      }
+    const scene = (): Scene => ({ pixelRatio: devicePixelRatio, view: store.view, palette, renderList: store.renderList, objects: store.shown, images });
 
-      scheduled = true;
-      requestAnimationFrame(() => {
-        scheduled = false;
-        const highlights = store.highlights.live(performance.now());
-        draw(context, devicePixelRatio, store.view, palette, store.renderList, store.shown, store.selection, images, store.drawing?.vertices ?? null, store.sizeReadout(), highlights, marqueeCorners(), strokeShown());
+    const overlays = (): Overlays => ({
+      selection: store.selection,
+      drawing: store.drawing?.vertices ?? null,
+      sizeReadout: store.sizeReadout(),
+      marquee: store.marquee ? [store.marquee.from, store.marquee.to] : null,
+      stroke: store.stroke ? { points: store.stroke, color: lineStyle(store.toolStyle()).color } : null,
+    });
 
-        if (!isIdle(highlights)) {
-          paint();
-        }
-      });
-    };
-
-    const marqueeCorners = (): [Point, Point] | null => (store.marquee ? [store.marquee.from, store.marquee.to] : null);
-    const strokeShown = (): StrokeShown | null => (store.stroke ? { points: store.stroke, color: lineStyle(store.toolStyle()).color } : null);
+    const ticker = createTicker((now) => {
+      const { frame, running } = store.animator.tick(now);
+      draw(context, scene(), overlays(), frame);
+      return running;
+    });
+    const unsubscribe = store.animator.onStart(ticker.request);
+    paint = ticker.request;
 
     input = createInput(store, canvas);
     store.canvas = canvas;
@@ -78,6 +74,8 @@
 
     return () => {
       mounted = false;
+      ticker.stop();
+      unsubscribe();
       resized.disconnect();
       canvas.removeEventListener("wheel", wheel);
     };

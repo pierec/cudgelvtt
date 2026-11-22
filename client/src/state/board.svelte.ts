@@ -21,8 +21,9 @@ import { createView, viewScale } from "../domain/view";
 import type { View } from "../domain/view";
 import type { BoardObject, ChamberMeta, ObjectOpDraft, ObjectPatch, OpEvent, Peer, Point, Props, SubmittedOp } from "../domain/wire";
 import { updateOf } from "../domain/wire";
-import { changesOf, createHighlights, moveOffset } from "../render/highlight";
-import type { Highlights } from "../render/highlight";
+import { createAnimator } from "../render/animation/animator";
+import type { Animator } from "../render/animation/animator";
+import { animationsOf } from "../render/animation/policy";
 import { layout } from "../render/layout";
 import type { Measure, RenderItem } from "../render/layout";
 import type { LabelText } from "../render/paint";
@@ -146,7 +147,7 @@ export class BoardStore {
   shiftHeld = false;
   gesture: Gesture | null = null;
   previews: Preview[] = [];
-  readonly highlights: Highlights = createHighlights();
+  readonly animator: Animator = createAnimator();
 
   private readonly measure: Measure;
   private readonly sound: SkullSound = createSkullSound((name) => new Audio(`${import.meta.env.BASE_URL}${name}`));
@@ -208,42 +209,6 @@ export class BoardStore {
 
   setToolStyle(tool: Tool, change: Style): void {
     this.toolStyles = { ...this.toolStyles, [tool]: { ...this.toolStyles[tool], ...change } };
-  }
-
-  // Marks what a live op changed, every op of a batch included. Another member's new objects fade in and moved ones
-  // slide over from where they were; this tab's own ops, already previewed in place, only get a faint halo.
-  private highlightChanges(event: OpEvent, before: ReadonlyMap<string, BoardObject>): void {
-    const { changed, removed } = changesOf(event, before.keys(), this.model.objects);
-    const own = event.client_id === this.model.clientId;
-    const strength = own ? "own" : "full";
-    const now = performance.now();
-    const applied = appliedOps(event);
-
-    const gone = new Set(removed);
-    for (const item of this.renderList.filter((entry) => gone.has(entry.id))) {
-      this.highlights.ghost(item, strength, now);
-    }
-
-    const added = new Set(applied.flatMap(({ op }) => (op.type === "add" ? [op.object.id] : [])));
-
-    if (!own) {
-      for (const { op } of applied) {
-        const offset = op.type === "update" ? moveOffset(op.id, op.patch, before, this.model.objects) : undefined;
-        const origin = op.type === "update" ? this.entryOf(op.id) : undefined;
-        if (offset && origin) {
-          this.highlights.ghost(origin, strength, now);
-          this.highlights.slide(origin.id, offset, now);
-        }
-      }
-    }
-
-    for (const id of changed) {
-      if (!own && added.has(id)) {
-        this.highlights.appear(id, now);
-      } else {
-        this.highlights.mark(id, strength, now);
-      }
-    }
   }
 
   // The board changed under whatever gesture is in progress, which may have to restate its preview.
@@ -684,8 +649,20 @@ export class BoardStore {
     location.assign(this.chamberPath);
   }
 
+  // A hidden tab gets no animation frames, so animations would only pile up unstarted and all play on its return.
+  // The board lives as long as the page, so the listener is never removed.
+  private pauseAnimationsWhileHidden(): void {
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        this.animator.clear();
+      }
+    });
+  }
+
   // Keeps the event stream open; the board stays as last known while it is down ([SYNC-6], [SYNC-9b]).
   connect(): void {
+    this.pauseAnimationsWhileHidden();
+
     this.stream = keepEventStream(
       `${this.chamberPath}/events`,
       {
@@ -695,7 +672,7 @@ export class BoardStore {
           }
 
           this.synced = true;
-          this.highlights.reset();
+          this.animator.clear();
           applySnapshot(this.model, snapshot);
           this.ops.resync(snapshot.seq);
           this.peers = this.model.peers;
@@ -723,7 +700,11 @@ export class BoardStore {
           this.history.observe(event, this.model.objects);
           const before = new Map(this.model.objects);
           applyOpEvent(this.model, event);
-          this.highlightChanges(event, before);
+          // Until `boardChanged`, the render list is still the one laid out before the op.
+          if (!document.hidden) {
+            const own = event.client_id === this.model.clientId;
+            this.animator.start(animationsOf({ event, before, after: this.model.objects, renderListBefore: this.renderList, own }));
+          }
           if (event.op.type === "clear") {
             this.history.clear();
           }

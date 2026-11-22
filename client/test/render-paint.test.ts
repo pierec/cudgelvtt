@@ -1,9 +1,19 @@
 import { describe, expect, it } from "vitest";
 
+import type { Objects } from "../src/domain/geometry";
+import { STILL } from "../src/render/animation/frame";
 import { layout } from "../src/render/layout";
+import type { RenderItem } from "../src/render/layout";
 import { DEFAULT_PALETTE } from "../src/render/palette";
 import { draw } from "../src/render/paint";
+import type { Overlays, Scene } from "../src/render/paint";
 import { objectsOf, poi, room } from "./domain-fixtures";
+
+const NO_OVERLAYS: Overlays = { selection: [], drawing: null, sizeReadout: null, marquee: null, stroke: null };
+
+function sceneOf(renderList: readonly RenderItem[], objects: Objects): Scene {
+  return { pixelRatio: 1, view: { x: 0, y: 0, zoom: 1 }, palette: DEFAULT_PALETTE, renderList, objects, images: { get: () => undefined } };
+}
 
 interface Paint {
   color: string;
@@ -87,7 +97,7 @@ describe("canvas paint order", () => {
     const items = layout(objects, (text) => text.length * 5);
     const { context, fills, strokes } = recorder();
 
-    draw(context as unknown as CanvasRenderingContext2D, 1, { x: 0, y: 0, zoom: 1 }, DEFAULT_PALETTE, items, objects, [], { get: () => undefined });
+    draw(context as unknown as CanvasRenderingContext2D, sceneOf(items, objects), NO_OVERLAYS, STILL);
 
     expect(fills.map((fill) => fill.color)).toEqual(["#123456", "#ff0000"]);
     const grid = strokes.findIndex((stroke) => stroke.alpha < 1);
@@ -95,5 +105,21 @@ describe("canvas paint order", () => {
     expect(grid).toBe(0);
     expect(strokes[grid]).toMatchObject({ color: DEFAULT_PALETTE.grid, width: 1 });
     expect(strokes.slice(grid + 1)).toContainEqual(expect.objectContaining({ color: DEFAULT_PALETTE.outline, alpha: 1 }));
+  });
+
+  it("paints a halo under its object and a ghost over the objects", () => {
+    const objects = objectsOf(poi("p", 10, 10, {}, { color: "#ff0000" }));
+    const items = layout(objects, (text) => text.length * 5);
+    const { context, strokes } = recorder();
+
+    draw(context as unknown as CanvasRenderingContext2D, sceneOf(items, objects), NO_OVERLAYS, { looks: new Map([["p", { halo: 0.4 }]]), ghosts: [{ item: items[0]!, alpha: 0.3 }] });
+
+    const halo = strokes.findIndex((stroke) => stroke.color === DEFAULT_PALETTE.highlight);
+    const outline = strokes.findIndex((stroke) => stroke.color === DEFAULT_PALETTE.outline && stroke.alpha === 1);
+    const ghost = strokes.findIndex((stroke) => stroke.color === DEFAULT_PALETTE.outline && stroke.alpha === 0.3);
+
+    expect(strokes[halo]).toMatchObject({ alpha: 0.4 });
+    expect(halo).toBeLessThan(outline);
+    expect(outline).toBeLessThan(ghost);
   });
 });

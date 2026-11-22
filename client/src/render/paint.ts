@@ -7,8 +7,8 @@ import { isPolygon, isResizable } from "../domain/model";
 import { PX_PER_UNIT, viewScale } from "../domain/view";
 import type { View } from "../domain/view";
 import type { BoardObject, Point } from "../domain/wire";
+import type { AnimationLooks } from "./animation/frame";
 import { gridLines } from "./grid";
-import type { LiveHighlights } from "./highlight";
 import { outlinePoints } from "./layout";
 import type { ItemLabel, LineItem, Measure, NoteItem, NoteLine, OutlinedItem, RenderItem } from "./layout";
 import { headingSize, weightRuns } from "./note-text";
@@ -86,23 +86,30 @@ export function createImageCache(directory: string, onLoad: () => void): ImageSo
   };
 }
 
-// `drawing` is the vertices of the polygon being drawn, if any; `sizeReadout` the size text to show, if any;
-// `marquee` the two corners of the rectangle being dragged to select by, if any ([UI-36]).
-export function draw(
-  context: CanvasRenderingContext2D,
-  pixelRatio: number,
-  view: View,
-  palette: Palette,
-  renderList: readonly RenderItem[],
-  objects: Objects,
-  selection: readonly string[],
-  images: ImageSource,
-  drawing?: readonly Point[] | null,
-  sizeReadout?: LabelText | null,
-  highlights?: LiveHighlights,
-  marquee?: readonly [Point, Point] | null,
-  stroke?: StrokeShown | null,
-): void {
+// What the board is: the objects laid out, and how and where they are viewed.
+export interface Scene {
+  pixelRatio: number;
+  view: View;
+  palette: Palette;
+  renderList: readonly RenderItem[];
+  objects: Objects;
+  images: ImageSource;
+}
+
+// What this tab alone shows over the board, never moved by an animation. `drawing` is the vertices of the polygon
+// being drawn, if any; `sizeReadout` the size text to show, if any; `marquee` the two corners of the rectangle being
+// dragged to select by, if any ([UI-36]).
+export interface Overlays {
+  selection: readonly string[];
+  drawing: readonly Point[] | null;
+  sizeReadout: LabelText | null;
+  marquee: readonly [Point, Point] | null;
+  stroke: StrokeShown | null;
+}
+
+export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: Overlays, animated: AnimationLooks): void {
+  const { pixelRatio, view, palette, renderList, objects, images } = scene;
+  const { selection, drawing, sizeReadout, marquee, stroke } = overlays;
   const canvas = context.canvas;
   const zoom = viewScale(view);
   const scale = pixelRatio * zoom;
@@ -115,7 +122,7 @@ export function draw(
   worldTransform();
   for (const item of renderList) {
     if (item.kind === "room") {
-      drawWithHighlight(context, item, highlights, () => drawRoomFill(context, item, objects.get(item.id)));
+      drawAnimated(context, item, animated, () => drawRoomFill(context, item, objects.get(item.id)));
     }
   }
 
@@ -126,17 +133,13 @@ export function draw(
   context.lineWidth = 1 / zoom;
   context.strokeStyle = palette.outline;
 
-  if (highlights) {
-    drawHalos(context, renderList, highlights, zoom, palette.highlight);
-  }
+  drawHalos(context, renderList, animated, zoom, palette.highlight);
 
   for (const item of renderList) {
-    drawWithHighlight(context, item, highlights, () => drawItem(context, item, objects.get(item.id), images, palette));
+    drawAnimated(context, item, animated, () => drawItem(context, item, objects.get(item.id), images, palette));
   }
 
-  if (highlights) {
-    drawGhosts(context, highlights, zoom, palette.outline);
-  }
+  drawGhosts(context, animated, zoom, palette.outline);
 
   for (const item of renderList.filter((candidate) => selection.includes(candidate.id))) {
     drawSelectionMark(context, item, zoom);
@@ -177,9 +180,8 @@ function drawStroke(context: CanvasRenderingContext2D, stroke: StrokeShown, zoom
   context.restore();
 }
 
-function drawWithHighlight(context: CanvasRenderingContext2D, item: RenderItem, highlights: LiveHighlights | undefined, paint: () => void): void {
-  const offset = highlights?.offsets.get(item.id);
-  const opacity = highlights?.opacity.get(item.id);
+function drawAnimated(context: CanvasRenderingContext2D, item: RenderItem, animated: AnimationLooks, paint: () => void): void {
+  const { offset, opacity } = animated.looks.get(item.id) ?? {};
   if (offset === undefined && opacity === undefined) {
     paint();
     return;
@@ -282,20 +284,20 @@ function drawHandles(context: CanvasRenderingContext2D, points: readonly Point[]
 }
 
 // Under the objects, so each one covers the inner half of its halo and only a glow around it shows.
-function drawHalos(context: CanvasRenderingContext2D, renderList: readonly RenderItem[], highlights: LiveHighlights, zoom: number, color: string): void {
+function drawHalos(context: CanvasRenderingContext2D, renderList: readonly RenderItem[], animated: AnimationLooks, zoom: number, color: string): void {
   context.save();
   context.lineJoin = "round";
   context.lineCap = "round";
   context.strokeStyle = color;
 
   for (const item of renderList) {
-    const alpha = highlights.halos.get(item.id);
-    if (alpha === undefined) {
+    const look = animated.looks.get(item.id);
+    if (look?.halo === undefined) {
       continue;
     }
 
-    const offset = highlights.offsets.get(item.id) ?? { x: 0, y: 0 };
-    context.globalAlpha = alpha;
+    const offset = look.offset ?? { x: 0, y: 0 };
+    context.globalAlpha = look.halo;
     context.lineWidth = HALO_WIDTH / zoom + (item.kind === "line" ? item.width : 0);
     context.beginPath();
     context.save();
@@ -308,12 +310,12 @@ function drawHalos(context: CanvasRenderingContext2D, renderList: readonly Rende
   context.restore();
 }
 
-function drawGhosts(context: CanvasRenderingContext2D, highlights: LiveHighlights, zoom: number, color: string): void {
+function drawGhosts(context: CanvasRenderingContext2D, animated: AnimationLooks, zoom: number, color: string): void {
   context.save();
   context.lineJoin = "round";
   context.strokeStyle = color;
 
-  for (const ghost of highlights.ghosts) {
+  for (const ghost of animated.ghosts) {
     context.globalAlpha = ghost.alpha;
     context.lineWidth = GHOST_LINE_WIDTH / zoom + (ghost.item.kind === "line" ? ghost.item.width : 0);
     context.beginPath();

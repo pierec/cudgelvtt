@@ -26,6 +26,9 @@ signatures: install
 check-arch:
 	! grep -rnE "from ['\"]svelte|\b(document|window)\b" src/domain 2>/dev/null
 	! grep -rn --include='*.svelte' '{@html' src 2>/dev/null
+	! grep -rnE "from ['\"](svelte|(\.\./)+(state|board)/)" src/render 2>/dev/null
+	! grep -nE "from ['\"]\./animation/(policy|animation|animator)['\"]" src/render/paint.ts src/render/ticker.ts 2>/dev/null
+	! grep -Pzo '(?m)^import(?!\s+type\b)(\s+[^;\x27"]*?\bfrom)?\s*[\x27"]\./animation/' src/render/paint.ts src/render/ticker.ts
 
 clean:
 	rm -rf $(OUT)
