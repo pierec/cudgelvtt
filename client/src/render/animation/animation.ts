@@ -3,7 +3,7 @@
 import type { Point } from "../../domain/wire";
 import type { RenderItem } from "../layout";
 
-// An op of this tab's own, already previewed in place, is shown faintly; another member's in full.
+// An op of this seat's own, already previewed in place, is shown faintly; another member's in full.
 export type Strength = "full" | "faint";
 
 // `halo`: a glow around a changed object. `appear`: a new object fading in. `slide`: a moved object drawn `offset`

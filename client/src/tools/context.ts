@@ -1,4 +1,4 @@
-// What a tool sees of the chamber: the board as this tab shows it, the selection, the tool's style, and the few
+// What a tool sees of the chamber: the board as this seat shows it, the selection, the tool's style, and the few
 // commands a tool may give. `Interaction` builds it; a tool never reaches past it.
 
 import type { Clipping } from "../domain/clipboard";
@@ -30,7 +30,7 @@ export interface Modifiers {
 }
 
 export interface ToolContext {
-  // The objects as this tab shows them, and as the server committed them.
+  // The objects as this seat shows them, and as the server committed them.
   readonly shown: Objects;
   readonly committed: Objects;
   readonly renderList: readonly RenderItem[];

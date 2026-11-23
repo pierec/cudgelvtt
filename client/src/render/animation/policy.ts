@@ -8,7 +8,7 @@ import type { RenderItem } from "../layout";
 import type { Animation } from "./animation";
 
 // An op event as applied: the objects `before` and `after` it, the render list laid out before it, which gives
-// ghosts their outline and slides their origin, and whether the op is this tab's own.
+// ghosts their outline and slides their origin, and whether the op is this seat's own.
 export interface OpChange {
   event: OpEvent;
   before: Objects;
@@ -18,7 +18,7 @@ export interface OpChange {
 }
 
 // Every op of a batch counts. A removed object leaves a ghost. Another member's moved objects leave a ghost and slide
-// over from where they were, their new objects fade in, and whatever else they changed gets a halo; this tab's own
+// over from where they were, their new objects fade in, and whatever else they changed gets a halo; this seat's own
 // changes only get a faint halo or a faint ghost. The order of the list matters only between animations of the same
 // kind on the same object, where the last one wins.
 export function animationsOf({ event, before, after, renderListBefore, own }: OpChange): Animation[] {

@@ -31,7 +31,7 @@ describe("animations of an op event", () => {
     ]);
   });
 
-  it("gives this tab's own move only a faint halo", () => {
+  it("gives this seat's own move only a faint halo", () => {
     expect(animationsOf(change(move, [poi("p", 10, 20)], [poi("p", 50, 20)], true))).toEqual([{ kind: "halo", id: "p", strength: "faint" }]);
   });
 
@@ -47,7 +47,7 @@ describe("animations of an op event", () => {
     expect(animationsOf(change(event, [], [poi("n", 0, 0)]))).toEqual([{ kind: "appear", id: "n" }]);
   });
 
-  it("gives this tab's own new object a faint halo", () => {
+  it("gives this seat's own new object a faint halo", () => {
     const event = opEvent(1, { op_id: "o", type: "add", object: poi("n", 0, 0) });
 
     expect(animationsOf(change(event, [], [poi("n", 0, 0)], true))).toEqual([{ kind: "halo", id: "n", strength: "faint" }]);
@@ -59,7 +59,7 @@ describe("animations of an op event", () => {
     expect(animationsOf(change(event, [poi("p", 0, 0)], [poi("p", 0, 0, { z: 3 })]))).toEqual([{ kind: "halo", id: "p", strength: "full" }]);
   });
 
-  it("leaves a ghost of a deleted object, faint for this tab's own delete", () => {
+  it("leaves a ghost of a deleted object, faint for this seat's own delete", () => {
     const before = [poi("p", 0, 0)];
     const event = opEvent(1, { op_id: "o", type: "delete", id: "p" });
 

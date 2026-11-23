@@ -1,4 +1,4 @@
-// This tab's undo history ([UNDO-1]): steps of applied ops, undone and redone by sending ordinary ops ([UNDO-4]).
+// This seat's undo history ([UNDO-1]): steps of applied ops, undone and redone by sending ordinary ops ([UNDO-4]).
 //
 // A step is the list of records of the ops one user action applied, in the order they applied, each op of a batch
 // a record of its own ([UNDO-3]). A record holds the op as applied and the objects it changed as they were just
@@ -7,7 +7,7 @@
 // and their records form the step that redo sends the inverses of in turn, so redo restores the original order
 // ([UNDO-3b]).
 //
-// Undo never overwrites another member's edit ([UNDO-14]): a step is superseded once an op from anywhere but this tab
+// Undo never overwrites another member's edit ([UNDO-14]): a step is superseded once an op from anywhere but this seat
 // changes an object the step changed, and a superseded step is discarded unsent. So an inverse can restore what was
 // there before without looking at the board: nobody has changed it since.
 
@@ -34,7 +34,7 @@ export interface OpRecord {
   deletedBefore?: BoardObject[];
 }
 
-// How an op this tab sent stopped pending; see `createOpQueue`.
+// How an op this seat sent stopped pending; see `createOpQueue`.
 export interface Outcome {
   refusal: string | null;
   unsent: boolean;
@@ -120,7 +120,7 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
     steps.set(opId, collecting);
   }
 
-  // Told of every op event before the model applies it, with the model's objects as they still are. An op this tab
+  // Told of every op event before the model applies it, with the model's objects as they still are. An op this seat
   // sent is recorded in its step; any other supersedes every step that changed one of the same objects.
   function observe(event: OpEvent, objects: Objects): void {
     const step = steps.get(event.op.op_id);
@@ -138,14 +138,14 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
     }
   }
 
-  // Told when this tab may have missed op events, as on a resync: no step can be trusted not to be touched.
+  // Told when this seat may have missed op events, as on a resync: no step can be trusted not to be touched.
   function supersedeAll(): void {
     for (const candidate of [...inFlight, ...undoList.steps, ...redoList.steps]) {
       candidate.superseded = true;
     }
   }
 
-  // Told once per op this tab sent, when it stops pending: echoed, without effect (`ignored`), refused, or never
+  // Told once per op this seat sent, when it stops pending: echoed, without effect (`ignored`), refused, or never
   // answered. An undo or redo op that does not apply ends its step ([UNDO-11], [UNDO-14]).
   function settled(op: { op_id: string }, { refusal, unsent, ignored = false }: Outcome): void {
     const step = steps.get(op.op_id);

@@ -1,4 +1,4 @@
-// What lies under a world point on the board as this tab shows it: objects, their labels, and the handles of the
+// What lies under a world point on the board as this seat shows it: objects, their labels, and the handles of the
 // one selected object. Reaches are in CSS pixels, so they shrink in world units as the view zooms in.
 
 import { labelContains } from "../domain/geometry";

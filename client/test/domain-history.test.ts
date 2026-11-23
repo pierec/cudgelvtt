@@ -44,7 +44,7 @@ function board(...objects: Parameters<typeof applySnapshot>[1]["objects"]) {
     applyOpEvent(model, event);
   }
 
-  // The echo of an op this tab sent, then its settling.
+  // The echo of an op this seat sent, then its settling.
   function echo(op: SubmittedOp, effects: Effect[] = []): void {
     applied(asApplied(op, model), effects);
     history.settled(op, { refusal: null, unsent: false });

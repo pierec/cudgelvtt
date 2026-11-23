@@ -87,7 +87,7 @@ export interface Scene {
   images: ImageSource;
 }
 
-// What this tab alone shows over the board, never moved by an animation: the selection, and the interaction's overlay.
+// What this seat alone shows over the board, never moved by an animation: the selection, and the interaction's overlay.
 // `drawing` is the vertices of the polygon being drawn, if any; `sizeReadout` the size text to show, if any; `marquee`
 // the two corners of the rectangle being dragged to select by, if any ([UI-36]); `handles` those of the one selected
 // object.
