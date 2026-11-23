@@ -593,6 +593,63 @@ Feature: User interface
   Scenario: The reset zoom control sits left of help
     Then Alice's reset zoom control is beside the help button
 
+  @UI-63 @ui
+  Scenario: Every bar control is reachable in a 640-pixel window
+    Given Alice's window is 640 pixels wide
+    Then every control of Alice's top bar and tool bar is fully visible
+
+  @UI-64 @ui
+  Scenario: The canvas starts below a wrapped tool bar
+    Given Alice's window is 640 pixels wide
+    Then Alice's canvas starts below the tool bar
+
+  @UI-65 @ui
+  Scenario: The popover opens below a wrapped tool bar
+    Given Alice's window is 640 pixels wide
+    And a rect room "Crypt" at (10, 10) sized 40 by 30
+    And Alice selected "Crypt"
+    Then Alice's popover starts below the tool bar
+
+  @UI-65 @ui
+  Scenario: The disconnected banner shows below a wrapped tool bar
+    Given Alice's window is 640 pixels wide
+    When Alice's connection is lost
+    Then Alice's disconnected banner starts below the tool bar
+
+  @UI-65 @ui
+  Scenario: The resyncing indicator shows below a wrapped tool bar
+    Given Alice's window is 640 pixels wide
+    And Alice's connection was lost
+    When the connection returns with the snapshot delayed
+    Then Alice's resyncing indicator starts below the tool bar
+
+  @UI-46 @ui
+  Scenario: A note page on a wrapped board opens below the bars
+    Given Alice's window is 640 pixels wide
+    And a note "Top" at (25, 0) sized 20 by 10
+    When Alice double-clicks "Top"
+    Then the note page lies inside the viewport
+
+  @UI-50 @ui
+  Scenario: Rename stays beside the roster count in a narrow window
+    Given Alice's window is 480 pixels wide
+    Then Alice's rename button is beside the roster count
+
+  @UI-66 @ui
+  Scenario: A tall popover stays inside a short window
+    Given Alice's window is 1280 by 360 pixels
+    And a rect room "Crypt" at (10, 10) sized 40 by 30
+    And Alice selected "Crypt"
+    Then Alice's popover lies inside the window
+
+  @UI-66b @ui
+  Scenario: A tall popover scrolls to its last row
+    Given Alice's window is 1280 by 360 pixels
+    And a rect room "Crypt" at (10, 10) sized 40 by 30
+    And Alice selected "Crypt"
+    When Alice scrolls the popover to its delete button
+    Then Alice's popover delete button is visible inside the popover
+
   @UI-10b @ui
   Scenario: The obol is displayed once after creation
     Given a visitor on the landing page
