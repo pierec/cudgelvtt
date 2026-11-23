@@ -77,7 +77,7 @@ describe("the edits", () => {
     expect(sync.actions.map(({ ops }) => types(ops))).toEqual([["add"]]);
     expect(board.shown.has("p")).toBe(true);
 
-    selection.echoed(appliedOps(opEvent(2, { op_id: sync.actions[0]!.opId, type: "add", object: placed }, [], "me")));
+    selection.selectEchoed(appliedOps(opEvent(2, { op_id: sync.actions[0]!.opId, type: "add", object: placed }, [], "me")));
     expect(selection.ids).toEqual(["p"]);
   });
 
@@ -135,7 +135,7 @@ describe("the edits", () => {
 
     expect(sync.actions.map(({ ops }) => types(ops))).toEqual([["add"]]);
     const added = sync.actions[0]!.ops[0]!;
-    selection.echoed(appliedOps(opEvent(2, { ...added, op_id: sync.actions[0]!.opId } as never, [], "me")));
+    selection.selectEchoed(appliedOps(opEvent(2, { ...added, op_id: sync.actions[0]!.opId } as never, [], "me")));
     expect(selection.ids).toEqual([added.type === "add" ? added.object.id : ""]);
   });
 
@@ -198,7 +198,7 @@ describe("the edits", () => {
 
     const opId = edits.submitGesture([{ type: "add", object: drawn }], null);
 
-    selection.echoed(appliedOps(opEvent(2, { op_id: opId!, type: "add", object: drawn }, [], "me")));
+    selection.selectEchoed(appliedOps(opEvent(2, { op_id: opId!, type: "add", object: drawn }, [], "me")));
     expect(selection.ids).toEqual(["d"]);
   });
 });

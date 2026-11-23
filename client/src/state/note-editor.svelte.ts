@@ -91,20 +91,21 @@ export class NoteEditor {
     }
   }
 
-  // A selection that is not the note alone ends its edit ([UI-4b]), and a non-empty one drops the request that another
-  // note's text field take the focus ([UI-24b], [UI-42c]).
-  selectionChanged(ids: readonly string[]): void {
+  finishUnlessOnly(ids: readonly string[]): void {
     if (this.#edit && !isOnly(ids, this.#edit.id)) {
       this.finish();
     }
+  }
 
+  // Drops the request when `ids` selects something other than the requested note alone; an empty `ids` keeps it.
+  cancelRequestUnlessFor(ids: readonly string[]): void {
     if (this.#pending !== null && ids.length > 0 && !isOnly(ids, this.#pending)) {
       this.cancelRequest();
     }
   }
 
-  // An edit whose note the board no longer shows ends and sends nothing ([UI-42g]).
-  boardChanged(shown: Objects): void {
+  // Ends the edit, sending nothing, when `shown` no longer holds its note.
+  dropIfGone(shown: Objects): void {
     if (this.#edit && !shown.has(this.#edit.id)) {
       this.#edit = null;
     }

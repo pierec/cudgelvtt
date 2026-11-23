@@ -12,7 +12,7 @@ function selectionKeepsOnlyShown({ board, selection }: Wiring): void {
 // its echo selects nothing later. The echo is selected once the board shows the op, since selecting may end a note
 // edit whose commit lays the board out again, after the board kept the layout from before the op for its animations.
 function ownEchoedAddBecomesSelection({ board, settled, selection }: Wiring): void {
-  board.opShown.on(({ event }) => selection.echoed(appliedOps(event)));
+  board.opShown.on(({ event }) => selection.selectEchoed(appliedOps(event)));
   settled.on(({ op }) => selection.forget(op));
 }
 

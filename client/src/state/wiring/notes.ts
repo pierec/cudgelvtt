@@ -7,15 +7,20 @@ function toolRequestOpensNote({ interaction, notes }: Wiring): void {
   interaction.noteRequested.on(({ id, caret }) => notes.request(id, caret));
 }
 
-// A selection that is not the note alone ends its edit ([UI-4b]), and a non-empty one drops the request that another
-// note's text field take the focus ([UI-24b], [UI-42c]).
+// A selection that is not the note alone ends its edit ([UI-4b]).
 function selectionElsewhereEndsNoteEdit({ selection, notes }: Wiring): void {
-  selection.changed.on(({ ids }) => notes.selectionChanged(ids));
+  selection.changed.on(({ ids }) => notes.finishUnlessOnly(ids));
+}
+
+// A non-empty selection that is not the requested note alone drops the request that its text field take the focus
+// ([UI-24b], [UI-42c]).
+function selectionElsewhereDropsNoteRequest({ selection, notes }: Wiring): void {
+  selection.changed.on(({ ids }) => notes.cancelRequestUnlessFor(ids));
 }
 
 // An edit whose note the board no longer shows ends and sends nothing ([UI-42g]).
 function vanishedNoteEndsEdit({ board, notes }: Wiring): void {
-  board.changed.on(({ shown }) => notes.boardChanged(shown));
+  board.changed.on(({ shown }) => notes.dropIfGone(shown));
 }
 
 // Changing tool ends the note edit ([UI-4b]) and drops the request that a note's text field take the focus.
@@ -34,6 +39,7 @@ function pressEndsNoteEdit({ interaction, notes }: Wiring): void {
 export function noteRules(wiring: Wiring): void {
   toolRequestOpensNote(wiring);
   selectionElsewhereEndsNoteEdit(wiring);
+  selectionElsewhereDropsNoteRequest(wiring);
   vanishedNoteEndsEdit(wiring);
   toolChangeEndsNoteEdit(wiring);
   pressEndsNoteEdit(wiring);

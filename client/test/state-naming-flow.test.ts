@@ -50,7 +50,7 @@ describe("Naming", () => {
   it("applies the remembered name without a prompt", async () => {
     const { naming, requests, settle } = named("Alice");
 
-    naming.onEntry(LOST_SOUL);
+    naming.nameIfLostSoul(LOST_SOUL);
     await settle();
 
     expect(requests).toEqual(["Alice"]);
@@ -60,7 +60,7 @@ describe("Naming", () => {
   it("opens the prompt when no name is remembered", () => {
     const { naming, requests } = named();
 
-    naming.onEntry(LOST_SOUL);
+    naming.nameIfLostSoul(LOST_SOUL);
 
     expect(naming.prompt).toEqual({ open: true, name: "", refusal: "" });
     expect(requests).toEqual([]);
@@ -69,7 +69,7 @@ describe("Naming", () => {
   it("leaves a member with a chosen name alone", () => {
     const { naming } = named();
 
-    naming.onEntry("Alice");
+    naming.nameIfLostSoul("Alice");
 
     expect(naming.prompt.open).toBe(false);
   });
@@ -78,7 +78,7 @@ describe("Naming", () => {
     const { naming, answerWith, settle } = named("Alice");
     answerWith("name_taken");
 
-    naming.onEntry(LOST_SOUL);
+    naming.nameIfLostSoul(LOST_SOUL);
     await settle();
 
     expect(naming.prompt.open).toBe(true);
@@ -133,13 +133,13 @@ describe("Naming", () => {
   it("handles each lost-soul name once", () => {
     const { naming } = named();
 
-    naming.onEntry(LOST_SOUL);
+    naming.nameIfLostSoul(LOST_SOUL);
     naming.close();
-    naming.onEntry(LOST_SOUL);
+    naming.nameIfLostSoul(LOST_SOUL);
 
     expect(naming.prompt.open).toBe(false);
 
-    naming.onEntry("Lost soul #C3D4");
+    naming.nameIfLostSoul("Lost soul #C3D4");
 
     expect(naming.prompt.open).toBe(true);
   });

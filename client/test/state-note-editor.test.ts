@@ -163,10 +163,10 @@ describe("the note editor", () => {
     notes.begin("n");
     notes.text = "z";
 
-    notes.selectionChanged(["n"]);
+    notes.finishUnlessOnly(["n"]);
     expect(notes.edit?.id).toBe("n");
 
-    notes.selectionChanged([]);
+    notes.finishUnlessOnly([]);
     expect(notes.edit).toBeNull();
     expect(commits).toEqual([["n", "z"]]);
   });
@@ -175,11 +175,11 @@ describe("the note editor", () => {
     const { notes } = editing(noteSaying("n", ""), noteSaying("m", ""));
     notes.request("n");
 
-    notes.selectionChanged([]);
-    notes.selectionChanged(["n"]);
+    notes.cancelRequestUnlessFor([]);
+    notes.cancelRequestUnlessFor(["n"]);
     expect(notes.pending).toBe("n");
 
-    notes.selectionChanged(["n", "m"]);
+    notes.cancelRequestUnlessFor(["n", "m"]);
     expect(notes.pending).toBeNull();
   });
 
@@ -188,10 +188,10 @@ describe("the note editor", () => {
     notes.begin("n");
     notes.text = "b";
 
-    notes.boardChanged(objectsOf(noteSaying("n", "a")));
+    notes.dropIfGone(objectsOf(noteSaying("n", "a")));
     expect(notes.edit?.id).toBe("n");
 
-    notes.boardChanged(new Map());
+    notes.dropIfGone(new Map());
     expect(notes.edit).toBeNull();
     expect(commits).toEqual([]);
   });

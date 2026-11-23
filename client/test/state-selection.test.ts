@@ -86,7 +86,7 @@ describe("the selection", () => {
     selection.select(["old"]);
     selection.expectOnEcho(["a"]);
 
-    selection.echoed(appliedOps(added("a")));
+    selection.selectEchoed(appliedOps(added("a")));
 
     expect(selection.ids).toEqual(["a"]);
   });
@@ -95,7 +95,7 @@ describe("the selection", () => {
     const { selection } = watched();
     selection.expectOnEcho(["c", "a"]);
 
-    selection.echoed(appliedOps(added("a", "b", "c")));
+    selection.selectEchoed(appliedOps(added("a", "b", "c")));
 
     expect(selection.ids).toEqual(["a", "c"]);
   });
@@ -105,7 +105,7 @@ describe("the selection", () => {
     selection.select(["a"]);
     selection.expectOnEcho(["a"]);
 
-    selection.echoed(appliedOps(added("a")));
+    selection.selectEchoed(appliedOps(added("a")));
 
     expect(changes).toEqual([["a"], ["a"]]);
   });
@@ -114,7 +114,7 @@ describe("the selection", () => {
     const { selection, changes } = watched();
     selection.select(["old"]);
 
-    selection.echoed(appliedOps(added("a")));
+    selection.selectEchoed(appliedOps(added("a")));
 
     expect(selection.ids).toEqual(["old"]);
     expect(changes).toHaveLength(1);
@@ -123,10 +123,10 @@ describe("the selection", () => {
   it("selects an add once only", () => {
     const { selection } = watched();
     selection.expectOnEcho(["a"]);
-    selection.echoed(appliedOps(added("a")));
+    selection.selectEchoed(appliedOps(added("a")));
     selection.select(["old"]);
 
-    selection.echoed(appliedOps(added("a")));
+    selection.selectEchoed(appliedOps(added("a")));
 
     expect(selection.ids).toEqual(["old"]);
   });
@@ -136,7 +136,7 @@ describe("the selection", () => {
     selection.expectOnEcho(["a", "b"]);
 
     selection.forget({ op_id: "o", type: "batch", ops: [{ type: "add", object: room("a", 0, 0, 10, 10) }] });
-    selection.echoed(appliedOps(added("a", "b")));
+    selection.selectEchoed(appliedOps(added("a", "b")));
 
     expect(selection.ids).toEqual(["b"]);
   });

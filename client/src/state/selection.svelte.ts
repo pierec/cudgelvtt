@@ -44,8 +44,8 @@ export class Selection {
     }
   }
 
-  // This seat's own adds become the only selection when they are echoed ([UI-24b], [UI-34h], [UI-48e]).
-  echoed(applied: readonly Applied[]): void {
+  // Selects, as the only selection, this seat's own adds that `applied` echoes.
+  selectEchoed(applied: readonly Applied[]): void {
     const echoed = applied.flatMap(({ op }) => (op.type === "add" && this.onEcho.delete(op.object.id) ? [op.object.id] : []));
 
     if (echoed.length > 0) {

@@ -38,7 +38,7 @@ export class Naming {
 
   // A member entering under a lost-soul name takes the remembered name ([UI-14b]), or is asked for one ([UI-14]); each
   // lost-soul name is handled once, so a dismissed prompt does not come back when the stream reconnects.
-  onEntry(ownName: string): void {
+  nameIfLostSoul(ownName: string): void {
     if (!isLostSoul(ownName) || ownName === this.handledLostSoul) {
       return;
     }
