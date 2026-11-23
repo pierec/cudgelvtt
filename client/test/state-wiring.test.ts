@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { appliedOps } from "../src/domain/batch";
 import type { PlayfulNotice } from "../src/domain/skull-notices";
 import type { Peer, Presence } from "../src/domain/wire";
 import { createChamber } from "../src/state/chamber.svelte";
@@ -57,7 +58,7 @@ function wired() {
   const playful = new Notices<PlayfulNotice>(() => {});
   let plays = 0;
 
-  installWiring({
+  const unwire = installWiring({
     refused,
     presence,
     opApplied,
@@ -73,7 +74,7 @@ function wired() {
     sound: { playing: false, play: () => void plays++ },
   });
 
-  return { refused, presence, opApplied, settled, snapshot, opShown, boardChanged, toolChanged, pressed, noteRequested, selection, notes, commits, naming, notices, playful, settledOps, plays: () => plays };
+  return { refused, presence, opApplied, settled, snapshot, opShown, boardChanged, toolChanged, pressed, noteRequested, selection, notes, commits, naming, notices, playful, settledOps, plays: () => plays, unwire };
 }
 
 function ownAdd(id: string): OpShown {
@@ -424,5 +425,50 @@ describe("wiring", () => {
     const id = placed.type === "add" ? placed.object.id : "";
     expect(chamber.notes.edit?.id).toBe(id);
     expect(chamber.notes.pending).toBe(id);
+  });
+});
+
+describe("disposing", () => {
+  it("leaves no rule acting once the wiring is removed", () => {
+    const wiring = wired();
+    wiring.selection.select(["n"]);
+    wiring.notes.begin("n");
+    wiring.notes.text = "new";
+
+    wiring.unwire();
+    wiring.refused.emit({ code: "odd" });
+    wiring.presence.emit({ presence: joined(BOB), peersBefore: [ALICE], clientId: "alice" });
+    wiring.opApplied.emit(skullToggle("bob"));
+    wiring.snapshot.emit({ ownName: "Lost soul #A1B2" });
+    wiring.noteRequested.emit({ id: "m" });
+    wiring.boardChanged.emit({ shown: objectsOf(room("b", 0, 0, 10, 10)) });
+    wiring.toolChanged.emit({ tool: "room" });
+    wiring.pressed.emit();
+    const applied = ownAdd("a");
+    wiring.selection.expectOnEcho(["a"]);
+    wiring.opShown.emit(applied);
+    wiring.settled.emit({ op: applied.event.op, outcome: { refusal: null, unsent: false, ignored: false } });
+
+    expect(wiring.notices.items).toEqual([]);
+    expect(wiring.playful.items).toEqual([]);
+    expect(wiring.plays()).toBe(0);
+    expect(wiring.naming.prompt.open).toBe(false);
+    expect(wiring.selection.ids).toEqual(["n"]);
+    expect(wiring.notes.edit).toMatchObject({ id: "n" });
+    expect(wiring.notes.pending).toBeNull();
+    expect(wiring.commits).toEqual([]);
+    expect(wiring.settledOps).toEqual([]);
+  });
+
+  it("forgets no awaited echo once the wiring is removed", () => {
+    const { settled, selection, unwire } = wired();
+    const applied = ownAdd("a");
+    selection.expectOnEcho(["a"]);
+
+    unwire();
+    settled.emit({ op: applied.event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false } });
+    selection.selectEchoed(appliedOps(applied.event));
+
+    expect(selection.ids).toEqual(["a"]);
   });
 });

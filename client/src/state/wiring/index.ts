@@ -1,5 +1,6 @@
 // The rules that tie the chamber's pieces together, each named after its behavior. A rule lives in the file of the
-// piece it changes, so that file lists everything outside the piece that can change it. Only the chamber installs them.
+// piece it changes, so that file lists everything outside the piece that can change it. Only the chamber installs them,
+// and each rule returns what ends its subscriptions, so that removing the wiring leaves no rule acting.
 
 import type { PlayfulNotice } from "../../domain/skull-notices";
 import type { SkullSound } from "../../domain/skull-sound";
@@ -9,7 +10,8 @@ import type { Naming } from "../naming.svelte";
 import type { NoteEditor } from "../note-editor.svelte";
 import type { Notice, Notices } from "../notices.svelte";
 import type { Selection } from "../selection.svelte";
-import type { Listenable } from "../signal";
+import { unsubscribeAll } from "../signal";
+import type { Listenable, Unsubscribe } from "../signal";
 import type { OpApplied, PresenceChanged, Refused, Settled, SnapshotApplied } from "../sync.svelte";
 import { boardRules } from "./board";
 import { namingRules } from "./naming";
@@ -33,10 +35,13 @@ export interface Wiring {
   sound: SkullSound;
 }
 
-export function installWiring(wiring: Wiring): void {
-  noticeRules(wiring);
-  namingRules(wiring);
-  selectionRules(wiring);
-  noteRules(wiring);
-  boardRules(wiring);
+// Installs every rule; the function it returns removes them all.
+export function installWiring(wiring: Wiring): Unsubscribe {
+  return unsubscribeAll([
+    ...noticeRules(wiring),
+    ...namingRules(wiring),
+    ...selectionRules(wiring),
+    ...noteRules(wiring),
+    ...boardRules(wiring),
+  ]);
 }
