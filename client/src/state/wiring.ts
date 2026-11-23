@@ -5,21 +5,13 @@ import { presenceNoticeOf } from "../domain/presence-notices";
 import { skullNoticesOf } from "../domain/skull-notices";
 import type { PlayfulNotice } from "../domain/skull-notices";
 import type { SkullSound } from "../domain/skull-sound";
-import type { BoardChanged, OpApplied, PresenceChanged, Refused, Settled, SnapshotApplied } from "./events";
+import type { BoardChanged, OpApplied, PresenceChanged, Refused, Settled, SnapshotApplied, ToolChanged } from "./events";
 import type { Naming } from "./naming.svelte";
+import type { NoteEditor } from "./note-editor.svelte";
 import type { Notice, Notices } from "./notices.svelte";
 import { refusalMessage } from "./refusals";
 import type { Selection } from "./selection.svelte";
 import type { Signal } from "./signal";
-
-// The note edit as the rules see it, until it is a piece of its own: the open edit, the note whose text field is to
-// take the focus, and the calls that end the one and drop the other.
-export interface NoteEditing {
-  readonly noteEdit: { readonly id: string } | null;
-  readonly noteFocus: string | null;
-  finishNote(): void;
-  cancelNoteRequest(): void;
-}
 
 export interface Wiring {
   refused: Signal<Refused>;
@@ -28,8 +20,9 @@ export interface Wiring {
   settled: Signal<Settled>;
   snapshot: Signal<SnapshotApplied>;
   boardChanged: Signal<BoardChanged>;
+  toolChanged: Signal<ToolChanged>;
   selection: Selection;
-  notes: NoteEditing;
+  notes: NoteEditor;
   naming: Naming;
   notices: Notices<Notice>;
   playful: Notices<PlayfulNotice>;
@@ -68,27 +61,28 @@ function snapshotNamesLostSoulOnEntry({ snapshot, naming }: Wiring): void {
   snapshot.on(({ ownName }) => naming.onEntry(ownName));
 }
 
-function isOnly(ids: readonly string[], id: string): boolean {
-  return ids.length === 1 && ids[0] === id;
-}
-
 // A selection that is not the note alone ends its edit ([UI-4b]), and a non-empty one drops the request that another
 // note's text field take the focus ([UI-24b], [UI-42c]).
 function selectionElsewhereEndsNoteEdit({ selection, notes }: Wiring): void {
-  selection.changed.on(({ ids }) => {
-    if (notes.noteEdit && !isOnly(ids, notes.noteEdit.id)) {
-      notes.finishNote();
-    }
-
-    if (notes.noteFocus !== null && ids.length > 0 && !isOnly(ids, notes.noteFocus)) {
-      notes.cancelNoteRequest();
-    }
-  });
+  selection.changed.on(({ ids }) => notes.selectionChanged(ids));
 }
 
 // The selection keeps only what the board shows.
 function selectionKeepsOnlyShown({ boardChanged, selection }: Wiring): void {
   boardChanged.on(({ shown }) => selection.prune(shown));
+}
+
+// An edit whose note the board no longer shows ends and sends nothing ([UI-42g]).
+function vanishedNoteEndsEdit({ boardChanged, notes }: Wiring): void {
+  boardChanged.on(({ shown }) => notes.boardChanged(shown));
+}
+
+// Changing tool ends the note edit ([UI-4b]) and drops the request that a note's text field take the focus.
+function toolChangeEndsNoteEdit({ toolChanged, notes }: Wiring): void {
+  toolChanged.on(() => {
+    notes.finish();
+    notes.cancelRequest();
+  });
 }
 
 // This seat's own echoed adds become the only selection ([UI-24b], [UI-34h], [UI-48e]); an op that settled without
@@ -105,5 +99,7 @@ export function installWiring(wiring: Wiring): void {
   snapshotNamesLostSoulOnEntry(wiring);
   selectionElsewhereEndsNoteEdit(wiring);
   selectionKeepsOnlyShown(wiring);
+  vanishedNoteEndsEdit(wiring);
+  toolChangeEndsNoteEdit(wiring);
   ownEchoedAddBecomesSelection(wiring);
 }

@@ -4,6 +4,7 @@ import type { Objects } from "../domain/geometry";
 import type { Outcome } from "../domain/history";
 import type { OpEvent, Peer, Presence, SubmittedOp } from "../domain/wire";
 import type { RenderItem } from "../render/layout";
+import type { Tool } from "./chamber.svelte";
 
 // `message`, when given, is what the member reads instead of the code's own words.
 export interface Refused {
@@ -51,4 +52,9 @@ export interface OpShown {
 // The board laid out again, showing `shown`. `Board` will emit it once it is extracted.
 export interface BoardChanged {
   shown: Objects;
+}
+
+// The member chose `tool`, announced before the chamber switches to it. `Interaction` will emit it once it is extracted.
+export interface ToolChanged {
+  tool: Tool;
 }

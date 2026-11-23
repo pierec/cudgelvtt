@@ -25,8 +25,9 @@ import { layout } from "../render/layout";
 import type { RenderItem } from "../render/layout";
 import type { LabelText } from "../render/paint";
 import { POINT_DOT_RADIUS } from "../render/style";
-import type { BoardChanged, OpApplied, OpShown, PresenceChanged, Refused, Settled, SnapshotApplied } from "./events";
+import type { BoardChanged, OpApplied, OpShown, PresenceChanged, Refused, Settled, SnapshotApplied, ToolChanged } from "./events";
 import { Naming } from "./naming.svelte";
+import { NoteEditor } from "./note-editor.svelte";
 import { Notices } from "./notices.svelte";
 import type { Notice } from "./notices.svelte";
 import type { ChamberPorts, Storage } from "./ports";
@@ -85,13 +86,6 @@ export interface Patching {
   patch: ObjectPatch;
 }
 
-// The note whose text field has the focus, its text when the edit began, and where the caret starts.
-export interface NoteEdit {
-  id: string;
-  original: string;
-  caret?: number;
-}
-
 // The gap between the size readout and the object it measures, in CSS pixels at every zoom.
 const SIZE_READOUT_GAP = 16;
 
@@ -104,6 +98,7 @@ export class Chamber {
   readonly playful: Notices<PlayfulNotice>;
   readonly naming: Naming;
   readonly selection = new Selection();
+  readonly notes: NoteEditor;
   readonly storage: Storage;
 
   tool = $state<Tool>("select");
@@ -119,11 +114,6 @@ export class Chamber {
   shown = $state.raw<Objects>(new Map());
   renderList = $state.raw<RenderItem[]>([]);
   rejoinOpen = $state(false);
-  noteEdit = $state.raw<NoteEdit | null>(null);
-  noteText = $state("");
-  // The note whose text field is to take the focus once its page shows ([UI-24b], [UI-42c]).
-  noteFocus = $state<string | null>(null);
-  noteCaret = $state<number | null>(null);
   toolStyles = $state.raw<Partial<Record<Tool, Style>>>({});
 
   shiftHeld = false;
@@ -136,6 +126,7 @@ export class Chamber {
   private readonly opsApplied = createSignal<OpApplied>();
   private readonly opsSettled = createSignal<Settled>();
   private readonly layouts = createSignal<BoardChanged>();
+  private readonly toolChanges = createSignal<ToolChanged>();
   private readonly snapshots = createSignal<SnapshotApplied>();
   private readonly opsShown = createSignal<OpShown>();
   private readonly resets = createSignal<void>();
@@ -157,6 +148,14 @@ export class Chamber {
       storage: ports.storage,
       refused: (code) => this.refused(code),
     });
+    this.notes = new NoteEditor({
+      note: (id) => {
+        const object = this.shown.get(id);
+
+        return object?.kind === "note" ? object : undefined;
+      },
+      commitText: (id, text) => this.commitProps(id, { text }),
+    });
     this.notices = new Notices<Notice>(ports.timer);
     this.playful = new Notices<PlayfulNotice>(ports.timer);
     this.ops = createOpQueue(`${chamberPath}/ops`, (op, outcome) => this.opSettled(op, outcome), ports.fetch);
@@ -172,8 +171,9 @@ export class Chamber {
       settled: this.opsSettled,
       snapshot: this.snapshots,
       boardChanged: this.layouts,
+      toolChanged: this.toolChanges,
       selection: this.selection,
-      notes: this,
+      notes: this.notes,
       naming: this.naming,
       notices: this.notices,
       playful: this.playful,
@@ -189,10 +189,6 @@ export class Chamber {
     this.shown = shown === this.model.objects ? new Map(shown) : shown;
     this.renderList = layout(this.shown, this.ports.measure, viewScale(this.view));
     this.layouts.emit({ shown: this.shown });
-
-    if (this.noteEdit && !this.shown.has(this.noteEdit.id)) {
-      this.noteEdit = null;
-    }
   }
 
   toolStyle(): Style {
@@ -249,8 +245,7 @@ export class Chamber {
   }
 
   selectTool(tool: Tool): void {
-    this.finishNote();
-    this.cancelNoteRequest();
+    this.toolChanges.emit({ tool });
     this.abandonPolygon();
     this.tool = tool;
   }
@@ -454,63 +449,6 @@ export class Chamber {
 
   redo(): void {
     this.history.redo();
-  }
-
-  // The note's text field took the focus: its edit begins from the note's current text ([UI-42b]).
-  openNote(id: string): void {
-    const object = this.shown.get(id);
-    if (!object || object.kind !== "note" || this.noteEdit?.id === id) {
-      return;
-    }
-
-    this.finishNote();
-
-    const text = String(object.props?.text ?? "");
-    this.noteText = text;
-    this.noteEdit = { id, original: text, caret: this.noteCaret ?? undefined };
-    this.noteCaret = null;
-  }
-
-  // Opens note `id`'s page, asking its text field for the focus with the caret at `caret` when one is given
-  // ([UI-24b], [UI-42c], [UI-46h]).
-  focusNoteText(id: string, caret?: number): void {
-    const object = this.shown.get(id);
-    if (!object || object.kind !== "note") {
-      return;
-    }
-
-    this.noteCaret = caret ?? null;
-
-    if (this.noteEdit?.id === id) {
-      this.noteEdit = { ...this.noteEdit, caret: this.noteCaret ?? undefined };
-      this.noteCaret = null;
-    } else {
-      this.openNote(id);
-    }
-
-    this.noteFocus = id;
-  }
-
-  // Drops the request that a note's text field take the focus.
-  cancelNoteRequest(): void {
-    this.noteFocus = null;
-    this.noteCaret = null;
-  }
-
-  // Ends the note edit; one that changed the text is committed with the field's text, which wins over other members'
-  // changes made meanwhile ([UI-4b], [UI-4d], [UI-42e]); one whose note is gone is dropped ([UI-42g]).
-  finishNote(): void {
-    const edit = this.noteEdit;
-    if (!edit) {
-      return;
-    }
-
-    const text = this.noteText;
-    this.noteEdit = null;
-
-    if (this.shown.has(edit.id) && text !== edit.original) {
-      this.commitProps(edit.id, { text });
-    }
   }
 
   // A refusal is announced to the wiring, and a refused session opens the rejoin overlay over the board ([CHAM-6b]).

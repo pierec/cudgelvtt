@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import type { PlayfulNotice } from "../src/domain/skull-notices";
 import type { Peer, Presence } from "../src/domain/wire";
-import type { BoardChanged, OpApplied, PresenceChanged, Refused, Settled, SnapshotApplied } from "../src/state/events";
+import type { BoardChanged, OpApplied, PresenceChanged, Refused, Settled, SnapshotApplied, ToolChanged } from "../src/state/events";
 import { Naming } from "../src/state/naming.svelte";
+import { NoteEditor } from "../src/state/note-editor.svelte";
 import { Notices } from "../src/state/notices.svelte";
 import type { Notice } from "../src/state/notices.svelte";
 import { Selection } from "../src/state/selection.svelte";
 import { createSignal } from "../src/state/signal";
 import { installWiring } from "../src/state/wiring";
-import type { NoteEditing } from "../src/state/wiring";
-import { objectsOf, opEvent, room } from "./domain-fixtures";
+import { note, objectsOf, opEvent, room } from "./domain-fixtures";
 
 const ALICE: Peer = { client_id: "alice", name: "Alice" };
 const BOB: Peer = { client_id: "bob", name: "Bob" };
@@ -22,8 +22,18 @@ function wired() {
   const snapshot = createSignal<SnapshotApplied>();
   const settled = createSignal<Settled>();
   const boardChanged = createSignal<BoardChanged>();
+  const toolChanged = createSignal<ToolChanged>();
   const selection = new Selection();
-  const notes = noteEditing();
+  const commits: [string, string][] = [];
+  const shown = objectsOf(note("n", 0, 0), note("m", 0, 0));
+  const notes = new NoteEditor({
+    note: (id) => {
+      const object = shown.get(id);
+
+      return object?.kind === "note" ? object : undefined;
+    },
+    commitText: (id, text) => void commits.push([id, text]),
+  });
   const renamed: string[] = [];
   const naming = new Naming({
     rename: (name) => {
@@ -45,6 +55,7 @@ function wired() {
     settled,
     snapshot,
     boardChanged,
+    toolChanged,
     selection,
     notes,
     naming,
@@ -53,33 +64,7 @@ function wired() {
     sound: { playing: false, play: () => void plays++ },
   });
 
-  return { refused, presence, opApplied, settled, snapshot, boardChanged, selection, notes, naming, notices, playful, plays: () => plays };
-}
-
-// A note edit that records what the rules ask of it.
-interface FakeNoteEditing extends NoteEditing {
-  noteEdit: { id: string } | null;
-  noteFocus: string | null;
-  calls: string[];
-}
-
-function noteEditing(): FakeNoteEditing {
-  const calls: string[] = [];
-  const notes: FakeNoteEditing = {
-    noteEdit: null,
-    noteFocus: null,
-    calls,
-    finishNote: () => {
-      calls.push("finish");
-      notes.noteEdit = null;
-    },
-    cancelNoteRequest: () => {
-      calls.push("cancel");
-      notes.noteFocus = null;
-    },
-  };
-
-  return notes;
+  return { refused, presence, opApplied, settled, snapshot, boardChanged, toolChanged, selection, notes, commits, naming, notices, playful, plays: () => plays };
 }
 
 function ownAdd(id: string): OpApplied {
@@ -186,51 +171,33 @@ describe("wiring", () => {
   });
 
   it("ends the note edit when the selection is no longer the note alone", () => {
-    const { selection, notes } = wired();
-    notes.noteEdit = { id: "n" };
+    const { selection, notes, commits } = wired();
+    notes.begin("n");
+    notes.text = "new";
 
-    selection.select(["n", "r"]);
+    selection.select(["n", "m"]);
 
-    expect(notes.calls).toEqual(["finish"]);
+    expect(notes.edit).toBeNull();
+    expect(commits).toEqual([["n", "new"]]);
   });
 
   it("keeps the note edit while the note alone is selected", () => {
-    const { selection, notes } = wired();
-    notes.noteEdit = { id: "n" };
+    const { selection, notes, commits } = wired();
+    notes.begin("n");
 
     selection.select(["n"]);
 
-    expect(notes.calls).toEqual([]);
-  });
-
-  it("ends the note edit when the selection is cleared, keeping the focus request", () => {
-    const { selection, notes } = wired();
-    selection.select(["n"]);
-    notes.noteEdit = { id: "n" };
-    notes.noteFocus = "n";
-
-    selection.clear();
-
-    expect(notes.calls).toEqual(["finish"]);
-    expect(notes.noteFocus).toBe("n");
+    expect(notes.edit?.id).toBe("n");
+    expect(commits).toEqual([]);
   });
 
   it("drops a focus request for a note that is not the selection alone", () => {
     const { selection, notes } = wired();
-    notes.noteFocus = "n";
+    notes.request("n");
 
-    selection.select(["r"]);
+    selection.select(["m"]);
 
-    expect(notes.calls).toEqual(["cancel"]);
-  });
-
-  it("keeps a focus request for the note selected alone", () => {
-    const { selection, notes } = wired();
-    notes.noteFocus = "n";
-
-    selection.select(["n"]);
-
-    expect(notes.calls).toEqual([]);
+    expect(notes.pending).toBeNull();
   });
 
   it("keeps only what the board shows selected", () => {
@@ -242,14 +209,27 @@ describe("wiring", () => {
     expect(selection.ids).toEqual(["b"]);
   });
 
-  it("ends the edit of a selected note the board no longer shows", () => {
-    const { boardChanged, selection, notes } = wired();
-    selection.select(["n"]);
-    notes.noteEdit = { id: "n" };
+  it("ends the edit of a note the board no longer shows, sending nothing", () => {
+    const { boardChanged, notes, commits } = wired();
+    notes.begin("n");
+    notes.text = "new";
 
-    boardChanged.emit({ shown: new Map() });
+    boardChanged.emit({ shown: objectsOf(note("m", 0, 0)) });
 
-    expect(notes.calls).toEqual(["finish"]);
+    expect(notes.edit).toBeNull();
+    expect(commits).toEqual([]);
+  });
+
+  it("ends the note edit and drops the focus request when the tool changes", () => {
+    const { toolChanged, notes, commits } = wired();
+    notes.request("n");
+    notes.text = "new";
+
+    toolChanged.emit({ tool: "room" });
+
+    expect(notes.edit).toBeNull();
+    expect(notes.pending).toBeNull();
+    expect(commits).toEqual([["n", "new"]]);
   });
 
   it("selects this seat's own add when it is echoed", () => {

@@ -89,7 +89,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
       return;
     }
 
-    chamber.finishNote();
+    chamber.notes.finish();
 
     pointer.moved = false;
     pointer.pressedAt = { x: event.clientX, y: event.clientY };
@@ -188,8 +188,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
         editSelectedNote();
         break;
       case "skip-note-edit":
-        chamber.noteFocus = null;
-        chamber.noteCaret = null;
+        chamber.notes.cancelRequest();
         break;
       case "choose-tool":
         if (tool) {
@@ -214,7 +213,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
   function editSelectedNote(): void {
     const id = selectedNote();
     if (id !== null) {
-      chamber.focusNoteText(id);
+      chamber.notes.request(id);
     }
   }
 
@@ -243,7 +242,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
         inTextEntry: matches(event.target, TEXT_ENTRY),
         inSpaceControl: matches(event.target, SPACE_ACTIVATED),
       },
-      { drawing: chamber.drawing !== null, tool: chamber.tool, noteSelected: selectedNote() !== null, noteFocusPending: chamber.noteFocus !== null },
+      { drawing: chamber.drawing !== null, tool: chamber.tool, noteSelected: selectedNote() !== null, noteFocusPending: chamber.notes.pending !== null },
     );
 
     if (action.preventDefault) {

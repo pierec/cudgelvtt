@@ -23,7 +23,7 @@
   let field = $state<HTMLTextAreaElement | null>(null);
 
   const note = $derived.by(() => {
-    const id = chamber.noteEdit?.id;
+    const id = chamber.notes.edit?.id;
     const object = id ? chamber.shown.get(id) : undefined;
 
     return object?.kind === "note" ? object : undefined;
@@ -60,9 +60,9 @@
 
   // A request from a double-click, Enter or a placed note focuses the field once its page is on screen.
   $effect(() => {
-    const edit = chamber.noteEdit;
-    if (edit && edit.id === chamber.noteFocus && edit.id === note?.id && field) {
-      chamber.noteFocus = null;
+    const edit = chamber.notes.edit;
+    if (edit && edit.id === chamber.notes.pending && edit.id === note?.id && field) {
+      chamber.notes.took(edit.id);
       placeCaret(field, edit.caret);
     }
   });
@@ -73,13 +73,13 @@
       return;
     }
 
-    chamber.finishNote();
+    chamber.notes.finish();
   }
 
   function noteKeydown(event: KeyboardEvent & { currentTarget: HTMLTextAreaElement }): void {
     if (event.key === "Escape") {
       event.preventDefault();
-      chamber.finishNote();
+      chamber.notes.finish();
       event.currentTarget.blur();
       viewport.current?.focusBoard();
     }
@@ -97,7 +97,7 @@
       return;
     }
 
-    const editing = chamber.noteEdit?.id === note.id;
+    const editing = chamber.notes.edit?.id === note.id;
 
     commitWrap(note.props.wrap === false);
 
@@ -107,7 +107,7 @@
   }
 
   function closePage(): void {
-    chamber.finishNote();
+    chamber.notes.finish();
     viewport.current?.focusBoard();
   }
 </script>
@@ -150,8 +150,8 @@
       style:line-height={LINE_HEIGHT_RATIO}
       style:white-space={note.props.wrap === false ? "pre" : "pre-wrap"}
       use:typedValue={String(note.props.text ?? "")}
-      onfocus={() => note && chamber.openNote(note.id)}
-      oninput={(event) => (chamber.noteText = event.currentTarget.value)}
+      onfocus={() => note && chamber.notes.begin(note.id)}
+      oninput={(event) => (chamber.notes.text = event.currentTarget.value)}
       onblur={noteBlurred}
       onkeydown={noteKeydown}
     ></textarea>

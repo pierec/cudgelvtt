@@ -103,7 +103,7 @@ function placeNoteOrSelect(chamber: Chamber, clicked: Point, shift: boolean): vo
 
   place(chamber, placed);
   chamber.returnToSelect();
-  chamber.focusNoteText(placed.id);
+  chamber.notes.request(placed.id);
 }
 
 const isPoi = (entry: RenderItem): boolean => entry.kind === "poi";
@@ -217,7 +217,7 @@ export function doubleClick(chamber: Chamber, at: PointerAt): void {
       const item = chamber.renderList.find((entry) => entry.id === hit?.id);
 
       if (hit?.kind === "note" && object?.kind === "note" && item?.kind === "note") {
-        chamber.focusNoteText(hit.id, noteCaretAt(item, object, chamber.shown, at.world));
+        chamber.notes.request(hit.id, noteCaretAt(item, object, chamber.shown, at.world));
       }
     }
   }
