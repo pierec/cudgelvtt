@@ -1,6 +1,11 @@
-// The rules that end the note edit or drop the request that a note's text field take the focus.
+// The rules that open, end or drop the note edit, and the request that a note's text field take the focus.
 
 import type { Wiring } from "./index";
+
+// A note a tool places or double-clicks opens its page ([UI-24b], [UI-46h]).
+function toolRequestOpensNote({ interaction, notes }: Wiring): void {
+  interaction.noteRequested.on(({ id, caret }) => notes.request(id, caret));
+}
 
 // A selection that is not the note alone ends its edit ([UI-4b]), and a non-empty one drops the request that another
 // note's text field take the focus ([UI-24b], [UI-42c]).
@@ -27,6 +32,7 @@ function pressEndsNoteEdit({ interaction, notes }: Wiring): void {
 }
 
 export function noteRules(wiring: Wiring): void {
+  toolRequestOpensNote(wiring);
   selectionElsewhereEndsNoteEdit(wiring);
   vanishedNoteEndsEdit(wiring);
   toolChangeEndsNoteEdit(wiring);

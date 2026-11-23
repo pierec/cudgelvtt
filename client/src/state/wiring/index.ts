@@ -24,7 +24,7 @@ export interface Wiring {
   settled: Listenable<Settled>;
   snapshot: Listenable<SnapshotApplied>;
   board: Pick<Board, "changed" | "opShown" | "settle">;
-  interaction: Pick<Interaction, "toolChanged" | "pressed">;
+  interaction: Pick<Interaction, "toolChanged" | "pressed" | "noteRequested">;
   selection: Selection;
   notes: NoteEditor;
   naming: Naming;

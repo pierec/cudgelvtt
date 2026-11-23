@@ -57,7 +57,6 @@ export class Chamber {
       board: this.board,
       selection: this.selection,
       edits: this.edits,
-      requestNote: (id, caret) => this.notes.request(id, caret),
     });
     this.notices = new Notices<Notice>(ports.timer);
     this.playful = new Notices<PlayfulNotice>(ports.timer);

@@ -30,14 +30,18 @@ export interface ToolChanged {
 // takes the press over from the browser.
 export type Pressed = "none" | "held" | "taken";
 
+// A tool asked that note `id`'s text field take the focus once its page shows, with the caret at `caret` when given.
+export interface NoteRequested {
+  id: string;
+  caret?: number;
+}
+
 export interface InteractionPieces {
   chamberPath: string;
   sync: Pick<Sync, "model" | "refuse" | "connectionLost" | "upload">;
   board: Pick<Board, "shown" | "renderList" | "entryOf" | "scale" | "dotRadius" | "changeView" | "boardWithout" | "holdPreview" | "refresh">;
   selection: Pick<Selection, "ids" | "select" | "toggle">;
   edits: Pick<Edits, "submit" | "paste" | "submitGesture">;
-  // The note's text field is to take the focus once its page shows.
-  requestNote(id: string, caret?: number): void;
 }
 
 const NO_MODIFIERS: Modifiers = { shift: false, space: false };
@@ -55,6 +59,7 @@ export class Interaction {
   private readonly pieces: InteractionPieces;
   private readonly toolChanges = createSignal<ToolChanged>();
   private readonly presses = createSignal<void>();
+  private readonly noteRequests = createSignal<NoteRequested>();
   // Where the press began on screen, and whether the pointer has moved since, which keeps the click from acting.
   private pressedAt: Point | null = null;
   private moved = false;
@@ -62,6 +67,7 @@ export class Interaction {
   readonly toolChanged: Listenable<ToolChanged> = this.toolChanges;
   // A press on the board, announced before it starts any gesture.
   readonly pressed: Listenable<void> = this.presses;
+  readonly noteRequested: Listenable<NoteRequested> = this.noteRequests;
 
   constructor(pieces: InteractionPieces) {
     this.pieces = pieces;
@@ -275,7 +281,7 @@ export class Interaction {
   }
 
   private context(mods: Modifiers): ToolContext {
-    const { chamberPath, sync, board, selection, edits, requestNote } = this.pieces;
+    const { chamberPath, sync, board, selection, edits } = this.pieces;
 
     return {
       get shown() {
@@ -301,7 +307,7 @@ export class Interaction {
       submit: (ops) => edits.submit(ops),
       paste: (clipping, at) => edits.paste(clipping, chamberPath, at),
       boardWithout: (preview) => board.boardWithout(preview),
-      requestNote: (id, caret) => requestNote(id, caret),
+      requestNote: (id, caret) => this.noteRequests.emit({ id, caret }),
       upload: (file) => sync.upload(file),
       refused: (code) => sync.refuse(code),
       connectionLost: () => sync.connectionLost(),

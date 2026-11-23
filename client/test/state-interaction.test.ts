@@ -39,8 +39,8 @@ describe("the interaction", () => {
       board,
       selection,
       edits,
-      requestNote: (id) => void heard.push(`request ${id}`),
     });
+    interaction.noteRequested.on(({ id }) => void heard.push(`request ${id}`));
     interaction.toolChanged.on(({ tool }) => void heard.push(`tool ${tool}`));
     interaction.pressed.on(() => void heard.push("pressed"));
     interaction.snapping = false;
