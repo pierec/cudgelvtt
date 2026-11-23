@@ -49,7 +49,7 @@ export function panGesture(chamber: Chamber, at: PointerAt): Gesture {
 // - What it reads but neither carries nor holds, such as the size a move picks the drop-parent by, is the
 //   object as shown by then.
 function editGesture(chamber: Chamber, pressed: Point, object: BoardObject, point: Point, carries: readonly PatchField[], valuesAt: ValuesAt, releasedAt: ValuesAt = valuesAt): Gesture {
-  const held = pendingPlacement(object, chamber.model.objects.get(object.id));
+  const held = pendingPlacement(object, chamber.sync.model.objects.get(object.id));
   const pressAnchor = worldAnchor({ parent: object.parent, x: 0, y: 0 }, chamber.shown);
   const preview = createPreview();
   let carried = point;
@@ -221,7 +221,7 @@ function groupMoveGesture(chamber: Chamber, pressed: Point, dragged: BoardObject
 
   const board = (): Objects =>
     previewedObjects(
-      chamber.model.objects,
+      chamber.sync.model.objects,
       chamber.previews.filter((each) => each !== preview),
     );
   const moversOn = (objects: Objects): BoardObject[] => moverIds.map((id) => objects.get(id)).filter((object): object is BoardObject => object !== undefined);

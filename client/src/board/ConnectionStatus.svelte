@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Connection } from "../state/chamber.svelte";
+  import type { Connection } from "../state/sync.svelte";
 
   let { connection }: { connection: Connection } = $props();
 </script>

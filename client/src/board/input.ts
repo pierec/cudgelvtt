@@ -199,10 +199,10 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
         chamber.deleteSelection();
         break;
       case "undo":
-        chamber.undo();
+        chamber.sync.undo();
         break;
       case "redo":
-        chamber.redo();
+        chamber.sync.redo();
         break;
       case "duplicate":
         chamber.duplicateSelection();

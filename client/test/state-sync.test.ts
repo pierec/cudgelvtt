@@ -1,0 +1,161 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { BoardObject, Snapshot } from "../src/domain/wire";
+import { Sync } from "../src/state/sync.svelte";
+import type { Refused } from "../src/state/sync.svelte";
+import { opEvent, room } from "./domain-fixtures";
+import { fakeServer } from "./state-server";
+import type { FakeServer } from "./state-server";
+
+const ME = { client_id: "me", name: "Alda" };
+const BOB = { client_id: "bob", name: "Bob" };
+
+function snapshotOf(seq: number, ...objects: BoardObject[]): Snapshot {
+  return { client_id: "me", meta: { name: "Crypt", skull: false }, seq, objects, peers: [ME] };
+}
+
+describe("sync", () => {
+  let server: FakeServer;
+  let sync: Sync;
+  let heard: string[];
+
+  beforeEach(() => {
+    server = fakeServer();
+    sync = new Sync("/c/crypt", server.fetch);
+    heard = [];
+    sync.snapshot.on(({ ownName }) => void heard.push(`snapshot ${ownName}`));
+    sync.opApplied.on(({ event, own }) => void heard.push(`opApplied ${event.op.op_id}${own ? " own" : ""}`));
+    sync.settled.on(({ op, outcome }) => void heard.push(`settled ${op.op_id} ${outcome.refusal ?? ""}`.trim()));
+    sync.presence.on(({ presence }) => void heard.push(`presence ${presence.status} ${presence.name}`));
+    sync.refused.on(({ code }) => void heard.push(`refused ${code}`));
+  });
+
+  const received = (seq: number): Promise<void> => vi.waitFor(() => expect(sync.model.seq).toBe(seq));
+
+  async function synced(...objects: BoardObject[]): Promise<void> {
+    sync.connect();
+    server.send("snapshot", snapshotOf(1, ...objects));
+    await received(1);
+  }
+
+  it("takes a snapshot as the chamber, connected", async () => {
+    await synced(room("r", 0, 0, 40, 40));
+
+    expect(heard).toEqual(["snapshot Alda"]);
+    expect(sync.connection).toBe("connected");
+    expect(sync.meta).toEqual({ name: "Crypt", skull: false });
+    expect(sync.peers).toEqual([ME]);
+    expect([...sync.model.objects.keys()]).toEqual(["r"]);
+  });
+
+  it("announces another member's op with the objects before and after it", async () => {
+    await synced(room("r", 0, 0, 40, 40));
+    const applied: { before: number | undefined; after: number | undefined }[] = [];
+    sync.opApplied.on(({ before, after }) => void applied.push({ before: before.get("r")?.x, after: after.get("r")?.x }));
+
+    server.send("op", opEvent(2, { op_id: "o", type: "update", id: "r", kind: "room", patch: { x: 100 } }));
+    await received(2);
+
+    expect(heard).toEqual(["snapshot Alda", "opApplied o"]);
+    expect(applied).toEqual([{ before: 0, after: 100 }]);
+  });
+
+  it("settles this seat's own op once it is announced as applied", async () => {
+    await synced();
+    const opId = sync.submitAction([{ type: "add", object: room("a", 0, 0, 10, 10) }])!;
+    await vi.waitFor(() => expect(server.posted).toHaveLength(1));
+
+    server.send("op", opEvent(2, { ...server.posted[0]!, type: "add", object: room("a", 0, 0, 10, 10) }, [], "me"));
+    await received(2);
+
+    expect(heard).toEqual(["snapshot Alda", `opApplied ${opId} own`, `settled ${opId}`]);
+    expect(sync.undoDepth()).toBe(1);
+  });
+
+  it("keeps the meta current with each applied op", async () => {
+    await synced();
+
+    server.send("op", opEvent(2, { op_id: "m", type: "meta", patch: { skull: true } }));
+    await received(2);
+
+    expect(sync.meta).toEqual({ name: "Crypt", skull: true });
+  });
+
+  it("announces a presence change with the roster before it", async () => {
+    await synced();
+    const before: string[][] = [];
+    sync.presence.on(({ peersBefore, clientId }) => void before.push([...peersBefore.map((peer) => peer.name), clientId]));
+
+    server.send("presence", { status: "join", client_id: "bob", name: "Bob", count: 2 });
+    await vi.waitFor(() => expect(sync.peers).toEqual([ME, BOB]));
+
+    expect(heard).toEqual(["snapshot Alda", "presence join Bob"]);
+    expect(before).toEqual([["Alda", "me"]]);
+  });
+
+  it("announces a refused op before it settles, leaving the session alone", async () => {
+    await synced();
+    server.answerOps({ status: 409, body: { error: "object_quota_exceeded" } });
+
+    const opId = sync.submitAction([{ type: "add", object: room("a", 0, 0, 10, 10) }]);
+    await vi.waitFor(() => expect(heard).toContain(`settled ${opId} object_quota_exceeded`));
+
+    expect(heard.slice(1)).toEqual(["refused object_quota_exceeded", `settled ${opId} object_quota_exceeded`]);
+    expect(sync.sessionEnded).toBe(false);
+  });
+
+  it("ends the session when an op is refused for it", async () => {
+    await synced();
+    server.answerOps({ status: 401, body: { error: "invalid_session" } });
+
+    sync.submitMeta({ skull: true });
+    await vi.waitFor(() => expect(sync.sessionEnded).toBe(true));
+
+    expect(heard.slice(1, 2)).toEqual(["refused invalid_session"]);
+  });
+
+  it("ends the session when the event stream is refused, announcing no refusal", async () => {
+    server.refuseStream();
+
+    sync.connect();
+    await vi.waitFor(() => expect(sync.sessionEnded).toBe(true));
+
+    expect(heard).toEqual([]);
+  });
+
+  it("announces a refusal it is told of, ending the session only for the session's code", () => {
+    sync.refuse("image_too_large");
+    expect(sync.sessionEnded).toBe(false);
+
+    sync.refuse("invalid_session");
+    expect(sync.sessionEnded).toBe(true);
+
+    expect(heard).toEqual(["refused image_too_large", "refused invalid_session"]);
+  });
+
+  it("answers a rename with the refusal's code, or null once taken", async () => {
+    await expect(sync.rename("Alda")).resolves.toBeNull();
+
+    server.answerName({ status: 401, body: { error: "invalid_session" } });
+
+    await expect(sync.rename("Alda")).resolves.toBe("invalid_session");
+  });
+
+  it("supersedes the undo history on a resync, announcing an undo it cannot make", async () => {
+    await synced();
+    sync.submitAction([{ type: "add", object: room("a", 0, 0, 10, 10) }]);
+    await vi.waitFor(() => expect(server.posted).toHaveLength(1));
+    server.send("op", opEvent(2, { ...server.posted[0]!, type: "add", object: room("a", 0, 0, 10, 10) }, [], "me"));
+    await received(2);
+
+    server.send("snapshot", snapshotOf(3, room("a", 0, 0, 10, 10)));
+    await received(3);
+    const refusals: Refused[] = [];
+    sync.refused.on((refused) => void refusals.push(refused));
+
+    sync.undo();
+
+    expect(refusals).toEqual([{ code: "", message: "Cannot undo." }]);
+    expect(server.posted).toHaveLength(1);
+  });
+});

@@ -9,7 +9,7 @@ import {
   rememberedName,
 } from "./naming";
 import type { Storage } from "./ports";
-import { SESSION_REFUSAL } from "./refusals";
+import { SESSION_REFUSAL } from "./sync.svelte";
 
 export interface NamePrompt {
   open: boolean;

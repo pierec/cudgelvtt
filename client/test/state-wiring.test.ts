@@ -1,16 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { PlayfulNotice } from "../src/domain/skull-notices";
 import type { Peer, Presence } from "../src/domain/wire";
-import type { BoardChanged, OpApplied, PresenceChanged, Refused, Settled, SnapshotApplied, ToolChanged } from "../src/state/events";
+import { createChamber } from "../src/state/chamber.svelte";
+import type { BoardChanged, OpShown, ToolChanged } from "../src/state/events";
 import { Naming } from "../src/state/naming.svelte";
 import { NoteEditor } from "../src/state/note-editor.svelte";
 import { Notices } from "../src/state/notices.svelte";
 import type { Notice } from "../src/state/notices.svelte";
 import { Selection } from "../src/state/selection.svelte";
 import { createSignal } from "../src/state/signal";
+import type { OpApplied, PresenceChanged, Refused, Settled, SnapshotApplied } from "../src/state/sync.svelte";
 import { installWiring } from "../src/state/wiring";
 import { note, objectsOf, opEvent, room } from "./domain-fixtures";
+import { fakeServer } from "./state-server";
 
 const ALICE: Peer = { client_id: "alice", name: "Alice" };
 const BOB: Peer = { client_id: "bob", name: "Bob" };
@@ -21,6 +24,7 @@ function wired() {
   const opApplied = createSignal<OpApplied>();
   const snapshot = createSignal<SnapshotApplied>();
   const settled = createSignal<Settled>();
+  const opShown = createSignal<OpShown>();
   const boardChanged = createSignal<BoardChanged>();
   const toolChanged = createSignal<ToolChanged>();
   const selection = new Selection();
@@ -54,6 +58,7 @@ function wired() {
     opApplied,
     settled,
     snapshot,
+    opShown,
     boardChanged,
     toolChanged,
     selection,
@@ -64,14 +69,14 @@ function wired() {
     sound: { playing: false, play: () => void plays++ },
   });
 
-  return { refused, presence, opApplied, settled, snapshot, boardChanged, toolChanged, selection, notes, commits, naming, notices, playful, plays: () => plays };
+  return { refused, presence, opApplied, settled, snapshot, opShown, boardChanged, toolChanged, selection, notes, commits, naming, notices, playful, plays: () => plays };
 }
 
-function ownAdd(id: string): OpApplied {
+function ownAdd(id: string): OpShown {
   const object = room(id, 0, 0, 10, 10);
   const event = opEvent(2, { op_id: `add-${id}`, type: "add", object }, [], "alice");
 
-  return { event, before: new Map(), after: objectsOf(object), own: true, peers: [ALICE] };
+  return { event, before: new Map(), after: objectsOf(object), renderListBefore: [], own: true };
 }
 
 function joined(peer: Peer): Presence {
@@ -233,25 +238,66 @@ describe("wiring", () => {
   });
 
   it("selects this seat's own add when it is echoed", () => {
-    const { opApplied, settled, selection } = wired();
+    const { opShown, settled, selection } = wired();
     selection.select(["old"]);
     selection.expectOnEcho(["a"]);
     const applied = ownAdd("a");
 
-    opApplied.emit(applied);
+    opShown.emit(applied);
     settled.emit({ op: applied.event.op, outcome: { refusal: null, unsent: false, ignored: false } });
 
     expect(selection.ids).toEqual(["a"]);
   });
 
   it("selects nothing for an add whose op settled without an echo", () => {
-    const { opApplied, settled, selection } = wired();
+    const { opShown, settled, selection } = wired();
     selection.expectOnEcho(["a"]);
     const applied = ownAdd("a");
 
     settled.emit({ op: applied.event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false } });
-    opApplied.emit(applied);
+    opShown.emit(applied);
 
     expect(selection.ids).toEqual([]);
+  });
+
+  it("selects an own echoed add only once the op is shown", () => {
+    const { opApplied, selection } = wired();
+    selection.expectOnEcho(["a"]);
+    const { event, before, after, own } = ownAdd("a");
+
+    opApplied.emit({ event, before, after, own, peers: [ALICE] });
+
+    expect(selection.ids).toEqual([]);
+  });
+
+  it("shows an own echoed add that ends a note edit with the layout from before the op", async () => {
+    const server = fakeServer();
+    const chamber = createChamber("/c/crypt", {
+      measure: (text, size) => text.length * size * 0.5,
+      fetch: server.fetch,
+      timer: () => {},
+      navigate: () => {},
+      clip: () => ({ addEventListener: () => {}, play: () => Promise.resolve() }),
+      storage: { get: () => null, set: () => true },
+    });
+    const renderListsBefore: unknown[] = [];
+    chamber.opShown.on(({ renderListBefore }) => void renderListsBefore.push(renderListBefore));
+    chamber.sync.connect();
+    server.send("snapshot", { client_id: "me", meta: { name: "Crypt", skull: false }, seq: 1, objects: [note("n", 0, 0)], peers: [ALICE] });
+    await vi.waitFor(() => expect(chamber.sync.model.seq).toBe(1));
+    chamber.selection.select(["n"]);
+    chamber.notes.begin("n");
+    chamber.notes.text = "a longer text";
+    chamber.selection.expectOnEcho(["a"]);
+    const laidOutBefore = chamber.renderList;
+
+    server.send("op", opEvent(2, { op_id: "add-a", type: "add", object: room("a", 200, 0, 10, 10) }, [], "me"));
+    await vi.waitFor(() => expect(chamber.sync.model.seq).toBe(2));
+
+    expect(chamber.selection.ids).toEqual(["a"]);
+    expect(chamber.notes.edit).toBeNull();
+    await vi.waitFor(() => expect(server.posted).toMatchObject([{ type: "update", id: "n", patch: { props: { text: "a longer text" } } }]));
+    expect(renderListsBefore).toEqual([laidOutBefore]);
+    expect(renderListsBefore[0]).toBe(laidOutBefore);
   });
 });

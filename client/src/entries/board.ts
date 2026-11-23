@@ -48,5 +48,5 @@ if (measuring) {
   mount(ChamberPage, { target: document.body, props: { chamber } });
   flushSync();
   installVttHook(chamber);
-  chamber.connect();
+  chamber.sync.connect();
 }

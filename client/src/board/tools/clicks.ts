@@ -231,9 +231,9 @@ async function uploaded(chamber: Chamber, file: File): Promise<UploadedImage | n
   }
 
   if ("refusal" in upload) {
-    chamber.refused(upload.refusal);
+    chamber.sync.refuse(upload.refusal);
   } else {
-    chamber.connectionLost();
+    chamber.sync.connectionLost();
   }
 
   return null;

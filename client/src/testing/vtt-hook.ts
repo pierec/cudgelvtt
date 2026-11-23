@@ -13,7 +13,7 @@ declare global {
 export function installVttHook(chamber: Chamber): void {
   const seam = {
     get model() {
-      return structuredClone({ objects: [...chamber.model.objects.values()], meta: chamber.model.meta });
+      return structuredClone({ objects: [...chamber.sync.model.objects.values()], meta: chamber.sync.model.meta });
     },
     get renderList() {
       return structuredClone(chamber.renderList);
@@ -25,10 +25,10 @@ export function installVttHook(chamber: Chamber): void {
       return structuredClone(chamber.playful.items);
     },
     get undoDepth() {
-      return chamber.history.undoDepth();
+      return chamber.sync.undoDepth();
     },
     get redoDepth() {
-      return chamber.history.redoDepth();
+      return chamber.sync.redoDepth();
     },
     get selection() {
       return [...chamber.selection.ids];

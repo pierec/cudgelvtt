@@ -22,7 +22,7 @@
 <Popover {chamber} />
 <NamePrompt {chamber} />
 <RejoinDialog {chamber} />
-<ConnectionStatus connection={chamber.connection} />
+<ConnectionStatus connection={chamber.sync.connection} />
 <Notices notices={chamber.notices.items} />
 <PresenceNotices notices={chamber.playful.items} />
 <Canvas {chamber} {viewport} />

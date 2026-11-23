@@ -46,10 +46,10 @@ describe("the chamber's shown ops", () => {
       laidOutWhenShown.push(chamber.entryOf("r"));
     });
     chamber.reset.on(() => void resets++);
-    chamber.connect();
+    chamber.sync.connect();
   });
 
-  const received = (seq: number): Promise<void> => vi.waitFor(() => expect(chamber.model.seq).toBe(seq));
+  const received = (seq: number): Promise<void> => vi.waitFor(() => expect(chamber.sync.model.seq).toBe(seq));
 
   it("shows another member's op with the render list laid out before it, once the board is laid out after it", async () => {
     send("snapshot", snapshotOf(room("r", 0, 0, 40, 40)));

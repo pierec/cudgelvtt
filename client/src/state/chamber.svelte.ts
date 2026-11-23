@@ -1,23 +1,20 @@
-// The chamber as one seat holds it: its copy of the committed state and what this seat alone holds around it
-// (previews, selection, tool, view, notices), the op queue, the undo history and the event stream. The browser
-// comes in through its ports. Widgets read its runes; tools call it.
+// The chamber as one seat holds it: its copy of the committed state, kept by `Sync`, and what this seat alone holds
+// around it (previews, selection, tool, view, notices). The browser comes in through its ports. Widgets read its
+// runes; tools call it.
 
-import { batched, sentOps } from "../domain/batch";
+import { sentOps } from "../domain/batch";
 import { copyOf, holdsImage, pasted } from "../domain/clipboard";
 import type { Clipping } from "../domain/clipboard";
 import { GRID_PERIOD } from "../domain/geometry";
 import type { Objects } from "../domain/geometry";
-import { createHistory } from "../domain/history";
-import type { History, Outcome } from "../domain/history";
-import { applyOpEvent, applyPresence, applySnapshot, changedProps, createModel, createPreview, ownName, previewedObjects } from "../domain/model";
-import type { BoxKind, Model, Preview, Style } from "../domain/model";
+import { changedProps, createPreview, previewedObjects } from "../domain/model";
+import type { BoxKind, Preview, Style } from "../domain/model";
 import type { PlayfulNotice } from "../domain/skull-notices";
 import { createSkullSound } from "../domain/skull-sound";
-import { createOpQueue, keepEventStream, newId, postName } from "../domain/sync";
-import type { OpQueue, StreamKeeper } from "../domain/sync";
+import { newId } from "../domain/sync";
 import { createView, viewScale } from "../domain/view";
 import type { View } from "../domain/view";
-import type { BoardObject, ChamberMeta, ObjectOpDraft, ObjectPatch, Peer, Point, Props, SubmittedOp } from "../domain/wire";
+import type { BoardObject, ObjectOpDraft, ObjectPatch, Point, Props } from "../domain/wire";
 import { updateOf } from "../domain/wire";
 import { handlesOf } from "../render/handles";
 import type { Handle } from "../render/handles";
@@ -25,31 +22,26 @@ import { layout } from "../render/layout";
 import type { RenderItem } from "../render/layout";
 import type { LabelText } from "../render/paint";
 import { POINT_DOT_RADIUS } from "../render/style";
-import type { BoardChanged, OpApplied, OpShown, PresenceChanged, Refused, Settled, SnapshotApplied, ToolChanged } from "./events";
+import type { BoardChanged, OpShown, ToolChanged } from "./events";
 import { Naming } from "./naming.svelte";
 import { NoteEditor } from "./note-editor.svelte";
 import { Notices } from "./notices.svelte";
 import type { Notice } from "./notices.svelte";
 import type { ChamberPorts, Storage } from "./ports";
-import { SESSION_REFUSAL } from "./refusals";
 import { reorderedZ } from "./reorder";
 import { selectedObjects } from "./selected";
 import { Selection } from "./selection.svelte";
 import { createSignal } from "./signal";
 import type { Listenable } from "./signal";
+import { Sync } from "./sync.svelte";
+import type { OpApplied, Settled } from "./sync.svelte";
 import { installWiring } from "./wiring";
-
-const DISCARDED_STEP_MESSAGE = "Cannot undo.";
 
 export type Tool = "pan" | "select" | "room" | "poi" | "note" | "line";
 
 export const TOOLS: readonly Tool[] = ["pan", "select", "room", "poi", "note", "line"];
 
 const PLACING_TOOLS: readonly Tool[] = ["room", "line", "note", "poi"];
-
-// The state of the event stream: `disconnected` while it is down, and `resyncing` from its return until the
-// snapshot arrives.
-export type Connection = "connecting" | "connected" | "disconnected" | "resyncing";
 
 export interface Drawing {
   kind: BoxKind;
@@ -91,9 +83,7 @@ const SIZE_READOUT_GAP = 16;
 
 export class Chamber {
   readonly chamberPath: string;
-  readonly model: Model = createModel();
-  readonly ops: OpQueue;
-  readonly history: History;
+  readonly sync: Sync;
   readonly notices: Notices<Notice>;
   readonly playful: Notices<PlayfulNotice>;
   readonly naming: Naming;
@@ -103,17 +93,13 @@ export class Chamber {
 
   tool = $state<Tool>("select");
   snapping = $state(true);
-  connection = $state<Connection>("connecting");
   drawing = $state.raw<Drawing | null>(null);
   marquee = $state.raw<Marquee | null>(null);
   // The stroke being drawn with the line tool, as drawn ([UI-16]).
   stroke = $state.raw<Point[] | null>(null);
   view = $state.raw<View>(createView());
-  meta = $state.raw<ChamberMeta>(this.model.meta);
-  peers = $state.raw<Peer[]>([]);
   shown = $state.raw<Objects>(new Map());
   renderList = $state.raw<RenderItem[]>([]);
-  rejoinOpen = $state(false);
   toolStyles = $state.raw<Partial<Record<Tool, Style>>>({});
 
   shiftHeld = false;
@@ -121,13 +107,8 @@ export class Chamber {
   previews: Preview[] = [];
 
   private readonly ports: ChamberPorts;
-  private readonly refusals = createSignal<Refused>();
-  private readonly presenceChanges = createSignal<PresenceChanged>();
-  private readonly opsApplied = createSignal<OpApplied>();
-  private readonly opsSettled = createSignal<Settled>();
   private readonly layouts = createSignal<BoardChanged>();
   private readonly toolChanges = createSignal<ToolChanged>();
-  private readonly snapshots = createSignal<SnapshotApplied>();
   private readonly opsShown = createSignal<OpShown>();
   private readonly resets = createSignal<void>();
 
@@ -136,17 +117,16 @@ export class Chamber {
   readonly reset: Listenable<void> = this.resets;
 
   private readonly pendingDeletes = new Set<string>();
-  private stream: StreamKeeper | null = null;
-  private synced = false;
 
   constructor(chamberPath: string, ports: ChamberPorts) {
     this.chamberPath = chamberPath;
     this.ports = ports;
     this.storage = ports.storage;
+    this.sync = new Sync(chamberPath, ports.fetch);
     this.naming = new Naming({
-      rename: (name) => postName(`${chamberPath}/name`, name, ports.fetch),
+      rename: (name) => this.sync.rename(name),
       storage: ports.storage,
-      refused: (code) => this.refused(code),
+      refused: (code) => this.sync.refuse(code),
     });
     this.notes = new NoteEditor({
       note: (id) => {
@@ -158,18 +138,21 @@ export class Chamber {
     });
     this.notices = new Notices<Notice>(ports.timer);
     this.playful = new Notices<PlayfulNotice>(ports.timer);
-    this.ops = createOpQueue(`${chamberPath}/ops`, (op, outcome) => this.opSettled(op, outcome), ports.fetch);
-    this.history = createHistory({
-      send: (op) => this.ops.submit(op),
-      onDiscarded: () => this.refusals.emit({ code: "", message: DISCARDED_STEP_MESSAGE }),
+
+    this.sync.opApplied.on((applied) => this.showOp(applied));
+    this.sync.settled.on((settled) => this.opSettled(settled));
+    this.sync.snapshot.on(() => {
+      this.boardChanged();
+      this.resets.emit();
     });
 
     installWiring({
-      refused: this.refusals,
-      presence: this.presenceChanges,
-      opApplied: this.opsApplied,
-      settled: this.opsSettled,
-      snapshot: this.snapshots,
+      refused: this.sync.refused,
+      presence: this.sync.presence,
+      opApplied: this.sync.opApplied,
+      settled: this.sync.settled,
+      snapshot: this.sync.snapshot,
+      opShown: this.opsShown,
       boardChanged: this.layouts,
       toolChanged: this.toolChanges,
       selection: this.selection,
@@ -183,10 +166,9 @@ export class Chamber {
 
   // The objects to show, laid out, with the previews over the model.
   refresh(): void {
-    const shown = previewedObjects(this.model.objects, this.previews);
+    const shown = previewedObjects(this.sync.model.objects, this.previews);
 
-    this.meta = this.model.meta;
-    this.shown = shown === this.model.objects ? new Map(shown) : shown;
+    this.shown = shown === this.sync.model.objects ? new Map(shown) : shown;
     this.renderList = layout(this.shown, this.ports.measure, viewScale(this.view));
     this.layouts.emit({ shown: this.shown });
   }
@@ -294,7 +276,7 @@ export class Chamber {
     this.stroke = null;
 
     this.expectSelectionOnEcho(issued);
-    const opId = this.submitAction(issued);
+    const opId = this.sync.submitAction(issued);
 
     if (issued.some((op) => op.type === "add")) {
       this.returnToSelect();
@@ -325,31 +307,13 @@ export class Chamber {
     return dropped;
   }
 
-  // The ops of one user action, sent as one op and recorded as one undo step ([SYNC-12], [UNDO-3]); null when
-  // there are none.
-  submitAction(ops: readonly ObjectOpDraft[]): string | null {
-    const op = batched(ops);
-    if (op === null) {
-      return null;
-    }
-
-    const opId = this.ops.submit(op);
-    this.history.action(opId);
-
-    return opId;
-  }
-
-  submitMeta(patch: Partial<ChamberMeta>): void {
-    this.ops.submit({ type: "meta", patch });
-  }
-
   private expectSelectionOnEcho(ops: readonly ObjectOpDraft[]): void {
     this.selection.expectOnEcho(ops.flatMap((op) => (op.type === "add" ? [op.object.id] : [])));
   }
 
   // Sends the ops of one action and shows their effect until they are echoed or refused, as a gesture's preview does.
   submitPreviewed(ops: readonly ObjectOpDraft[], preview: Preview): void {
-    const opId = this.submitAction(ops);
+    const opId = this.sync.submitAction(ops);
     if (opId === null) {
       return;
     }
@@ -411,7 +375,7 @@ export class Chamber {
       this.pendingDeletes.add(id);
     }
 
-    this.submitAction(ids.map((id) => ({ type: "delete", id })));
+    this.sync.submitAction(ids.map((id) => ({ type: "delete", id })));
   }
 
   // The selected objects as a copy; with nothing selected there is none and the clipboard stays ([UI-34], [UI-34c]).
@@ -433,44 +397,27 @@ export class Chamber {
   // [UI-34k]); a copy holding an image is refused in any other chamber, whose images it cannot reach ([UI-34n]).
   paste(clipping: Clipping, from: string, at: Point | null): void {
     if (from !== this.chamberPath && holdsImage(clipping)) {
-      this.refused("image_from_another_chamber");
+      this.sync.refuse("image_from_another_chamber");
       return;
     }
 
     const paste = pasted(clipping, at, this.shown, this.gestureGrid(), newId);
     this.selection.expectOnEcho(paste.selection);
 
-    this.submitAction(paste.objects.map((object) => ({ type: "add", object })));
+    this.sync.submitAction(paste.objects.map((object) => ({ type: "add", object })));
   }
 
-  undo(): void {
-    this.history.undo();
+  // The board shows an applied op laid out, with the render list from before it for the animations, before the op
+  // settles.
+  private showOp({ event, before, after, own }: OpApplied): void {
+    const renderListBefore = this.renderList;
+
+    this.boardChanged();
+    this.opsShown.emit({ event, before, after, renderListBefore, own });
   }
 
-  redo(): void {
-    this.history.redo();
-  }
-
-  // A refusal is announced to the wiring, and a refused session opens the rejoin overlay over the board ([CHAM-6b]).
-  refused(code: string): void {
-    this.refusals.emit({ code });
-
-    if (code === SESSION_REFUSAL) {
-      this.rejoinOpen = true;
-    }
-  }
-
-  private opSettled(op: SubmittedOp, outcome: Required<Outcome>): void {
-    this.history.settled(op, outcome);
-
-    if (outcome.refusal !== null) {
-      this.refused(outcome.refusal);
-    } else if (outcome.unsent) {
-      this.connectionLost();
-    }
-
-    this.opsSettled.emit({ op, outcome });
-
+  // A settled op's deletes are no longer in flight, and a preview awaiting nothing more is dropped ([SYNC-7b]).
+  private opSettled({ op }: Settled): void {
     for (const sent of sentOps(op)) {
       if (sent.type === "delete") {
         this.pendingDeletes.delete(sent.id);
@@ -486,77 +433,9 @@ export class Chamber {
     }
   }
 
-  // A request the server never answered means the connection is lost even if the event stream looks open, so the
-  // stream is dropped and reopened to resync from a fresh snapshot.
-  connectionLost(): void {
-    this.stream?.drop();
-  }
-
   // Without a valid session the chamber page is the join form, which leads back to the board once joined.
   rejoin(): void {
     this.ports.navigate(this.chamberPath);
-  }
-
-  // Keeps the event stream open; the board stays as last known while it is down ([SYNC-6], [SYNC-9b]).
-  connect(): void {
-    this.stream = keepEventStream(
-      `${this.chamberPath}/events`,
-      {
-        snapshot: (snapshot) => {
-          if (this.synced) {
-            this.history.supersedeAll();
-          }
-
-          this.synced = true;
-          applySnapshot(this.model, snapshot);
-          this.ops.resync(snapshot.seq);
-          this.peers = this.model.peers;
-          this.connection = "connected";
-          this.boardChanged();
-          this.resets.emit();
-          this.snapshots.emit({ ownName: ownName(this.model) });
-        },
-
-        presence: (presence) => {
-          const peersBefore = this.model.peers;
-
-          applyPresence(this.model, presence);
-          this.peers = this.model.peers;
-          this.presenceChanges.emit({ presence, peersBefore, clientId: this.model.clientId });
-        },
-
-        op: (event) => {
-          this.history.observe(event, this.model.objects);
-          const before = new Map(this.model.objects);
-          const renderListBefore = this.renderList;
-          applyOpEvent(this.model, event);
-          const after = this.model.objects;
-          const own = event.client_id === this.model.clientId;
-          if (event.op.type === "clear") {
-            this.history.clear();
-          }
-
-          this.opsApplied.emit({ event, before, after, own, peers: this.model.peers });
-          this.ops.acknowledge(event.op.op_id);
-          this.boardChanged();
-          this.opsShown.emit({ event, before, after, renderListBefore, own });
-        },
-      },
-      {
-        opened: () => {
-          if (this.connection === "disconnected") {
-            this.connection = "resyncing";
-          }
-        },
-        disconnected: () => {
-          this.connection = "disconnected";
-        },
-        refused: () => {
-          this.rejoinOpen = true;
-        },
-        fetch: this.ports.fetch,
-      },
-    );
   }
 }
 

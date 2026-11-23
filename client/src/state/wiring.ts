@@ -5,22 +5,24 @@ import { presenceNoticeOf } from "../domain/presence-notices";
 import { skullNoticesOf } from "../domain/skull-notices";
 import type { PlayfulNotice } from "../domain/skull-notices";
 import type { SkullSound } from "../domain/skull-sound";
-import type { BoardChanged, OpApplied, PresenceChanged, Refused, Settled, SnapshotApplied, ToolChanged } from "./events";
+import type { BoardChanged, OpShown, ToolChanged } from "./events";
 import type { Naming } from "./naming.svelte";
 import type { NoteEditor } from "./note-editor.svelte";
 import type { Notice, Notices } from "./notices.svelte";
 import { refusalMessage } from "./refusals";
 import type { Selection } from "./selection.svelte";
-import type { Signal } from "./signal";
+import type { Listenable } from "./signal";
+import type { OpApplied, PresenceChanged, Refused, Settled, SnapshotApplied } from "./sync.svelte";
 
 export interface Wiring {
-  refused: Signal<Refused>;
-  presence: Signal<PresenceChanged>;
-  opApplied: Signal<OpApplied>;
-  settled: Signal<Settled>;
-  snapshot: Signal<SnapshotApplied>;
-  boardChanged: Signal<BoardChanged>;
-  toolChanged: Signal<ToolChanged>;
+  refused: Listenable<Refused>;
+  presence: Listenable<PresenceChanged>;
+  opApplied: Listenable<OpApplied>;
+  settled: Listenable<Settled>;
+  snapshot: Listenable<SnapshotApplied>;
+  opShown: Listenable<OpShown>;
+  boardChanged: Listenable<BoardChanged>;
+  toolChanged: Listenable<ToolChanged>;
   selection: Selection;
   notes: NoteEditor;
   naming: Naming;
@@ -86,9 +88,10 @@ function toolChangeEndsNoteEdit({ toolChanged, notes }: Wiring): void {
 }
 
 // This seat's own echoed adds become the only selection ([UI-24b], [UI-34h], [UI-48e]); an op that settled without
-// its echo selects nothing later.
-function ownEchoedAddBecomesSelection({ opApplied, settled, selection }: Wiring): void {
-  opApplied.on(({ event }) => selection.echoed(appliedOps(event)));
+// its echo selects nothing later. The echo is selected once the board shows the op, since selecting may end a note
+// edit whose commit lays the board out again, after the board kept the layout from before the op for its animations.
+function ownEchoedAddBecomesSelection({ opShown, settled, selection }: Wiring): void {
+  opShown.on(({ event }) => selection.echoed(appliedOps(event)));
   settled.on(({ op }) => selection.forget(op));
 }
 

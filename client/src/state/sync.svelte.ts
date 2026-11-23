@@ -1,0 +1,228 @@
+// Keeps this seat's copy of the chamber in step with the server: the committed model, the op queue, the undo history
+// and the event stream. It turns them into events and knows nothing of previews, the selection or rendering.
+
+import { batched } from "../domain/batch";
+import type { Objects } from "../domain/geometry";
+import { createHistory } from "../domain/history";
+import type { History, Outcome } from "../domain/history";
+import { applyOpEvent, applyPresence, applySnapshot, createModel, ownName } from "../domain/model";
+import type { Model } from "../domain/model";
+import { createOpQueue, keepEventStream, postName } from "../domain/sync";
+import type { Fetch, OpQueue, StreamKeeper } from "../domain/sync";
+import type { ChamberMeta, ObjectOpDraft, OpDraft, OpEvent, Peer, Presence, Snapshot, SubmittedOp } from "../domain/wire";
+import { createSignal } from "./signal";
+import type { Listenable } from "./signal";
+
+export const SESSION_REFUSAL = "invalid_session";
+
+const DISCARDED_STEP_MESSAGE = "Cannot undo.";
+
+// The state of the event stream: `disconnected` while it is down, and `resyncing` from its return until the
+// snapshot arrives.
+export type Connection = "connecting" | "connected" | "disconnected" | "resyncing";
+
+// `message`, when given, is what the member reads instead of the code's own words.
+export interface Refused {
+  code: string;
+  message?: string;
+}
+
+// `peersBefore` is the roster before the presence applied to it; `clientId` is this seat's own.
+export interface PresenceChanged {
+  presence: Presence;
+  peersBefore: readonly Peer[];
+  clientId: string;
+}
+
+// `peers` is the roster at the op's arrival.
+export interface OpApplied {
+  event: OpEvent;
+  before: Objects;
+  after: Objects;
+  own: boolean;
+  peers: readonly Peer[];
+}
+
+// An op this seat sent stopped pending: echoed, refused or never sent.
+export interface Settled {
+  op: SubmittedOp;
+  outcome: Required<Outcome>;
+}
+
+// `ownName` is the name this seat holds once the snapshot applied.
+export interface SnapshotApplied {
+  ownName: string;
+}
+
+export class Sync {
+  readonly model: Model = createModel();
+
+  connection = $state<Connection>("connecting");
+  meta = $state.raw<ChamberMeta>(this.model.meta);
+  peers = $state.raw<Peer[]>([]);
+  // The server no longer accepts this seat's session ([CHAM-6b]).
+  sessionEnded = $state(false);
+
+  private readonly snapshots = createSignal<SnapshotApplied>();
+  private readonly opsApplied = createSignal<OpApplied>();
+  private readonly opsSettled = createSignal<Settled>();
+  private readonly presenceChanges = createSignal<PresenceChanged>();
+  private readonly refusals = createSignal<Refused>();
+
+  readonly snapshot: Listenable<SnapshotApplied> = this.snapshots;
+  readonly opApplied: Listenable<OpApplied> = this.opsApplied;
+  readonly settled: Listenable<Settled> = this.opsSettled;
+  readonly presence: Listenable<PresenceChanged> = this.presenceChanges;
+  readonly refused: Listenable<Refused> = this.refusals;
+
+  private readonly chamberPath: string;
+  private readonly fetch: Fetch;
+  private readonly ops: OpQueue;
+  private readonly history: History;
+  private stream: StreamKeeper | null = null;
+  private synced = false;
+
+  constructor(chamberPath: string, fetch: Fetch) {
+    this.chamberPath = chamberPath;
+    this.fetch = fetch;
+    this.ops = createOpQueue(`${chamberPath}/ops`, (op, outcome) => this.opSettled(op, outcome), fetch);
+    this.history = createHistory({
+      send: (op) => this.ops.submit(op),
+      onDiscarded: () => this.refusals.emit({ code: "", message: DISCARDED_STEP_MESSAGE }),
+    });
+  }
+
+  submit(op: OpDraft): string {
+    return this.ops.submit(op);
+  }
+
+  // The ops of one user action, sent as one op and recorded as one undo step ([SYNC-12], [UNDO-3]); null when
+  // there are none.
+  submitAction(ops: readonly ObjectOpDraft[]): string | null {
+    const op = batched(ops);
+    if (op === null) {
+      return null;
+    }
+
+    const opId = this.ops.submit(op);
+    this.history.action(opId);
+
+    return opId;
+  }
+
+  submitMeta(patch: Partial<ChamberMeta>): void {
+    this.submit({ type: "meta", patch });
+  }
+
+  undo(): void {
+    this.history.undo();
+  }
+
+  redo(): void {
+    this.history.redo();
+  }
+
+  undoDepth(): number {
+    return this.history.undoDepth();
+  }
+
+  redoDepth(): number {
+    return this.history.redoDepth();
+  }
+
+  // Asks the server to give this seat `name`: null once taken, or the refusal's code.
+  rename(name: string): Promise<string | null> {
+    return postName(`${this.chamberPath}/name`, name, this.fetch);
+  }
+
+  // A refusal is announced, and a refused session ends this seat's session ([CHAM-6b]).
+  refuse(code: string): void {
+    this.refusals.emit({ code });
+
+    if (code === SESSION_REFUSAL) {
+      this.sessionEnded = true;
+    }
+  }
+
+  // A request the server never answered means the connection is lost even if the event stream looks open, so the
+  // stream is dropped and reopened to resync from a fresh snapshot.
+  connectionLost(): void {
+    this.stream?.drop();
+  }
+
+  // Keeps the event stream open; the chamber stays as last known while it is down ([SYNC-6], [SYNC-9b]).
+  connect(): void {
+    this.stream = keepEventStream(
+      `${this.chamberPath}/events`,
+      {
+        snapshot: (snapshot) => this.snapshotArrived(snapshot),
+        presence: (presence) => this.presenceArrived(presence),
+        op: (event) => this.opArrived(event),
+      },
+      {
+        opened: () => {
+          if (this.connection === "disconnected") {
+            this.connection = "resyncing";
+          }
+        },
+        disconnected: () => {
+          this.connection = "disconnected";
+        },
+        refused: () => {
+          this.sessionEnded = true;
+        },
+        fetch: this.fetch,
+      },
+    );
+  }
+
+  // A snapshot after the first supersedes every undo step, since the model it was recorded against is gone.
+  private snapshotArrived(snapshot: Snapshot): void {
+    if (this.synced) {
+      this.history.supersedeAll();
+    }
+
+    this.synced = true;
+    applySnapshot(this.model, snapshot);
+    this.meta = this.model.meta;
+    this.ops.resync(snapshot.seq);
+    this.peers = this.model.peers;
+    this.connection = "connected";
+    this.snapshots.emit({ ownName: ownName(this.model) });
+  }
+
+  private presenceArrived(presence: Presence): void {
+    const peersBefore = this.model.peers;
+
+    applyPresence(this.model, presence);
+    this.peers = this.model.peers;
+    this.presenceChanges.emit({ presence, peersBefore, clientId: this.model.clientId });
+  }
+
+  private opArrived(event: OpEvent): void {
+    this.history.observe(event, this.model.objects);
+    const before = new Map(this.model.objects);
+    applyOpEvent(this.model, event);
+    this.meta = this.model.meta;
+
+    if (event.op.type === "clear") {
+      this.history.clear();
+    }
+
+    const own = event.client_id === this.model.clientId;
+    this.opsApplied.emit({ event, before, after: this.model.objects, own, peers: this.model.peers });
+    this.ops.acknowledge(event.op.op_id);
+  }
+
+  private opSettled(op: SubmittedOp, outcome: Required<Outcome>): void {
+    this.history.settled(op, outcome);
+
+    if (outcome.refusal !== null) {
+      this.refuse(outcome.refusal);
+    } else if (outcome.unsent) {
+      this.connectionLost();
+    }
+
+    this.opsSettled.emit({ op, outcome });
+  }
+}

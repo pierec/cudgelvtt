@@ -1,6 +1,6 @@
 // What a refusal code says to the member.
 
-export const SESSION_REFUSAL = "invalid_session";
+import { SESSION_REFUSAL } from "./sync.svelte";
 
 const REFUSAL_MESSAGES: Record<string, string> = {
   [SESSION_REFUSAL]: "Your session has ended; rejoin to keep editing.",

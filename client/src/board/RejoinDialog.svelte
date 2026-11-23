@@ -8,7 +8,7 @@
   let dialog: HTMLDialogElement;
 
   $effect(() => {
-    if (chamber.rejoinOpen && !dialog.open) {
+    if (chamber.sync.sessionEnded && !dialog.open) {
       dialog.showModal();
     }
   });
