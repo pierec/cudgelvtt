@@ -32,7 +32,11 @@ function browserPorts(measure: Measure): ChamberPorts {
   return {
     measure,
     fetch: globalFetch,
-    timer: (run, ms) => void setTimeout(run, ms),
+    timer: (run, ms) => {
+      const timeout = setTimeout(run, ms);
+
+      return () => clearTimeout(timeout);
+    },
     navigate: (path) => location.assign(path),
     clip: (name) => new Audio(`${import.meta.env.BASE_URL}${name}`),
     storage: browserStorage,

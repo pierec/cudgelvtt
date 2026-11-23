@@ -54,8 +54,8 @@ function wired() {
     storage: { get: () => null, set: () => true },
     refused: () => {},
   });
-  const notices = new Notices<Notice>(() => {});
-  const playful = new Notices<PlayfulNotice>(() => {});
+  const notices = new Notices<Notice>(() => () => {});
+  const playful = new Notices<PlayfulNotice>(() => () => {});
   let plays = 0;
 
   const unwire = installWiring({
@@ -99,7 +99,7 @@ function seat() {
   const chamber = createChamber("/c/crypt", {
     measure: (text, size) => text.length * size * 0.5,
     fetch: server.fetch,
-    timer: () => {},
+    timer: () => () => {},
     navigate: () => {},
     clip: () => ({ addEventListener: () => {}, play: () => Promise.resolve() }),
     storage: { get: () => null, set: () => true },

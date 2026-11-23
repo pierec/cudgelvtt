@@ -7,7 +7,18 @@ function fakeTimer() {
   let now = 0;
 
   return {
-    timer: (run: () => void, ms: number) => void pending.push({ run, at: now + ms }),
+    timer: (run: () => void, ms: number) => {
+      const entry = { run, at: now + ms };
+      pending.push(entry);
+
+      return () => {
+        const index = pending.indexOf(entry);
+        if (index >= 0) {
+          pending.splice(index, 1);
+        }
+      };
+    },
+    pending: () => pending.length,
     advance(ms: number) {
       now += ms;
       for (const entry of pending.filter((timed) => timed.at <= now)) {
@@ -64,5 +75,18 @@ describe("notices", () => {
     clock.advance(NOTICE_MS - 1000);
 
     expect(notices.items).toHaveLength(1);
+  });
+
+  it("expires nothing more once disposed, keeping the notices shown", () => {
+    const clock = fakeTimer();
+    const notices = new Notices<{ text: string }>(clock.timer);
+    notices.add({ text: "a" });
+    notices.add({ text: "b" });
+
+    notices.dispose();
+    clock.advance(NOTICE_MS);
+
+    expect(clock.pending()).toBe(0);
+    expect(notices.items).toEqual([{ text: "a" }, { text: "b" }]);
   });
 });

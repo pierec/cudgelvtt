@@ -4,7 +4,8 @@ import type { ClipFactory } from "../domain/skull-sound";
 import type { Fetch } from "../domain/sync";
 import type { Measure } from "../render/layout";
 
-export type Timer = (run: () => void, ms: number) => void;
+// Runs `run` once after `ms`; the function it returns stops it from running.
+export type Timer = (run: () => void, ms: number) => () => void;
 
 export type Navigate = (path: string) => void;
 

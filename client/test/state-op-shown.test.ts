@@ -31,7 +31,7 @@ describe("the chamber's shown ops", () => {
     const ports: ChamberPorts = {
       measure,
       fetch: () => Promise.resolve(new Response(body)),
-      timer: () => {},
+      timer: () => () => {},
       navigate: () => {},
       clip: () => ({ addEventListener: () => {}, play: () => Promise.resolve() }),
       storage: { get: () => null, set: () => true },

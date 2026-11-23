@@ -13,6 +13,8 @@ export class Notices<T extends object> {
   items = $state.raw<T[]>([]);
 
   private readonly timer: Timer;
+  // Each notice's expiry still to come, with what cancels it.
+  private readonly expiries = new Map<() => void, () => void>();
 
   constructor(timer: Timer) {
     this.timer = timer;
@@ -21,8 +23,19 @@ export class Notices<T extends object> {
   add(notice: T): void {
     this.items = [...this.items, notice];
 
-    this.timer(() => {
+    const expire = (): void => {
+      this.expiries.delete(expire);
       this.items = this.items.filter((shown) => shown !== notice);
-    }, NOTICE_MS);
+    };
+    this.expiries.set(expire, this.timer(expire, NOTICE_MS));
+  }
+
+  // Cancels every expiry still to come; the notices shown stay as they are.
+  dispose(): void {
+    for (const cancel of this.expiries.values()) {
+      cancel();
+    }
+
+    this.expiries.clear();
   }
 }
