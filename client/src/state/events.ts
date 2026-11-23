@@ -1,7 +1,8 @@
 // What the chamber announces to the rules that wire its pieces together; `Sync` will emit these once it is extracted.
 
 import type { Objects } from "../domain/geometry";
-import type { OpEvent, Peer, Presence } from "../domain/wire";
+import type { Outcome } from "../domain/history";
+import type { OpEvent, Peer, Presence, SubmittedOp } from "../domain/wire";
 import type { RenderItem } from "../render/layout";
 
 // `message`, when given, is what the member reads instead of the code's own words.
@@ -26,6 +27,12 @@ export interface OpApplied {
   peers: readonly Peer[];
 }
 
+// An op this seat sent stopped pending: echoed, refused or never sent.
+export interface Settled {
+  op: SubmittedOp;
+  outcome: Required<Outcome>;
+}
+
 // `ownName` is the name this seat holds once the snapshot applied.
 export interface SnapshotApplied {
   ownName: string;
@@ -39,4 +46,9 @@ export interface OpShown {
   after: Objects;
   renderListBefore: readonly RenderItem[];
   own: boolean;
+}
+
+// The board laid out again, showing `shown`. `Board` will emit it once it is extracted.
+export interface BoardChanged {
+  shown: Objects;
 }

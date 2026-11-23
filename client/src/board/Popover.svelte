@@ -2,8 +2,8 @@
   import { LINE_DASHES, LINE_WEIGHTS } from "../domain/lines";
   import { LINE_WEIGHT_PIXELS } from "../render/style";
   import { defaultColorOf, defaultStyleOf, placedSizeOf, shapePatch } from "../domain/model";
-  import type { BoardObject } from "../domain/wire";
   import type { Chamber } from "../state/chamber.svelte";
+  import { selectedObjects } from "../state/selected";
   import { colorGroupOf, colorsKey, isHexColor, loadColors, presetsOf, rememberColor, swatchColors } from "../state/colors";
   import { keepsKeyboard, shownValue, typedValue } from "./fields";
   import { inspectorTitle } from "./inspector";
@@ -36,7 +36,7 @@
 
   let colorField: HTMLInputElement;
 
-  const selected = $derived(chamber.selection.map((id) => chamber.shown.get(id)).filter((object): object is BoardObject => object !== undefined));
+  const selected = $derived(selectedObjects(chamber.shown, chamber.selection.ids));
   const only = $derived(selected.length === 1 ? selected[0] : undefined);
   const current = $derived(only && (BOXED_KINDS.includes(only.kind) || only.kind === "line" || only.kind === "image") ? only : undefined);
   const toolKind = $derived(TOOL_KINDS.find((kind) => kind === chamber.tool));

@@ -31,7 +31,7 @@ export function installVttHook(chamber: Chamber): void {
       return chamber.history.redoDepth();
     },
     get selection() {
-      return [...chamber.selection];
+      return [...chamber.selection.ids];
     },
     get tool() {
       return chamber.tool;

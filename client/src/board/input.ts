@@ -4,6 +4,7 @@ import { CLIPPING_TYPE, clippingFrom, clippingText } from "../domain/clipboard";
 import { resetZoom, screenToWorld, zoomAt } from "../domain/view";
 import type { Point } from "../domain/wire";
 import type { Chamber, PointerAt, Tool } from "../state/chamber.svelte";
+import { selectedObjects } from "../state/selected";
 import { clickWithTool, doubleClick, finishPolygon, pasteImage, placeImage } from "./tools/clicks";
 import { panGesture, toolGesture } from "./tools/gestures";
 import { keyDown } from "./tools/keys";
@@ -218,7 +219,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
   }
 
   function selectedNote(): string | null {
-    const [only, ...others] = chamber.selectedObjects();
+    const [only, ...others] = selectedObjects(chamber.shown, chamber.selection.ids);
 
     return only?.kind === "note" && others.length === 0 ? only.id : null;
   }

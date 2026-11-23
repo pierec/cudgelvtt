@@ -2,7 +2,7 @@
 // (previews, selection, tool, view, notices), the op queue, the undo history and the event stream. The browser
 // comes in through its ports. Widgets read its runes; tools call it.
 
-import { appliedOps, batched, sentOps } from "../domain/batch";
+import { batched, sentOps } from "../domain/batch";
 import { copyOf, holdsImage, pasted } from "../domain/clipboard";
 import type { Clipping } from "../domain/clipboard";
 import { GRID_PERIOD } from "../domain/geometry";
@@ -17,7 +17,7 @@ import { createOpQueue, keepEventStream, newId, postName } from "../domain/sync"
 import type { OpQueue, StreamKeeper } from "../domain/sync";
 import { createView, viewScale } from "../domain/view";
 import type { View } from "../domain/view";
-import type { BoardObject, ChamberMeta, ObjectOpDraft, ObjectPatch, OpEvent, Peer, Point, Props, SubmittedOp } from "../domain/wire";
+import type { BoardObject, ChamberMeta, ObjectOpDraft, ObjectPatch, Peer, Point, Props, SubmittedOp } from "../domain/wire";
 import { updateOf } from "../domain/wire";
 import { handlesOf } from "../render/handles";
 import type { Handle } from "../render/handles";
@@ -25,13 +25,15 @@ import { layout } from "../render/layout";
 import type { RenderItem } from "../render/layout";
 import type { LabelText } from "../render/paint";
 import { POINT_DOT_RADIUS } from "../render/style";
-import type { OpApplied, OpShown, PresenceChanged, Refused, SnapshotApplied } from "./events";
+import type { BoardChanged, OpApplied, OpShown, PresenceChanged, Refused, Settled, SnapshotApplied } from "./events";
 import { Naming } from "./naming.svelte";
 import { Notices } from "./notices.svelte";
 import type { Notice } from "./notices.svelte";
 import type { ChamberPorts, Storage } from "./ports";
 import { SESSION_REFUSAL } from "./refusals";
 import { reorderedZ } from "./reorder";
+import { selectedObjects } from "./selected";
+import { Selection } from "./selection.svelte";
 import { createSignal } from "./signal";
 import type { Listenable } from "./signal";
 import { installWiring } from "./wiring";
@@ -93,10 +95,6 @@ export interface NoteEdit {
 // The gap between the size readout and the object it measures, in CSS pixels at every zoom.
 const SIZE_READOUT_GAP = 16;
 
-function isOnly(ids: readonly string[], id: string): boolean {
-  return ids.length === 1 && ids[0] === id;
-}
-
 export class Chamber {
   readonly chamberPath: string;
   readonly model: Model = createModel();
@@ -105,11 +103,11 @@ export class Chamber {
   readonly notices: Notices<Notice>;
   readonly playful: Notices<PlayfulNotice>;
   readonly naming: Naming;
+  readonly selection = new Selection();
   readonly storage: Storage;
 
   tool = $state<Tool>("select");
   snapping = $state(true);
-  #selection = $state.raw<string[]>([]);
   connection = $state<Connection>("connecting");
   drawing = $state.raw<Drawing | null>(null);
   marquee = $state.raw<Marquee | null>(null);
@@ -136,6 +134,8 @@ export class Chamber {
   private readonly refusals = createSignal<Refused>();
   private readonly presenceChanges = createSignal<PresenceChanged>();
   private readonly opsApplied = createSignal<OpApplied>();
+  private readonly opsSettled = createSignal<Settled>();
+  private readonly layouts = createSignal<BoardChanged>();
   private readonly snapshots = createSignal<SnapshotApplied>();
   private readonly opsShown = createSignal<OpShown>();
   private readonly resets = createSignal<void>();
@@ -145,7 +145,6 @@ export class Chamber {
   readonly reset: Listenable<void> = this.resets;
 
   private readonly pendingDeletes = new Set<string>();
-  private readonly selectOnEcho = new Set<string>();
   private stream: StreamKeeper | null = null;
   private synced = false;
 
@@ -170,7 +169,11 @@ export class Chamber {
       refused: this.refusals,
       presence: this.presenceChanges,
       opApplied: this.opsApplied,
+      settled: this.opsSettled,
       snapshot: this.snapshots,
+      boardChanged: this.layouts,
+      selection: this.selection,
+      notes: this,
       naming: this.naming,
       notices: this.notices,
       playful: this.playful,
@@ -178,38 +181,17 @@ export class Chamber {
     });
   }
 
-  // The objects to show, laid out, with the previews over the model; the selection keeps only what is shown.
+  // The objects to show, laid out, with the previews over the model.
   refresh(): void {
     const shown = previewedObjects(this.model.objects, this.previews);
 
     this.meta = this.model.meta;
     this.shown = shown === this.model.objects ? new Map(shown) : shown;
     this.renderList = layout(this.shown, this.ports.measure, viewScale(this.view));
-
-    if (this.selection.some((id) => !this.shown.has(id))) {
-      this.selection = this.selection.filter((id) => this.shown.has(id));
-    }
+    this.layouts.emit({ shown: this.shown });
 
     if (this.noteEdit && !this.shown.has(this.noteEdit.id)) {
       this.noteEdit = null;
-    }
-  }
-
-  get selection(): string[] {
-    return this.#selection;
-  }
-
-  // An edit ends when the selection is no longer its note alone ([UI-4b]), and a focus asked for another note lapses.
-  set selection(ids: string[]) {
-    this.#selection = ids;
-
-    if (this.noteEdit && !isOnly(ids, this.noteEdit.id)) {
-      this.finishNote();
-    }
-
-    if (this.noteFocus !== null && ids.length > 0 && !isOnly(ids, this.noteFocus)) {
-      this.noteFocus = null;
-      this.noteCaret = null;
     }
   }
 
@@ -231,17 +213,14 @@ export class Chamber {
     }
   }
 
-  selectedObjects(): BoardObject[] {
-    return this.selection.map((id) => this.shown.get(id)).filter((object): object is BoardObject => object !== undefined);
-  }
-
   entryOf(id: string): RenderItem | undefined {
     return this.renderList.find((entry) => entry.id === id);
   }
 
   // The handles of the one selected object, as drawn and as grabbed; none unless exactly one object is selected.
   handles(): Handle[] {
-    const entry = this.selection.length === 1 ? this.entryOf(this.selection[0]!) : undefined;
+    const ids = this.selection.ids;
+    const entry = ids.length === 1 ? this.entryOf(ids[0]!) : undefined;
 
     return entry ? handlesOf(entry, this.shown.get(entry.id)) : [];
   }
@@ -271,8 +250,7 @@ export class Chamber {
 
   selectTool(tool: Tool): void {
     this.finishNote();
-    this.noteFocus = null;
-    this.noteCaret = null;
+    this.cancelNoteRequest();
     this.abandonPolygon();
     this.tool = tool;
   }
@@ -371,11 +349,7 @@ export class Chamber {
   }
 
   private expectSelectionOnEcho(ops: readonly ObjectOpDraft[]): void {
-    for (const op of ops) {
-      if (op.type === "add") {
-        this.selectOnEcho.add(op.object.id);
-      }
-    }
+    this.selection.expectOnEcho(ops.flatMap((op) => (op.type === "add" ? [op.object.id] : [])));
   }
 
   // Sends the ops of one action and shows their effect until they are echoed or refused, as a gesture's preview does.
@@ -428,7 +402,7 @@ export class Chamber {
   // Brings the selection above everything else, or sends it below, with a `z` patch per object in one action
   // ([OBJ-4d], [SYNC-12]).
   reorderSelection(toFront: boolean): void {
-    const selected = this.selectedObjects();
+    const selected = selectedObjects(this.shown, this.selection.ids);
     const reordered = reorderedZ(selected, [...this.shown.values()], toFront);
 
     this.submitPatches(reordered.map(({ id, z }) => ({ object: selected.find((object) => object.id === id)!, patch: { z } })));
@@ -436,7 +410,7 @@ export class Chamber {
 
   // Deletes the selection with one `delete` per object, in one action ([UI-7b], [SYNC-12]).
   deleteSelection(): void {
-    const ids = this.selection.filter((selected) => !this.pendingDeletes.has(selected));
+    const ids = this.selection.ids.filter((selected) => !this.pendingDeletes.has(selected));
 
     for (const id of ids) {
       this.pendingDeletes.add(id);
@@ -447,7 +421,7 @@ export class Chamber {
 
   // The selected objects as a copy; with nothing selected there is none and the clipboard stays ([UI-34], [UI-34c]).
   copySelection(): Clipping | null {
-    return copyOf(this.selection, this.shown);
+    return copyOf(this.selection.ids, this.shown);
   }
 
   // Duplicates the selection as a paste with no pointer: one grid step right and down, one undo step, and the
@@ -469,9 +443,7 @@ export class Chamber {
     }
 
     const paste = pasted(clipping, at, this.shown, this.gestureGrid(), newId);
-    for (const id of paste.selection) {
-      this.selectOnEcho.add(id);
-    }
+    this.selection.expectOnEcho(paste.selection);
 
     this.submitAction(paste.objects.map((object) => ({ type: "add", object })));
   }
@@ -519,6 +491,12 @@ export class Chamber {
     this.noteFocus = id;
   }
 
+  // Drops the request that a note's text field take the focus.
+  cancelNoteRequest(): void {
+    this.noteFocus = null;
+    this.noteCaret = null;
+  }
+
   // Ends the note edit; one that changed the text is committed with the field's text, which wins over other members'
   // changes made meanwhile ([UI-4b], [UI-4d], [UI-42e]); one whose note is gone is dropped ([UI-42g]).
   finishNote(): void {
@@ -553,11 +531,11 @@ export class Chamber {
       this.connectionLost();
     }
 
+    this.opsSettled.emit({ op, outcome });
+
     for (const sent of sentOps(op)) {
       if (sent.type === "delete") {
         this.pendingDeletes.delete(sent.id);
-      } else if (sent.type === "add") {
-        this.selectOnEcho.delete(sent.object.id);
       }
     }
 
@@ -616,16 +594,11 @@ export class Chamber {
           applyOpEvent(this.model, event);
           const after = this.model.objects;
           const own = event.client_id === this.model.clientId;
-          this.opsApplied.emit({ event, before, after, own, peers: this.model.peers });
           if (event.op.type === "clear") {
             this.history.clear();
           }
 
-          const echoed = appliedOps(event).flatMap(({ op }) => (op.type === "add" && this.selectOnEcho.delete(op.object.id) ? [op.object.id] : []));
-          if (echoed.length > 0) {
-            this.selection = echoed;
-          }
-
+          this.opsApplied.emit({ event, before, after, own, peers: this.model.peers });
           this.ops.acknowledge(event.op.op_id);
           this.boardChanged();
           this.opsShown.emit({ event, before, after, renderListBefore, own });

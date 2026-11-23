@@ -33,7 +33,7 @@
     const scene = (): Scene => ({ pixelRatio: devicePixelRatio, view: chamber.view, palette, renderList: chamber.renderList, objects: chamber.shown, images });
 
     const overlays = (): Overlays => ({
-      selection: chamber.selection,
+      selection: chamber.selection.ids,
       handles: chamber.handles(),
       drawing: chamber.drawing?.vertices ?? null,
       sizeReadout: chamber.sizeReadout(),
@@ -91,7 +91,7 @@
   });
 
   $effect(() => {
-    void [chamber.view, chamber.renderList, chamber.shown, chamber.selection, chamber.drawing, chamber.marquee, chamber.stroke];
+    void [chamber.view, chamber.renderList, chamber.shown, chamber.selection.ids, chamber.drawing, chamber.marquee, chamber.stroke];
     paint();
   });
 </script>

@@ -21,7 +21,8 @@ export function labelEntryUnder(chamber: Chamber, point: Point): RenderItem | un
 }
 
 function onlySelected(chamber: Chamber): { entry: RenderItem; object: BoardObject } | null {
-  const [id] = chamber.selection.length === 1 ? chamber.selection : [];
+  const ids = chamber.selection.ids;
+  const [id] = ids.length === 1 ? ids : [];
   const entry = id === undefined ? undefined : chamber.entryOf(id);
   const object = entry && chamber.shown.get(entry.id);
 

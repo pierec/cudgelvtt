@@ -88,7 +88,7 @@ function editGesture(chamber: Chamber, pressed: Point, object: BoardObject, poin
       show(patchFrom(valuesAt));
 
       if (travelled()) {
-        chamber.selection = [object.id];
+        chamber.selection.select([object.id]);
       }
     },
 
@@ -215,7 +215,7 @@ function labelGesture(chamber: Chamber, pressed: Point): Gesture | null {
 function groupMoveGesture(chamber: Chamber, pressed: Point, dragged: BoardObject): Gesture {
   const grid = chamber.gestureGrid();
   const pressedOn = chamber.shown;
-  const moverIds = groupMovers(chamber.selection, pressedOn).map((object) => object.id);
+  const moverIds = groupMovers(chamber.selection.ids, pressedOn).map((object) => object.id);
   const preview = createPreview();
   let offset: Point = { x: 0, y: 0 };
 
@@ -262,7 +262,7 @@ function moveGesture(chamber: Chamber, pressed: Point): Gesture | null {
     return null;
   }
 
-  if (chamber.selection.length > 1 && chamber.selection.includes(object.id)) {
+  if (chamber.selection.ids.length > 1 && chamber.selection.ids.includes(object.id)) {
     return groupMoveGesture(chamber, pressed, object);
   }
 
@@ -289,8 +289,8 @@ function marqueeGesture(chamber: Chamber, pressed: Point): Gesture {
     release() {
       if (corner) {
         const enclosed = objectsInside(chamber.shown, pressed, corner, chamber.dotRadius());
-        const kept = chamber.shiftHeld ? chamber.selection.filter((id) => !enclosed.includes(id)) : [];
-        chamber.selection = [...kept, ...enclosed];
+        const kept = chamber.shiftHeld ? chamber.selection.ids.filter((id) => !enclosed.includes(id)) : [];
+        chamber.selection.select([...kept, ...enclosed]);
       }
 
       return [];

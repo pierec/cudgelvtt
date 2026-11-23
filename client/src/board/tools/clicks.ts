@@ -21,14 +21,12 @@ function selectAt(chamber: Chamber, point: Point, shift: boolean): boolean {
 
   if (!hit) {
     if (!shift) {
-      chamber.selection = [];
+      chamber.selection.clear();
     }
   } else if (!shift) {
-    chamber.selection = [hit.id];
-  } else if (chamber.selection.includes(hit.id)) {
-    chamber.selection = chamber.selection.filter((id) => id !== hit.id);
+    chamber.selection.select([hit.id]);
   } else {
-    chamber.selection = [...chamber.selection, hit.id];
+    chamber.selection.toggle(hit.id);
   }
 
   return hit !== undefined;
