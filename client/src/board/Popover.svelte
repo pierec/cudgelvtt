@@ -39,10 +39,10 @@
   const selected = $derived(selectedObjects(chamber.board.shown, chamber.selection.ids));
   const only = $derived(selected.length === 1 ? selected[0] : undefined);
   const current = $derived(only && (BOXED_KINDS.includes(only.kind) || only.kind === "line" || only.kind === "image") ? only : undefined);
-  const toolKind = $derived(TOOL_KINDS.find((kind) => kind === chamber.tool));
+  const toolKind = $derived(TOOL_KINDS.find((kind) => kind === chamber.interaction.tool));
   const shownKind = $derived(toolKind ?? current?.kind);
   const fields = $derived(
-    (toolKind ? { ...defaultStyleOf(toolKind), ...chamber.toolStyles[toolKind] } : (current?.props ?? {})) as unknown as Record<string, unknown>,
+    (toolKind ? { ...defaultStyleOf(toolKind), ...chamber.interaction.toolStyles[toolKind] } : (current?.props ?? {})) as unknown as Record<string, unknown>,
   );
 
   const colorGroup = $derived(colorGroupOf(shownKind ?? ""));
@@ -77,7 +77,7 @@
     const valid = Number.isFinite(value) && value > 0;
 
     if (toolKind && valid) {
-      chamber.setToolStyle(toolKind, { [field]: value });
+      chamber.interaction.setToolStyle(toolKind, { [field]: value });
     } else if (!toolKind && object && valid) {
       if (value !== object[field]) {
         chamber.edits.commitSize(object.id, field, value);
@@ -91,7 +91,7 @@
     const object = current;
 
     if (toolKind) {
-      chamber.setToolStyle(toolKind, { [name]: value });
+      chamber.interaction.setToolStyle(toolKind, { [name]: value });
     } else if (object && value !== propText(name)) {
       chamber.edits.commitProps(object.id, { [name]: value });
     }
@@ -101,7 +101,7 @@
     const object = current;
 
     if (toolKind) {
-      chamber.setToolStyle(toolKind, { shape: value });
+      chamber.interaction.setToolStyle(toolKind, { shape: value });
     } else if (object && value !== propText("shape")) {
       chamber.edits.patch(object, shapePatch(object, value));
     }
@@ -114,7 +114,7 @@
     committedColors = rememberColor(chamber.storage, colorKey, color, presets);
 
     if (toolKind) {
-      chamber.setToolStyle(toolKind, { color });
+      chamber.interaction.setToolStyle(toolKind, { color });
     } else if (object && color !== stored) {
       chamber.edits.commitProps(object.id, { color });
     }

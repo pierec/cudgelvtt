@@ -4,7 +4,7 @@ import type { PlayfulNotice } from "../src/domain/skull-notices";
 import type { Peer, Presence } from "../src/domain/wire";
 import { createChamber } from "../src/state/chamber.svelte";
 import type { BoardChanged, OpShown } from "../src/state/board.svelte";
-import type { ToolChanged } from "../src/state/events";
+import type { ToolChanged } from "../src/state/interaction.svelte";
 import { Naming } from "../src/state/naming.svelte";
 import { NoteEditor } from "../src/state/note-editor.svelte";
 import { Notices } from "../src/state/notices.svelte";
@@ -29,6 +29,7 @@ function wired() {
   const boardChanged = createSignal<BoardChanged>();
   const settledOps: string[] = [];
   const toolChanged = createSignal<ToolChanged>();
+  const pressed = createSignal<void>();
   const selection = new Selection();
   const commits: [string, string][] = [];
   const shown = objectsOf(note("n", 0, 0), note("m", 0, 0));
@@ -61,7 +62,7 @@ function wired() {
     settled,
     snapshot,
     board: { changed: boardChanged, opShown, settle: (opId) => void settledOps.push(opId) },
-    toolChanged,
+    interaction: { toolChanged, pressed },
     selection,
     notes,
     naming,
@@ -70,7 +71,7 @@ function wired() {
     sound: { playing: false, play: () => void plays++ },
   });
 
-  return { refused, presence, opApplied, settled, snapshot, opShown, boardChanged, toolChanged, selection, notes, commits, naming, notices, playful, settledOps, plays: () => plays };
+  return { refused, presence, opApplied, settled, snapshot, opShown, boardChanged, toolChanged, pressed, selection, notes, commits, naming, notices, playful, settledOps, plays: () => plays };
 }
 
 function ownAdd(id: string): OpShown {
@@ -235,6 +236,17 @@ describe("wiring", () => {
 
     expect(notes.edit).toBeNull();
     expect(notes.pending).toBeNull();
+    expect(commits).toEqual([["n", "new"]]);
+  });
+
+  it("ends the note edit when the board is pressed", () => {
+    const { pressed, notes, commits } = wired();
+    notes.begin("n");
+    notes.text = "new";
+
+    pressed.emit();
+
+    expect(notes.edit).toBeNull();
     expect(commits).toEqual([["n", "new"]]);
   });
 

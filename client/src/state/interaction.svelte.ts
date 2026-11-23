@@ -1,0 +1,311 @@
+// What this seat's pointer and tools are doing: the tool and its style, snapping, the gesture under way from a press to
+// its release, and the polygon being drawn. It gives the tools a `ToolContext` over the board, the selection and the
+// edits.
+
+import { GRID_PERIOD } from "../domain/geometry";
+import type { Style } from "../domain/model";
+import type { ObjectOpDraft, Point } from "../domain/wire";
+import type { Handle } from "../render/handles";
+import type { LabelText, Overlay } from "../render/overlay";
+import { clickWithTool, doubleClickToSelect, pasteImage, placeImage } from "../tools/clicks";
+import { PLACING_TOOLS } from "../tools/context";
+import type { Gesture, GestureOverlay, Modifiers, PointerAt, Tool, ToolContext } from "../tools/context";
+import { panGesture, toolGesture } from "../tools/gestures";
+import { selectedHandles } from "../tools/handles";
+import { drawnOn, finishPolygon } from "../tools/polygon";
+import type { Drawing } from "../tools/polygon";
+import type { Board } from "./board.svelte";
+import type { Edits } from "./edits";
+import type { Selection } from "./selection.svelte";
+import { createSignal } from "./signal";
+import type { Listenable } from "./signal";
+import type { Sync } from "./sync.svelte";
+
+// The member chose `tool`, announced before the interaction switches to it.
+export interface ToolChanged {
+  tool: Tool;
+}
+
+// What a press did with the pointer: nothing, start a gesture that holds it until the release, or start one that also
+// takes the press over from the browser.
+export type Pressed = "none" | "held" | "taken";
+
+export interface InteractionPieces {
+  chamberPath: string;
+  sync: Pick<Sync, "model" | "refuse" | "connectionLost" | "upload">;
+  board: Pick<Board, "shown" | "renderList" | "entryOf" | "scale" | "dotRadius" | "changeView" | "boardWithout" | "holdPreview" | "refresh">;
+  selection: Pick<Selection, "ids" | "select" | "toggle">;
+  edits: Pick<Edits, "submit" | "paste" | "submitGesture">;
+  // The note's text field is to take the focus once its page shows.
+  requestNote(id: string, caret?: number): void;
+}
+
+const NO_MODIFIERS: Modifiers = { shift: false, space: false };
+
+export class Interaction {
+  #tool = $state<Tool>("select");
+  #toolStyles = $state.raw<Partial<Record<Tool, Style>>>({});
+  #drawing = $state.raw<Drawing | null>(null);
+  #gesture = $state.raw<Gesture | null>(null);
+  // Counts the gesture's moves, so what it draws over the board is read again after each.
+  #gestureMoves = $state(0);
+
+  snapping = $state(true);
+
+  private readonly pieces: InteractionPieces;
+  private readonly toolChanges = createSignal<ToolChanged>();
+  private readonly presses = createSignal<void>();
+  // Where the press began on screen, and whether the pointer has moved since, which keeps the click from acting.
+  private pressedAt: Point | null = null;
+  private moved = false;
+
+  readonly toolChanged: Listenable<ToolChanged> = this.toolChanges;
+  // A press on the board, announced before it starts any gesture.
+  readonly pressed: Listenable<void> = this.presses;
+
+  constructor(pieces: InteractionPieces) {
+    this.pieces = pieces;
+  }
+
+  get tool(): Tool {
+    return this.#tool;
+  }
+
+  get toolStyles(): Partial<Record<Tool, Style>> {
+    return this.#toolStyles;
+  }
+
+  // The polygon being drawn, if any.
+  get drawing(): Drawing | null {
+    return this.#drawing;
+  }
+
+  // What the interaction draws over the board.
+  get overlay(): Overlay {
+    const shown = this.gestureOverlay();
+
+    return {
+      handles: this.handles(),
+      drawing: this.#drawing?.vertices ?? null,
+      sizeReadout: shown?.sizeReadout ?? null,
+      marquee: shown?.marquee ?? null,
+      stroke: shown?.stroke ?? null,
+    };
+  }
+
+  toolStyle(): Style {
+    return this.#toolStyles[this.#tool] ?? {};
+  }
+
+  setToolStyle(tool: Tool, change: Style): void {
+    this.#toolStyles = { ...this.#toolStyles, [tool]: { ...this.#toolStyles[tool], ...change } };
+  }
+
+  // The grid period that what this member creates, moves or resizes now snaps to ([UI-8b]): a square, or 0 while they
+  // have snapping off ([UI-8]).
+  grid(): number {
+    return this.snapping ? GRID_PERIOD : 0;
+  }
+
+  // Changing tool abandons the polygon being drawn ([UI-27d]).
+  selectTool(tool: Tool): void {
+    this.toolChanges.emit({ tool });
+    this.abandonPolygon();
+    this.#tool = tool;
+  }
+
+  // The handles of the one selected object, as drawn and as grabbed.
+  handles(): Handle[] {
+    return selectedHandles(this.context(NO_MODIFIERS));
+  }
+
+  // The size of the object being drawn or resized, shown just below it, or null when no such gesture is under way
+  // ([UI-25], [UI-25d]).
+  sizeReadout(): LabelText | null {
+    return this.gestureOverlay()?.sizeReadout ?? null;
+  }
+
+  // A press starts the gesture of its button and tool: the middle or right button, or the left with Space held, pans.
+  press(at: PointerAt, button: number, mods: Modifiers): Pressed {
+    if (this.#gesture) {
+      return "none";
+    }
+
+    this.presses.emit();
+    this.moved = false;
+    this.pressedAt = at.client;
+
+    const ctx = this.context(mods);
+    const pans = button === 1 || button === 2 || (button === 0 && mods.space);
+    const gesture = pans ? panGesture(ctx, at) : button === 0 ? toolGesture(ctx, this.#tool, at) : null;
+    if (!gesture) {
+      return "none";
+    }
+
+    this.#gesture = gesture;
+
+    if (gesture.preview) {
+      this.pieces.board.holdPreview(gesture.preview, gesture.reshow);
+    }
+
+    return !gesture.preview && !gesture.passive ? "taken" : "held";
+  }
+
+  // The gesture follows the pointer once it has left the spot it was pressed at.
+  move(at: PointerAt): void {
+    const gesture = this.#gesture;
+    const pressed = this.pressedAt;
+    if (!gesture || (pressed && at.client.x === pressed.x && at.client.y === pressed.y && !this.moved)) {
+      return;
+    }
+
+    this.moved = true;
+    gesture.move(at);
+    this.#gestureMoves++;
+
+    if (gesture.preview) {
+      this.pieces.board.refresh();
+    }
+  }
+
+  release(at: PointerAt, mods: Modifiers): void {
+    const gesture = this.#gesture;
+    if (!gesture) {
+      return;
+    }
+
+    this.move(at);
+    this.endGesture(gesture.release(mods), mods);
+  }
+
+  abandon(): void {
+    if (this.#gesture) {
+      this.endGesture([], NO_MODIFIERS);
+    }
+  }
+
+  // A click acts unless the pointer moved since its press or Space held it for panning; while a polygon is being
+  // drawn, it goes to the polygon ([UI-27c]).
+  click(at: PointerAt, mods: Modifiers): void {
+    if (this.moved || mods.space) {
+      return;
+    }
+
+    const ctx = this.context(mods);
+    const drawing = this.#drawing;
+
+    if (drawing) {
+      const drawn = drawnOn(ctx, drawing, at.world);
+
+      if (drawn) {
+        this.#drawing = drawn;
+      } else {
+        this.finishPolygon(mods);
+      }
+
+      return;
+    }
+
+    const started = clickWithTool(ctx, this.#tool, at.world, mods.shift);
+    if (started) {
+      this.#drawing = started;
+    }
+  }
+
+  // A double click finishes the polygon being drawn ([UI-27b]), and with the select tool acts on what it hits.
+  doubleClick(at: PointerAt, mods: Modifiers): void {
+    if (this.#drawing) {
+      this.finishPolygon(mods);
+    } else if (this.#tool === "select") {
+      doubleClickToSelect(this.context(mods), at.world);
+    }
+  }
+
+  finishPolygon(mods: Modifiers): void {
+    const drawing = this.#drawing;
+    if (!drawing) {
+      return;
+    }
+
+    this.#drawing = null;
+    finishPolygon(this.context(mods), drawing);
+  }
+
+  // The polygon being drawn is dropped, adding nothing ([UI-27d]).
+  abandonPolygon(): void {
+    this.#drawing = null;
+  }
+
+  dropImage(file: Blob, at: Point): Promise<void> {
+    return placeImage(this.context(NO_MODIFIERS), file, at);
+  }
+
+  pasteImage(file: Blob, at: Point): Promise<void> {
+    return pasteImage(this.context(NO_MODIFIERS), file, at);
+  }
+
+  private gestureOverlay(): GestureOverlay | null {
+    void this.#gestureMoves;
+
+    return this.#gesture?.overlay?.() ?? null;
+  }
+
+  // The gesture's ops go as one action; its preview stays until that op settles, and the board is laid out again.
+  private endGesture(issued: ObjectOpDraft[], mods: Modifiers): void {
+    const preview = this.#gesture?.preview;
+    this.#gesture = null;
+
+    this.pieces.edits.submitGesture(issued, preview ?? null);
+
+    if (issued.some((op) => op.type === "add")) {
+      this.returnToSelect(mods);
+    }
+
+    if (!preview) {
+      this.pieces.board.refresh();
+    }
+  }
+
+  // A placing tool is one-shot: the select tool comes back once it has placed or selected an object, unless Shift is
+  // held ([UI-24g], [UI-24h], [UI-24j]).
+  private returnToSelect(mods: Modifiers): void {
+    if (!mods.shift && PLACING_TOOLS.includes(this.#tool)) {
+      this.selectTool("select");
+    }
+  }
+
+  private context(mods: Modifiers): ToolContext {
+    const { chamberPath, sync, board, selection, edits, requestNote } = this.pieces;
+
+    return {
+      get shown() {
+        return board.shown;
+      },
+      get committed() {
+        return sync.model.objects;
+      },
+      get renderList() {
+        return board.renderList;
+      },
+      get selection() {
+        return selection.ids;
+      },
+      entryOf: (id) => board.entryOf(id),
+      toolStyle: () => this.toolStyle(),
+      grid: () => this.grid(),
+      reach: (pixels) => pixels / board.scale(),
+      dotRadius: () => board.dotRadius(),
+      select: (ids) => selection.select(ids),
+      toggle: (id) => selection.toggle(id),
+      changeView: (change) => board.changeView(change),
+      submit: (ops) => edits.submit(ops),
+      paste: (clipping, at) => edits.paste(clipping, chamberPath, at),
+      boardWithout: (preview) => board.boardWithout(preview),
+      requestNote: (id, caret) => requestNote(id, caret),
+      upload: (file) => sync.upload(file),
+      refused: (code) => sync.refuse(code),
+      connectionLost: () => sync.connectionLost(),
+      toolDone: () => this.returnToSelect(mods),
+    };
+  }
+}

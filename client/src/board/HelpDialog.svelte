@@ -1,7 +1,7 @@
 <script lang="ts">
   // The keyboard shortcuts and image dropping, which nothing else on screen shows ([UI-35], [UI-35b]).
 
-  import { BOARD_SHORTCUTS, TOOL_KEYS, toolLabel } from "./tools/keys";
+  import { BOARD_SHORTCUTS, TOOL_KEYS, toolLabel } from "./keys";
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
 

@@ -1,0 +1,176 @@
+import { describe, expect, it } from "vitest";
+
+import { clickWithTool, doubleClickToSelect, pasteImage, placeImage } from "../src/tools/clicks";
+import { drawnOn, finishPolygon } from "../src/tools/polygon";
+import type { Drawing } from "../src/tools/polygon";
+import { note, poi, room } from "./domain-fixtures";
+import { fakeContext } from "./tools-fake-context";
+
+const IMAGE = { file: "a.png", natural_w: 40, natural_h: 20 };
+
+describe("a click with a tool", () => {
+  it("selects the object it hits with the select tool", () => {
+    const fake = fakeContext([room("r", 0, 0, 40, 40)], { selection: ["x"] });
+
+    clickWithTool(fake.ctx, "select", { x: 10, y: 10 }, false);
+
+    expect(fake.ctx.selection).toEqual(["r"]);
+  });
+
+  it("toggles the object it hits with Shift held", () => {
+    const fake = fakeContext([room("r", 0, 0, 40, 40), room("s", 100, 0, 40, 40)], { selection: ["s"] });
+
+    clickWithTool(fake.ctx, "select", { x: 10, y: 10 }, true);
+    expect(fake.ctx.selection).toEqual(["s", "r"]);
+
+    clickWithTool(fake.ctx, "select", { x: 110, y: 10 }, true);
+    expect(fake.ctx.selection).toEqual(["r"]);
+  });
+
+  it("clears the selection on empty board, unless Shift is held", () => {
+    const fake = fakeContext([room("r", 0, 0, 40, 40)], { selection: ["r"] });
+
+    clickWithTool(fake.ctx, "select", { x: 500, y: 500 }, true);
+    expect(fake.ctx.selection).toEqual(["r"]);
+
+    clickWithTool(fake.ctx, "select", { x: 500, y: 500 }, false);
+    expect(fake.ctx.selection).toEqual([]);
+  });
+
+  it("places a room with the room tool on empty board, which ends the tool's turn", () => {
+    const fake = fakeContext([]);
+
+    clickWithTool(fake.ctx, "room", { x: 100, y: 100 }, false);
+
+    expect(fake.submitted()).toMatchObject([[{ type: "add", object: { kind: "room" } }]]);
+    expect(fake.commands.at(-1)).toEqual({ name: "toolDone" });
+  });
+
+  it("selects an object with the room tool instead of placing one", () => {
+    const fake = fakeContext([room("r", 0, 0, 40, 40)]);
+
+    clickWithTool(fake.ctx, "room", { x: 10, y: 10 }, false);
+
+    expect(fake.submitted()).toEqual([]);
+    expect(fake.commands).toEqual([{ name: "select", ids: ["r"] }, { name: "toolDone" }]);
+  });
+
+  it("ends the note tool's turn before asking for the placed note's focus", () => {
+    const fake = fakeContext([]);
+
+    clickWithTool(fake.ctx, "note", { x: 10, y: 10 }, false);
+
+    const [added] = fake.submitted()[0] ?? [];
+    expect(added).toMatchObject({ type: "add", object: { kind: "note" } });
+    expect(fake.commands.slice(1)).toEqual([{ name: "toolDone" }, { name: "requestNote", id: added?.type === "add" ? added.object.id : "", caret: undefined }]);
+  });
+
+  it("selects a POI with the POI tool, and places one anywhere else", () => {
+    const fake = fakeContext([poi("p", 0, 0), room("r", 100, 100, 40, 40)]);
+
+    clickWithTool(fake.ctx, "poi", { x: 5, y: 5 }, false);
+    clickWithTool(fake.ctx, "poi", { x: 120, y: 120 }, false);
+
+    expect(fake.commands[0]).toEqual({ name: "select", ids: ["p"] });
+    expect(fake.submitted()).toMatchObject([[{ type: "add", object: { kind: "poi" } }]]);
+  });
+
+  it("starts a polygon with the room tool set to polygon", () => {
+    const fake = fakeContext([], { style: { shape: "poly" } });
+
+    const started = clickWithTool(fake.ctx, "room", { x: 12, y: 18 }, false);
+
+    expect(started).toEqual({ kind: "room", vertices: [{ x: 12, y: 18 }] });
+    expect(fake.commands).toEqual([]);
+  });
+});
+
+describe("the polygon being drawn", () => {
+  const triangle: Drawing = {
+    kind: "room",
+    vertices: [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 100, y: 100 },
+    ],
+  };
+
+  it("takes each click as a vertex", () => {
+    const fake = fakeContext([room("r", 40, 40, 10, 10)]);
+
+    expect(drawnOn(fake.ctx, triangle, { x: 45, y: 45 })?.vertices).toHaveLength(4);
+  });
+
+  it("is finished by a click on its first vertex", () => {
+    expect(drawnOn(fakeContext([]).ctx, triangle, { x: 1, y: 1 })).toBeNull();
+  });
+
+  it("becomes one add, which ends the tool's turn", () => {
+    const fake = fakeContext([]);
+
+    finishPolygon(fake.ctx, triangle);
+
+    expect(fake.submitted()).toMatchObject([[{ type: "add", object: { kind: "room", props: { shape: "poly" } } }]]);
+    expect(fake.commands.at(-1)).toEqual({ name: "toolDone" });
+  });
+
+  it("adds nothing with fewer than three vertices", () => {
+    const fake = fakeContext([]);
+
+    finishPolygon(fake.ctx, { kind: "room", vertices: triangle.vertices.slice(0, 2) });
+
+    expect(fake.commands).toEqual([]);
+  });
+});
+
+describe("a double click with the select tool", () => {
+  it("asks for a note's focus with the caret where it was clicked", () => {
+    const fake = fakeContext([note("n", 0, 0)]);
+
+    doubleClickToSelect(fake.ctx, { x: 10, y: 10 });
+
+    expect(fake.commands).toMatchObject([{ name: "requestNote", id: "n" }]);
+  });
+
+  it("does nothing on empty board", () => {
+    const fake = fakeContext([]);
+
+    doubleClickToSelect(fake.ctx, { x: 10, y: 10 });
+
+    expect(fake.commands).toEqual([]);
+  });
+});
+
+describe("an image", () => {
+  it("dropped is uploaded and added where it was dropped", async () => {
+    const fake = fakeContext([], { upload: { uploaded: IMAGE } });
+
+    await placeImage(fake.ctx, new Blob(), { x: 20, y: 30 });
+
+    expect(fake.submitted()).toMatchObject([[{ type: "add", object: { kind: "image", x: 20, y: 30 } }]]);
+  });
+
+  it("pasted is uploaded and pasted centered on the point", async () => {
+    const fake = fakeContext([], { upload: { uploaded: IMAGE } });
+
+    await pasteImage(fake.ctx, new Blob(), { x: 20, y: 30 });
+
+    expect(fake.commands).toMatchObject([{ name: "paste", at: { x: 20, y: 30 } }]);
+  });
+
+  it("whose upload is refused is reported refused", async () => {
+    const fake = fakeContext([], { upload: { refusal: "image_too_large" } });
+
+    await placeImage(fake.ctx, new Blob(), { x: 20, y: 30 });
+
+    expect(fake.commands).toEqual([{ name: "refused", code: "image_too_large" }]);
+  });
+
+  it("whose upload went unanswered reports the connection lost", async () => {
+    const fake = fakeContext([], { upload: { unreachable: true } });
+
+    await pasteImage(fake.ctx, new Blob(), { x: 20, y: 30 });
+
+    expect(fake.commands).toEqual([{ name: "connectionLost" }]);
+  });
+});

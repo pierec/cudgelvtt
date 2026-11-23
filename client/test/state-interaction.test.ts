@@ -1,0 +1,300 @@
+import { beforeEach, describe, expect, it } from "vitest";
+
+import type { Upload } from "../src/domain/sync";
+import type { Point } from "../src/domain/wire";
+import { Board } from "../src/state/board.svelte";
+import { Edits } from "../src/state/edits";
+import { Interaction } from "../src/state/interaction.svelte";
+import { Selection } from "../src/state/selection.svelte";
+import type { Modifiers, PointerAt } from "../src/tools/context";
+import { room } from "./domain-fixtures";
+import { fakeSync } from "./state-fake-sync";
+import type { FakeSync } from "./state-fake-sync";
+import { NO_MODIFIERS, SHIFT } from "./tools-fake-context";
+
+const measure = (text: string, size: number): number => text.length * size * 0.5;
+
+const pointer = (x: number, y: number): PointerAt => ({ world: { x, y }, client: { x: x * 4, y: y * 4 } });
+
+describe("the interaction", () => {
+  let sync: FakeSync;
+  let board: Board;
+  let selection: Selection;
+  let interaction: Interaction;
+  let heard: string[];
+  let upload: Upload;
+  let lost: number;
+
+  beforeEach(() => {
+    sync = fakeSync();
+    board = new Board(sync, measure);
+    selection = new Selection();
+    const edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, grid: () => interaction.grid() });
+    heard = [];
+    upload = { unreachable: true };
+    lost = 0;
+    interaction = new Interaction({
+      chamberPath: "/c/crypt",
+      sync: { model: sync.model, refuse: sync.refuse, connectionLost: () => void lost++, upload: () => Promise.resolve(upload) },
+      board,
+      selection,
+      edits,
+      requestNote: (id) => void heard.push(`request ${id}`),
+    });
+    interaction.toolChanged.on(({ tool }) => void heard.push(`tool ${tool}`));
+    interaction.pressed.on(() => void heard.push("pressed"));
+    interaction.snapping = false;
+    sync.snapshotOf(room("r", 0, 0, 40, 40));
+  });
+
+  function drag(from: Point, to: Point, mods: Modifiers = NO_MODIFIERS): void {
+    interaction.press(pointer(from.x, from.y), 0, mods);
+    interaction.move(pointer(to.x, to.y));
+    interaction.release(pointer(to.x, to.y), mods);
+  }
+
+  const sentTypes = (): string[][] => sync.actions.map(({ ops }) => ops.map((op) => op.type));
+
+  it("starts with the select tool", () => {
+    expect(interaction.tool).toBe("select");
+  });
+
+  it("snaps to a grid square unless snapping is off", () => {
+    expect(interaction.grid()).toBe(0);
+
+    interaction.snapping = true;
+    expect(interaction.grid()).toBe(10);
+  });
+
+  it("announces a press before the press starts its gesture", () => {
+    board.changed.on(() => void heard.push("laid out"));
+
+    drag({ x: 10, y: 10 }, { x: 20, y: 20 });
+
+    expect(heard.slice(0, 2)).toEqual(["pressed", "laid out"]);
+  });
+
+  it("announces a tool change before it switches", () => {
+    let toolWhenHeard = "";
+    interaction.toolChanged.on(() => void (toolWhenHeard = interaction.tool));
+
+    interaction.selectTool("room");
+
+    expect(heard).toEqual(["tool room"]);
+    expect(toolWhenHeard).toBe("select");
+    expect(interaction.tool).toBe("room");
+  });
+
+  it("sends what a gesture came to as one action", () => {
+    drag({ x: 10, y: 10 }, { x: 30, y: 10 });
+
+    expect(sync.actions.map(({ ops }) => ops)).toMatchObject([[{ type: "update", id: "r", patch: { x: 20 } }]]);
+    expect(board.shown.get("r")?.x).toBe(20);
+  });
+
+  it("follows no move until the pointer leaves where it was pressed", () => {
+    interaction.press(pointer(10, 10), 0, NO_MODIFIERS);
+    interaction.move(pointer(10, 10));
+    interaction.click(pointer(10, 10), NO_MODIFIERS);
+
+    expect(selection.ids).toEqual(["r"]);
+  });
+
+  it("leaves a click after a drag alone", () => {
+    drag({ x: 100, y: 100 }, { x: 120, y: 120 });
+    selection.clear();
+
+    interaction.click(pointer(10, 10), NO_MODIFIERS);
+
+    expect(selection.ids).toEqual([]);
+  });
+
+  it("starts no second gesture while one is under way", () => {
+    expect(interaction.press(pointer(10, 10), 0, NO_MODIFIERS)).toBe("held");
+    expect(interaction.press(pointer(10, 10), 0, NO_MODIFIERS)).toBe("none");
+    expect(heard).toEqual(["pressed"]);
+  });
+
+  it("pans on a middle or right press, or a left one with Space held, taking the press over", () => {
+    expect(interaction.press(pointer(10, 10), 1, NO_MODIFIERS)).toBe("taken");
+    interaction.move(pointer(20, 10));
+    interaction.release(pointer(20, 10), NO_MODIFIERS);
+
+    expect(board.view.x).toBe(40);
+
+    interaction.press(pointer(10, 10), 0, { shift: false, space: true });
+    interaction.abandon();
+    expect(sync.actions).toEqual([]);
+  });
+
+  it("returns to the select tool once a drawn room is added", () => {
+    interaction.selectTool("room");
+
+    drag({ x: 100, y: 100 }, { x: 140, y: 130 });
+
+    expect(sentTypes()).toEqual([["add"]]);
+    expect(interaction.tool).toBe("select");
+  });
+
+  it("keeps the tool when Shift is held at the release", () => {
+    interaction.selectTool("room");
+
+    drag({ x: 100, y: 100 }, { x: 140, y: 130 }, SHIFT);
+
+    expect(interaction.tool).toBe("room");
+  });
+
+  it("keeps the tool after a gesture that adds nothing", () => {
+    interaction.selectTool("room");
+
+    drag({ x: 100, y: 100 }, { x: 140, y: 100 });
+
+    expect(sync.actions).toEqual([]);
+    expect(interaction.tool).toBe("room");
+  });
+
+  it("returns to the select tool once a click places an object, unless Shift is held", () => {
+    interaction.selectTool("poi");
+    interaction.click(pointer(200, 200), SHIFT);
+    expect(interaction.tool).toBe("poi");
+
+    interaction.click(pointer(300, 200), NO_MODIFIERS);
+    expect(interaction.tool).toBe("select");
+    expect(sentTypes()).toEqual([["add"], ["add"]]);
+  });
+
+  it("returns to the select tool once a click with a placing tool selects an object", () => {
+    interaction.selectTool("line");
+
+    interaction.click(pointer(10, 10), NO_MODIFIERS);
+
+    expect(selection.ids).toEqual(["r"]);
+    expect(interaction.tool).toBe("select");
+  });
+
+  it("asks for a placed note's focus after returning to the select tool", () => {
+    interaction.selectTool("note");
+    heard = [];
+
+    interaction.click(pointer(200, 200), NO_MODIFIERS);
+
+    expect(heard).toEqual(["tool select", expect.stringMatching(/^request /)]);
+  });
+
+  describe("drawing a polygon", () => {
+    beforeEach(() => {
+      interaction.setToolStyle("room", { shape: "poly" });
+      interaction.selectTool("room");
+      interaction.click(pointer(100, 100), NO_MODIFIERS);
+      interaction.click(pointer(200, 100), NO_MODIFIERS);
+    });
+
+    it("takes each click as a vertex, even one on an object", () => {
+      interaction.click(pointer(10, 10), NO_MODIFIERS);
+
+      expect(interaction.drawing?.vertices).toEqual([
+        { x: 100, y: 100 },
+        { x: 200, y: 100 },
+        { x: 10, y: 10 },
+      ]);
+      expect(interaction.overlay.drawing).toEqual(interaction.drawing?.vertices);
+      expect(selection.ids).toEqual([]);
+    });
+
+    it("adds it on a click on its first vertex, returning to the select tool", () => {
+      interaction.click(pointer(200, 200), NO_MODIFIERS);
+      interaction.click(pointer(100, 100), NO_MODIFIERS);
+
+      expect(sentTypes()).toEqual([["add"]]);
+      expect(interaction.drawing).toBeNull();
+      expect(interaction.tool).toBe("select");
+    });
+
+    it("adds it on a double click, keeping the tool with Shift held", () => {
+      interaction.click(pointer(200, 200), NO_MODIFIERS);
+      interaction.doubleClick(pointer(200, 200), SHIFT);
+
+      expect(sentTypes()).toEqual([["add"]]);
+      expect(interaction.tool).toBe("room");
+    });
+
+    it("adds it when finished with enough vertices", () => {
+      interaction.click(pointer(200, 200), NO_MODIFIERS);
+      interaction.finishPolygon(NO_MODIFIERS);
+
+      expect(sentTypes()).toEqual([["add"]]);
+    });
+
+    it("is abandoned, adding nothing, keeping the tool", () => {
+      interaction.abandonPolygon();
+
+      expect(interaction.drawing).toBeNull();
+      expect(sync.actions).toEqual([]);
+      expect(interaction.tool).toBe("room");
+    });
+
+    it("is abandoned by a tool change", () => {
+      interaction.selectTool("poi");
+
+      expect(interaction.drawing).toBeNull();
+      expect(sync.actions).toEqual([]);
+    });
+  });
+
+  describe("its overlay", () => {
+    it("shows the handles of the one selected object", () => {
+      selection.select(["r"]);
+
+      expect(interaction.overlay.handles.map(({ role }) => role)).toEqual(["corner", "corner", "corner", "corner"]);
+      expect(interaction.handles()).toEqual(interaction.overlay.handles);
+    });
+
+    it("shows the marquee while it is dragged, and nothing once released", () => {
+      interaction.press(pointer(100, 100), 0, NO_MODIFIERS);
+      interaction.move(pointer(150, 150));
+
+      expect(interaction.overlay.marquee).toEqual([
+        { x: 100, y: 100 },
+        { x: 150, y: 150 },
+      ]);
+
+      interaction.release(pointer(150, 150), NO_MODIFIERS);
+      expect(interaction.overlay).toEqual({ handles: [], drawing: null, sizeReadout: null, marquee: null, stroke: null });
+    });
+
+    it("shows the size of a room being drawn until the gesture ends", () => {
+      interaction.selectTool("room");
+      interaction.press(pointer(100, 100), 0, NO_MODIFIERS);
+      interaction.move(pointer(130, 120));
+
+      expect(interaction.sizeReadout()?.text).toBe("30 × 20");
+      expect(interaction.overlay.sizeReadout).toEqual(interaction.sizeReadout());
+
+      interaction.release(pointer(130, 120), NO_MODIFIERS);
+      expect(interaction.sizeReadout()).toBeNull();
+    });
+
+    it("shows the line's stroke in the line tool's ink", () => {
+      interaction.selectTool("line");
+      interaction.setToolStyle("line", { color: "#123456" });
+      interaction.press(pointer(100, 100), 0, NO_MODIFIERS);
+      interaction.move(pointer(150, 100));
+
+      expect(interaction.overlay.stroke).toEqual({ points: [{ x: 100, y: 100 }, { x: 150, y: 100 }], color: "#123456" });
+    });
+  });
+
+  it("reports a refused image upload", async () => {
+    upload = { refusal: "image_too_large" };
+
+    await interaction.dropImage(new Blob(), { x: 0, y: 0 });
+
+    expect(sync.refusals).toEqual(["image_too_large"]);
+  });
+
+  it("reports the connection lost when an image upload goes unanswered", async () => {
+    await interaction.pasteImage(new Blob(), { x: 0, y: 0 });
+
+    expect(lost).toBe(1);
+  });
+});

@@ -6,7 +6,7 @@ import { skullNoticesOf } from "../domain/skull-notices";
 import type { PlayfulNotice } from "../domain/skull-notices";
 import type { SkullSound } from "../domain/skull-sound";
 import type { Board } from "./board.svelte";
-import type { ToolChanged } from "./events";
+import type { Interaction } from "./interaction.svelte";
 import type { Naming } from "./naming.svelte";
 import type { NoteEditor } from "./note-editor.svelte";
 import type { Notice, Notices } from "./notices.svelte";
@@ -22,7 +22,7 @@ export interface Wiring {
   settled: Listenable<Settled>;
   snapshot: Listenable<SnapshotApplied>;
   board: Pick<Board, "changed" | "opShown" | "settle">;
-  toolChanged: Listenable<ToolChanged>;
+  interaction: Pick<Interaction, "toolChanged" | "pressed">;
   selection: Selection;
   notes: NoteEditor;
   naming: Naming;
@@ -80,11 +80,16 @@ function vanishedNoteEndsEdit({ board, notes }: Wiring): void {
 }
 
 // Changing tool ends the note edit ([UI-4b]) and drops the request that a note's text field take the focus.
-function toolChangeEndsNoteEdit({ toolChanged, notes }: Wiring): void {
-  toolChanged.on(() => {
+function toolChangeEndsNoteEdit({ interaction, notes }: Wiring): void {
+  interaction.toolChanged.on(() => {
     notes.finish();
     notes.cancelRequest();
   });
+}
+
+// A press on the board ends the note edit ([UI-4b]) before the press acts.
+function pressEndsNoteEdit({ interaction, notes }: Wiring): void {
+  interaction.pressed.on(() => notes.finish());
 }
 
 // This seat's own echoed adds become the only selection ([UI-24b], [UI-34h], [UI-48e]); an op that settled without
@@ -110,6 +115,7 @@ export function installWiring(wiring: Wiring): void {
   selectionKeepsOnlyShown(wiring);
   vanishedNoteEndsEdit(wiring);
   toolChangeEndsNoteEdit(wiring);
+  pressEndsNoteEdit(wiring);
   settledOpDropsItsPreview(wiring);
   ownEchoedAddBecomesSelection(wiring);
 }

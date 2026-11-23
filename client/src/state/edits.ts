@@ -66,16 +66,7 @@ export class Edits {
 
   // Patches several objects as one action ([SYNC-12]).
   patches(changes: readonly Patching[]): void {
-    const preview = createPreview();
-
-    for (const { object, patch } of changes) {
-      preview.patches.set(object.id, patch);
-    }
-
-    this.submitPreviewed(
-      changes.map(({ object, patch }) => updateOf(object, patch)),
-      preview,
-    );
+    this.submit(changes.map(({ object, patch }) => updateOf(object, patch)));
   }
 
   commitProps(id: string, change: object): void {
@@ -96,10 +87,28 @@ export class Edits {
 
   // Adds `object`, shown where it lands until its `add` is echoed or refused, and selected on echo.
   place(object: NewObject): void {
+    this.submit([{ type: "add", object }]);
+  }
+
+  // Sends adds and updates as one action, each shown until the op is echoed or refused, the adds selected on echo.
+  submit(ops: readonly ObjectOpDraft[]): void {
     const preview = createPreview();
 
-    preview.adds.set(object.id, object);
-    this.submitPreviewed([{ type: "add", object }], preview);
+    for (const op of ops) {
+      if (op.type === "add") {
+        preview.adds.set(op.object.id, op.object);
+      } else if (op.type === "update") {
+        preview.patches.set(op.id, op.patch);
+      }
+    }
+
+    const opId = this.sync.submitAction(ops);
+    if (opId === null) {
+      return;
+    }
+
+    this.expectAddsOnEcho(ops);
+    this.board.addPreview(preview, opId);
   }
 
   // Brings the selection above everything else, or sends it below, with a `z` patch per object in one action
@@ -163,17 +172,6 @@ export class Edits {
     }
 
     return opId;
-  }
-
-  // Sends the ops of one action and shows their effect until they are echoed or refused, as a gesture's preview does.
-  private submitPreviewed(ops: readonly ObjectOpDraft[], preview: Preview): void {
-    const opId = this.sync.submitAction(ops);
-    if (opId === null) {
-      return;
-    }
-
-    this.expectAddsOnEcho(ops);
-    this.board.addPreview(preview, opId);
   }
 
   private expectAddsOnEcho(ops: readonly ObjectOpDraft[]): void {

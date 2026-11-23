@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { lineStyle } from "../domain/lines";
   import { createAnimator } from "../render/animation/animator";
   import { createImageCache, draw } from "../render/paint";
   import type { Overlays, Scene } from "../render/paint";
@@ -32,14 +31,7 @@
 
     const scene = (): Scene => ({ pixelRatio: devicePixelRatio, view: chamber.board.view, palette, renderList: chamber.board.renderList, objects: chamber.board.shown, images });
 
-    const overlays = (): Overlays => ({
-      selection: chamber.selection.ids,
-      handles: chamber.handles(),
-      drawing: chamber.drawing?.vertices ?? null,
-      sizeReadout: chamber.sizeReadout(),
-      marquee: chamber.marquee ? [chamber.marquee.from, chamber.marquee.to] : null,
-      stroke: chamber.stroke ? { points: chamber.stroke, color: lineStyle(chamber.toolStyle()).color } : null,
-    });
+    const overlays = (): Overlays => ({ selection: chamber.selection.ids, ...chamber.interaction.overlay });
 
     const animator = createAnimator();
     const ticker = createTicker((now) => {
@@ -91,7 +83,7 @@
   });
 
   $effect(() => {
-    void [chamber.board.view, chamber.board.renderList, chamber.board.shown, chamber.selection.ids, chamber.drawing, chamber.marquee, chamber.stroke];
+    void [chamber.board.view, chamber.board.renderList, chamber.board.shown, chamber.selection.ids, chamber.interaction.overlay];
     paint();
   });
 </script>

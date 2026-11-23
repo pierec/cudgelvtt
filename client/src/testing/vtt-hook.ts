@@ -34,22 +34,24 @@ export function installVttHook(chamber: Chamber): void {
       return [...chamber.selection.ids];
     },
     get tool() {
-      return chamber.tool;
+      return chamber.interaction.tool;
     },
     get view() {
       return { ...chamber.board.view };
     },
     get snapping() {
-      return chamber.snapping;
+      return chamber.interaction.snapping;
     },
     get handles() {
-      return chamber.handles().map(({ at }) => ({ x: at.x, y: at.y }));
+      return chamber.interaction.handles().map(({ at }) => ({ x: at.x, y: at.y }));
     },
     get sizeReadout() {
-      return chamber.sizeReadout();
+      return chamber.interaction.sizeReadout();
     },
     get drawing() {
-      return chamber.drawing ? structuredClone(chamber.drawing.vertices) : null;
+      const drawing = chamber.interaction.drawing;
+
+      return drawing ? structuredClone(drawing.vertices) : null;
     },
     worldToScreen: (x: number, y: number): Point => worldToScreen(chamber.board.view, x, y),
   };

@@ -3,17 +3,17 @@
 import { CLIPPING_TYPE, clippingFrom, clippingText } from "../domain/clipboard";
 import { resetZoom, screenToWorld, zoomAt } from "../domain/view";
 import type { Point } from "../domain/wire";
-import type { Chamber, PointerAt, Tool } from "../state/chamber.svelte";
+import type { Chamber } from "../state/chamber.svelte";
 import { selectedObjects } from "../state/selected";
-import { clickWithTool, doubleClick, finishPolygon, pasteImage, placeImage } from "./tools/clicks";
-import { panGesture, toolGesture } from "./tools/gestures";
-import { keyDown } from "./tools/keys";
-import type { KeyCommand } from "./tools/keys";
+import type { Modifiers, PointerAt, Tool } from "../tools/context";
+import { keyDown } from "./keys";
+import type { KeyCommand } from "./keys";
 import type { Viewport } from "./viewport";
 
 const WHEEL_LINE_PIXELS = 40;
 const TEXT_ENTRY = "input, textarea, select, [contenteditable]";
 const SPACE_ACTIVATED = `${TEXT_ENTRY}, button, a[href], summary`;
+
 export interface BoardInput {
   pointerdown(event: PointerEvent): void;
   pointermove(event: PointerEvent): void;
@@ -56,7 +56,8 @@ export function resetZoomOf(chamber: Chamber, viewport: Viewport): void {
 }
 
 export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardInput {
-  const pointer = { pressedAt: null as Point | null, moved: false, spaceHeld: false, over: null as Point | null };
+  const interaction = chamber.interaction;
+  const pointer = { spaceHeld: false, over: null as Point | null };
 
   function canvasPosition(event: MouseEvent): Point {
     const box = canvas.getBoundingClientRect();
@@ -74,78 +75,41 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
     return { world: worldPosition(event), client: { x: event.clientX, y: event.clientY } };
   }
 
-  function gestureFor(event: PointerEvent): ReturnType<typeof toolGesture> {
-    if (event.button === 1 || event.button === 2 || (event.button === 0 && pointer.spaceHeld)) {
-      return panGesture(chamber, pointerAt(event));
-    }
-
-    return event.button === 0 ? toolGesture(chamber, chamber.tool, pointerAt(event)) : null;
+  function modifiers(event: MouseEvent | KeyboardEvent): Modifiers {
+    return { shift: event.shiftKey, space: pointer.spaceHeld };
   }
 
   function pointerdown(event: PointerEvent): void {
-    chamber.shiftHeld = event.shiftKey;
-
-    if (chamber.gesture) {
+    const pressed = interaction.press(pointerAt(event), event.button, modifiers(event));
+    if (pressed === "none") {
       return;
     }
 
-    chamber.notes.finish();
-
-    pointer.moved = false;
-    pointer.pressedAt = { x: event.clientX, y: event.clientY };
-
-    const gesture = gestureFor(event);
-    if (!gesture) {
-      return;
-    }
-
-    chamber.beginGesture(gesture);
     canvas.setPointerCapture(event.pointerId);
 
-    if (!gesture.preview && !gesture.passive) {
+    if (pressed === "taken") {
       event.preventDefault();
     }
   }
 
   function pointermove(event: PointerEvent): void {
     pointer.over = worldPosition(event);
-
-    const gesture = chamber.gesture;
-    const pressed = pointer.pressedAt;
-    if (!gesture || (pressed && event.clientX === pressed.x && event.clientY === pressed.y && !pointer.moved)) {
-      return;
-    }
-
-    pointer.moved = true;
-    gesture.move(pointerAt(event));
-
-    if (gesture.preview) {
-      chamber.board.refresh();
-    }
+    interaction.move(pointerAt(event));
   }
 
   function pointerup(event: PointerEvent): void {
-    chamber.shiftHeld = event.shiftKey;
-
-    const gesture = chamber.gesture;
-    if (!gesture) {
-      return;
-    }
-
-    pointermove(event);
-    chamber.endGesture(gesture.release());
+    pointer.over = worldPosition(event);
+    interaction.release(pointerAt(event), modifiers(event));
   }
 
   function click(event: MouseEvent): void {
-    chamber.shiftHeld = event.shiftKey;
-
-    if (event.button === 0 && !pointer.moved && !pointer.spaceHeld) {
-      clickWithTool(chamber, chamber.tool, worldPosition(event), event.shiftKey);
+    if (event.button === 0) {
+      interaction.click(pointerAt(event), modifiers(event));
     }
   }
 
   function dblclick(event: MouseEvent): void {
-    doubleClick(chamber, pointerAt(event));
+    interaction.doubleClick(pointerAt(event), modifiers(event));
   }
 
   function wheelPixels(event: WheelEvent): number {
@@ -164,25 +128,24 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
   }
 
   function drop(event: DragEvent): void {
-    chamber.shiftHeld = event.shiftKey;
     event.preventDefault();
 
     const file = [...(event.dataTransfer?.files ?? [])].find((candidate) => candidate.type.startsWith("image/"));
     if (file) {
-      void placeImage(chamber, file, worldPosition(event));
+      void interaction.dropImage(file, worldPosition(event));
     }
   }
 
-  function run(command: KeyCommand, tool: Tool | undefined): void {
+  function run(command: KeyCommand, tool: Tool | undefined, mods: Modifiers): void {
     switch (command) {
       case "hold-space":
         pointer.spaceHeld = true;
         break;
       case "finish-polygon":
-        finishPolygon(chamber);
+        interaction.finishPolygon(mods);
         break;
       case "abandon-polygon":
-        chamber.abandonPolygon();
+        interaction.abandonPolygon();
         break;
       case "edit-note":
         editSelectedNote();
@@ -192,7 +155,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
         break;
       case "choose-tool":
         if (tool) {
-          chamber.selectTool(tool);
+          interaction.selectTool(tool);
         }
         break;
       case "delete":
@@ -224,8 +187,6 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
   }
 
   function keydown(event: KeyboardEvent): void {
-    chamber.shiftHeld = event.shiftKey;
-
     if (modalOpen()) {
       return;
     }
@@ -242,7 +203,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
         inTextEntry: matches(event.target, TEXT_ENTRY),
         inSpaceControl: matches(event.target, SPACE_ACTIVATED),
       },
-      { drawing: chamber.drawing !== null, tool: chamber.tool, noteSelected: selectedNote() !== null, noteFocusPending: chamber.notes.pending !== null },
+      { drawing: interaction.drawing !== null, tool: interaction.tool, noteSelected: selectedNote() !== null, noteFocusPending: chamber.notes.pending !== null },
     );
 
     if (action.preventDefault) {
@@ -250,7 +211,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
     }
 
     if (action.command) {
-      run(action.command, action.tool);
+      run(action.command, action.tool, modifiers(event));
     }
   }
 
@@ -297,15 +258,11 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
     const file = [...data.files].find((candidate) => candidate.type.startsWith("image/"));
     if (file) {
       event.preventDefault();
-      void pasteImage(chamber, file, pointer.over ?? viewCentre());
+      void interaction.pasteImage(file, pointer.over ?? viewCentre());
     }
   }
 
   function keyup(event: KeyboardEvent): void {
-    if (event.key === "Shift") {
-      chamber.shiftHeld = false;
-    }
-
     if (event.code !== "Space") {
       return;
     }
@@ -324,7 +281,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
       pointer.over = null;
     },
     pointerup,
-    abandon: () => chamber.abandonGesture(),
+    abandon: () => interaction.abandon(),
     click,
     dblclick,
     wheel,
@@ -335,7 +292,6 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
     copy,
     paste,
     blur: () => {
-      chamber.shiftHeld = false;
       pointer.spaceHeld = false;
     },
   };

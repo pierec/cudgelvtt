@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { keyDown } from "../src/board/tools/keys";
-import type { KeyPress } from "../src/board/tools/keys";
+import { keyDown } from "../src/board/keys";
+import type { KeyPress } from "../src/board/keys";
 
 function press(overrides: Partial<KeyPress>): KeyPress {
   return { code: "", key: "", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false, inTextEntry: false, inSpaceControl: false, ...overrides };

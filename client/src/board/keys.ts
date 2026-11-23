@@ -1,6 +1,6 @@
 // What a key pressed on the board does, apart from where it was pressed.
 
-import type { Tool } from "../../state/chamber.svelte";
+import type { Tool } from "../tools/context";
 
 export interface KeyPress {
   code: string;

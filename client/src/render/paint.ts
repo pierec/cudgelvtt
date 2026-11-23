@@ -11,6 +11,7 @@ import type { Handle } from "./handles";
 import { outlinePoints } from "./layout";
 import type { ItemLabel, LineItem, Measure, NoteItem, NoteLine, OutlinedItem, RenderItem } from "./layout";
 import { headingSize, weightRuns } from "./note-text";
+import type { LabelText, Overlay, StrokeShown } from "./overlay";
 import type { Palette } from "./palette";
 import { FALLBACK_FILL, LINE_DASH_PIXELS, NOTE_FONT, NOTE_PADDING, SELECTION_COLOR, SIZE_READOUT_PIXELS } from "./style";
 
@@ -35,15 +36,6 @@ const STROKE_ALPHA = 0.6;
 
 export interface ImageSource {
   get(file: string): CanvasImageSource | undefined;
-}
-
-export interface LabelText extends Point {
-  text: string;
-}
-
-export interface StrokeShown {
-  points: readonly Point[];
-  color: string;
 }
 
 // Text is set at its size in CSS pixels at 100% and scaled down into the world, since a browser sets a font of a few
@@ -95,16 +87,12 @@ export interface Scene {
   images: ImageSource;
 }
 
-// What this tab alone shows over the board, never moved by an animation. `drawing` is the vertices of the polygon
-// being drawn, if any; `sizeReadout` the size text to show, if any; `marquee` the two corners of the rectangle being
-// dragged to select by, if any ([UI-36]); `handles` those of the one selected object.
-export interface Overlays {
+// What this tab alone shows over the board, never moved by an animation: the selection, and the interaction's overlay.
+// `drawing` is the vertices of the polygon being drawn, if any; `sizeReadout` the size text to show, if any; `marquee`
+// the two corners of the rectangle being dragged to select by, if any ([UI-36]); `handles` those of the one selected
+// object.
+export interface Overlays extends Overlay {
   selection: readonly string[];
-  handles: readonly Handle[];
-  drawing: readonly Point[] | null;
-  sizeReadout: LabelText | null;
-  marquee: readonly [Point, Point] | null;
-  stroke: StrokeShown | null;
 }
 
 export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: Overlays, animated: AnimationLooks): void {

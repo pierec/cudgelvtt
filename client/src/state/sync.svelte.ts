@@ -7,8 +7,8 @@ import { createHistory } from "../domain/history";
 import type { History, Outcome } from "../domain/history";
 import { applyOpEvent, applyPresence, applySnapshot, createModel, ownName } from "../domain/model";
 import type { Model } from "../domain/model";
-import { createOpQueue, keepEventStream, postName } from "../domain/sync";
-import type { Fetch, OpQueue, StreamKeeper } from "../domain/sync";
+import { createOpQueue, keepEventStream, postName, uploadImage } from "../domain/sync";
+import type { Fetch, OpQueue, StreamKeeper, Upload } from "../domain/sync";
 import type { ChamberMeta, ObjectOpDraft, OpDraft, OpEvent, Peer, Presence, Snapshot, SubmittedOp } from "../domain/wire";
 import { createSignal } from "./signal";
 import type { Listenable } from "./signal";
@@ -133,6 +133,11 @@ export class Sync {
   // Asks the server to give this seat `name`: null once taken, or the refusal's code.
   rename(name: string): Promise<string | null> {
     return postName(`${this.chamberPath}/name`, name, this.fetch);
+  }
+
+  // Uploads an image's bytes to the chamber ([API-1]).
+  upload(file: Blob): Promise<Upload> {
+    return uploadImage(`${this.chamberPath}/img`, file, this.fetch);
   }
 
   // A refusal is announced, and a refused session ends this seat's session ([CHAM-6b]).

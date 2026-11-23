@@ -1,0 +1,74 @@
+// What a tool sees of the chamber: the board as this tab shows it, the selection, the tool's style, and the few
+// commands a tool may give. `Interaction` builds it; a tool never reaches past it.
+
+import type { Clipping } from "../domain/clipboard";
+import type { Objects } from "../domain/geometry";
+import type { Preview, Style } from "../domain/model";
+import type { Upload } from "../domain/sync";
+import type { View } from "../domain/view";
+import type { ObjectOpDraft, Point } from "../domain/wire";
+import type { RenderItem } from "../render/layout";
+import type { Overlay } from "../render/overlay";
+
+export type Tool = "pan" | "select" | "room" | "poi" | "note" | "line";
+
+export const TOOLS: readonly Tool[] = ["pan", "select", "room", "poi", "note", "line"];
+
+// The tools that place an object, which the select tool replaces once they have placed or selected one.
+export const PLACING_TOOLS: readonly Tool[] = ["room", "line", "note", "poi"];
+
+export interface PointerAt {
+  world: Point;
+  client: Point;
+}
+
+// The keys held with a press, a click or a key: Shift keeps a placing tool ([UI-24g]) and adds to a selection
+// ([UI-7d], [UI-36b]); Space turns a press into a pan.
+export interface Modifiers {
+  shift: boolean;
+  space: boolean;
+}
+
+export interface ToolContext {
+  // The objects as this tab shows them, and as the server committed them.
+  readonly shown: Objects;
+  readonly committed: Objects;
+  readonly renderList: readonly RenderItem[];
+  readonly selection: readonly string[];
+  entryOf(id: string): RenderItem | undefined;
+  toolStyle(): Style;
+  grid(): number;
+  // A distance in CSS pixels, in world units at the current zoom.
+  reach(pixels: number): number;
+  dotRadius(): number;
+  select(ids: readonly string[]): void;
+  toggle(id: string): void;
+  changeView(change: (view: View) => void): void;
+  // Sends `ops` as one action, shown until it settles.
+  submit(ops: readonly ObjectOpDraft[]): void;
+  paste(clipping: Clipping, at: Point): void;
+  boardWithout(preview: Preview): Objects;
+  // The note's text field is to take the focus once its page shows, with the caret at `caret`.
+  requestNote(id: string, caret?: number): void;
+  upload(file: Blob): Promise<Upload>;
+  refused(code: string): void;
+  connectionLost(): void;
+  // The tool placed or selected an object, which ends a placing tool's turn.
+  toolDone(): void;
+}
+
+// What a gesture draws of itself over the board.
+export type GestureOverlay = Partial<Pick<Overlay, "marquee" | "stroke" | "sizeReadout">>;
+
+// A gesture runs from a press to its release. `move` follows the pointer and may fill `preview`; `release`
+// returns the ops the gesture comes to, none when it changed nothing, sent as one op ([SYNC-8], [SYNC-12]).
+// `reshow` restates the preview when the board changes under it; `overlay` is what it draws over the board. A
+// gesture without a preview takes over the press, which then does nothing else, unless it is `passive`.
+export interface Gesture {
+  preview?: Preview;
+  passive?: boolean;
+  reshow?: () => void;
+  move(at: PointerAt): void;
+  release(mods: Modifiers): ObjectOpDraft[];
+  overlay?(): GestureOverlay | null;
+}

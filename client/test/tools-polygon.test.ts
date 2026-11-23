@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { MAX_POLYGON_POINTS } from "../src/domain/geometry";
-import { polygonClick } from "../src/board/tools/polygon";
+import { polygonClick } from "../src/tools/polygon";
 
 const REACH = 8;
 
