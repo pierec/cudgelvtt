@@ -9,7 +9,7 @@ import type { AnimationLooks } from "./animation/frame";
 import { gridLines } from "./grid";
 import type { Handle } from "./handles";
 import { outlinePoints } from "./layout";
-import type { ItemLabel, LineItem, Measure, NoteItem, NoteLine, OutlinedItem, RenderItem } from "./layout";
+import type { ItemLabel, LineItem, Measure, NoteItem, OutlinedItem, RenderItem } from "./layout";
 import { headingSize, weightRuns } from "./note-text";
 import type { LabelText, Overlay, StrokeShown } from "./overlay";
 import type { Palette } from "./palette";
@@ -526,12 +526,31 @@ function drawRule(context: CanvasRenderingContext2D, left: number, y: number, wi
   context.stroke();
 }
 
-function drawNoteLine(context: CanvasRenderingContext2D, line: NoteLine, left: number, top: number, size: number, advance: number): void {
-  for (const run of weightRuns(line, advance)) {
-    context.save();
-    setText(context, { x: left + run.x, y: top }, size, NOTE_FONT, run.bold || line.heading);
-    context.fillText(run.text, 0, 0);
-    context.restore();
+function noteFont(size: number, bold: boolean): string {
+  return `${bold ? "bold " : ""}${size * TEXT_SCALE}px ${NOTE_FONT}`;
+}
+
+// Every run of the note's text lines, set in text units under one transform, the font changed only between runs that
+// differ in it, since setting a canvas font costs as much as drawing the run.
+function drawNoteLines(context: CanvasRenderingContext2D, item: NoteItem, left: number, top: number): void {
+  let font = "";
+  let at = top;
+
+  context.scale(1 / TEXT_SCALE, 1 / TEXT_SCALE);
+  for (const line of item.lines) {
+    if (!line.rule) {
+      const size = line.heading ? headingSize(item.size) : item.size;
+
+      for (const run of weightRuns(line, line.heading ? item.headingAdvance : item.advance)) {
+        const next = noteFont(size, run.bold || line.heading === true);
+        if (next !== font) {
+          context.font = next;
+          font = next;
+        }
+        context.fillText(run.text, (left + run.x) * TEXT_SCALE, at * TEXT_SCALE);
+      }
+    }
+    at += line.height;
   }
 }
 
@@ -556,11 +575,10 @@ function drawNoteText(context: CanvasRenderingContext2D, item: NoteItem, object:
   for (const line of item.lines) {
     if (line.rule) {
       drawRule(context, left, top + line.height / 2, item.textWidth, item.size * RULE_WIDTH_RATIO);
-    } else {
-      drawNoteLine(context, line, left, top, line.heading ? headingSize(item.size) : item.size, line.heading ? item.headingAdvance : item.advance);
     }
     top += line.height;
   }
+  drawNoteLines(context, item, left, -halfH + NOTE_PADDING);
   context.restore();
 
   if (item.clipped) {
