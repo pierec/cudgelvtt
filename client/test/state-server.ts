@@ -5,12 +5,21 @@ import type { OpEvent, Presence, Snapshot, SubmittedOp } from "../src/domain/wir
 
 export type Reply = { status: number; body: Record<string, unknown> };
 
+export type ServerEvent = ["snapshot", Snapshot] | ["op", OpEvent] | ["presence", Presence];
+
 export interface FakeServer {
   fetch: Fetch;
   posted: SubmittedOp[];
+  // How many times the event stream was asked for, and whether one is open now.
+  streams(): number;
+  streamOpen(): boolean;
+  // The server ends the open event stream.
+  end(): void;
   send(name: "snapshot", data: Snapshot): void;
   send(name: "op", data: OpEvent): void;
   send(name: "presence", data: Presence): void;
+  // Sends events in one chunk, as one read of the stream receives them.
+  sendTogether(...events: ServerEvent[]): void;
   // Answers the next posted ops in turn; an op past these is accepted at the next sequence number.
   answerOps(...replies: Reply[]): void;
   answerName(reply: Reply): void;
@@ -18,12 +27,14 @@ export interface FakeServer {
   refuseStream(): void;
 }
 
+const frame = (name: string, data: unknown): string => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
+
 const json = ({ status, body }: Reply): Response => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 export function fakeServer(): FakeServer {
   const encoder = new TextEncoder();
-  let controller!: ReadableStreamDefaultController<Uint8Array>;
-  const body = new ReadableStream<Uint8Array>({ start: (opened) => void (controller = opened) });
+  let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
+  let streams = 0;
   const posted: SubmittedOp[] = [];
   const opReplies: Reply[] = [];
   let nameReply: Reply = { status: 200, body: {} };
@@ -31,7 +42,9 @@ export function fakeServer(): FakeServer {
 
   const fetch: Fetch = (input, init) => {
     if (input.endsWith("/events")) {
-      return Promise.resolve(streamRefused ? json({ status: 401, body: { error: "invalid_session" } }) : new Response(body));
+      streams += 1;
+
+      return Promise.resolve(streamRefused ? json({ status: 401, body: { error: "invalid_session" } }) : new Response(eventStream(init?.signal)));
     }
 
     if (input.endsWith("/name")) {
@@ -43,10 +56,31 @@ export function fakeServer(): FakeServer {
     return Promise.resolve(json(opReplies.shift() ?? { status: 200, body: { seq: posted.length + 1 } }));
   };
 
+  // An aborted stream fails as a browser's does, and what the server sends after that reaches no one.
+  function eventStream(signal: AbortSignal | null | undefined): ReadableStream<Uint8Array> {
+    return new ReadableStream<Uint8Array>({
+      start(opened) {
+        controller = opened;
+
+        signal?.addEventListener("abort", () => {
+          controller = null;
+          opened.error(new DOMException("aborted", "AbortError"));
+        });
+      },
+    });
+  }
+
   return {
     fetch,
     posted,
-    send: (name: string, data: unknown) => controller.enqueue(encoder.encode(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`)),
+    streams: () => streams,
+    streamOpen: () => controller !== null,
+    end: () => {
+      controller?.close();
+      controller = null;
+    },
+    send: (name: string, data: unknown) => controller?.enqueue(encoder.encode(frame(name, data))),
+    sendTogether: (...events) => controller?.enqueue(encoder.encode(events.map(([name, data]) => frame(name, data)).join(""))),
     answerOps: (...replies) => void opReplies.push(...replies),
     answerName: (reply) => void (nameReply = reply),
     refuseStream: () => void (streamRefused = true),
