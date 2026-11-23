@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 448/448. Scenarios passing: 843/843.
+IDs green: 453/453. Scenarios passing: 852/852.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -410,7 +410,7 @@ IDs green: 448/448. Scenarios passing: 843/843.
 | UI-42e | GREEN | 2 | ui |
 | UI-42g | GREEN | 1 | ui |
 | UI-41c | GREEN | 1 | ui |
-| UI-46 | GREEN | 2 | ui |
+| UI-46 | GREEN | 3 | ui |
 | UI-46b | GREEN | 2 | ui |
 | UI-46c | GREEN | 1 | ui |
 | UI-46d | GREEN | 2 | ui |
@@ -439,7 +439,7 @@ IDs green: 448/448. Scenarios passing: 843/843.
 | UI-48e | GREEN | 2 | ui |
 | UI-48f | GREEN | 2 | ui |
 | UI-48g | GREEN | 1 | ui |
-| UI-50 | GREEN | 1 | ui |
+| UI-50 | GREEN | 2 | ui |
 | UI-51 | GREEN | 2 | ui |
 | UI-52 | GREEN | 1 | ui |
 | UI-53 | GREEN | 3 | ui |
@@ -452,6 +452,11 @@ IDs green: 448/448. Scenarios passing: 843/843.
 | UI-60 | GREEN | 7 | ui |
 | UI-61 | GREEN | 3 | ui |
 | UI-62 | GREEN | 1 | ui |
+| UI-63 | GREEN | 1 | ui |
+| UI-64 | GREEN | 1 | ui |
+| UI-65 | GREEN | 3 | ui |
+| UI-66 | GREEN | 1 | ui |
+| UI-66b | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -961,6 +966,15 @@ IDs green: 448/448. Scenarios passing: 843/843.
 | ui.feature | The top bar has no clear control | PASS |
 | ui.feature | The top bar holds no grid or zoom controls | PASS |
 | ui.feature | The reset zoom control sits left of help | PASS |
+| ui.feature | Every bar control is reachable in a 640-pixel window | PASS |
+| ui.feature | The canvas starts below a wrapped tool bar | PASS |
+| ui.feature | The popover opens below a wrapped tool bar | PASS |
+| ui.feature | The disconnected banner shows below a wrapped tool bar | PASS |
+| ui.feature | The resyncing indicator shows below a wrapped tool bar | PASS |
+| ui.feature | A note page on a wrapped board opens below the bars | PASS |
+| ui.feature | Rename stays beside the roster count in a narrow window | PASS |
+| ui.feature | A tall popover stays inside a short window | PASS |
+| ui.feature | A tall popover scrolls to its last row | PASS |
 | ui.feature | The obol is displayed once after creation | PASS |
 | ui.feature | A chamber created from the landing page gets a generated name | PASS |
 | ui.feature | The shown obol can be copied | PASS |
