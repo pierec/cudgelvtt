@@ -1,0 +1,34 @@
+// The rules that end the note edit or drop the request that a note's text field take the focus.
+
+import type { Wiring } from "./index";
+
+// A selection that is not the note alone ends its edit ([UI-4b]), and a non-empty one drops the request that another
+// note's text field take the focus ([UI-24b], [UI-42c]).
+function selectionElsewhereEndsNoteEdit({ selection, notes }: Wiring): void {
+  selection.changed.on(({ ids }) => notes.selectionChanged(ids));
+}
+
+// An edit whose note the board no longer shows ends and sends nothing ([UI-42g]).
+function vanishedNoteEndsEdit({ board, notes }: Wiring): void {
+  board.changed.on(({ shown }) => notes.boardChanged(shown));
+}
+
+// Changing tool ends the note edit ([UI-4b]) and drops the request that a note's text field take the focus.
+function toolChangeEndsNoteEdit({ interaction, notes }: Wiring): void {
+  interaction.toolChanged.on(() => {
+    notes.finish();
+    notes.cancelRequest();
+  });
+}
+
+// A press on the board ends the note edit ([UI-4b]) before the press acts.
+function pressEndsNoteEdit({ interaction, notes }: Wiring): void {
+  interaction.pressed.on(() => notes.finish());
+}
+
+export function noteRules(wiring: Wiring): void {
+  selectionElsewhereEndsNoteEdit(wiring);
+  vanishedNoteEndsEdit(wiring);
+  toolChangeEndsNoteEdit(wiring);
+  pressEndsNoteEdit(wiring);
+}

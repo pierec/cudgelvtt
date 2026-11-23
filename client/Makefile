@@ -34,7 +34,7 @@ check-arch:
 	! grep -nP "from ['\"](\./(?!(sync(\.svelte)?|signal)['\"])|(\.\./)+state/(?!(sync(\.svelte)?|signal)['\"]))" src/state/board* 2>/dev/null
 	! grep -rnE "from ['\"](\.\./)+(state|board)/" src/tools 2>/dev/null
 	! grep -rnE "\b(document|window|location|localStorage|setTimeout|Audio)\b" src/state 2>/dev/null
-	! grep -rnE --exclude=chamber.svelte.ts "from ['\"](\./|(\.\./)+state/)wiring['\"]" src 2>/dev/null
+	! grep -rnE "from ['\"](\./|(\.\./)+state/)wiring(/[^'\"]*)?['\"]" src 2>/dev/null | grep -vE '^src/state/(chamber\.svelte\.ts|wiring/[^:]*):'
 
 clean:
 	rm -rf $(OUT)

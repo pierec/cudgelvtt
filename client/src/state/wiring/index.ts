@@ -1,0 +1,42 @@
+// The rules that tie the chamber's pieces together, each named after its behavior. A rule lives in the file of the
+// piece it changes, so that file lists everything outside the piece that can change it. Only the chamber installs them.
+
+import type { PlayfulNotice } from "../../domain/skull-notices";
+import type { SkullSound } from "../../domain/skull-sound";
+import type { Board } from "../board.svelte";
+import type { Interaction } from "../interaction.svelte";
+import type { Naming } from "../naming.svelte";
+import type { NoteEditor } from "../note-editor.svelte";
+import type { Notice, Notices } from "../notices.svelte";
+import type { Selection } from "../selection.svelte";
+import type { Listenable } from "../signal";
+import type { OpApplied, PresenceChanged, Refused, Settled, SnapshotApplied } from "../sync.svelte";
+import { boardRules } from "./board";
+import { namingRules } from "./naming";
+import { noteRules } from "./notes";
+import { noticeRules } from "./notices";
+import { selectionRules } from "./selection";
+
+export interface Wiring {
+  refused: Listenable<Refused>;
+  presence: Listenable<PresenceChanged>;
+  opApplied: Listenable<OpApplied>;
+  settled: Listenable<Settled>;
+  snapshot: Listenable<SnapshotApplied>;
+  board: Pick<Board, "changed" | "opShown" | "settle">;
+  interaction: Pick<Interaction, "toolChanged" | "pressed">;
+  selection: Selection;
+  notes: NoteEditor;
+  naming: Naming;
+  notices: Notices<Notice>;
+  playful: Notices<PlayfulNotice>;
+  sound: SkullSound;
+}
+
+export function installWiring(wiring: Wiring): void {
+  noticeRules(wiring);
+  namingRules(wiring);
+  selectionRules(wiring);
+  noteRules(wiring);
+  boardRules(wiring);
+}

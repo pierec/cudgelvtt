@@ -1,6 +1,6 @@
 // The chamber as one seat holds it: its copy of the committed state, kept by `Sync`, the board it shows, its edits, and
 // what this seat alone holds around them (selection, interaction, notices). It builds the pieces and wires them by the
-// rules in `wiring.ts`; the browser comes in through its ports. Widgets read the pieces' runes.
+// rules in `wiring/`; the browser comes in through its ports. Widgets read the pieces' runes.
 
 import type { PlayfulNotice } from "../domain/skull-notices";
 import { createSkullSound } from "../domain/skull-sound";

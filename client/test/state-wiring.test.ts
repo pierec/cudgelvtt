@@ -91,6 +91,20 @@ function skullToggle(clientId: string): OpApplied {
   return { event, before: new Map(), after: new Map(), own: false, peers: [ALICE, BOB] };
 }
 
+function seat() {
+  const server = fakeServer();
+  const chamber = createChamber("/c/crypt", {
+    measure: (text, size) => text.length * size * 0.5,
+    fetch: server.fetch,
+    timer: () => {},
+    navigate: () => {},
+    clip: () => ({ addEventListener: () => {}, play: () => Promise.resolve() }),
+    storage: { get: () => null, set: () => true },
+  });
+
+  return { server, chamber };
+}
+
 describe("wiring", () => {
   it("leaves a notice for a refusal, saying what the code means", () => {
     const { refused, notices } = wired();
@@ -293,15 +307,7 @@ describe("wiring", () => {
   });
 
   it("shows an own echoed add that ends a note edit with the layout from before the op", async () => {
-    const server = fakeServer();
-    const chamber = createChamber("/c/crypt", {
-      measure: (text, size) => text.length * size * 0.5,
-      fetch: server.fetch,
-      timer: () => {},
-      navigate: () => {},
-      clip: () => ({ addEventListener: () => {}, play: () => Promise.resolve() }),
-      storage: { get: () => null, set: () => true },
-    });
+    const { server, chamber } = seat();
     const renderListsBefore: unknown[] = [];
     chamber.board.opShown.on(({ renderListBefore }) => void renderListsBefore.push(renderListBefore));
     chamber.sync.connect();
@@ -321,5 +327,22 @@ describe("wiring", () => {
     await vi.waitFor(() => expect(server.posted).toMatchObject([{ type: "update", id: "n", patch: { props: { text: "a longer text" } } }]));
     expect(renderListsBefore).toEqual([laidOutBefore]);
     expect(renderListsBefore[0]).toBe(laidOutBefore);
+  });
+
+  it("sends nothing for the edit of a selected note the board no longer shows", async () => {
+    const { server, chamber } = seat();
+    chamber.sync.connect();
+    server.send("snapshot", { client_id: "me", meta: { name: "Crypt", skull: false }, seq: 1, objects: [note("n", 0, 0)], peers: [ALICE] });
+    await vi.waitFor(() => expect(chamber.sync.model.seq).toBe(1));
+    chamber.selection.select(["n"]);
+    chamber.notes.begin("n");
+    chamber.notes.text = "new";
+
+    server.send("op", opEvent(2, { op_id: "x", type: "delete", id: "n" }, [], "alice"));
+    await vi.waitFor(() => expect(chamber.sync.model.seq).toBe(2));
+
+    expect(chamber.selection.ids).toEqual([]);
+    expect(chamber.notes.edit).toBeNull();
+    expect(server.posted).toEqual([]);
   });
 });
