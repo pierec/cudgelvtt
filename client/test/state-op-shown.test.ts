@@ -33,7 +33,7 @@ describe("the chamber's shown ops", () => {
       fetch: () => Promise.resolve(new Response(body)),
       timer: () => () => {},
       navigate: () => {},
-      clip: () => ({ addEventListener: () => {}, play: () => Promise.resolve() }),
+      clip: () => ({ addEventListener: () => {}, play: () => Promise.resolve(), pause: () => {} }),
       storage: { get: () => null, set: () => true },
     };
 

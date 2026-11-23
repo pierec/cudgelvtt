@@ -1,9 +1,11 @@
 // The chamber as one seat holds it: its copy of the committed state, kept by `Sync`, the board it shows, its edits, and
 // what this seat alone holds around them (selection, interaction, notices). It builds the pieces and wires them by the
-// rules in `wiring/`; the browser comes in through its ports. Widgets read the pieces' runes.
+// rules in `wiring/`; the browser comes in through its ports. Widgets read the pieces' runes. A discarded chamber is
+// disposed, which leaves nothing of it running or reacting.
 
 import type { PlayfulNotice } from "../domain/skull-notices";
 import { createSkullSound } from "../domain/skull-sound";
+import type { SkullSound } from "../domain/skull-sound";
 import { Board } from "./board.svelte";
 import { Edits } from "./edits";
 import { Interaction } from "./interaction.svelte";
@@ -13,6 +15,7 @@ import { Notices } from "./notices.svelte";
 import type { Notice } from "./notices.svelte";
 import type { ChamberPorts, Storage } from "./ports";
 import { Selection } from "./selection.svelte";
+import type { Unsubscribe } from "./signal";
 import { Sync } from "./sync.svelte";
 import { installWiring } from "./wiring";
 
@@ -30,6 +33,8 @@ export class Chamber {
   readonly storage: Storage;
 
   private readonly ports: ChamberPorts;
+  private readonly sound: SkullSound;
+  private readonly unwire: Unsubscribe;
 
   constructor(chamberPath: string, ports: ChamberPorts) {
     this.chamberPath = chamberPath;
@@ -59,9 +64,10 @@ export class Chamber {
       edits: this.edits,
     });
     this.notices = new Notices<Notice>(ports.timer);
+    this.sound = createSkullSound(ports.clip);
     this.playful = new Notices<PlayfulNotice>(ports.timer);
 
-    installWiring({
+    this.unwire = installWiring({
       refused: this.sync.refused,
       presence: this.sync.presence,
       opApplied: this.sync.opApplied,
@@ -74,8 +80,20 @@ export class Chamber {
       naming: this.naming,
       notices: this.notices,
       playful: this.playful,
-      sound: createSkullSound(ports.clip),
+      sound: this.sound,
     });
+  }
+
+  // Closes the event stream, removes the wiring, ends the pieces' own subscriptions, cancels the notices' expiries and
+  // silences the skull's clip; once more does nothing. Widgets release what they hold themselves.
+  dispose(): void {
+    this.sync.close();
+    this.unwire();
+    this.board.dispose();
+    this.edits.dispose();
+    this.notices.dispose();
+    this.playful.dispose();
+    this.sound.stop();
   }
 
   // Without a valid session the chamber page is the join form, which leads back to the board once joined.

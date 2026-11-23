@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { appliedOps } from "../src/domain/batch";
 import type { PlayfulNotice } from "../src/domain/skull-notices";
+import { RECONNECT_DELAYS_MS } from "../src/domain/sync";
 import type { Peer, Presence } from "../src/domain/wire";
 import { createChamber } from "../src/state/chamber.svelte";
 import type { BoardChanged, OpShown } from "../src/state/board.svelte";
@@ -71,7 +72,7 @@ function wired() {
     naming,
     notices,
     playful,
-    sound: { playing: false, play: () => void plays++ },
+    sound: { playing: false, play: () => void plays++, stop: () => {} },
   });
 
   return { refused, presence, opApplied, settled, snapshot, opShown, boardChanged, toolChanged, pressed, noteRequested, selection, notes, commits, naming, notices, playful, settledOps, plays: () => plays, unwire };
@@ -96,23 +97,40 @@ function skullToggle(clientId: string): OpApplied {
 
 function seat() {
   const server = fakeServer();
+  // The runs of the timers still to come.
+  const timers = new Set<() => void>();
+  // The clips started, and whether each is still playing.
+  const clips: { playing: boolean }[] = [];
   const chamber = createChamber("/c/crypt", {
     measure: (text, size) => text.length * size * 0.5,
     fetch: server.fetch,
-    timer: () => () => {},
+    timer: (run) => {
+      timers.add(run);
+
+      return () => void timers.delete(run);
+    },
     navigate: () => {},
-    clip: () => ({ addEventListener: () => {}, play: () => Promise.resolve() }),
+    clip: () => {
+      const clip = { playing: false };
+      clips.push(clip);
+
+      return {
+        addEventListener: () => {},
+        play: () => Promise.resolve(void (clip.playing = true)),
+        pause: () => void (clip.playing = false),
+      };
+    },
     storage: { get: () => null, set: () => true },
   });
 
-  return { server, chamber };
+  return { server, chamber, timers, clips };
 }
 
 const pointer = (x: number, y: number): PointerAt => ({ world: { x, y }, client: { x, y } });
 
 // A seat editing note `n`, selected alone, its text changed to "new"; the board also shows room `r`.
 async function seatEditingNote() {
-  const { server, chamber } = seat();
+  const { server, chamber, timers } = seat();
   chamber.sync.connect();
   server.send("snapshot", {
     client_id: "me",
@@ -126,7 +144,7 @@ async function seatEditingNote() {
   chamber.notes.begin("n");
   chamber.notes.text = "new";
 
-  return { server, chamber };
+  return { server, chamber, timers };
 }
 
 const sentText = { type: "update", id: "n", patch: { props: { text: "new" } } };
@@ -470,5 +488,79 @@ describe("disposing", () => {
     selection.selectEchoed(appliedOps(applied.event));
 
     expect(selection.ids).toEqual(["a"]);
+  });
+
+  it("leaves a disposed chamber deaf to the server, reconnecting never", async () => {
+    const { server, chamber, timers } = await seatEditingNote();
+    chamber.sync.refuse("object_quota_exceeded");
+    const shown = chamber.board.shown;
+    const notices = chamber.notices.items;
+
+    chamber.dispose();
+    server.send("op", opEvent(2, { op_id: "x", type: "delete", id: "n" }, [], "alice"));
+    server.send("op", opEvent(3, { op_id: "skull", type: "meta", patch: { skull: true } }, [], "alice"));
+    server.send("presence", joined(BOB));
+    server.send("snapshot", { client_id: "me", meta: { name: "Crypt", skull: false }, seq: 4, objects: [], peers: [ALICE] });
+    server.end();
+    await new Promise((resume) => setTimeout(resume, RECONNECT_DELAYS_MS[0]! + 50));
+
+    expect(chamber.sync.model.seq).toBe(1);
+    expect(chamber.board.shown).toBe(shown);
+    expect(chamber.selection.ids).toEqual(["n"]);
+    expect(chamber.notes.edit).toMatchObject({ id: "n" });
+    expect(chamber.notes.text).toBe("new");
+    expect(chamber.notices.items).toBe(notices);
+    expect(chamber.playful.items).toEqual([]);
+    expect(server.posted).toEqual([]);
+    expect(server.streams()).toBe(1);
+    expect(timers.size).toBe(0);
+  });
+
+  it("leaves a disposed chamber's pieces acting on one another no more", async () => {
+    const { chamber } = await seatEditingNote();
+
+    chamber.dispose();
+    chamber.interaction.selectTool("room");
+    chamber.sync.refuse("object_quota_exceeded");
+
+    expect(chamber.notes.edit).toMatchObject({ id: "n" });
+    expect(chamber.notices.items).toEqual([]);
+  });
+
+  it("releases the board's and the edits' own subscriptions", () => {
+    const { chamber } = seat();
+    const board = vi.spyOn(chamber.board, "dispose");
+    const edits = vi.spyOn(chamber.edits, "dispose");
+
+    chamber.dispose();
+
+    expect(board).toHaveBeenCalledOnce();
+    expect(edits).toHaveBeenCalledOnce();
+  });
+
+  it("silences the skull's clip once disposed", async () => {
+    const { server, chamber, clips } = seat();
+    chamber.sync.connect();
+    server.send("snapshot", { client_id: "me", meta: { name: "Crypt", skull: false }, seq: 1, objects: [], peers: [ALICE] });
+    server.send("op", opEvent(2, { op_id: "skull", type: "meta", patch: { skull: true } }, [], "alice"));
+    await vi.waitFor(() => expect(clips).toEqual([{ playing: true }]));
+
+    chamber.dispose();
+
+    expect(clips).toEqual([{ playing: false }]);
+  });
+
+  it("does nothing more when disposed again", async () => {
+    const { server, chamber, timers } = await seatEditingNote();
+    chamber.sync.refuse("object_quota_exceeded");
+    chamber.dispose();
+
+    chamber.dispose();
+    server.send("op", opEvent(2, { op_id: "x", type: "delete", id: "n" }, [], "alice"));
+    await new Promise((resume) => setTimeout(resume, 0));
+
+    expect(chamber.sync.model.seq).toBe(1);
+    expect(server.streams()).toBe(1);
+    expect(timers.size).toBe(0);
   });
 });

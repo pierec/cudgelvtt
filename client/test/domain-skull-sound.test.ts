@@ -6,6 +6,7 @@ import type { Clip, ClipFactory } from "../src/domain/skull-sound";
 class FakeClip implements Clip {
   readonly listeners = new Map<"ended" | "error", Array<() => void>>();
   plays = 0;
+  pauses = 0;
 
   constructor(readonly name: string) {}
 
@@ -16,6 +17,10 @@ class FakeClip implements Clip {
   play(): Promise<void> {
     this.plays += 1;
     return Promise.resolve();
+  }
+
+  pause(): void {
+    this.pauses += 1;
   }
 
   finish(type: "ended" | "error"): void {
@@ -80,6 +85,26 @@ describe("skull sound", () => {
 
     expect(clips).toHaveLength(2);
     expect(sound.playing).toBe(true);
+  });
+
+  it("pauses the clip playing when stopped, freeing the next toggle to play", () => {
+    const { sound, clips } = harness();
+    sound.play();
+
+    sound.stop();
+    sound.play();
+
+    expect(clips[0]?.pauses).toBe(1);
+    expect(clips).toHaveLength(2);
+  });
+
+  it("pauses nothing when stopped with no clip playing", () => {
+    const { sound, clips } = harness();
+
+    sound.stop();
+
+    expect(sound.playing).toBe(false);
+    expect(clips).toEqual([]);
   });
 
   it("plays again after playback is refused", async () => {

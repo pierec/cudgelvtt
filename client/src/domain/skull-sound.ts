@@ -13,6 +13,7 @@ export const SKULL_CLIPS: readonly string[] = [
 export interface Clip {
   addEventListener(type: "ended" | "error", listener: () => void): void;
   play(): Promise<void>;
+  pause(): void;
 }
 
 export type ClipFactory = (name: string) => Clip;
@@ -20,6 +21,8 @@ export type ClipFactory = (name: string) => Clip;
 export interface SkullSound {
   readonly playing: boolean;
   play(): void;
+  // Silences the clip playing, if any, freeing the next toggle to play.
+  stop(): void;
 }
 
 export function createSkullSound(factory: ClipFactory, random: () => number = Math.random): SkullSound {
@@ -45,6 +48,11 @@ export function createSkullSound(factory: ClipFactory, random: () => number = Ma
       clip.addEventListener("ended", release);
       clip.addEventListener("error", release);
       void clip.play().catch(release);
+    },
+
+    stop() {
+      current?.pause();
+      release();
     },
   };
 }
