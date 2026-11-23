@@ -3,13 +3,20 @@
 
 export type Listener<T> = (value: T) => void;
 
+// Ends a subscription; once more does nothing.
+export type Unsubscribe = () => void;
+
 export interface Signal<T> {
   emit(value: T): void;
-  on(listener: Listener<T>): () => void;
+  on(listener: Listener<T>): Unsubscribe;
 }
 
 // What a listener sees of a signal: it may subscribe, never emit.
 export type Listenable<T> = Pick<Signal<T>, "on">;
+
+export function unsubscribeAll(unsubscribes: readonly Unsubscribe[]): Unsubscribe {
+  return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
+}
 
 export function createSignal<T>(): Signal<T> {
   const listeners: Listener<T>[] = [];

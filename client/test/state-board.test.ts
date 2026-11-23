@@ -178,4 +178,19 @@ describe("the board", () => {
 
     expect(board.dotRadius()).toBeCloseTo(radius / 2);
   });
+
+  it("follows the sync no more once disposed", () => {
+    const heard: string[] = [];
+    board.changed.on(() => void heard.push("changed"));
+    board.opShown.on(() => void heard.push("opShown"));
+    board.reset.on(() => void heard.push("reset"));
+
+    board.dispose();
+    sync.apply(opEvent(2, { op_id: "o", type: "update", id: "r", kind: "room", patch: { x: 100 } }));
+    sync.snapshotOf(room("q", 0, 0, 10, 10));
+
+    expect(heard).toEqual([]);
+    expect(shownX()).toBe(0);
+    expect(board.entryOf("q")).toBeUndefined();
+  });
 });

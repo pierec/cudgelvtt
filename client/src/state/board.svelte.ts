@@ -10,8 +10,8 @@ import type { OpEvent } from "../domain/wire";
 import { layout } from "../render/layout";
 import type { Measure, RenderItem } from "../render/layout";
 import { POINT_DOT_RADIUS } from "../render/style";
-import { createSignal } from "./signal";
-import type { Listenable } from "./signal";
+import { createSignal, unsubscribeAll } from "./signal";
+import type { Listenable, Unsubscribe } from "./signal";
 import type { Sync } from "./sync.svelte";
 
 // An op as the board shows it: the objects `before` and `after` it, the render list laid out before it, and whether the
@@ -47,6 +47,7 @@ export class Board {
   private readonly measure: Measure;
   private previews: Preview[] = [];
   private held: HeldPreview | null = null;
+  private readonly unsubscribe: Unsubscribe;
 
   private readonly changes = createSignal<BoardChanged>();
   private readonly opsShown = createSignal<OpShown>();
@@ -61,11 +62,18 @@ export class Board {
     this.sync = sync;
     this.measure = measure;
 
-    sync.opApplied.on(({ event, before, after, own }) => this.showOp({ event, before, after, own }));
-    sync.snapshot.on(() => {
-      this.changedUnderGesture();
-      this.resets.emit();
-    });
+    this.unsubscribe = unsubscribeAll([
+      sync.opApplied.on(({ event, before, after, own }) => this.showOp({ event, before, after, own })),
+      sync.snapshot.on(() => {
+        this.changedUnderGesture();
+        this.resets.emit();
+      }),
+    ]);
+  }
+
+  // The board no longer follows the sync.
+  dispose(): void {
+    this.unsubscribe();
   }
 
   get shown(): Objects {

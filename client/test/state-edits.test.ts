@@ -113,6 +113,17 @@ describe("the edits", () => {
     expect(sync.actions.map(({ ops }) => ops)).toEqual([[{ type: "delete", id: "r" }], [{ type: "delete", id: "s" }]]);
   });
 
+  it("hears no settled delete once disposed", () => {
+    selection.select(["r"]);
+    edits.deleteSelection();
+    edits.dispose();
+    sync.settle(sync.actions[0]!.opId);
+
+    edits.deleteSelection();
+
+    expect(sync.actions).toHaveLength(1);
+  });
+
   it("deletes an object again once its earlier delete settled", () => {
     selection.select(["r"]);
     edits.deleteSelection();

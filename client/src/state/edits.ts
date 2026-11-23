@@ -12,6 +12,7 @@ import type { Board } from "./board.svelte";
 import { reorderedZ } from "./reorder";
 import { selectedObjects } from "./selected";
 import type { Selection } from "./selection.svelte";
+import type { Unsubscribe } from "./signal";
 import type { Sync } from "./sync.svelte";
 
 // An object and the patch a change gives it.
@@ -43,6 +44,7 @@ export class Edits {
   private readonly grid: () => number;
   // The objects with a delete in flight, which a second delete leaves alone.
   private readonly pendingDeletes = new Set<string>();
+  private readonly unsubscribe: Unsubscribe;
 
   constructor({ chamberPath, sync, board, selection, grid }: EditsPieces) {
     this.chamberPath = chamberPath;
@@ -51,13 +53,18 @@ export class Edits {
     this.selection = selection;
     this.grid = grid;
 
-    sync.settled.on(({ op }) => {
+    this.unsubscribe = sync.settled.on(({ op }) => {
       for (const sent of sentOps(op)) {
         if (sent.type === "delete") {
           this.pendingDeletes.delete(sent.id);
         }
       }
     });
+  }
+
+  // The edits no longer hear the sync's settled ops.
+  dispose(): void {
+    this.unsubscribe();
   }
 
   patch(object: BoardObject, patch: ObjectPatch): void {
