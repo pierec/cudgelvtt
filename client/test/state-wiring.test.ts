@@ -13,6 +13,7 @@ import { Selection } from "../src/state/selection.svelte";
 import { createSignal } from "../src/state/signal";
 import type { OpApplied, PresenceChanged, Refused, Settled, SnapshotApplied } from "../src/state/sync.svelte";
 import { installWiring } from "../src/state/wiring";
+import type { PointerAt } from "../src/tools/context";
 import { note, objectsOf, opEvent, room } from "./domain-fixtures";
 import { fakeServer } from "./state-server";
 
@@ -105,6 +106,29 @@ function seat() {
 
   return { server, chamber };
 }
+
+const pointer = (x: number, y: number): PointerAt => ({ world: { x, y }, client: { x, y } });
+
+// A seat editing note `n`, selected alone, its text changed to "new"; the board also shows room `r`.
+async function seatEditingNote() {
+  const { server, chamber } = seat();
+  chamber.sync.connect();
+  server.send("snapshot", {
+    client_id: "me",
+    meta: { name: "Crypt", skull: false },
+    seq: 1,
+    objects: [note("n", 0, 0), room("r", 300, 300, 40, 40)],
+    peers: [ALICE],
+  });
+  await vi.waitFor(() => expect(chamber.sync.model.seq).toBe(1));
+  chamber.selection.select(["n"]);
+  chamber.notes.begin("n");
+  chamber.notes.text = "new";
+
+  return { server, chamber };
+}
+
+const sentText = { type: "update", id: "n", patch: { props: { text: "new" } } };
 
 describe("wiring", () => {
   it("leaves a notice for a refusal, saying what the code means", () => {
@@ -354,5 +378,51 @@ describe("wiring", () => {
     expect(chamber.selection.ids).toEqual([]);
     expect(chamber.notes.edit).toBeNull();
     expect(server.posted).toEqual([]);
+  });
+
+  it("sends the note's text when another object is selected, keeping that selection", async () => {
+    const { server, chamber } = await seatEditingNote();
+
+    chamber.selection.select(["r"]);
+
+    expect(chamber.notes.edit).toBeNull();
+    expect(chamber.selection.ids).toEqual(["r"]);
+    expect(chamber.board.shown.get("n")).toMatchObject({ props: { text: "new" } });
+    await vi.waitFor(() => expect(server.posted).toMatchObject([sentText]));
+  });
+
+  it("sends the note's text before the tool changes", async () => {
+    const { server, chamber } = await seatEditingNote();
+
+    chamber.interaction.selectTool("room");
+
+    expect(chamber.notes.edit).toBeNull();
+    expect(chamber.interaction.tool).toBe("room");
+    await vi.waitFor(() => expect(server.posted).toMatchObject([sentText]));
+  });
+
+  it("sends the note's text when the note itself is pressed, keeping it selected", async () => {
+    const { server, chamber } = await seatEditingNote();
+    const onNote = pointer(4, 4);
+
+    chamber.interaction.press(onNote, 0, { shift: false, space: false });
+    chamber.interaction.release(onNote, { shift: false, space: false });
+
+    expect(chamber.notes.edit).toBeNull();
+    expect(chamber.selection.ids).toEqual(["n"]);
+    await vi.waitFor(() => expect(server.posted).toMatchObject([sentText]));
+  });
+
+  it("opens the page of a note the note tool places", async () => {
+    const { server, chamber } = await seatEditingNote();
+    chamber.interaction.selectTool("note");
+
+    chamber.interaction.click(pointer(600, 600), { shift: false, space: false });
+
+    await vi.waitFor(() => expect(server.posted).toHaveLength(2));
+    const placed = server.posted[1]!;
+    const id = placed.type === "add" ? placed.object.id : "";
+    expect(chamber.notes.edit?.id).toBe(id);
+    expect(chamber.notes.pending).toBe(id);
   });
 });
