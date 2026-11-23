@@ -1168,12 +1168,12 @@ class Chamber:
         return -40 <= box["x"] - left <= 120 and -40 <= box["y"] - top <= 120
 
     def note_page_in_viewport(self) -> bool:
-        """Whether the whole page stays on screen, below the two bars."""
+        """Whether the whole page stays on screen, below the tool bar's last row."""
         box = self.note_page_box()
         if box is None:
             return False
         viewport = self._eval("() => ({ width: innerWidth, height: innerHeight })")
-        return box["x"] >= 0 and box["y"] >= 88 and box["x"] + box["width"] <= viewport["width"] + 1 and box["y"] + box["height"] <= viewport["height"] + 1
+        return box["x"] >= 0 and box["y"] >= self.tool_bar_bottom() - 0.5 and box["x"] + box["width"] <= viewport["width"] + 1 and box["y"] + box["height"] <= viewport["height"] + 1
 
     def note_page_header_controls(self) -> list[str]:
         return [name for name in ("wrap", "close") if self.loc(f"note_page_{name}").is_visible()]
@@ -1410,6 +1410,74 @@ class Chamber:
                     return center > a.right && center < b.left;
                   });
                   return between.length === 0 && controls.every((el) => el === help || el.getBoundingClientRect().right <= b.right + 1);
+                }"""
+            )
+        )
+
+    def resize_window(self, width: int, height: int) -> None:
+        """Resize the tab's viewport and wait two frames so the board lays itself out again."""
+        self.page.set_viewport_size({"width": width, "height": height})
+        self._eval("() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))")
+
+    def tool_bar_bottom(self) -> float:
+        """The viewport y of the tool bar's bottom edge, however many rows it takes."""
+        box = self.page.get_by_role("toolbar", name="tools", exact=True).bounding_box()
+        assert box is not None, "UI contract: the board must show the toolbar named `tools`"
+        return box["y"] + box["height"]
+
+    def starts_below_tool_bar(self, key: str) -> bool:
+        """Whether the element's top edge lies at or below the tool bar's bottom edge."""
+        box = self.loc(key).bounding_box()
+        return box is not None and box["y"] >= self.tool_bar_bottom() - 0.5
+
+    def bar_controls_not_fully_visible(self) -> list[str]:
+        """The top-bar controls of [UI-51] and the tool-bar controls that are not wholly inside the window or are covered at their centre or an inset corner; the wordmark link is not a bar control."""
+        return list(
+            self._eval(
+                r"""() => {
+                  const toolbar = document.querySelector('[role="toolbar"][aria-label="tools"]');
+                  const header = document.getElementById("roster-count")?.closest("header");
+                  if (!toolbar || !header) return ["the top bar or the tool bar"];
+                  const controls = [...header.querySelectorAll("button, input, select"), ...toolbar.querySelectorAll("button, input, select")];
+                  const owns = (control, hit) => hit !== null && (hit === control || control.contains(hit) || (hit instanceof HTMLLabelElement && hit.control === control));
+                  const name = (control) => control.getAttribute("aria-label") || control.textContent.trim() || control.id || control.tagName;
+                  return controls.filter((control) => {
+                    const r = control.getBoundingClientRect();
+                    if (r.width <= 0 || r.height <= 0) return true;
+                    if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) return true;
+                    const inset = Math.min(2, r.width / 4, r.height / 4);
+                    const points = [
+                      [(r.left + r.right) / 2, (r.top + r.bottom) / 2],
+                      [r.left + inset, r.top + inset],
+                      [r.right - inset, r.top + inset],
+                      [r.left + inset, r.bottom - inset],
+                      [r.right - inset, r.bottom - inset],
+                    ];
+                    return !points.every(([x, y]) => owns(control, document.elementFromPoint(x, y)));
+                  }).map(name);
+                }"""
+            )
+        )
+
+    def popover_inside_window(self) -> bool:
+        box = self.loc("popover").bounding_box()
+        viewport = self._eval("() => ({ width: innerWidth, height: innerHeight })")
+        return box is not None and box["y"] >= 0 and box["y"] + box["height"] <= viewport["height"] + 0.5
+
+    def scroll_popover_to_delete(self) -> None:
+        self.loc("popover.delete").evaluate("(button) => button.scrollIntoView({ block: 'nearest' })")
+
+    def popover_delete_visible_inside_popover(self) -> bool:
+        """Whether the popover's delete button is wholly inside both the popover and the window, and not covered at its centre."""
+        return bool(
+            self.loc("popover.delete").evaluate(
+                """(button) => {
+                  const popover = button.closest("form");
+                  const b = button.getBoundingClientRect();
+                  const p = popover.getBoundingClientRect();
+                  const inside = b.top >= p.top - 0.5 && b.bottom <= p.bottom + 0.5 && b.top >= 0 && b.bottom <= innerHeight + 0.5;
+                  const hit = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);
+                  return inside && hit !== null && (hit === button || button.contains(hit));
                 }"""
             )
         )

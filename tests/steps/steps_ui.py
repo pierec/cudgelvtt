@@ -13,7 +13,7 @@ from pytest_bdd import given, then, when
 from steps import curves
 from steps import images
 from steps import objects as objs
-from steps.chamber import Chamber
+from steps.chamber import VIEWPORT, Chamber
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_eventually
 from steps.members import ChamberAccess
 from steps.rx import CLICKED, ENUM, INT, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, Fragment, parse_points, rx
@@ -604,6 +604,56 @@ def _(vtt: Vtt, who: str):
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
     expect_eventually(page.reset_zoom_beside_help, RECEIVE_SECONDS, f"{who}'s reset zoom control beside the help button")
+
+
+@given(rx("{who}'s window is {width} pixels wide", who=WHO(), width=INT("width")))
+def _(vtt: Vtt, who: str, width: int):
+    page_of(vtt, who).resize_window(width, VIEWPORT["height"])
+
+
+@given(rx("{who}'s window is {width} by {height} pixels", who=WHO(), width=INT("width"), height=INT("height")))
+def _(vtt: Vtt, who: str, width: int, height: int):
+    page_of(vtt, who).resize_window(width, height)
+
+
+@then(rx("every control of {who}'s top bar and tool bar is fully visible", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+
+    def all_visible() -> bool:
+        hidden = page.bar_controls_not_fully_visible()
+        assert hidden == [], f"{who}'s bar controls clipped or covered: {hidden}"
+        return True
+
+    expect_eventually(all_visible, RECEIVE_SECONDS, f"every control of {who}'s top bar and tool bar fully visible")
+
+
+@then(rx("{who}'s {part} starts below the tool bar", who=WHO(), part=ENUM("part", "canvas", "popover", "disconnected banner", "resyncing indicator")))
+def _(vtt: Vtt, who: str, part: str):
+    page = page_of(vtt, who)
+    key = {"canvas": "canvas", "popover": "popover", "disconnected banner": "disconnected_banner", "resyncing indicator": "resyncing_indicator"}[part]
+    expect_eventually(lambda: page.loc(key).is_visible(), RECEIVE_SECONDS, f"{who}'s {part} showing")
+    expect_eventually(lambda: page.starts_below_tool_bar(key), RECEIVE_SECONDS, f"{who}'s {part} starting below the tool bar")
+
+
+@then(rx("{who}'s popover lies inside the window", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    expect_eventually(page.popover_visible, RECEIVE_SECONDS, f"{who}'s popover showing")
+    expect_eventually(page.popover_inside_window, RECEIVE_SECONDS, f"{who}'s popover ending above the bottom of the window")
+
+
+@when(rx("{who} scrolls the popover to its delete button", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    expect_eventually(lambda: page.loc("popover.delete").count() == 1, RECEIVE_SECONDS, f"{who}'s popover offering a delete button")
+    page.scroll_popover_to_delete()
+
+
+@then(rx("{who}'s popover delete button is visible inside the popover", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    expect_eventually(page.popover_delete_visible_inside_popover, RECEIVE_SECONDS, f"{who}'s popover delete button visible inside the popover and the window")
 
 
 @then(rx("{who}'s rename button is beside the roster count", who=WHO()))
