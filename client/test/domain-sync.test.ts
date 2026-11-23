@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Outcome } from "../src/domain/history";
-import { RECONNECT_DELAYS_MS, StreamRefused, createOpQueue, keepEventStream, newId, postName, readEventStream, uploadImage } from "../src/domain/sync";
+import { RECONNECT_DELAYS_MS, StreamRefused, createOpQueue, keepEventStream, newId, postName, readEventStream, sleepFor, uploadImage } from "../src/domain/sync";
 import type { Fetch } from "../src/domain/sync";
 import type { SubmittedOp } from "../src/domain/wire";
 
@@ -50,6 +50,7 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("event stream", () => {
@@ -189,6 +190,83 @@ describe("keeping the stream open", () => {
     keeper.drop();
     expect(disconnected).toHaveBeenCalledTimes(4);
   });
+
+  it("closes an open stream for good, telling no hook", async () => {
+    let streams = 0;
+    let aborted = false;
+    const fetch: Fetch = async (_url, init) => {
+      streams += 1;
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          init?.signal?.addEventListener("abort", () => {
+            aborted = true;
+            controller.error(new DOMException("aborted", "AbortError"));
+          });
+        },
+      });
+
+      return new Response(body);
+    };
+    const opened = vi.fn();
+    const disconnected = vi.fn();
+
+    const keeper = keepEventStream("/e", {}, { fetch, opened, disconnected, sleep: async () => {} });
+    await vi.waitFor(() => expect(opened).toHaveBeenCalledOnce());
+    keeper.close();
+    await keeper.done;
+    keeper.drop();
+    await settle();
+
+    expect(aborted).toBe(true);
+    expect(streams).toBe(1);
+    expect(disconnected).not.toHaveBeenCalled();
+  });
+
+  it("closes during the wait before a reconnect, clearing its timer", async () => {
+    vi.useFakeTimers();
+    let streams = 0;
+    const fetch: Fetch = () => {
+      streams += 1;
+
+      return Promise.reject(new TypeError("offline"));
+    };
+    const disconnected = vi.fn();
+
+    const keeper = keepEventStream("/e", {}, { fetch, disconnected });
+    await vi.waitFor(() => expect(disconnected).toHaveBeenCalledOnce());
+    expect(vi.getTimerCount()).toBe(1);
+    keeper.close();
+    await keeper.done;
+
+    expect(vi.getTimerCount()).toBe(0);
+    expect(streams).toBe(1);
+  });
+});
+
+describe("the wait before a reconnect", () => {
+  it("leaves no listener on the signal once it runs out", async () => {
+    vi.useFakeTimers();
+    const closing = new AbortController();
+    const added = vi.spyOn(closing.signal, "addEventListener");
+    const removed = vi.spyOn(closing.signal, "removeEventListener");
+
+    const waited = sleepFor(10, closing.signal);
+    await vi.advanceTimersByTimeAsync(10);
+    await waited;
+
+    expect(removed).toHaveBeenCalledWith("abort", added.mock.calls[0]![1]);
+  });
+
+  it("ends early once its signal aborts, clearing its timer", async () => {
+    vi.useFakeTimers();
+    const closing = new AbortController();
+
+    const waited = sleepFor(10_000, closing.signal);
+    closing.abort();
+    await waited;
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
 
 describe("op queue", () => {
@@ -227,6 +305,21 @@ describe("op queue", () => {
 
     expect(calls).toHaveLength(2);
     expect(JSON.parse(String(calls[1]!.init?.body)).op_id).toBe(second);
+  });
+
+  it("posts no queued or later op once closed, letting the posted one finish", async () => {
+    const { fetch, calls } = controlledFetch();
+    const { ops, settled } = queue(fetch);
+
+    const first = ops.submit({ type: "delete", id: "a" });
+    ops.submit({ type: "delete", id: "b" });
+    ops.close();
+    ops.submit({ type: "delete", id: "c" });
+    calls[0]!.reply(json({ error: "object_quota_exceeded" }, 409));
+    await settle();
+
+    expect(calls).toHaveLength(1);
+    expect(settled).toEqual([[expect.objectContaining({ op_id: first }), { refusal: "object_quota_exceeded", unsent: false, ignored: false }]]);
   });
 
   it("keeps an applied op pending until its echo", async () => {

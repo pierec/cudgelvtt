@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { RECONNECT_DELAYS_MS } from "../src/domain/sync";
 import type { BoardObject, Snapshot } from "../src/domain/wire";
 import { Sync } from "../src/state/sync.svelte";
 import type { Refused } from "../src/state/sync.svelte";
@@ -157,5 +158,68 @@ describe("sync", () => {
 
     expect(refusals).toEqual([{ code: "", message: "Cannot undo." }]);
     expect(server.posted).toHaveLength(1);
+  });
+
+  it("takes in and announces nothing once closed, reconnecting never", async () => {
+    await synced(room("r", 0, 0, 40, 40));
+    server.answerOps({ status: 409, body: { error: "object_quota_exceeded" } });
+    sync.submitAction([{ type: "add", object: room("a", 0, 0, 10, 10) }]);
+    sync.close();
+
+    server.send("op", opEvent(2, { op_id: "o", type: "update", id: "r", kind: "room", patch: { x: 100 } }));
+    server.send("snapshot", snapshotOf(3));
+    server.send("presence", { status: "join", client_id: "bob", name: "Bob", count: 2 });
+    server.end();
+    await vi.waitFor(() => expect(server.posted).toHaveLength(1));
+    await new Promise((resume) => setTimeout(resume, RECONNECT_DELAYS_MS[0]! + 50));
+
+    expect(heard).toEqual(["snapshot Alda"]);
+    expect(sync.model.seq).toBe(1);
+    expect(sync.model.objects.get("r")?.x).toBe(0);
+    expect(sync.peers).toEqual([ME]);
+    expect(sync.connection).toBe("connected");
+    expect(server.streams()).toBe(1);
+  });
+
+  it("takes in nothing more of a chunk once a listener closes it", async () => {
+    await synced(room("r", 0, 0, 40, 40));
+    sync.opApplied.on(() => sync.close());
+
+    server.sendTogether(
+      ["op", opEvent(2, { op_id: "o", type: "update", id: "r", kind: "room", patch: { x: 100 } })],
+      ["op", opEvent(3, { op_id: "p", type: "update", id: "r", kind: "room", patch: { x: 200 } })],
+    );
+    await received(2);
+    await new Promise((resume) => setTimeout(resume, 0));
+
+    expect(heard).toEqual(["snapshot Alda", "opApplied o"]);
+    expect(sync.model.seq).toBe(2);
+  });
+
+  it("aborts the event stream when closed", async () => {
+    await synced();
+
+    sync.close();
+
+    expect(server.streamOpen()).toBe(false);
+  });
+
+  it("posts no op once closed", async () => {
+    await synced();
+    sync.close();
+
+    sync.submitAction([{ type: "add", object: room("a", 0, 0, 10, 10) }]);
+    sync.submitMeta({ name: "Crypt" });
+    await new Promise((resume) => setTimeout(resume, 0));
+
+    expect(server.posted).toEqual([]);
+  });
+
+  it("opens no stream once closed", () => {
+    sync.close();
+
+    sync.connect();
+
+    expect(server.streams()).toBe(0);
   });
 });

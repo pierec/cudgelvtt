@@ -81,6 +81,7 @@ export class Sync {
   private readonly history: History;
   private stream: StreamKeeper | null = null;
   private synced = false;
+  private closed = false;
 
   constructor(chamberPath: string, fetch: Fetch) {
     this.chamberPath = chamberPath;
@@ -157,12 +158,16 @@ export class Sync {
 
   // Keeps the event stream open; the chamber stays as last known while it is down ([SYNC-6], [SYNC-9b]).
   connect(): void {
+    if (this.closed) {
+      return;
+    }
+
     this.stream = keepEventStream(
       `${this.chamberPath}/events`,
       {
-        snapshot: (snapshot) => this.snapshotArrived(snapshot),
-        presence: (presence) => this.presenceArrived(presence),
-        op: (event) => this.opArrived(event),
+        snapshot: (snapshot) => this.unlessClosed(() => this.snapshotArrived(snapshot)),
+        presence: (presence) => this.unlessClosed(() => this.presenceArrived(presence)),
+        op: (event) => this.unlessClosed(() => this.opArrived(event)),
       },
       {
         opened: () => {
@@ -179,6 +184,21 @@ export class Sync {
         fetch: this.fetch,
       },
     );
+  }
+
+  // Closes the event stream for good and stops any reconnect; a closed sync takes in and announces nothing more, and
+  // posts no op it has not posted yet.
+  close(): void {
+    this.closed = true;
+    this.stream?.close();
+    this.ops.close();
+  }
+
+  // Frames already read are still dispatched after a listener closes the sync, so each is checked as it comes.
+  private unlessClosed(arrived: () => void): void {
+    if (!this.closed) {
+      arrived();
+    }
   }
 
   // A snapshot after the first supersedes every undo step, since the model it was recorded against is gone.
@@ -220,6 +240,10 @@ export class Sync {
   }
 
   private opSettled(op: SubmittedOp, outcome: Required<Outcome>): void {
+    if (this.closed) {
+      return;
+    }
+
     this.history.settled(op, outcome);
 
     if (outcome.refusal !== null) {

@@ -105,27 +105,46 @@ export interface StreamKeeperHooks {
   // The server refused the session ([CHAM-6]); nothing is reopened.
   refused?: () => void;
   fetch?: Fetch;
-  sleep?: (ms: number) => Promise<void>;
+  // Waits `ms` before a reconnect, or less once `signal` aborts.
+  sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
 
 export interface StreamKeeper {
-  // Settles only once the session is refused.
+  // Settles once the session is refused or the keeper is closed.
   done: Promise<void>;
-  // Drops the stream so that it is reopened from a fresh snapshot; nothing once the session is refused.
+  // Drops the stream so that it is reopened from a fresh snapshot; nothing once the session is refused or the keeper
+  // is closed.
   drop(): void;
+  // Aborts the stream and any pending reconnect for good, telling no hook.
+  close(): void;
 }
 
-const sleepFor = (ms: number): Promise<void> => new Promise((resume) => setTimeout(resume, ms));
+// Waits `ms`, or less once `signal` aborts, leaving nothing on the signal once it resumes.
+export function sleepFor(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resume) => {
+    const aborted = () => {
+      clearTimeout(timeout);
+      resume();
+    };
+    const timeout = setTimeout(() => {
+      signal.removeEventListener("abort", aborted);
+      resume();
+    }, ms);
+
+    signal.addEventListener("abort", aborted, { once: true });
+  });
+}
 
 // Keeps the event stream open: a stream that ends or fails is reopened with a fresh handshake ([SYNC-6],
-// [SYNC-9b]), after a delay that grows with each attempt that never opened. A refused session stops it.
+// [SYNC-9b]), after a delay that grows with each attempt that never opened. A refused session or `close()` stops it.
 // A request the server never answered means the connection is lost even if the event stream looks open: `drop()`
 // abandons the stream so it is reopened.
 export function keepEventStream(url: string, handlers: StreamHandlers, { opened = () => {}, disconnected = () => {}, refused = () => {}, fetch = globalFetch, sleep = sleepFor }: StreamKeeperHooks = {}): StreamKeeper {
   let streamAbort: AbortController | null = new AbortController();
+  const closing = new AbortController();
 
   function drop(): void {
-    if (streamAbort === null) {
+    if (streamAbort === null || closing.signal.aborted) {
       return;
     }
 
@@ -133,8 +152,13 @@ export function keepEventStream(url: string, handlers: StreamHandlers, { opened 
     streamAbort.abort();
   }
 
+  function close(): void {
+    closing.abort();
+    streamAbort?.abort();
+  }
+
   async function run(): Promise<void> {
-    for (let attempt = 0; ; attempt += 1) {
+    for (let attempt = 0; !closing.signal.aborted; attempt += 1) {
       let wasOpened = false;
 
       streamAbort = new AbortController();
@@ -149,11 +173,15 @@ export function keepEventStream(url: string, handlers: StreamHandlers, { opened 
           fetch,
         });
       } catch (error) {
-        if ((error as { status?: number } | null)?.status === UNAUTHORIZED) {
+        if (!closing.signal.aborted && (error as { status?: number } | null)?.status === UNAUTHORIZED) {
           streamAbort = null;
           refused();
           return;
         }
+      }
+
+      if (closing.signal.aborted) {
+        return;
       }
 
       if (wasOpened) {
@@ -161,11 +189,11 @@ export function keepEventStream(url: string, handlers: StreamHandlers, { opened 
       }
 
       disconnected();
-      await sleep(RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)]!);
+      await sleep(RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)]!, closing.signal);
     }
   }
 
-  return { done: run(), drop };
+  return { done: run(), drop, close };
 }
 
 export interface OpQueue {
@@ -173,6 +201,8 @@ export interface OpQueue {
   acknowledge(opId: string): void;
   resync(seq: number): void;
   pendingOps(): SubmittedOp[];
+  // Sends nothing more: an op already posted is left to finish, and a queued or later one is never posted.
+  close(): void;
 }
 
 interface QueueEntry {
@@ -196,9 +226,14 @@ export function createOpQueue(opsUrl: string, onSettled: (op: SubmittedOp, outco
   const pending: QueueEntry[] = [];
   let sending = false;
   let snapshotSeq = 0;
+  let closed = false;
 
   function submit(op: OpDraft): string {
     const entry: QueueEntry = { op: { op_id: newId(), ...op }, sent: false, seq: null };
+    if (closed) {
+      return entry.op.op_id;
+    }
+
     pending.push(entry);
     void sendNext();
 
@@ -207,7 +242,7 @@ export function createOpQueue(opsUrl: string, onSettled: (op: SubmittedOp, outco
 
   async function sendNext(): Promise<void> {
     const entry = pending.find((candidate) => !candidate.sent);
-    if (sending || !entry) {
+    if (closed || sending || !entry) {
       return;
     }
 
@@ -255,7 +290,11 @@ export function createOpQueue(opsUrl: string, onSettled: (op: SubmittedOp, outco
     }
   }
 
-  return { submit, acknowledge, resync, pendingOps: () => pending.map((entry) => entry.op) };
+  function close(): void {
+    closed = true;
+  }
+
+  return { submit, acknowledge, resync, close, pendingOps: () => pending.map((entry) => entry.op) };
 }
 
 async function post(opsUrl: string, op: SubmittedOp, fetch: Fetch): Promise<Reply> {
