@@ -10,17 +10,20 @@
   import RejoinDialog from "./RejoinDialog.svelte";
   import Toolbar from "./Toolbar.svelte";
   import TopBar from "./TopBar.svelte";
+  import type { ViewportSlot } from "./viewport";
 
   let { chamber }: { chamber: Chamber } = $props();
+
+  const viewport: ViewportSlot = { current: null };
 </script>
 
 <TopBar {chamber} />
-<Toolbar {chamber} />
+<Toolbar {chamber} {viewport} />
 <Popover {chamber} />
 <NamePrompt {chamber} />
 <RejoinDialog {chamber} />
 <ConnectionStatus connection={chamber.connection} />
 <Notices notices={chamber.notices.items} />
 <PresenceNotices notices={chamber.playful.items} />
-<Canvas {chamber} />
-<NotePage {chamber} />
+<Canvas {chamber} {viewport} />
+<NotePage {chamber} {viewport} />

@@ -8,11 +8,6 @@ export type Timer = (run: () => void, ms: number) => void;
 
 export type Navigate = (path: string) => void;
 
-export interface PageVisibility {
-  readonly hidden: boolean;
-  onHide(listener: () => void): void;
-}
-
 // Strings kept in the browser across visits; a storage that cannot be read reads as empty and one that cannot be
 // written reports false.
 export interface Storage {
@@ -26,6 +21,5 @@ export interface ChamberPorts {
   timer: Timer;
   navigate: Navigate;
   clip: ClipFactory;
-  visibility: PageVisibility;
   storage: Storage;
 }

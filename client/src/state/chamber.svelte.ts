@@ -19,16 +19,13 @@ import { createView, viewScale } from "../domain/view";
 import type { View } from "../domain/view";
 import type { BoardObject, ChamberMeta, ObjectOpDraft, ObjectPatch, OpEvent, Peer, Point, Props, SubmittedOp } from "../domain/wire";
 import { updateOf } from "../domain/wire";
-import { createAnimator } from "../render/animation/animator";
-import type { Animator } from "../render/animation/animator";
-import { animationsOf } from "../render/animation/policy";
 import { handlesOf } from "../render/handles";
 import type { Handle } from "../render/handles";
 import { layout } from "../render/layout";
 import type { RenderItem } from "../render/layout";
 import type { LabelText } from "../render/paint";
 import { POINT_DOT_RADIUS } from "../render/style";
-import type { OpApplied, PresenceChanged, Refused, SnapshotApplied } from "./events";
+import type { OpApplied, OpShown, PresenceChanged, Refused, SnapshotApplied } from "./events";
 import { Naming } from "./naming.svelte";
 import { Notices } from "./notices.svelte";
 import type { Notice } from "./notices.svelte";
@@ -36,6 +33,7 @@ import type { ChamberPorts, Storage } from "./ports";
 import { SESSION_REFUSAL } from "./refusals";
 import { reorderedZ } from "./reorder";
 import { createSignal } from "./signal";
+import type { Listenable } from "./signal";
 import { installWiring } from "./wiring";
 
 const DISCARDED_STEP_MESSAGE = "Cannot undo.";
@@ -130,17 +128,22 @@ export class Chamber {
   noteCaret = $state<number | null>(null);
   toolStyles = $state.raw<Partial<Record<Tool, Style>>>({});
 
-  canvas: HTMLCanvasElement | null = null;
   shiftHeld = false;
   gesture: Gesture | null = null;
   previews: Preview[] = [];
-  readonly animator: Animator = createAnimator();
 
   private readonly ports: ChamberPorts;
   private readonly refusals = createSignal<Refused>();
   private readonly presenceChanges = createSignal<PresenceChanged>();
   private readonly opsApplied = createSignal<OpApplied>();
   private readonly snapshots = createSignal<SnapshotApplied>();
+  private readonly opsShown = createSignal<OpShown>();
+  private readonly resets = createSignal<void>();
+
+  // Each applied op once the board shows it, and each snapshot once it replaced the board, for the animations.
+  readonly opShown: Listenable<OpShown> = this.opsShown;
+  readonly reset: Listenable<void> = this.resets;
+
   private readonly pendingDeletes = new Set<string>();
   private readonly selectOnEcho = new Set<string>();
   private stream: StreamKeeper | null = null;
@@ -578,16 +581,8 @@ export class Chamber {
     this.ports.navigate(this.chamberPath);
   }
 
-  // A hidden tab gets no animation frames, so animations would only pile up unstarted and all play on its return.
-  // The chamber lives as long as the page, so the listener is never removed.
-  private pauseAnimationsWhileHidden(): void {
-    this.ports.visibility.onHide(() => this.animator.clear());
-  }
-
   // Keeps the event stream open; the board stays as last known while it is down ([SYNC-6], [SYNC-9b]).
   connect(): void {
-    this.pauseAnimationsWhileHidden();
-
     this.stream = keepEventStream(
       `${this.chamberPath}/events`,
       {
@@ -597,12 +592,12 @@ export class Chamber {
           }
 
           this.synced = true;
-          this.animator.clear();
           applySnapshot(this.model, snapshot);
           this.ops.resync(snapshot.seq);
           this.peers = this.model.peers;
           this.connection = "connected";
           this.boardChanged();
+          this.resets.emit();
           this.snapshots.emit({ ownName: ownName(this.model) });
         },
 
@@ -617,13 +612,11 @@ export class Chamber {
         op: (event) => {
           this.history.observe(event, this.model.objects);
           const before = new Map(this.model.objects);
+          const renderListBefore = this.renderList;
           applyOpEvent(this.model, event);
+          const after = this.model.objects;
           const own = event.client_id === this.model.clientId;
-          this.opsApplied.emit({ event, before, after: this.model.objects, own, peers: this.model.peers });
-          // Until `boardChanged`, the render list is still the one laid out before the op.
-          if (!this.ports.visibility.hidden) {
-            this.animator.start(animationsOf({ event, before, after: this.model.objects, renderListBefore: this.renderList, own }));
-          }
+          this.opsApplied.emit({ event, before, after, own, peers: this.model.peers });
           if (event.op.type === "clear") {
             this.history.clear();
           }
@@ -635,6 +628,7 @@ export class Chamber {
 
           this.ops.acknowledge(event.op.op_id);
           this.boardChanged();
+          this.opsShown.emit({ event, before, after, renderListBefore, own });
         },
       },
       {

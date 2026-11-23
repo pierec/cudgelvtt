@@ -2,6 +2,7 @@
 
 import type { Objects } from "../domain/geometry";
 import type { OpEvent, Peer, Presence } from "../domain/wire";
+import type { RenderItem } from "../render/layout";
 
 // `message`, when given, is what the member reads instead of the code's own words.
 export interface Refused {
@@ -28,4 +29,14 @@ export interface OpApplied {
 // `ownName` is the name this seat holds once the snapshot applied.
 export interface SnapshotApplied {
   ownName: string;
+}
+
+// An op as the board shows it: the objects `before` and `after` it, the render list laid out before it, and whether the
+// op is this seat's own. `Board` will emit it once it is extracted.
+export interface OpShown {
+  event: OpEvent;
+  before: Objects;
+  after: Objects;
+  renderListBefore: readonly RenderItem[];
+  own: boolean;
 }

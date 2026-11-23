@@ -5,22 +5,8 @@ import { globalFetch } from "../domain/sync";
 import type { Measure } from "../render/layout";
 import { noteMeasurer } from "../render/paint";
 import { createChamber } from "../state/chamber.svelte";
-import type { ChamberPorts, PageVisibility, Storage } from "../state/ports";
+import type { ChamberPorts, Storage } from "../state/ports";
 import { installVttHook } from "../testing/vtt-hook";
-
-const pageVisibility: PageVisibility = {
-  get hidden() {
-    return document.hidden;
-  },
-
-  onHide(listener) {
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        listener();
-      }
-    });
-  },
-};
 
 const browserStorage: Storage = {
   get(key) {
@@ -49,7 +35,6 @@ function browserPorts(measure: Measure): ChamberPorts {
     timer: (run, ms) => void setTimeout(run, ms),
     navigate: (path) => location.assign(path),
     clip: (name) => new Audio(`${import.meta.env.BASE_URL}${name}`),
-    visibility: pageVisibility,
     storage: browserStorage,
   };
 }

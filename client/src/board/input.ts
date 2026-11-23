@@ -8,6 +8,7 @@ import { clickWithTool, doubleClick, finishPolygon, pasteImage, placeImage } fro
 import { panGesture, toolGesture } from "./tools/gestures";
 import { keyDown } from "./tools/keys";
 import type { KeyCommand } from "./tools/keys";
+import type { Viewport } from "./viewport";
 
 const WHEEL_LINE_PIXELS = 40;
 const TEXT_ENTRY = "input, textarea, select, [contenteditable]";
@@ -47,8 +48,10 @@ function matches(target: EventTarget | null, selector: string): boolean {
 }
 
 // Back to 100% around the middle of the canvas ([UI-1b]).
-export function resetZoomOf(chamber: Chamber, canvas: HTMLCanvasElement): void {
-  chamber.changeView((view) => resetZoom(view, canvas.clientWidth / 2, canvas.clientHeight / 2));
+export function resetZoomOf(chamber: Chamber, viewport: Viewport): void {
+  const { width, height } = viewport.size();
+
+  chamber.changeView((view) => resetZoom(view, width / 2, height / 2));
 }
 
 export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardInput {

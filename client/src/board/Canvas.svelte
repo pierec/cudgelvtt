@@ -1,16 +1,20 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { lineStyle } from "../domain/lines";
+  import { createAnimator } from "../render/animation/animator";
   import { createImageCache, draw } from "../render/paint";
   import type { Overlays, Scene } from "../render/paint";
   import { paletteOf } from "../render/palette";
   import { NOTE_FONT_FAMILY } from "../render/style";
   import { createTicker } from "../render/ticker";
   import type { Chamber } from "../state/chamber.svelte";
+  import { animateShownOps, documentVisibility } from "./animations";
   import { createInput } from "./input";
   import type { BoardInput } from "./input";
+  import { viewportOf } from "./viewport";
+  import type { ViewportSlot } from "./viewport";
 
-  let { chamber }: { chamber: Chamber } = $props();
+  let { chamber, viewport }: { chamber: Chamber; viewport: ViewportSlot } = $props();
 
   let canvas: HTMLCanvasElement;
   let input: BoardInput | null = null;
@@ -37,16 +41,18 @@
       stroke: chamber.stroke ? { points: chamber.stroke, color: lineStyle(chamber.toolStyle()).color } : null,
     });
 
+    const animator = createAnimator();
     const ticker = createTicker((now) => {
-      const { frame, running } = chamber.animator.tick(now);
+      const { frame, running } = animator.tick(now);
       draw(context, scene(), overlays(), frame);
       return running;
     });
-    const unsubscribe = chamber.animator.onStart(ticker.request);
+    const unsubscribe = animator.onStart(ticker.request);
+    const stopAnimating = animateShownOps(chamber, animator, documentVisibility);
     paint = ticker.request;
 
     input = createInput(chamber, canvas);
-    chamber.canvas = canvas;
+    viewport.current = viewportOf(canvas);
 
     // The measuring context and this one share the document's fonts. Re-layout once Courier Prime is
     // ready so note measurement and drawing agree on the same, loaded face ([OBJ-9e]).
@@ -77,6 +83,8 @@
       mounted = false;
       ticker.stop();
       unsubscribe();
+      stopAnimating();
+      viewport.current = null;
       resized.disconnect();
       canvas.removeEventListener("wheel", wheel);
     };

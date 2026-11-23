@@ -5,16 +5,17 @@
   import HelpDialog from "./HelpDialog.svelte";
   import { resetZoomOf } from "./input";
   import { TOOL_KEYS, toolLabel } from "./tools/keys";
+  import type { ViewportSlot } from "./viewport";
 
   const KEYS = new Map(TOOL_KEYS.map((entry) => [entry.tool, entry]));
 
-  let { chamber }: { chamber: Chamber } = $props();
+  let { chamber, viewport }: { chamber: Chamber; viewport: ViewportSlot } = $props();
 
   let helping = $state(false);
 
   function resetZoom(): void {
-    if (chamber.canvas) {
-      resetZoomOf(chamber, chamber.canvas);
+    if (viewport.current) {
+      resetZoomOf(chamber, viewport.current);
     }
   }
 </script>

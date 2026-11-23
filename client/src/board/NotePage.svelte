@@ -4,11 +4,12 @@
   import { DEFAULT_NOTE_SIZE, FALLBACK_FILL, LINE_HEIGHT_RATIO } from "../render/style";
   import type { Chamber } from "../state/chamber.svelte";
   import { keepsKeyboard, keepsLabelKeyboard, typedValue } from "./fields";
+  import type { ViewportSlot } from "./viewport";
 
   // The note's page is a parchment slip beside its drawn note. Its size comes from the viewport, not the note's
   // box or the board zoom; the board keeps drawing the note while this page holds the source text ([UI-46]).
 
-  let { chamber }: { chamber: Chamber } = $props();
+  let { chamber, viewport }: { chamber: Chamber; viewport: ViewportSlot } = $props();
 
   const WIDTH = 560;
   const HEIGHT = 510;
@@ -35,7 +36,7 @@
 
     const anchor = worldAnchor(note, chamber.shown);
     const corner = worldToScreen(chamber.view, anchor.x, anchor.y);
-    const bounds = chamber.canvas?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    const bounds = viewport.current?.rect() ?? { left: 0, top: 0 };
     const width = Math.min(WIDTH, viewportWidth - 2 * GAP);
     const height = Math.min(HEIGHT, viewportHeight - TOP - GAP);
     const clamp = (value: number, low: number, high: number): number => Math.min(Math.max(value, low), Math.max(low, high));
@@ -80,7 +81,7 @@
       event.preventDefault();
       chamber.finishNote();
       event.currentTarget.blur();
-      chamber.canvas?.focus();
+      viewport.current?.focusBoard();
     }
   }
 
@@ -107,7 +108,7 @@
 
   function closePage(): void {
     chamber.finishNote();
-    chamber.canvas?.focus();
+    viewport.current?.focusBoard();
   }
 </script>
 

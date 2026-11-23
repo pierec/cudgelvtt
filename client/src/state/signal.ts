@@ -8,6 +8,9 @@ export interface Signal<T> {
   on(listener: Listener<T>): () => void;
 }
 
+// What a listener sees of a signal: it may subscribe, never emit.
+export type Listenable<T> = Pick<Signal<T>, "on">;
+
 export function createSignal<T>(): Signal<T> {
   const listeners: Listener<T>[] = [];
 
