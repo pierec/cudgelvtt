@@ -1,18 +1,21 @@
 html, body { height: 100%; margin: 0; }
 :root { --board-bar-height: 40px; }
-body { display: grid; grid-template-rows: var(--board-bar-height) var(--board-bar-height) minmax(0, 1fr); }
-header, [role="toolbar"] { display: flex; align-items: center; gap: 4px; padding: 0 8px; overflow: hidden; }
-#rename { margin-left: auto; }
+body { display: grid; grid-template-rows: auto auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+body > header, [role="toolbar"] { display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 4px; min-height: var(--board-bar-height); padding: 3px 8px; }
+body > header { grid-area: 1 / 1; position: relative; }
+[role="toolbar"] { grid-area: 2 / 1; padding-block: 4px; }
+canvas, #popover, #connection-banner, #resyncing { grid-area: 3 / 1; }
+.member-controls { display: flex; align-items: center; gap: inherit; margin-left: auto; }
 .roster { margin: 0; }
-#roster { position: fixed; top: 44px; right: 8px; z-index: 10; max-height: calc(100vh - 60px); overflow-y: auto; margin: 0; padding: 0; list-style: none; }
-#popover { position: fixed; top: 88px; right: 8px; }
+#roster { position: absolute; top: calc(100% + 5px); right: 8px; z-index: 10; max-height: calc(100vh - 100% - 21px); overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+#popover { position: relative; z-index: 1; align-self: start; justify-self: end; margin: 8px 8px 0 0; max-height: calc(100% - 16px); overflow-y: auto; }
 #popover [data-part="recent-colors"] { display: grid; grid-template-columns: repeat(8, 18px); gap: 4px; list-style: none; margin: 4px 0 0; padding: 0; }
 .note-page { position: fixed; z-index: 20; display: flex; flex-direction: column; color-scheme: light; color: #1a1a1a; border: 1px solid #8a7754; box-shadow: 0 14px 40px rgb(0 0 0 / 0.5); }
 .note-page-header { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid rgb(26 26 26 / 0.25); font-family: "IM Fell English", Georgia, serif; }
 .note-page-spacer { flex: 1 1 auto; }
 .note-page-field { flex: 1 1 auto; box-sizing: border-box; width: 100%; min-height: 0; margin: 0; padding: 12px; resize: none; overflow: auto; field-sizing: fixed; color-scheme: light; color: #1a1a1a; border: 0; outline: 0; background: transparent; font-family: "Courier Prime", ui-monospace, monospace; tab-size: 4; }
 #popover[hidden], #popover [hidden] { display: none; }
-#connection-banner, #resyncing { position: fixed; top: 88px; left: 50%; transform: translateX(-50%); margin: 0; }
+#connection-banner, #resyncing { position: relative; z-index: 2; align-self: start; justify-self: center; margin: 8px 0 0; }
 #notices { position: fixed; bottom: 8px; left: 8px; margin: 0; padding: 0; list-style: none; }
 #presence-notices { position: fixed; bottom: 8px; right: 8px; margin: 0; padding: 0; list-style: none; text-align: right; }
 canvas { display: block; width: 100%; height: 100%; }

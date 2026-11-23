@@ -14,7 +14,7 @@
   const WIDTH = 560;
   const HEIGHT = 510;
   const GAP = 16;
-  const TOP = 88;
+  const BELOW_BARS = 8;
   const DROP = 20;
 
   let viewportWidth = $state(1280);
@@ -37,13 +37,14 @@
     const anchor = worldAnchor(note, chamber.board.shown);
     const corner = worldToScreen(chamber.board.view, anchor.x, anchor.y);
     const bounds = viewport.current?.rect() ?? { left: 0, top: 0 };
+    const ceiling = bounds.top + BELOW_BARS;
     const width = Math.min(WIDTH, viewportWidth - 2 * GAP);
-    const height = Math.min(HEIGHT, viewportHeight - TOP - GAP);
+    const height = Math.min(HEIGHT, viewportHeight - ceiling - GAP);
     const clamp = (value: number, low: number, high: number): number => Math.min(Math.max(value, low), Math.max(low, high));
 
     return {
       left: clamp(bounds.left + corner.x + GAP, GAP, viewportWidth - width - GAP),
-      top: clamp(bounds.top + corner.y + DROP, TOP, viewportHeight - height - GAP),
+      top: clamp(bounds.top + corner.y + DROP, ceiling, viewportHeight - height - GAP),
       width,
       height,
       fontSize: Math.max(14, Number(note.props?.size) || DEFAULT_NOTE_SIZE),

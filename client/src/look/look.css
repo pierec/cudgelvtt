@@ -308,12 +308,6 @@
   background: var(--panel);
 }
 
-.board header,
-.board [role="toolbar"] {
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
 .board header {
   gap: 6px;
   border-bottom: 1px solid var(--hairline);
@@ -321,7 +315,12 @@
 
 .board [role="toolbar"] {
   gap: 3px;
+  row-gap: 5px;
   border-bottom: 3px double var(--hairline);
+}
+
+.board body > header {
+  row-gap: 4px;
 }
 
 .board .wordmark {
@@ -395,7 +394,9 @@
   font: 0.7rem/1 var(--obol-face);
 }
 
-.board [role="toolbar"] #reset-zoom {
+.board [role="toolbar"] .view-controls {
+  display: flex;
+  gap: 3px;
   margin-left: auto;
 }
 

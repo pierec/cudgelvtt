@@ -25,7 +25,9 @@
     <button type="button" data-tool={tool} aria-pressed={chamber.interaction.tool === tool} aria-keyshortcuts={KEYS.get(tool)?.code.replace(/^(Digit|Key)/, "")} use:keepsKeyboard onclick={() => chamber.interaction.selectTool(tool)}>{toolLabel(tool)}{#if KEYS.get(tool)}<kbd aria-hidden="true">{KEYS.get(tool)?.label}</kbd>{/if}</button>
   {/each}
   <label class="toggle snap-toggle" use:keepsKeyboard><input type="checkbox" id="snap" bind:checked={chamber.interaction.snapping} /> snap to grid</label>
-  <button type="button" id="reset-zoom" use:keepsKeyboard onclick={resetZoom}>reset zoom</button>
-  <button type="button" data-part="help" aria-haspopup="dialog" use:keepsKeyboard onclick={() => (helping = true)}>help</button>
+  <span class="view-controls">
+    <button type="button" id="reset-zoom" use:keepsKeyboard onclick={resetZoom}>reset zoom</button>
+    <button type="button" data-part="help" aria-haspopup="dialog" use:keepsKeyboard onclick={() => (helping = true)}>help</button>
+  </span>
 </div>
 <HelpDialog bind:open={helping} />
