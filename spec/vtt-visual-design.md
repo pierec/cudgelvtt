@@ -433,3 +433,16 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     supersedes 10 and 17 and amends 38. In the narrower column, the revealed
     obol stays on one line at up to 1.3rem. The obol input is as tall as the
     buttons, and its text and placeholder are centred.
+
+## Decisions taken (2026-11-24, narrow windows)
+
+40. **The bars wrap.** On a desktop window too narrow for one row, the header
+    and the tool bar continue their controls on further rows instead of
+    scrolling sideways out of sight (spec v0.72, from 640 CSS px). Rows take
+    a small row gap; the order is the natural one, except that reset zoom and
+    help wrap together at the right, and so do rename, the roster count and
+    the skull. The popover stays a fixed-width inspector at the top right,
+    and it, the disconnected banner and the resyncing chip sit just below the
+    bars' last row rather than at a fixed offset. At 800 px and wider the
+    board looks exactly as before; this is checked by comparing screenshots
+    with main.
