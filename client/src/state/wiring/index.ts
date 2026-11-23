@@ -25,11 +25,11 @@ export interface Wiring {
   snapshot: Listenable<SnapshotApplied>;
   board: Pick<Board, "changed" | "opShown" | "settle">;
   interaction: Pick<Interaction, "toolChanged" | "pressed" | "noteRequested">;
-  selection: Selection;
-  notes: NoteEditor;
-  naming: Naming;
-  notices: Notices<Notice>;
-  playful: Notices<PlayfulNotice>;
+  selection: Pick<Selection, "changed" | "prune" | "selectEchoed" | "forget">;
+  notes: Pick<NoteEditor, "request" | "finish" | "cancelRequest" | "finishUnlessOnly" | "cancelRequestUnlessFor" | "dropIfGone">;
+  naming: Pick<Naming, "nameIfLostSoul">;
+  notices: Pick<Notices<Notice>, "add">;
+  playful: Pick<Notices<PlayfulNotice>, "add">;
   sound: SkullSound;
 }
 
