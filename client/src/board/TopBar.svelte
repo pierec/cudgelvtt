@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ownName } from "../domain/model";
   import type { Chamber } from "../state/chamber.svelte";
   import { typedValue } from "./fields";
   import Roster from "./Roster.svelte";
@@ -23,7 +24,7 @@
 <header>
   <a class="wordmark" href="/">Cudgel <span class="vtt">VTT</span></a>
   <input id="chamber-name" type="text" aria-label="chamber name" size="20" use:typedValue={String(chamber.meta.name)} onchange={commitName} />
-  <button type="button" id="rename" onclick={() => chamber.renameSelf()}>rename</button>
+  <button type="button" id="rename" onclick={() => chamber.naming.renameSelf(ownName(chamber.model))}>rename</button>
   <Roster peers={chamber.peers} />
   <button
     type="button"

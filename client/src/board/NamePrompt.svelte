@@ -10,7 +10,7 @@
   let field: HTMLInputElement;
 
   $effect(() => {
-    const prompt = chamber.namePrompt;
+    const prompt = chamber.naming.prompt;
 
     if (prompt.open) {
       if (!dialog.open) {
@@ -26,13 +26,13 @@
 
   function submit(event: SubmitEvent): void {
     event.preventDefault();
-    void chamber.takeName(field.value.trim(), true);
+    void chamber.naming.take(field.value.trim(), true);
   }
 </script>
 
-<dialog bind:this={dialog} id="name-prompt" class="dr" aria-label="name" onclose={() => chamber.closeNamePrompt()}>
+<dialog bind:this={dialog} id="name-prompt" class="dr" aria-label="name" onclose={() => chamber.naming.close()}>
   <form onsubmit={submit}>
     <label>Thy name <input bind:this={field} type="text" autocomplete="off" size="20" /></label>
-    <p role="alert" hidden={chamber.namePrompt.refusal === ""}>{chamber.namePrompt.refusal}</p>
+    <p role="alert" hidden={chamber.naming.prompt.refusal === ""}>{chamber.naming.prompt.refusal}</p>
   </form>
 </dialog>

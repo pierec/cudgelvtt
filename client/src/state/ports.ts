@@ -13,6 +13,13 @@ export interface PageVisibility {
   onHide(listener: () => void): void;
 }
 
+// Strings kept in the browser across visits; a storage that cannot be read reads as empty and one that cannot be
+// written reports false.
+export interface Storage {
+  get(key: string): string | null;
+  set(key: string, value: string): boolean;
+}
+
 export interface ChamberPorts {
   measure: Measure;
   fetch: Fetch;
@@ -20,4 +27,5 @@ export interface ChamberPorts {
   navigate: Navigate;
   clip: ClipFactory;
   visibility: PageVisibility;
+  storage: Storage;
 }

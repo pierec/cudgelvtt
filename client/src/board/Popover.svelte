@@ -49,7 +49,7 @@
   const presets = $derived(presetsOf(colorGroup));
   const colorKey = $derived(colorsKey(chamber.chamberPath, colorGroup));
 
-  let committedColors = $derived(loadColors(colorKey));
+  let committedColors = $derived(loadColors(chamber.storage, colorKey));
   let swatches = $derived(swatchColors(committedColors, presets));
 
   const defaultColor = $derived(shownKind && shownKind !== "image" ? defaultColorOf(shownKind) : undefined);
@@ -111,7 +111,7 @@
     const object = current;
     const stored = propText("color").toLowerCase();
 
-    committedColors = rememberColor(colorKey, color, presets);
+    committedColors = rememberColor(chamber.storage, colorKey, color, presets);
 
     if (toolKind) {
       chamber.setToolStyle(toolKind, { color });

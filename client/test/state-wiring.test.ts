@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { PlayfulNotice } from "../src/domain/skull-notices";
 import type { Peer, Presence } from "../src/domain/wire";
-import type { OpApplied, PresenceChanged, Refused } from "../src/state/events";
+import type { OpApplied, PresenceChanged, Refused, SnapshotApplied } from "../src/state/events";
+import { Naming } from "../src/state/naming.svelte";
 import { Notices } from "../src/state/notices.svelte";
 import type { Notice } from "../src/state/notices.svelte";
 import { createSignal } from "../src/state/signal";
@@ -16,13 +17,24 @@ function wired() {
   const refused = createSignal<Refused>();
   const presence = createSignal<PresenceChanged>();
   const opApplied = createSignal<OpApplied>();
+  const snapshot = createSignal<SnapshotApplied>();
+  const renamed: string[] = [];
+  const naming = new Naming({
+    rename: (name) => {
+      renamed.push(name);
+
+      return Promise.resolve(null);
+    },
+    storage: { get: () => null, set: () => true },
+    refused: () => {},
+  });
   const notices = new Notices<Notice>(() => {});
   const playful = new Notices<PlayfulNotice>(() => {});
   let plays = 0;
 
-  installWiring({ refused, presence, opApplied, notices, playful, sound: { playing: false, play: () => void plays++ } });
+  installWiring({ refused, presence, opApplied, snapshot, naming, notices, playful, sound: { playing: false, play: () => void plays++ } });
 
-  return { refused, presence, opApplied, notices, playful, plays: () => plays };
+  return { refused, presence, opApplied, snapshot, naming, notices, playful, plays: () => plays };
 }
 
 function joined(peer: Peer): Presence {
@@ -103,5 +115,21 @@ describe("wiring", () => {
 
     expect(playful.items).toEqual([]);
     expect(plays()).toBe(0);
+  });
+
+  it("prompts for a name when a snapshot leaves a lost soul", () => {
+    const { snapshot, naming } = wired();
+
+    snapshot.emit({ ownName: "Lost soul #A1B2" });
+
+    expect(naming.prompt.open).toBe(true);
+  });
+
+  it("leaves a named member alone when a snapshot arrives", () => {
+    const { snapshot, naming } = wired();
+
+    snapshot.emit({ ownName: "Alice" });
+
+    expect(naming.prompt.open).toBe(false);
   });
 });

@@ -4,7 +4,8 @@ import { presenceNoticeOf } from "../domain/presence-notices";
 import { skullNoticesOf } from "../domain/skull-notices";
 import type { PlayfulNotice } from "../domain/skull-notices";
 import type { SkullSound } from "../domain/skull-sound";
-import type { OpApplied, PresenceChanged, Refused } from "./events";
+import type { OpApplied, PresenceChanged, Refused, SnapshotApplied } from "./events";
+import type { Naming } from "./naming.svelte";
 import type { Notice, Notices } from "./notices.svelte";
 import { refusalMessage } from "./refusals";
 import type { Signal } from "./signal";
@@ -13,6 +14,8 @@ export interface Wiring {
   refused: Signal<Refused>;
   presence: Signal<PresenceChanged>;
   opApplied: Signal<OpApplied>;
+  snapshot: Signal<SnapshotApplied>;
+  naming: Naming;
   notices: Notices<Notice>;
   playful: Notices<PlayfulNotice>;
   sound: SkullSound;
@@ -45,8 +48,14 @@ function skullToggleLeavesPlayfulNotice({ opApplied, playful, sound }: Wiring): 
   });
 }
 
+// A snapshot that leaves this seat under a lost-soul name has it named ([UI-14], [UI-14b]).
+function snapshotNamesLostSoulOnEntry({ snapshot, naming }: Wiring): void {
+  snapshot.on(({ ownName }) => naming.onEntry(ownName));
+}
+
 export function installWiring(wiring: Wiring): void {
   refusalLeavesNotice(wiring);
   presenceLeavesPlayfulNotice(wiring);
   skullToggleLeavesPlayfulNotice(wiring);
+  snapshotNamesLostSoulOnEntry(wiring);
 }

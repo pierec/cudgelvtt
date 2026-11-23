@@ -24,3 +24,8 @@ export interface OpApplied {
   own: boolean;
   peers: readonly Peer[];
 }
+
+// `ownName` is the name this seat holds once the snapshot applied.
+export interface SnapshotApplied {
+  ownName: string;
+}

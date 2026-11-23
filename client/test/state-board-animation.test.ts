@@ -46,6 +46,7 @@ describe("chamber animations", () => {
         },
         onHide: (listener) => void (onHide = listener),
       },
+      storage: { get: () => null, set: () => true },
     };
 
     chamber = createChamber("/c/crypt", ports);

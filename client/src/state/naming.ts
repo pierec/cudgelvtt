@@ -1,5 +1,7 @@
 // The display name this browser remembers, in any chamber ([UI-14], [UI-14b], [UI-14d]).
 
+import type { Storage } from "./ports";
+
 const REMEMBERED_NAME_KEY = "cudgelvtt.name";
 const MAX_DISPLAY_NAME_LENGTH = 40;
 const LOST_SOUL = /^Lost soul #[0-9A-Z]{4}$/;
@@ -26,18 +28,10 @@ export function nameRefusalMessage(code: string): string {
   return NAME_REFUSAL_MESSAGES[code] ?? GENERIC_NAME_REFUSAL;
 }
 
-export function rememberedName(): string {
-  try {
-    return localStorage.getItem(REMEMBERED_NAME_KEY) ?? "";
-  } catch {
-    return "";
-  }
+export function rememberedName(storage: Storage): string {
+  return storage.get(REMEMBERED_NAME_KEY) ?? "";
 }
 
-export function rememberName(name: string): void {
-  try {
-    localStorage.setItem(REMEMBERED_NAME_KEY, name);
-  } catch {
-    return;
-  }
+export function rememberName(storage: Storage, name: string): void {
+  void storage.set(REMEMBERED_NAME_KEY, name);
 }

@@ -28,15 +28,15 @@ import { layout } from "../render/layout";
 import type { RenderItem } from "../render/layout";
 import type { LabelText } from "../render/paint";
 import { POINT_DOT_RADIUS } from "../render/style";
-import type { OpApplied, PresenceChanged, Refused } from "./events";
+import type { OpApplied, PresenceChanged, Refused, SnapshotApplied } from "./events";
+import { Naming } from "./naming.svelte";
 import { Notices } from "./notices.svelte";
 import type { Notice } from "./notices.svelte";
-import type { ChamberPorts } from "./ports";
+import type { ChamberPorts, Storage } from "./ports";
 import { SESSION_REFUSAL } from "./refusals";
 import { reorderedZ } from "./reorder";
 import { createSignal } from "./signal";
 import { installWiring } from "./wiring";
-import { INVALID_DISPLAY_NAME, isLostSoul, isValidDisplayName, nameRefusalMessage, rememberName, rememberedName } from "./naming";
 
 const DISCARDED_STEP_MESSAGE = "Cannot undo.";
 
@@ -73,12 +73,6 @@ export interface Gesture {
   release(): ObjectOpDraft[];
 }
 
-export interface NamePrompt {
-  open: boolean;
-  name: string;
-  refusal: string;
-}
-
 // The rectangle a drag on empty board selects by, between the press and the pointer ([UI-36]).
 export interface Marquee {
   from: Point;
@@ -112,6 +106,8 @@ export class Chamber {
   readonly history: History;
   readonly notices: Notices<Notice>;
   readonly playful: Notices<PlayfulNotice>;
+  readonly naming: Naming;
+  readonly storage: Storage;
 
   tool = $state<Tool>("select");
   snapping = $state(true);
@@ -127,7 +123,6 @@ export class Chamber {
   shown = $state.raw<Objects>(new Map());
   renderList = $state.raw<RenderItem[]>([]);
   rejoinOpen = $state(false);
-  namePrompt = $state.raw<NamePrompt>({ open: false, name: "", refusal: "" });
   noteEdit = $state.raw<NoteEdit | null>(null);
   noteText = $state("");
   // The note whose text field is to take the focus once its page shows ([UI-24b], [UI-42c]).
@@ -145,16 +140,21 @@ export class Chamber {
   private readonly refusals = createSignal<Refused>();
   private readonly presenceChanges = createSignal<PresenceChanged>();
   private readonly opsApplied = createSignal<OpApplied>();
+  private readonly snapshots = createSignal<SnapshotApplied>();
   private readonly pendingDeletes = new Set<string>();
   private readonly selectOnEcho = new Set<string>();
   private stream: StreamKeeper | null = null;
   private synced = false;
-  private handledLostSoul = "";
-  private naming = false;
 
   constructor(chamberPath: string, ports: ChamberPorts) {
     this.chamberPath = chamberPath;
     this.ports = ports;
+    this.storage = ports.storage;
+    this.naming = new Naming({
+      rename: (name) => postName(`${chamberPath}/name`, name, ports.fetch),
+      storage: ports.storage,
+      refused: (code) => this.refused(code),
+    });
     this.notices = new Notices<Notice>(ports.timer);
     this.playful = new Notices<PlayfulNotice>(ports.timer);
     this.ops = createOpQueue(`${chamberPath}/ops`, (op, outcome) => this.opSettled(op, outcome), ports.fetch);
@@ -167,6 +167,8 @@ export class Chamber {
       refused: this.refusals,
       presence: this.presenceChanges,
       opApplied: this.opsApplied,
+      snapshot: this.snapshots,
+      naming: this.naming,
       notices: this.notices,
       playful: this.playful,
       sound: createSkullSound(ports.clip),
@@ -571,71 +573,6 @@ export class Chamber {
     this.stream?.drop();
   }
 
-  openNamePrompt(name = ""): void {
-    this.namePrompt = { open: true, name, refusal: "" };
-  }
-
-  closeNamePrompt(): void {
-    this.namePrompt = { ...this.namePrompt, open: false };
-  }
-
-  private refuseName(message: string): void {
-    this.namePrompt = { ...this.namePrompt, refusal: message };
-  }
-
-  renameSelf(): void {
-    this.openNamePrompt(ownName(this.model));
-  }
-
-  // A member entering under a lost-soul name takes the remembered name, or is asked for one ([UI-14]); each
-  // lost-soul name is handled once, so a dismissed prompt does not come back when the stream reconnects.
-  private nameOnEntry(): void {
-    const name = ownName(this.model);
-    if (!isLostSoul(name) || name === this.handledLostSoul) {
-      return;
-    }
-
-    this.handledLostSoul = name;
-
-    const remembered = rememberedName();
-    if (remembered === "") {
-      this.openNamePrompt();
-    } else {
-      void this.takeName(remembered, false);
-    }
-  }
-
-  // A name answered in the prompt is refused inside it ([UI-14d]); a refused remembered name opens the prompt.
-  async takeName(name: string, prompted: boolean): Promise<void> {
-    if (this.naming) {
-      return;
-    }
-
-    const refusal = isValidDisplayName(name) ? await this.requestName(name) : INVALID_DISPLAY_NAME;
-
-    if (refusal === null) {
-      rememberName(name);
-      this.closeNamePrompt();
-    } else if (refusal === SESSION_REFUSAL) {
-      this.closeNamePrompt();
-      this.refused(refusal);
-    } else {
-      if (!prompted) {
-        this.openNamePrompt();
-      }
-      this.refuseName(nameRefusalMessage(refusal));
-    }
-  }
-
-  private async requestName(name: string): Promise<string | null> {
-    this.naming = true;
-    try {
-      return await postName(`${this.chamberPath}/name`, name, this.ports.fetch);
-    } finally {
-      this.naming = false;
-    }
-  }
-
   // Without a valid session the chamber page is the join form, which leads back to the board once joined.
   rejoin(): void {
     this.ports.navigate(this.chamberPath);
@@ -666,7 +603,7 @@ export class Chamber {
           this.peers = this.model.peers;
           this.connection = "connected";
           this.boardChanged();
-          this.nameOnEntry();
+          this.snapshots.emit({ ownName: ownName(this.model) });
         },
 
         presence: (presence) => {

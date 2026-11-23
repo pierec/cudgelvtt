@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   LINE_INKS,
@@ -13,6 +13,7 @@ import {
   swatchColors,
   withColor,
 } from "../src/state/colors";
+import type { Storage } from "../src/state/ports";
 
 describe("remembered colors", () => {
   it("keeps a recommitted color in place, ignoring case", () => {
@@ -61,67 +62,68 @@ describe("stored colors", () => {
 
   beforeEach(() => {
     stored.clear();
-    vi.stubGlobal("localStorage", {
-      getItem: (key: string) => stored.get(key) ?? null,
-      setItem: (key: string, value: string) => {
-        stored.set(key, value);
-      },
-    });
   });
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
+  const storage: Storage = {
+    get: (key) => stored.get(key) ?? null,
+    set: (key, value) => !!stored.set(key, value),
+  };
+
+  it("keeps nothing when the storage refuses the write", () => {
+    const refusing: Storage = { get: () => null, set: () => false };
+
+    expect(rememberColor(refusing, colorsKey("/c/ABCDEFGH"), "#111111")).toEqual([]);
   });
 
   it("does not store the pastel presets", () => {
     const key = colorsKey("/c/ABCDEFGH");
 
-    expect(rememberColor(key, PASTEL_COLORS[1]!)).toEqual([]);
+    expect(rememberColor(storage, key, PASTEL_COLORS[1]!)).toEqual([]);
     expect(stored.has(key)).toBe(false);
   });
 
   it("leaves a recommitted color in place in storage", () => {
     const key = colorsKey("/c/ABCDEFGH");
-    rememberColor(key, "#111111");
-    rememberColor(key, "#222222");
+    rememberColor(storage, key, "#111111");
+    rememberColor(storage, key, "#222222");
 
-    expect(rememberColor(key, "#111111")).toEqual(["#222222", "#111111"]);
-    expect(loadColors(key)).toEqual(["#222222", "#111111"]);
+    expect(rememberColor(storage, key, "#111111")).toEqual(["#222222", "#111111"]);
+    expect(loadColors(storage, key)).toEqual(["#222222", "#111111"]);
   });
 
   it("stores a preset of the other group, which its row does not show", () => {
     const key = colorsKey("/c/ABCDEFGH", "line");
 
-    expect(rememberColor(key, PASTEL_COLORS[1]!, presetsOf("line"))).toEqual([PASTEL_COLORS[1]]);
-    expect(rememberColor(colorsKey("/c/ABCDEFGH"), LINE_INKS[2]!)).toEqual([LINE_INKS[2]]);
+    expect(rememberColor(storage, key, PASTEL_COLORS[1]!, presetsOf("line"))).toEqual([PASTEL_COLORS[1]]);
+    expect(rememberColor(storage, colorsKey("/c/ABCDEFGH"), LINE_INKS[2]!)).toEqual([LINE_INKS[2]]);
   });
 
   it("stores its own preset first once committed colors have pushed it out of the row", () => {
     const key = colorsKey("/c/ABCDEFGH");
     const full = Array.from({ length: RECENT_COLORS }, (_, index) => `#${(index + 1).toString(16).padStart(6, "0")}`);
     for (const color of [...full].reverse()) {
-      rememberColor(key, color);
+      rememberColor(storage, key, color);
     }
 
-    expect(loadColors(key)).toEqual(full);
-    expect(rememberColor(key, PASTEL_COLORS[0]!)).toEqual([PASTEL_COLORS[0], ...full.slice(0, RECENT_COLORS - 1)]);
+    expect(loadColors(storage, key)).toEqual(full);
+    expect(rememberColor(storage, key, PASTEL_COLORS[0]!)).toEqual([PASTEL_COLORS[0], ...full.slice(0, RECENT_COLORS - 1)]);
   });
 
   it("does not store the line inks for a line", () => {
     const key = colorsKey("/c/ABCDEFGH", "line");
 
-    expect(rememberColor(key, LINE_INKS[3]!, presetsOf("line"))).toEqual([]);
+    expect(rememberColor(storage, key, LINE_INKS[3]!, presetsOf("line"))).toEqual([]);
     expect(stored.has(key)).toBe(false);
   });
 
   it("keeps the colors committed for lines apart from those for rooms and POIs", () => {
     const fills = colorsKey("/c/ABCDEFGH", colorGroupOf("poi"));
     const lines = colorsKey("/c/ABCDEFGH", colorGroupOf("line"));
-    rememberColor(lines, "#aa0000", presetsOf("line"));
+    rememberColor(storage, lines, "#aa0000", presetsOf("line"));
 
     expect(fills).toBe(colorsKey("/c/ABCDEFGH", colorGroupOf("room")));
-    expect(loadColors(fills)).toEqual([]);
-    expect(loadColors(lines)).toEqual(["#aa0000"]);
+    expect(loadColors(storage, fills)).toEqual([]);
+    expect(loadColors(storage, lines)).toEqual(["#aa0000"]);
   });
 });
 

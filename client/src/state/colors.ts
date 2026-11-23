@@ -1,6 +1,8 @@
 // The colors this browser committed through color inputs, per chamber ([UI-22], [UI-22c]), kept apart for lines and
 // for rooms and POIs ([UI-22e]).
 
+import type { Storage } from "./ports";
+
 export const RECENT_COLORS = 16;
 
 // Preset swatches shown in every chamber and never stored ([UI-47], [UI-22c], [UI-47d]).
@@ -105,29 +107,23 @@ export function colorsKey(chamberPath: string, group: ColorGroup = "fill"): stri
   return group === "line" ? `cudgelvtt.line-colors.${chamberPath}` : `cudgelvtt.colors.${chamberPath}`;
 }
 
-export function loadColors(key: string): string[] {
-  try {
-    return parseColors(localStorage.getItem(key));
-  } catch {
-    return [];
-  }
+export function loadColors(storage: Storage, key: string): string[] {
+  return parseColors(storage.get(key));
 }
 
 // Commits `color` to the colors kept under `key` and returns those kept. A color already in the swatch row as shown,
 // preset or not, keeps its place and stores nothing ([UI-22c], [UI-47b]); any other goes first ([UI-47c]).
-export function rememberColor(key: string, color: string, presets: readonly string[] = PASTEL_COLORS): string[] {
+export function rememberColor(storage: Storage, key: string, color: string, presets: readonly string[] = PASTEL_COLORS): string[] {
   const committed = color.toLowerCase();
-  const kept = loadColors(key);
+  const kept = loadColors(storage, key);
 
   if (swatchColors(kept, presets).includes(committed)) {
     return kept;
   }
 
-  try {
-    localStorage.setItem(key, JSON.stringify(withColor(kept, committed)));
-  } catch {
+  if (!storage.set(key, JSON.stringify(withColor(kept, committed)))) {
     return [];
   }
 
-  return loadColors(key);
+  return loadColors(storage, key);
 }
