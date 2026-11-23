@@ -79,6 +79,124 @@ export function layout(objects: Objects, measure: Measure, scale = PX_PER_UNIT):
   return drawOrder(objects).map((object) => renderItem(object, objects, measure, dot, scale));
 }
 
+// Lays the board out again at `scale`, as `layout` does.
+export type Layout = (objects: Objects, scale?: number) => RenderItem[];
+
+// An object's item as last laid out: the objects its layout read, and the scale, if its item depends on one.
+interface LaidOut {
+  object: BoardObject;
+  read: ReadonlyMap<string, BoardObject | undefined>;
+  scale: number | undefined;
+  item: RenderItem;
+}
+
+// `layout`, reusing each object's item for as long as neither the object, nor any object its layout read, nor the
+// scale where it matters, nor what `measure` measures has changed, so a gesture or a zoom lays out only what it moved.
+export function createLayout(measure: Measure): Layout {
+  let laidOut = new Map<string, LaidOut>();
+  let measured = "";
+
+  return (objects, scale = PX_PER_UNIT) => {
+    const dot = POINT_DOT_RADIUS / scale;
+    const fonts = measureFingerprint(measure);
+    const previous = fonts === measured ? laidOut : new Map<string, LaidOut>();
+
+    measured = fonts;
+    laidOut = new Map();
+
+    return drawOrder(objects).map((object) => {
+      const cached = previous.get(object.id);
+      if (cached && stillLaidOut(cached, object, objects, scale)) {
+        laidOut.set(object.id, cached);
+        return cached.item;
+      }
+
+      const reads = new RecordedReads(objects);
+      const item = renderItem(object, reads, measure, dot, scale);
+      if (!reads.whole) {
+        laidOut.set(object.id, { object, read: reads.read, scale: scaleDependent(object) ? scale : undefined, item });
+      }
+
+      return item;
+    });
+  };
+}
+
+// A line's width and a POI's dot are sized for the scale they are laid out at ([UI-31]).
+function scaleDependent(object: BoardObject): boolean {
+  return object.kind === "line" || object.kind === "poi";
+}
+
+function stillLaidOut(cached: LaidOut, object: BoardObject, objects: Objects, scale: number): boolean {
+  if (cached.object !== object || (cached.scale !== undefined && cached.scale !== scale)) {
+    return false;
+  }
+
+  for (const [id, read] of cached.read) {
+    if (objects.get(id) !== read) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+// Changes once the fonts text is measured in do, such as when the note font arrives. Measured at a note's own sizes,
+// since a browser rounds a few-pixel font's advances and could hide the change.
+function measureFingerprint(measure: Measure): string {
+  const size = fontSize(DEFAULT_NOTE_SIZE);
+
+  return [measure(ADVANCE_SAMPLE, size, "mono"), measure(ADVANCE_SAMPLE, headingSize(size), "mono"), measure(ADVANCE_SAMPLE, size)].join(" ");
+}
+
+// The board as one object's layout sees it, recording each object it looks up; reading the whole board makes the
+// item depend on every object, so it is not reused.
+class RecordedReads implements ReadonlyMap<string, BoardObject> {
+  readonly read = new Map<string, BoardObject | undefined>();
+  whole = false;
+
+  constructor(private readonly objects: Objects) {}
+
+  get(id: string): BoardObject | undefined {
+    const object = this.objects.get(id);
+    this.read.set(id, object);
+    return object;
+  }
+
+  has(id: string): boolean {
+    return this.get(id) !== undefined;
+  }
+
+  get size(): number {
+    return this.wholeBoard().size;
+  }
+
+  forEach(each: (object: BoardObject, id: string, map: ReadonlyMap<string, BoardObject>) => void): void {
+    this.wholeBoard().forEach((object, id) => each(object, id, this));
+  }
+
+  entries(): MapIterator<[string, BoardObject]> {
+    return this.wholeBoard().entries();
+  }
+
+  keys(): MapIterator<string> {
+    return this.wholeBoard().keys();
+  }
+
+  values(): MapIterator<BoardObject> {
+    return this.wholeBoard().values();
+  }
+
+  [Symbol.iterator](): MapIterator<[string, BoardObject]> {
+    return this.wholeBoard()[Symbol.iterator]();
+  }
+
+  private wholeBoard(): Objects {
+    this.whole = true;
+    return this.objects;
+  }
+}
+
 export function outlinePoints(item: BoxItem): Point[] {
   return item.kind === "room" || item.kind === "poi" ? item.outline : item.corners;
 }

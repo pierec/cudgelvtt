@@ -7,8 +7,8 @@ import type { Preview } from "../domain/model";
 import { createView, viewScale } from "../domain/view";
 import type { View } from "../domain/view";
 import type { OpEvent } from "../domain/wire";
-import { layout } from "../render/layout";
-import type { Measure, RenderItem } from "../render/layout";
+import { createLayout } from "../render/layout";
+import type { Layout, Measure, RenderItem } from "../render/layout";
 import { POINT_DOT_RADIUS } from "../render/style";
 import { createSignal, unsubscribeAll } from "./signal";
 import type { Listenable, Unsubscribe } from "./signal";
@@ -44,7 +44,7 @@ export class Board {
   #view = $state.raw<View>(createView());
 
   private readonly sync: BoardSync;
-  private readonly measure: Measure;
+  private readonly layout: Layout;
   private previews: Preview[] = [];
   private held: HeldPreview | null = null;
   private readonly unsubscribe: Unsubscribe;
@@ -60,7 +60,7 @@ export class Board {
 
   constructor(sync: BoardSync, measure: Measure) {
     this.sync = sync;
-    this.measure = measure;
+    this.layout = createLayout(measure);
 
     this.unsubscribe = unsubscribeAll([
       sync.opApplied.on(({ event, before, after, own }) => this.showOp({ event, before, after, own })),
@@ -93,7 +93,7 @@ export class Board {
     const shown = previewedObjects(this.sync.model.objects, this.previews);
 
     this.#shown = shown === this.sync.model.objects ? new Map(shown) : shown;
-    this.#renderList = layout(this.#shown, this.measure, viewScale(this.#view));
+    this.#renderList = this.layout(this.#shown, viewScale(this.#view));
     this.changes.emit({ shown: this.#shown });
   }
 
