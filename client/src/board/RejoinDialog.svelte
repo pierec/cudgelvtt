@@ -1,14 +1,14 @@
 <script lang="ts">
-  import type { BoardStore } from "../state/board.svelte";
+  import type { Chamber } from "../state/chamber.svelte";
 
   // Laid over the board once the session is no longer accepted ([CHAM-6b]); it cannot be dismissed.
 
-  let { store }: { store: BoardStore } = $props();
+  let { chamber }: { chamber: Chamber } = $props();
 
   let dialog: HTMLDialogElement;
 
   $effect(() => {
-    if (store.rejoinOpen && !dialog.open) {
+    if (chamber.rejoinOpen && !dialog.open) {
       dialog.showModal();
     }
   });
@@ -16,5 +16,5 @@
 
 <dialog bind:this={dialog} id="rejoin" class="dr" aria-label="rejoin" oncancel={(event) => event.preventDefault()}>
   <p>Your session has ended. Rejoin with the obol to keep editing.</p>
-  <button type="button" data-part="rejoin" onclick={() => store.rejoin()}>rejoin</button>
+  <button type="button" data-part="rejoin" onclick={() => chamber.rejoin()}>rejoin</button>
 </dialog>

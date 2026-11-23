@@ -1,5 +1,6 @@
-// One tab's board: the committed model and what this tab alone holds around it (previews, selection, tool,
-// view, notices), the op queue, the undo history and the event stream. Widgets read its runes; tools call it.
+// The chamber as one seat holds it: its copy of the committed state and what this seat alone holds around it
+// (previews, selection, tool, view, notices), the op queue, the undo history and the event stream. The browser
+// comes in through its ports. Widgets read its runes; tools call it.
 
 import { appliedOps, batched, sentOps } from "../domain/batch";
 import { copyOf, holdsImage, pasted } from "../domain/clipboard";
@@ -27,9 +28,10 @@ import { animationsOf } from "../render/animation/policy";
 import { handlesOf } from "../render/handles";
 import type { Handle } from "../render/handles";
 import { layout } from "../render/layout";
-import type { Measure, RenderItem } from "../render/layout";
+import type { RenderItem } from "../render/layout";
 import type { LabelText } from "../render/paint";
 import { POINT_DOT_RADIUS } from "../render/style";
+import type { ChamberPorts } from "./ports";
 import { reorderedZ } from "./reorder";
 import { INVALID_DISPLAY_NAME, isLostSoul, isValidDisplayName, nameRefusalMessage, rememberName, rememberedName } from "./naming";
 
@@ -115,7 +117,7 @@ function isOnly(ids: readonly string[], id: string): boolean {
   return ids.length === 1 && ids[0] === id;
 }
 
-export class BoardStore {
+export class Chamber {
   readonly chamberPath: string;
   readonly model: Model = createModel();
   readonly ops: OpQueue;
@@ -151,8 +153,8 @@ export class BoardStore {
   previews: Preview[] = [];
   readonly animator: Animator = createAnimator();
 
-  private readonly measure: Measure;
-  private readonly sound: SkullSound = createSkullSound((name) => new Audio(`${import.meta.env.BASE_URL}${name}`));
+  private readonly ports: ChamberPorts;
+  private readonly sound: SkullSound;
   private readonly pendingDeletes = new Set<string>();
   private readonly selectOnEcho = new Set<string>();
   private stream: StreamKeeper | null = null;
@@ -160,10 +162,11 @@ export class BoardStore {
   private handledLostSoul = "";
   private naming = false;
 
-  constructor(chamberPath: string, measure: Measure) {
+  constructor(chamberPath: string, ports: ChamberPorts) {
     this.chamberPath = chamberPath;
-    this.measure = measure;
-    this.ops = createOpQueue(`${chamberPath}/ops`, (op, outcome) => this.opSettled(op, outcome));
+    this.ports = ports;
+    this.sound = createSkullSound(ports.clip);
+    this.ops = createOpQueue(`${chamberPath}/ops`, (op, outcome) => this.opSettled(op, outcome), ports.fetch);
     this.history = createHistory({
       send: (op) => this.ops.submit(op),
       onDiscarded: () => this.notify(DISCARDED_STEP_MESSAGE),
@@ -176,7 +179,7 @@ export class BoardStore {
 
     this.meta = this.model.meta;
     this.shown = shown === this.model.objects ? new Map(shown) : shown;
-    this.renderList = layout(this.shown, this.measure, viewScale(this.view));
+    this.renderList = layout(this.shown, this.ports.measure, viewScale(this.view));
 
     if (this.selection.some((id) => !this.shown.has(id))) {
       this.selection = this.selection.filter((id) => this.shown.has(id));
@@ -542,7 +545,7 @@ export class BoardStore {
 
     this.notices = [...this.notices, notice];
 
-    setTimeout(() => {
+    this.ports.timer(() => {
       this.notices = this.notices.filter((shown) => shown !== notice);
     }, NOTICE_MS);
   }
@@ -551,7 +554,7 @@ export class BoardStore {
   announce(notice: PlayfulNotice): void {
     this.presenceNotices = [...this.presenceNotices, notice];
 
-    setTimeout(() => {
+    this.ports.timer(() => {
       this.presenceNotices = this.presenceNotices.filter((shown) => shown !== notice);
     }, NOTICE_MS);
   }
@@ -647,7 +650,7 @@ export class BoardStore {
   private async requestName(name: string): Promise<string | null> {
     this.naming = true;
     try {
-      return await postName(`${this.chamberPath}/name`, name);
+      return await postName(`${this.chamberPath}/name`, name, this.ports.fetch);
     } finally {
       this.naming = false;
     }
@@ -655,17 +658,13 @@ export class BoardStore {
 
   // Without a valid session the chamber page is the join form, which leads back to the board once joined.
   rejoin(): void {
-    location.assign(this.chamberPath);
+    this.ports.navigate(this.chamberPath);
   }
 
   // A hidden tab gets no animation frames, so animations would only pile up unstarted and all play on its return.
-  // The board lives as long as the page, so the listener is never removed.
+  // The chamber lives as long as the page, so the listener is never removed.
   private pauseAnimationsWhileHidden(): void {
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        this.animator.clear();
-      }
-    });
+    this.ports.visibility.onHide(() => this.animator.clear());
   }
 
   // Keeps the event stream open; the board stays as last known while it is down ([SYNC-6], [SYNC-9b]).
@@ -710,7 +709,7 @@ export class BoardStore {
           const before = new Map(this.model.objects);
           applyOpEvent(this.model, event);
           // Until `boardChanged`, the render list is still the one laid out before the op.
-          if (!document.hidden) {
+          if (!this.ports.visibility.hidden) {
             const own = event.client_id === this.model.clientId;
             this.animator.start(animationsOf({ event, before, after: this.model.objects, renderListBefore: this.renderList, own }));
           }
@@ -739,7 +738,12 @@ export class BoardStore {
         refused: () => {
           this.rejoinOpen = true;
         },
+        fetch: this.ports.fetch,
       },
     );
   }
+}
+
+export function createChamber(chamberPath: string, ports: ChamberPorts): Chamber {
+  return new Chamber(chamberPath, ports);
 }

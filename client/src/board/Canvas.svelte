@@ -6,11 +6,11 @@
   import { paletteOf } from "../render/palette";
   import { NOTE_FONT_FAMILY } from "../render/style";
   import { createTicker } from "../render/ticker";
-  import type { BoardStore } from "../state/board.svelte";
+  import type { Chamber } from "../state/chamber.svelte";
   import { createInput } from "./input";
   import type { BoardInput } from "./input";
 
-  let { store }: { store: BoardStore } = $props();
+  let { chamber }: { chamber: Chamber } = $props();
 
   let canvas: HTMLCanvasElement;
   let input: BoardInput | null = null;
@@ -24,29 +24,29 @@
 
     const style = getComputedStyle(canvas);
     const palette = paletteOf((property) => style.getPropertyValue(property));
-    const images = createImageCache(`${store.chamberPath}/img`, () => paint());
+    const images = createImageCache(`${chamber.chamberPath}/img`, () => paint());
 
-    const scene = (): Scene => ({ pixelRatio: devicePixelRatio, view: store.view, palette, renderList: store.renderList, objects: store.shown, images });
+    const scene = (): Scene => ({ pixelRatio: devicePixelRatio, view: chamber.view, palette, renderList: chamber.renderList, objects: chamber.shown, images });
 
     const overlays = (): Overlays => ({
-      selection: store.selection,
-      handles: store.handles(),
-      drawing: store.drawing?.vertices ?? null,
-      sizeReadout: store.sizeReadout(),
-      marquee: store.marquee ? [store.marquee.from, store.marquee.to] : null,
-      stroke: store.stroke ? { points: store.stroke, color: lineStyle(store.toolStyle()).color } : null,
+      selection: chamber.selection,
+      handles: chamber.handles(),
+      drawing: chamber.drawing?.vertices ?? null,
+      sizeReadout: chamber.sizeReadout(),
+      marquee: chamber.marquee ? [chamber.marquee.from, chamber.marquee.to] : null,
+      stroke: chamber.stroke ? { points: chamber.stroke, color: lineStyle(chamber.toolStyle()).color } : null,
     });
 
     const ticker = createTicker((now) => {
-      const { frame, running } = store.animator.tick(now);
+      const { frame, running } = chamber.animator.tick(now);
       draw(context, scene(), overlays(), frame);
       return running;
     });
-    const unsubscribe = store.animator.onStart(ticker.request);
+    const unsubscribe = chamber.animator.onStart(ticker.request);
     paint = ticker.request;
 
-    input = createInput(store, canvas);
-    store.canvas = canvas;
+    input = createInput(chamber, canvas);
+    chamber.canvas = canvas;
 
     // The measuring context and this one share the document's fonts. Re-layout once Courier Prime is
     // ready so note measurement and drawing agree on the same, loaded face ([OBJ-9e]).
@@ -55,7 +55,7 @@
       void document.fonts.load(`14px "${NOTE_FONT_FAMILY}"`).then(
         () => {
           if (mounted) {
-            store.refresh();
+            chamber.refresh();
             paint();
           }
         },
@@ -83,7 +83,7 @@
   });
 
   $effect(() => {
-    void [store.view, store.renderList, store.shown, store.selection, store.drawing, store.marquee, store.stroke];
+    void [chamber.view, chamber.renderList, chamber.shown, chamber.selection, chamber.drawing, chamber.marquee, chamber.stroke];
     paint();
   });
 </script>

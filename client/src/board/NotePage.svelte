@@ -2,13 +2,13 @@
   import { worldAnchor } from "../domain/geometry";
   import { worldToScreen } from "../domain/view";
   import { DEFAULT_NOTE_SIZE, FALLBACK_FILL, LINE_HEIGHT_RATIO } from "../render/style";
-  import type { BoardStore } from "../state/board.svelte";
+  import type { Chamber } from "../state/chamber.svelte";
   import { keepsKeyboard, keepsLabelKeyboard, typedValue } from "./fields";
 
   // The note's page is a parchment slip beside its drawn note. Its size comes from the viewport, not the note's
   // box or the board zoom; the board keeps drawing the note while this page holds the source text ([UI-46]).
 
-  let { store }: { store: BoardStore } = $props();
+  let { chamber }: { chamber: Chamber } = $props();
 
   const WIDTH = 560;
   const HEIGHT = 510;
@@ -22,8 +22,8 @@
   let field = $state<HTMLTextAreaElement | null>(null);
 
   const note = $derived.by(() => {
-    const id = store.noteEdit?.id;
-    const object = id ? store.shown.get(id) : undefined;
+    const id = chamber.noteEdit?.id;
+    const object = id ? chamber.shown.get(id) : undefined;
 
     return object?.kind === "note" ? object : undefined;
   });
@@ -33,9 +33,9 @@
       return null;
     }
 
-    const anchor = worldAnchor(note, store.shown);
-    const corner = worldToScreen(store.view, anchor.x, anchor.y);
-    const bounds = store.canvas?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    const anchor = worldAnchor(note, chamber.shown);
+    const corner = worldToScreen(chamber.view, anchor.x, anchor.y);
+    const bounds = chamber.canvas?.getBoundingClientRect() ?? { left: 0, top: 0 };
     const width = Math.min(WIDTH, viewportWidth - 2 * GAP);
     const height = Math.min(HEIGHT, viewportHeight - TOP - GAP);
     const clamp = (value: number, low: number, high: number): number => Math.min(Math.max(value, low), Math.max(low, high));
@@ -59,9 +59,9 @@
 
   // A request from a double-click, Enter or a placed note focuses the field once its page is on screen.
   $effect(() => {
-    const edit = store.noteEdit;
-    if (edit && edit.id === store.noteFocus && edit.id === note?.id && field) {
-      store.noteFocus = null;
+    const edit = chamber.noteEdit;
+    if (edit && edit.id === chamber.noteFocus && edit.id === note?.id && field) {
+      chamber.noteFocus = null;
       placeCaret(field, edit.caret);
     }
   });
@@ -72,21 +72,21 @@
       return;
     }
 
-    store.finishNote();
+    chamber.finishNote();
   }
 
   function noteKeydown(event: KeyboardEvent & { currentTarget: HTMLTextAreaElement }): void {
     if (event.key === "Escape") {
       event.preventDefault();
-      store.finishNote();
+      chamber.finishNote();
       event.currentTarget.blur();
-      store.canvas?.focus();
+      chamber.canvas?.focus();
     }
   }
 
   function commitWrap(wrap: boolean): void {
     if (note && wrap !== note.props.wrap) {
-      store.commitProps(note.id, { wrap });
+      chamber.commitProps(note.id, { wrap });
     }
   }
 
@@ -96,7 +96,7 @@
       return;
     }
 
-    const editing = store.noteEdit?.id === note.id;
+    const editing = chamber.noteEdit?.id === note.id;
 
     commitWrap(note.props.wrap === false);
 
@@ -106,8 +106,8 @@
   }
 
   function closePage(): void {
-    store.finishNote();
-    store.canvas?.focus();
+    chamber.finishNote();
+    chamber.canvas?.focus();
   }
 </script>
 
@@ -149,8 +149,8 @@
       style:line-height={LINE_HEIGHT_RATIO}
       style:white-space={note.props.wrap === false ? "pre" : "pre-wrap"}
       use:typedValue={String(note.props.text ?? "")}
-      onfocus={() => note && store.openNote(note.id)}
-      oninput={(event) => (store.noteText = event.currentTarget.value)}
+      onfocus={() => note && chamber.openNote(note.id)}
+      oninput={(event) => (chamber.noteText = event.currentTarget.value)}
       onblur={noteBlurred}
       onkeydown={noteKeydown}
     ></textarea>

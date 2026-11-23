@@ -1,0 +1,33 @@
+// A synchronous typed event: `emit` calls the listeners subscribed when it starts, in the order they subscribed,
+// so a listener may emit again or unsubscribe while it runs.
+
+export type Listener<T> = (value: T) => void;
+
+export interface Signal<T> {
+  emit(value: T): void;
+  on(listener: Listener<T>): () => void;
+}
+
+export function createSignal<T>(): Signal<T> {
+  const listeners: Listener<T>[] = [];
+
+  return {
+    emit(value) {
+      for (const listener of [...listeners]) {
+        listener(value);
+      }
+    },
+
+    on(listener) {
+      const subscribed: Listener<T> = (value) => listener(value);
+      listeners.push(subscribed);
+
+      return () => {
+        const index = listeners.indexOf(subscribed);
+        if (index >= 0) {
+          listeners.splice(index, 1);
+        }
+      };
+    },
+  };
+}

@@ -9,21 +9,21 @@ import type { BoardObject, LineObject, Point, PolygonObject } from "../../domain
 import type { Handle, HandleRole } from "../../render/handles";
 import type { RenderItem } from "../../render/layout";
 import { HANDLE_REACH, LINE_REACH, entryAt, handleAt } from "../../render/pick";
-import type { BoardStore } from "../../state/board.svelte";
+import type { Chamber } from "../../state/chamber.svelte";
 
-export function entryUnder(store: BoardStore, point: Point): RenderItem | undefined {
-  return entryAt(store.renderList, point, LINE_REACH / viewScale(store.view));
+export function entryUnder(chamber: Chamber, point: Point): RenderItem | undefined {
+  return entryAt(chamber.renderList, point, LINE_REACH / viewScale(chamber.view));
 }
 
 // The entry whose drawn label lies under a point, topmost first.
-export function labelEntryUnder(store: BoardStore, point: Point): RenderItem | undefined {
-  return [...store.renderList].reverse().find((entry) => "label" in entry && entry.label !== undefined && labelContains(entry.label, point));
+export function labelEntryUnder(chamber: Chamber, point: Point): RenderItem | undefined {
+  return [...chamber.renderList].reverse().find((entry) => "label" in entry && entry.label !== undefined && labelContains(entry.label, point));
 }
 
-function onlySelected(store: BoardStore): { entry: RenderItem; object: BoardObject } | null {
-  const [id] = store.selection.length === 1 ? store.selection : [];
-  const entry = id === undefined ? undefined : store.entryOf(id);
-  const object = entry && store.shown.get(entry.id);
+function onlySelected(chamber: Chamber): { entry: RenderItem; object: BoardObject } | null {
+  const [id] = chamber.selection.length === 1 ? chamber.selection : [];
+  const entry = id === undefined ? undefined : chamber.entryOf(id);
+  const object = entry && chamber.shown.get(entry.id);
 
   return entry && object ? { entry, object } : null;
 }
@@ -43,14 +43,14 @@ export interface ResizeHandle {
 }
 
 // The resize handle of the one selected object that lies under a point, if any.
-export function resizeHandleUnder(store: BoardStore, point: Point): ResizeHandle | null {
-  const selected = onlySelected(store);
-  const corners = withRole(store.handles(), "corner");
+export function resizeHandleUnder(chamber: Chamber, point: Point): ResizeHandle | null {
+  const selected = onlySelected(chamber);
+  const corners = withRole(chamber.handles(), "corner");
   if (!selected || corners.length === 0) {
     return null;
   }
 
-  const corner = handleAt({ center: selected.entry.center, corners: corners.map((handle) => handle.at) }, point, HANDLE_REACH / viewScale(store.view));
+  const corner = handleAt({ center: selected.entry.center, corners: corners.map((handle) => handle.at) }, point, HANDLE_REACH / viewScale(chamber.view));
   const handle = corners[corner];
 
   return handle ? { object: selected.object, corner: handle.index as Corner, at: handle.at } : null;
@@ -65,14 +65,14 @@ export interface PolygonHandle {
 
 // The vertex or edge handle of the one selected `poly` room or POI that lies under a point, if any: `index` is
 // the vertex, or for an edge handle the vertex the edge starts at.
-export function polygonHandleUnder(store: BoardStore, point: Point): PolygonHandle | null {
-  const object = onlySelected(store)?.object;
+export function polygonHandleUnder(chamber: Chamber, point: Point): PolygonHandle | null {
+  const object = onlySelected(chamber)?.object;
   if (!isPolygon(object)) {
     return null;
   }
 
-  const reach = HANDLE_REACH / viewScale(store.view);
-  const handles = store.handles();
+  const reach = HANDLE_REACH / viewScale(chamber.view);
+  const handles = chamber.handles();
   const handle = firstNear(withRole(handles, "vertex"), point, reach) ?? firstNear(withRole(handles, "edge"), point, reach);
 
   return handle ? { object, index: handle.index, at: handle.at, edge: handle.role === "edge" } : null;
@@ -85,14 +85,14 @@ export interface LineEndHandle {
 }
 
 // The end of the one selected line that lies under a point, if any, at its resolved position.
-export function lineEndUnder(store: BoardStore, point: Point): LineEndHandle | null {
-  const selected = onlySelected(store);
+export function lineEndUnder(chamber: Chamber, point: Point): LineEndHandle | null {
+  const selected = onlySelected(chamber);
   if (selected?.object.kind !== "line") {
     return null;
   }
 
-  const reach = HANDLE_REACH / viewScale(store.view);
-  const [nearest] = withRole(store.handles(), "end")
+  const reach = HANDLE_REACH / viewScale(chamber.view);
+  const [nearest] = withRole(chamber.handles(), "end")
     .map(({ at, index }) => ({ index, at, distance: Math.hypot(at.x - point.x, at.y - point.y) }))
     .sort((a, b) => a.distance - b.distance);
 
@@ -108,22 +108,22 @@ export interface LineBendHandle {
 
 // The bend handle, or the handle in the middle of a span, of the one selected line that lies under a point, if any:
 // `index` is the bend, or for a span's handle the index a bend inserted there takes.
-export function lineBendUnder(store: BoardStore, point: Point): LineBendHandle | null {
-  const selected = onlySelected(store);
+export function lineBendUnder(chamber: Chamber, point: Point): LineBendHandle | null {
+  const selected = onlySelected(chamber);
   if (selected?.object.kind !== "line") {
     return null;
   }
 
-  const reach = HANDLE_REACH / viewScale(store.view);
-  const handles = store.handles();
+  const reach = HANDLE_REACH / viewScale(chamber.view);
+  const handles = chamber.handles();
   const handle = firstNear(withRole(handles, "bend"), point, reach) ?? firstNear(withRole(handles, "span"), point, reach);
 
   return handle ? { line: selected.object, index: handle.index, at: handle.at, insert: handle.role === "span" } : null;
 }
 
 // The label of the one selected object, when it lies under a point.
-export function selectedLabelUnder(store: BoardStore, point: Point): { object: BoardObject; at: Point } | null {
-  const selected = onlySelected(store);
+export function selectedLabelUnder(chamber: Chamber, point: Point): { object: BoardObject; at: Point } | null {
+  const selected = onlySelected(chamber);
   const label = selected && "label" in selected.entry ? selected.entry.label : undefined;
 
   return selected && label && labelContains(label, point) ? { object: selected.object, at: { x: label.x, y: label.y } } : null;

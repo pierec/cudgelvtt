@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { BoardStore } from "../state/board.svelte";
+  import type { Chamber } from "../state/chamber.svelte";
   import Canvas from "./Canvas.svelte";
   import ConnectionStatus from "./ConnectionStatus.svelte";
   import NamePrompt from "./NamePrompt.svelte";
@@ -11,16 +11,16 @@
   import Toolbar from "./Toolbar.svelte";
   import TopBar from "./TopBar.svelte";
 
-  let { store }: { store: BoardStore } = $props();
+  let { chamber }: { chamber: Chamber } = $props();
 </script>
 
-<TopBar {store} />
-<Toolbar {store} />
-<Popover {store} />
-<NamePrompt {store} />
-<RejoinDialog {store} />
-<ConnectionStatus connection={store.connection} />
-<Notices notices={store.notices} />
-<PresenceNotices notices={store.presenceNotices} />
-<Canvas {store} />
-<NotePage {store} />
+<TopBar {chamber} />
+<Toolbar {chamber} />
+<Popover {chamber} />
+<NamePrompt {chamber} />
+<RejoinDialog {chamber} />
+<ConnectionStatus connection={chamber.connection} />
+<Notices notices={chamber.notices} />
+<PresenceNotices notices={chamber.presenceNotices} />
+<Canvas {chamber} />
+<NotePage {chamber} />

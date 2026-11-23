@@ -2,7 +2,7 @@
 
 import { worldToScreen } from "../domain/view";
 import type { Point } from "../domain/wire";
-import type { BoardStore } from "../state/board.svelte";
+import type { Chamber } from "../state/chamber.svelte";
 
 declare global {
   interface Window {
@@ -10,48 +10,48 @@ declare global {
   }
 }
 
-export function installVttHook(store: BoardStore): void {
+export function installVttHook(chamber: Chamber): void {
   const seam = {
     get model() {
-      return structuredClone({ objects: [...store.model.objects.values()], meta: store.model.meta });
+      return structuredClone({ objects: [...chamber.model.objects.values()], meta: chamber.model.meta });
     },
     get renderList() {
-      return structuredClone(store.renderList);
+      return structuredClone(chamber.renderList);
     },
     get notices() {
-      return structuredClone(store.notices);
+      return structuredClone(chamber.notices);
     },
     get presenceNotices() {
-      return structuredClone(store.presenceNotices);
+      return structuredClone(chamber.presenceNotices);
     },
     get undoDepth() {
-      return store.history.undoDepth();
+      return chamber.history.undoDepth();
     },
     get redoDepth() {
-      return store.history.redoDepth();
+      return chamber.history.redoDepth();
     },
     get selection() {
-      return [...store.selection];
+      return [...chamber.selection];
     },
     get tool() {
-      return store.tool;
+      return chamber.tool;
     },
     get view() {
-      return { ...store.view };
+      return { ...chamber.view };
     },
     get snapping() {
-      return store.snapping;
+      return chamber.snapping;
     },
     get handles() {
-      return store.handles().map(({ at }) => ({ x: at.x, y: at.y }));
+      return chamber.handles().map(({ at }) => ({ x: at.x, y: at.y }));
     },
     get sizeReadout() {
-      return store.sizeReadout();
+      return chamber.sizeReadout();
     },
     get drawing() {
-      return store.drawing ? structuredClone(store.drawing.vertices) : null;
+      return chamber.drawing ? structuredClone(chamber.drawing.vertices) : null;
     },
-    worldToScreen: (x: number, y: number): Point => worldToScreen(store.view, x, y),
+    worldToScreen: (x: number, y: number): Point => worldToScreen(chamber.view, x, y),
   };
 
   Object.defineProperty(window, "__vtt", { value: Object.freeze(seam), writable: false, configurable: false });

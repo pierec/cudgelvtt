@@ -3,7 +3,7 @@
   import { LINE_WEIGHT_PIXELS } from "../render/style";
   import { defaultColorOf, defaultStyleOf, placedSizeOf, shapePatch } from "../domain/model";
   import type { BoardObject } from "../domain/wire";
-  import type { BoardStore } from "../state/board.svelte";
+  import type { Chamber } from "../state/chamber.svelte";
   import { colorGroupOf, colorsKey, isHexColor, loadColors, presetsOf, rememberColor, swatchColors } from "../state/colors";
   import { keepsKeyboard, shownValue, typedValue } from "./fields";
   import { inspectorTitle } from "./inspector";
@@ -16,7 +16,7 @@
   // on its own page ([UI-42], [UI-46g]); a swatch row under the color input shows the committed colors of its group
   // followed by its presets: pastels for rooms and POIs, inks for lines ([UI-22b], [UI-22e], [UI-47], [UI-47e]).
 
-  let { store }: { store: BoardStore } = $props();
+  let { chamber }: { chamber: Chamber } = $props();
 
   const BOXED_KINDS = ["room", "poi"];
   const DEFAULT_PICKER_COLOR = "#000000";
@@ -36,18 +36,18 @@
 
   let colorField: HTMLInputElement;
 
-  const selected = $derived(store.selection.map((id) => store.shown.get(id)).filter((object): object is BoardObject => object !== undefined));
+  const selected = $derived(chamber.selection.map((id) => chamber.shown.get(id)).filter((object): object is BoardObject => object !== undefined));
   const only = $derived(selected.length === 1 ? selected[0] : undefined);
   const current = $derived(only && (BOXED_KINDS.includes(only.kind) || only.kind === "line" || only.kind === "image") ? only : undefined);
-  const toolKind = $derived(TOOL_KINDS.find((kind) => kind === store.tool));
+  const toolKind = $derived(TOOL_KINDS.find((kind) => kind === chamber.tool));
   const shownKind = $derived(toolKind ?? current?.kind);
   const fields = $derived(
-    (toolKind ? { ...defaultStyleOf(toolKind), ...store.toolStyles[toolKind] } : (current?.props ?? {})) as unknown as Record<string, unknown>,
+    (toolKind ? { ...defaultStyleOf(toolKind), ...chamber.toolStyles[toolKind] } : (current?.props ?? {})) as unknown as Record<string, unknown>,
   );
 
   const colorGroup = $derived(colorGroupOf(shownKind ?? ""));
   const presets = $derived(presetsOf(colorGroup));
-  const colorKey = $derived(colorsKey(store.chamberPath, colorGroup));
+  const colorKey = $derived(colorsKey(chamber.chamberPath, colorGroup));
 
   let committedColors = $derived(loadColors(colorKey));
   let swatches = $derived(swatchColors(committedColors, presets));
@@ -77,10 +77,10 @@
     const valid = Number.isFinite(value) && value > 0;
 
     if (toolKind && valid) {
-      store.setToolStyle(toolKind, { [field]: value });
+      chamber.setToolStyle(toolKind, { [field]: value });
     } else if (!toolKind && object && valid) {
       if (value !== object[field]) {
-        store.commitSize(object.id, field, value);
+        chamber.commitSize(object.id, field, value);
       }
     } else {
       input.value = String(size[field]);
@@ -91,9 +91,9 @@
     const object = current;
 
     if (toolKind) {
-      store.setToolStyle(toolKind, { [name]: value });
+      chamber.setToolStyle(toolKind, { [name]: value });
     } else if (object && value !== propText(name)) {
-      store.commitProps(object.id, { [name]: value });
+      chamber.commitProps(object.id, { [name]: value });
     }
   }
 
@@ -101,9 +101,9 @@
     const object = current;
 
     if (toolKind) {
-      store.setToolStyle(toolKind, { shape: value });
+      chamber.setToolStyle(toolKind, { shape: value });
     } else if (object && value !== propText("shape")) {
-      store.submitPatch(object, shapePatch(object, value));
+      chamber.submitPatch(object, shapePatch(object, value));
     }
   }
 
@@ -114,9 +114,9 @@
     committedColors = rememberColor(colorKey, color, presets);
 
     if (toolKind) {
-      store.setToolStyle(toolKind, { color });
+      chamber.setToolStyle(toolKind, { color });
     } else if (object && color !== stored) {
-      store.commitProps(object.id, { color });
+      chamber.commitProps(object.id, { color });
     }
   }
 
@@ -200,8 +200,8 @@
     <input id="popover-label" data-part="label" type="text" use:typedValue={propText("label")} onchange={(event) => commitProp("label", event.currentTarget.value)} />
   </div>
   <div class="inspector-actions" data-part="actions" hidden={toolKind !== undefined}>
-    <button type="button" data-part="front" use:keepsKeyboard onclick={() => store.reorderSelection(true)}>front</button>
-    <button type="button" data-part="back" use:keepsKeyboard onclick={() => store.reorderSelection(false)}>back</button>
-    <button type="button" class="inspector-delete" data-part="delete" use:keepsKeyboard onclick={() => store.deleteSelection()}>delete</button>
+    <button type="button" data-part="front" use:keepsKeyboard onclick={() => chamber.reorderSelection(true)}>front</button>
+    <button type="button" data-part="back" use:keepsKeyboard onclick={() => chamber.reorderSelection(false)}>back</button>
+    <button type="button" class="inspector-delete" data-part="delete" use:keepsKeyboard onclick={() => chamber.deleteSelection()}>delete</button>
   </div>
 </form>
