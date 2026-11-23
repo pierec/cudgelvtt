@@ -20,7 +20,7 @@
 <NamePrompt {chamber} />
 <RejoinDialog {chamber} />
 <ConnectionStatus connection={chamber.connection} />
-<Notices notices={chamber.notices} />
-<PresenceNotices notices={chamber.presenceNotices} />
+<Notices notices={chamber.notices.items} />
+<PresenceNotices notices={chamber.playful.items} />
 <Canvas {chamber} />
 <NotePage {chamber} />

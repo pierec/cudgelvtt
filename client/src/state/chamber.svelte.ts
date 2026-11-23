@@ -11,11 +11,8 @@ import { createHistory } from "../domain/history";
 import type { History, Outcome } from "../domain/history";
 import { applyOpEvent, applyPresence, applySnapshot, changedProps, createModel, createPreview, ownName, previewedObjects } from "../domain/model";
 import type { BoxKind, Model, Preview, Style } from "../domain/model";
-import { presenceNoticeOf } from "../domain/presence-notices";
-import { skullNoticesOf } from "../domain/skull-notices";
 import type { PlayfulNotice } from "../domain/skull-notices";
 import { createSkullSound } from "../domain/skull-sound";
-import type { SkullSound } from "../domain/skull-sound";
 import { createOpQueue, keepEventStream, newId, postName } from "../domain/sync";
 import type { OpQueue, StreamKeeper } from "../domain/sync";
 import { createView, viewScale } from "../domain/view";
@@ -31,9 +28,17 @@ import { layout } from "../render/layout";
 import type { RenderItem } from "../render/layout";
 import type { LabelText } from "../render/paint";
 import { POINT_DOT_RADIUS } from "../render/style";
+import type { OpApplied, PresenceChanged, Refused } from "./events";
+import { Notices } from "./notices.svelte";
+import type { Notice } from "./notices.svelte";
 import type { ChamberPorts } from "./ports";
+import { SESSION_REFUSAL } from "./refusals";
 import { reorderedZ } from "./reorder";
+import { createSignal } from "./signal";
+import { installWiring } from "./wiring";
 import { INVALID_DISPLAY_NAME, isLostSoul, isValidDisplayName, nameRefusalMessage, rememberName, rememberedName } from "./naming";
+
+const DISCARDED_STEP_MESSAGE = "Cannot undo.";
 
 export type Tool = "pan" | "select" | "room" | "poi" | "note" | "line";
 
@@ -44,11 +49,6 @@ const PLACING_TOOLS: readonly Tool[] = ["room", "line", "note", "poi"];
 // The state of the event stream: `disconnected` while it is down, and `resyncing` from its return until the
 // snapshot arrives.
 export type Connection = "connecting" | "connected" | "disconnected" | "resyncing";
-
-export interface Notice {
-  code: string;
-  message: string;
-}
 
 export interface Drawing {
   kind: BoxKind;
@@ -98,20 +98,8 @@ export interface NoteEdit {
   caret?: number;
 }
 
-const NOTICE_MS = 6000;
-const SESSION_REFUSAL = "invalid_session";
-const DISCARDED_STEP_MESSAGE = "Cannot undo.";
 // The gap between the size readout and the object it measures, in CSS pixels at every zoom.
 const SIZE_READOUT_GAP = 16;
-
-const REFUSAL_MESSAGES: Record<string, string> = {
-  [SESSION_REFUSAL]: "Your session has ended; rejoin to keep editing.",
-  object_quota_exceeded: "The board holds as many objects as it may.",
-  image_quota_exceeded: "The chamber holds as many images as it may.",
-  image_from_another_chamber: "That image belongs to another chamber and cannot be pasted here.",
-  image_too_large: "That image is too large.",
-  payload_too_large: "That change is too large.",
-};
 
 function isOnly(ids: readonly string[], id: string): boolean {
   return ids.length === 1 && ids[0] === id;
@@ -122,12 +110,12 @@ export class Chamber {
   readonly model: Model = createModel();
   readonly ops: OpQueue;
   readonly history: History;
+  readonly notices: Notices<Notice>;
+  readonly playful: Notices<PlayfulNotice>;
 
   tool = $state<Tool>("select");
   snapping = $state(true);
   #selection = $state.raw<string[]>([]);
-  notices = $state.raw<Notice[]>([]);
-  presenceNotices = $state.raw<PlayfulNotice[]>([]);
   connection = $state<Connection>("connecting");
   drawing = $state.raw<Drawing | null>(null);
   marquee = $state.raw<Marquee | null>(null);
@@ -154,7 +142,9 @@ export class Chamber {
   readonly animator: Animator = createAnimator();
 
   private readonly ports: ChamberPorts;
-  private readonly sound: SkullSound;
+  private readonly refusals = createSignal<Refused>();
+  private readonly presenceChanges = createSignal<PresenceChanged>();
+  private readonly opsApplied = createSignal<OpApplied>();
   private readonly pendingDeletes = new Set<string>();
   private readonly selectOnEcho = new Set<string>();
   private stream: StreamKeeper | null = null;
@@ -165,11 +155,21 @@ export class Chamber {
   constructor(chamberPath: string, ports: ChamberPorts) {
     this.chamberPath = chamberPath;
     this.ports = ports;
-    this.sound = createSkullSound(ports.clip);
+    this.notices = new Notices<Notice>(ports.timer);
+    this.playful = new Notices<PlayfulNotice>(ports.timer);
     this.ops = createOpQueue(`${chamberPath}/ops`, (op, outcome) => this.opSettled(op, outcome), ports.fetch);
     this.history = createHistory({
       send: (op) => this.ops.submit(op),
-      onDiscarded: () => this.notify(DISCARDED_STEP_MESSAGE),
+      onDiscarded: () => this.refusals.emit({ code: "", message: DISCARDED_STEP_MESSAGE }),
+    });
+
+    installWiring({
+      refused: this.refusals,
+      presence: this.presenceChanges,
+      opApplied: this.opsApplied,
+      notices: this.notices,
+      playful: this.playful,
+      sound: createSkullSound(ports.clip),
     });
   }
 
@@ -530,33 +530,13 @@ export class Chamber {
     }
   }
 
-  // Every refused op or upload leaves a notice for a while ([UI-11], [MEM-2]); a refused session also opens the
-  // rejoin overlay over the board ([CHAM-6b]).
+  // A refusal is announced to the wiring, and a refused session opens the rejoin overlay over the board ([CHAM-6b]).
   refused(code: string): void {
-    this.notify(REFUSAL_MESSAGES[code] ?? `The change was refused: ${code}.`, code);
+    this.refusals.emit({ code });
 
     if (code === SESSION_REFUSAL) {
       this.rejoinOpen = true;
     }
-  }
-
-  notify(message: string, code = ""): void {
-    const notice = { code, message };
-
-    this.notices = [...this.notices, notice];
-
-    this.ports.timer(() => {
-      this.notices = this.notices.filter((shown) => shown !== notice);
-    }, NOTICE_MS);
-  }
-
-  // Playful notices last as long as any other notice: presence changes and the shared skull alike ([PRES-8], [SKULL-10]).
-  announce(notice: PlayfulNotice): void {
-    this.presenceNotices = [...this.presenceNotices, notice];
-
-    this.ports.timer(() => {
-      this.presenceNotices = this.presenceNotices.filter((shown) => shown !== notice);
-    }, NOTICE_MS);
   }
 
   private opSettled(op: SubmittedOp, outcome: Required<Outcome>): void {
@@ -690,27 +670,21 @@ export class Chamber {
         },
 
         presence: (presence) => {
-          const notice = presenceNoticeOf(this.model.peers, this.model.clientId, presence);
-          if (notice) {
-            this.announce(notice);
-          }
+          const peersBefore = this.model.peers;
 
           applyPresence(this.model, presence);
           this.peers = this.model.peers;
+          this.presenceChanges.emit({ presence, peersBefore, clientId: this.model.clientId });
         },
 
         op: (event) => {
-          for (const notice of skullNoticesOf(this.model.peers, event)) {
-            this.announce(notice);
-            this.sound.play();
-          }
-
           this.history.observe(event, this.model.objects);
           const before = new Map(this.model.objects);
           applyOpEvent(this.model, event);
+          const own = event.client_id === this.model.clientId;
+          this.opsApplied.emit({ event, before, after: this.model.objects, own, peers: this.model.peers });
           // Until `boardChanged`, the render list is still the one laid out before the op.
           if (!this.ports.visibility.hidden) {
-            const own = event.client_id === this.model.clientId;
             this.animator.start(animationsOf({ event, before, after: this.model.objects, renderListBefore: this.renderList, own }));
           }
           if (event.op.type === "clear") {

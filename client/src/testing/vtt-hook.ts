@@ -19,10 +19,10 @@ export function installVttHook(chamber: Chamber): void {
       return structuredClone(chamber.renderList);
     },
     get notices() {
-      return structuredClone(chamber.notices);
+      return structuredClone(chamber.notices.items);
     },
     get presenceNotices() {
-      return structuredClone(chamber.presenceNotices);
+      return structuredClone(chamber.playful.items);
     },
     get undoDepth() {
       return chamber.history.undoDepth();

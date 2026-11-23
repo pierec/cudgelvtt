@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Notice } from "../state/chamber.svelte";
+  import type { Notice } from "../state/notices.svelte";
 
   // The notices of refused changes, each shown until it expires.
 
