@@ -12,19 +12,19 @@ import { HANDLE_REACH, LINE_REACH, entryAt, handleAt } from "../../render/pick";
 import type { Chamber } from "../../state/chamber.svelte";
 
 export function entryUnder(chamber: Chamber, point: Point): RenderItem | undefined {
-  return entryAt(chamber.renderList, point, LINE_REACH / viewScale(chamber.view));
+  return entryAt(chamber.board.renderList, point, LINE_REACH / viewScale(chamber.board.view));
 }
 
 // The entry whose drawn label lies under a point, topmost first.
 export function labelEntryUnder(chamber: Chamber, point: Point): RenderItem | undefined {
-  return [...chamber.renderList].reverse().find((entry) => "label" in entry && entry.label !== undefined && labelContains(entry.label, point));
+  return [...chamber.board.renderList].reverse().find((entry) => "label" in entry && entry.label !== undefined && labelContains(entry.label, point));
 }
 
 function onlySelected(chamber: Chamber): { entry: RenderItem; object: BoardObject } | null {
   const ids = chamber.selection.ids;
   const [id] = ids.length === 1 ? ids : [];
-  const entry = id === undefined ? undefined : chamber.entryOf(id);
-  const object = entry && chamber.shown.get(entry.id);
+  const entry = id === undefined ? undefined : chamber.board.entryOf(id);
+  const object = entry && chamber.board.shown.get(entry.id);
 
   return entry && object ? { entry, object } : null;
 }
@@ -51,7 +51,7 @@ export function resizeHandleUnder(chamber: Chamber, point: Point): ResizeHandle 
     return null;
   }
 
-  const corner = handleAt({ center: selected.entry.center, corners: corners.map((handle) => handle.at) }, point, HANDLE_REACH / viewScale(chamber.view));
+  const corner = handleAt({ center: selected.entry.center, corners: corners.map((handle) => handle.at) }, point, HANDLE_REACH / viewScale(chamber.board.view));
   const handle = corners[corner];
 
   return handle ? { object: selected.object, corner: handle.index as Corner, at: handle.at } : null;
@@ -72,7 +72,7 @@ export function polygonHandleUnder(chamber: Chamber, point: Point): PolygonHandl
     return null;
   }
 
-  const reach = HANDLE_REACH / viewScale(chamber.view);
+  const reach = HANDLE_REACH / viewScale(chamber.board.view);
   const handles = chamber.handles();
   const handle = firstNear(withRole(handles, "vertex"), point, reach) ?? firstNear(withRole(handles, "edge"), point, reach);
 
@@ -92,7 +92,7 @@ export function lineEndUnder(chamber: Chamber, point: Point): LineEndHandle | nu
     return null;
   }
 
-  const reach = HANDLE_REACH / viewScale(chamber.view);
+  const reach = HANDLE_REACH / viewScale(chamber.board.view);
   const [nearest] = withRole(chamber.handles(), "end")
     .map(({ at, index }) => ({ index, at, distance: Math.hypot(at.x - point.x, at.y - point.y) }))
     .sort((a, b) => a.distance - b.distance);
@@ -115,7 +115,7 @@ export function lineBendUnder(chamber: Chamber, point: Point): LineBendHandle | 
     return null;
   }
 
-  const reach = HANDLE_REACH / viewScale(chamber.view);
+  const reach = HANDLE_REACH / viewScale(chamber.board.view);
   const handles = chamber.handles();
   const handle = firstNear(withRole(handles, "bend"), point, reach) ?? firstNear(withRole(handles, "span"), point, reach);
 

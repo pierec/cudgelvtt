@@ -9,7 +9,7 @@ import type { Animator } from "../src/render/animation/animator";
 import { GHOST_FADES } from "../src/render/animation/curves";
 import { STILL } from "../src/render/animation/frame";
 import { layout } from "../src/render/layout";
-import type { OpShown } from "../src/state/events";
+import type { OpShown } from "../src/state/board.svelte";
 import { createSignal } from "../src/state/signal";
 import type { Signal } from "../src/state/signal";
 import { opEvent, room } from "./domain-fixtures";

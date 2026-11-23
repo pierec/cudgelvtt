@@ -16,7 +16,7 @@ export function installVttHook(chamber: Chamber): void {
       return structuredClone({ objects: [...chamber.sync.model.objects.values()], meta: chamber.sync.model.meta });
     },
     get renderList() {
-      return structuredClone(chamber.renderList);
+      return structuredClone(chamber.board.renderList);
     },
     get notices() {
       return structuredClone(chamber.notices.items);
@@ -37,7 +37,7 @@ export function installVttHook(chamber: Chamber): void {
       return chamber.tool;
     },
     get view() {
-      return { ...chamber.view };
+      return { ...chamber.board.view };
     },
     get snapping() {
       return chamber.snapping;
@@ -51,7 +51,7 @@ export function installVttHook(chamber: Chamber): void {
     get drawing() {
       return chamber.drawing ? structuredClone(chamber.drawing.vertices) : null;
     },
-    worldToScreen: (x: number, y: number): Point => worldToScreen(chamber.view, x, y),
+    worldToScreen: (x: number, y: number): Point => worldToScreen(chamber.board.view, x, y),
   };
 
   Object.defineProperty(window, "__vtt", { value: Object.freeze(seam), writable: false, configurable: false });

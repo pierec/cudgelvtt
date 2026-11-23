@@ -5,7 +5,8 @@ import { presenceNoticeOf } from "../domain/presence-notices";
 import { skullNoticesOf } from "../domain/skull-notices";
 import type { PlayfulNotice } from "../domain/skull-notices";
 import type { SkullSound } from "../domain/skull-sound";
-import type { BoardChanged, OpShown, ToolChanged } from "./events";
+import type { Board } from "./board.svelte";
+import type { ToolChanged } from "./events";
 import type { Naming } from "./naming.svelte";
 import type { NoteEditor } from "./note-editor.svelte";
 import type { Notice, Notices } from "./notices.svelte";
@@ -20,8 +21,7 @@ export interface Wiring {
   opApplied: Listenable<OpApplied>;
   settled: Listenable<Settled>;
   snapshot: Listenable<SnapshotApplied>;
-  opShown: Listenable<OpShown>;
-  boardChanged: Listenable<BoardChanged>;
+  board: Pick<Board, "changed" | "opShown" | "settle">;
   toolChanged: Listenable<ToolChanged>;
   selection: Selection;
   notes: NoteEditor;
@@ -70,13 +70,13 @@ function selectionElsewhereEndsNoteEdit({ selection, notes }: Wiring): void {
 }
 
 // The selection keeps only what the board shows.
-function selectionKeepsOnlyShown({ boardChanged, selection }: Wiring): void {
-  boardChanged.on(({ shown }) => selection.prune(shown));
+function selectionKeepsOnlyShown({ board, selection }: Wiring): void {
+  board.changed.on(({ shown }) => selection.prune(shown));
 }
 
 // An edit whose note the board no longer shows ends and sends nothing ([UI-42g]).
-function vanishedNoteEndsEdit({ boardChanged, notes }: Wiring): void {
-  boardChanged.on(({ shown }) => notes.boardChanged(shown));
+function vanishedNoteEndsEdit({ board, notes }: Wiring): void {
+  board.changed.on(({ shown }) => notes.boardChanged(shown));
 }
 
 // Changing tool ends the note edit ([UI-4b]) and drops the request that a note's text field take the focus.
@@ -90,9 +90,15 @@ function toolChangeEndsNoteEdit({ toolChanged, notes }: Wiring): void {
 // This seat's own echoed adds become the only selection ([UI-24b], [UI-34h], [UI-48e]); an op that settled without
 // its echo selects nothing later. The echo is selected once the board shows the op, since selecting may end a note
 // edit whose commit lays the board out again, after the board kept the layout from before the op for its animations.
-function ownEchoedAddBecomesSelection({ opShown, settled, selection }: Wiring): void {
-  opShown.on(({ event }) => selection.echoed(appliedOps(event)));
+function ownEchoedAddBecomesSelection({ board, settled, selection }: Wiring): void {
+  board.opShown.on(({ event }) => selection.echoed(appliedOps(event)));
   settled.on(({ op }) => selection.forget(op));
+}
+
+// A settled op drops the preview that awaited it alone, and the gesture under way restates its own preview over the
+// board as it then shows ([SYNC-7b]).
+function settledOpDropsItsPreview({ settled, board }: Wiring): void {
+  settled.on(({ op }) => board.settle(op.op_id));
 }
 
 export function installWiring(wiring: Wiring): void {
@@ -104,5 +110,6 @@ export function installWiring(wiring: Wiring): void {
   selectionKeepsOnlyShown(wiring);
   vanishedNoteEndsEdit(wiring);
   toolChangeEndsNoteEdit(wiring);
+  settledOpDropsItsPreview(wiring);
   ownEchoedAddBecomesSelection(wiring);
 }

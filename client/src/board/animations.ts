@@ -2,7 +2,7 @@
 
 import type { Animator } from "../render/animation/animator";
 import { animationsOf } from "../render/animation/policy";
-import type { OpShown } from "../state/events";
+import type { OpShown } from "../state/board.svelte";
 import type { Listenable } from "../state/signal";
 
 export interface PageVisibility {

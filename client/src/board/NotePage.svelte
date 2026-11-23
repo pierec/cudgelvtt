@@ -24,7 +24,7 @@
 
   const note = $derived.by(() => {
     const id = chamber.notes.edit?.id;
-    const object = id ? chamber.shown.get(id) : undefined;
+    const object = id ? chamber.board.shown.get(id) : undefined;
 
     return object?.kind === "note" ? object : undefined;
   });
@@ -34,8 +34,8 @@
       return null;
     }
 
-    const anchor = worldAnchor(note, chamber.shown);
-    const corner = worldToScreen(chamber.view, anchor.x, anchor.y);
+    const anchor = worldAnchor(note, chamber.board.shown);
+    const corner = worldToScreen(chamber.board.view, anchor.x, anchor.y);
     const bounds = viewport.current?.rect() ?? { left: 0, top: 0 };
     const width = Math.min(WIDTH, viewportWidth - 2 * GAP);
     const height = Math.min(HEIGHT, viewportHeight - TOP - GAP);
@@ -87,7 +87,7 @@
 
   function commitWrap(wrap: boolean): void {
     if (note && wrap !== note.props.wrap) {
-      chamber.commitProps(note.id, { wrap });
+      chamber.edits.commitProps(note.id, { wrap });
     }
   }
 

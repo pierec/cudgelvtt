@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { PlayfulNotice } from "../src/domain/skull-notices";
 import type { Peer, Presence } from "../src/domain/wire";
 import { createChamber } from "../src/state/chamber.svelte";
-import type { BoardChanged, OpShown, ToolChanged } from "../src/state/events";
+import type { BoardChanged, OpShown } from "../src/state/board.svelte";
+import type { ToolChanged } from "../src/state/events";
 import { Naming } from "../src/state/naming.svelte";
 import { NoteEditor } from "../src/state/note-editor.svelte";
 import { Notices } from "../src/state/notices.svelte";
@@ -26,6 +27,7 @@ function wired() {
   const settled = createSignal<Settled>();
   const opShown = createSignal<OpShown>();
   const boardChanged = createSignal<BoardChanged>();
+  const settledOps: string[] = [];
   const toolChanged = createSignal<ToolChanged>();
   const selection = new Selection();
   const commits: [string, string][] = [];
@@ -58,8 +60,7 @@ function wired() {
     opApplied,
     settled,
     snapshot,
-    opShown,
-    boardChanged,
+    board: { changed: boardChanged, opShown, settle: (opId) => void settledOps.push(opId) },
     toolChanged,
     selection,
     notes,
@@ -69,7 +70,7 @@ function wired() {
     sound: { playing: false, play: () => void plays++ },
   });
 
-  return { refused, presence, opApplied, settled, snapshot, opShown, boardChanged, toolChanged, selection, notes, commits, naming, notices, playful, plays: () => plays };
+  return { refused, presence, opApplied, settled, snapshot, opShown, boardChanged, toolChanged, selection, notes, commits, naming, notices, playful, settledOps, plays: () => plays };
 }
 
 function ownAdd(id: string): OpShown {
@@ -260,6 +261,15 @@ describe("wiring", () => {
     expect(selection.ids).toEqual([]);
   });
 
+  it("settles the op on the board once it is echoed or refused", () => {
+    const { settled, settledOps } = wired();
+    const { event } = ownAdd("a");
+
+    settled.emit({ op: event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false } });
+
+    expect(settledOps).toEqual(["add-a"]);
+  });
+
   it("selects an own echoed add only once the op is shown", () => {
     const { opApplied, selection } = wired();
     selection.expectOnEcho(["a"]);
@@ -281,7 +291,7 @@ describe("wiring", () => {
       storage: { get: () => null, set: () => true },
     });
     const renderListsBefore: unknown[] = [];
-    chamber.opShown.on(({ renderListBefore }) => void renderListsBefore.push(renderListBefore));
+    chamber.board.opShown.on(({ renderListBefore }) => void renderListsBefore.push(renderListBefore));
     chamber.sync.connect();
     server.send("snapshot", { client_id: "me", meta: { name: "Crypt", skull: false }, seq: 1, objects: [note("n", 0, 0)], peers: [ALICE] });
     await vi.waitFor(() => expect(chamber.sync.model.seq).toBe(1));
@@ -289,7 +299,7 @@ describe("wiring", () => {
     chamber.notes.begin("n");
     chamber.notes.text = "a longer text";
     chamber.selection.expectOnEcho(["a"]);
-    const laidOutBefore = chamber.renderList;
+    const laidOutBefore = chamber.board.renderList;
 
     server.send("op", opEvent(2, { op_id: "add-a", type: "add", object: room("a", 200, 0, 10, 10) }, [], "me"));
     await vi.waitFor(() => expect(chamber.sync.model.seq).toBe(2));

@@ -36,7 +36,7 @@
 
   let colorField: HTMLInputElement;
 
-  const selected = $derived(selectedObjects(chamber.shown, chamber.selection.ids));
+  const selected = $derived(selectedObjects(chamber.board.shown, chamber.selection.ids));
   const only = $derived(selected.length === 1 ? selected[0] : undefined);
   const current = $derived(only && (BOXED_KINDS.includes(only.kind) || only.kind === "line" || only.kind === "image") ? only : undefined);
   const toolKind = $derived(TOOL_KINDS.find((kind) => kind === chamber.tool));
@@ -80,7 +80,7 @@
       chamber.setToolStyle(toolKind, { [field]: value });
     } else if (!toolKind && object && valid) {
       if (value !== object[field]) {
-        chamber.commitSize(object.id, field, value);
+        chamber.edits.commitSize(object.id, field, value);
       }
     } else {
       input.value = String(size[field]);
@@ -93,7 +93,7 @@
     if (toolKind) {
       chamber.setToolStyle(toolKind, { [name]: value });
     } else if (object && value !== propText(name)) {
-      chamber.commitProps(object.id, { [name]: value });
+      chamber.edits.commitProps(object.id, { [name]: value });
     }
   }
 
@@ -103,7 +103,7 @@
     if (toolKind) {
       chamber.setToolStyle(toolKind, { shape: value });
     } else if (object && value !== propText("shape")) {
-      chamber.submitPatch(object, shapePatch(object, value));
+      chamber.edits.patch(object, shapePatch(object, value));
     }
   }
 
@@ -116,7 +116,7 @@
     if (toolKind) {
       chamber.setToolStyle(toolKind, { color });
     } else if (object && color !== stored) {
-      chamber.commitProps(object.id, { color });
+      chamber.edits.commitProps(object.id, { color });
     }
   }
 
@@ -200,8 +200,8 @@
     <input id="popover-label" data-part="label" type="text" use:typedValue={propText("label")} onchange={(event) => commitProp("label", event.currentTarget.value)} />
   </div>
   <div class="inspector-actions" data-part="actions" hidden={toolKind !== undefined}>
-    <button type="button" data-part="front" use:keepsKeyboard onclick={() => chamber.reorderSelection(true)}>front</button>
-    <button type="button" data-part="back" use:keepsKeyboard onclick={() => chamber.reorderSelection(false)}>back</button>
-    <button type="button" class="inspector-delete" data-part="delete" use:keepsKeyboard onclick={() => chamber.deleteSelection()}>delete</button>
+    <button type="button" data-part="front" use:keepsKeyboard onclick={() => chamber.edits.reorderSelection(true)}>front</button>
+    <button type="button" data-part="back" use:keepsKeyboard onclick={() => chamber.edits.reorderSelection(false)}>back</button>
+    <button type="button" class="inspector-delete" data-part="delete" use:keepsKeyboard onclick={() => chamber.edits.deleteSelection()}>delete</button>
   </div>
 </form>

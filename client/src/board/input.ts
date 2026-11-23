@@ -52,7 +52,7 @@ function matches(target: EventTarget | null, selector: string): boolean {
 export function resetZoomOf(chamber: Chamber, viewport: Viewport): void {
   const { width, height } = viewport.size();
 
-  chamber.changeView((view) => resetZoom(view, width / 2, height / 2));
+  chamber.board.changeView((view) => resetZoom(view, width / 2, height / 2));
 }
 
 export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardInput {
@@ -67,7 +67,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
   function worldPosition(event: MouseEvent): Point {
     const at = canvasPosition(event);
 
-    return screenToWorld(chamber.view, at.x, at.y);
+    return screenToWorld(chamber.board.view, at.x, at.y);
   }
 
   function pointerAt(event: MouseEvent): PointerAt {
@@ -120,7 +120,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
     gesture.move(pointerAt(event));
 
     if (gesture.preview) {
-      chamber.refresh();
+      chamber.board.refresh();
     }
   }
 
@@ -160,7 +160,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
     event.preventDefault();
 
     const at = canvasPosition(event);
-    chamber.changeView((view) => zoomAt(view, at.x, at.y, wheelPixels(event)));
+    chamber.board.changeView((view) => zoomAt(view, at.x, at.y, wheelPixels(event)));
   }
 
   function drop(event: DragEvent): void {
@@ -196,7 +196,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
         }
         break;
       case "delete":
-        chamber.deleteSelection();
+        chamber.edits.deleteSelection();
         break;
       case "undo":
         chamber.sync.undo();
@@ -205,7 +205,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
         chamber.sync.redo();
         break;
       case "duplicate":
-        chamber.duplicateSelection();
+        chamber.edits.duplicateSelection();
         break;
     }
   }
@@ -218,7 +218,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
   }
 
   function selectedNote(): string | null {
-    const [only, ...others] = selectedObjects(chamber.shown, chamber.selection.ids);
+    const [only, ...others] = selectedObjects(chamber.board.shown, chamber.selection.ids);
 
     return only?.kind === "note" && others.length === 0 ? only.id : null;
   }
@@ -263,7 +263,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
       return;
     }
 
-    const clipping = chamber.copySelection();
+    const clipping = chamber.edits.copySelection();
     if (clipping && event.clipboardData) {
       event.clipboardData.setData(CLIPPING_TYPE, clippingText(clipping, chamber.chamberPath));
       event.preventDefault();
@@ -271,13 +271,13 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
   }
 
   function viewCentre(): Point {
-    return screenToWorld(chamber.view, canvas.clientWidth / 2, canvas.clientHeight / 2);
+    return screenToWorld(chamber.board.view, canvas.clientWidth / 2, canvas.clientHeight / 2);
   }
 
   function pasteClipping(text: string): boolean {
     const copied = clippingFrom(text);
     if (copied) {
-      chamber.paste(copied.clipping, copied.chamber, pointer.over);
+      chamber.edits.paste(copied.clipping, copied.chamber, pointer.over);
     }
 
     return copied !== null;

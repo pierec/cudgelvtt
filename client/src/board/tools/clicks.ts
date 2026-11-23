@@ -2,7 +2,7 @@
 
 import { MIN_POLYGON_POINTS, dropPatch, gridPoint, polygonVertices, reshapedPolygon, snapPeriod, wallSnap } from "../../domain/geometry";
 import { withBends } from "../../domain/lines";
-import { createPreview, newClickedRoom, newPoi, newImage, newNote, newPolygon, poiShapeOf, roomShapeOf } from "../../domain/model";
+import { newClickedRoom, newPoi, newImage, newNote, newPolygon, poiShapeOf, roomShapeOf } from "../../domain/model";
 import type { BoxKind } from "../../domain/model";
 import { newId, uploadImage } from "../../domain/sync";
 import { viewScale } from "../../domain/view";
@@ -44,13 +44,6 @@ function clickToSelect(chamber: Chamber, point: Point, shift: boolean): void {
   }
 }
 
-function place(chamber: Chamber, object: NewObject): void {
-  const preview = createPreview();
-
-  preview.adds.set(object.id, object);
-  chamber.submitPreviewed([{ type: "add", object }], preview);
-}
-
 // A polygon is drawn one click at a time: a click that does not select starts one and each later click adds a vertex,
 // snapped as the kind snaps, wherever it lands ([UI-27], [UI-27c], [UI-8c]); a click on the first vertex finishes it
 // ([UI-27b]). While none is being drawn, a click on an object that `selects` selects it ([UI-24c], [UI-26b]).
@@ -63,7 +56,7 @@ function clickPolygonTool(chamber: Chamber, kind: BoxKind, clicked: Point, shift
     return;
   }
 
-  const step = polygonClick(drawing?.vertices ?? [], clicked, HANDLE_REACH / viewScale(chamber.view), snapPeriod(kind, chamber.gestureGrid()));
+  const step = polygonClick(drawing?.vertices ?? [], clicked, HANDLE_REACH / viewScale(chamber.board.view), snapPeriod(kind, chamber.gestureGrid()));
 
   if (step.finish) {
     finishPolygon(chamber);
@@ -87,7 +80,7 @@ export function finishPolygon(chamber: Chamber): void {
     return;
   }
 
-  place(chamber, { ...polygon, ...dropPatch(polygon, { x: polygon.x, y: polygon.y }, chamber.shown) } as NewObject);
+  chamber.edits.place({ ...polygon, ...dropPatch(polygon, { x: polygon.x, y: polygon.y }, chamber.board.shown) } as NewObject);
   chamber.returnToSelect();
 }
 
@@ -99,9 +92,9 @@ function placeNoteOrSelect(chamber: Chamber, clicked: Point, shift: boolean): vo
 
   const at = gridPoint(clicked, chamber.gestureGrid());
   const note = newNote(newId(), at.x, at.y);
-  const placed = { ...note, ...dropPatch(note, at, chamber.shown) } as NewObject;
+  const placed = { ...note, ...dropPatch(note, at, chamber.board.shown) } as NewObject;
 
-  place(chamber, placed);
+  chamber.edits.place(placed);
   chamber.returnToSelect();
   chamber.notes.request(placed.id);
 }
@@ -127,11 +120,11 @@ function placePoiOrSelect(chamber: Chamber, clicked: Point, shift: boolean): voi
   }
 
   const grid = chamber.gestureGrid();
-  const wall = wallSnap(clicked, chamber.shown, grid);
+  const wall = wallSnap(clicked, chamber.board.shown, grid);
   const center = wall?.point ?? gridPoint(clicked, snapPeriod("poi", grid));
   const poi = newPoi(newId(), center, chamber.toolStyle());
 
-  place(chamber, { ...poi, ...dropPatch(poi, { x: poi.x, y: poi.y }, chamber.shown, 0, wall?.room ?? null) } as NewObject);
+  chamber.edits.place({ ...poi, ...dropPatch(poi, { x: poi.x, y: poi.y }, chamber.board.shown, 0, wall?.room ?? null) } as NewObject);
   chamber.returnToSelect();
 }
 
@@ -150,7 +143,7 @@ function clickRoomTool(chamber: Chamber, clicked: Point, shift: boolean): void {
 
   const room = newClickedRoom(newId(), clicked, chamber.gestureGrid(), chamber.toolStyle());
 
-  place(chamber, { ...room, ...dropPatch(room, { x: room.x, y: room.y }, chamber.shown) } as NewObject);
+  chamber.edits.place({ ...room, ...dropPatch(room, { x: room.x, y: room.y }, chamber.board.shown) } as NewObject);
   chamber.returnToSelect();
 }
 
@@ -181,11 +174,11 @@ function removePolygonVertex(chamber: Chamber, point: Point): boolean {
     return false;
   }
 
-  const vertices = polygonVertices(handle.object, chamber.shown);
-  const values = vertices.length > MIN_POLYGON_POINTS ? reshapedPolygon(handle.object, vertices.filter((_, index) => index !== handle.index), chamber.shown) : null;
+  const vertices = polygonVertices(handle.object, chamber.board.shown);
+  const values = vertices.length > MIN_POLYGON_POINTS ? reshapedPolygon(handle.object, vertices.filter((_, index) => index !== handle.index), chamber.board.shown) : null;
 
   if (values) {
-    chamber.submitPatch(handle.object, values);
+    chamber.edits.patch(handle.object, values);
   }
 
   return true;
@@ -200,7 +193,7 @@ function removeLineBend(chamber: Chamber, point: Point): boolean {
 
   const props = handle.line.props as LineProps;
   const bends = (props.bends ?? []).filter((_, index) => index !== handle.index);
-  chamber.submitPatch(handle.line, { props: withBends(props, bends) });
+  chamber.edits.patch(handle.line, { props: withBends(props, bends) });
 
   return true;
 }
@@ -213,11 +206,11 @@ export function doubleClick(chamber: Chamber, at: PointerAt): void {
   } else if (chamber.tool === "select") {
     if (!removePolygonVertex(chamber, at.world) && !removeLineBend(chamber, at.world)) {
       const hit = entryUnder(chamber, at.world);
-      const object = hit ? chamber.shown.get(hit.id) : undefined;
-      const item = chamber.renderList.find((entry) => entry.id === hit?.id);
+      const object = hit ? chamber.board.shown.get(hit.id) : undefined;
+      const item = chamber.board.renderList.find((entry) => entry.id === hit?.id);
 
       if (hit?.kind === "note" && object?.kind === "note" && item?.kind === "note") {
-        chamber.notes.request(hit.id, noteCaretAt(item, object, chamber.shown, at.world));
+        chamber.notes.request(hit.id, noteCaretAt(item, object, chamber.board.shown, at.world));
       }
     }
   }
@@ -249,7 +242,7 @@ export async function placeImage(chamber: Chamber, file: File, dropped: Point): 
 
   const placed = newImage(newId(), dropped.x, dropped.y, image);
 
-  place(chamber, { ...placed, ...dropPatch(placed, dropped, chamber.shown, chamber.gestureGrid()) } as NewObject);
+  chamber.edits.place({ ...placed, ...dropPatch(placed, dropped, chamber.board.shown, chamber.gestureGrid()) } as NewObject);
 }
 
 // A pasted image is uploaded, then pasted as a copied object is, centered on `at` ([UI-5b]).
@@ -262,5 +255,5 @@ export async function pasteImage(chamber: Chamber, file: File, at: Point): Promi
   const object = newImage(newId(), 0, 0, image);
   const center = { x: object.w / 2, y: object.h / 2 };
 
-  chamber.paste({ objects: [object], center }, chamber.chamberPath, at);
+  chamber.edits.paste({ objects: [object], center }, chamber.chamberPath, at);
 }

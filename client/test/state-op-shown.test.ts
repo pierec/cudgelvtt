@@ -4,7 +4,7 @@ import type { BoardObject, OpEvent, Snapshot } from "../src/domain/wire";
 import type { RenderItem } from "../src/render/layout";
 import { createChamber } from "../src/state/chamber.svelte";
 import type { Chamber } from "../src/state/chamber.svelte";
-import type { OpShown } from "../src/state/events";
+import type { OpShown } from "../src/state/board.svelte";
 import type { ChamberPorts } from "../src/state/ports";
 import { opEvent, room } from "./domain-fixtures";
 
@@ -41,11 +41,11 @@ describe("the chamber's shown ops", () => {
     shown = [];
     laidOutWhenShown = [];
     resets = 0;
-    chamber.opShown.on((op) => {
+    chamber.board.opShown.on((op) => {
       shown.push(op);
-      laidOutWhenShown.push(chamber.entryOf("r"));
+      laidOutWhenShown.push(chamber.board.entryOf("r"));
     });
-    chamber.reset.on(() => void resets++);
+    chamber.board.reset.on(() => void resets++);
     chamber.sync.connect();
   });
 
@@ -54,7 +54,7 @@ describe("the chamber's shown ops", () => {
   it("shows another member's op with the render list laid out before it, once the board is laid out after it", async () => {
     send("snapshot", snapshotOf(room("r", 0, 0, 40, 40)));
     await received(1);
-    const laidOutBefore = chamber.entryOf("r");
+    const laidOutBefore = chamber.board.entryOf("r");
     const event = opEvent(2, { op_id: "o", type: "update", id: "r", kind: "room", patch: { x: 100 } });
 
     send("op", event);
@@ -66,7 +66,7 @@ describe("the chamber's shown ops", () => {
     expect(shown[0]!.before.get("r")?.x).toBe(0);
     expect(shown[0]!.after.get("r")?.x).toBe(100);
     expect(shown[0]!.own).toBe(false);
-    expect(laidOutWhenShown[0]).toEqual(chamber.entryOf("r"));
+    expect(laidOutWhenShown[0]).toEqual(chamber.board.entryOf("r"));
     expect(laidOutWhenShown[0]).not.toEqual(laidOutBefore);
   });
 

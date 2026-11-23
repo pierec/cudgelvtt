@@ -30,7 +30,7 @@
     const palette = paletteOf((property) => style.getPropertyValue(property));
     const images = createImageCache(`${chamber.chamberPath}/img`, () => paint());
 
-    const scene = (): Scene => ({ pixelRatio: devicePixelRatio, view: chamber.view, palette, renderList: chamber.renderList, objects: chamber.shown, images });
+    const scene = (): Scene => ({ pixelRatio: devicePixelRatio, view: chamber.board.view, palette, renderList: chamber.board.renderList, objects: chamber.board.shown, images });
 
     const overlays = (): Overlays => ({
       selection: chamber.selection.ids,
@@ -48,7 +48,7 @@
       return running;
     });
     const unsubscribe = animator.onStart(ticker.request);
-    const stopAnimating = animateShownOps(chamber, animator, documentVisibility);
+    const stopAnimating = animateShownOps(chamber.board, animator, documentVisibility);
     paint = ticker.request;
 
     input = createInput(chamber, canvas);
@@ -61,7 +61,7 @@
       void document.fonts.load(`14px "${NOTE_FONT_FAMILY}"`).then(
         () => {
           if (mounted) {
-            chamber.refresh();
+            chamber.board.refresh();
             paint();
           }
         },
@@ -91,7 +91,7 @@
   });
 
   $effect(() => {
-    void [chamber.view, chamber.renderList, chamber.shown, chamber.selection.ids, chamber.drawing, chamber.marquee, chamber.stroke];
+    void [chamber.board.view, chamber.board.renderList, chamber.board.shown, chamber.selection.ids, chamber.drawing, chamber.marquee, chamber.stroke];
     paint();
   });
 </script>

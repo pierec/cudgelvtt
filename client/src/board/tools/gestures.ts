@@ -5,7 +5,7 @@ import type { Objects, Size } from "../../domain/geometry";
 import { groupDragPatches, groupDropPatches, groupMovers, groupOffset } from "../../domain/group";
 import { ATTACH_REACH, bendAt, lineEndAt, lineParentPatch, newLine, sameLineEnd, withBends } from "../../domain/lines";
 import { objectsInside } from "../../domain/marquee";
-import { createPreview, gesturePatch, hasArea, newBox, pendingPlacement, poiShapeOf, previewedObjects, reframed } from "../../domain/model";
+import { createPreview, gesturePatch, hasArea, newBox, pendingPlacement, poiShapeOf, reframed } from "../../domain/model";
 import type { BoxKind } from "../../domain/model";
 import { panBy, viewScale } from "../../domain/view";
 import { newId } from "../../domain/sync";
@@ -25,7 +25,7 @@ export function panGesture(chamber: Chamber, at: PointerAt): Gesture {
 
   return {
     move(moved) {
-      chamber.changeView((view) => panBy(view, moved.client.x - last.x, moved.client.y - last.y));
+      chamber.board.changeView((view) => panBy(view, moved.client.x - last.x, moved.client.y - last.y));
       last = moved.client;
     },
 
@@ -50,7 +50,7 @@ export function panGesture(chamber: Chamber, at: PointerAt): Gesture {
 //   object as shown by then.
 function editGesture(chamber: Chamber, pressed: Point, object: BoardObject, point: Point, carries: readonly PatchField[], valuesAt: ValuesAt, releasedAt: ValuesAt = valuesAt): Gesture {
   const held = pendingPlacement(object, chamber.sync.model.objects.get(object.id));
-  const pressAnchor = worldAnchor({ parent: object.parent, x: 0, y: 0 }, chamber.shown);
+  const pressAnchor = worldAnchor({ parent: object.parent, x: 0, y: 0 }, chamber.board.shown);
   const preview = createPreview();
   let carried = point;
 
@@ -61,11 +61,11 @@ function editGesture(chamber: Chamber, pressed: Point, object: BoardObject, poin
       return {};
     }
 
-    const shown = chamber.shown.get(object.id) ?? object;
+    const shown = chamber.board.shown.get(object.id) ?? object;
     const parent = held.includes("parent") ? object.parent : shown.parent;
     const fields = object as unknown as Record<string, unknown>;
     const ownFields = Object.fromEntries(["parent", ...carries, ...held].map((field) => [field, fields[field]]));
-    const basis = reframed({ ...shown, ...ownFields } as BoardObject, pressAnchor, parent, chamber.shown);
+    const basis = reframed({ ...shown, ...ownFields } as BoardObject, pressAnchor, parent, chamber.board.shown);
 
     return gesturePatch(basis, valuesOf(basis, carried), held);
   }
@@ -117,7 +117,7 @@ function lineEndGesture(chamber: Chamber, pressed: Point): Gesture | null {
   function draggedTo(basis: BoardObject, carried: Point): ObjectPatch {
     const props = basis.props as LineProps;
     const pointer = { x: carried.x + grab.x, y: carried.y + grab.y };
-    const moved = lineEndAt(worldAnchor(basis, chamber.shown), pointer, carried, chamber.shown, reach, grid, chamber.dotRadius());
+    const moved = lineEndAt(worldAnchor(basis, chamber.board.shown), pointer, carried, chamber.board.shown, reach, grid, chamber.board.dotRadius());
 
     if (sameLineEnd(moved, props.points[end!.index])) {
       return { props };
@@ -130,7 +130,7 @@ function lineEndGesture(chamber: Chamber, pressed: Point): Gesture | null {
     const values = draggedTo(basis, carried);
     const line = { ...basis, ...values } as LineObject;
 
-    return { ...values, ...lineParentPatch(line, chamber.shown) };
+    return { ...values, ...lineParentPatch(line, chamber.board.shown) };
   }
 
   return editGesture(chamber, pressed, end.line, end.at, ["props"], draggedTo, releasedAt);
@@ -149,7 +149,7 @@ function lineBendGesture(chamber: Chamber, pressed: Point): Gesture | null {
   function bentTo(basis: BoardObject, carried: Point): ObjectPatch {
     const props = basis.props as LineProps;
     const bends = props.bends ?? [];
-    const bend = bendAt(worldAnchor(basis, chamber.shown), carried);
+    const bend = bendAt(worldAnchor(basis, chamber.board.shown), carried);
     const moved = insert ? [...bends.slice(0, index), bend, ...bends.slice(index)] : bends.map((each, position) => (position === index ? bend : each));
 
     return { props: withBends(props, moved) };
@@ -170,7 +170,7 @@ function polygonGesture(chamber: Chamber, pressed: Point): Gesture | null {
   const { index, edge } = handle;
 
   function reshaped(basis: BoardObject, carried: Point): ObjectPatch {
-    const vertices = polygonVertices(basis, chamber.shown);
+    const vertices = polygonVertices(basis, chamber.board.shown);
     const at = gridPoint(carried, grid);
     const unchanged = { props: basis.props };
     const vertex = vertices[index];
@@ -181,7 +181,7 @@ function polygonGesture(chamber: Chamber, pressed: Point): Gesture | null {
 
     const moved = edge ? [...vertices.slice(0, index + 1), at, ...vertices.slice(index + 1)] : vertices.map((each, position) => (position === index ? at : each));
 
-    return reshapedPolygon(basis, moved, chamber.shown) ?? unchanged;
+    return reshapedPolygon(basis, moved, chamber.board.shown) ?? unchanged;
   }
 
   return editGesture(chamber, pressed, handle.object, handle.at, ["x", "y", "w", "h", "props"], reshaped);
@@ -214,16 +214,12 @@ function labelGesture(chamber: Chamber, pressed: Point): Gesture | null {
 // by then, so one another member moves or reparents meanwhile still lands where the preview shows it.
 function groupMoveGesture(chamber: Chamber, pressed: Point, dragged: BoardObject): Gesture {
   const grid = chamber.gestureGrid();
-  const pressedOn = chamber.shown;
+  const pressedOn = chamber.board.shown;
   const moverIds = groupMovers(chamber.selection.ids, pressedOn).map((object) => object.id);
   const preview = createPreview();
   let offset: Point = { x: 0, y: 0 };
 
-  const board = (): Objects =>
-    previewedObjects(
-      chamber.sync.model.objects,
-      chamber.previews.filter((each) => each !== preview),
-    );
+  const board = (): Objects => chamber.board.boardWithout(preview);
   const moversOn = (objects: Objects): BoardObject[] => moverIds.map((id) => objects.get(id)).filter((object): object is BoardObject => object !== undefined);
 
   function reshow(): void {
@@ -256,8 +252,8 @@ function groupMoveGesture(chamber: Chamber, pressed: Point, dragged: BoardObject
 function moveGesture(chamber: Chamber, pressed: Point): Gesture | null {
   const body = entryUnder(chamber, pressed);
   const label = labelEntryUnder(chamber, pressed);
-  const top = label && (!body || chamber.renderList.indexOf(label) > chamber.renderList.indexOf(body)) ? label : body;
-  const object = top && chamber.shown.get(top.id);
+  const top = label && (!body || chamber.board.renderList.indexOf(label) > chamber.board.renderList.indexOf(body)) ? label : body;
+  const object = top && chamber.board.shown.get(top.id);
   if (!object) {
     return null;
   }
@@ -267,10 +263,10 @@ function moveGesture(chamber: Chamber, pressed: Point): Gesture | null {
   }
 
   const grid = chamber.gestureGrid();
-  const movedTo = (basis: BoardObject, anchor: Point): ObjectPatch => dragPosition(basis, anchor, chamber.shown, grid);
-  const droppedAt = (basis: BoardObject, anchor: Point): ObjectPatch => dropPatch(basis, anchor, chamber.shown, grid);
+  const movedTo = (basis: BoardObject, anchor: Point): ObjectPatch => dragPosition(basis, anchor, chamber.board.shown, grid);
+  const droppedAt = (basis: BoardObject, anchor: Point): ObjectPatch => dropPatch(basis, anchor, chamber.board.shown, grid);
 
-  return editGesture(chamber, pressed, object, worldAnchor(object, chamber.shown), ["x", "y"], movedTo, droppedAt);
+  return editGesture(chamber, pressed, object, worldAnchor(object, chamber.board.shown), ["x", "y"], movedTo, droppedAt);
 }
 
 // A drag that starts where a click hits no object selects the objects it encloses, or with Shift held adds them to
@@ -288,7 +284,7 @@ function marqueeGesture(chamber: Chamber, pressed: Point): Gesture {
 
     release() {
       if (corner) {
-        const enclosed = objectsInside(chamber.shown, pressed, corner, chamber.dotRadius());
+        const enclosed = objectsInside(chamber.board.shown, pressed, corner, chamber.board.dotRadius());
         const kept = chamber.shiftHeld ? chamber.selection.ids.filter((id) => !enclosed.includes(id)) : [];
         chamber.selection.select([...kept, ...enclosed]);
       }
@@ -307,20 +303,20 @@ function resizeGesture(chamber: Chamber, pressed: Point): Gesture | null {
   }
 
   const { object, corner, at } = handle;
-  const reach = (2 * HANDLE_REACH) / viewScale(chamber.view);
+  const reach = (2 * HANDLE_REACH) / viewScale(chamber.board.view);
   const smallest: Size = { w: Math.min(reach, object.w), h: Math.min(reach, object.h) };
   const grid = snapPeriod(object.kind, chamber.gestureGrid());
 
   function resizedTo(basis: BoardObject, to: Point): ObjectPatch {
     if (basis.kind === "image") {
       const { natural_w, natural_h } = basis.props as ImageProps;
-      const origin = grid > 0 ? worldAnchor({ parent: basis.parent, x: 0, y: 0 }, chamber.shown) : { x: 0, y: 0 };
+      const origin = grid > 0 ? worldAnchor({ parent: basis.parent, x: 0, y: 0 }, chamber.board.shown) : { x: 0, y: 0 };
 
       return aspectResizePatch(basis, corner, { x: to.x - at.x, y: to.y - at.y }, { w: natural_w, h: natural_h }, smallest, grid, origin);
     }
 
     if (grid > 0) {
-      return gridResizePatch(basis, corner, at, to, smallest, grid, worldAnchor({ parent: basis.parent, x: 0, y: 0 }, chamber.shown));
+      return gridResizePatch(basis, corner, at, to, smallest, grid, worldAnchor({ parent: basis.parent, x: 0, y: 0 }, chamber.board.shown));
     }
 
     return resizePatch(basis, corner, { x: to.x - at.x, y: to.y - at.y }, smallest);
@@ -357,7 +353,7 @@ function boxGesture(chamber: Chamber, kind: BoxKind, pressed: Point): Gesture {
         return [];
       }
 
-      const placed = { ...box, ...dropPatch(box, { x: box.x, y: box.y }, chamber.shown) } as NewObject;
+      const placed = { ...box, ...dropPatch(box, { x: box.x, y: box.y }, chamber.board.shown) } as NewObject;
       preview.adds.set(id, placed);
 
       return [{ type: "add", object: placed }];
@@ -372,7 +368,7 @@ function lineGesture(chamber: Chamber, pressed: Point): Gesture {
   const id = newId();
   const grid = chamber.gestureGrid();
   const reach = ATTACH_REACH;
-  const tolerance = STROKE_TOLERANCE / viewScale(chamber.view);
+  const tolerance = STROKE_TOLERANCE / viewScale(chamber.board.view);
   const preview = createPreview();
   const stroke: Point[] = [pressed];
 
@@ -385,12 +381,12 @@ function lineGesture(chamber: Chamber, pressed: Point): Gesture {
     },
 
     release() {
-      const drawn = newLine(id, stroke, chamber.shown, reach, grid, tolerance, chamber.toolStyle(), chamber.dotRadius());
+      const drawn = newLine(id, stroke, chamber.board.shown, reach, grid, tolerance, chamber.toolStyle(), chamber.board.dotRadius());
       if (!drawn) {
         return [];
       }
 
-      const line = { ...drawn, ...dropPatch(drawn, { x: drawn.x, y: drawn.y }, chamber.shown) } as NewObject;
+      const line = { ...drawn, ...dropPatch(drawn, { x: drawn.x, y: drawn.y }, chamber.board.shown) } as NewObject;
       preview.adds.set(id, line);
 
       return [{ type: "add", object: line }];
