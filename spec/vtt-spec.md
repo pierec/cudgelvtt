@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.71.
+Status: v0.72.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -837,6 +837,11 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-60] With the room tool set to `rect` or `ellipse`, a click on empty board places a room of the tool's shape and size, centered on the click; with snapping on, its top-left corner is then snapped to the nearest grid intersection ([UI-8b]), keeping its size, so its far corner may fall between grid lines.
 - [UI-61] The popover is titled with what it edits: `placing <kind>` while a placing tool is active ([UI-33]), `selected <kind>` for one selected object, `selected <n> <kinds>` for several objects of one kind, and `selected <n> objects` otherwise; kinds are named `room`, `POI`, `line`, `note` and `image`, and their plurals add `s`.
 - [UI-62] Right after the tool buttons, the tool bar shows a checkbox with the visible label and accessible name `snap to grid`; it shows and toggles the snapping preference ([UI-8]).
+- [UI-63] In a window at least 640 CSS pixels wide, with no dropdown or dialog open, every control of the top bar and the tool bar lies fully inside the window and is covered by no other element; a bar whose controls do not fit on one row continues them on further rows.
+- [UI-64] The board's canvas begins below the last row of the tool bar.
+- [UI-65] The popover, the disconnected banner and the resyncing indicator start below the last row of the tool bar. (Umbrella ID over the three overlays.)
+- [UI-66] The popover never extends below the bottom of the window.
+- [UI-66b] A popover taller than the space between the tool bar and the bottom of the window scrolls on its own, so each of its rows can be reached.
 
 ## TRACE — Traceability
 
@@ -858,6 +863,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.72: on a narrow desktop window the top bar and the tool bar wrap onto more rows instead of scrolling sideways out of sight, so from 640 CSS pixels wide every bar control is on screen and uncovered; nothing is promised below 640, and mobile stays a non-goal. Reset zoom and help wrap together, and so do rename, the roster count and the skull, so [UI-50], [UI-52] and [SKULL-4] keep holding. The canvas, the popover, the disconnected banner, the resyncing indicator and the note page start below the bars however many rows they take, instead of at a fixed 88 pixels. The popover stays inside the window and scrolls when taller than the space below the bars. At 800 pixels and wider the board looks as before, which is checked by screenshots. No op, wire or storage change. Added [UI-63], [UI-64], [UI-65], [UI-66], [UI-66b].
 - v0.71: the glossary splits the chamber into the shared chamber and one seat's hold on it, names a member's place at a chamber in one browser tab a seat, and defines the board as the chamber one seat shows, so the client's code can be named after them. Wording only: no behavior, wire or storage change. Reworded [SYNC-7], [SYNC-7b], [PRES-8e], [UNDO-1], [UNDO-2], [UNDO-14], [UI-24b].
 - v0.70: a polygon with as many vertices as it may have shows no edge handles, as a line with 32 bends shows no span handles; before, they were drawn but could not be grabbed. Its vertex handles stay. For testing, `window.__vtt` exposes the handles drawn for the one selected object. Reworded [UI-13]; added [UI-28d].
 - v0.69: the grid square becomes a fixed unit of the world, 10 world units, and the per-chamber grid period goes from meta, the wire and storage; a `meta` patch carrying `grid_period` is rejected as an unknown field (ADR 0051). At 100% zoom one world unit is 4 CSS pixels, so a square is 40 and sizes read as whole numbers: a default POI is 5 × 5, the room tool's default 40 × 30, and paste and duplicate step one square. A note's `size` is its font size in CSS pixels at 100%, and new notes use 13. A dropped or pasted image starts at its real pixel size at 100%, shrunk to fit 100 units. A line end attaches within half a square. The size readout shows while any object is resized with its handles, images and notes included. The grid group gives way to one `snap to grid` checkbox after the tool buttons. Existing chambers draw about 4× larger and are not migrated. Reworded [OBJ-3], [OBJ-9], [OBJ-9m], [OBJ-10b], [OPS-7], [API-4], [SYNC-2], [LINE-5b], [UI-1b], [UI-8e], [UI-9], [UI-25b], [UI-26c], [UI-31e], [UI-33g], [UI-34f], [UI-48c]; tombstoned [OBJ-3b], [OPS-10i], [UI-49], [UI-49b]; added [UI-62].
