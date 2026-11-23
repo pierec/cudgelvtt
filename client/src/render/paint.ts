@@ -33,6 +33,7 @@ const STROKE_WIDTH = 2;
 const RING_RADIUS = 4;
 const RING_LINE_WIDTH = 1.5;
 const STROKE_ALPHA = 0.6;
+const CULL_SLACK_PIXELS = 16;
 
 export interface ImageSource {
   get(file: string): CanvasImageSource | undefined;
@@ -107,8 +108,10 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: 
   context.fillStyle = palette.background;
   context.fillRect(0, 0, canvas.width, canvas.height);
 
+  const shown = renderList.filter(onScreen(visibleWorld(view, pixelRatio, canvas), zoom, animated));
+
   worldTransform();
-  for (const item of renderList) {
+  for (const item of shown) {
     if (item.kind === "room") {
       drawAnimated(context, item, animated, () => drawRoomFill(context, item, objects.get(item.id)));
     }
@@ -121,9 +124,9 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: 
   context.lineWidth = 1 / zoom;
   context.strokeStyle = palette.outline;
 
-  drawHalos(context, renderList, animated, zoom, palette.highlight);
+  drawHalos(context, shown, animated, zoom, palette.highlight);
 
-  for (const item of renderList) {
+  for (const item of shown) {
     drawAnimated(context, item, animated, () => drawItem(context, item, objects.get(item.id), images, palette));
   }
 
@@ -150,6 +153,71 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: 
   if (stroke) {
     drawStroke(context, stroke, zoom);
   }
+}
+
+interface Bounds {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+// The world the canvas shows.
+function visibleWorld(view: View, pixelRatio: number, canvas: { width: number; height: number }): Bounds {
+  const scale = viewScale(view);
+  const left = -view.x / scale;
+  const top = -view.y / scale;
+
+  return { left, top, right: left + canvas.width / pixelRatio / scale, bottom: top + canvas.height / pixelRatio / scale };
+}
+
+// Whether any of an item, its label or the strokes around it can fall on the canvas; an animated item is always
+// drawn, since its look may move it.
+function onScreen(world: Bounds, zoom: number, animated: AnimationLooks): (item: RenderItem) => boolean {
+  const slack = CULL_SLACK_PIXELS / zoom;
+
+  return (item) => {
+    if (animated.looks.has(item.id)) {
+      return true;
+    }
+
+    const bounds = itemBounds(item);
+
+    return bounds.right + slack >= world.left && bounds.left - slack <= world.right && bounds.bottom + slack >= world.top && bounds.top - slack <= world.bottom;
+  };
+}
+
+function itemBounds(item: RenderItem): Bounds {
+  const bounds = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+  const include = (x: number, y: number): void => {
+    bounds.left = Math.min(bounds.left, x);
+    bounds.right = Math.max(bounds.right, x);
+    bounds.top = Math.min(bounds.top, y);
+    bounds.bottom = Math.max(bounds.bottom, y);
+  };
+
+  for (const corner of item.corners) {
+    include(corner.x, corner.y);
+  }
+
+  if (item.kind === "room" || item.kind === "poi") {
+    for (const vertex of item.outline) {
+      include(vertex.x, vertex.y);
+    }
+    if (item.radii) {
+      const reach = Math.max(item.radii.x, item.radii.y);
+      include(item.center.x - reach, item.center.y - reach);
+      include(item.center.x + reach, item.center.y + reach);
+    }
+  }
+
+  if (item.kind !== "note" && item.label) {
+    const { x, y, size, width } = item.label;
+    include(x - width / 2 - size, y - size);
+    include(x + width / 2 + size, y + size);
+  }
+
+  return bounds;
 }
 
 function drawStroke(context: CanvasRenderingContext2D, stroke: StrokeShown, zoom: number): void {

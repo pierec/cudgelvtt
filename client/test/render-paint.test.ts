@@ -43,6 +43,7 @@ interface Recorder {
   fillText(): void;
   drawImage(): void;
   translate(): void;
+  scale(): void;
   rotate(): void;
   rect(): void;
   clip(): void;
@@ -81,6 +82,7 @@ function recorder(): { context: Recorder; fills: Paint[]; strokes: Paint[] } {
     fillText: noop,
     drawImage: noop,
     translate: noop,
+    scale: noop,
     rotate: noop,
     rect: noop,
     clip: noop,
@@ -121,5 +123,30 @@ describe("canvas paint order", () => {
     expect(strokes[halo]).toMatchObject({ alpha: 0.4 });
     expect(halo).toBeLessThan(outline);
     expect(outline).toBeLessThan(ghost);
+  });
+});
+
+describe("canvas paint of what the canvas shows", () => {
+  const fillsOf = (objects: Objects, looks = STILL): string[] => {
+    const items = layout(objects, (text) => text.length * 5);
+    const { context, fills } = recorder();
+
+    draw(context as unknown as CanvasRenderingContext2D, sceneOf(items, objects), NO_OVERLAYS, looks);
+
+    return fills.map((fill) => fill.color);
+  };
+
+  it("skips an object wholly off the canvas", () => {
+    expect(fillsOf(objectsOf(poi("near", 2, 2, {}, { color: "#ff0000" }), poi("far", 500, 500, {}, { color: "#00ff00" })))).toEqual(["#ff0000"]);
+  });
+
+  it("paints an object off the canvas whose label reaches onto it", () => {
+    expect(fillsOf(objectsOf(poi("far", 30, 2, {}, { color: "#00ff00", label: "a long label reaching back", label_at: { dx: -20, dy: 0 } })))).toEqual(["#00ff00"]);
+  });
+
+  it("paints an animated object off the canvas, since its look may move it on", () => {
+    const looks = { looks: new Map([["far", { offset: { x: -495, y: -495 } }]]), ghosts: [] };
+
+    expect(fillsOf(objectsOf(poi("far", 500, 500, {}, { color: "#00ff00" })), looks)).toEqual(["#00ff00"]);
   });
 });
