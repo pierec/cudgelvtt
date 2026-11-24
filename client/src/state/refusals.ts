@@ -1,5 +1,6 @@
 // What a refusal code says to the member.
 
+import { UPLOAD_UNANSWERED } from "../domain/sync";
 import { SESSION_REFUSAL } from "./sync.svelte";
 
 const REFUSAL_MESSAGES: Record<string, string> = {
@@ -9,6 +10,8 @@ const REFUSAL_MESSAGES: Record<string, string> = {
   image_from_another_chamber: "That image belongs to another chamber and cannot be pasted here.",
   image_too_large: "That image is too large.",
   payload_too_large: "That change is too large.",
+  stale_op: "The change was not confirmed in time; the board shows what the server kept.",
+  [UPLOAD_UNANSWERED]: "The image did not reach the server; try again.",
 };
 
 export function refusalMessage(code: string): string {

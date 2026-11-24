@@ -201,9 +201,30 @@ export interface OpQueue {
   acknowledge(opId: string): void;
   resync(seq: number): void;
   pendingOps(): SubmittedOp[];
+  // Sends the op waiting to be resent now, without waiting out the rest of its delay.
+  resendNow(): void;
   // Sends nothing more: an op already posted is left to finish, and a queued or later one is never posted.
   close(): void;
 }
+
+export interface OpQueueOptions {
+  fetch?: Fetch;
+  // Told each time the server leaves a post unanswered, with how many posts in a row it left unanswered.
+  unanswered?: (inRow: number) => void;
+  // The monotonic clock an op's `age_ms` is measured on ([OPS-8c]).
+  now?: () => number;
+  // Waits `ms` before a resend, or less once `signal` aborts.
+  sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+  // How long a post may go without a response before it counts as unanswered.
+  timeoutMs?: number;
+}
+
+export const RESEND_DELAYS_MS: readonly number[] = [250, 500, 1000, 2000, 4000];
+
+export const POST_TIMEOUT_MS = 10_000;
+
+// A gateway between this seat and the server answered for it, so the op may never have reached the server.
+const GATEWAY_STATUSES: readonly number[] = [502, 503, 504];
 
 interface QueueEntry {
   op: SubmittedOp;
@@ -214,19 +235,29 @@ interface QueueEntry {
 interface Reply {
   seq: number | null;
   refusal: string | null;
-  unsent: boolean;
+  unanswered: boolean;
 }
 
-// Ops are posted one at a time in the order issued ([SYNC-10]) and stay pending until their echo,
-// a snapshot that already holds them, a refusal, or a failure to reach the server. `onSettled(op, outcome)` is
-// told once per op when it stops pending: `outcome.refusal` is the server's error code, or null when the op was
-// not refused, `outcome.unsent` is true when the server never answered, and `outcome.ignored` is true when the
-// server answered `{seq: null}` because the op had no effect. An unsent op is not retried.
-export function createOpQueue(opsUrl: string, onSettled: (op: SubmittedOp, outcome: Required<Outcome>) => void = () => {}, fetch: Fetch = globalFetch): OpQueue {
+// Ops are posted one at a time in the order issued ([SYNC-10]) and stay pending until their echo, a snapshot that
+// already holds them, or a refusal. `onSettled(op, outcome)` is told once per op when it stops pending:
+// `outcome.refusal` is the server's error code, or null when the op was not refused, `outcome.unsent` is true when
+// the queue closed before the server answered it, and `outcome.ignored` is true when the server answered
+// `{seq: null}` because the op had no effect.
+//
+// An op the server never answered is sent again with the same `op_id` and its `age_ms`, after a delay that grows with
+// each resend, and the ops behind it wait ([SYNC-13], [SYNC-13c]); the server applies it once ([OPS-8]).
+export function createOpQueue(
+  opsUrl: string,
+  onSettled: (op: SubmittedOp, outcome: Required<Outcome>) => void = () => {},
+  { fetch = globalFetch, unanswered = () => {}, now = () => performance.now(), sleep = sleepFor, timeoutMs = POST_TIMEOUT_MS }: OpQueueOptions = {},
+): OpQueue {
   const pending: QueueEntry[] = [];
   let sending = false;
   let snapshotSeq = 0;
   let closed = false;
+  let unansweredInRow = 0;
+  let inFlight: QueueEntry | null = null;
+  let resendDelay: AbortController | null = null;
 
   function submit(op: OpDraft): string {
     const entry: QueueEntry = { op: { op_id: newId(), ...op }, sent: false, seq: null };
@@ -248,12 +279,14 @@ export function createOpQueue(opsUrl: string, onSettled: (op: SubmittedOp, outco
 
     sending = true;
     entry.sent = true;
+    inFlight = entry;
 
-    const reply = await post(opsUrl, entry.op, fetch);
+    const reply = await sendUntilAnswered(entry);
     sending = false;
+    inFlight = null;
     entry.seq = reply.seq;
 
-    if (reply.unsent) {
+    if (reply.unanswered) {
       discard(entry, { unsent: true });
     } else if (reply.refusal !== null) {
       discard(entry, { refusal: reply.refusal });
@@ -266,6 +299,37 @@ export function createOpQueue(opsUrl: string, onSettled: (op: SubmittedOp, outco
     void sendNext();
   }
 
+  // Resends `entry` until the server answers, the op settles some other way, or the queue closes.
+  async function sendUntilAnswered(entry: QueueEntry): Promise<Reply> {
+    const firstSentAt = now();
+    let reply = await post(opsUrl, entry.op, fetch, timeoutMs);
+
+    for (let resends = 0; reply.unanswered; resends += 1) {
+      if (closed || !pending.includes(entry)) {
+        return reply;
+      }
+
+      unansweredInRow += 1;
+      unanswered(unansweredInRow);
+
+      await waitToResend(RESEND_DELAYS_MS[Math.min(resends, RESEND_DELAYS_MS.length - 1)]!);
+      if (closed || !pending.includes(entry)) {
+        return reply;
+      }
+
+      reply = await post(opsUrl, { ...entry.op, age_ms: Math.max(0, Math.round(now() - firstSentAt)) }, fetch, timeoutMs);
+    }
+
+    unansweredInRow = 0;
+    return reply;
+  }
+
+  async function waitToResend(ms: number): Promise<void> {
+    resendDelay = new AbortController();
+    await sleep(ms, resendDelay.signal);
+    resendDelay = null;
+  }
+
   function discard(entry: QueueEntry, { refusal = null, unsent = false, ignored = false }: Partial<Outcome> = {}): void {
     const index = pending.indexOf(entry);
     if (index < 0) {
@@ -273,14 +337,25 @@ export function createOpQueue(opsUrl: string, onSettled: (op: SubmittedOp, outco
     }
 
     pending.splice(index, 1);
+    if (entry === inFlight) {
+      resendNow();
+    }
+
     onSettled(entry.op, { refusal, unsent, ignored });
   }
 
+  // The echo of the op being resent shows its post got through, which ends the run of unanswered posts.
   function acknowledge(opId: string): void {
     const entry = pending.find((candidate) => candidate.op.op_id === opId);
-    if (entry) {
-      discard(entry);
+    if (!entry) {
+      return;
     }
+
+    if (entry === inFlight) {
+      unansweredInRow = 0;
+    }
+
+    discard(entry);
   }
 
   function resync(seq: number): void {
@@ -290,29 +365,46 @@ export function createOpQueue(opsUrl: string, onSettled: (op: SubmittedOp, outco
     }
   }
 
-  function close(): void {
-    closed = true;
+  function resendNow(): void {
+    resendDelay?.abort();
   }
 
-  return { submit, acknowledge, resync, close, pendingOps: () => pending.map((entry) => entry.op) };
+  function close(): void {
+    closed = true;
+    resendNow();
+  }
+
+  return { submit, acknowledge, resync, resendNow, close, pendingOps: () => pending.map((entry) => entry.op) };
 }
 
-async function post(opsUrl: string, op: SubmittedOp, fetch: Fetch): Promise<Reply> {
+// The server answered unless the request failed, went without a response for `timeoutMs`, or met a gateway that
+// answered for the server without an error code ([SYNC-13b]).
+async function post(opsUrl: string, op: SubmittedOp & { age_ms?: number }, fetch: Fetch, timeoutMs: number): Promise<Reply> {
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), timeoutMs);
+
   try {
     const response = await fetch(opsUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(op),
+      signal: timeout.signal,
     });
 
     const reply = await errorReply(response);
-    if (!response.ok) {
-      return { seq: null, refusal: String(reply.error ?? response.status), unsent: false };
+    if (timeout.signal.aborted || (GATEWAY_STATUSES.includes(response.status) && reply.error === undefined)) {
+      return { seq: null, refusal: null, unanswered: true };
     }
 
-    return { seq: (reply.seq as number | undefined) ?? null, refusal: null, unsent: false };
+    if (!response.ok) {
+      return { seq: null, refusal: String(reply.error ?? response.status), unanswered: false };
+    }
+
+    return { seq: (reply.seq as number | undefined) ?? null, refusal: null, unanswered: false };
   } catch {
-    return { seq: null, refusal: null, unsent: true };
+    return { seq: null, refusal: null, unanswered: true };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -342,6 +434,9 @@ export async function postName(url: string, name: string, fetch: Fetch = globalF
 }
 
 export type Upload = { uploaded: UploadedImage } | { refusal: string } | { unreachable: true };
+
+// What a seat calls an upload the server never answered, which is not retried ([SYNC-14d]).
+export const UPLOAD_UNANSWERED = "upload_unanswered";
 
 // Uploads an image's bytes ([API-1]): what the server stored, its refusal's error code, or `unreachable` when it
 // never answered.

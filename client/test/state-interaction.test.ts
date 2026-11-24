@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { UPLOAD_UNANSWERED } from "../src/domain/sync";
 import type { Upload } from "../src/domain/sync";
 import type { Point } from "../src/domain/wire";
 import { Board } from "../src/state/board.svelte";
@@ -23,7 +24,6 @@ describe("the interaction", () => {
   let interaction: Interaction;
   let heard: string[];
   let upload: Upload;
-  let lost: number;
 
   beforeEach(() => {
     sync = fakeSync();
@@ -32,10 +32,9 @@ describe("the interaction", () => {
     const edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, grid: () => interaction.grid() });
     heard = [];
     upload = { unreachable: true };
-    lost = 0;
     interaction = new Interaction({
       chamberPath: "/c/crypt",
-      sync: { model: sync.model, refuse: sync.refuse, connectionLost: () => void lost++, upload: () => Promise.resolve(upload) },
+      sync: { model: sync.model, refuse: sync.refuse, upload: () => Promise.resolve(upload) },
       board,
       selection,
       edits,
@@ -329,9 +328,9 @@ describe("the interaction", () => {
     expect(sync.refusals).toEqual(["image_too_large"]);
   });
 
-  it("reports the connection lost when an image upload goes unanswered", async () => {
+  it("reports an image upload that went unanswered, which is not retried", async () => {
     await interaction.pasteImage(new Blob(), { x: 0, y: 0 });
 
-    expect(lost).toBe(1);
+    expect(sync.refusals).toEqual([UPLOAD_UNANSWERED]);
   });
 });

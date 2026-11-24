@@ -4,7 +4,7 @@ import { MIN_POLYGON_POINTS, dropPatch, gridPoint, polygonVertices, reshapedPoly
 import { withBends } from "../domain/lines";
 import { newClickedRoom, newPoi, newImage, newNote, poiShapeOf, roomShapeOf } from "../domain/model";
 import type { BoxKind } from "../domain/model";
-import { newId } from "../domain/sync";
+import { UPLOAD_UNANSWERED, newId } from "../domain/sync";
 import type { BoardObject, LineProps, NewObject, ObjectPatch, Point, UploadedImage } from "../domain/wire";
 import { updateOf } from "../domain/wire";
 import type { RenderItem } from "../render/layout";
@@ -208,11 +208,7 @@ async function uploaded(ctx: ToolContext, file: Blob): Promise<UploadedImage | n
     return upload.uploaded;
   }
 
-  if ("refusal" in upload) {
-    ctx.refused(upload.refusal);
-  } else {
-    ctx.connectionLost();
-  }
+  ctx.refused("refusal" in upload ? upload.refusal : UPLOAD_UNANSWERED);
 
   return null;
 }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Outcome } from "../src/domain/history";
-import { RECONNECT_DELAYS_MS, StreamRefused, createOpQueue, keepEventStream, newId, postName, readEventStream, sleepFor, uploadImage } from "../src/domain/sync";
+import { POST_TIMEOUT_MS, RECONNECT_DELAYS_MS, RESEND_DELAYS_MS, StreamRefused, createOpQueue, keepEventStream, newId, postName, readEventStream, sleepFor, uploadImage } from "../src/domain/sync";
 import type { Fetch } from "../src/domain/sync";
 import type { SubmittedOp } from "../src/domain/wire";
 
@@ -272,7 +272,7 @@ describe("the wait before a reconnect", () => {
 describe("op queue", () => {
   function queue(fetch: Fetch) {
     const settled: [SubmittedOp, Required<Outcome>][] = [];
-    const ops = createOpQueue("/c/x/ops", (op, outcome) => settled.push([op, outcome]), fetch);
+    const ops = createOpQueue("/c/x/ops", (op, outcome) => settled.push([op, outcome]), { fetch });
 
     return { ops, settled };
   }
@@ -367,22 +367,21 @@ describe("op queue", () => {
     const { ops, settled } = queue(fetch);
 
     ops.submit({ type: "delete", id: "a" });
-    calls[0]!.reply(new Response("oops", { status: 503 }));
+    calls[0]!.reply(new Response("oops", { status: 500 }));
     await settle();
 
-    expect(settled[0]![1].refusal).toBe("503");
+    expect(settled[0]![1].refusal).toBe("500");
   });
 
-  it("settles an op the server never answered as unsent, without retrying it", async () => {
+  it("settles a gateway's answer that carries an error code as a refusal", async () => {
     const { fetch, calls } = controlledFetch();
     const { ops, settled } = queue(fetch);
 
     ops.submit({ type: "delete", id: "a" });
-    calls[0]!.fail(new TypeError("offline"));
+    calls[0]!.reply(json({ error: "busy" }, 503));
     await settle();
 
-    expect(settled.map(([, outcome]) => outcome)).toEqual([{ refusal: null, unsent: true, ignored: false }]);
-    expect(calls).toHaveLength(1);
+    expect(settled.map(([, outcome]) => outcome)).toEqual([{ refusal: "busy", unsent: false, ignored: false }]);
   });
 
   it("settles an op that had no effect as ignored", async () => {
@@ -434,6 +433,303 @@ describe("op queue", () => {
     ops.submit({ type: "clear" });
 
     expect(wrapper).toHaveBeenCalledOnce();
+  });
+});
+
+describe("op queue resends", () => {
+  // A queue whose delays before a resend end only when the test ends them, on a clock the test moves.
+  function resendingQueue(fetch: Fetch) {
+    const settled: [SubmittedOp, Required<Outcome>][] = [];
+    const delays: { ms: number; end: () => void }[] = [];
+    const unanswered: number[] = [];
+    let clock = 1000;
+    const ops = createOpQueue("/c/x/ops", (op, outcome) => settled.push([op, outcome]), {
+      fetch,
+      unanswered: (inRow) => void unanswered.push(inRow),
+      now: () => clock,
+      sleep: (ms, signal) =>
+        new Promise((end) => {
+          delays.push({ ms, end });
+          signal.addEventListener("abort", () => end(), { once: true });
+        }),
+    });
+
+    return { ops, settled, delays, unanswered, advance: (ms: number) => void (clock += ms) };
+  }
+
+  const bodyOf = (call: Call): Record<string, unknown> => JSON.parse(String(call.init?.body));
+
+  const offline = (call: Call): void => call.fail(new TypeError("Failed to fetch"));
+
+  it("waits 250, 500, 1000 and 2000 ms, then 4000 ms each time, and gives up on a post after 10 s", () => {
+    expect(RESEND_DELAYS_MS).toEqual([250, 500, 1000, 2000, 4000]);
+    expect(POST_TIMEOUT_MS).toBe(10_000);
+  });
+
+  it("resends an unanswered op with its op_id and age, after growing delays", async () => {
+    const { fetch, calls } = controlledFetch();
+    const { ops, settled, delays, advance } = resendingQueue(fetch);
+
+    const opId = ops.submit({ type: "delete", id: "a" });
+    expect(bodyOf(calls[0]!)).toEqual({ op_id: opId, type: "delete", id: "a" });
+
+    for (let resend = 1; resend <= 6; resend += 1) {
+      offline(calls[resend - 1]!);
+      await settle();
+      advance(300);
+      delays[resend - 1]!.end();
+      await settle();
+    }
+
+    expect(settled).toEqual([]);
+    expect(delays.map((delay) => delay.ms)).toEqual([250, 500, 1000, 2000, 4000, 4000]);
+    expect(calls.slice(1).map(bodyOf)).toEqual([300, 600, 900, 1200, 1500, 1800].map((age_ms) => ({ op_id: opId, type: "delete", id: "a", age_ms })));
+  });
+
+  it("keeps the ops behind a resent op waiting, then sends them in order", async () => {
+    const { fetch, calls } = controlledFetch();
+    const { ops, delays } = resendingQueue(fetch);
+
+    const first = ops.submit({ type: "delete", id: "a" });
+    const second = ops.submit({ type: "delete", id: "b" });
+    offline(calls[0]!);
+    await settle();
+    delays[0]!.end();
+    await settle();
+
+    expect(calls.map((call) => bodyOf(call).op_id)).toEqual([first, first]);
+
+    calls[1]!.reply(json({ seq: 7 }));
+    await settle();
+
+    expect(calls.map((call) => bodyOf(call).op_id)).toEqual([first, first, second]);
+    expect(bodyOf(calls[2]!)).not.toHaveProperty("age_ms");
+  });
+
+  it.each([502, 503, 504])("resends an op a gateway answered with %i and no error code", async (status) => {
+    const { fetch, calls } = controlledFetch();
+    const { ops, settled, delays } = resendingQueue(fetch);
+
+    ops.submit({ type: "delete", id: "a" });
+    calls[0]!.reply(new Response("", { status }));
+    await settle();
+
+    expect(settled).toEqual([]);
+    expect(delays).toHaveLength(1);
+  });
+
+  it("settles a resent op the server refuses, then sends the next", async () => {
+    const { fetch, calls } = controlledFetch();
+    const { ops, settled, delays } = resendingQueue(fetch);
+
+    ops.submit({ type: "delete", id: "a" });
+    ops.submit({ type: "delete", id: "b" });
+    offline(calls[0]!);
+    await settle();
+    delays[0]!.end();
+    await settle();
+    calls[1]!.reply(json({ error: "stale_op" }, 409));
+    await settle();
+
+    expect(settled.map(([, outcome]) => outcome)).toEqual([{ refusal: "stale_op", unsent: false, ignored: false }]);
+    expect(calls).toHaveLength(3);
+  });
+
+  it("settles a resent op whose answer is at or below the resync snapshot's seq", async () => {
+    const { fetch, calls } = controlledFetch();
+    const { ops, settled, delays } = resendingQueue(fetch);
+
+    const opId = ops.submit({ type: "delete", id: "a" });
+    offline(calls[0]!);
+    await settle();
+    ops.resync(9);
+    expect(settled).toEqual([]);
+
+    delays[0]!.end();
+    await settle();
+    calls[1]!.reply(json({ seq: 9 }));
+    await settle();
+
+    expect(settled.map(([op]) => op.op_id)).toEqual([opId]);
+  });
+
+  it("stops resending an op once its echo arrives, and sends the next at once", async () => {
+    const { fetch, calls } = controlledFetch();
+    const { ops, settled } = resendingQueue(fetch);
+
+    const first = ops.submit({ type: "delete", id: "a" });
+    const second = ops.submit({ type: "delete", id: "b" });
+    offline(calls[0]!);
+    await settle();
+    ops.acknowledge(first);
+    await settle();
+
+    expect(settled.map(([op]) => op.op_id)).toEqual([first]);
+    expect(calls.map((call) => bodyOf(call).op_id)).toEqual([first, second]);
+  });
+
+  it("resends at once when told to", async () => {
+    const { fetch, calls } = controlledFetch();
+    const { ops } = resendingQueue(fetch);
+
+    ops.submit({ type: "delete", id: "a" });
+    offline(calls[0]!);
+    await settle();
+    ops.resendNow();
+    await settle();
+
+    expect(calls).toHaveLength(2);
+  });
+
+  it("counts the unanswered posts in a row, across ops, until one is answered", async () => {
+    const { fetch, calls } = controlledFetch();
+    const { ops, delays, unanswered } = resendingQueue(fetch);
+
+    ops.submit({ type: "delete", id: "a" });
+    offline(calls[0]!);
+    await settle();
+    delays[0]!.end();
+    await settle();
+    calls[1]!.reply(json({ seq: 3 }));
+    await settle();
+    ops.submit({ type: "delete", id: "b" });
+    offline(calls[2]!);
+    await settle();
+
+    expect(unanswered).toEqual([1, 1]);
+  });
+
+  it("ends the run of unanswered posts when an op settles by its echo", async () => {
+    const { fetch, calls } = controlledFetch();
+    const { ops, delays, unanswered } = resendingQueue(fetch);
+
+    const first = ops.submit({ type: "delete", id: "a" });
+    ops.submit({ type: "delete", id: "b" });
+    offline(calls[0]!);
+    await settle();
+    delays[0]!.end();
+    await settle();
+    offline(calls[1]!);
+    await settle();
+    ops.acknowledge(first);
+    await settle();
+    offline(calls[2]!);
+    await settle();
+
+    expect(unanswered).toEqual([1, 2, 1]);
+  });
+
+  it("keeps the run of unanswered posts going when a resync or an echo settles an older op", async () => {
+    const { fetch, calls } = controlledFetch();
+    const { ops, delays, unanswered } = resendingQueue(fetch);
+
+    const older = ops.submit({ type: "delete", id: "a" });
+    const other = ops.submit({ type: "delete", id: "b" });
+    ops.submit({ type: "delete", id: "c" });
+    calls[0]!.reply(json({ seq: 5 }));
+    await settle();
+    calls[1]!.reply(json({ seq: 6 }));
+    await settle();
+    offline(calls[2]!);
+    await settle();
+    delays[0]!.end();
+    await settle();
+    offline(calls[3]!);
+    await settle();
+
+    ops.resync(5);
+    ops.acknowledge(other);
+    delays[1]!.end();
+    await settle();
+    offline(calls[4]!);
+    await settle();
+
+    expect(ops.pendingOps().map((op) => op.op_id)).not.toContain(older);
+    expect(ops.pendingOps().map((op) => op.op_id)).not.toContain(other);
+    expect(unanswered).toEqual([1, 2, 3]);
+  });
+
+  it("counts unanswered posts of several ops in a row when none settles between them", async () => {
+    const { fetch, calls } = controlledFetch();
+    const { ops, delays, unanswered } = resendingQueue(fetch);
+
+    ops.submit({ type: "delete", id: "a" });
+    ops.submit({ type: "delete", id: "b" });
+    offline(calls[0]!);
+    await settle();
+    delays[0]!.end();
+    await settle();
+    calls[1]!.reply(json({ error: "invalid_size" }, 422));
+    await settle();
+    ops.submit({ type: "delete", id: "c" });
+    offline(calls[2]!);
+    await settle();
+    delays[1]!.end();
+    await settle();
+    offline(calls[3]!);
+    await settle();
+
+    expect(unanswered).toEqual([1, 1, 2]);
+  });
+
+  it("neither counts nor waits on a post that fails after its op's echo arrived", async () => {
+    const { fetch, calls } = controlledFetch();
+    const { ops, delays, unanswered } = resendingQueue(fetch);
+
+    const first = ops.submit({ type: "delete", id: "a" });
+    const second = ops.submit({ type: "delete", id: "b" });
+    ops.acknowledge(first);
+    offline(calls[0]!);
+    await settle();
+
+    expect(unanswered).toEqual([]);
+    expect(delays).toEqual([]);
+    expect(calls.map((call) => bodyOf(call).op_id)).toEqual([first, second]);
+  });
+
+  it("neither counts nor waits on a post that fails after the queue closed", async () => {
+    const { fetch, calls } = controlledFetch();
+    const { ops, settled, delays, unanswered } = resendingQueue(fetch);
+
+    ops.submit({ type: "delete", id: "a" });
+    ops.close();
+    offline(calls[0]!);
+    await settle();
+
+    expect(unanswered).toEqual([]);
+    expect(delays).toEqual([]);
+    expect(settled.map(([, outcome]) => outcome)).toEqual([{ refusal: null, unsent: true, ignored: false }]);
+  });
+
+  it("settles an op waiting to be resent as unsent once closed", async () => {
+    const { fetch, calls } = controlledFetch();
+    const { ops, settled } = resendingQueue(fetch);
+
+    ops.submit({ type: "delete", id: "a" });
+    offline(calls[0]!);
+    await settle();
+    ops.close();
+    await settle();
+
+    expect(settled.map(([, outcome]) => outcome)).toEqual([{ refusal: null, unsent: true, ignored: false }]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("gives up on a post that goes without a response for the timeout, and resends it", async () => {
+    vi.useFakeTimers();
+    const fetch: Fetch = (_url, init) =>
+      new Promise((_reply, fail) => {
+        init?.signal?.addEventListener("abort", () => fail(new DOMException("timed out", "AbortError")));
+      });
+    const unanswered: number[] = [];
+    const ops = createOpQueue("/ops", () => {}, { fetch, unanswered: (inRow) => void unanswered.push(inRow), timeoutMs: 50, sleep: () => new Promise(() => {}) });
+
+    ops.submit({ type: "clear" });
+    await vi.advanceTimersByTimeAsync(40);
+    expect(unanswered).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(20);
+    expect(unanswered).toEqual([1]);
   });
 });
 

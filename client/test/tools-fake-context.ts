@@ -31,7 +31,6 @@ export type Command =
   | { name: "paste"; clipping: Clipping; at: Point }
   | { name: "requestNote"; id: string; caret?: number }
   | { name: "refused"; code: string }
-  | { name: "connectionLost" }
   | { name: "toolDone" };
 
 export function fakeContext(objects: readonly BoardObject[], { selection = [], grid = 0, style = {}, upload = { unreachable: true } }: FakeContextOptions = {}) {
@@ -85,7 +84,6 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
     requestNote: (id, caret) => void commands.push({ name: "requestNote", id, caret }),
     upload: () => Promise.resolve(upload),
     refused: (code) => void commands.push({ name: "refused", code }),
-    connectionLost: () => void commands.push({ name: "connectionLost" }),
     toolDone: () => void commands.push({ name: "toolDone" }),
   };
 

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { RECONNECT_DELAYS_MS } from "../src/domain/sync";
+import { RECONNECT_DELAYS_MS, RESEND_DELAYS_MS } from "../src/domain/sync";
 import type { BoardObject, Snapshot } from "../src/domain/wire";
 import { Sync } from "../src/state/sync.svelte";
 import type { Refused } from "../src/state/sync.svelte";
@@ -158,6 +158,37 @@ describe("sync", () => {
 
     expect(refusals).toEqual([{ code: "", message: "Cannot undo." }]);
     expect(server.posted).toHaveLength(1);
+  });
+
+  describe("posts the server never answered", () => {
+    const gatewayWithoutCode = { status: 503, body: {} };
+
+    it("keep the event stream open and the undo history after a single one", async () => {
+      await synced();
+      server.answerOps(gatewayWithoutCode);
+
+      sync.submitAction([{ type: "add", object: room("a", 0, 0, 10, 10) }]);
+      await vi.waitFor(() => expect(server.posted).toHaveLength(2));
+      server.send("op", opEvent(2, { ...server.posted[1]!, type: "add", object: room("a", 0, 0, 10, 10) }, [], "me"));
+      await received(2);
+
+      expect(server.posted[1]!.op_id).toBe(server.posted[0]!.op_id);
+      expect(server.streams()).toBe(1);
+      expect(sync.undoDepth()).toBe(1);
+    });
+
+    it("drop the event stream once on the second in a row, and the reopened stream resends at once", async () => {
+      await synced();
+      server.answerOps(gatewayWithoutCode, gatewayWithoutCode, gatewayWithoutCode);
+
+      sync.submitAction([{ type: "add", object: room("a", 0, 0, 10, 10) }]);
+      await vi.waitFor(() => expect(server.streams()).toBe(2), { timeout: 2000 });
+      await vi.waitFor(() => expect(server.posted).toHaveLength(3), { timeout: RESEND_DELAYS_MS[0]! / 2 });
+      await vi.waitFor(() => expect(server.posted).toHaveLength(4), { timeout: 2000 });
+
+      expect(server.streams()).toBe(2);
+      expect(new Set(server.posted.map((op) => op.op_id)).size).toBe(1);
+    });
   });
 
   it("takes in and announces nothing once closed, reconnecting never", async () => {

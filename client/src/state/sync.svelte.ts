@@ -17,6 +17,10 @@ export const SESSION_REFUSAL = "invalid_session";
 
 const DISCARDED_STEP_MESSAGE = "Cannot undo.";
 
+// A single post the server left unanswered may be a passing glitch; a second in a row means the connection is lost
+// even if the event stream looks open ([SYNC-14], [SYNC-14b]).
+const UNANSWERED_POSTS_TO_DROP = 2;
+
 // The state of the event stream: `disconnected` while it is down, and `resyncing` from its return until the
 // snapshot arrives.
 export type Connection = "connecting" | "connected" | "disconnected" | "resyncing";
@@ -86,7 +90,10 @@ export class Sync {
   constructor(chamberPath: string, fetch: Fetch) {
     this.chamberPath = chamberPath;
     this.fetch = fetch;
-    this.ops = createOpQueue(`${chamberPath}/ops`, (op, outcome) => this.opSettled(op, outcome), fetch);
+    this.ops = createOpQueue(`${chamberPath}/ops`, (op, outcome) => this.opSettled(op, outcome), {
+      fetch,
+      unanswered: (inRow) => this.postsUnanswered(inRow),
+    });
     this.history = createHistory({
       send: (op) => this.ops.submit(op),
       onDiscarded: () => this.refusals.emit({ code: "", message: DISCARDED_STEP_MESSAGE }),
@@ -150,12 +157,6 @@ export class Sync {
     }
   }
 
-  // A request the server never answered means the connection is lost even if the event stream looks open, so the
-  // stream is dropped and reopened to resync from a fresh snapshot.
-  connectionLost(): void {
-    this.stream?.drop();
-  }
-
   // Keeps the event stream open; the chamber stays as last known while it is down ([SYNC-6], [SYNC-9b]).
   connect(): void {
     if (this.closed) {
@@ -171,6 +172,7 @@ export class Sync {
       },
       {
         opened: () => {
+          this.ops.resendNow();
           if (this.connection === "disconnected") {
             this.connection = "resyncing";
           }
@@ -248,10 +250,15 @@ export class Sync {
 
     if (outcome.refusal !== null) {
       this.refuse(outcome.refusal);
-    } else if (outcome.unsent) {
-      this.connectionLost();
     }
 
     this.opsSettled.emit({ op, outcome });
+  }
+
+  // The stream is dropped once per run of unanswered posts, and reopened to resync from a fresh snapshot.
+  private postsUnanswered(inRow: number): void {
+    if (inRow === UNANSWERED_POSTS_TO_DROP) {
+      this.stream?.drop();
+    }
   }
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { UPLOAD_UNANSWERED } from "../src/domain/sync";
 import { clickWithTool, doubleClickToSelect, pasteImage, placeImage } from "../src/tools/clicks";
 import { drawnOn, finishPolygon } from "../src/tools/polygon";
 import type { Drawing } from "../src/tools/polygon";
@@ -166,11 +167,11 @@ describe("an image", () => {
     expect(fake.commands).toEqual([{ name: "refused", code: "image_too_large" }]);
   });
 
-  it("whose upload went unanswered reports the connection lost", async () => {
+  it("whose upload went unanswered is reported unanswered", async () => {
     const fake = fakeContext([], { upload: { unreachable: true } });
 
     await pasteImage(fake.ctx, new Blob(), { x: 20, y: 30 });
 
-    expect(fake.commands).toEqual([{ name: "connectionLost" }]);
+    expect(fake.commands).toEqual([{ name: "refused", code: UPLOAD_UNANSWERED }]);
   });
 });

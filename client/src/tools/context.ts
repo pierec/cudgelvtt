@@ -52,7 +52,6 @@ export interface ToolContext {
   requestNote(id: string, caret?: number): void;
   upload(file: Blob): Promise<Upload>;
   refused(code: string): void;
-  connectionLost(): void;
   // The tool placed or selected an object, which ends a placing tool's turn.
   toolDone(): void;
 }

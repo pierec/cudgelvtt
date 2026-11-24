@@ -38,7 +38,7 @@ export interface NoteRequested {
 
 export interface InteractionPieces {
   chamberPath: string;
-  sync: Pick<Sync, "model" | "refuse" | "connectionLost" | "upload">;
+  sync: Pick<Sync, "model" | "refuse" | "upload">;
   board: Pick<Board, "shown" | "renderList" | "entryOf" | "scale" | "dotRadius" | "changeView" | "boardWithout" | "holdPreview" | "refresh">;
   selection: Pick<Selection, "ids" | "select" | "toggle">;
   edits: Pick<Edits, "submit" | "paste" | "submitGesture">;
@@ -334,7 +334,6 @@ export class Interaction {
       requestNote: (id, caret) => this.noteRequests.emit({ id, caret }),
       upload: (file) => sync.upload(file),
       refused: (code) => sync.refuse(code),
-      connectionLost: () => sync.connectionLost(),
       toolDone: () => this.returnToSelect(mods),
     };
   }
