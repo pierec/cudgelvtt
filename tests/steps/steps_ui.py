@@ -2228,3 +2228,51 @@ def _(vtt: Vtt, nick: str, wrap: str, who: str):
 def _(vtt: Vtt, wrap: str, who: str):
     page = page_of(vtt, who)
     expect_model(page, new_object_of_kind(page, "note"), lambda obj: obj["props"].get("wrap") is (wrap == "on"), f"the new note with wrap {wrap} in {who}'s model")
+
+
+@when(rx("{who} clicks {at} with the {tool} tool, moving {delta} screen pixels before the release", who=WHO(), at=POINT(), tool=TOOL, delta=POINT("dx", "dy")))
+def _(vtt: Vtt, who: str, x: float, y: float, tool: str, dx: float, dy: float):
+    page = page_of(vtt, who)
+    page.use_tool(tool)
+    page.press_moving(page.screen_point((x, y)), [(dx, dy)])
+
+
+@when(rx("{who} clicks {nick}, moving {delta} screen pixels before the release", who=WHO(), nick=QUOTED("nick"), delta=POINT("dx", "dy")))
+def _(vtt: Vtt, who: str, nick: str, dx: float, dy: float):
+    page = page_of(vtt, who)
+    page.use_tool("select")
+    page.press_moving(page.screen_point(page.pick_point(vtt.objects.id_of(nick))), [(dx, dy)])
+
+
+@when(rx("{who} drags {nick} by {delta} screen pixels", who=WHO(), nick=QUOTED("nick"), delta=POINT("dx", "dy")))
+def _(vtt: Vtt, who: str, nick: str, dx: float, dy: float):
+    page = page_of(vtt, who)
+    page.use_tool("select")
+    page.press_moving(page.screen_point(page.pick_point(vtt.objects.id_of(nick))), [(dx, dy)])
+
+
+@when(rx("{who} drags with the {tool} tool from {at} through {away} and back to {back} screen pixels", who=WHO(), tool=TOOL, at=POINT(), away=POINT("ax", "ay"), back=POINT("bx", "by")))
+def _(vtt: Vtt, who: str, tool: str, x: float, y: float, ax: float, ay: float, bx: float, by: float):
+    page = page_of(vtt, who)
+    page.use_tool(tool)
+    page.press_moving(page.screen_point((x, y)), [(ax, ay), (bx, by)])
+
+
+@when(rx("{who} middle-drags the view by {delta} screen pixels", who=WHO(), delta=POINT("dx", "dy")))
+def _(vtt: Vtt, ui_memo: JSON, who: str, dx: float, dy: float):
+    page = page_of(vtt, who)
+    ui_memo["origin"] = (page.view()["x"], page.view()["y"])
+    page.press_moving(page.canvas_center(), [(dx, dy)], button="middle", settle=False)
+
+
+@then(rx("the view origin moved by {delta} screen pixels", delta=POINT("dx", "dy")))
+def _(vtt: Vtt, ui_memo: JSON, dx: float, dy: float):
+    page = sole_page(vtt)
+    before = ui_memo["origin"]
+    expected = (before[0] + dx, before[1] + dy)
+
+    def moved() -> bool:
+        view = page.view()
+        return approx(view["x"], expected[0]) and approx(view["y"], expected[1])
+
+    expect_eventually(moved, RECEIVE_SECONDS, f"the view origin moving from {before} to {expected}")

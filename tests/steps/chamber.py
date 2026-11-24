@@ -800,6 +800,17 @@ class Chamber:
             if settle:
                 self.settle()
 
+    def press_moving(self, start: Point, offsets: list[Point], button: Literal["left", "middle", "right"] = "left", settle: bool = True) -> None:
+        """Press at the viewport point `start`, move to each screen-pixel offset from it in turn, and release there."""
+        x, y = start
+        self.page.mouse.move(x, y)
+        self.page.mouse.down(button=button)
+        for dx, dy in offsets:
+            self.page.mouse.move(x + dx, y + dy)
+        self.page.mouse.up(button=button)
+        if settle:
+            self.settle()
+
     def draw_stroke(self, tool: str, points: list[Point], intermediate: int = 0, settle: bool = True) -> list[Point]:
         """Press at the first point, move through the others with `intermediate` extra positions per leg, and release
         at the last; returns every world position the pointer passed through, in order."""
