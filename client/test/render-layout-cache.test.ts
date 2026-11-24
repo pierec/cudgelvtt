@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { createLayout, layout } from "../src/render/layout";
-import type { Measure } from "../src/render/layout";
+import type { TextMeasure } from "../src/render/layout";
 import { line, note, objectsOf, poi, room } from "./domain-fixtures";
 
-const measure: Measure = (text, size) => text.length * size * 0.5;
+const textMeasure: TextMeasure = (text, size) => text.length * size * 0.5;
 
 function board() {
   return objectsOf(
@@ -24,11 +24,11 @@ describe("a layout that reuses render items", () => {
   it("lays out as layout does", () => {
     const objects = board();
 
-    expect(createLayout(measure)(objects, 2)).toEqual(layout(objects, measure, 2));
+    expect(createLayout(textMeasure)(objects, 2)).toEqual(layout(objects, textMeasure, 2));
   });
 
   it("reuses the item of an object nothing changed", () => {
-    const lay = createLayout(measure);
+    const lay = createLayout(textMeasure);
     const objects = board();
     const first = byId(lay(objects));
     const again = byId(lay(new Map(objects)));
@@ -39,7 +39,7 @@ describe("a layout that reuses render items", () => {
   });
 
   it("lays out again a moved object, its contents and the lines attached to it", () => {
-    const lay = createLayout(measure);
+    const lay = createLayout(textMeasure);
     const objects = board();
     const first = byId(lay(objects));
 
@@ -51,11 +51,11 @@ describe("a layout that reuses render items", () => {
     expect(moved.get("l")).not.toBe(first.get("l"));
     expect(moved.get("s")).toBe(first.get("s"));
     expect(moved.get("n")).toBe(first.get("n"));
-    expect([...moved.values()]).toEqual(layout(objects, measure));
+    expect([...moved.values()]).toEqual(layout(objects, textMeasure));
   });
 
   it("lays out again only what a scale sizes when the scale changes", () => {
-    const lay = createLayout(measure);
+    const lay = createLayout(textMeasure);
     const objects = board();
     const first = byId(lay(objects, 4));
     const zoomed = byId(lay(objects, 2));
@@ -64,12 +64,12 @@ describe("a layout that reuses render items", () => {
     expect(zoomed.get("p")).not.toBe(first.get("p"));
     expect(zoomed.get("r")).toBe(first.get("r"));
     expect(zoomed.get("n")).toBe(first.get("n"));
-    expect([...zoomed.values()]).toEqual(layout(objects, measure, 2));
+    expect([...zoomed.values()]).toEqual(layout(objects, textMeasure, 2));
   });
 
   it("lays out everything again once the fonts measure differently", () => {
     let width = 0.5;
-    const changing: Measure = (text, size) => text.length * size * width;
+    const changing: TextMeasure = (text, size) => text.length * size * width;
     const lay = createLayout(changing);
     const objects = board();
     const first = byId(lay(objects));
@@ -84,7 +84,7 @@ describe("a layout that reuses render items", () => {
   });
 
   it("drops a removed object", () => {
-    const lay = createLayout(measure);
+    const lay = createLayout(textMeasure);
     const objects = board();
     lay(objects);
     objects.delete("n");

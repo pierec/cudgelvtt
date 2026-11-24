@@ -2,7 +2,7 @@ import { flushSync, mount } from "svelte";
 import ChamberPage from "../board/ChamberPage.svelte";
 import "../board/board.css";
 import { globalFetch } from "../domain/sync";
-import type { Measure } from "../render/layout";
+import type { TextMeasure } from "../render/layout";
 import { noteMeasurer } from "../render/paint";
 import { createChamber } from "../state/chamber.svelte";
 import type { ChamberPorts, Storage } from "../state/ports";
@@ -28,9 +28,9 @@ const browserStorage: Storage = {
   },
 };
 
-function browserPorts(measure: Measure): ChamberPorts {
+function browserPorts(textMeasure: TextMeasure): ChamberPorts {
   return {
-    measure,
+    textMeasure,
     fetch: globalFetch,
     timer: (run, ms) => {
       const timeout = setTimeout(run, ms);

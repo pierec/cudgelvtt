@@ -6,18 +6,18 @@ import { layout } from "../src/render/layout";
 import type { BoardObject, OpEvent } from "../src/domain/wire";
 import { objectsOf, opEvent, poi, room } from "./domain-fixtures";
 
-const measure = (text: string, size: number): number => text.length * size * 0.5;
+const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
 
 describe("animations of an op event", () => {
   const change = (event: OpEvent, before: BoardObject[], after: BoardObject[], own = false): OpChange => ({
     event,
     before: objectsOf(...before),
     after: objectsOf(...after),
-    renderListBefore: layout(objectsOf(...before), measure),
+    renderListBefore: layout(objectsOf(...before), textMeasure),
     own,
   });
 
-  const itemOf = (objects: BoardObject[], id: string) => layout(objectsOf(...objects), measure).find((item) => item.id === id)!;
+  const itemOf = (objects: BoardObject[], id: string) => layout(objectsOf(...objects), textMeasure).find((item) => item.id === id)!;
 
   const move = opEvent(1, { op_id: "o", type: "update", id: "p", kind: "poi", patch: { x: 50 } });
 
@@ -92,7 +92,7 @@ describe("animations of an op event", () => {
     const before = [room("r", 0, 0, 40, 40), poi("p", 10, 10)];
     const event = opEvent(1, { op_id: "o", type: "clear" });
 
-    expect(animationsOf(change(event, before, []))).toEqual(layout(objectsOf(...before), measure).map((item) => ({ kind: "ghost", item, strength: "full" })));
+    expect(animationsOf(change(event, before, []))).toEqual(layout(objectsOf(...before), textMeasure).map((item) => ({ kind: "ghost", item, strength: "full" })));
   });
 
   it("starts nothing for a meta change", () => {

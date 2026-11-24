@@ -7,8 +7,8 @@ import { STILL } from "../src/render/animation/frame";
 import { layout } from "../src/render/layout";
 import { objectsOf, room } from "./domain-fixtures";
 
-const measure = (text: string, size: number): number => text.length * size * 0.5;
-const [roomItem] = layout(objectsOf(room("r", 0, 0, 10, 10)), measure);
+const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
+const [roomItem] = layout(objectsOf(room("r", 0, 0, 10, 10)), textMeasure);
 const ghostOf = (strength: Strength = "full"): Animation => ({ kind: "ghost", item: roomItem!, strength });
 
 describe("animator", () => {

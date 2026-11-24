@@ -2,7 +2,7 @@
 
 import type { ClipFactory } from "../domain/skull-sound";
 import type { Fetch } from "../domain/sync";
-import type { Measure } from "../render/layout";
+import type { TextMeasure } from "../render/layout";
 
 // Runs `run` once after `ms`; the function it returns stops it from running.
 export type Timer = (run: () => void, ms: number) => () => void;
@@ -17,7 +17,7 @@ export interface Storage {
 }
 
 export interface ChamberPorts {
-  measure: Measure;
+  textMeasure: TextMeasure;
   fetch: Fetch;
   timer: Timer;
   navigate: Navigate;

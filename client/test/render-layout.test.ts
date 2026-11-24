@@ -7,7 +7,7 @@ import { PX_PER_UNIT } from "../src/domain/view";
 import { fontSize, NOTE_PADDING, POI_LABEL_SIZE, ROOM_LABEL_SIZE } from "../src/render/style";
 import { poi, line, note, objectsOf, point, room } from "./domain-fixtures";
 
-const measure = (text: string, size: number): number => text.length * size * 0.5;
+const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
 
 function only<T extends RenderItem>(items: RenderItem[]): T {
   expect(items).toHaveLength(1);
@@ -16,7 +16,7 @@ function only<T extends RenderItem>(items: RenderItem[]): T {
 
 describe("layout of rooms and POIs", () => {
   it("gives a rect room its center, corners and rect outline", () => {
-    const item = only<OutlinedItem>(layout(objectsOf(room("r", 10, 20, 100, 50)), measure));
+    const item = only<OutlinedItem>(layout(objectsOf(room("r", 10, 20, 100, 50)), textMeasure));
 
     expect(item).toMatchObject({ id: "r", kind: "room", rot: 0, center: { x: 60, y: 45 } });
     expect(item.corners).toEqual([{ x: 10, y: 20 }, { x: 110, y: 20 }, { x: 110, y: 70 }, { x: 10, y: 70 }]);
@@ -26,7 +26,7 @@ describe("layout of rooms and POIs", () => {
   });
 
   it("turns corners and outline with the rotation", () => {
-    const item = only<OutlinedItem>(layout(objectsOf(room("r", 0, 0, 100, 20, { rot: 90 })), measure));
+    const item = only<OutlinedItem>(layout(objectsOf(room("r", 0, 0, 100, 20, { rot: 90 })), textMeasure));
 
     expect(item.rot).toBe(90);
     expect(item.corners[0].x).toBeCloseTo(60);
@@ -35,7 +35,7 @@ describe("layout of rooms and POIs", () => {
   });
 
   it("gives an ellipse radii and an empty outline", () => {
-    const item = only<OutlinedItem>(layout(objectsOf(room("s", 0, 0, 80, 40, {}, { shape: "ellipse" })), measure));
+    const item = only<OutlinedItem>(layout(objectsOf(room("s", 0, 0, 80, 40, {}, { shape: "ellipse" })), textMeasure));
 
     expect(item.radii).toEqual({ x: 40, y: 20 });
     expect(item.outline).toEqual([]);
@@ -43,27 +43,27 @@ describe("layout of rooms and POIs", () => {
 
   it("gives a polygon its vertices", () => {
     const points = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }];
-    const item = only<OutlinedItem>(layout(objectsOf(room("p", 10, 10, 100, 100, {}, { shape: "poly", points })), measure));
+    const item = only<OutlinedItem>(layout(objectsOf(room("p", 10, 10, 100, 100, {}, { shape: "poly", points })), textMeasure));
 
     expect(item.outline).toEqual([{ x: 10, y: 10 }, { x: 110, y: 10 }, { x: 10, y: 110 }]);
     expect(item.radii).toBeUndefined();
   });
 
   it("places a child in its parent's frame", () => {
-    const items = layout(objectsOf(room("r", 100, 100, 200, 200), poi("s", 10, 10, { w: 20, h: 20, parent: "r", z: 2 })), measure);
+    const items = layout(objectsOf(room("r", 100, 100, 200, 200), poi("s", 10, 10, { w: 20, h: 20, parent: "r", z: 2 })), textMeasure);
 
     expect(items.map((item) => item.id)).toEqual(["r", "s"]);
     expect(items[1]?.center).toEqual({ x: 120, y: 120 });
   });
 
   it("orders items by z then id", () => {
-    const items = layout(objectsOf(room("b", 0, 0, 1, 1, { z: 1 }), room("a", 0, 0, 1, 1, { z: 2 }), room("c", 0, 0, 1, 1, { z: 1 })), measure);
+    const items = layout(objectsOf(room("b", 0, 0, 1, 1, { z: 1 }), room("a", 0, 0, 1, 1, { z: 2 }), room("c", 0, 0, 1, 1, { z: 1 })), textMeasure);
 
     expect(items.map((item) => item.id)).toEqual(["b", "c", "a"]);
   });
 
   it("lays out every room below every non-room object", () => {
-    const items = layout(objectsOf(room("r", 0, 0, 10, 10, { z: 1000 }), poi("gate", 0, 0, { z: -100 })), measure);
+    const items = layout(objectsOf(room("r", 0, 0, 10, 10, { z: 1000 }), poi("gate", 0, 0, { z: -100 })), textMeasure);
 
     expect(items.map((item) => item.id)).toEqual(["r", "gate"]);
   });
@@ -71,27 +71,27 @@ describe("layout of rooms and POIs", () => {
 
 describe("layout of labels", () => {
   it("centers a rect room's label on its center with the measured width", () => {
-    const item = only<OutlinedItem>(layout(objectsOf(room("r", 0, 0, 100, 100, {}, { label: "Hall" })), measure));
+    const item = only<OutlinedItem>(layout(objectsOf(room("r", 0, 0, 100, 100, {}, { label: "Hall" })), textMeasure));
 
-    expect(item.label).toEqual({ text: "Hall", x: 50, y: 50, size: ROOM_LABEL_SIZE, width: measure("Hall", ROOM_LABEL_SIZE) });
+    expect(item.label).toEqual({ text: "Hall", x: 50, y: 50, size: ROOM_LABEL_SIZE, width: textMeasure("Hall", ROOM_LABEL_SIZE) });
   });
 
   it("moves a label by its offset", () => {
-    const item = only<OutlinedItem>(layout(objectsOf(room("r", 0, 0, 100, 100, {}, { label: "Hall", label_at: { dx: 5, dy: -7 } })), measure));
+    const item = only<OutlinedItem>(layout(objectsOf(room("r", 0, 0, 100, 100, {}, { label: "Hall", label_at: { dx: 5, dy: -7 } })), textMeasure));
 
     expect(item.label).toMatchObject({ x: 55, y: 43 });
   });
 
   it("puts a POI's label just below its box", () => {
-    const item = only<RenderItem>(layout(objectsOf(poi("f", 10, 20, {}, { label: "Door" })), measure));
+    const item = only<RenderItem>(layout(objectsOf(poi("f", 10, 20, {}, { label: "Door" })), textMeasure));
 
     expect(item.kind === "poi" && item.label).toMatchObject({ text: "Door", x: 15, size: POI_LABEL_SIZE });
     expect(item.kind === "poi" && item.label && item.label.y).toBeCloseTo(30 + POI_LABEL_SIZE * 0.8);
   });
 
   it("outlines a rect or polygon POI", () => {
-    const rect = only<OutlinedItem>(layout(objectsOf(poi("f", 10, 20, { w: 20, h: 10 })), measure));
-    const triangle = only<OutlinedItem>(layout(objectsOf(poi("t", 0, 0, { w: 100, h: 100 }, { shape: "poly", points: [{ x: 0.5, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] })), measure));
+    const rect = only<OutlinedItem>(layout(objectsOf(poi("f", 10, 20, { w: 20, h: 10 })), textMeasure));
+    const triangle = only<OutlinedItem>(layout(objectsOf(poi("t", 0, 0, { w: 100, h: 100 }, { shape: "poly", points: [{ x: 0.5, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] })), textMeasure));
 
     expect(rect.outline).toEqual([{ x: 10, y: 20 }, { x: 30, y: 20 }, { x: 30, y: 30 }, { x: 10, y: 30 }]);
     expect(triangle.outline).toEqual([{ x: 50, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }]);
@@ -99,8 +99,8 @@ describe("layout of labels", () => {
 
   it("draws a point POI as a dot of fixed on-screen size, labelled below it", () => {
     const labelled = { ...point("w", 150, 120), props: { shape: "point" as const, label: "Well", color: "#fff" } };
-    const near = only<OutlinedItem>(layout(objectsOf(labelled), measure, 1));
-    const zoomed = only<OutlinedItem>(layout(objectsOf(labelled), measure, 2));
+    const near = only<OutlinedItem>(layout(objectsOf(labelled), textMeasure, 1));
+    const zoomed = only<OutlinedItem>(layout(objectsOf(labelled), textMeasure, 2));
 
     expect(near.center).toEqual({ x: 150, y: 120 });
     expect(near.outline).toEqual([]);
@@ -111,13 +111,13 @@ describe("layout of labels", () => {
   });
 
   it("omits an empty label", () => {
-    expect(only<RenderItem>(layout(objectsOf(poi("f", 0, 0)), measure))).not.toHaveProperty("label");
+    expect(only<RenderItem>(layout(objectsOf(poi("f", 0, 0)), textMeasure))).not.toHaveProperty("label");
   });
 });
 
 describe("layout of lines", () => {
   it("resolves ends and path, with corners widened by half the width", () => {
-    const item = only<LineItem>(layout(objectsOf(line("l", 10, 10, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }], { props: { weight: "bold", dash: "solid", color: "#000", label: "", points: [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }] } })), measure, 0.5));
+    const item = only<LineItem>(layout(objectsOf(line("l", 10, 10, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }], { props: { weight: "bold", dash: "solid", color: "#000", label: "", points: [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }] } })), textMeasure, 0.5));
 
     expect(item.ends).toEqual([{ x: 10, y: 10 }, { x: 110, y: 10 }]);
     expect(item.path).toEqual(item.ends);
@@ -127,13 +127,13 @@ describe("layout of lines", () => {
   });
 
   it("keeps a weight's width the same on screen at every zoom", () => {
-    const at = (zoom: number): number => only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }])), measure, zoom)).width * zoom;
+    const at = (zoom: number): number => only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }])), textMeasure, zoom)).width * zoom;
 
     expect(at(0.25)).toBeCloseTo(at(4));
   });
 
   it("offers a bend handle at each bend and a handle mid-span on each span", () => {
-    const item = only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 200, dy: 0 }], {}, [{ dx: 100, dy: 50 }])), measure));
+    const item = only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 200, dy: 0 }], {}, [{ dx: 100, dy: 50 }])), textMeasure));
 
     expect(item.bends).toEqual([{ x: 100, y: 50 }]);
     expect(item.middles).toHaveLength(2);
@@ -144,13 +144,13 @@ describe("layout of lines", () => {
 
   it("follows an attached end to its object's center", () => {
     const objects = objectsOf(note("n", 100, 100), line("l", 0, 0, [{ dx: 0, dy: 0 }, { object: "n" }], { z: 2 }));
-    const item = layout(objects, measure)[1] as LineItem;
+    const item = layout(objects, textMeasure)[1] as LineItem;
 
     expect(item.ends[1]).toEqual({ x: 150, y: 130 });
   });
 
   it("curves through a bend", () => {
-    const item = only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 50 }], {}, [{ dx: 75, dy: 0 }])), measure));
+    const item = only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 50 }], {}, [{ dx: 75, dy: 0 }])), textMeasure));
 
     expect(item.path.length).toBeGreaterThan(2);
     expect(item.path[0]).toEqual({ x: 0, y: 0 });
@@ -158,9 +158,9 @@ describe("layout of lines", () => {
   });
 
   it("labels at the middle of the path", () => {
-    const item = only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }], { props: { weight: "fine", dash: "solid", color: "#000", label: "Rope", points: [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }] } })), measure));
+    const item = only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }], { props: { weight: "fine", dash: "solid", color: "#000", label: "Rope", points: [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }] } })), textMeasure));
 
-    expect(item.label).toEqual({ text: "Rope", x: 50, y: 0, size: ROOM_LABEL_SIZE, width: measure("Rope", ROOM_LABEL_SIZE) });
+    expect(item.label).toEqual({ text: "Rope", x: 50, y: 0, size: ROOM_LABEL_SIZE, width: textMeasure("Rope", ROOM_LABEL_SIZE) });
   });
 });
 
@@ -168,7 +168,7 @@ describe("layout of notes", () => {
   const textOf = (text: string, extra: object = {}, wrap = true) => note("n", 0, 0, { props: { text, color: "#fff", size: 10 * PX_PER_UNIT, wrap }, ...extra });
 
   it("wraps after the last space that fits, keeping it", () => {
-    const item = only<NoteItem>(layout(objectsOf(textOf("aaaa bbbb cccc", { w: 52 + 2 * NOTE_PADDING, h: 100 })), measure));
+    const item = only<NoteItem>(layout(objectsOf(textOf("aaaa bbbb cccc", { w: 52 + 2 * NOTE_PADDING, h: 100 })), textMeasure));
 
     expect(item.textWidth).toBeCloseTo(52);
     expect(item.lines.map((entry) => entry.text)).toEqual(["aaaa bbbb ", "cccc"]);
@@ -178,28 +178,28 @@ describe("layout of notes", () => {
   });
 
   it("keeps a long line whole when wrap is off, and clips it", () => {
-    const item = only<NoteItem>(layout(objectsOf(textOf("aaaa bbbb cccc", { w: 52 + 2 * NOTE_PADDING, h: 100 }, false)), measure));
+    const item = only<NoteItem>(layout(objectsOf(textOf("aaaa bbbb cccc", { w: 52 + 2 * NOTE_PADDING, h: 100 }, false)), textMeasure));
 
     expect(item.lines.map((entry) => entry.text)).toEqual(["aaaa bbbb cccc"]);
     expect(item.clipped).toBe(true);
   });
 
   it("counts a heading's larger height toward clipping", () => {
-    const fits = only<NoteItem>(layout(objectsOf(textOf("ab\ncd", { w: 100, h: 2 * NOTE_PADDING + 25 })), measure));
-    const heading = only<NoteItem>(layout(objectsOf(textOf("# ab\ncd", { w: 100, h: 2 * NOTE_PADDING + 25 })), measure));
+    const fits = only<NoteItem>(layout(objectsOf(textOf("ab\ncd", { w: 100, h: 2 * NOTE_PADDING + 25 })), textMeasure));
+    const heading = only<NoteItem>(layout(objectsOf(textOf("# ab\ncd", { w: 100, h: 2 * NOTE_PADDING + 25 })), textMeasure));
 
     expect(fits.clipped).toBe(false);
     expect(heading.clipped).toBe(true);
   });
 
   it("keeps paragraphs apart", () => {
-    const item = only<NoteItem>(layout(objectsOf(textOf("ab\n\ncd", { w: 200, h: 200 })), measure));
+    const item = only<NoteItem>(layout(objectsOf(textOf("ab\n\ncd", { w: 200, h: 200 })), textMeasure));
 
     expect(item.lines.map((entry) => entry.text)).toEqual(["ab", "", "cd"]);
   });
 
   it("breaks a word wider than the note", () => {
-    const item = only<NoteItem>(layout(objectsOf(textOf("abcdefghijklmnop", { w: 32 + 2 * NOTE_PADDING, h: 200 })), measure));
+    const item = only<NoteItem>(layout(objectsOf(textOf("abcdefghijklmnop", { w: 32 + 2 * NOTE_PADDING, h: 200 })), textMeasure));
 
     expect(item.lines.length).toBeGreaterThan(1);
     expect(item.lines.map((entry) => entry.text).join("")).toBe("abcdefghijklmnop");
@@ -207,7 +207,7 @@ describe("layout of notes", () => {
   });
 
   it("clips when the lines overflow the height", () => {
-    const item = only<NoteItem>(layout(objectsOf(textOf("a b c d e f", { w: 12 + 2 * NOTE_PADDING, h: 22 + 2 * NOTE_PADDING })), measure));
+    const item = only<NoteItem>(layout(objectsOf(textOf("a b c d e f", { w: 12 + 2 * NOTE_PADDING, h: 22 + 2 * NOTE_PADDING })), textMeasure));
 
     expect(item.clipped).toBe(true);
     expect(item.textHeight).toBeCloseTo(22);
@@ -215,13 +215,13 @@ describe("layout of notes", () => {
   });
 
   it("keeps a line of spaces", () => {
-    const item = only<NoteItem>(layout(objectsOf(textOf("  ")), measure));
+    const item = only<NoteItem>(layout(objectsOf(textOf("  ")), textMeasure));
 
     expect(item.lines.map((entry) => entry.text)).toEqual(["  "]);
   });
 
   it("has no lines for empty text and defaults the size", () => {
-    const item = only<NoteItem>(layout(objectsOf(note("n", 0, 0, { props: { text: "", color: "#fff", size: 0, wrap: true } })), measure));
+    const item = only<NoteItem>(layout(objectsOf(note("n", 0, 0, { props: { text: "", color: "#fff", size: 0, wrap: true } })), textMeasure));
 
     expect(item.lines).toEqual([]);
     expect(item.size).toBe(fontSize(14));
@@ -233,7 +233,7 @@ describe("note text laid out at a width", () => {
   const textOf = (text: string, wrap: boolean) => note("n", 0, 0, { w: 20, h: 20, props: { text, color: "#fff", size: 10 * PX_PER_UNIT, wrap } });
 
   it("wraps at the given width, not the note's, so nothing is clipped away", () => {
-    const text = noteText(textOf("aaaa bbbb cccc", true), 30, measure);
+    const text = noteText(textOf("aaaa bbbb cccc", true), 30, textMeasure);
 
     expect(text.lines.map((entry) => entry.text)).toEqual(["aaaa ", "bbbb ", "cccc"]);
     expect(text.size).toBe(10);
@@ -242,7 +242,7 @@ describe("note text laid out at a width", () => {
   });
 
   it("keeps each line whole when wrap is off, whatever the width", () => {
-    const text = noteText(textOf("aaaa bbbb cccc\ndd", false), 10, measure);
+    const text = noteText(textOf("aaaa bbbb cccc\ndd", false), 10, textMeasure);
 
     expect(text.lines.map((entry) => entry.text)).toEqual(["aaaa bbbb cccc", "dd"]);
   });
@@ -254,14 +254,14 @@ describe("layout of images", () => {
   }
 
   it("carries only the box when unlabelled", () => {
-    const item = only<RenderItem>(layout(objectsOf(image()), measure));
+    const item = only<RenderItem>(layout(objectsOf(image()), textMeasure));
 
     expect(Object.keys(item).sort()).toEqual(["center", "corners", "id", "kind"]);
     expect(item.center).toEqual({ x: 20, y: 10 });
   });
 
   it("puts the label centered just below the box", () => {
-    const item = only<ImageItem>(layout(objectsOf(image({}, "Cellar")), measure));
+    const item = only<ImageItem>(layout(objectsOf(image({}, "Cellar")), textMeasure));
 
     expect(item.label).toMatchObject({ text: "Cellar", x: 20 });
     expect(item.label!.y).toBeGreaterThan(20);
@@ -269,7 +269,7 @@ describe("layout of images", () => {
   });
 
   it("puts a rotated image's label below its rotated corners, unrotated", () => {
-    const item = only<ImageItem>(layout(objectsOf(image({ rot: 90 }, "Cellar")), measure));
+    const item = only<ImageItem>(layout(objectsOf(image({ rot: 90 }, "Cellar")), textMeasure));
     const bottom = Math.max(...item.corners.map((corner) => corner.y));
 
     expect(bottom).toBeCloseTo(30);
@@ -278,8 +278,8 @@ describe("layout of images", () => {
   });
 
   it("moves the label by its offset", () => {
-    const plain = only<ImageItem>(layout(objectsOf(image({}, "Cellar")), measure));
-    const offset = only<ImageItem>(layout(objectsOf({ ...image({}, "Cellar"), props: { file: "a.png", natural_w: 40, natural_h: 20, label: "Cellar", label_at: { dx: 5, dy: -3 } } }), measure));
+    const plain = only<ImageItem>(layout(objectsOf(image({}, "Cellar")), textMeasure));
+    const offset = only<ImageItem>(layout(objectsOf({ ...image({}, "Cellar"), props: { file: "a.png", natural_w: 40, natural_h: 20, label: "Cellar", label_at: { dx: 5, dy: -3 } } }), textMeasure));
 
     expect(offset.label!.x).toBeCloseTo(plain.label!.x + 5);
     expect(offset.label!.y).toBeCloseTo(plain.label!.y - 3);

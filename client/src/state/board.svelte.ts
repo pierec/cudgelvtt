@@ -8,7 +8,7 @@ import { createView, viewScale } from "../domain/view";
 import type { View } from "../domain/view";
 import type { OpEvent } from "../domain/wire";
 import { createLayout } from "../render/layout";
-import type { Layout, Measure, RenderItem } from "../render/layout";
+import type { Layout, RenderItem, TextMeasure } from "../render/layout";
 import { POINT_DOT_RADIUS } from "../render/style";
 import { createSignal, unsubscribeAll } from "./signal";
 import type { Listenable, Unsubscribe } from "./signal";
@@ -58,9 +58,9 @@ export class Board {
   readonly opShown: Listenable<OpShown> = this.opsShown;
   readonly reset: Listenable<void> = this.resets;
 
-  constructor(sync: BoardSync, measure: Measure) {
+  constructor(sync: BoardSync, textMeasure: TextMeasure) {
     this.sync = sync;
-    this.layout = createLayout(measure);
+    this.layout = createLayout(textMeasure);
 
     this.unsubscribe = unsubscribeAll([
       sync.opApplied.on(({ event, before, after, own }) => this.showOp({ event, before, after, own })),

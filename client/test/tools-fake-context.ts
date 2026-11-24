@@ -15,7 +15,7 @@ import { POINT_DOT_RADIUS } from "../src/render/style";
 import type { ToolContext } from "../src/tools/context";
 import { objectsOf } from "./domain-fixtures";
 
-const measure = (text: string, size: number): number => text.length * size * 0.5;
+const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
 
 export interface FakeContextOptions {
   selection?: readonly string[];
@@ -42,7 +42,7 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
   let view: View = createView();
 
   const shown = (): Objects => previewedObjects(committed, previews);
-  const renderList = (): RenderItem[] => layout(shown(), measure, viewScale(view));
+  const renderList = (): RenderItem[] => layout(shown(), textMeasure, viewScale(view));
 
   const ctx: ToolContext = {
     get shown() {

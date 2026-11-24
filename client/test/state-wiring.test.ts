@@ -102,7 +102,7 @@ function seat() {
   // The clips started, and whether each is still playing.
   const clips: { playing: boolean }[] = [];
   const chamber = createChamber("/c/crypt", {
-    measure: (text, size) => text.length * size * 0.5,
+    textMeasure: (text, size) => text.length * size * 0.5,
     fetch: server.fetch,
     timer: (run) => {
       timers.add(run);

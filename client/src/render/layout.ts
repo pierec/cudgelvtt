@@ -11,7 +11,7 @@ import type { NoteLine } from "./note-text";
 import { DEFAULT_NOTE_SIZE, fontSize, IMAGE_LABEL_GAP_RATIO, IMAGE_LABEL_SIZE, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, LINE_WEIGHT_PIXELS, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
 
 // `mono` measures in the note font ([OBJ-9e]); otherwise in the label font.
-export type Measure = (text: string, size: number, face?: "mono") => number;
+export type TextMeasure = (text: string, size: number, face?: "mono") => number;
 
 const FIT_EPSILON = 1e-6;
 
@@ -73,10 +73,10 @@ export type BoxItem = Exclude<RenderItem, LineItem>;
 
 // Laid out at `scale`, the CSS pixels per world unit, which sets how large a `point` POI's dot and a line's width are
 // in the world ([UI-31]).
-export function layout(objects: Objects, measure: Measure, scale = PX_PER_UNIT): RenderItem[] {
+export function layout(objects: Objects, textMeasure: TextMeasure, scale = PX_PER_UNIT): RenderItem[] {
   const dot = POINT_DOT_RADIUS / scale;
 
-  return drawOrder(objects).map((object) => renderItem(object, objects, measure, dot, scale));
+  return drawOrder(objects).map((object) => renderItem(object, objects, textMeasure, dot, scale));
 }
 
 // Lays the board out again at `scale`, as `layout` does.
@@ -91,14 +91,14 @@ interface LaidOut {
 }
 
 // `layout`, reusing each object's item for as long as neither the object, nor any object its layout read, nor the
-// scale where it matters, nor what `measure` measures has changed, so a gesture or a zoom lays out only what it moved.
-export function createLayout(measure: Measure): Layout {
+// scale where it matters, nor what `textMeasure` measures has changed, so a gesture or a zoom lays out only what it moved.
+export function createLayout(textMeasure: TextMeasure): Layout {
   let laidOut = new Map<string, LaidOut>();
   let measured = "";
 
   return (objects, scale = PX_PER_UNIT) => {
     const dot = POINT_DOT_RADIUS / scale;
-    const fonts = measureFingerprint(measure);
+    const fonts = measureFingerprint(textMeasure);
     const previous = fonts === measured ? laidOut : new Map<string, LaidOut>();
 
     measured = fonts;
@@ -112,7 +112,7 @@ export function createLayout(measure: Measure): Layout {
       }
 
       const reads = new RecordedReads(objects);
-      const item = renderItem(object, reads, measure, dot, scale);
+      const item = renderItem(object, reads, textMeasure, dot, scale);
       if (!reads.whole) {
         laidOut.set(object.id, { object, read: reads.read, scale: scaleDependent(object) ? scale : undefined, item });
       }
@@ -143,10 +143,10 @@ function stillLaidOut(cached: LaidOut, object: BoardObject, objects: Objects, sc
 
 // Changes once the fonts text is measured in do, such as when the note font arrives. Measured at a note's own sizes,
 // since a browser rounds a few-pixel font's advances and could hide the change.
-function measureFingerprint(measure: Measure): string {
+function measureFingerprint(textMeasure: TextMeasure): string {
   const size = fontSize(DEFAULT_NOTE_SIZE);
 
-  return [measure(ADVANCE_SAMPLE, size, "mono"), measure(ADVANCE_SAMPLE, headingSize(size), "mono"), measure(ADVANCE_SAMPLE, size)].join(" ");
+  return [textMeasure(ADVANCE_SAMPLE, size, "mono"), textMeasure(ADVANCE_SAMPLE, headingSize(size), "mono"), textMeasure(ADVANCE_SAMPLE, size)].join(" ");
 }
 
 // The board as one object's layout sees it, recording each object it looks up; reading the whole board makes the
@@ -201,9 +201,9 @@ export function outlinePoints(item: BoxItem): Point[] {
   return item.kind === "room" || item.kind === "poi" ? item.outline : item.corners;
 }
 
-function renderItem(object: BoardObject, objects: Objects, measure: Measure, dot: number, scale: number): RenderItem {
+function renderItem(object: BoardObject, objects: Objects, textMeasure: TextMeasure, dot: number, scale: number): RenderItem {
   if (object.kind === "line") {
-    return lineItem(object, objects, measure, dot, scale);
+    return lineItem(object, objects, textMeasure, dot, scale);
   }
 
   const anchor = worldAnchor(object, objects);
@@ -220,22 +220,22 @@ function renderItem(object: BoardObject, objects: Objects, measure: Measure, dot
 
   switch (object.kind) {
     case "room":
-      return roomItem(base, object, objects, measure);
+      return roomItem(base, object, objects, textMeasure);
     case "poi":
-      return poiItem(base, object, objects, measure, dot);
+      return poiItem(base, object, objects, textMeasure, dot);
     case "note":
-      return noteItem(base, object, measure);
+      return noteItem(base, object, textMeasure);
     case "image":
-      return imageItem(base, object, measure);
+      return imageItem(base, object, textMeasure);
   }
 }
 
 // An image's label is centered just below the upright box bounding its rotated corners, and is never rotated ([UI-39]).
-function imageItem(base: ItemBase, object: ImageObject, measure: Measure): ImageItem {
+function imageItem(base: ItemBase, object: ImageObject, textMeasure: TextMeasure): ImageItem {
   const bottom = Math.max(...base.corners.map((corner) => corner.y));
   const below = { x: base.center.x, y: bottom + IMAGE_LABEL_SIZE * IMAGE_LABEL_GAP_RATIO };
 
-  return { ...base, kind: object.kind, ...labelOf(object.props, below, IMAGE_LABEL_SIZE, measure) };
+  return { ...base, kind: object.kind, ...labelOf(object.props, below, IMAGE_LABEL_SIZE, textMeasure) };
 }
 
 function outlinedItem(base: ItemBase, object: RoomObject | PoiObject, outline: Outline, label: Labelled): OutlinedItem {
@@ -246,28 +246,28 @@ function outlinedItem(base: ItemBase, object: RoomObject | PoiObject, outline: O
   return { ...base, kind: object.kind, rot: outline.rot, outline: [], radii: outline.radii, ...label };
 }
 
-function roomItem(base: ItemBase, object: RoomObject, objects: Objects, measure: Measure): OutlinedItem {
+function roomItem(base: ItemBase, object: RoomObject, objects: Objects, textMeasure: TextMeasure): OutlinedItem {
   const outline = worldOutline(object, objects);
 
-  return outlinedItem(base, object, outline, labelOf(object.props, labelAnchor(outline, base.center), ROOM_LABEL_SIZE, measure));
+  return outlinedItem(base, object, outline, labelOf(object.props, labelAnchor(outline, base.center), ROOM_LABEL_SIZE, textMeasure));
 }
 
 // A POI's label is centered just below its box, or below its dot for a `point` ([UI-31]).
-function poiItem(base: ItemBase, object: PoiObject, objects: Objects, measure: Measure, dot: number): OutlinedItem {
+function poiItem(base: ItemBase, object: PoiObject, objects: Objects, textMeasure: TextMeasure, dot: number): OutlinedItem {
   const outline = worldOutline(object, objects, dot);
   const bottom = object.props.shape === "point" ? base.center.y + dot : Math.max(...base.corners.map((corner) => corner.y));
   const below = { x: base.center.x, y: bottom + POI_LABEL_SIZE * POI_LABEL_GAP_RATIO };
 
-  return outlinedItem(base, object, outline, labelOf(object.props, below, POI_LABEL_SIZE, measure));
+  return outlinedItem(base, object, outline, labelOf(object.props, below, POI_LABEL_SIZE, textMeasure));
 }
 
-function labelOf(props: { label?: string; label_at?: LabelOffset } | undefined, at: Point, size: number, measure: Measure): Labelled {
+function labelOf(props: { label?: string; label_at?: LabelOffset } | undefined, at: Point, size: number, textMeasure: TextMeasure): Labelled {
   const text = String(props?.label ?? "");
 
-  return text ? { label: { text, ...offsetLabel(props, at), size, width: measure(text, size) } } : {};
+  return text ? { label: { text, ...offsetLabel(props, at), size, width: textMeasure(text, size) } } : {};
 }
 
-function lineItem(line: LineObject, objects: Objects, measure: Measure, dot: number, scale: number): LineItem {
+function lineItem(line: LineObject, objects: Objects, textMeasure: TextMeasure, dot: number, scale: number): LineItem {
   const { path, ends, bends, middles } = lineShape(line, objects, dot);
   const width = (LINE_WEIGHT_PIXELS[line.props?.weight] as number | undefined ?? LINE_WEIGHT_PIXELS.fine) / scale;
   const middle = pointAlong(path, pathLength(path) / 2);
@@ -289,7 +289,7 @@ function lineItem(line: LineObject, objects: Objects, measure: Measure, dot: num
     path,
     width,
     dash: line.props?.dash ?? "solid",
-    ...labelOf(line.props, middle, LINE_LABEL_SIZE, measure),
+    ...labelOf(line.props, middle, LINE_LABEL_SIZE, textMeasure),
   };
 }
 
@@ -306,18 +306,18 @@ export interface NoteText {
   lines: NoteLine[];
 }
 
-export function noteText(object: NoteObject, textWidth: number, measure: Measure): NoteText {
+export function noteText(object: NoteObject, textWidth: number, textMeasure: TextMeasure): NoteText {
   const size = fontSize(object.props?.size || DEFAULT_NOTE_SIZE);
-  const advance = (at: number): number => measure(ADVANCE_SAMPLE, at, "mono") / ADVANCE_SAMPLE.length;
+  const advance = (at: number): number => textMeasure(ADVANCE_SAMPLE, at, "mono") / ADVANCE_SAMPLE.length;
   const lines = layoutNoteText(String(object.props?.text ?? ""), { size, wrap: object.props?.wrap !== false, textWidth, advance });
 
   return { size, advance: advance(size), headingAdvance: advance(headingSize(size)), lines };
 }
 
-function noteItem(base: ItemBase, object: NoteObject, measure: Measure): NoteItem {
+function noteItem(base: ItemBase, object: NoteObject, textMeasure: TextMeasure): NoteItem {
   const textWidth = Math.max(0, object.w - 2 * NOTE_PADDING);
   const textHeight = Math.max(0, object.h - 2 * NOTE_PADDING);
-  const text = noteText(object, textWidth, measure);
+  const text = noteText(object, textWidth, textMeasure);
 
   return {
     ...base,

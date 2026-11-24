@@ -10,7 +10,7 @@ import { note, opEvent, room } from "./domain-fixtures";
 import { fakeSync } from "./state-fake-sync";
 import type { FakeSync } from "./state-fake-sync";
 
-const measure = (text: string, size: number): number => text.length * size * 0.5;
+const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
 
 const types = (ops: readonly ObjectOpDraft[]): string[] => ops.map((op) => op.type);
 
@@ -22,7 +22,7 @@ describe("the edits", () => {
 
   beforeEach(() => {
     sync = fakeSync();
-    board = new Board(sync, measure);
+    board = new Board(sync, textMeasure);
     selection = new Selection();
     edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, grid: () => 20 });
     sync.snapshotOf(room("r", 0, 0, 40, 40), room("s", 100, 0, 40, 40), note("n", 0, 100));

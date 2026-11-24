@@ -9,10 +9,10 @@ import { layout } from "../src/render/layout";
 import type { LineItem, OutlinedItem, RenderItem } from "../src/render/layout";
 import { line, note, objectsOf, poi, point, room } from "./domain-fixtures";
 
-const measure = (text: string, size: number): number => text.length * size * 0.5;
+const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
 
 function handlesOfOne(object: BoardObject): { item: RenderItem; roles: HandleRole[]; handles: ReturnType<typeof handlesOf> } {
-  const [item] = layout(objectsOf(object), measure);
+  const [item] = layout(objectsOf(object), textMeasure);
   const handles = handlesOf(item!, object);
 
   return { item: item!, roles: handles.map((handle) => handle.role), handles };
@@ -44,7 +44,7 @@ describe("handles of a box", () => {
   });
 
   it("offers none without the object", () => {
-    const [item] = layout(objectsOf(room("r", 0, 0, 10, 10)), measure);
+    const [item] = layout(objectsOf(room("r", 0, 0, 10, 10)), textMeasure);
 
     expect(handlesOf(item!, undefined)).toEqual([]);
   });

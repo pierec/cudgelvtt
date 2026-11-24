@@ -41,7 +41,7 @@ export class Chamber {
     this.ports = ports;
     this.storage = ports.storage;
     this.sync = new Sync(chamberPath, ports.fetch);
-    this.board = new Board(this.sync, ports.measure);
+    this.board = new Board(this.sync, ports.textMeasure);
     this.edits = new Edits({ chamberPath, sync: this.sync, board: this.board, selection: this.selection, grid: () => this.interaction.grid() });
     this.naming = new Naming({
       rename: (name) => this.sync.rename(name),

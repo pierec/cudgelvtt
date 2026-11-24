@@ -6,10 +6,10 @@ import type { NoteItem } from "../src/render/layout";
 import { noteCaretAt } from "../src/render/note-caret";
 import { note, objectsOf } from "./domain-fixtures";
 
-const measure = (text: string, size: number): number => text.length * size * 0.5;
+const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
 
 function itemOf(object: NoteObject): NoteItem {
-  const item = layout(objectsOf(object), measure)[0];
+  const item = layout(objectsOf(object), textMeasure)[0];
 
   expect(item?.kind).toBe("note");
 

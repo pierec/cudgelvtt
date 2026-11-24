@@ -14,14 +14,14 @@ import { createSignal } from "../src/state/signal";
 import type { Signal } from "../src/state/signal";
 import { opEvent, room } from "./domain-fixtures";
 
-const measure = (text: string, size: number): number => text.length * size * 0.5;
+const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
 
 function objectsOf(...objects: BoardObject[]): Objects {
   return new Map(objects.map((object) => [object.id, object]));
 }
 
 function shownOp(event: OpEvent, before: Objects, after: Objects, own = false): OpShown {
-  return { event, before, after, renderListBefore: layout(before, measure), own };
+  return { event, before, after, renderListBefore: layout(before, textMeasure), own };
 }
 
 const DELETED = shownOp(opEvent(2, { op_id: "o", type: "delete", id: "r" }), objectsOf(room("r", 0, 0, 40, 40)), objectsOf());

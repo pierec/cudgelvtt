@@ -9,7 +9,7 @@ import type { AnimationLooks } from "./animation/frame";
 import { gridLines } from "./grid";
 import type { Handle } from "./handles";
 import { outlinePoints } from "./layout";
-import type { ItemLabel, LineItem, Measure, NoteItem, OutlinedItem, RenderItem } from "./layout";
+import type { ItemLabel, LineItem, NoteItem, OutlinedItem, RenderItem, TextMeasure } from "./layout";
 import { headingSize, weightRuns } from "./note-text";
 import type { LabelText, Overlay, StrokeShown } from "./overlay";
 import type { Palette } from "./palette";
@@ -43,7 +43,7 @@ export interface ImageSource {
 // pixels with rounded advances that no longer match the glyphs once the view scales them up.
 const TEXT_SCALE = PX_PER_UNIT;
 
-export function noteMeasurer(context: CanvasRenderingContext2D): Measure {
+export function noteMeasurer(context: CanvasRenderingContext2D): TextMeasure {
   return (text, size, face) => {
     context.font = `${size * TEXT_SCALE}px ${face === "mono" ? NOTE_FONT : LABEL_FONT}`;
     return context.measureText(text).width / TEXT_SCALE;

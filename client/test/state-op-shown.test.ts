@@ -8,7 +8,7 @@ import type { OpShown } from "../src/state/board.svelte";
 import type { ChamberPorts } from "../src/state/ports";
 import { opEvent, room } from "./domain-fixtures";
 
-const measure = (text: string, size: number): number => text.length * size * 0.5;
+const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
 
 function snapshotOf(...objects: BoardObject[]): Snapshot {
   return { client_id: "me", meta: { name: "Crypt", skull: false }, seq: 1, objects, peers: [{ client_id: "me", name: "Alda" }] };
@@ -29,7 +29,7 @@ describe("the chamber's shown ops", () => {
     send = (name, data) => controller.enqueue(encoder.encode(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`));
 
     const ports: ChamberPorts = {
-      measure,
+      textMeasure,
       fetch: () => Promise.resolve(new Response(body)),
       timer: () => () => {},
       navigate: () => {},

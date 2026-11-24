@@ -12,7 +12,7 @@ import { fakeSync } from "./state-fake-sync";
 import type { FakeSync } from "./state-fake-sync";
 import { NO_MODIFIERS, SHIFT } from "./tools-fake-context";
 
-const measure = (text: string, size: number): number => text.length * size * 0.5;
+const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
 
 const pointer = (x: number, y: number): PointerAt => ({ world: { x, y }, client: { x: x * 4, y: y * 4 } });
 
@@ -27,7 +27,7 @@ describe("the interaction", () => {
 
   beforeEach(() => {
     sync = fakeSync();
-    board = new Board(sync, measure);
+    board = new Board(sync, textMeasure);
     selection = new Selection();
     const edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, grid: () => interaction.grid() });
     heard = [];

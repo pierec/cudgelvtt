@@ -9,7 +9,7 @@ import { opEvent, room } from "./domain-fixtures";
 import { fakeSync } from "./state-fake-sync";
 import type { FakeSync } from "./state-fake-sync";
 
-const measure = (text: string, size: number): number => text.length * size * 0.5;
+const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
 
 function patching(id: string, patch: ObjectPatch): Preview {
   const preview = createPreview();
@@ -25,7 +25,7 @@ describe("the board", () => {
 
   beforeEach(() => {
     sync = fakeSync();
-    board = new Board(sync, measure);
+    board = new Board(sync, textMeasure);
     sync.snapshotOf(room("r", 0, 0, 40, 40));
     layouts = 0;
     board.changed.on(() => void layouts++);
