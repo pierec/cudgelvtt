@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.76.
+Status: v0.77.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -400,6 +400,26 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [SYNC-11] The `op` event of a batch lists in `op.ops` only the ops that applied, in the order they applied.
 - [SYNC-11b] Each `delete` in a batch's `op` event carries its own `effects` and `deleted` ids, as that delete alone would ([LINE-4b], [ROOM-6d]).
 - [SYNC-12] A user action, undo or redo that comes to several ops sends them as one `batch`; one that comes to a single op sends it plain.
+- [SYNC-13] A seat sends an op the server never answered again, with the same `op_id`, until the server answers it, its echo arrives, or a resync snapshot settles it ([OPS-8]).
+- [SYNC-13b] The server never answered an op when its request fails, gets no response within the client's timeout, or gets status 502, 503 or 504 without an `error` in its body; any other answer settles the op.
+- [SYNC-13c] A resent op carries `age_ms` ([OPS-8c]); its first send carries none.
+- [SYNC-13d] A resent op whose earlier send was applied is applied once: its echo stops the resending, and an answer at or below the seq of the resync snapshot settles it.
+- [SYNC-13e] A resent op keeps its preview until it is echoed or refused ([SYNC-7b]).
+- [SYNC-13f] A resent op that is refused is settled like any refused op: its preview is discarded and a transient notice says why ([UNDO-11], [UI-11]).
+- [SYNC-13g] A resend refused as `stale_op` shows a notice saying the change was not confirmed in time and the board shows what the server kept, never that it was refused.
+- *(informative)* The client waits 250, 500, 1000 and 2000 ms, then 4000 ms repeatedly, between resends, and gives up on a request after 10 s; these are code constants covered by unit tests.
+- [SYNC-14] A single op the server never answered leaves the event stream open: the board does not resync and the undo history is kept.
+- [SYNC-14b] A second op in a row that the server never answered drops the event stream, which reopens with a fresh snapshot ([SYNC-6]).
+- [SYNC-14c] When the event stream reopens, an op waiting to be resent is sent at once, without waiting out the rest of its delay.
+- [SYNC-14d] An image upload the server never answered is not retried: it shows a transient notice and leaves the event stream open.
+- [SYNC-15] While the event stream is disconnected or resyncing, edits are paused: an edit from a tool, a key, paste, the popover, the top bar, undo, redo or an image drop sends no op and no upload, and shows the transient notice "Edits are paused until the connection returns."
+- [SYNC-15b] Edits resume once the resync snapshot applies.
+- [SYNC-15c] While edits are paused, viewing, panning, zooming, selecting, copying and choosing a tool still work.
+- [SYNC-15d] A gesture under way when edits pause is refused at release: its preview is discarded and the paused notice shows.
+- [SYNC-15e] An op the server has not answered does not pause edits while the event stream is open; an edit made meanwhile is sent after it ([SYNC-10]).
+- [SYNC-15f] A note's text committed while edits are paused is held: the board draws it on the note, and it is committed once the resync snapshot applies ([UI-42e]).
+- [SYNC-15g] Held note text whose note is gone once the resync snapshot applies is dropped and sends no op ([UI-42g]).
+- [SYNC-15h] A chamber name committed while edits are paused is refused, and the chamber name field keeps the typed text.
 
 ## UNDO — Undo & redo
 
@@ -856,6 +876,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-67e] Panning with Space, the middle or right button, or the pan tool follows the pointer from its first pixel ([UI-1c]).
 - [UI-67f] A double-click acts at the point where its second press began, not where it was released.
 - [UI-67g] A double-click whose second press became a drag ([UI-67d]) is no double-click: it removes no vertex or bend, opens no note page and finishes no polygon, while the drag still acts.
+- [UI-69] The disconnected banner and the resyncing indicator each also say "Edits are paused." ([UI-11]).
 
 ## TRACE — Traceability
 
@@ -877,6 +898,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.77: a seat resends an op the server never answered (a failed request, no response within the client's timeout, or a 502, 503 or 504 from a gateway without an error code), with the same `op_id` and with `age_ms` on resends only, in order and one op in flight, keeping the op's preview until it is echoed or refused; the server's dedupe applies a resent op once. A `stale_op` answer says the change was not confirmed in time, since the op may already have applied. One unanswered op no longer drops the event stream, so it no longer costs a resync and the undo history; a second in a row still does, and a reopened stream resends at once. Image uploads are not retried. While the stream is disconnected or resyncing, edits are paused and refused with a notice, and the banner and the resyncing indicator say so; a gesture under way is refused at release, note text is held, drawn on the note and committed after the resync, and the chamber name field keeps its text. An op still being resent does not pause edits. Known gap: tabs of one browser share a `client_id`, so another tab sending 16 ops during a resend can push the op out of the [OPS-8] dedupe window and let it apply twice; this is accepted as rare. No wire or storage change. Added [SYNC-13] to [SYNC-13g], [SYNC-14] to [SYNC-14d], [SYNC-15] to [SYNC-15h], [UI-69].
 - v0.76: a click on an object a line is attached to hits that object, not the line, beyond the line's drawn end. Before, a line drawn later than a `point` POI covered most of its dot, because a line is hit a few pixels beyond its drawn path, so clicking or dragging a POI used as a line's anchor selected or moved the line. Now, inside the drawn outline of an object a line's end is attached to, a click or press whose nearest point on the drawn line is the line's end at that object hits the object, for any kind of object and whether or not the line is selected. Elsewhere the line is hit as before, so a line drawn inside the room it is attached to can still be clicked along its length, and a line still wins over objects it is not attached to, such as a map image it crosses. The end handles of the one selected line keep their priority, so dragging from an attached end's handle still moves that end. No op, wire or storage change. Added [UI-68], [UI-68b], [UI-68c].
 - v0.75: a double-click acts where its second press began, as a click acts where its press began, so it hits what a single click at the same spot would. A double-click whose second press became a drag is no double-click, so dragging a vertex or bend right after clicking it no longer removes it, and dragging a note right after clicking it no longer opens its page. The browser still decides what counts as a double-click. Ops, wire and storage are unchanged. Added [UI-67f], [UI-67g].
 - v0.74: a click survives the small movement of a quick press, especially on a touchpad. A left press released no more than 4 CSS pixels from where it began along each axis, at any zoom, is a click acting where the press began. Until the pointer goes farther along either axis, the press moves, resizes and draws nothing, so a quick click no longer nudges the object under it, adds a tiny room or POI, or drops a polygon vertex. Beyond that it is a drag that follows the pointer from the press and never turns back into a click. Panning still follows from the first pixel. Ops, wire and storage are unchanged. Added [UI-67], [UI-67b], [UI-67c], [UI-67d], [UI-67e].
