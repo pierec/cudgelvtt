@@ -890,6 +890,25 @@ def _(vtt: Vtt):
     sole_page(vtt).restore_connection(hold_snapshot=True)
 
 
+@given("the connection returned with the snapshot delayed")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    page.restore_connection(hold_snapshot=True)
+    expect_eventually(page.resyncing_visible, RECEIVE_SECONDS, "the resyncing indicator appearing")
+
+
+@then(rx("the disconnected banner says {text}", text=QUOTED("text")))
+def _(vtt: Vtt, text: str):
+    page = sole_page(vtt)
+    expect_eventually(lambda: text in page.disconnected_banner_text(), RECEIVE_SECONDS, f"the disconnected banner saying {text!r}")
+
+
+@then(rx("the resyncing indicator says {text}", text=QUOTED("text")))
+def _(vtt: Vtt, text: str):
+    page = sole_page(vtt)
+    expect_eventually(lambda: text in page.resyncing_text(), RECEIVE_SECONDS, f"the resyncing indicator saying {text!r}")
+
+
 @then("the resyncing indicator is visible")
 def _(vtt: Vtt):
     page = sole_page(vtt)

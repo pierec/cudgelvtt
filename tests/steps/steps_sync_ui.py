@@ -1,12 +1,14 @@
 """Step definitions: sync_ui."""
 
+import time
+
 from pytest_bdd import given, then, when
 
 from steps import objects as objs
 from steps.chamber import Chamber
 from steps.harness import approx, expect_eventually
-from steps.rx import INT, OPT, POINT, QUOTED, WHO, Fragment, rx
-from steps.steps_common import RECEIVE_SECONDS
+from steps.rx import INT, NUM, OPT, POINT, QUOTED, S, WHO, Fragment, rx
+from steps.steps_common import RECEIVE_SECONDS, expect_applied, sole_page
 from steps.vtt import Vtt
 
 SECOND_TAB = "Alice's rejoined tab"
@@ -14,6 +16,8 @@ NOTE_ROW = (20, 20)
 NOTE_SPACING = 50
 SELECTED_NOTES = 3
 RENDER_TOLERANCE = 0.01
+KEEP_SECONDS = 1.5
+RESYNC_QUIET_SECONDS = 0.5
 THROUGH = OPT(" through ", Fragment(INT("steps").regex + " intermediate positions", INT("steps").casts))
 
 
@@ -158,3 +162,160 @@ def _(vtt: Vtt, who: str, nick: str):
     page = vtt.chamber_page(who)
     object_id = vtt.objects.id_of(nick)
     expect_eventually(lambda: object_id not in page.draw_order(), RECEIVE_SECONDS, f"{nick!r} leaving {who}'s render list")
+
+
+def first_op_resends(page: Chamber) -> list[dict]:
+    """The op requests carrying the op id of the first op request since the mark, once it was sent at least twice."""
+    requests = page.op_requests()
+    if not requests:
+        return []
+    op_id = requests[0]["body"]["op_id"]
+    same = [r for r in requests if isinstance(r["body"], dict) and r["body"].get("op_id") == op_id]
+    return same if len(same) >= 2 else []
+
+
+def lost_op_requests(page: Chamber) -> list[dict]:
+    return [r for r in page.op_requests() if r["status"] == 0 and r["end"] is not None]
+
+
+@given(rx("{who}'s next op will be lost before it reaches the server", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.chamber_page(who).lose_next_ops(1)
+
+
+@given(rx("{who}'s next {n} ops will be lost before they reach the server", who=WHO(), n=INT("n")))
+def _(vtt: Vtt, who: str, n: int):
+    vtt.chamber_page(who).lose_next_ops(n)
+
+
+@given(rx("the reply to {who}'s next op will be lost", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.chamber_page(who).lose_next_reply()
+
+
+@given(rx("{who}'s op requests fail", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.chamber_page(who).fail_ops()
+
+
+@given(rx("{who}'s next op will be answered with status {status} and no error code", who=WHO(), status=INT("status")))
+def _(vtt: Vtt, who: str, status: int):
+    vtt.chamber_page(who).answer_next_op(status, None)
+
+
+@given(rx("{who}'s next op will be answered with status {status} and the code {code}", who=WHO(), status=INT("status"), code=QUOTED("code")))
+def _(vtt: Vtt, who: str, status: int, code: str):
+    vtt.chamber_page(who).answer_next_op(status, {"error": code})
+
+
+@given(rx("{who}'s next upload will be lost", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.chamber_page(who).lose_next_upload()
+
+
+@given(rx("{who} tried to place a note", who=WHO()))
+@when(rx("{who} tries to place a note", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.chamber_page(who).try_place_note()
+
+
+@when(rx("{who} tries to undo", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    page.settle()
+    page.press_key("Control+Z")
+    page.settle()
+
+
+@when(rx("another member deletes {nick} meanwhile", nick=QUOTED("nick")))
+def _(vtt: Vtt, nick: str):
+    expect_applied(vtt.post_op(vtt.helper.name, objs.delete_op(vtt.objects.id_of(nick))))
+
+
+@when(rx("{who} types the chamber name {name} in the top bar", who=WHO(), name=QUOTED("name")))
+def _(vtt: Vtt, who: str, name: str):
+    page = vtt.chamber_page(who)
+    page.rename_chamber(name)
+    page.settle()
+
+
+@then(rx("{who} sent the op again with the same op id", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    expect_eventually(lambda: first_op_resends(page), RECEIVE_SECONDS, f"{who} sending the first op again with its op id; sent: {[r['body'] for r in page.op_requests()]}")
+
+
+@then(rx("only {who}'s retry carries an age", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    first, retry, *_ = expect_eventually(lambda: first_op_resends(page), RECEIVE_SECONDS, f"{who} sending the first op again")
+    assert "age_ms" not in first["body"], f"{who}'s first send of the op carries an age: {first['body']}"
+    age = retry["body"].get("age_ms")
+    assert isinstance(age, int) and not isinstance(age, bool) and age >= 0, f"{who}'s retry carries no non-negative integer age_ms: {retry['body']}"
+
+
+@then(rx("{who}'s render list keeps showing {nick} at {at}", who=WHO(), nick=QUOTED("nick"), at=POINT()))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
+    time.sleep(KEEP_SECONDS)
+    object_id = vtt.objects.id_of(nick)
+    page = vtt.chamber_page(who)
+    assert object_id in page.draw_order(), f"{nick!r} left {who}'s render list"
+    left, top = render_anchor(vtt, who, nick)
+    assert approx(left, x, RENDER_TOLERANCE) and approx(top, y, RENDER_TOLERANCE), f"{who}'s render list shows {nick!r} at ({left}, {top}), expected ({x}, {y})"
+
+
+@then(rx("{who}'s board resyncs after the second lost op", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    lost = expect_eventually(lambda: lost_op_requests(page)[1:2], RECEIVE_SECONDS, f"{who} losing a second op request in a row")
+    second_end = lost[0]["end"]
+    expect_eventually(lambda: any(t > second_end for t in page.snapshot_times()), RECEIVE_SECONDS, f"{who}'s board resyncing after the second lost op request")
+
+
+@then(rx("{who}'s board did not resync", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    page.barrier()
+    time.sleep(RESYNC_QUIET_SECONDS)
+    resyncs = page.snapshots_since_mark()
+    assert resyncs == 0, f"{who}'s board received {resyncs} snapshot(s) during the scenario"
+
+
+@then(rx("{who} resends the op within {seconds} second{s} of the connection returning", who=WHO(), seconds=NUM("seconds"), s=S()))
+def _(vtt: Vtt, who: str, seconds: float):
+    page = vtt.chamber_page(who)
+    restored = page.restored_at()
+    assert restored is not None, f"{who}'s connection never returned"
+    deadline = restored + seconds * 1000
+
+    def resent() -> bool:
+        return any(restored <= r["start"] <= deadline for r in page.op_requests())
+
+    expect_eventually(resent, RECEIVE_SECONDS, f"{who} resending the op within {seconds} s of the connection returning; op requests started at {[r['start'] - restored for r in page.op_requests()]} ms from it")
+
+
+@then(rx("{who} sent no upload", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    page.barrier()
+    uploads = page.upload_requests()
+    assert uploads == [], f"{who} sent {len(uploads)} upload(s)"
+
+
+@then(rx("the chamber name field shows {name}", name=QUOTED("name")))
+def _(vtt: Vtt, name: str):
+    page = sole_page(vtt)
+    page.barrier()
+    shown = page.chamber_name()
+    assert shown == name, f"the chamber name field shows {shown!r}, expected {name!r}"
+
+
+@then(rx("{who}'s board draws {text} on {nick}", who=WHO(), text=QUOTED("text"), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, text: str, nick: str):
+    page = vtt.chamber_page(who)
+    object_id = vtt.objects.id_of(nick)
+
+    def drawn() -> str:
+        return " ".join(line.get("text", "") for line in page.render_entry(object_id).get("lines", []))
+
+    expect_eventually(lambda: text in drawn(), RECEIVE_SECONDS, f"{who}'s board drawing {text!r} on {nick!r}")

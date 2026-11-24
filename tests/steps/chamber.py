@@ -273,6 +273,7 @@ class Chamber:
         self._mark = 0
         self._network_mark = 0
         self._sound_mark = 0
+        self._snapshot_mark = 0
         self._note_slot = 0
         self._canvas_checked = False
         self._dialog: Dialog | None = None
@@ -637,6 +638,7 @@ class Chamber:
         self._mark = len(requests)
         self._network_mark = len(self._network_ops)
         self._sound_mark = len(self.sound_plays())
+        self._snapshot_mark = self.snapshots_received()
 
     def sent_requests(self, since_mark: bool = True) -> list[JSON]:
         return self._verified_requests(since_mark)
@@ -753,6 +755,43 @@ class Chamber:
 
     def rejection_armed(self) -> bool:
         return bool(self._eval("() => window.__probe.rejections.length > 0"))
+
+    def lose_next_ops(self, n: int = 1) -> None:
+        """The next `n` op requests fail without reaching the server."""
+        self._eval("(n) => window.__probe.loseOps(n)", n)
+
+    def lose_next_reply(self) -> None:
+        """The next op request reaches the server, but its reply is lost."""
+        self._eval("() => window.__probe.loseReplies(1)")
+
+    def fail_ops(self) -> None:
+        """Every op request fails without reaching the server until `restore_connection()`."""
+        self._eval("() => window.__probe.failOps()")
+
+    def answer_next_op(self, status: int, body: JSON | None) -> None:
+        """The next op request is answered with `status` and `body` (None for an empty body) without reaching the server."""
+        self._eval("([status, body]) => window.__probe.answerNextOp(status, body)", [status, body])
+
+    def lose_next_upload(self) -> None:
+        self._eval("() => window.__probe.loseUploads(1)")
+
+    def op_requests(self, since_mark: bool = True) -> list[JSON]:
+        """The op requests this tab made, answered or not, each with its `body`, `start`, `end`, `status` and `synthetic`."""
+        return [r for r in self.sent_requests(since_mark) if r["kind"] == "op"]
+
+    def upload_requests(self, since_mark: bool = True) -> list[JSON]:
+        return [r for r in self.sent_requests(since_mark) if r["kind"] == "upload"]
+
+    def snapshot_times(self) -> list[float]:
+        """When each snapshot reached the page, on the probe's epoch clock."""
+        return list(self._eval("() => window.__probe.snapshotTimes"))
+
+    def restored_at(self) -> float | None:
+        """When `restore_connection()` last let the connection back, on the probe's epoch clock."""
+        return self._eval("() => window.__probe.restoredAt")
+
+    def snapshots_since_mark(self) -> int:
+        return self.snapshots_received() - self._snapshot_mark
 
     def move(self, point: Point) -> None:
         x, y = self.screen_point(point)
@@ -1119,6 +1158,12 @@ class Chamber:
             if not taken and self._on_screen((x + right, y + bottom)):
                 return x, y
         return NOTE_LATTICE[self._note_slot % len(NOTE_LATTICE)]
+
+    def try_place_note(self) -> None:
+        """Note tool, a click at the next free lattice point, and Esc with no text, expecting nothing to be sent."""
+        self.click_with_tool("note", self._free_note_point(), settle=False)
+        self.press_key("Escape")
+        self.settle()
 
     def place_note(self, nick: str, at: Point | None = None, settle: bool = True) -> None:
         """Note tool, a click, and Esc with no text; the nickname is attached to the object the add creates.
@@ -1687,6 +1732,16 @@ class Chamber:
 
     def resyncing_visible(self) -> bool:
         return self.loc("resyncing_indicator").is_visible()
+
+    def disconnected_banner_text(self) -> str:
+        return self.loc("disconnected_banner").inner_text() if self.disconnected_banner_visible() else ""
+
+    def resyncing_text(self) -> str:
+        return self.loc("resyncing_indicator").inner_text() if self.resyncing_visible() else ""
+
+    def notice_messages(self) -> list[str]:
+        """The text of each shown transient notice; an entry without a `message` is read as its own text."""
+        return [str(n.get("message", "")) if isinstance(n, dict) else str(n) for n in self.notices()]
 
     def rejoin_overlay_visible(self) -> bool:
         return self.loc("rejoin_overlay").is_visible()

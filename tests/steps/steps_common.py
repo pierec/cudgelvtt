@@ -784,6 +784,11 @@ def _(vtt: Vtt, who: str):
     vtt.chamber_page(who).reject_next_op()
 
 
+@given(rx("the server will reject {who}'s next op with {code}", who=WHO(), code=QUOTED("code")))
+def _(vtt: Vtt, who: str, code: str):
+    vtt.chamber_page(who).reject_next_op(code)
+
+
 
 @then("the op is applied")
 def _(vtt: Vtt):
@@ -958,6 +963,16 @@ def _(vtt: Vtt, who: str, n: int):
     if n == 0:
         vtt.chamber_page(who).barrier()
     expect_eventually(lambda: len(vtt.chamber_page(who).notices()) == n, RECEIVE_SECONDS, f"{who} having {n} notice(s)")
+
+
+@then(rx("{who} sees a notice saying {text}", who=WHO(), text=QUOTED("text")))
+def _(vtt: Vtt, who: str, text: str):
+    page = vtt.chamber_page(who)
+
+    def shown() -> bool:
+        return any(text.casefold() in message.casefold() for message in page.notice_messages())
+
+    expect_eventually(shown, RECEIVE_SECONDS, f"{who} seeing a notice saying {text!r}; shown: {page.notice_messages()}")
 
 
 @then(rx("{who} has no notices", who=WHO()))

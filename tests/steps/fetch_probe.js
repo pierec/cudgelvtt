@@ -13,6 +13,13 @@
     lost: false,
     opDelayMs: 0,
     rejections: [],
+    answers: [],
+    lostOps: 0,
+    lostReplies: 0,
+    opsFailing: false,
+    lostUploads: 0,
+    snapshotTimes: [],
+    restoredAt: null,
     streams: new Set(),
   });
 
@@ -33,7 +40,10 @@
       const name = (frame.match(/^event: *(.*)$/m) || [])[1];
       const data = (frame.match(/^data: *(.*)$/m) || [])[1];
       if (!data || (name !== "snapshot" && name !== "op")) continue;
-      if (name === "snapshot") probe.snapshots += 1;
+      if (name === "snapshot") {
+        probe.snapshots += 1;
+        probe.snapshotTimes.push(epoch());
+      }
       try {
         const seq = JSON.parse(data).seq;
         if (typeof seq === "number") probe.deliveredSeq = Math.max(probe.deliveredSeq, seq);
@@ -145,6 +155,19 @@
     Object.assign(entry, await readBody(input, init));
 
     try {
+      if (losesBeforeServer(kind)) {
+        entry.synthetic = true;
+        throw new TypeError("Failed to fetch");
+      }
+
+      if (kind === "op" && probe.answers.length) {
+        entry.synthetic = true;
+        const { status, body } = probe.answers.shift();
+        entry.status = status;
+        entry.end = epoch();
+        return new Response(body === null ? "" : JSON.stringify(body), { status, headers: body === null ? {} : { "Content-Type": "application/json" } });
+      }
+
       if (kind === "op" && probe.rejections.length) {
         entry.synthetic = true;
         entry.status = 422;
@@ -157,6 +180,11 @@
       const parsed = await response.clone().json().catch(() => null);
       entry.seq = parsed && typeof parsed.seq === "number" ? parsed.seq : null;
       entry.status = response.status;
+      if (kind === "op" && probe.lostReplies > 0) {
+        probe.lostReplies -= 1;
+        entry.replyLost = true;
+        throw new TypeError("Failed to fetch");
+      }
       if (kind === "op" && probe.opDelayMs) await sleep(probe.opDelayMs);
       entry.end = epoch();
       return response;
@@ -165,6 +193,19 @@
       entry.end = epoch();
       throw error;
     }
+  }
+
+  function losesBeforeServer(kind) {
+    if (kind === "op" && probe.opsFailing) return true;
+    if (kind === "op" && probe.lostOps > 0) {
+      probe.lostOps -= 1;
+      return true;
+    }
+    if (kind === "upload" && probe.lostUploads > 0) {
+      probe.lostUploads -= 1;
+      return true;
+    }
+    return false;
   }
 
   window.fetch = function (input, init) {
@@ -189,13 +230,30 @@
   };
   probe.restoreConnection = (holdSnapshot) => {
     probe.lost = false;
+    probe.opsFailing = false;
     probe.gated = Boolean(holdSnapshot);
+    probe.restoredAt = epoch();
   };
   probe.delayOps = (ms) => {
     probe.opDelayMs = ms;
   };
   probe.rejectNextOp = (code) => {
     probe.rejections.push(code);
+  };
+  probe.loseOps = (n) => {
+    probe.lostOps += n;
+  };
+  probe.loseReplies = (n) => {
+    probe.lostReplies += n;
+  };
+  probe.failOps = () => {
+    probe.opsFailing = true;
+  };
+  probe.answerNextOp = (status, body) => {
+    probe.answers.push({ status, body });
+  };
+  probe.loseUploads = (n) => {
+    probe.lostUploads += n;
   };
   probe.drain = () => probe.requests.splice(0, probe.requests.length);
 })();
