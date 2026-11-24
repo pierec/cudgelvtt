@@ -42,6 +42,8 @@ VIEWPORT = {"width": 1280, "height": 800}
 ACTION_TIMEOUT_MS = 5000
 ECHO_SECONDS = 5.0
 QUIET_SECONDS = 0.15
+RESEND_QUIET_SECONDS = 0.4  # longer than the client's first resend delay of 250 ms
+UNANSWERED_STATUSES = (0, 502, 503, 504)
 AGREEMENT_SECONDS = 1.0
 DEFAULT_REJECTION = "invalid_size"
 PICK_INSET = 3.0
@@ -720,7 +722,7 @@ class Chamber:
             before = sends()
             if any(r["end"] is None for r in before):
                 return False
-            time.sleep(QUIET_SECONDS)
+            time.sleep(RESEND_QUIET_SECONDS if before and before[-1]["status"] in UNANSWERED_STATUSES else QUIET_SECONDS)
             after = sends()
             return len(after) == len(before) and all(r["end"] is not None for r in after)
 
