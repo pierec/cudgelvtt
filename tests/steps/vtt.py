@@ -90,6 +90,7 @@ class Vtt:
         self.replies: list[Reply] = []
         self.op_replies: list[Reply] = []
         self.last_upload: JSON | None = None
+        self.held_assets: dict[str, Reply] = {}
         self.last_page: Reply | None = None
         self.chamber_pages: dict[str, "Chamber"] = {}
         self.clipboard_cleared = False

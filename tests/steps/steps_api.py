@@ -22,6 +22,7 @@ UPLOADS = {
 }
 IMAGE_FORMAT = ENUM("format", "PNG", "JPEG", "WebP", "GIF")
 GENERATED_REQUEST_ID = re.compile(r"[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{16}")
+STRONG_ENTITY_TAG = re.compile(r'"[\x21\x23-\x7e]*"')
 REQUEST_ID_SHAPE = re.compile(r"[A-Za-z0-9._:-]{1,64}")
 MALFORMED_REQUEST_IDS = {
     "of 65 characters": "a" * 65,
@@ -79,6 +80,63 @@ def _(vtt: Vtt):
             break
 
 
+def hold_asset(vtt: Vtt, path: str) -> Reply:
+    reply = vtt.visitor.get(path)
+    assert reply.status == 200, f"{path} answered {reply.status}"
+    vtt.held_assets[path] = reply
+    return reply
+
+
+def held_asset(vtt: Vtt) -> tuple[str, Reply]:
+    assert len(vtt.held_assets) == 1, f"expected one held asset, holding {list(vtt.held_assets)}"
+    return next(iter(vtt.held_assets.items()))
+
+
+def held_tag(vtt: Vtt) -> tuple[str, str]:
+    path, reply = held_asset(vtt)
+    tag = reply.headers.get("etag")
+    assert tag, f"{path} carries no ETag: {reply.headers}"
+    return path, tag
+
+
+@given("a visitor holds a static asset referenced by the board shell")
+def _(vtt: Vtt):
+    hold_asset(vtt, board_shell_assets(vtt)[0])
+
+
+@given("a visitor holds the entity tag of a static asset referenced by the board shell")
+def _(vtt: Vtt):
+    path = board_shell_assets(vtt)[0]
+    reply = hold_asset(vtt, path)
+    assert reply.headers.get("etag"), f"{path} carries no ETag to hold: {reply.headers}"
+
+
+@when("the visitor requests that asset with its entity tag")
+def _(vtt: Vtt):
+    path, tag = held_tag(vtt)
+    vtt.visitor.get(path, headers={"If-None-Match": tag})
+
+
+@when(rx("the visitor requests that asset with the entity tag {tag}", tag=QUOTED("tag")))
+def _(vtt: Vtt, tag: str):
+    path, reply = held_asset(vtt)
+    stale = f'"{tag}"'
+    assert reply.headers.get("etag") != stale, f"{path} currently carries the tag {stale}, so it is not stale"
+    vtt.visitor.get(path, headers={"If-None-Match": stale})
+
+
+@when("the visitor requests that asset again")
+def _(vtt: Vtt):
+    path, _ = held_asset(vtt)
+    vtt.visitor.get(path)
+
+
+@when("a visitor requests every static asset referenced by the board shell")
+def _(vtt: Vtt):
+    for path in dict.fromkeys(board_shell_assets(vtt)):
+        hold_asset(vtt, path)
+
+
 @when(rx("{who} uploads a {w} by {h} {format} image", who=WHO(), w=INT("w"), h=INT("h"), format=IMAGE_FORMAT))
 def _(vtt: Vtt, who: str, w: int, h: int, format: str):
     upload_recorded(vtt, who, images.image_of(format, w, h), images.CONTENT_TYPES[format.upper()])
@@ -128,6 +186,43 @@ def _(vtt: Vtt, content_type: str):
 def _(vtt: Vtt, name: str, value: str):
     actual = vtt.reply.headers.get(name.lower())
     assert actual == value, f"header {name} is {actual!r}, expected {value!r} (status {vtt.reply.status})"
+
+
+@then("the response carries a strong entity tag")
+def _(vtt: Vtt):
+    tag = vtt.reply.headers.get("etag")
+    assert tag is not None, f"the response carries no ETag: {vtt.reply.status} {vtt.reply.headers}"
+    assert STRONG_ENTITY_TAG.fullmatch(tag), f"the ETag {tag!r} is not a strong entity tag"
+
+
+@then("the response has no body")
+def _(vtt: Vtt):
+    assert vtt.reply.body == b"", f"the response (status {vtt.reply.status}) has a {len(vtt.reply.body)}-byte body"
+
+
+@then("the response body is the whole asset")
+def _(vtt: Vtt):
+    path, held = held_asset(vtt)
+    assert held.body, f"{path} was held with an empty body"
+    assert vtt.reply.body == held.body, f"{path} answered {len(vtt.reply.body)} bytes, the whole asset is {len(held.body)}"
+
+
+@then("the response carries the same entity tag")
+def _(vtt: Vtt):
+    path, tag = held_tag(vtt)
+    assert vtt.reply.status == 200, f"{path} answered {vtt.reply.status}"
+    assert vtt.reply.headers.get("etag") == tag, f"{path} now carries the ETag {vtt.reply.headers.get('etag')!r}, before {tag!r}"
+
+
+@then("each asset carries a different entity tag")
+def _(vtt: Vtt):
+    assert len(vtt.held_assets) >= 2, f"need two assets to compare, holding {list(vtt.held_assets)}"
+    bodies = {path: reply.body for path, reply in vtt.held_assets.items()}
+    assert len(set(bodies.values())) == len(bodies), f"some referenced assets have identical bytes: {list(bodies)}"
+    tags = {path: reply.headers.get("etag") for path, reply in vtt.held_assets.items()}
+    untagged = [path for path, tag in tags.items() if not tag]
+    assert not untagged, f"these assets carry no ETag: {untagged}"
+    assert len(set(tags.values())) == len(tags), f"assets with different bytes share a tag: {tags}"
 
 
 @then(rx("the upload reports natural size {w} by {h}", w=INT("w"), h=INT("h")))
