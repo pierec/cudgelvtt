@@ -38,7 +38,7 @@ clean:
 	rm -f $(BIN) $(OUT)/test-* $(OUT)/sqlite3.o $(SQLITE_LIB)
 
 $(DEPS)/sqlite/sqlite3.c:
-	uv run ../tools/fetch_deps.py
+	uv run ../tools/fetch_deps.py --server
 
 $(SQLITE_LIB): $(DEPS)/sqlite/sqlite3.c
 	mkdir -p $(OUT)

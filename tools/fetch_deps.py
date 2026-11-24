@@ -1,6 +1,7 @@
 #!/usr/bin/env -S uv run
 """Fetch the pinned third-party sources into deps/ and check the Odin compiler."""
 
+import argparse
 import hashlib
 import io
 import json
@@ -59,16 +60,22 @@ def fetch_sqlite() -> None:
     if digest != SQLITE_SHA3_256:
         sys.exit(f"sqlite archive hash mismatch: {digest}")
 
-    target.mkdir(parents=True)
+    target.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(io.BytesIO(archive)) as contents:
         for name in ("sqlite3.c", "sqlite3.h"):
             (target / name).write_bytes(contents.read(f"{SQLITE_RELEASE}/{name}"))
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--server", action="store_true", help="skip the client toolchain check")
+    server_only = parser.parse_args().server
+
     check_compiler()
-    check_client_toolchain()
     fetch_sqlite()
+
+    if not server_only:
+        check_client_toolchain()
 
 
 if __name__ == "__main__":
