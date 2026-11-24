@@ -26,7 +26,6 @@ WIDTHS: dict[str, dict[str, int]] = {
     "narrow": {"width": 390, "height": 844},
 }
 CHAMBER_NAME = "The Iron Vault"
-TOO_LONG_NAME = "x" * 121
 WRONG_OBOL = "not-an-obol"
 MEMBER_NAME = "Brother Anselm"
 TOO_LONG_MEMBER_NAME = "Brother Anselm of the Seventh Sealed Ossuary"
@@ -51,9 +50,13 @@ def landing_initial(page: Page, server: ServerProcess) -> None:
     open_page(page, f"{server.base}/")
 
 
+def refuse_for_chamber_limit(route: Route) -> None:
+    route.fulfill(status=429, content_type="application/json", body=json.dumps({"error": "chamber_limit"}))
+
+
 def landing_error(page: Page, server: ServerProcess) -> None:
+    page.route(f"{server.base}/chambers", refuse_for_chamber_limit)
     open_page(page, f"{server.base}/")
-    page.locator("#create input[name=name]").fill(TOO_LONG_NAME)
     page.locator("#create button").click()
     page.locator("#join input[name=obol]").fill(WRONG_OBOL)
     page.locator("#join button").click()
@@ -64,7 +67,6 @@ def landing_error(page: Page, server: ServerProcess) -> None:
 
 def landing_reveal(page: Page, server: ServerProcess) -> None:
     open_page(page, f"{server.base}/")
-    page.locator("#create input[name=name]").fill(CHAMBER_NAME)
     page.locator("#create button").click()
     page.locator('[aria-label="obol"]').wait_for()
     settle(page)
