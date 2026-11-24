@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.75.
+Status: v0.76.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -654,6 +654,9 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-7] A click selects an object, and shift-click on an unselected object adds it to the selection.
 - [UI-7d] Shift-click on a selected object removes it from the selection.
 - [UI-7c] A click hits the topmost object whose drawn outline contains the point; a point inside an object's box but outside its outline does not hit it.
+- [UI-68] A click or press with no handle under it, inside the drawn outline of an object that an end of a line is attached to, hits that object rather than the line, even where the line is drawn above it.
+- [UI-68b] A line drawn above an object that neither of its ends is attached to is hit where it passes over that object.
+- [UI-68c] A press on an end handle of the one selected line grabs that end, even inside the drawn outline of the object the end is attached to ([UI-68]).
 - [UI-7b] The Delete or Backspace key and the popover delete the selection, with one `delete` per object ([SYNC-12]).
 - [UI-8] Grid snapping is a per-client preference: on by default, toggleable, not synced.
 - [UI-8b] With snapping on, creating, moving and resizing any object, Free line ends, and polygon vertices snap to grid intersections, except as [UI-8c] says for POIs, [UI-8d] for images, and [UI-38c] for resized images. Line bends never snap.
@@ -874,6 +877,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.76: a click on an object a line is attached to hits that object, not the line. Before, a line drawn later than a `point` POI covered most of its dot, because a line is hit a few pixels beyond its drawn path, so clicking or dragging a POI used as a line's anchor selected or moved the line. Now, inside the drawn outline of an object a line's end is attached to, a click or press hits the object, for any kind of object and whether or not the line is selected. A line still wins over objects it is not attached to, such as a map image it crosses. The end handles of the one selected line keep their priority, so dragging from an attached end's handle still moves that end. No op, wire or storage change. Added [UI-68], [UI-68b], [UI-68c].
 - v0.75: a double-click acts where its second press began, as a click acts where its press began, so it hits what a single click at the same spot would. A double-click whose second press became a drag is no double-click, so dragging a vertex or bend right after clicking it no longer removes it, and dragging a note right after clicking it no longer opens its page. The browser still decides what counts as a double-click. Ops, wire and storage are unchanged. Added [UI-67f], [UI-67g].
 - v0.74: a click survives the small movement of a quick press, especially on a touchpad. A left press released no more than 4 CSS pixels from where it began along each axis, at any zoom, is a click acting where the press began. Until the pointer goes farther along either axis, the press moves, resizes and draws nothing, so a quick click no longer nudges the object under it, adds a tiny room or POI, or drops a polygon vertex. Beyond that it is a drag that follows the pointer from the press and never turns back into a click. Panning still follows from the first pixel. Ops, wire and storage are unchanged. Added [UI-67], [UI-67b], [UI-67c], [UI-67d], [UI-67e].
 - v0.73: pages no longer flash a fallback face on a repeat visit. Static assets are revalidated instead of refetched: each carries `Cache-Control: no-cache` and a strong `ETag` taken from its bytes, and a matching `If-None-Match` gets 304 with no body. A binary with changed assets therefore serves new tags without any version in the URL, and asset URLs are unchanged. HTML pages stay uncached and unspecified. The landing, join and board pages preload their three faces, and those faces use font-display block; the italic face keeps swap. Preloads and faces are look and feel, checked by unit tests and screenshots, not scenarios. No op, wire body or storage change. Reworded [API-1]; added [API-10], [API-10b], [API-10c], [API-10d].
