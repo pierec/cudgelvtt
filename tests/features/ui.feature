@@ -693,6 +693,29 @@ Feature: User interface
     When Alice middle-drags the view by (2, 0) screen pixels
     Then the view origin moved by (2, 0) screen pixels
 
+  @UI-67f @UI-28c @mapping @ui
+  Scenario: A moved double-click removes the vertex at its second press
+    Given a poly room "Hall" at (40, 40) sized 100 by 100 with points (0, 0) (1, 0) (1, 1) (0, 1)
+    And Alice selected "Hall"
+    When Alice double-clicks (141.25, 140), moving (4, 0) screen pixels before the second release
+    Then Alice sent exactly 1 op during the gesture
+    And "Hall" has points (0, 0) (1, 0) (0, 1) in Alice's model
+
+  @UI-67g @UI-28c @mapping @ui
+  Scenario: A double-click that drags a vertex keeps it
+    Given Alice turned snapping off
+    And a poly room "Hall" at (40, 40) sized 100 by 100 with points (0, 0) (1, 0) (1, 1) (0, 1)
+    And Alice selected "Hall"
+    When Alice double-clicks the vertex of "Hall" at (140, 140), moving (20, 0) screen pixels before the second release
+    Then "Hall" has 4 points in Alice's model
+
+  @UI-67g @UI-42 @ui
+  Scenario: A double-click that drags a note opens no page
+    Given Alice turned snapping off
+    And a note "A" at (10, 10) sized 40 by 40
+    When Alice double-clicks "A", moving (20, 0) screen pixels before the second release
+    Then no note page is open
+
   @UI-10b @ui
   Scenario: The obol is displayed once after creation
     Given a visitor on the landing page
