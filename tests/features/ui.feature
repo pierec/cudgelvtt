@@ -411,6 +411,14 @@ Feature: User interface
     When Alice clicks (139, 110) with the select tool
     Then the selection is "Hall"
 
+  @UI-68 @mapping @ui
+  Scenario: A click on a line inside the room it is attached to selects the line
+    Given a rect room "Hall" at (100, 100) sized 100 by 60
+    And a note "Scrap" at (10, 10) sized 10 by 10 inside "Hall"
+    And a line "Rope" from "Scrap" to "Hall" inside "Hall"
+    When Alice clicks (132.5, 122.5) with the select tool
+    Then the selection is "Rope"
+
   @UI-68b @mapping @ui
   Scenario: A line crossing an object it is not attached to is selected where it crosses
     Given a note "Scrap" at (100, 100) sized 40 by 40
