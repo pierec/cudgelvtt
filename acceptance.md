@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 462/462. Scenarios passing: 864/864.
+IDs green: 464/464. Scenarios passing: 867/867.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -354,7 +354,7 @@ IDs green: 462/462. Scenarios passing: 864/864.
 | UI-27d | GREEN | 2 | ui |
 | UI-28 | GREEN | 3 | ui |
 | UI-28b | GREEN | 1 | ui |
-| UI-28c | GREEN | 2 | ui |
+| UI-28c | GREEN | 4 | ui |
 | UI-28d | GREEN | 2 | ui |
 | UI-29 | GREEN | 2 | ui |
 | UI-30 | GREEN | 3 | ui |
@@ -407,7 +407,7 @@ IDs green: 462/462. Scenarios passing: 864/864.
 | UI-39 | GREEN | 2 | ui |
 | UI-41 | GREEN | 2 | ui |
 | UI-41b | GREEN | 1 | ui |
-| UI-42 | GREEN | 1 | ui |
+| UI-42 | GREEN | 2 | ui |
 | UI-42b | GREEN | 2 | ui |
 | UI-42c | GREEN | 1 | ui |
 | UI-42d | GREEN | 1 | ui |
@@ -466,6 +466,8 @@ IDs green: 462/462. Scenarios passing: 864/864.
 | UI-67c | GREEN | 2 | ui |
 | UI-67d | GREEN | 2 | ui |
 | UI-67e | GREEN | 1 | ui |
+| UI-67f | GREEN | 1 | ui |
+| UI-67g | GREEN | 2 | ui |
 
 ## Scenarios
 
@@ -996,6 +998,9 @@ IDs green: 462/462. Scenarios passing: 864/864.
 | ui.feature | A press moved 5 pixels drags the note | PASS |
 | ui.feature | A drag brought back within 4 pixels is no click | PASS |
 | ui.feature | A middle-drag pans from its first pixel | PASS |
+| ui.feature | A moved double-click removes the vertex at its second press | PASS |
+| ui.feature | A double-click that drags a vertex keeps it | PASS |
+| ui.feature | A double-click that drags a note opens no page | PASS |
 | ui.feature | The obol is displayed once after creation | PASS |
 | ui.feature | A chamber created from the landing page gets a generated name | PASS |
 | ui.feature | The shown obol can be copied | PASS |
