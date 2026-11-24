@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 457/457. Scenarios passing: 857/857.
+IDs green: 462/462. Scenarios passing: 864/864.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -461,6 +461,11 @@ IDs green: 457/457. Scenarios passing: 857/857.
 | UI-65 | GREEN | 3 | ui |
 | UI-66 | GREEN | 1 | ui |
 | UI-66b | GREEN | 1 | ui |
+| UI-67 | GREEN | 1 | ui |
+| UI-67b | GREEN | 1 | ui |
+| UI-67c | GREEN | 2 | ui |
+| UI-67d | GREEN | 2 | ui |
+| UI-67e | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -984,6 +989,13 @@ IDs green: 457/457. Scenarios passing: 857/857.
 | ui.feature | Rename stays beside the roster count in a narrow window | PASS |
 | ui.feature | A tall popover stays inside a short window | PASS |
 | ui.feature | A tall popover scrolls to its last row | PASS |
+| ui.feature | A click moved 4 pixels still places a POI | PASS |
+| ui.feature | A moved click places the POI at its press | PASS |
+| ui.feature | A slightly moved click with the room tool places a room of the tool's size | PASS |
+| ui.feature | A slightly moved click on a note leaves it in place | PASS |
+| ui.feature | A press moved 5 pixels drags the note | PASS |
+| ui.feature | A drag brought back within 4 pixels is no click | PASS |
+| ui.feature | A middle-drag pans from its first pixel | PASS |
 | ui.feature | The obol is displayed once after creation | PASS |
 | ui.feature | A chamber created from the landing page gets a generated name | PASS |
 | ui.feature | The shown obol can be copied | PASS |
