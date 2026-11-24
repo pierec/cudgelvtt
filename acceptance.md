@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 477/484. Scenarios passing: 885/897.
+IDs green: 484/484. Scenarios passing: 897/897.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -203,14 +203,14 @@ IDs green: 477/484. Scenarios passing: 885/897.
 | SYNC-14b | GREEN | 1 | ui |
 | SYNC-14c | GREEN | 1 | ui |
 | SYNC-14d | GREEN | 1 | ui |
-| SYNC-15 | RED | 6 | ui |
+| SYNC-15 | GREEN | 6 | ui |
 | SYNC-15b | GREEN | 1 | ui |
 | SYNC-15c | GREEN | 2 | ui |
-| SYNC-15d | RED | 1 | ui |
+| SYNC-15d | GREEN | 1 | ui |
 | SYNC-15e | GREEN | 1 | ui |
-| SYNC-15f | RED | 2 | ui |
-| SYNC-15g | RED | 1 | ui |
-| SYNC-15h | RED | 1 | ui |
+| SYNC-15f | GREEN | 2 | ui |
+| SYNC-15g | GREEN | 1 | ui |
+| SYNC-15h | GREEN | 1 | ui |
 | UNDO-1 | GREEN | 3 | ui |
 | UNDO-2 | GREEN | 2 | ui |
 | UNDO-3 | GREEN | 2 | ui |
@@ -227,7 +227,7 @@ IDs green: 477/484. Scenarios passing: 885/897.
 | UNDO-11 | GREEN | 2 | ui |
 | UNDO-12 | GREEN | 2 | ui |
 | UNDO-12b | GREEN | 1 | ui |
-| UNDO-13 | RED | 3 | ui |
+| UNDO-13 | GREEN | 3 | ui |
 | UNDO-13b | GREEN | 1 | ui |
 | UNDO-14 | GREEN | 5 | ui |
 | UNDO-14b | GREEN | 1 | ui |
@@ -487,7 +487,7 @@ IDs green: 477/484. Scenarios passing: 885/897.
 | UI-67e | GREEN | 1 | ui |
 | UI-67f | GREEN | 1 | ui |
 | UI-67g | GREEN | 2 | ui |
-| UI-68 | RED | 2 | ui |
+| UI-68 | GREEN | 2 | ui |
 
 ## Scenarios
 
@@ -930,21 +930,21 @@ IDs green: 477/484. Scenarios passing: 885/897.
 | sync.feature | Two lost ops in a row resync the board | PASS |
 | sync.feature | A reopened stream resends the waiting op at once | PASS |
 | sync.feature | A lost upload shows a notice without a resync | PASS |
-| sync.feature | Placing a note while disconnected is refused | FAIL |
-| sync.feature | Placing a note while resyncing is refused | FAIL |
-| sync.feature | Pasting while disconnected is refused | FAIL |
-| sync.feature | Undo while disconnected is refused | FAIL |
-| sync.feature | A popover edit while disconnected is refused | FAIL |
-| sync.feature | An image dropped while disconnected is not uploaded | FAIL |
+| sync.feature | Placing a note while disconnected is refused | PASS |
+| sync.feature | Placing a note while resyncing is refused | PASS |
+| sync.feature | Pasting while disconnected is refused | PASS |
+| sync.feature | Undo while disconnected is refused | PASS |
+| sync.feature | A popover edit while disconnected is refused | PASS |
+| sync.feature | An image dropped while disconnected is not uploaded | PASS |
 | sync.feature | Edits resume after the resync | PASS |
 | sync.feature | Selecting works while edits are paused | PASS |
 | sync.feature | Zooming works while edits are paused | PASS |
-| sync.feature | A drag released after the connection drops snaps back | FAIL |
+| sync.feature | A drag released after the connection drops snaps back | PASS |
 | sync.feature | An edit made while an op is retried is sent after it | PASS |
-| sync.feature | Note text committed while disconnected is drawn on the board | FAIL |
+| sync.feature | Note text committed while disconnected is drawn on the board | PASS |
 | sync.feature | Note text committed while disconnected is saved after the resync | PASS |
-| sync.feature | Held note text is dropped when its note is gone | FAIL |
-| sync.feature | A chamber name committed while disconnected keeps its text | FAIL |
+| sync.feature | Held note text is dropped when its note is gone | PASS |
+| sync.feature | A chamber name committed while disconnected keeps its text | PASS |
 | ui.feature | Each tool can be selected | PASS |
 | ui.feature | The wheel zooms the view | PASS |
 | ui.feature | The reset control restores the zoom | PASS |
@@ -1057,8 +1057,8 @@ IDs green: 477/484. Scenarios passing: 885/897.
 | ui.feature | The join form refuses an obol for another chamber | PASS |
 | ui.feature | A lost connection shows the banner | PASS |
 | ui.feature | A restored connection shows the resync indicator | PASS |
-| ui.feature | The disconnected banner says edits are paused | FAIL |
-| ui.feature | The resyncing indicator says edits are paused | FAIL |
+| ui.feature | The disconnected banner says edits are paused | PASS |
+| ui.feature | The resyncing indicator says edits are paused | PASS |
 | ui.feature | A rejected op shows a transient notice | PASS |
 | ui.feature | The client renders user text literally | PASS |
 | ui.feature | The test seam is available | PASS |
