@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 453/453. Scenarios passing: 852/852.
+IDs green: 457/457. Scenarios passing: 857/857.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -274,6 +274,10 @@ IDs green: 453/453. Scenarios passing: 852/852.
 | API-9 | GREEN | 4 | http |
 | API-9b | GREEN | 4 | http |
 | API-9c | GREEN | 1 | http |
+| API-10 | GREEN | 1 | http |
+| API-10b | GREEN | 1 | http |
+| API-10c | GREEN | 1 | http |
+| API-10d | GREEN | 2 | http |
 | UI-1 | GREEN | 2 | ui |
 | UI-1b | GREEN | 3 | ui |
 | UI-1c | GREEN | 2 | ui |
@@ -464,6 +468,11 @@ IDs green: 453/453. Scenarios passing: 852/852.
 |------|----------|--------|
 | api.feature | The landing page offers both forms | PASS |
 | api.feature | Static assets are served | PASS |
+| api.feature | A static asset carries a revalidation tag | PASS |
+| api.feature | A static asset with a current tag is not resent | PASS |
+| api.feature | A static asset with a stale tag is resent in full | PASS |
+| api.feature | A static asset keeps its tag across a restart | PASS |
+| api.feature | Static assets with different content carry different tags | PASS |
 | api.feature | Errors are JSON with a code | PASS |
 | api.feature | A supported image format uploads | PASS |
 | api.feature | A format is detected from content | PASS |
