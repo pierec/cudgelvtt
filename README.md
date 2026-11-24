@@ -11,6 +11,20 @@ Each game happens in a **chamber**, one shared board. Players join with an **obo
 - Drag-and-drop (or paste from clipboard) **images** onto the board to set the mood, share handouts, or serve as props!
 - Lightweight web interface that won't make your potato laptop sweat.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><a href="doc/screenshots/landing.png"><img src="doc/screenshots/landing.png" width="260" alt="The landing page, with an obol field and a button to open a new chamber"></a><br>Landing</td>
+    <td align="center"><a href="doc/screenshots/obolreveal.png"><img src="doc/screenshots/obolreveal.png" width="260" alt="A newly opened chamber's obol, shown once"></a><br>A new chamber's obol</td>
+    <td align="center"><a href="doc/screenshots/join.png"><img src="doc/screenshots/join.png" width="260" alt="The join page of the chamber The Sunken Keep"></a><br>Joining a chamber</td>
+  </tr>
+</table>
+
+<a href="doc/screenshots/board.png"><img src="doc/screenshots/board.png" alt="A board in play, with rooms, points of interest, notes, lines and an image"></a>
+
+A board in play
+
 ## How to build
 
 You need:
