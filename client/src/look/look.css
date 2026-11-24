@@ -869,7 +869,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 24px;
+  box-sizing: border-box;
+  height: 28px;
   padding: 0 9px;
   border: 1px solid var(--hairline);
   background: var(--ink);
