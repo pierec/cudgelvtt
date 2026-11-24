@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.73.
+Status: v0.74.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -846,6 +846,11 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-65] The popover, the disconnected banner and the resyncing indicator start below the last row of the tool bar. (Umbrella ID over the three overlays.)
 - [UI-66] The popover never extends below the bottom of the window.
 - [UI-66b] A popover taller than the space between the tool bar and the bottom of the window scrolls on its own, so each of its rows can be reached.
+- [UI-67] A left press released within 4 CSS pixels of where it began, at any zoom, is a click.
+- [UI-67b] Such a click acts at the point where its press began, not where it was released.
+- [UI-67c] Until the pointer has gone more than 4 CSS pixels from where a left press began, the press moves, resizes, draws and sends nothing.
+- [UI-67d] Once the pointer has gone farther, the press is a drag that follows the pointer from where the press began, and its release is no click even if the pointer has come back within 4 CSS pixels.
+- [UI-67e] Panning with Space, the middle or right button, or the pan tool follows the pointer from its first pixel ([UI-1c]).
 
 ## TRACE — Traceability
 
@@ -867,6 +872,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.74: a click survives the small movement of a quick press, especially on a touchpad. A left press released within 4 CSS pixels of where it began, at any zoom, is a click acting where the press began. Until the pointer goes farther, the press moves, resizes and draws nothing, so a quick click no longer nudges the object under it, adds a tiny room or POI, or drops a polygon vertex. Beyond that it is a drag that follows the pointer from the press and never turns back into a click. Panning still follows from the first pixel. Ops, wire and storage are unchanged. Added [UI-67], [UI-67b], [UI-67c], [UI-67d], [UI-67e].
 - v0.73: pages no longer flash a fallback face on a repeat visit. Static assets are revalidated instead of refetched: each carries `Cache-Control: no-cache` and a strong `ETag` taken from its bytes, and a matching `If-None-Match` gets 304 with no body. A binary with changed assets therefore serves new tags without any version in the URL, and asset URLs are unchanged. HTML pages stay uncached and unspecified. The landing, join and board pages preload their three faces, and those faces use font-display block; the italic face keeps swap. Preloads and faces are look and feel, checked by unit tests and screenshots, not scenarios. No op, wire body or storage change. Reworded [API-1]; added [API-10], [API-10b], [API-10c], [API-10d].
 - v0.72: on a narrow desktop window the top bar and the tool bar wrap onto more rows instead of scrolling sideways out of sight, so from 640 CSS pixels wide every bar control is on screen and uncovered; nothing is promised below 640, and mobile stays a non-goal. Reset zoom and help wrap together, and so do rename, the roster count and the skull, so [UI-50], [UI-52] and [SKULL-4] keep holding. The canvas, the popover, the disconnected banner, the resyncing indicator and the note page start below the bars however many rows they take, instead of at a fixed 88 pixels. The popover stays inside the window and scrolls when taller than the space below the bars. At 800 pixels and wider the board looks as before, which is checked by screenshots. No op, wire or storage change. Added [UI-63], [UI-64], [UI-65], [UI-66], [UI-66b].
 - v0.71: the glossary splits the chamber into the shared chamber and one seat's hold on it, names a member's place at a chamber in one browser tab a seat, and defines the board as the chamber one seat shows, so the client's code can be named after them. Wording only: no behavior, wire or storage change. Reworded [SYNC-7], [SYNC-7b], [PRES-8e], [UNDO-1], [UNDO-2], [UNDO-14], [UI-24b].
