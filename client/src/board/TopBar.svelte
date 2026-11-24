@@ -3,6 +3,7 @@
   import type { Chamber } from "../state/chamber.svelte";
   import { typedValueKept } from "./fields";
   import Roster from "./Roster.svelte";
+  import UnconfirmedChip from "./UnconfirmedChip.svelte";
 
   let { chamber }: { chamber: Chamber } = $props();
 
@@ -58,6 +59,7 @@
     onkeydown={revertName}
   />
   <span class="member-controls">
+    <UnconfirmedChip unconfirmed={chamber.unconfirmedOps} />
     <button type="button" id="rename" onclick={() => chamber.naming.renameSelf(ownName(chamber.sync.model))}>rename</button>
     <Roster peers={chamber.sync.peers} />
     <button

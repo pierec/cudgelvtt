@@ -6,7 +6,9 @@ import { previewedObjects } from "../domain/model";
 import type { Preview } from "../domain/model";
 import { createView, viewScale } from "../domain/view";
 import type { View } from "../domain/view";
-import type { OpEvent } from "../domain/wire";
+import { unconfirmedMarks } from "../domain/unconfirmed";
+import type { UnconfirmedMarks } from "../domain/unconfirmed";
+import type { OpEvent, SubmittedOp } from "../domain/wire";
 import { createLayout } from "../render/layout";
 import type { Layout, RenderItem, TextMeasure } from "../render/layout";
 import { POINT_DOT_RADIUS } from "../render/style";
@@ -154,6 +156,11 @@ export class Board {
       this.sync.model.objects,
       this.previews.filter((each) => each !== preview),
     );
+  }
+
+  // The objects the board marks for the `unconfirmed` ops and the notes whose text is `held` ([UI-71] to [UI-73]).
+  marks(unconfirmed: readonly SubmittedOp[], held: Iterable<string>): UnconfirmedMarks {
+    return unconfirmedMarks({ objects: this.#shown, previews: this.previews, unconfirmed, held });
   }
 
   entryOf(id: string): RenderItem | undefined {

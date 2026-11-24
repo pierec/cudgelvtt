@@ -1,0 +1,59 @@
+// Which objects the board marks for work the server has not confirmed ([UI-71] to [UI-73]): an object an unconfirmed
+// op or held note text adds or changes is marked changed, and one an unconfirmed op deletes, with the children of a
+// deleted room, is marked deleting.
+
+import { sentOps } from "./batch";
+import type { Objects } from "./geometry";
+import type { Preview } from "./model";
+import type { SubmittedOp } from "./wire";
+
+export interface UnconfirmedMarks {
+  changed: ReadonlySet<string>;
+  deleting: ReadonlySet<string>;
+}
+
+export const NO_MARKS: UnconfirmedMarks = { changed: new Set(), deleting: new Set() };
+
+export interface UnconfirmedWork {
+  // The objects as the board shows them; only those are marked.
+  objects: Objects;
+  // The previews the board shows, each with the ops it awaits.
+  previews: readonly Preview[];
+  // The ops this seat issued that are unconfirmed.
+  unconfirmed: readonly SubmittedOp[];
+  // The notes whose text is held while edits are paused ([SYNC-15f]).
+  held: Iterable<string>;
+}
+
+export function unconfirmedMarks({ objects, previews, unconfirmed, held }: UnconfirmedWork): UnconfirmedMarks {
+  const opIds = new Set(unconfirmed.map((op) => op.op_id));
+  const changed = new Set<string>(held);
+  const deleted = new Set<string>();
+
+  for (const preview of previews) {
+    if ([...preview.awaiting].some((opId) => opIds.has(opId))) {
+      for (const id of [...preview.adds.keys(), ...preview.patches.keys()]) {
+        changed.add(id);
+      }
+    }
+  }
+
+  for (const sent of unconfirmed.flatMap(sentOps)) {
+    if (sent.type === "add") {
+      changed.add(sent.object.id);
+    } else if (sent.type === "update") {
+      changed.add(sent.id);
+    } else if (sent.type === "delete") {
+      deleted.add(sent.id);
+    }
+  }
+
+  const deleting = new Set([...objects.values()].filter((object) => deleted.has(object.id) || deleted.has(object.parent)).map((object) => object.id));
+  const marked = [...changed].filter((id) => objects.has(id) && !deleting.has(id));
+
+  if (marked.length === 0 && deleting.size === 0) {
+    return NO_MARKS;
+  }
+
+  return { changed: new Set(marked), deleting };
+}

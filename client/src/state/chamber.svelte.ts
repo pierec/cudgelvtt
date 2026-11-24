@@ -6,6 +6,7 @@
 import type { PlayfulNotice } from "../domain/skull-notices";
 import { createSkullSound } from "../domain/skull-sound";
 import type { SkullSound } from "../domain/skull-sound";
+import type { UnconfirmedMarks } from "../domain/unconfirmed";
 import { Board } from "./board.svelte";
 import { Edits } from "./edits";
 import { HeldNotes } from "./held-notes";
@@ -18,6 +19,7 @@ import type { ChamberPorts, Storage } from "./ports";
 import { Selection } from "./selection.svelte";
 import type { Unsubscribe } from "./signal";
 import { Sync } from "./sync.svelte";
+import { UnconfirmedOps } from "./unconfirmed-ops.svelte";
 import { installWiring } from "./wiring";
 
 export class Chamber {
@@ -32,6 +34,7 @@ export class Chamber {
   readonly notes: NoteEditor;
   readonly heldNotes: HeldNotes;
   readonly interaction: Interaction;
+  readonly unconfirmedOps: UnconfirmedOps;
   readonly storage: Storage;
 
   private readonly ports: ChamberPorts;
@@ -66,6 +69,7 @@ export class Chamber {
       selection: this.selection,
       edits: this.edits,
     });
+    this.unconfirmedOps = new UnconfirmedOps(this.sync, ports.timer);
     this.notices = new Notices<Notice>(ports.timer);
     this.sound = createSkullSound(ports.clip);
     this.playful = new Notices<PlayfulNotice>(ports.timer);
@@ -95,9 +99,15 @@ export class Chamber {
     this.unwire();
     this.board.dispose();
     this.edits.dispose();
+    this.unconfirmedOps.dispose();
     this.notices.dispose();
     this.playful.dispose();
     this.sound.stop();
+  }
+
+  // The objects marked for this seat's work the server has not confirmed.
+  marks(): UnconfirmedMarks {
+    return this.board.marks(this.unconfirmedOps.ops, this.heldNotes.ids());
   }
 
   // Without a valid session the chamber page is the join form, which leads back to the board once joined.

@@ -161,6 +161,26 @@ describe("sync", () => {
     expect(server.posted).toHaveLength(1);
   });
 
+  it("announces each op it issues as it is queued, an undo's too, and none once closed", async () => {
+    await synced();
+    const issued: string[] = [];
+    sync.issued.on((op) => void issued.push(`${op.type} ${op.op_id}`));
+
+    const added = sync.submitAction([{ type: "add", object: room("a", 0, 0, 10, 10) }])!;
+    expect(issued).toEqual([`add ${added}`]);
+
+    await vi.waitFor(() => expect(server.posted).toHaveLength(1));
+    server.send("op", opEvent(2, { ...server.posted[0]!, type: "add", object: room("a", 0, 0, 10, 10) }, [], "me"));
+    await received(2);
+
+    sync.undo();
+    sync.submitMeta({ name: "Vault" });
+    sync.close();
+    sync.submitMeta({ name: "Crypt" });
+
+    expect(issued.map((each) => each.split(" ")[0])).toEqual(["add", "delete", "meta"]);
+  });
+
   describe("posts the server never answered", () => {
     const gatewayWithoutCode = { status: 503, body: {} };
 

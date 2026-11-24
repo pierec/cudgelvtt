@@ -4,6 +4,8 @@ import { GRID_PERIOD } from "../domain/geometry";
 import type { Objects } from "../domain/geometry";
 import { PX_PER_UNIT, viewScale } from "../domain/view";
 import type { View } from "../domain/view";
+import { NO_MARKS } from "../domain/unconfirmed";
+import type { UnconfirmedMarks } from "../domain/unconfirmed";
 import type { BoardObject, Point } from "../domain/wire";
 import type { AnimationLooks } from "./animation/frame";
 import { gridLines } from "./grid";
@@ -34,6 +36,11 @@ const RING_RADIUS = 4;
 const RING_LINE_WIDTH = 1.5;
 const STROKE_ALPHA = 0.6;
 const CULL_SLACK_PIXELS = 16;
+export const CHANGED_ALPHA = 0.55;
+export const DELETING_ALPHA = 0.22;
+const MARK_LINE_WIDTH = 2;
+const MARK_DASH_PIXELS = [6, 4];
+const MARK_GAP_PIXELS = 3;
 
 export interface ImageSource {
   get(file: string): CanvasImageSource | undefined;
@@ -86,6 +93,8 @@ export interface Scene {
   renderList: readonly RenderItem[];
   objects: Objects;
   images: ImageSource;
+  // The objects marked for work the server has not confirmed; none when absent.
+  unconfirmed?: UnconfirmedMarks;
 }
 
 // What this seat alone shows over the board, never moved by an animation: the selection, and the interaction's overlay.
@@ -97,7 +106,7 @@ export interface Overlays extends Overlay {
 }
 
 export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: Overlays, animated: AnimationLooks): void {
-  const { pixelRatio, view, palette, renderList, objects, images } = scene;
+  const { pixelRatio, view, palette, renderList, objects, images, unconfirmed = NO_MARKS } = scene;
   const { selection, handles, drawing, sizeReadout, marquee, stroke } = overlays;
   const canvas = context.canvas;
   const zoom = viewScale(view);
@@ -109,11 +118,12 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: 
   context.fillRect(0, 0, canvas.width, canvas.height);
 
   const shown = renderList.filter(onScreen(visibleWorld(view, pixelRatio, canvas), zoom, animated));
+  const alphaOf = (item: RenderItem): number => markLook(unconfirmed, item.id).alpha;
 
   worldTransform();
   for (const item of shown) {
     if (item.kind === "room") {
-      drawAnimated(context, item, animated, () => drawRoomFill(context, item, objects.get(item.id)));
+      drawAnimated(context, item, animated, () => drawRoomFill(context, item, objects.get(item.id)), alphaOf(item));
     }
   }
 
@@ -127,9 +137,10 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: 
   drawHalos(context, shown, animated, zoom, palette.highlight);
 
   for (const item of shown) {
-    drawAnimated(context, item, animated, () => drawItem(context, item, objects.get(item.id), images, palette));
+    drawAnimated(context, item, animated, () => drawItem(context, item, objects.get(item.id), images, palette), alphaOf(item));
   }
 
+  drawMarks(context, shown, unconfirmed, zoom, palette);
   drawGhosts(context, animated, zoom, palette.outline);
 
   for (const item of renderList.filter((candidate) => selection.includes(candidate.id))) {
@@ -233,18 +244,83 @@ function drawStroke(context: CanvasRenderingContext2D, stroke: StrokeShown, zoom
   context.restore();
 }
 
-function drawAnimated(context: CanvasRenderingContext2D, item: RenderItem, animated: AnimationLooks, paint: () => void): void {
+function drawAnimated(context: CanvasRenderingContext2D, item: RenderItem, animated: AnimationLooks, paint: () => void, alpha = 1): void {
   const { offset, opacity } = animated.looks.get(item.id) ?? {};
-  if (offset === undefined && opacity === undefined) {
+  if (offset === undefined && opacity === undefined && alpha === 1) {
     paint();
     return;
   }
 
   context.save();
   context.translate(offset?.x ?? 0, offset?.y ?? 0);
-  context.globalAlpha = opacity ?? 1;
+  context.globalAlpha = (opacity ?? 1) * alpha;
   paint();
   context.restore();
+}
+
+export interface MarkLook {
+  alpha: number;
+  rule: "unconfirmed" | "withdrawn" | null;
+}
+
+// An object marked changed is faded and ruled in wet ink; one marked deleting is a faint ghost ruled in blood.
+export function markLook(marks: UnconfirmedMarks, id: string): MarkLook {
+  if (marks.deleting.has(id)) {
+    return { alpha: DELETING_ALPHA, rule: "withdrawn" };
+  }
+
+  if (marks.changed.has(id)) {
+    return { alpha: CHANGED_ALPHA, rule: "unconfirmed" };
+  }
+
+  return { alpha: 1, rule: null };
+}
+
+// Each marked object is ruled with a dashed line just outside its outline, or along its path for a line.
+function drawMarks(context: CanvasRenderingContext2D, items: readonly RenderItem[], marks: UnconfirmedMarks, zoom: number, palette: Palette): void {
+  if (marks.changed.size === 0 && marks.deleting.size === 0) {
+    return;
+  }
+
+  context.save();
+  context.lineJoin = "round";
+  context.lineWidth = MARK_LINE_WIDTH / zoom;
+  context.setLineDash(MARK_DASH_PIXELS.map((length) => length / zoom));
+
+  for (const item of items) {
+    const { rule } = markLook(marks, item.id);
+    if (rule === null) {
+      continue;
+    }
+
+    context.strokeStyle = palette[rule];
+    context.beginPath();
+    traceMarkOutline(context, item, (MARK_GAP_PIXELS + MARK_LINE_WIDTH / 2) / zoom);
+    context.stroke();
+  }
+
+  context.restore();
+}
+
+function traceMarkOutline(context: CanvasRenderingContext2D, item: RenderItem, gap: number): void {
+  if (item.kind === "line") {
+    tracePath(context, item.path);
+  } else if ((item.kind === "room" || item.kind === "poi") && item.radii) {
+    context.ellipse(item.center.x, item.center.y, item.radii.x + gap, item.radii.y + gap, (item.rot * Math.PI) / 180, 0, 2 * Math.PI);
+  } else {
+    tracePolygon(context, grown(outlinePoints(item), item.center, gap));
+  }
+}
+
+// Each vertex pushed `gap` further from `center`.
+function grown(vertices: readonly Point[], center: Point, gap: number): Point[] {
+  return vertices.map((vertex) => {
+    const dx = vertex.x - center.x;
+    const dy = vertex.y - center.y;
+    const length = Math.hypot(dx, dy) || 1;
+
+    return { x: vertex.x + (dx / length) * gap, y: vertex.y + (dy / length) * gap };
+  });
 }
 
 function drawMarquee(context: CanvasRenderingContext2D, [from, to]: readonly [Point, Point], zoom: number): void {

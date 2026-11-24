@@ -53,6 +53,11 @@ export function installVttHook(chamber: Chamber): void {
 
       return drawing ? structuredClone(drawing.vertices) : null;
     },
+    get unconfirmed() {
+      const { changed, deleting } = chamber.marks();
+
+      return { count: chamber.unconfirmedOps.count, changed: [...changed], deleting: [...deleting] };
+    },
     worldToScreen: (x: number, y: number): Point => worldToScreen(chamber.board.view, x, y),
   };
 

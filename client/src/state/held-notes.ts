@@ -50,6 +50,11 @@ export class HeldNotes {
     this.board.keepPreview(preview);
   }
 
+  // The notes whose text is held.
+  ids(): string[] {
+    return [...this.held.keys()];
+  }
+
   // Edits resumed: each held text is committed over its note as the board now shows it, whose text it wins over
   // ([UI-42e]), and one whose note is gone sends nothing ([UI-42g]).
   release(): void {

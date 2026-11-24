@@ -6,6 +6,8 @@ export interface Palette {
   outline: string;
   text: string;
   highlight: string;
+  unconfirmed: string;
+  withdrawn: string;
 }
 
 export const DEFAULT_PALETTE: Palette = {
@@ -14,6 +16,8 @@ export const DEFAULT_PALETTE: Palette = {
   outline: "#171310",
   text: "#171310",
   highlight: "#d9a441",
+  unconfirmed: "#b07d1e",
+  withdrawn: "#a62b1f",
 };
 
 const PROPERTIES: Record<keyof Palette, string> = {
@@ -22,6 +26,8 @@ const PROPERTIES: Record<keyof Palette, string> = {
   outline: "--ink",
   text: "--ink",
   highlight: "--flame",
+  unconfirmed: "--wet-ink",
+  withdrawn: "--blood",
 };
 
 // `read` returns a custom property's value, or "" when the page does not define it.

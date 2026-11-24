@@ -46,6 +46,8 @@
   --obol-face: "Courier Prime", ui-monospace, monospace;
 
   --paper: #efe8d8;
+  /* flame darkened to read on paper: the rule around an object the server has not confirmed */
+  --wet-ink: #b07d1e;
 
   --hairline: rgb(154 143 128 / 0.38);
 }
@@ -861,4 +863,25 @@
   .board .wordmark {
     display: none;
   }
+}
+
+.board .unconfirmed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--hairline);
+  background: var(--ink);
+  color: var(--flame);
+  font: 0.8rem/1 var(--obol-face);
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+}
+
+.board .unconfirmed-ink {
+  width: 7px;
+  height: 7px;
+  border: 1px dashed var(--flame);
+  border-radius: 50%;
 }

@@ -72,12 +72,15 @@ export class Sync {
 
   private readonly snapshots = createSignal<SnapshotApplied>();
   private readonly opsApplied = createSignal<OpApplied>();
+  private readonly opsIssued = createSignal<SubmittedOp>();
   private readonly opsSettled = createSignal<Settled>();
   private readonly presenceChanges = createSignal<PresenceChanged>();
   private readonly refusals = createSignal<Refused>();
 
   readonly snapshot: Listenable<SnapshotApplied> = this.snapshots;
   readonly opApplied: Listenable<OpApplied> = this.opsApplied;
+  // Each op this seat issues, as it joins the queue.
+  readonly issued: Listenable<SubmittedOp> = this.opsIssued;
   readonly settled: Listenable<Settled> = this.opsSettled;
   readonly presence: Listenable<PresenceChanged> = this.presenceChanges;
   readonly refused: Listenable<Refused> = this.refusals;
@@ -98,7 +101,7 @@ export class Sync {
       unanswered: (inRow) => this.postsUnanswered(inRow),
     });
     this.history = createHistory({
-      send: (op) => this.ops.submit(op),
+      send: (op) => this.issue(op),
       onDiscarded: () => this.refusals.emit({ code: "", message: DISCARDED_STEP_MESSAGE }),
     });
   }
@@ -115,7 +118,7 @@ export class Sync {
       return null;
     }
 
-    return this.ops.submit(op);
+    return this.issue(op);
   }
 
   // The ops of one user action, sent as one op and recorded as one undo step ([SYNC-12], [UNDO-3]); null when
@@ -126,7 +129,7 @@ export class Sync {
       return null;
     }
 
-    const opId = this.ops.submit(op);
+    const opId = this.issue(op);
     this.history.action(opId);
 
     return opId;
@@ -277,6 +280,17 @@ export class Sync {
     }
 
     this.opsSettled.emit({ op, outcome });
+  }
+
+  // Queues `op` and tells who listens that it was issued, unless the queue no longer takes ops.
+  private issue(op: OpDraft): string {
+    const opId = this.ops.submit(op);
+    const queued = this.ops.pendingOps().find((pending) => pending.op_id === opId);
+    if (queued) {
+      this.opsIssued.emit(queued);
+    }
+
+    return opId;
   }
 
   // Whether edits are paused, announcing the refusal when they are.

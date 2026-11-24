@@ -5,7 +5,7 @@ import { STILL } from "../src/render/animation/frame";
 import { layout } from "../src/render/layout";
 import type { RenderItem } from "../src/render/layout";
 import { DEFAULT_PALETTE } from "../src/render/palette";
-import { draw } from "../src/render/paint";
+import { CHANGED_ALPHA, DELETING_ALPHA, draw, markLook } from "../src/render/paint";
 import type { Overlays, Scene } from "../src/render/paint";
 import { objectsOf, poi, room } from "./domain-fixtures";
 
@@ -148,5 +148,30 @@ describe("canvas paint of what the canvas shows", () => {
     const looks = { looks: new Map([["far", { offset: { x: -495, y: -495 } }]]), ghosts: [] };
 
     expect(fillsOf(objectsOf(poi("far", 500, 500, {}, { color: "#00ff00" })), looks)).toEqual(["#00ff00"]);
+  });
+});
+
+describe("canvas paint of unconfirmed work", () => {
+  const marks = { changed: new Set(["c"]), deleting: new Set(["d"]) };
+
+  it("fades a changed object and ghosts a deleting one more, ruling them in wet ink and blood", () => {
+    expect(markLook(marks, "c")).toEqual({ alpha: CHANGED_ALPHA, rule: "unconfirmed" });
+    expect(markLook(marks, "d")).toEqual({ alpha: DELETING_ALPHA, rule: "withdrawn" });
+    expect(markLook(marks, "plain")).toEqual({ alpha: 1, rule: null });
+    expect(CHANGED_ALPHA).toBeCloseTo(0.55);
+    expect(DELETING_ALPHA).toBeCloseTo(0.22);
+  });
+
+  it("paints a marked object faded and rules it with a dashed outline in its mark's color", () => {
+    const objects = objectsOf(poi("c", 2, 2, {}, { color: "#ff0000" }), poi("d", 6, 6, {}, { color: "#00ff00" }));
+    const items = layout(objects, (text) => text.length * 5);
+    const { context, fills, strokes } = recorder();
+
+    draw(context as unknown as CanvasRenderingContext2D, { ...sceneOf(items, objects), unconfirmed: marks }, NO_OVERLAYS, STILL);
+
+    expect(fills).toContainEqual(expect.objectContaining({ color: "#ff0000", alpha: CHANGED_ALPHA }));
+    expect(fills).toContainEqual(expect.objectContaining({ color: "#00ff00", alpha: DELETING_ALPHA }));
+    expect(strokes).toContainEqual(expect.objectContaining({ color: DEFAULT_PALETTE.unconfirmed, alpha: 1 }));
+    expect(strokes).toContainEqual(expect.objectContaining({ color: DEFAULT_PALETTE.withdrawn, alpha: 1 }));
   });
 });
