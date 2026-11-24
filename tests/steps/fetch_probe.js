@@ -13,6 +13,7 @@
     lost: false,
     opDelayMs: 0,
     rejections: [],
+    delayedRejections: [],
     answers: [],
     lostOps: 0,
     lostReplies: 0,
@@ -21,7 +22,28 @@
     snapshotTimes: [],
     restoredAt: null,
     streams: new Set(),
+    unconfirmedSamples: [],
   });
+
+  const UNCONFIRMED_SAMPLES_KEPT = 5000;
+
+  // Each frame, records what the page shows as unconfirmed whenever it shows anything: the [UI-13] seam's
+  // `unconfirmed` and the top bar's unconfirmed chip, so a step can tell whether anything was ever shown.
+  function sampleUnconfirmed() {
+    try {
+      const seam = window.__vtt ? window.__vtt.unconfirmed : undefined;
+      const changed = seam && Array.isArray(seam.changed) ? [...seam.changed] : [];
+      const deleting = seam && Array.isArray(seam.deleting) ? [...seam.deleting] : [];
+      const count = seam && typeof seam.count === "number" ? seam.count : 0;
+      const chip = [...document.querySelectorAll('[role="status"]')].find((element) => /unconfirmed/i.test(`${element.getAttribute("aria-label") || ""} ${element.textContent || ""}`));
+      if (changed.length || deleting.length || count || chip) {
+        probe.unconfirmedSamples.push({ at: epoch(), changed, deleting, count, chip: chip ? chip.textContent.trim() : null });
+        if (probe.unconfirmedSamples.length > UNCONFIRMED_SAMPLES_KEPT) probe.unconfirmedSamples.shift();
+      }
+    } catch (error) {}
+    requestAnimationFrame(sampleUnconfirmed);
+  }
+  requestAnimationFrame(sampleUnconfirmed);
 
   function classify(url, method) {
     const path = new URL(url, location.href).pathname;
@@ -168,6 +190,15 @@
         return new Response(body === null ? "" : JSON.stringify(body), { status, headers: body === null ? {} : { "Content-Type": "application/json" } });
       }
 
+      if (kind === "op" && probe.delayedRejections.length) {
+        entry.synthetic = true;
+        const { code, ms } = probe.delayedRejections.shift();
+        await sleep(ms);
+        entry.status = 422;
+        entry.end = epoch();
+        return new Response(JSON.stringify({ error: code }), { status: 422, headers: { "Content-Type": "application/json" } });
+      }
+
       if (kind === "op" && probe.rejections.length) {
         entry.synthetic = true;
         entry.status = 422;
@@ -240,6 +271,10 @@
   probe.rejectNextOp = (code) => {
     probe.rejections.push(code);
   };
+  probe.rejectNextOpAfter = (code, ms) => {
+    probe.delayedRejections.push({ code, ms });
+  };
+  probe.now = () => epoch();
   probe.loseOps = (n) => {
     probe.lostOps += n;
   };

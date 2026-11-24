@@ -3,6 +3,7 @@
 import html
 import math
 import re
+import time
 from collections.abc import Callable
 from typing import Any
 from urllib.parse import urljoin
@@ -16,7 +17,7 @@ from steps import objects as objs
 from steps.chamber import VIEWPORT, Chamber
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_eventually
 from steps.members import ChamberAccess
-from steps.rx import CLICKED, ENUM, INT, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, Fragment, parse_points, rx
+from steps.rx import CLICKED, ENUM, INT, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, S, Fragment, parse_points, rx
 from steps.steps_common import DRAG_INTERMEDIATE, END_WORD, LOST_SOUL, RECEIVE_SECONDS, expect_line_end, is_attached_to, is_free, label_offset_of, object_fields, points_match, post_by_another_member, sole_page
 from steps.vtt import VISITOR, Vtt
 
@@ -2315,3 +2316,163 @@ def _(vtt: Vtt, ui_memo: JSON, dx: float, dy: float):
         return approx(view["x"], expected[0]) and approx(view["y"], expected[1])
 
     expect_eventually(moved, RECEIVE_SECONDS, f"the view origin moving from {before} to {expected}")
+
+
+# Unconfirmed work ([UI-70] to [UI-74d]), observed through `window.__vtt.unconfirmed` and the probe's per-frame samples.
+
+MARK = ENUM("mark", "changed", "deleting")
+OTHER_MARK = {"changed": "deleting", "deleting": "changed"}
+# Longer than the 500 ms after which an op is unconfirmed ([UI-70]), so an absence holds past the threshold.
+PAST_THRESHOLD_SECONDS = 1.0
+# A promptly confirmed op is issued just before its request starts; this leaves room for that gap.
+THRESHOLD_FLOOR_MS = 450
+
+
+def expect_unconfirmed_seam(page: Chamber) -> JSON:
+    exposed, value = page.unconfirmed()
+    assert exposed and isinstance(value, dict), f"UI contract ([UI-13]): window.__vtt.unconfirmed must be {{count, changed, deleting}}, got {value!r}"
+    return value
+
+
+def marked(page: Chamber, mark: str) -> list[str]:
+    return list(expect_unconfirmed_seam(page).get(mark) or [])
+
+
+def ids_of(vtt: Vtt, names: str) -> list[str]:
+    return [vtt.objects.id_of(nick) for nick in names.split(", ")]
+
+
+def expect_marked(vtt: Vtt, who: str, names: str, mark: str) -> None:
+    page = page_of(vtt, who)
+    ids = ids_of(vtt, names)
+
+    def shown() -> bool:
+        value = expect_unconfirmed_seam(page)
+        return all(i in (value.get(mark) or []) and i not in (value.get(OTHER_MARK[mark]) or []) for i in ids)
+
+    expect_eventually(shown, RECEIVE_SECONDS, f"{who}'s board marking {names} as {mark}")
+
+
+def past_threshold(page: Chamber) -> None:
+    page.barrier()
+    time.sleep(PAST_THRESHOLD_SECONDS)
+
+
+def first_send_of(page: Chamber, object_id: str) -> float:
+    for request in page.op_requests(since_mark=False):
+        if any(op["type"] == "add" and op["object"]["id"] == object_id for op in objs.flattened([request["body"]])):
+            return float(request["start"])
+    raise AssertionError(f"no op adding {object_id!r} was sent")
+
+
+@given(rx("{who}'s event stream is paused", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).pause_events()
+
+
+@given(rx("the server will reject {who}'s next op after {seconds} second{s}", who=WHO(), seconds=INT("seconds"), s=S()))
+def _(vtt: Vtt, who: str, seconds: int):
+    page_of(vtt, who).reject_next_op_after(seconds * 1000)
+
+
+@given(rx("{who} placed an unconfirmed note {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page_of(vtt, who).place_note(nick)
+
+
+@when(rx("{who} places {n} note{s}", who=WHO(), n=INT("n"), s=S()))
+def _(vtt: Vtt, who: str, n: int):
+    page = page_of(vtt, who)
+    for index in range(n):
+        page.place_note(f"Note {index + 1}")
+
+
+@given(rx("{who}'s board marked {names} as {mark}", who=WHO(), names=QUOTED("names"), mark=MARK))
+@then(rx("{who}'s board marks {names} as {mark}", who=WHO(), names=QUOTED("names"), mark=MARK))
+def _(vtt: Vtt, who: str, names: str, mark: str):
+    expect_marked(vtt, who, names, mark)
+
+
+@then(rx("{who}'s board first marks {nick} at least half a second after sending it", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+    expect_marked(vtt, who, nick, "changed")
+    first = min(sample["at"] for sample in page.unconfirmed_samples() if object_id in sample["changed"])
+    waited = first - first_send_of(page, object_id)
+    assert waited >= THRESHOLD_FLOOR_MS, f"{who}'s board marked {nick!r} {waited:.0f} ms after sending it, before half a second"
+
+
+@then(rx("{who}'s board marked {nick} as changed during the gesture", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+    expect_unconfirmed_seam(page)
+    seen = [sample for sample in page.unconfirmed_samples() if object_id in sample["changed"]]
+    assert seen, f"{who}'s board never marked {nick!r} as changed during the gesture"
+
+
+@then(rx("{who}'s board showed nothing unconfirmed during the gesture", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    past_threshold(page)
+    expect_unconfirmed_seam(page)
+    shown = page.unconfirmed_samples()
+    assert not shown, f"{who}'s board showed unconfirmed work during the gesture: {shown[:3]}"
+
+
+@then(rx("{who}'s board marks no object", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+
+    def unmarked() -> bool:
+        value = expect_unconfirmed_seam(page)
+        return not value.get("changed") and not value.get("deleting")
+
+    expect_eventually(unmarked, RECEIVE_SECONDS, f"{who}'s board dropping every mark")
+    time.sleep(PAST_THRESHOLD_SECONDS)
+    value = expect_unconfirmed_seam(page)
+    assert not value.get("changed") and not value.get("deleting"), f"{who}'s board marks objects again: {value}"
+
+
+@then(rx("{who}'s board does not mark {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = page_of(vtt, who)
+    past_threshold(page)
+    object_id = vtt.objects.id_of(nick)
+    value = expect_unconfirmed_seam(page)
+    assert object_id not in (value.get("changed") or []) and object_id not in (value.get("deleting") or []), f"{who}'s board marks {nick!r}: {value}"
+
+
+@then(rx("{who}'s render list still holds {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = page_of(vtt, who)
+    past_threshold(page)
+    object_id = vtt.objects.id_of(nick)
+    assert object_id in [entry["id"] for entry in page.render_list()], f"{who}'s board no longer draws {nick!r} before its delete is echoed"
+
+
+@given(rx("{who}'s unconfirmed chip read {text}", who=WHO(), text=QUOTED("text")))
+@then(rx("{who}'s unconfirmed chip reads {text}", who=WHO(), text=QUOTED("text")))
+def _(vtt: Vtt, who: str, text: str):
+    page = page_of(vtt, who)
+    expect_eventually(lambda: page.unconfirmed_chip_text() == text, RECEIVE_SECONDS, f"{who}'s unconfirmed chip reading {text!r}, not {page.unconfirmed_chip_text()!r}")
+
+
+@then(rx("{who}'s unconfirmed chip is named {name}", who=WHO(), name=QUOTED("name")))
+def _(vtt: Vtt, who: str, name: str):
+    page = page_of(vtt, who)
+    chip = page.page.get_by_role("status", name=name, exact=True)
+    expect_eventually(lambda: chip.count() == 1 and chip.is_visible(), RECEIVE_SECONDS, f"{who}'s unconfirmed chip named {name!r}")
+
+
+@then(rx("{who}'s top bar shows no unconfirmed chip", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    past_threshold(page)
+
+    def gone() -> bool:
+        return expect_unconfirmed_seam(page).get("count") == 0 and page.unconfirmed_chip_text() is None
+
+    expect_eventually(gone, RECEIVE_SECONDS, f"{who}'s unconfirmed chip going")

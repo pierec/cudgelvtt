@@ -22,9 +22,12 @@ HISTORY = ENUM("history", "undo", "redo")
 
 
 def await_sent_ops_echoed(vtt: Vtt, page: Chamber) -> None:
-    """Wait until every open view has the ops `page` sent, so a later gesture by another member starts from them."""
+    """Wait until every open view has the ops `page` sent, so a later gesture by another member starts from them.
+
+    While the probe holds `page`'s event stream, no echo can arrive, so there is nothing to wait for.
+    """
     seqs = [r["seq"] for r in page.sent_requests(since_mark=False) if r["kind"] == "op" and r["seq"] is not None]
-    if seqs:
+    if seqs and not page.stream_held():
         vtt.await_echo(max(seqs))
 
 

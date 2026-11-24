@@ -108,6 +108,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "rejoin_overlay": _name("dialog", "rejoin"),
     "disconnected_banner": lambda page: page.get_by_role("alert").filter(has_text=re.compile("disconnected", re.IGNORECASE)).first,
     "resyncing_indicator": lambda page: page.get_by_role("status").filter(has_text=re.compile("resyncing", re.IGNORECASE)).first,
+    "unconfirmed_chip": lambda page: page.get_by_role("status", name=re.compile(r"^\d+ changes? unconfirmed$")),
     "join.obol": _name("textbox", "Obol"),
     "join.enter": _name("button", "Enter the Chamber"),
     "join.failure": lambda page: page.get_by_role("alert").filter(has_not_text=re.compile("disconnected", re.IGNORECASE)).filter(has_text=re.compile(r"\S")).first,
@@ -276,6 +277,7 @@ class Chamber:
         self._network_mark = 0
         self._sound_mark = 0
         self._snapshot_mark = 0
+        self._unconfirmed_mark = 0.0
         self._note_slot = 0
         self._canvas_checked = False
         self._dialog: Dialog | None = None
@@ -641,6 +643,7 @@ class Chamber:
         self._network_mark = len(self._network_ops)
         self._sound_mark = len(self.sound_plays())
         self._snapshot_mark = self.snapshots_received()
+        self._unconfirmed_mark = float(self._eval("() => window.__probe.now()"))
 
     def sent_requests(self, since_mark: bool = True) -> list[JSON]:
         return self._verified_requests(since_mark)
@@ -712,6 +715,10 @@ class Chamber:
     def _stream_held(self) -> bool:
         return bool(self._eval("() => window.__probe.gated || window.__probe.lost"))
 
+    def stream_held(self) -> bool:
+        """Whether the probe holds back or has dropped the event stream, so no echo can arrive."""
+        return self._stream_held()
+
     def settle(self, timeout: float = ECHO_SECONDS) -> None:
         """Wait until every op and upload sent so far is answered and, unless the stream is held, echoed."""
 
@@ -754,6 +761,10 @@ class Chamber:
 
     def reject_next_op(self, code: str = DEFAULT_REJECTION) -> None:
         self._eval("(code) => window.__probe.rejectNextOp(code)", code)
+
+    def reject_next_op_after(self, milliseconds: int, code: str = DEFAULT_REJECTION) -> None:
+        """The next op request is answered with a synthetic `422 {error}` after `milliseconds`, without reaching the server."""
+        self._eval("([code, ms]) => window.__probe.rejectNextOpAfter(code, ms)", [code, milliseconds])
 
     def rejection_armed(self) -> bool:
         return bool(self._eval("() => window.__probe.rejections.length > 0"))
@@ -1728,6 +1739,22 @@ class Chamber:
         checkbox = self.loc("popover.wrap")
         expect_eventually(checkbox.is_visible, ECHO_SECONDS, "UI-41: the popover of one selected note offering a `wrap` checkbox")
         checkbox.set_checked(on)
+
+    def unconfirmed(self) -> tuple[bool, JSON | None]:
+        """Whether `window.__vtt` exposes `unconfirmed` ([UI-13]), and its value as `{count, changed, deleting}`."""
+        return self.nullable_seam("unconfirmed")
+
+    def unconfirmed_samples(self, since_mark: bool = True) -> list[JSON]:
+        """What the page showed as unconfirmed, sampled each frame whenever it showed anything, with the probe's `at` time."""
+        samples = self._eval("() => window.__probe.unconfirmedSamples")
+        return [sample for sample in samples if not since_mark or sample["at"] >= self._unconfirmed_mark]
+
+    def unconfirmed_chip_text(self) -> str | None:
+        """The visible text of the top bar's unconfirmed chip, or None when no chip shows."""
+        chip = self.loc("unconfirmed_chip")
+        if chip.count() == 0 or not chip.first.is_visible():
+            return None
+        return " ".join(chip.first.inner_text().split())
 
     def disconnected_banner_visible(self) -> bool:
         return self.loc("disconnected_banner").is_visible()
