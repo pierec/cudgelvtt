@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 487/487. Scenarios passing: 904/904.
+IDs green: 500/500. Scenarios passing: 923/923.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -191,7 +191,7 @@ IDs green: 487/487. Scenarios passing: 904/904.
 | SYNC-10 | GREEN | 1 | ui |
 | SYNC-11 | GREEN | 2 | http |
 | SYNC-11b | GREEN | 1 | http |
-| SYNC-12 | GREEN | 5 | ui |
+| SYNC-12 | GREEN | 7 | ui |
 | SYNC-13 | GREEN | 2 | ui |
 | SYNC-13b | GREEN | 2 | ui |
 | SYNC-13c | GREEN | 1 | ui |
@@ -203,12 +203,12 @@ IDs green: 487/487. Scenarios passing: 904/904.
 | SYNC-14b | GREEN | 1 | ui |
 | SYNC-14c | GREEN | 1 | ui |
 | SYNC-14d | GREEN | 1 | ui |
-| SYNC-15 | GREEN | 6 | ui |
+| SYNC-15 | GREEN | 7 | ui |
 | SYNC-15b | GREEN | 1 | ui |
 | SYNC-15c | GREEN | 2 | ui |
 | SYNC-15d | GREEN | 1 | ui |
 | SYNC-15e | GREEN | 1 | ui |
-| SYNC-15f | GREEN | 2 | ui |
+| SYNC-15f | GREEN | 3 | ui |
 | SYNC-15g | GREEN | 1 | ui |
 | SYNC-15h | GREEN | 1 | ui |
 | UNDO-1 | GREEN | 3 | ui |
@@ -491,6 +491,19 @@ IDs green: 487/487. Scenarios passing: 904/904.
 | UI-67f | GREEN | 1 | ui |
 | UI-67g | GREEN | 2 | ui |
 | UI-69 | GREEN | 2 | ui |
+| UI-70 | GREEN | 1 | ui |
+| UI-70b | GREEN | 1 | ui |
+| UI-71 | GREEN | 3 | ui |
+| UI-71b | GREEN | 2 | ui |
+| UI-71c | GREEN | 1 | ui |
+| UI-71d | GREEN | 1 | ui |
+| UI-71e | GREEN | 1 | ui |
+| UI-72 | GREEN | 1 | ui |
+| UI-73 | GREEN | 2 | ui |
+| UI-74 | GREEN | 3 | ui |
+| UI-74b | GREEN | 1 | ui |
+| UI-74c | GREEN | 1 | ui |
+| UI-74d | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -1069,6 +1082,25 @@ IDs green: 487/487. Scenarios passing: 904/904.
 | ui.feature | A restored connection shows the resync indicator | PASS |
 | ui.feature | The disconnected banner says edits are paused | PASS |
 | ui.feature | The resyncing indicator says edits are paused | PASS |
+| ui.feature | A change waiting on the server is marked after half a second | PASS |
+| ui.feature | A promptly confirmed change is never marked | PASS |
+| ui.feature | An unconfirmed placement is marked as changed | PASS |
+| ui.feature | Every object of an unconfirmed group move is marked as changed | PASS |
+| ui.feature | An unconfirmed undo marks the object it moves | PASS |
+| ui.feature | An unconfirmed delete stays drawn as deleting | PASS |
+| ui.feature | Every object of an unconfirmed group delete is marked as deleting | PASS |
+| ui.feature | An unconfirmed room delete marks the room's contents as deleting | PASS |
+| ui.feature | An unconfirmed room delete leaves an attached line unmarked | PASS |
+| ui.feature | A changed object that is then deleted shows as deleting | PASS |
+| ui.feature | Held note text marks its note as changed | PASS |
+| ui.feature | An echoed change loses its mark | PASS |
+| ui.feature | A refused change loses its mark | PASS |
+| ui.feature | The top bar counts unconfirmed ops | PASS |
+| ui.feature | A chamber rename counts as an unconfirmed op | PASS |
+| ui.feature | The unconfirmed chip goes once the ops are confirmed | PASS |
+| ui.feature | The unconfirmed chip names its count | PASS |
+| ui.feature | Held note text alone shows no unconfirmed chip | PASS |
+| ui.feature | The unconfirmed chip stays while edits are paused | PASS |
 | ui.feature | A rejected op shows a transient notice | PASS |
 | ui.feature | The client renders user text literally | PASS |
 | ui.feature | The test seam is available | PASS |
