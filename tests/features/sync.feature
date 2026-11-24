@@ -224,3 +224,242 @@ Feature: Synchronization
     And a note "Scrap" at (1, 2) with z 5
     When Alice sends a batch adding notes "A" and "B" without a z
     Then Bob's op event gives "A" z 6 and "B" z 7
+
+  @SYNC-13 @ui
+  Scenario: An op lost on its way to the server lands after a retry
+    Given a board open for Alice
+    And Alice's next op will be lost before it reaches the server
+    When Alice places a note "Scrap"
+    Then Alice's model contains "Scrap"
+
+  @SYNC-13 @ui
+  Scenario: A retry reuses the op id
+    Given a board open for Alice
+    And Alice's next op will be lost before it reaches the server
+    When Alice places a note "Scrap"
+    Then Alice sent the op again with the same op id
+
+  @SYNC-13b @ui
+  Scenario: A gateway error without an error code is retried
+    Given a board open for Alice
+    And Alice's next op will be answered with status 503 and no error code
+    When Alice places a note "Scrap"
+    Then Alice's model contains "Scrap"
+
+  @SYNC-13b @ui
+  Scenario: A gateway error with an error code is refused
+    Given a board open for Alice
+    And Alice's next op will be answered with status 503 and the code "busy"
+    When Alice places a note "Scrap"
+    Then Alice's model does not contain "Scrap"
+    And Alice has 1 notice
+
+  @SYNC-13c @ui
+  Scenario: Only the retry carries the op's age
+    Given a board open for Alice
+    And Alice's next op will be lost before it reaches the server
+    When Alice places a note "Scrap"
+    Then only Alice's retry carries an age
+
+  @SYNC-13d @ui
+  Scenario: An op whose reply was lost is applied once
+    Given a board open for Alice with the event stream paused
+    And the reply to Alice's next op will be lost
+    When Alice places a note "Scrap"
+    And the event stream resumes
+    Then Alice sent the op again with the same op id
+    And Alice has no notices
+    And Alice's model contains "Scrap"
+
+  @SYNC-13e @ui
+  Scenario: An unanswered drag keeps its preview
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    And Alice's op requests fail
+    When Alice drags "Scrap" to (150, 120)
+    Then Alice's render list keeps showing "Scrap" at (150, 120)
+    And "Scrap" is at (40, 40) in Alice's model
+
+  @SYNC-13f @ui
+  Scenario: A refused retry discards its preview
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    And Alice's next op will be lost before it reaches the server
+    And the server will reject Alice's next op
+    When Alice drags "Scrap" to (150, 120)
+    Then Alice's render list shows "Scrap" at (40, 40)
+    And Alice has 1 notice
+
+  @SYNC-13g @ui
+  Scenario: A stale retry says the change was not confirmed
+    Given a board open for Alice
+    And Alice's next op will be lost before it reaches the server
+    And the server will reject Alice's next op with "stale_op"
+    When Alice places a note "Scrap"
+    Then Alice sees a notice saying "not confirmed in time"
+
+  @SYNC-14 @UNDO-1 @ui
+  Scenario: One lost op keeps the undo history
+    Given a board open for Alice
+    And Alice placed a note "A"
+    And Alice's next op will be lost before it reaches the server
+    When Alice places a note "B"
+    Then Alice's undo depth is 2
+
+  @SYNC-14b @ui
+  Scenario: Two lost ops in a row resync the board
+    Given a board open for Alice
+    And Alice's next 2 ops will be lost before they reach the server
+    When Alice places a note "Scrap"
+    Then Alice's board resyncs after the second lost op
+
+  @SYNC-14c @ui @slow
+  Scenario: A reopened stream resends the waiting op at once
+    Given a board open for Alice
+    And Alice's op requests fail
+    When Alice places a note "Scrap"
+    And 4 seconds pass
+    And Alice's connection is lost
+    And the connection returns
+    Then Alice resends the op within 1 second of the connection returning
+
+  @SYNC-14d @ui
+  Scenario: A lost upload shows a notice without a resync
+    Given a board open for Alice
+    And Alice's next upload will be lost
+    When Alice drops a 40 by 30 image on the canvas
+    Then Alice has 1 notice
+    And Alice's board did not resync
+
+  @SYNC-15 @ui
+  Scenario: Placing a note while disconnected is refused
+    Given a board open for Alice
+    And Alice's connection was lost
+    When Alice tries to place a note
+    Then Alice sent no op during the gesture
+    And Alice sees a notice saying "Edits are paused until the connection returns."
+
+  @SYNC-15 @ui
+  Scenario: Placing a note while resyncing is refused
+    Given a board open for Alice
+    And Alice's connection was lost
+    And the connection returned with the snapshot delayed
+    When Alice tries to place a note
+    Then Alice sent no op during the gesture
+    And Alice sees a notice saying "Edits are paused until the connection returns."
+
+  @SYNC-15 @ui
+  Scenario: Pasting while disconnected is refused
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    And Alice selected "Scrap"
+    And Alice pressed Ctrl+C
+    And Alice's connection was lost
+    When Alice presses Ctrl+V with the pointer at (150, 100)
+    Then Alice sent no op during the gesture
+    And Alice sees a notice saying "Edits are paused until the connection returns."
+
+  @SYNC-15 @UNDO-13 @ui
+  Scenario: Undo while disconnected is refused
+    Given a board open for Alice
+    And Alice placed a note "Scrap"
+    And Alice's connection was lost
+    When Alice tries to undo
+    Then Alice sent no op during the gesture
+    And Alice's undo depth is 1
+
+  @SYNC-15 @ui
+  Scenario: A popover edit while disconnected is refused
+    Given a board open for Alice
+    And a rect room "Hall" at (100, 100) sized 40 by 20
+    And Alice selected "Hall"
+    And Alice's connection was lost
+    When Alice types width 60 in the popover
+    Then Alice sent no op during the gesture
+    And Alice sees a notice saying "Edits are paused until the connection returns."
+
+  @SYNC-15 @ui
+  Scenario: An image dropped while disconnected is not uploaded
+    Given a board open for Alice
+    And Alice's connection was lost
+    When Alice drops a 40 by 30 image on the canvas
+    Then Alice sent no upload
+    And Alice sees a notice saying "Edits are paused until the connection returns."
+
+  @SYNC-15b @ui
+  Scenario: Edits resume after the resync
+    Given a board open for Alice
+    And Alice's connection was lost
+    When the connection returns
+    And Alice places a note "Scrap"
+    Then Alice's model contains "Scrap"
+
+  @SYNC-15c @ui
+  Scenario: Selecting works while edits are paused
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    And Alice's connection was lost
+    When Alice clicks "Scrap"
+    Then the selection is "Scrap"
+
+  @SYNC-15c @ui
+  Scenario: Zooming works while edits are paused
+    Given a board open for Alice
+    And Alice's connection was lost
+    When Alice scrolls the wheel over the canvas
+    Then the zoom level changes
+
+  @SYNC-15d @ui
+  Scenario: A drag released after the connection drops snaps back
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    When Alice holds "Scrap" at (150, 120) without releasing
+    And Alice's connection is lost
+    And Alice releases the mouse
+    Then Alice's render list shows "Scrap" at (40, 40)
+    And Alice sent no op during the gesture
+
+  @SYNC-15e @ui
+  Scenario: An edit made while an op is retried is sent after it
+    Given a board open for Alice
+    And Alice's next op will be lost before it reaches the server
+    When Alice places a note "A"
+    And Alice places a note "B"
+    Then Alice's model contains "A"
+    And Alice's model contains "B"
+    And Alice has no notices
+
+  @SYNC-15f @ui
+  Scenario: Note text committed while disconnected is drawn on the board
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    And Alice opened "Scrap" for editing
+    And Alice typed "hidden door"
+    And Alice's connection was lost
+    When Alice presses Esc
+    Then Alice sent no op during the gesture
+    And Alice's board draws "hidden door" on "Scrap"
+
+  @SYNC-15f @ui
+  Scenario: Note text committed while disconnected is saved after the resync
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    And Alice opened "Scrap" for editing
+    And Alice typed "hidden door"
+    And Alice's connection was lost
+    And Alice's op requests fail
+    When Alice presses Esc
+    And the connection returns
+    Then "Scrap" has text "hidden door" in Alice's model
+
+  @SYNC-15g @ui
+  Scenario: Held note text is dropped when its note is gone
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    And Alice opened "Scrap" for editing
+    And Alice typed "hidden door"
+    And Alice's connection was lost
+    When Alice presses Esc
+    And another member deletes "Scrap" meanwhile
+    And the connection returns
+    Then Alice sent no op during the gesture
+
+  @SYNC-15h @ui
+  Scenario: A chamber name committed while disconnected keeps its text
+    Given a board open for Alice
+    And Alice's connection was lost
+    When Alice types the chamber name "The Drowned Abbey" in the top bar
+    Then Alice sent no op during the gesture
+    And the chamber name field shows "The Drowned Abbey"

@@ -818,6 +818,17 @@ Feature: User interface
     When the connection returns with the snapshot delayed
     Then the resyncing indicator is visible
 
+  @UI-69 @ui
+  Scenario: The disconnected banner says edits are paused
+    When Alice's connection is lost
+    Then the disconnected banner says "Edits are paused."
+
+  @UI-69 @ui
+  Scenario: The resyncing indicator says edits are paused
+    Given Alice's connection was lost
+    When the connection returns with the snapshot delayed
+    Then the resyncing indicator says "Edits are paused."
+
   @UI-11 @MEM-2 @ui
   Scenario: A rejected op shows a transient notice
     Given the server will reject Alice's next op
