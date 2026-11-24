@@ -1,6 +1,6 @@
 # 0053. Allow any npm 12 from 12.2.2
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-24
 
 ## Context
