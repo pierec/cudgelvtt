@@ -829,6 +829,160 @@ Feature: User interface
     When the connection returns with the snapshot delayed
     Then the resyncing indicator says "Edits are paused."
 
+  @UI-70 @ui
+  Scenario: A change waiting on the server is marked after half a second
+    Given Alice's event stream is paused
+    When Alice places a note "Scrap"
+    Then Alice's board first marks "Scrap" at least half a second after sending it
+
+  @UI-70b @ui
+  Scenario: A promptly confirmed change is never marked
+    When Alice places a note "Scrap"
+    Then Alice's board showed nothing unconfirmed during the gesture
+
+  @UI-71 @ui
+  Scenario: An unconfirmed placement is marked as changed
+    Given Alice's event stream is paused
+    When Alice places a note "Scrap"
+    Then Alice's board marks "Scrap" as changed
+
+  @UI-71 @SYNC-12 @ui
+  Scenario: Every object of an unconfirmed group move is marked as changed
+    Given a note "A" at (40, 40)
+    And a note "B" at (150, 40)
+    And Alice selected "A, B"
+    And Alice's event stream is paused
+    When Alice drags "A" to (100, 120)
+    Then Alice's board marks "A, B" as changed
+
+  @UI-71 @ui
+  Scenario: An unconfirmed undo marks the object it moves
+    Given a note "Scrap" at (40, 40)
+    And Alice dragged "Scrap" to (150, 120)
+    And Alice's event stream is paused
+    When Alice presses Ctrl+Z
+    Then Alice's board marks "Scrap" as changed
+
+  @UI-71b @ui
+  Scenario: An unconfirmed delete stays drawn as deleting
+    Given a note "Scrap" at (40, 40)
+    And Alice selected "Scrap"
+    And Alice's event stream is paused
+    When Alice deletes the selection
+    Then Alice's board marks "Scrap" as deleting
+    And Alice's render list still holds "Scrap"
+
+  @UI-71b @SYNC-12 @ui
+  Scenario: Every object of an unconfirmed group delete is marked as deleting
+    Given a note "A" at (40, 40)
+    And a note "B" at (150, 40)
+    And Alice selected "A, B"
+    And Alice's event stream is paused
+    When Alice deletes the selection
+    Then Alice's board marks "A, B" as deleting
+
+  @UI-71c @ui
+  Scenario: An unconfirmed room delete marks the room's contents as deleting
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And a note "Scrap" at (10, 10) sized 20 by 20 inside "Hall"
+    And Alice selected "Hall"
+    And Alice's event stream is paused
+    When Alice deletes the selection
+    Then Alice's board marks "Scrap" as deleting
+
+  @UI-71d @ui
+  Scenario: An unconfirmed room delete leaves an attached line unmarked
+    Given a rect room "Hall" at (100, 100) sized 100 by 100
+    And a note "A" at (300, 140)
+    And a straight line "Rope" from "Hall" to "A"
+    And Alice selected "Hall"
+    And Alice's event stream is paused
+    When Alice deletes the selection
+    Then Alice's board marks "Hall" as deleting
+    And Alice's board does not mark "Rope"
+
+  @UI-71e @ui
+  Scenario: A changed object that is then deleted shows as deleting
+    Given a note "Scrap" at (40, 40)
+    And Alice's event stream is paused
+    And Alice dragged "Scrap" to (150, 120)
+    And Alice selected "Scrap"
+    When Alice deletes the selection
+    Then Alice's board marks "Scrap" as deleting
+
+  @UI-72 @SYNC-15f @ui
+  Scenario: Held note text marks its note as changed
+    Given a note "Scrap" at (40, 40)
+    And Alice opened "Scrap" for editing
+    And Alice typed "hidden door"
+    And Alice's connection was lost
+    When Alice presses Esc
+    Then Alice's board marks "Scrap" as changed
+
+  @UI-73 @ui
+  Scenario: An echoed change loses its mark
+    Given Alice's event stream is paused
+    And Alice placed an unconfirmed note "Scrap"
+    And Alice's board marked "Scrap" as changed
+    When the event stream resumes
+    Then Alice's board marks no object
+
+  @UI-73 @ui
+  Scenario: A refused change loses its mark
+    Given the server will reject Alice's next op after 1 second
+    When Alice places a note "Scrap"
+    Then Alice's board marked "Scrap" as changed during the gesture
+    And Alice's board marks no object
+
+  @UI-74 @ui
+  Scenario: The top bar counts unconfirmed ops
+    Given Alice's event stream is paused
+    When Alice places a note "A"
+    And Alice places a note "B"
+    Then Alice's unconfirmed chip reads "2 unconfirmed"
+
+  @UI-74 @ui
+  Scenario: A chamber rename counts as an unconfirmed op
+    Given Alice's event stream is paused
+    When Alice renames the chamber to "The Drowned Crypt" in the top bar
+    Then Alice's unconfirmed chip reads "1 unconfirmed"
+
+  @UI-74 @ui
+  Scenario: The unconfirmed chip goes once the ops are confirmed
+    Given Alice's event stream is paused
+    And Alice placed an unconfirmed note "Scrap"
+    And Alice's unconfirmed chip read "1 unconfirmed"
+    When the event stream resumes
+    Then Alice's top bar shows no unconfirmed chip
+
+  @UI-74b @ui
+  Scenario Outline: The unconfirmed chip names its count
+    Given Alice's event stream is paused
+    When Alice places <notes>
+    Then Alice's unconfirmed chip is named "<name>"
+
+    Examples:
+      | notes   | name                  |
+      | 1 note  | 1 change unconfirmed  |
+      | 2 notes | 2 changes unconfirmed |
+
+  @UI-74c @ui
+  Scenario: Held note text alone shows no unconfirmed chip
+    Given a note "Scrap" at (40, 40)
+    And Alice opened "Scrap" for editing
+    And Alice typed "hidden door"
+    And Alice's connection was lost
+    When Alice presses Esc
+    Then Alice's board marks "Scrap" as changed
+    And Alice's top bar shows no unconfirmed chip
+
+  @UI-74d @SYNC-15 @ui
+  Scenario: The unconfirmed chip stays while edits are paused
+    Given Alice's op requests fail
+    And Alice placed an unconfirmed note "Scrap"
+    When Alice's connection is lost
+    Then Alice's unconfirmed chip reads "1 unconfirmed"
+
   @UI-11 @MEM-2 @ui
   Scenario: A rejected op shows a transient notice
     Given the server will reject Alice's next op
