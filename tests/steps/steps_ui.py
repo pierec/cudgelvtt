@@ -2398,7 +2398,12 @@ def _(vtt: Vtt, who: str, nick: str):
     page = page_of(vtt, who)
     object_id = vtt.objects.id_of(nick)
     expect_marked(vtt, who, nick, "changed")
-    first = min(sample["at"] for sample in page.unconfirmed_samples() if object_id in sample["changed"])
+
+    def sampled() -> list[float]:
+        return [sample["at"] for sample in page.unconfirmed_samples() if object_id in sample["changed"]]
+
+    expect_eventually(lambda: bool(sampled()), RECEIVE_SECONDS, f"{who}'s frame sampler seeing {nick!r} marked")
+    first = min(sampled())
     waited = first - first_send_of(page, object_id)
     assert waited >= THRESHOLD_FLOOR_MS, f"{who}'s board marked {nick!r} {waited:.0f} ms after sending it, before half a second"
 
