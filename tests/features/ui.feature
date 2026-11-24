@@ -381,6 +381,51 @@ Feature: User interface
     When Alice clicks (150, 150) with the select tool
     Then nothing is selected
 
+  @UI-68 @poikinds @mapping @ui
+  Scenario: A click on a point POI's dot selects it over an attached line
+    Given a point POI "Well" at (150, 150)
+    And a line "Rope" from (50, 150) to "Well"
+    When Alice clicks (150, 150) with the select tool
+    Then the selection is "Well"
+
+  @UI-68 @poikinds @mapping @ui
+  Scenario: A click on a point POI's dot selects it over its selected line
+    Given a point POI "Well" at (150, 150)
+    And a line "Rope" from (50, 150) to "Well"
+    And Alice selected "Rope"
+    When Alice clicks (150, 150) with the select tool
+    Then the selection is "Well"
+
+  @UI-68 @poikinds @mapping @ui
+  Scenario: A drag from a point POI's dot moves it over an attached line
+    Given a point POI "Well" at (150, 150)
+    And a line "Rope" from (50, 150) to "Well"
+    When Alice drags from (150, 150) to (200, 150)
+    Then "Well" is at (200, 150) in Alice's model
+    And the first end of "Rope" is Free at (50, 150) in Alice's model
+
+  @UI-68 @mapping @ui
+  Scenario: A click inside a room beside an attached line's tip selects the room
+    Given a rect room "Hall" at (100, 100) sized 40 by 20
+    And a line "Rope" from (200, 110) to "Hall"
+    When Alice clicks (139, 110) with the select tool
+    Then the selection is "Hall"
+
+  @UI-68b @mapping @ui
+  Scenario: A line crossing an object it is not attached to is selected where it crosses
+    Given a note "Scrap" at (100, 100) sized 40 by 40
+    And a line "Rope" from (80, 120) to (160, 120)
+    When Alice clicks (120, 120) with the select tool
+    Then the selection is "Rope"
+
+  @UI-68c @poikinds @mapping @ui
+  Scenario: A drag from the attached end of a selected line moves that end
+    Given a point POI "Well" at (150, 150)
+    And a line "Rope" from (50, 150) to "Well"
+    And Alice selected "Rope"
+    When Alice drags from (150, 150) to (200, 150)
+    Then the last end of "Rope" is Free at (200, 150) in Alice's model
+
   @UI-7b @SYNC-12 @ui
   Scenario: The Del key deletes the selection with one op
     Given a note "A" at (10, 10) sized 40 by 40
