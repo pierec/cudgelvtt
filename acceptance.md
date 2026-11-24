@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 464/464. Scenarios passing: 867/867.
+IDs green: 467/467. Scenarios passing: 874/874.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -296,6 +296,9 @@ IDs green: 464/464. Scenarios passing: 867/867.
 | UI-7 | GREEN | 2 | ui |
 | UI-7d | GREEN | 1 | ui |
 | UI-7c | GREEN | 4 | ui |
+| UI-68 | GREEN | 5 | ui |
+| UI-68b | GREEN | 1 | ui |
+| UI-68c | GREEN | 1 | ui |
 | UI-7b | GREEN | 6 | ui |
 | UI-8 | GREEN | 2 | ui |
 | UI-8b | GREEN | 13 | ui |
@@ -947,6 +950,13 @@ IDs green: 464/464. Scenarios passing: 867/867.
 | ui.feature | A click outside a POI's outline hits the object below | PASS |
 | ui.feature | A click inside a polygon's outline selects it | PASS |
 | ui.feature | A click inside a polygon's box but outside its outline selects nothing | PASS |
+| ui.feature | A click on a point POI's dot selects it over an attached line | PASS |
+| ui.feature | A click on a point POI's dot selects it over its selected line | PASS |
+| ui.feature | A drag from a point POI's dot moves it over an attached line | PASS |
+| ui.feature | A click inside a room beside an attached line's tip selects the room | PASS |
+| ui.feature | A click on a line inside the room it is attached to selects the line | PASS |
+| ui.feature | A line crossing an object it is not attached to is selected where it crosses | PASS |
+| ui.feature | A drag from the attached end of a selected line moves that end | PASS |
 | ui.feature | The Del key deletes the selection with one op | PASS |
 | ui.feature | The Backspace key deletes the selection | PASS |
 | ui.feature | The popover deletes the selection | PASS |
