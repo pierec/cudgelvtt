@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 467/467. Scenarios passing: 874/874.
+IDs green: 477/484. Scenarios passing: 885/897.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -192,7 +192,26 @@ IDs green: 467/467. Scenarios passing: 874/874.
 | SYNC-11 | GREEN | 2 | http |
 | SYNC-11b | GREEN | 1 | http |
 | SYNC-12 | GREEN | 5 | ui |
-| UNDO-1 | GREEN | 2 | ui |
+| SYNC-13 | GREEN | 2 | ui |
+| SYNC-13b | GREEN | 2 | ui |
+| SYNC-13c | GREEN | 1 | ui |
+| SYNC-13d | GREEN | 1 | ui |
+| SYNC-13e | GREEN | 1 | ui |
+| SYNC-13f | GREEN | 1 | ui |
+| SYNC-13g | GREEN | 1 | ui |
+| SYNC-14 | GREEN | 1 | ui |
+| SYNC-14b | GREEN | 1 | ui |
+| SYNC-14c | GREEN | 1 | ui |
+| SYNC-14d | GREEN | 1 | ui |
+| SYNC-15 | RED | 6 | ui |
+| SYNC-15b | GREEN | 1 | ui |
+| SYNC-15c | GREEN | 2 | ui |
+| SYNC-15d | RED | 1 | ui |
+| SYNC-15e | GREEN | 1 | ui |
+| SYNC-15f | RED | 2 | ui |
+| SYNC-15g | RED | 1 | ui |
+| SYNC-15h | RED | 1 | ui |
+| UNDO-1 | GREEN | 3 | ui |
 | UNDO-2 | GREEN | 2 | ui |
 | UNDO-3 | GREEN | 2 | ui |
 | UNDO-3b | GREEN | 1 | ui |
@@ -208,7 +227,7 @@ IDs green: 467/467. Scenarios passing: 874/874.
 | UNDO-11 | GREEN | 2 | ui |
 | UNDO-12 | GREEN | 2 | ui |
 | UNDO-12b | GREEN | 1 | ui |
-| UNDO-13 | GREEN | 2 | ui |
+| UNDO-13 | RED | 3 | ui |
 | UNDO-13b | GREEN | 1 | ui |
 | UNDO-14 | GREEN | 5 | ui |
 | UNDO-14b | GREEN | 1 | ui |
@@ -296,9 +315,6 @@ IDs green: 467/467. Scenarios passing: 874/874.
 | UI-7 | GREEN | 2 | ui |
 | UI-7d | GREEN | 1 | ui |
 | UI-7c | GREEN | 4 | ui |
-| UI-68 | GREEN | 5 | ui |
-| UI-68b | GREEN | 1 | ui |
-| UI-68c | GREEN | 1 | ui |
 | UI-7b | GREEN | 6 | ui |
 | UI-8 | GREEN | 2 | ui |
 | UI-8b | GREEN | 13 | ui |
@@ -471,6 +487,7 @@ IDs green: 467/467. Scenarios passing: 874/874.
 | UI-67e | GREEN | 1 | ui |
 | UI-67f | GREEN | 1 | ui |
 | UI-67g | GREEN | 2 | ui |
+| UI-68 | RED | 2 | ui |
 
 ## Scenarios
 
@@ -900,6 +917,34 @@ IDs green: 467/467. Scenarios passing: 874/874.
 | sync.feature | A batch event omits skipped ops | PASS |
 | sync.feature | A delete in a batch names its deleted children | PASS |
 | sync.feature | A batch event carries the assigned z of each add | PASS |
+| sync.feature | An op lost on its way to the server lands after a retry | PASS |
+| sync.feature | A retry reuses the op id | PASS |
+| sync.feature | A gateway error without an error code is retried | PASS |
+| sync.feature | A gateway error with an error code is refused | PASS |
+| sync.feature | Only the retry carries the op's age | PASS |
+| sync.feature | An op whose reply was lost is applied once | PASS |
+| sync.feature | An unanswered drag keeps its preview | PASS |
+| sync.feature | A refused retry discards its preview | PASS |
+| sync.feature | A stale retry says the change was not confirmed | PASS |
+| sync.feature | One lost op keeps the undo history | PASS |
+| sync.feature | Two lost ops in a row resync the board | PASS |
+| sync.feature | A reopened stream resends the waiting op at once | PASS |
+| sync.feature | A lost upload shows a notice without a resync | PASS |
+| sync.feature | Placing a note while disconnected is refused | FAIL |
+| sync.feature | Placing a note while resyncing is refused | FAIL |
+| sync.feature | Pasting while disconnected is refused | FAIL |
+| sync.feature | Undo while disconnected is refused | FAIL |
+| sync.feature | A popover edit while disconnected is refused | FAIL |
+| sync.feature | An image dropped while disconnected is not uploaded | FAIL |
+| sync.feature | Edits resume after the resync | PASS |
+| sync.feature | Selecting works while edits are paused | PASS |
+| sync.feature | Zooming works while edits are paused | PASS |
+| sync.feature | A drag released after the connection drops snaps back | FAIL |
+| sync.feature | An edit made while an op is retried is sent after it | PASS |
+| sync.feature | Note text committed while disconnected is drawn on the board | FAIL |
+| sync.feature | Note text committed while disconnected is saved after the resync | PASS |
+| sync.feature | Held note text is dropped when its note is gone | FAIL |
+| sync.feature | A chamber name committed while disconnected keeps its text | FAIL |
 | ui.feature | Each tool can be selected | PASS |
 | ui.feature | The wheel zooms the view | PASS |
 | ui.feature | The reset control restores the zoom | PASS |
@@ -950,13 +995,6 @@ IDs green: 467/467. Scenarios passing: 874/874.
 | ui.feature | A click outside a POI's outline hits the object below | PASS |
 | ui.feature | A click inside a polygon's outline selects it | PASS |
 | ui.feature | A click inside a polygon's box but outside its outline selects nothing | PASS |
-| ui.feature | A click on a point POI's dot selects it over an attached line | PASS |
-| ui.feature | A click on a point POI's dot selects it over its selected line | PASS |
-| ui.feature | A drag from a point POI's dot moves it over an attached line | PASS |
-| ui.feature | A click inside a room beside an attached line's tip selects the room | PASS |
-| ui.feature | A click on a line inside the room it is attached to selects the line | PASS |
-| ui.feature | A line crossing an object it is not attached to is selected where it crosses | PASS |
-| ui.feature | A drag from the attached end of a selected line moves that end | PASS |
 | ui.feature | The Del key deletes the selection with one op | PASS |
 | ui.feature | The Backspace key deletes the selection | PASS |
 | ui.feature | The popover deletes the selection | PASS |
@@ -1019,6 +1057,8 @@ IDs green: 467/467. Scenarios passing: 874/874.
 | ui.feature | The join form refuses an obol for another chamber | PASS |
 | ui.feature | A lost connection shows the banner | PASS |
 | ui.feature | A restored connection shows the resync indicator | PASS |
+| ui.feature | The disconnected banner says edits are paused | FAIL |
+| ui.feature | The resyncing indicator says edits are paused | FAIL |
 | ui.feature | A rejected op shows a transient notice | PASS |
 | ui.feature | The client renders user text literally | PASS |
 | ui.feature | The test seam is available | PASS |
