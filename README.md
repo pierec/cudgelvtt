@@ -119,14 +119,3 @@ With [Claude Code](https://claude.com/claude-code), `/change <description>` runs
 7. Before merging, run `make gate FINAL=1`, which also requires every scenario green and nothing parked.
 
 Run `make gate` rather than `make spec-coverage` before committing. A narrow test run covers only part of the suite, and the pre-commit hook rejects a matrix that drops earlier passes.
-
-### Rules worth knowing
-
-- **Scenarios and the spec are protected.** Don't edit, weaken, or skip a scenario to make progress. If one looks wrong, record it in `spec/vtt-defects.md` and work on something else.
-- **Approved changes to them go in their own commit**, ahead of other work. The orchestrator commits them with `uv run tools/contract_commit.py --kind spec|scenarios --message "..."`, which stages only those paths and runs the fast gate through a one-shot marker. Agents never use `git commit --no-verify`.
-- **`/tidy-branch` may replay protected commits** with `CUDGEL_TIDY_REWRITE=1`, which skips the fast hook only while a rebase is in progress. It never skips the full gate.
-- **Spec IDs are immutable.** Withdraw a statement with a tombstone instead of renumbering.
-- **Hard-to-reverse decisions get an ADR**, written from `spec/adr/0000-template.md`.
-- **Commits are conventional**, with types narrowed to `feat`, `fix`, `test`, `doc`, `chore`, and `ci`, and one logical change per commit.
-
-Full conventions are in [`CLAUDE.md`](CLAUDE.md).
