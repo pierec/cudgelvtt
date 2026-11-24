@@ -2258,6 +2258,26 @@ def _(vtt: Vtt, who: str, tool: str, x: float, y: float, ax: float, ay: float, b
     page.press_moving(page.screen_point((x, y)), [(ax, ay), (bx, by)])
 
 
+@when(rx("{who} double-clicks {at}, moving {delta} screen pixels before the second release", who=WHO(), at=POINT(), delta=POINT("dx", "dy")))
+def _(vtt: Vtt, who: str, x: float, y: float, dx: float, dy: float):
+    page = page_of(vtt, who)
+    page.double_click_moving(page.screen_point((x, y)), [(dx, dy)])
+
+
+@when(rx("{who} double-clicks the vertex of {nick} at {at}, moving {delta} screen pixels before the second release", who=WHO(), nick=QUOTED("nick"), at=POINT(), delta=POINT("dx", "dy")))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, dx: float, dy: float):
+    page = page_of(vtt, who)
+    page.require_vertex(vtt.objects.id_of(nick), (x, y))
+    page.double_click_moving(page.screen_point((x, y)), [(dx, dy)])
+
+
+@when(rx("{who} double-clicks {nick}, moving {delta} screen pixels before the second release", who=WHO(), nick=QUOTED("nick"), delta=POINT("dx", "dy")))
+def _(vtt: Vtt, who: str, nick: str, dx: float, dy: float):
+    page = page_of(vtt, who)
+    page.use_tool("select")
+    page.double_click_moving(page.screen_point(page.pick_point(vtt.objects.id_of(nick))), [(dx, dy)])
+
+
 @when(rx("{who} middle-drags the view by {delta} screen pixels", who=WHO(), delta=POINT("dx", "dy")))
 def _(vtt: Vtt, ui_memo: JSON, who: str, dx: float, dy: float):
     page = page_of(vtt, who)

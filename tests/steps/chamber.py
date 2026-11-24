@@ -811,6 +811,24 @@ class Chamber:
         if settle:
             self.settle()
 
+    def double_click_moving(self, start: Point, offsets: list[Point], settle: bool = True) -> None:
+        """Click at the viewport point `start`, press again as the second click, move to each screen-pixel offset from
+        it in turn, and release there."""
+        x, y = start
+        self.page.mouse.move(x, y)
+        self.page.mouse.down(click_count=1)
+        self.page.mouse.up(click_count=1)
+        self.page.mouse.down(click_count=2)
+        for dx, dy in offsets:
+            self.page.mouse.move(x + dx, y + dy)
+        self.page.mouse.up(click_count=2)
+        if settle:
+            self.settle()
+
+    def require_vertex(self, object_id: str, at: Point) -> None:
+        vertices = self._vertices_of(object_id)
+        assert any(_near(at, vertex, HANDLE_REACH) for vertex in vertices), f"{object_id} has no vertex at {at} in {self.name}'s render list: {vertices}"
+
     def draw_stroke(self, tool: str, points: list[Point], intermediate: int = 0, settle: bool = True) -> list[Point]:
         """Press at the first point, move through the others with `intermediate` extra positions per leg, and release
         at the last; returns every world position the pointer passed through, in order."""
@@ -982,8 +1000,7 @@ class Chamber:
         self.drag(at, to, intermediate=intermediate, settle=settle)
 
     def double_click_vertex(self, object_id: str, at: Point) -> None:
-        vertices = self._vertices_of(object_id)
-        assert any(_near(at, vertex, HANDLE_REACH) for vertex in vertices), f"{object_id} has no vertex at {at} in {self.name}'s render list: {vertices}"
+        self.require_vertex(object_id, at)
         self.double_click(at)
 
     def drag_edge_handle(self, object_id: str, at: Point, to: Point, intermediate: int = 0, settle: bool = True) -> None:
