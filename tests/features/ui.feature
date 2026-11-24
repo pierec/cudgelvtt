@@ -650,6 +650,49 @@ Feature: User interface
     When Alice scrolls the popover to its delete button
     Then Alice's popover delete button is visible inside the popover
 
+  @UI-67 @mapping @ui
+  Scenario: A click moved 4 pixels still places a POI
+    When Alice clicks (133, 147) with the POI tool, moving (4, 0) screen pixels before the release
+    Then Alice sent exactly 1 op during the gesture
+
+  @UI-67b @mapping @ui
+  Scenario: A moved click places the POI at its press
+    Given Alice turned snapping off
+    When Alice clicks (133, 147) with the POI tool, moving (4, 0) screen pixels before the release
+    Then Alice's model contains a POI at (130.5, 144.5) sized 5 by 5
+
+  @UI-67c @mapping @ui
+  Scenario: A slightly moved click with the room tool places a room of the tool's size
+    Given Alice turned snapping off
+    When Alice clicks (133, 147) with the room tool, moving (3, 3) screen pixels before the release
+    Then Alice's model contains a room at (113, 132) sized 40 by 30
+    And Alice sent exactly 1 op during the gesture
+
+  @UI-67c @ui
+  Scenario: A slightly moved click on a note leaves it in place
+    Given Alice turned snapping off
+    And a note "A" at (10, 10) sized 40 by 40
+    When Alice clicks "A", moving (2, 2) screen pixels before the release
+    Then the selection is "A"
+    And Alice sent no op during the gesture
+
+  @UI-67d @ui
+  Scenario: A press moved 5 pixels drags the note
+    Given Alice turned snapping off
+    And a note "A" at (10, 10) sized 40 by 40
+    When Alice drags "A" by (5, 0) screen pixels
+    Then "A" is at (11.25, 10) in Alice's model
+
+  @UI-67d @mapping @ui
+  Scenario: A drag brought back within 4 pixels is no click
+    When Alice drags with the POI tool from (133, 147) through (20, 0) and back to (2, 0) screen pixels
+    Then Alice sent no op during the gesture
+
+  @UI-67e @ui
+  Scenario: A middle-drag pans from its first pixel
+    When Alice middle-drags the view by (2, 0) screen pixels
+    Then the view origin moved by (2, 0) screen pixels
+
   @UI-10b @ui
   Scenario: The obol is displayed once after creation
     Given a visitor on the landing page
