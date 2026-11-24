@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.72.
+Status: v0.73.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -536,7 +536,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 | Route                    | Session | Success                                                      |
 |--------------------------|---------|--------------------------------------------------------------|
 | `GET /`                  | no      | 200 landing page: create-chamber + join forms                |
-| `GET /static/{path}`     | no      | 200 embedded asset                                           |
+| `GET /static/{path}`     | no      | 200 embedded asset; 304 when revalidated ([API-10b])         |
 | `POST /chambers`         | no      | 201 `{id, obol, url}`                                        |
 | `POST /join`             | no      | 200 `{id, client_id, name, url}` + session cookie            |
 | `GET /c/{id}`            | no      | 200 board shell with a valid session, else 200 join form     |
@@ -580,6 +580,10 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [API-9] Every response carries an `X-Request-Id` header naming the request's id. That includes error responses, redirects, and the response head of an event stream.
 - [API-9b] A request that carries exactly one `X-Request-Id` header takes that header's value as its id, when the value is 1 to 64 characters from `A-Z`, `a-z`, `0-9`, `.`, `_`, `:` and `-`. Otherwise, the server generates the id.
 - [API-9c] A generated request id is 16 characters from the [CHAM-2] alphabet, drawn from a cryptographic random source.
+- [API-10] Every `/static/` response carries `Cache-Control: no-cache` and a strong `ETag`, a 304 included.
+- [API-10b] A `/static/` request whose `If-None-Match` matches the asset's current tag responds 304 Not Modified, with no body.
+- [API-10c] A `/static/` request with no `If-None-Match`, or with one that does not match the asset's current tag, responds 200 with the full asset.
+- [API-10d] An asset's tag depends only on its bytes: it is the same across server restarts, and assets with different bytes carry different tags.
 
 ## UI — User interface
 
@@ -863,6 +867,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.73: pages no longer flash a fallback face on a repeat visit. Static assets are revalidated instead of refetched: each carries `Cache-Control: no-cache` and a strong `ETag` taken from its bytes, and a matching `If-None-Match` gets 304 with no body. A binary with changed assets therefore serves new tags without any version in the URL, and asset URLs are unchanged. HTML pages stay uncached and unspecified. The landing, join and board pages preload their three faces, and those faces use font-display block; the italic face keeps swap. Preloads and faces are look and feel, checked by unit tests and screenshots, not scenarios. No op, wire body or storage change. Reworded [API-1]; added [API-10], [API-10b], [API-10c], [API-10d].
 - v0.72: on a narrow desktop window the top bar and the tool bar wrap onto more rows instead of scrolling sideways out of sight, so from 640 CSS pixels wide every bar control is on screen and uncovered; nothing is promised below 640, and mobile stays a non-goal. Reset zoom and help wrap together, and so do rename, the roster count and the skull, so [UI-50], [UI-52] and [SKULL-4] keep holding. The canvas, the popover, the disconnected banner, the resyncing indicator and the note page start below the bars however many rows they take, instead of at a fixed 88 pixels. The popover stays inside the window and scrolls when taller than the space below the bars. At 800 pixels and wider the board looks as before, which is checked by screenshots. No op, wire or storage change. Added [UI-63], [UI-64], [UI-65], [UI-66], [UI-66b].
 - v0.71: the glossary splits the chamber into the shared chamber and one seat's hold on it, names a member's place at a chamber in one browser tab a seat, and defines the board as the chamber one seat shows, so the client's code can be named after them. Wording only: no behavior, wire or storage change. Reworded [SYNC-7], [SYNC-7b], [PRES-8e], [UNDO-1], [UNDO-2], [UNDO-14], [UI-24b].
 - v0.70: a polygon with as many vertices as it may have shows no edge handles, as a line with 32 bends shows no span handles; before, they were drawn but could not be grabbed. Its vertex handles stay. For testing, `window.__vtt` exposes the handles drawn for the one selected object. Reworded [UI-13]; added [UI-28d].
