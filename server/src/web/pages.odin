@@ -1,31 +1,26 @@
 package web
 
 import "base:runtime"
+import "core:fmt"
 import "core:strings"
 import "core:time"
 
 import "../core"
 import "../httpd"
 
+// A static asset and the hash of its bytes, which names its version in the ETag.
+Static_Asset :: struct {
+	content: string,
+	version: u64,
+}
+
 LANDING_PAGE :: #load("pages/landing.html", string)
 JOIN_PAGE :: #load("pages/join.html", string)
 BOARD_SHELL_PAGE :: #load("pages/board_shell.html", string)
-LANDING_SCRIPT :: #load("../../../out/client/landing.js", string)
-JOIN_SCRIPT :: #load("../../../out/client/join.js", string)
-BOARD_SCRIPT :: #load("../../../out/client/board.js", string)
-BOARD_STYLESHEET :: #load("../../../out/client/board.css", string)
-LOOK_STYLESHEET :: #load("../../../out/client/look.css", string)
-PIRATA_ONE_FONT :: #load("../../../out/client/pirata-one.woff2", string)
-IM_FELL_ENGLISH_FONT :: #load("../../../out/client/im-fell-english.woff2", string)
-IM_FELL_ENGLISH_ITALIC_FONT :: #load("../../../out/client/im-fell-english-italic.woff2", string)
-COURIER_PRIME_FONT :: #load("../../../out/client/courier-prime.woff2", string)
-VANITAS_HERO_IMAGE :: #load("../../../out/client/vanitas-hero.webp", string)
-FAVICON_IMAGE :: #load("../../../out/client/favicon.png", string)
-SKULL_CHATTER_AUDIO :: #load("../../../out/client/skull-chatter.mp3", string)
-SKULL_CLOTH_AUDIO :: #load("../../../out/client/skull-cloth.mp3", string)
-SKULL_THUD_AUDIO :: #load("../../../out/client/skull-thud.mp3", string)
-SKULL_COIN_AUDIO :: #load("../../../out/client/skull-coin.mp3", string)
-SKULL_TINKLE_AUDIO :: #load("../../../out/client/skull-tinkle.mp3", string)
+
+client_asset :: proc($file: string) -> Static_Asset {
+	return {#load("../../../out/client/" + file, string), #load_hash("../../../out/client/" + file, "fnv64a")}
+}
 
 PLACEHOLDER_OPEN :: "{{"
 NAME_PLACEHOLDER :: "{{name}}"
@@ -75,69 +70,98 @@ content_type_of :: proc(name: string) -> string {
 	return "application/javascript"
 }
 
-handle_static_asset :: proc(name: string, response: ^httpd.Response) {
-	content, known := static_asset(name)
+handle_static_asset :: proc(name: string, request: ^httpd.Request, response: ^httpd.Response) {
+	asset, known := static_asset(name)
 	if !known {
 		respond_error(response, "not_found", .Not_Found)
 		return
 	}
 
-	httpd.set_header(response, "content-type", content_type_of(name))
-	strings.write_string(&response.body, content)
-}
+	etag := entity_tag(asset, context.temp_allocator)
+	httpd.set_header(response, "cache-control", "no-cache")
+	httpd.set_header(response, "etag", etag)
 
-static_asset :: proc(name: string) -> (content: string, known: bool) {
-	switch name {
-	case "join.js":
-		return JOIN_SCRIPT, true
-
-	case "landing.js":
-		return LANDING_SCRIPT, true
-
-	case "board.js":
-		return BOARD_SCRIPT, true
-
-	case "board.css":
-		return BOARD_STYLESHEET, true
-
-	case "look.css":
-		return LOOK_STYLESHEET, true
-
-	case "pirata-one.woff2":
-		return PIRATA_ONE_FONT, true
-
-	case "im-fell-english.woff2":
-		return IM_FELL_ENGLISH_FONT, true
-
-	case "im-fell-english-italic.woff2":
-		return IM_FELL_ENGLISH_ITALIC_FONT, true
-
-	case "courier-prime.woff2":
-		return COURIER_PRIME_FONT, true
-
-	case "vanitas-hero.webp":
-		return VANITAS_HERO_IMAGE, true
-
-	case "favicon.png":
-		return FAVICON_IMAGE, true
-
-	case "skull-chatter.mp3":
-		return SKULL_CHATTER_AUDIO, true
-
-	case "skull-cloth.mp3":
-		return SKULL_CLOTH_AUDIO, true
-
-	case "skull-thud.mp3":
-		return SKULL_THUD_AUDIO, true
-
-	case "skull-coin.mp3":
-		return SKULL_COIN_AUDIO, true
-
-	case "skull-tinkle.mp3":
-		return SKULL_TINKLE_AUDIO, true
+	if if_none_match_matches(request.headers["if-none-match"], etag) {
+		response.status = .Not_Modified
+		return
 	}
 
-	return "", false
+	httpd.set_header(response, "content-type", content_type_of(name))
+	strings.write_string(&response.body, asset.content)
+}
+
+entity_tag :: proc(asset: Static_Asset, allocator: runtime.Allocator) -> string {
+	return fmt.aprintf(`"%016x"`, asset.version, allocator = allocator)
+}
+
+// If-None-Match compares weakly (RFC 9110 13.1.2), so a W/ prefix still matches.
+if_none_match_matches :: proc(header: string, etag: string) -> bool {
+	rest := header
+
+	for candidate in strings.split_iterator(&rest, ",") {
+		tag := strings.trim_space(candidate)
+		tag = strings.trim_prefix(tag, "W/")
+
+		if tag == "*" || tag == etag {
+			return true
+		}
+	}
+
+	return false
+}
+
+static_asset :: proc(name: string) -> (asset: Static_Asset, known: bool) {
+	switch name {
+	case "landing.js":
+		return client_asset("landing.js"), true
+
+	case "join.js":
+		return client_asset("join.js"), true
+
+	case "board.js":
+		return client_asset("board.js"), true
+
+	case "board.css":
+		return client_asset("board.css"), true
+
+	case "look.css":
+		return client_asset("look.css"), true
+
+	case "pirata-one.woff2":
+		return client_asset("pirata-one.woff2"), true
+
+	case "im-fell-english.woff2":
+		return client_asset("im-fell-english.woff2"), true
+
+	case "im-fell-english-italic.woff2":
+		return client_asset("im-fell-english-italic.woff2"), true
+
+	case "courier-prime.woff2":
+		return client_asset("courier-prime.woff2"), true
+
+	case "vanitas-hero.webp":
+		return client_asset("vanitas-hero.webp"), true
+
+	case "favicon.png":
+		return client_asset("favicon.png"), true
+
+	case "skull-chatter.mp3":
+		return client_asset("skull-chatter.mp3"), true
+
+	case "skull-cloth.mp3":
+		return client_asset("skull-cloth.mp3"), true
+
+	case "skull-thud.mp3":
+		return client_asset("skull-thud.mp3"), true
+
+	case "skull-coin.mp3":
+		return client_asset("skull-coin.mp3"), true
+
+	case "skull-tinkle.mp3":
+		return client_asset("skull-tinkle.mp3"), true
+	}
+
+	return {}, false
 }
 
 render_page :: proc(template: string, chamber: core.Stored_Chamber, allocator: runtime.Allocator) -> string {

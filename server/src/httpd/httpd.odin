@@ -35,6 +35,7 @@ Connection :: struct {
 Status :: enum int {
 	OK                              = 200,
 	Created                         = 201,
+	Not_Modified                    = 304,
 	Permanent_Redirect              = 308,
 	Bad_Request                     = 400,
 	Unauthorized                    = 401,
@@ -636,7 +637,7 @@ response_head :: proc(response: Response, content_length: Maybe(int)) -> []byte 
 		strings.write_string(&head, "connection: close\r\n")
 	}
 
-	if length, known := content_length.?; known {
+	if length, known := content_length.?; known && response.status != .Not_Modified {
 		fmt.sbprintf(&head, "content-length: %d\r\n", length)
 	}
 

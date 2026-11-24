@@ -108,7 +108,7 @@ skull_clips_are_served_as_mpeg_audio :: proc(t: ^testing.T) {
 
 		testing.expectf(t, known, "%s is not a static asset", name)
 		testing.expect_value(t, content_type_of(name), "audio/mpeg")
-		testing.expectf(t, len(clip) > 1 && clip[0] == 0xff && (clip[1] & 0xe0) == 0xe0, "%s is not an mp3 clip", name)
+		testing.expectf(t, len(clip.content) > 1 && clip.content[0] == 0xff && (clip.content[1] & 0xe0) == 0xe0, "%s is not an mp3 clip", name)
 	}
 }
 
@@ -118,13 +118,13 @@ the_hero_art_and_favicon_are_served_images :: proc(t: ^testing.T) {
 	favicon, favicon_known := static_asset("favicon.png")
 
 	testing.expect(t, hero_known)
-	testing.expect(t, strings.has_prefix(hero, "RIFF"))
-	testing.expect_value(t, hero[8:12], "WEBP")
+	testing.expect(t, strings.has_prefix(hero.content, "RIFF"))
+	testing.expect_value(t, hero.content[8:12], "WEBP")
 	testing.expect(t, favicon_known)
-	testing.expect(t, strings.has_prefix(favicon, "\x89PNG"))
+	testing.expect(t, strings.has_prefix(favicon.content, "\x89PNG"))
 
 	look, _ := static_asset("look.css")
-	testing.expect(t, strings.contains(look, "url(/static/vanitas-hero.webp)"))
+	testing.expect(t, strings.contains(look.content, "url(/static/vanitas-hero.webp)"))
 }
 
 @(test)
@@ -152,8 +152,8 @@ the_look_stylesheet_and_its_fonts_are_static_assets :: proc(t: ^testing.T) {
 		font, font_known := static_asset(name)
 
 		testing.expectf(t, font_known, "%s is not a static asset", name)
-		testing.expectf(t, strings.has_prefix(font, "wOF2"), "%s is not woff2", name)
-		testing.expectf(t, strings.contains(look, strings.concatenate({"url(/static/", name, ")"}, context.temp_allocator)), "look.css does not reference %s", name)
+		testing.expectf(t, strings.has_prefix(font.content, "wOF2"), "%s is not woff2", name)
+		testing.expectf(t, strings.contains(look.content, strings.concatenate({"url(/static/", name, ")"}, context.temp_allocator)), "look.css does not reference %s", name)
 	}
 }
 
@@ -178,4 +178,87 @@ every_page_forbids_scripts_and_connections_from_other_origins :: proc(t: ^testin
 	testing.expect(t, !strings.contains(policy, "font-src"))
 	testing.expect(t, !strings.contains(policy, "style-src"))
 	testing.expect(t, strings.contains(policy, "img-src 'self'"))
+}
+
+@(private = "file")
+serve_static :: proc(name: string, if_none_match: string) -> httpd.Response {
+	request := httpd.Request{headers = make(map[string]string, context.temp_allocator)}
+	if if_none_match != "" {
+		request.headers["if-none-match"] = if_none_match
+	}
+
+	response := httpd.Response{status = .OK, headers = make([dynamic]httpd.Header, context.temp_allocator)}
+	handle_static_asset(name, &request, &response)
+
+	return response
+}
+
+@(private = "file")
+header_of :: proc(response: httpd.Response, name: string) -> string {
+	for header in response.headers {
+		if header.name == name {
+			return header.value
+		}
+	}
+
+	return ""
+}
+
+@(test)
+a_static_asset_is_revalidated_by_its_content_tag :: proc(t: ^testing.T) {
+	first := serve_static("look.css", "")
+	defer strings.builder_destroy(&first.body)
+	etag := header_of(first, "etag")
+
+	testing.expect_value(t, first.status, httpd.Status.OK)
+	testing.expect_value(t, header_of(first, "cache-control"), "no-cache")
+	testing.expect(t, len(etag) == 18 && etag[0] == '"' && etag[17] == '"')
+	testing.expect(t, strings.builder_len(first.body) > 0)
+
+	again := serve_static("look.css", etag)
+	defer strings.builder_destroy(&again.body)
+
+	testing.expect_value(t, again.status, httpd.Status.Not_Modified)
+	testing.expect_value(t, strings.builder_len(again.body), 0)
+	testing.expect_value(t, header_of(again, "etag"), etag)
+}
+
+@(test)
+assets_with_different_content_carry_different_tags :: proc(t: ^testing.T) {
+	look, _ := static_asset("look.css")
+	board, _ := static_asset("board.css")
+
+	testing.expect(t, entity_tag(look, context.temp_allocator) != entity_tag(board, context.temp_allocator))
+}
+
+@(test)
+a_stale_tag_gets_the_full_asset :: proc(t: ^testing.T) {
+	response := serve_static("look.css", `"0000000000000000"`)
+	defer strings.builder_destroy(&response.body)
+
+	testing.expect_value(t, response.status, httpd.Status.OK)
+	testing.expect(t, strings.builder_len(response.body) > 0)
+}
+
+@(test)
+if_none_match_accepts_lists_weak_tags_and_any :: proc(t: ^testing.T) {
+	testing.expect(t, if_none_match_matches(`"a", "b"`, `"b"`))
+	testing.expect(t, if_none_match_matches(`W/"b"`, `"b"`))
+	testing.expect(t, if_none_match_matches("*", `"b"`))
+	testing.expect(t, !if_none_match_matches(`"a"`, `"b"`))
+	testing.expect(t, !if_none_match_matches("", `"b"`))
+}
+
+@(test)
+every_page_preloads_the_fonts_above_its_fold :: proc(t: ^testing.T) {
+	fonts := []string{"pirata-one.woff2", "im-fell-english.woff2", "courier-prime.woff2"}
+
+	for page in ([]string{LANDING_PAGE, JOIN_PAGE, BOARD_SHELL_PAGE}) {
+		for name in fonts {
+			preload := strings.concatenate({`<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/`, name, `">`}, context.temp_allocator)
+			testing.expectf(t, strings.contains(page, preload), "a page does not preload %s", name)
+		}
+
+		testing.expect(t, !strings.contains(page, "im-fell-english-italic.woff2"))
+	}
 }

@@ -324,6 +324,14 @@ a_response_head_carries_status_headers_and_length :: proc(t: ^testing.T) {
 }
 
 @(test)
+a_not_modified_response_has_no_content_length :: proc(t: ^testing.T) {
+	head := string(response_head(Response{status = .Not_Modified}, 0))
+
+	testing.expect(t, strings.has_prefix(head, "HTTP/1.1 304 Not Modified\r\n"))
+	testing.expect(t, !strings.contains(head, "content-length"))
+}
+
+@(test)
 a_stream_of_unknown_length_has_no_content_length :: proc(t: ^testing.T) {
 	head := string(response_head(Response{status = .OK, close = true}, nil))
 

@@ -120,7 +120,7 @@ handle_request :: proc(user_data: rawptr, request: ^httpd.Request, response: ^ht
 		handle_join(state, nil, request, response)
 
 	case reads && len(segments) == 2 && segments[0] == "static":
-		handle_static_asset(segments[1], response)
+		handle_static_asset(segments[1], request, response)
 
 	case len(segments) >= 2 && segments[0] == "c" && segments[1] != "":
 		handle_chamber_route(state, segments[1], segments[2:], request, response)
