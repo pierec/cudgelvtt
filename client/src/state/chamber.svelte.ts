@@ -8,6 +8,7 @@ import { createSkullSound } from "../domain/skull-sound";
 import type { SkullSound } from "../domain/skull-sound";
 import { Board } from "./board.svelte";
 import { Edits } from "./edits";
+import { HeldNotes } from "./held-notes";
 import { Interaction } from "./interaction.svelte";
 import { Naming } from "./naming.svelte";
 import { NoteEditor } from "./note-editor.svelte";
@@ -29,6 +30,7 @@ export class Chamber {
   readonly naming: Naming;
   readonly selection = new Selection();
   readonly notes: NoteEditor;
+  readonly heldNotes: HeldNotes;
   readonly interaction: Interaction;
   readonly storage: Storage;
 
@@ -48,13 +50,14 @@ export class Chamber {
       storage: ports.storage,
       refused: (code) => this.sync.refuse(code),
     });
+    this.heldNotes = new HeldNotes({ sync: this.sync, board: this.board, edits: this.edits });
     this.notes = new NoteEditor({
       note: (id) => {
         const object = this.board.shown.get(id);
 
         return object?.kind === "note" ? object : undefined;
       },
-      commitText: (id, text) => this.edits.commitProps(id, { text }),
+      commitText: (id, text) => this.heldNotes.commitText(id, text),
     });
     this.interaction = new Interaction({
       chamberPath,
@@ -77,6 +80,7 @@ export class Chamber {
       interaction: this.interaction,
       selection: this.selection,
       notes: this.notes,
+      heldNotes: this.heldNotes,
       naming: this.naming,
       notices: this.notices,
       playful: this.playful,

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RECONNECT_DELAYS_MS, RESEND_DELAYS_MS } from "../src/domain/sync";
 import type { BoardObject, Snapshot } from "../src/domain/wire";
 import { Sync } from "../src/state/sync.svelte";
+import { EDITS_PAUSED } from "../src/state/sync.svelte";
 import type { Refused } from "../src/state/sync.svelte";
 import { opEvent, room } from "./domain-fixtures";
 import { fakeServer } from "./state-server";
@@ -188,6 +189,57 @@ describe("sync", () => {
 
       expect(server.streams()).toBe(2);
       expect(new Set(server.posted.map((op) => op.op_id)).size).toBe(1);
+    });
+  });
+
+  describe("edits while the event stream is down", () => {
+    const addRoom = (): string | null => sync.submitAction([{ type: "add", object: room("a", 0, 0, 10, 10) }]);
+
+    async function disconnected(): Promise<void> {
+      await synced();
+      server.end();
+      await vi.waitFor(() => expect(sync.connection).toBe("disconnected"));
+    }
+
+    it("are refused with the paused notice, sending no op and no upload", async () => {
+      await disconnected();
+
+      expect(sync.editsPaused).toBe(true);
+      expect(addRoom()).toBeNull();
+      expect(sync.submitMeta({ skull: true })).toBe(false);
+      sync.undo();
+      sync.redo();
+      expect(await sync.upload(new Blob())).toEqual({ refusal: EDITS_PAUSED });
+
+      expect(server.posted).toEqual([]);
+      expect(heard.filter((each) => each.startsWith("refused"))).toEqual(Array(4).fill(`refused ${EDITS_PAUSED}`));
+    });
+
+    it("stay paused while resyncing and resume once the snapshot applies", async () => {
+      await disconnected();
+      await vi.waitFor(() => expect(sync.connection).toBe("resyncing"), { timeout: 2000 });
+
+      expect(addRoom()).toBeNull();
+
+      server.send("snapshot", snapshotOf(1));
+      await vi.waitFor(() => expect(sync.connection).toBe("connected"));
+
+      expect(sync.editsPaused).toBe(false);
+      expect(addRoom()).not.toBeNull();
+      await vi.waitFor(() => expect(server.posted).toHaveLength(1));
+    });
+
+    it("are not paused by an op the server has not answered while the stream is open", async () => {
+      await synced();
+      server.answerOps({ status: 503, body: {} });
+
+      addRoom();
+      await vi.waitFor(() => expect(server.posted).toHaveLength(1));
+
+      expect(sync.editsPaused).toBe(false);
+      expect(sync.submitAction([{ type: "add", object: room("b", 0, 0, 10, 10) }])).not.toBeNull();
+      await vi.waitFor(() => expect(server.posted.map((op) => (op.type === "batch" ? "" : op.type))).toEqual(["add", "add", "add"]), { timeout: 2000 });
+      expect(server.posted[1]!.op_id).toBe(server.posted[0]!.op_id);
     });
   });
 

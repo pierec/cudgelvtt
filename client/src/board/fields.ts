@@ -28,6 +28,37 @@ export const typedValue: Action<TextField, string> = (node, value) => {
   };
 };
 
+export interface KeptValue {
+  value: string;
+  keeps: () => boolean;
+}
+
+// A text field shows `value` as `typedValue` does, except that while `keeps()` holds it keeps the text typed in it,
+// focused or not.
+export const typedValueKept: Action<TextField, KeptValue> = (node, initial) => {
+  let latest = initial;
+  const restore = (): void => {
+    if (!latest.keeps()) {
+      node.value = latest.value;
+    }
+  };
+
+  node.value = latest.value;
+  node.addEventListener("blur", restore);
+
+  return {
+    update(next: KeptValue) {
+      latest = next;
+      if (!next.keeps() && node.ownerDocument.activeElement !== node) {
+        node.value = next.value;
+      }
+    },
+    destroy() {
+      node.removeEventListener("blur", restore);
+    },
+  };
+};
+
 // A picker always shows `value`.
 export const shownValue: Action<Field, string> = (node, value) => {
   node.value = value;

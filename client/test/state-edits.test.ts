@@ -6,6 +6,7 @@ import type { ObjectOpDraft } from "../src/domain/wire";
 import { Board } from "../src/state/board.svelte";
 import { Edits } from "../src/state/edits";
 import { Selection } from "../src/state/selection.svelte";
+import { EDITS_PAUSED } from "../src/state/sync.svelte";
 import { note, opEvent, room } from "./domain-fixtures";
 import { fakeSync } from "./state-fake-sync";
 import type { FakeSync } from "./state-fake-sync";
@@ -211,5 +212,54 @@ describe("the edits", () => {
 
     selection.selectEchoed(appliedOps(opEvent(2, { op_id: opId!, type: "add", object: drawn }, [], "me")));
     expect(selection.ids).toEqual(["d"]);
+  });
+
+  describe("while edits are paused", () => {
+    beforeEach(() => {
+      sync.editsPaused = true;
+    });
+
+    it("discards a gesture's preview at release, sending nothing", () => {
+      const preview = createPreview();
+      preview.patches.set("r", { x: 50 });
+      board.holdPreview(preview);
+      board.refresh();
+
+      const opId = edits.submitGesture([{ type: "update", id: "r", kind: "room", patch: { x: 50 } }], preview);
+
+      expect(opId).toBeNull();
+      expect(sync.actions).toEqual([]);
+      expect(sync.refusals).toEqual([EDITS_PAUSED]);
+      expect(board.shown.get("r")?.x).toBe(0);
+    });
+
+    it("shows no preview of a refused placement", () => {
+      edits.place(room("p", 300, 0, 40, 40));
+
+      expect(board.shown.has("p")).toBe(false);
+    });
+
+    it("records no delete in flight, so the selection is deleted once edits resume", () => {
+      selection.select(["r"]);
+      edits.deleteSelection();
+      sync.editsPaused = false;
+
+      edits.deleteSelection();
+
+      expect(sync.actions.map(({ ops }) => ops)).toEqual([[{ type: "delete", id: "r" }]]);
+    });
+
+    it("selects nothing later for a refused paste or gesture", () => {
+      selection.select(["r"]);
+      const clipping = edits.copySelection()!;
+      const drawn = room("d", 300, 0, 40, 40);
+      edits.paste(clipping, "/c/crypt", { x: 300, y: 300 });
+      edits.submitGesture([{ type: "add", object: drawn }], null);
+      selection.select([]);
+
+      selection.selectEchoed(appliedOps(opEvent(2, { op_id: "other", type: "add", object: drawn }, [], "me")));
+
+      expect(selection.ids).toEqual([]);
+    });
   });
 });

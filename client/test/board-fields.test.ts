@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { keepsLabelKeyboard } from "../src/board/fields";
+import { keepsLabelKeyboard, typedValueKept } from "../src/board/fields";
 
 function label() {
   const listeners = new Map<string, (event: MouseEvent) => void>();
@@ -63,5 +63,63 @@ describe("keepsLabelKeyboard", () => {
     action?.destroy?.();
     click(node);
     expect(second).toHaveBeenCalledTimes(1);
+  });
+});
+
+function textField(value = "") {
+  const listeners = new Map<string, () => void>();
+  const ownerDocument = { activeElement: null as unknown };
+  const node = {
+    value,
+    ownerDocument,
+    addEventListener: (type: string, listener: () => void) => listeners.set(type, listener),
+    removeEventListener: (type: string) => listeners.delete(type),
+  } as unknown as HTMLInputElement;
+  const focus = (): void => void (ownerDocument.activeElement = node);
+  const blur = (): void => {
+    ownerDocument.activeElement = null;
+    listeners.get("blur")?.();
+  };
+
+  return { node, focus, blur };
+}
+
+describe("typedValueKept", () => {
+  it("goes back to the value when left, as long as nothing keeps the typed text", () => {
+    const { node, focus, blur } = textField();
+    typedValueKept(node, { value: "Crypt", keeps: () => false });
+
+    focus();
+    node.value = "Abbey";
+    blur();
+
+    expect(node.value).toBe("Crypt");
+  });
+
+  it("keeps the typed text when left while it is kept", () => {
+    const { node, focus, blur } = textField();
+    let kept = false;
+    typedValueKept(node, { value: "Crypt", keeps: () => kept });
+
+    focus();
+    node.value = "Abbey";
+    kept = true;
+    blur();
+
+    expect(node.value).toBe("Abbey");
+  });
+
+  it("keeps the typed text over a new value while it is kept, and shows the value once it is not", () => {
+    const { node } = textField();
+    let kept = true;
+    const action = typedValueKept(node, { value: "Crypt", keeps: () => kept });
+    node.value = "Abbey";
+
+    action?.update?.({ value: "Vault", keeps: () => kept });
+    expect(node.value).toBe("Abbey");
+
+    kept = false;
+    action?.update?.({ value: "Tomb", keeps: () => kept });
+    expect(node.value).toBe("Tomb");
   });
 });

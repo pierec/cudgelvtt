@@ -1,29 +1,62 @@
 <script lang="ts">
   import { ownName } from "../domain/model";
   import type { Chamber } from "../state/chamber.svelte";
-  import { typedValue } from "./fields";
+  import { typedValueKept } from "./fields";
   import Roster from "./Roster.svelte";
 
   let { chamber }: { chamber: Chamber } = $props();
 
   const MAX_CHAMBER_NAME_LENGTH = 120;
 
+  // A name refused while edits are paused stays in the field until it is sent or Esc reverts it ([SYNC-15h]).
+  let nameKept = false;
+  let changedSinceFocus = false;
+
   // An invalid or unchanged edit snaps back to the committed value.
-  function commitName(event: Event & { currentTarget: HTMLInputElement }): void {
-    const field = event.currentTarget;
+  function commitName(field: HTMLInputElement): void {
     const name = field.value.trim();
 
     if (name === "" || [...name].length > MAX_CHAMBER_NAME_LENGTH || name === chamber.sync.meta.name) {
+      nameKept = false;
       field.value = chamber.sync.meta.name;
     } else {
-      chamber.sync.submitMeta({ name });
+      nameKept = !chamber.sync.submitMeta({ name });
+    }
+  }
+
+  function nameChanged(event: Event & { currentTarget: HTMLInputElement }): void {
+    changedSinceFocus = true;
+    commitName(event.currentTarget);
+  }
+
+  // A kept name left unchanged is committed again when the field is left, as edits may have resumed.
+  function nameLeft(event: FocusEvent & { currentTarget: HTMLInputElement }): void {
+    if (nameKept && !changedSinceFocus) {
+      commitName(event.currentTarget);
+    }
+  }
+
+  function revertName(event: KeyboardEvent & { currentTarget: HTMLInputElement }): void {
+    if (event.key === "Escape") {
+      nameKept = false;
+      event.currentTarget.value = chamber.sync.meta.name;
     }
   }
 </script>
 
 <header>
   <a class="wordmark" href="/">Cudgel <span class="vtt">VTT</span></a>
-  <input id="chamber-name" type="text" aria-label="chamber name" size="20" use:typedValue={String(chamber.sync.meta.name)} onchange={commitName} />
+  <input
+    id="chamber-name"
+    type="text"
+    aria-label="chamber name"
+    size="20"
+    use:typedValueKept={{ value: String(chamber.sync.meta.name), keeps: () => nameKept }}
+    onfocus={() => (changedSinceFocus = false)}
+    onchange={nameChanged}
+    onblur={nameLeft}
+    onkeydown={revertName}
+  />
   <span class="member-controls">
     <button type="button" id="rename" onclick={() => chamber.naming.renameSelf(ownName(chamber.sync.model))}>rename</button>
     <Roster peers={chamber.sync.peers} />

@@ -47,6 +47,8 @@ export class Board {
   private readonly layout: Layout;
   private previews: Preview[] = [];
   private held: HeldPreview | null = null;
+  // Previews shown until they are dropped, whatever op settles.
+  private readonly kept = new Set<Preview>();
   private readonly unsubscribe: Unsubscribe;
 
   private readonly changes = createSignal<BoardChanged>();
@@ -108,6 +110,19 @@ export class Board {
   holdPreview(preview: Preview, reshow?: () => void): void {
     this.held = { preview, reshow };
     this.previews.push(preview);
+  }
+
+  // Shows `preview` until `dropPreview` drops it.
+  keepPreview(preview: Preview): void {
+    this.kept.add(preview);
+    this.previews.push(preview);
+    this.changedUnderGesture();
+  }
+
+  dropPreview(preview: Preview): void {
+    this.kept.delete(preview);
+    this.previews = this.previews.filter((each) => each !== preview);
+    this.changedUnderGesture();
   }
 
   // The gesture ended: its preview stays until op `opId` is echoed or refused, or goes at once when it sent none
@@ -179,7 +194,7 @@ export class Board {
   // A preview outlives its gesture until every op the gesture issued is echoed or refused ([SYNC-7b]).
   private dropSettledPreviews(): boolean {
     const live = this.held?.preview;
-    const kept = this.previews.filter((preview) => preview.awaiting.size > 0 || preview === live);
+    const kept = this.previews.filter((preview) => preview.awaiting.size > 0 || preview === live || this.kept.has(preview));
     const dropped = kept.length < this.previews.length;
 
     this.previews = kept;

@@ -15,6 +15,9 @@ import type { Listenable } from "./signal";
 
 export const SESSION_REFUSAL = "invalid_session";
 
+// What a seat calls an edit refused while the event stream is down or resyncing ([SYNC-15]).
+export const EDITS_PAUSED = "edits_paused";
+
 const DISCARDED_STEP_MESSAGE = "Cannot undo.";
 
 // A single post the server left unanswered may be a passing glitch; a second in a row means the connection is lost
@@ -100,15 +103,26 @@ export class Sync {
     });
   }
 
-  submit(op: OpDraft): string {
+  // Edits are paused while the event stream is down or resyncing, until the resync snapshot applies ([SYNC-15],
+  // [SYNC-15b]); an op the server has not answered does not pause them ([SYNC-15e]).
+  get editsPaused(): boolean {
+    return this.connection === "disconnected" || this.connection === "resyncing";
+  }
+
+  // Sends `op`: its id, or null when it was refused because edits are paused.
+  submit(op: OpDraft): string | null {
+    if (this.refusedWhilePaused()) {
+      return null;
+    }
+
     return this.ops.submit(op);
   }
 
   // The ops of one user action, sent as one op and recorded as one undo step ([SYNC-12], [UNDO-3]); null when
-  // there are none.
+  // there are none or edits are paused.
   submitAction(ops: readonly ObjectOpDraft[]): string | null {
     const op = batched(ops);
-    if (op === null) {
+    if (op === null || this.refusedWhilePaused()) {
       return null;
     }
 
@@ -118,16 +132,21 @@ export class Sync {
     return opId;
   }
 
-  submitMeta(patch: Partial<ChamberMeta>): void {
-    this.submit({ type: "meta", patch });
+  // Sends a change to the chamber's meta: whether it was sent.
+  submitMeta(patch: Partial<ChamberMeta>): boolean {
+    return this.submit({ type: "meta", patch }) !== null;
   }
 
   undo(): void {
-    this.history.undo();
+    if (!this.refusedWhilePaused()) {
+      this.history.undo();
+    }
   }
 
   redo(): void {
-    this.history.redo();
+    if (!this.refusedWhilePaused()) {
+      this.history.redo();
+    }
   }
 
   undoDepth(): number {
@@ -143,8 +162,13 @@ export class Sync {
     return postName(`${this.chamberPath}/name`, name, this.fetch);
   }
 
-  // Uploads an image's bytes to the chamber ([API-1]).
+  // Uploads an image's bytes to the chamber ([API-1]); while edits are paused nothing is sent and the upload is
+  // refused, for the caller to announce.
   upload(file: Blob): Promise<Upload> {
+    if (this.editsPaused) {
+      return Promise.resolve({ refusal: EDITS_PAUSED });
+    }
+
     return uploadImage(`${this.chamberPath}/img`, file, this.fetch);
   }
 
@@ -253,6 +277,15 @@ export class Sync {
     }
 
     this.opsSettled.emit({ op, outcome });
+  }
+
+  // Whether edits are paused, announcing the refusal when they are.
+  private refusedWhilePaused(): boolean {
+    if (this.editsPaused) {
+      this.refuse(EDITS_PAUSED);
+    }
+
+    return this.editsPaused;
   }
 
   // The stream is dropped once per run of unanswered posts, and reopened to resync from a fresh snapshot.

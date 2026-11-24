@@ -5,6 +5,7 @@
 import type { PlayfulNotice } from "../../domain/skull-notices";
 import type { SkullSound } from "../../domain/skull-sound";
 import type { Board } from "../board.svelte";
+import type { HeldNotes } from "../held-notes";
 import type { Interaction } from "../interaction.svelte";
 import type { Naming } from "../naming.svelte";
 import type { NoteEditor } from "../note-editor.svelte";
@@ -14,6 +15,7 @@ import { unsubscribeAll } from "../signal";
 import type { Listenable, Unsubscribe } from "../signal";
 import type { OpApplied, PresenceChanged, Refused, Settled, SnapshotApplied } from "../sync.svelte";
 import { boardRules } from "./board";
+import { heldNoteRules } from "./held-notes";
 import { namingRules } from "./naming";
 import { noteRules } from "./notes";
 import { noticeRules } from "./notices";
@@ -29,6 +31,7 @@ export interface Wiring {
   interaction: Pick<Interaction, "toolChanged" | "pressed" | "noteRequested">;
   selection: Pick<Selection, "changed" | "prune" | "selectEchoed" | "forget">;
   notes: Pick<NoteEditor, "request" | "finish" | "cancelRequest" | "finishUnlessOnly" | "cancelRequestUnlessFor" | "dropIfGone">;
+  heldNotes: Pick<HeldNotes, "release">;
   naming: Pick<Naming, "nameIfLostSoul">;
   notices: Pick<Notices<Notice>, "add">;
   playful: Pick<Notices<PlayfulNotice>, "add">;
@@ -42,6 +45,7 @@ export function installWiring(wiring: Wiring): Unsubscribe {
     ...namingRules(wiring),
     ...selectionRules(wiring),
     ...noteRules(wiring),
+    ...heldNoteRules(wiring),
     ...boardRules(wiring),
   ]);
 }

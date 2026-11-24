@@ -5,6 +5,7 @@ import { batched } from "../src/domain/batch";
 import { applyOpEvent, createModel } from "../src/domain/model";
 import type { BoardObject, ObjectOpDraft, OpEvent, SubmittedOp } from "../src/domain/wire";
 import { createSignal } from "../src/state/signal";
+import { EDITS_PAUSED } from "../src/state/sync.svelte";
 import type { OpApplied, Settled, SnapshotApplied } from "../src/state/sync.svelte";
 
 export interface SentAction {
@@ -22,6 +23,8 @@ export function fakeSync() {
   const refusals: string[] = [];
 
   return {
+    // Edits are refused, as while the event stream is down.
+    editsPaused: false,
     model,
     opApplied,
     snapshot,
@@ -32,6 +35,11 @@ export function fakeSync() {
     submitAction(ops: readonly ObjectOpDraft[]): string | null {
       const op = batched(ops);
       if (op === null) {
+        return null;
+      }
+
+      if (this.editsPaused) {
+        refusals.push(EDITS_PAUSED);
         return null;
       }
 

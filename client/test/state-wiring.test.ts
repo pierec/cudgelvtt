@@ -58,6 +58,7 @@ function wired() {
   const notices = new Notices<Notice>(() => () => {});
   const playful = new Notices<PlayfulNotice>(() => () => {});
   let plays = 0;
+  let releases = 0;
 
   const unwire = installWiring({
     refused,
@@ -69,13 +70,14 @@ function wired() {
     interaction: { toolChanged, pressed, noteRequested },
     selection,
     notes,
+    heldNotes: { release: () => void releases++ },
     naming,
     notices,
     playful,
     sound: { playing: false, play: () => void plays++, stop: () => {} },
   });
 
-  return { refused, presence, opApplied, settled, snapshot, opShown, boardChanged, toolChanged, pressed, noteRequested, selection, notes, commits, naming, notices, playful, settledOps, plays: () => plays, unwire };
+  return { refused, presence, opApplied, settled, snapshot, opShown, boardChanged, toolChanged, pressed, noteRequested, selection, notes, commits, naming, notices, playful, settledOps, plays: () => plays, releases: () => releases, unwire };
 }
 
 function ownAdd(id: string): OpShown {
@@ -233,6 +235,14 @@ describe("wiring", () => {
     snapshot.emit({ ownName: "Alice" });
 
     expect(naming.prompt.open).toBe(false);
+  });
+
+  it("releases the note text held while edits were paused once a snapshot applies", () => {
+    const { snapshot, releases } = wired();
+
+    snapshot.emit({ ownName: "Alice" });
+
+    expect(releases()).toBe(1);
   });
 
   it("opens the note a tool requests, asking its text field for the focus", () => {

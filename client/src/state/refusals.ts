@@ -1,10 +1,11 @@
 // What a refusal code says to the member.
 
 import { UPLOAD_UNANSWERED } from "../domain/sync";
-import { SESSION_REFUSAL } from "./sync.svelte";
+import { EDITS_PAUSED, SESSION_REFUSAL } from "./sync.svelte";
 
 const REFUSAL_MESSAGES: Record<string, string> = {
   [SESSION_REFUSAL]: "Your session has ended; rejoin to keep editing.",
+  [EDITS_PAUSED]: "Edits are paused until the connection returns.",
   object_quota_exceeded: "The board holds as many objects as it may.",
   image_quota_exceeded: "The chamber holds as many images as it may.",
   image_from_another_chamber: "That image belongs to another chamber and cannot be pasted here.",

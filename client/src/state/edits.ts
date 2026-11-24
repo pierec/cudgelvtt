@@ -131,12 +131,13 @@ export class Edits {
   // Deletes the selection with one `delete` per object, in one action ([UI-7b], [SYNC-12]).
   deleteSelection(): void {
     const ids = this.selection.ids.filter((selected) => !this.pendingDeletes.has(selected));
+    if (this.sync.submitAction(ids.map((id) => ({ type: "delete", id }))) === null) {
+      return;
+    }
 
     for (const id of ids) {
       this.pendingDeletes.add(id);
     }
-
-    this.sync.submitAction(ids.map((id) => ({ type: "delete", id })));
   }
 
   // The selected objects as a copy; with nothing selected there is none and the clipboard stays ([UI-34], [UI-34c]).
@@ -163,16 +164,18 @@ export class Edits {
     }
 
     const paste = pasted(clipping, at, this.board.shown, this.grid(), newId);
-    this.selection.expectOnEcho(paste.selection);
-
-    this.sync.submitAction(paste.objects.map((object) => ({ type: "add", object })));
+    if (this.sync.submitAction(paste.objects.map((object) => ({ type: "add", object }))) !== null) {
+      this.selection.expectOnEcho(paste.selection);
+    }
   }
 
   // Sends what a gesture came to as one action, its adds selected on echo, and releases the gesture's preview to
   // stay until that op settles ([SYNC-8], [SYNC-12], [SYNC-7b]); the op's id, or null when it sent nothing.
   submitGesture(drafts: readonly ObjectOpDraft[], preview: Preview | null): string | null {
-    this.expectAddsOnEcho(drafts);
     const opId = this.sync.submitAction(drafts);
+    if (opId !== null) {
+      this.expectAddsOnEcho(drafts);
+    }
 
     if (preview) {
       this.board.releasePreview(preview, opId);
