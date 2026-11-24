@@ -29,10 +29,16 @@ A board in play
 
 You need:
 
-- [Odin](https://odin-lang.org/), developed against `dev-2026-10`
+- [Odin](https://odin-lang.org/) `dev-2026-10`, at commit `84bc3fc21`; the build checks the version
+- [Node.js](https://nodejs.org/) 26 or later, with npm 12.2.2 exactly, for the browser client
+- A C compiler (`cc`) and `ar` to build SQLite into the binary, and a static libc, since the binary links statically
+- [uv](https://docs.astral.sh/uv/) and Python 3.11 or later, which fetch the pinned SQLite source
 - `make`
 
+The first build needs network access: it installs the client's locked npm packages with `npm ci` and downloads the hash-checked SQLite amalgamation into `deps/`. `make deps` does that download and the toolchain check on its own.
+
 ```
+make deps      # check the toolchain and fetch SQLite
 make build     # debug build at out/cudgelvtt
 make release   # optimized build
 make run       # build and start the server
@@ -44,7 +50,7 @@ Development is driven by the acceptance suite. The scenarios in `tests/features/
 
 ### Setup
 
-The test suite also needs Python 3.11 or later, [uv](https://docs.astral.sh/uv/), and a browser. `make browser` downloads Playwright's headless shell, which runs the UI scenarios on about half the CPU of a full Chromium; without it the suite uses Chromium at `/usr/bin/chromium`. Set `VTT_CHROMIUM` to use another binary.
+The test suite also needs a browser. `make browser` downloads Playwright's headless shell, which runs the UI scenarios on about half the CPU of a full Chromium; without it the suite uses Chromium at `/usr/bin/chromium`. Set `VTT_CHROMIUM` to use another binary.
 
 ```
 uv sync
@@ -88,6 +94,8 @@ Pi needs the `pi-subagents` package and `/trust` once in this directory so proje
 | Command | Purpose |
 |---|---|
 | `make test` | Odin and Vitest unit tests |
+| `make client-check` / `make client-test` | Type-check the client / run only its Vitest unit tests |
+| `make lockfile-check` / `make client-audit` | Check the npm lockfile's sources and install scripts / registry signatures and advisories |
 | `make test-bdd ARGS='-m "ops and http"'` | Run a narrow set of scenarios |
 | `make perf ARGS='--rooms 320 1000'` | Measure one or more large chambers; report-only |
 | `make check` / `make check-arch` | Type-check / verify package dependencies |
