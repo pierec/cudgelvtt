@@ -93,6 +93,23 @@ describe("the select tool's gestures", () => {
     expect(fake.ctx.selection).toEqual(["s", "r"]);
   });
 
+  it("leaves the selection unchanged when moving the only selected object", () => {
+    const fake = fakeContext([room("r", 0, 0, 40, 40)], { selection: ["r"] });
+
+    drag(fake, "select", { x: 10, y: 10 }, { x: 25, y: 30 }, { x: 30, y: 35 }).release(NO_MODIFIERS);
+
+    expect(fake.commands.filter((command) => command.name === "select" || command.name === "toggle")).toEqual([]);
+  });
+
+  it("leaves the selection unchanged for a Shift marquee enclosing nothing", () => {
+    const fake = fakeContext([room("r", 0, 0, 40, 40), room("s", 100, 0, 40, 40)], { selection: ["s"] });
+
+    drag(fake, "select", { x: 200, y: 200 }, { x: 250, y: 250 }).release(SHIFT);
+
+    expect(fake.ctx.selection).toEqual(["s"]);
+    expect(fake.commands.filter((command) => command.name === "select")).toEqual([]);
+  });
+
   it("draws no marquee before the pointer moves", () => {
     const fake = fakeContext([]);
 

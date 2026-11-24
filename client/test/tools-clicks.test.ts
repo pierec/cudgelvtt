@@ -159,6 +159,26 @@ describe("an image", () => {
     expect(fake.commands).toMatchObject([{ name: "paste", at: { x: 20, y: 30 } }]);
   });
 
+  it("dropped is added under the adding action begun at the drop", async () => {
+    const fake = fakeContext([], { upload: { uploaded: IMAGE } });
+    const dropping = placeImage(fake.ctx, new Blob(), { x: 20, y: 30 });
+    const placedMeanwhile = fake.ctx.beginAdding();
+
+    await dropping;
+
+    expect(fake.commands).toMatchObject([{ name: "submit", action: placedMeanwhile - 1 }]);
+  });
+
+  it("pasted is pasted under the adding action begun at the keypress", async () => {
+    const fake = fakeContext([], { upload: { uploaded: IMAGE } });
+    const pasting = pasteImage(fake.ctx, new Blob(), { x: 20, y: 30 });
+    const placedMeanwhile = fake.ctx.beginAdding();
+
+    await pasting;
+
+    expect(fake.commands).toMatchObject([{ name: "paste", action: placedMeanwhile - 1 }]);
+  });
+
   it("whose upload is refused is reported refused", async () => {
     const fake = fakeContext([], { upload: { refusal: "image_too_large" } });
 

@@ -15,6 +15,14 @@ import { HANDLE_REACH } from "../render/pick";
 import type { Gesture, GestureOverlay, PointerAt, Tool, ToolContext } from "./context";
 import { entryUnder, labelEntryUnder, lineBendUnder, lineEndUnder, polygonHandleUnder, resizeHandleUnder, selectedLabelUnder } from "./handles";
 
+// Selects `ids` unless they are already the selection, so a drag that leaves the selection as it was does not change
+// it, and an adding action's objects still become the selection on echo ([UI-75]).
+function selectUnlessSelected(ctx: ToolContext, ids: readonly string[]): void {
+  if (ids.length !== ctx.selection.length || ids.some((id) => !ctx.selection.includes(id))) {
+    ctx.select(ids);
+  }
+}
+
 // How far, in CSS pixels, a drawn stroke may stray from the line it comes down to.
 const STROKE_TOLERANCE = 8;
 
@@ -91,7 +99,7 @@ function editGesture(ctx: ToolContext, pressed: Point, object: BoardObject, poin
       show(patchFrom(valuesAt));
 
       if (travelled()) {
-        ctx.select([object.id]);
+        selectUnlessSelected(ctx, [object.id]);
       }
     },
 
@@ -288,7 +296,7 @@ function marqueeGesture(ctx: ToolContext, pressed: Point): Gesture {
       if (corner) {
         const enclosed = objectsInside(ctx.shown, pressed, corner, ctx.dotRadius());
         const kept = shift ? ctx.selection.filter((id) => !enclosed.includes(id)) : [];
-        ctx.select([...kept, ...enclosed]);
+        selectUnlessSelected(ctx, [...kept, ...enclosed]);
       }
 
       return [];

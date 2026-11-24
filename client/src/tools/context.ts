@@ -4,6 +4,7 @@
 import type { Clipping } from "../domain/clipboard";
 import type { Objects } from "../domain/geometry";
 import type { Preview, Style } from "../domain/model";
+import type { AddingAction } from "../domain/selection-on-echo";
 import type { Upload } from "../domain/sync";
 import type { View } from "../domain/view";
 import type { ObjectOpDraft, Point } from "../domain/wire";
@@ -44,9 +45,12 @@ export interface ToolContext {
   select(ids: readonly string[]): void;
   toggle(id: string): void;
   changeView(change: (view: View) => void): void;
-  // Sends `ops` as one action, shown until it settles.
-  submit(ops: readonly ObjectOpDraft[]): void;
-  paste(clipping: Clipping, at: Point): void;
+  // An adding action begins now, though its ops go later, as an image's do after its upload ([UI-75c]).
+  beginAdding(): AddingAction;
+  // Sends `ops` as one action, shown until it settles; `action` is the adding action they belong to, when it began
+  // earlier.
+  submit(ops: readonly ObjectOpDraft[], action?: AddingAction): void;
+  paste(clipping: Clipping, at: Point, action?: AddingAction): void;
   boardWithout(preview: Preview): Objects;
   // The note's text field is to take the focus once its page shows, with the caret at `caret`.
   requestNote(id: string, caret?: number): void;

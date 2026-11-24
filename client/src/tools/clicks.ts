@@ -4,6 +4,7 @@ import { MIN_POLYGON_POINTS, dropPatch, gridPoint, polygonVertices, reshapedPoly
 import { withBends } from "../domain/lines";
 import { newClickedRoom, newPoi, newImage, newNote, poiShapeOf, roomShapeOf } from "../domain/model";
 import type { BoxKind } from "../domain/model";
+import type { AddingAction } from "../domain/selection-on-echo";
 import { UPLOAD_UNANSWERED, newId } from "../domain/sync";
 import type { BoardObject, LineProps, NewObject, ObjectPatch, Point, UploadedImage } from "../domain/wire";
 import { updateOf } from "../domain/wire";
@@ -15,8 +16,8 @@ import { drawnOn } from "./polygon";
 import type { Drawing } from "./polygon";
 
 // Adds `object`, shown where it lands until its `add` is echoed or refused.
-function place(ctx: ToolContext, object: NewObject): void {
-  ctx.submit([{ type: "add", object }]);
+function place(ctx: ToolContext, object: NewObject, action?: AddingAction): void {
+  ctx.submit([{ type: "add", object }], action);
 }
 
 function patch(ctx: ToolContext, object: BoardObject, values: ObjectPatch): void {
@@ -214,8 +215,9 @@ async function uploaded(ctx: ToolContext, file: Blob): Promise<UploadedImage | n
 }
 
 // A dropped image is uploaded, then added with its top-left corner where it was dropped, snapped to the half-grid
-// as a moved one is ([UI-5], [UI-8d], [UI-8e]).
+// as a moved one is ([UI-5], [UI-8d], [UI-8e]). The adding action counts from the drop ([UI-75c]).
 export async function placeImage(ctx: ToolContext, file: Blob, dropped: Point): Promise<void> {
+  const action = ctx.beginAdding();
   const image = await uploaded(ctx, file);
   if (!image) {
     return;
@@ -223,11 +225,13 @@ export async function placeImage(ctx: ToolContext, file: Blob, dropped: Point): 
 
   const placed = newImage(newId(), dropped.x, dropped.y, image);
 
-  place(ctx, { ...placed, ...dropPatch(placed, dropped, ctx.shown, ctx.grid()) } as NewObject);
+  place(ctx, { ...placed, ...dropPatch(placed, dropped, ctx.shown, ctx.grid()) } as NewObject, action);
 }
 
-// A pasted image is uploaded, then pasted as a copied object is, centered on `at` ([UI-5b]).
+// A pasted image is uploaded, then pasted as a copied object is, centered on `at` ([UI-5b]). The adding action counts
+// from the keypress ([UI-75c]).
 export async function pasteImage(ctx: ToolContext, file: Blob, at: Point): Promise<void> {
+  const action = ctx.beginAdding();
   const image = await uploaded(ctx, file);
   if (!image) {
     return;
@@ -236,5 +240,5 @@ export async function pasteImage(ctx: ToolContext, file: Blob, at: Point): Promi
   const object = newImage(newId(), 0, 0, image);
   const center = { x: object.w / 2, y: object.h / 2 };
 
-  ctx.paste({ objects: [object], center }, at);
+  ctx.paste({ objects: [object], center }, at, action);
 }

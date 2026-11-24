@@ -5,6 +5,7 @@ import type { Clipping } from "../src/domain/clipboard";
 import type { Objects } from "../src/domain/geometry";
 import { previewedObjects } from "../src/domain/model";
 import type { Preview, Style } from "../src/domain/model";
+import type { AddingAction } from "../src/domain/selection-on-echo";
 import type { Upload } from "../src/domain/sync";
 import { createView, viewScale } from "../src/domain/view";
 import type { View } from "../src/domain/view";
@@ -27,8 +28,8 @@ export interface FakeContextOptions {
 export type Command =
   | { name: "select"; ids: readonly string[] }
   | { name: "toggle"; id: string }
-  | { name: "submit"; ops: readonly ObjectOpDraft[] }
-  | { name: "paste"; clipping: Clipping; at: Point }
+  | { name: "submit"; ops: readonly ObjectOpDraft[]; action?: AddingAction }
+  | { name: "paste"; clipping: Clipping; at: Point; action?: AddingAction }
   | { name: "requestNote"; id: string; caret?: number }
   | { name: "refused"; code: string }
   | { name: "toolDone" };
@@ -39,6 +40,7 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
   const commands: Command[] = [];
   let selected = [...selection];
   let view: View = createView();
+  let actions = 0;
 
   const shown = (): Objects => previewedObjects(committed, previews);
   const renderList = (): RenderItem[] => layout(shown(), textMeasure, viewScale(view));
@@ -74,8 +76,13 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
       change(changed);
       view = changed;
     },
-    submit: (ops) => void commands.push({ name: "submit", ops }),
-    paste: (clipping, at) => void commands.push({ name: "paste", clipping, at }),
+    beginAdding() {
+      actions += 1;
+
+      return actions;
+    },
+    submit: (ops, action) => void commands.push(action === undefined ? { name: "submit", ops } : { name: "submit", ops, action }),
+    paste: (clipping, at, action) => void commands.push(action === undefined ? { name: "paste", clipping, at } : { name: "paste", clipping, at, action }),
     boardWithout: (preview) =>
       previewedObjects(
         committed,

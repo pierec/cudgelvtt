@@ -5,6 +5,7 @@ import { copyOf, holdsImage, pasted } from "../domain/clipboard";
 import type { Clipping } from "../domain/clipboard";
 import { changedProps, createPreview } from "../domain/model";
 import type { Preview } from "../domain/model";
+import type { AddingAction } from "../domain/selection-on-echo";
 import { newId } from "../domain/sync";
 import type { BoardObject, NewObject, ObjectOpDraft, ObjectPatch, Point, Props } from "../domain/wire";
 import { updateOf } from "../domain/wire";
@@ -98,7 +99,8 @@ export class Edits {
   }
 
   // Sends adds and updates as one action, each shown until the op is echoed or refused, the adds selected on echo.
-  submit(ops: readonly ObjectOpDraft[]): void {
+  // An adding action begun earlier, at a drop before its upload, is given as `action` ([UI-75c]).
+  submit(ops: readonly ObjectOpDraft[], action?: AddingAction): void {
     const preview = createPreview();
 
     for (const op of ops) {
@@ -114,7 +116,7 @@ export class Edits {
       return;
     }
 
-    this.expectAddsOnEcho(ops);
+    this.expectAddsOnEcho(ops, action);
     this.board.addPreview(preview, opId);
   }
 
@@ -156,8 +158,9 @@ export class Edits {
   }
 
   // Adds a copy made in chamber `from` as new objects, one undo step selecting the pasted objects ([UI-34h],
-  // [UI-34k]); a copy holding an image is refused in any other chamber, whose images it cannot reach ([UI-34n]).
-  paste(clipping: Clipping, from: string, at: Point | null): void {
+  // [UI-34k]); a copy holding an image is refused in any other chamber, whose images it cannot reach ([UI-34n]). An
+  // adding action begun earlier, at an image's keypress before its upload, is given as `action` ([UI-75c]).
+  paste(clipping: Clipping, from: string, at: Point | null, action?: AddingAction): void {
     if (from !== this.chamberPath && holdsImage(clipping)) {
       this.sync.refuse("image_from_another_chamber");
       return;
@@ -165,7 +168,7 @@ export class Edits {
 
     const paste = pasted(clipping, at, this.board.shown, this.grid(), newId);
     if (this.sync.submitAction(paste.objects.map((object) => ({ type: "add", object }))) !== null) {
-      this.selection.expectOnEcho(paste.selection);
+      this.selection.expectOnEcho(action ?? this.selection.beginAdding(), paste.selection);
     }
   }
 
@@ -184,7 +187,12 @@ export class Edits {
     return opId;
   }
 
-  private expectAddsOnEcho(ops: readonly ObjectOpDraft[]): void {
-    this.selection.expectOnEcho(ops.flatMap((op) => (op.type === "add" ? [op.object.id] : [])));
+  // An action with no add is no adding action, so it supersedes none ([UI-75b]).
+  private expectAddsOnEcho(ops: readonly ObjectOpDraft[], action?: AddingAction): void {
+    const adds = ops.flatMap((op) => (op.type === "add" ? [op.object.id] : []));
+
+    if (adds.length > 0) {
+      this.selection.expectOnEcho(action ?? this.selection.beginAdding(), adds);
+    }
   }
 }

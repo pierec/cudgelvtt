@@ -214,6 +214,27 @@ describe("the edits", () => {
     expect(selection.ids).toEqual(["d"]);
   });
 
+  it("selects an echoed placement under the adding action begun before it", () => {
+    const placed = room("p", 200, 0, 40, 40);
+    const action = selection.beginAdding();
+    selection.select(["r"]);
+
+    edits.submit([{ type: "add", object: placed }], action);
+
+    selection.selectEchoed(appliedOps(opEvent(2, { op_id: sync.actions[0]!.opId, type: "add", object: placed }, [], "me")));
+    expect(selection.ids).toEqual(["r"]);
+  });
+
+  it("supersedes no placement with an action of updates only", () => {
+    const placed = room("p", 200, 0, 40, 40);
+    edits.place(placed);
+
+    edits.patch(sync.model.objects.get("r")!, { x: 10 });
+
+    selection.selectEchoed(appliedOps(opEvent(2, { op_id: sync.actions[0]!.opId, type: "add", object: placed }, [], "me")));
+    expect(selection.ids).toEqual(["p"]);
+  });
+
   describe("while edits are paused", () => {
     beforeEach(() => {
       sync.editsPaused = true;
@@ -260,6 +281,18 @@ describe("the edits", () => {
       selection.selectEchoed(appliedOps(opEvent(2, { op_id: "other", type: "add", object: drawn }, [], "me")));
 
       expect(selection.ids).toEqual([]);
+    });
+
+    it("supersedes no earlier placement with a refused one", () => {
+      sync.editsPaused = false;
+      const placed = room("p", 200, 0, 40, 40);
+      edits.place(placed);
+      sync.editsPaused = true;
+
+      edits.place(room("q", 300, 0, 40, 40));
+
+      selection.selectEchoed(appliedOps(opEvent(2, { op_id: sync.actions[0]!.opId, type: "add", object: placed }, [], "me")));
+      expect(selection.ids).toEqual(["p"]);
     });
   });
 });

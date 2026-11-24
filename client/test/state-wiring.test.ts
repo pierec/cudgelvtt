@@ -330,7 +330,7 @@ describe("wiring", () => {
   it("selects this seat's own add when it is echoed", () => {
     const { opShown, settled, selection } = wired();
     selection.select(["old"]);
-    selection.expectOnEcho(["a"]);
+    selection.expectOnEcho(selection.beginAdding(), ["a"]);
     const applied = ownAdd("a");
 
     opShown.emit(applied);
@@ -341,7 +341,7 @@ describe("wiring", () => {
 
   it("selects nothing for an add whose op settled without an echo", () => {
     const { opShown, settled, selection } = wired();
-    selection.expectOnEcho(["a"]);
+    selection.expectOnEcho(selection.beginAdding(), ["a"]);
     const applied = ownAdd("a");
 
     settled.emit({ op: applied.event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false } });
@@ -361,7 +361,7 @@ describe("wiring", () => {
 
   it("selects an own echoed add only once the op is shown", () => {
     const { opApplied, selection } = wired();
-    selection.expectOnEcho(["a"]);
+    selection.expectOnEcho(selection.beginAdding(), ["a"]);
     const { event, before, after, own } = ownAdd("a");
 
     opApplied.emit({ event, before, after, own, peers: [ALICE] });
@@ -379,7 +379,7 @@ describe("wiring", () => {
     chamber.selection.select(["n"]);
     chamber.notes.begin("n");
     chamber.notes.text = "a longer text";
-    chamber.selection.expectOnEcho(["a"]);
+    chamber.selection.expectOnEcho(chamber.selection.beginAdding(), ["a"]);
     const laidOutBefore = chamber.board.renderList;
 
     server.send("op", opEvent(2, { op_id: "add-a", type: "add", object: room("a", 200, 0, 10, 10) }, [], "me"));
@@ -473,7 +473,7 @@ describe("disposing", () => {
     wiring.toolChanged.emit({ tool: "room" });
     wiring.pressed.emit();
     const applied = ownAdd("a");
-    wiring.selection.expectOnEcho(["a"]);
+    wiring.selection.expectOnEcho(wiring.selection.beginAdding(), ["a"]);
     wiring.opShown.emit(applied);
     wiring.settled.emit({ op: applied.event.op, outcome: { refusal: null, unsent: false, ignored: false } });
 
@@ -491,7 +491,7 @@ describe("disposing", () => {
   it("forgets no awaited echo once the wiring is removed", () => {
     const { settled, selection, unwire } = wired();
     const applied = ownAdd("a");
-    selection.expectOnEcho(["a"]);
+    selection.expectOnEcho(selection.beginAdding(), ["a"]);
 
     unwire();
     settled.emit({ op: applied.event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false } });

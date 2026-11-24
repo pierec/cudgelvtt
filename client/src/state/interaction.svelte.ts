@@ -40,7 +40,7 @@ export interface InteractionPieces {
   chamberPath: string;
   sync: Pick<Sync, "model" | "refuse" | "upload">;
   board: Pick<Board, "shown" | "renderList" | "entryOf" | "scale" | "dotRadius" | "changeView" | "boardWithout" | "holdPreview" | "refresh">;
-  selection: Pick<Selection, "ids" | "select" | "toggle">;
+  selection: Pick<Selection, "ids" | "select" | "toggle" | "beginAdding">;
   edits: Pick<Edits, "submit" | "paste" | "submitGesture">;
 }
 
@@ -328,8 +328,9 @@ export class Interaction {
       select: (ids) => selection.select(ids),
       toggle: (id) => selection.toggle(id),
       changeView: (change) => board.changeView(change),
-      submit: (ops) => edits.submit(ops),
-      paste: (clipping, at) => edits.paste(clipping, chamberPath, at),
+      beginAdding: () => selection.beginAdding(),
+      submit: (ops, action) => edits.submit(ops, action),
+      paste: (clipping, at, action) => edits.paste(clipping, chamberPath, at, action),
       boardWithout: (preview) => board.boardWithout(preview),
       requestNote: (id, caret) => this.noteRequests.emit({ id, caret }),
       upload: (file) => sync.upload(file),

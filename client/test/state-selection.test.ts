@@ -84,7 +84,7 @@ describe("the selection", () => {
   it("selects an expected add once it is echoed", () => {
     const { selection } = watched();
     selection.select(["old"]);
-    selection.expectOnEcho(["a"]);
+    selection.expectOnEcho(selection.beginAdding(), ["a"]);
 
     selection.selectEchoed(appliedOps(added("a")));
 
@@ -93,7 +93,7 @@ describe("the selection", () => {
 
   it("selects only the expected adds of an echoed batch, in their order", () => {
     const { selection } = watched();
-    selection.expectOnEcho(["c", "a"]);
+    selection.expectOnEcho(selection.beginAdding(), ["c", "a"]);
 
     selection.selectEchoed(appliedOps(added("a", "b", "c")));
 
@@ -103,7 +103,7 @@ describe("the selection", () => {
   it("announces an echoed add that is already selected", () => {
     const { selection, changes } = watched();
     selection.select(["a"]);
-    selection.expectOnEcho(["a"]);
+    selection.expectOnEcho(selection.beginAdding(), ["a"]);
 
     selection.selectEchoed(appliedOps(added("a")));
 
@@ -122,7 +122,7 @@ describe("the selection", () => {
 
   it("selects an add once only", () => {
     const { selection } = watched();
-    selection.expectOnEcho(["a"]);
+    selection.expectOnEcho(selection.beginAdding(), ["a"]);
     selection.selectEchoed(appliedOps(added("a")));
     selection.select(["old"]);
 
@@ -133,10 +133,65 @@ describe("the selection", () => {
 
   it("forgets the adds of an op that settled without an echo", () => {
     const { selection } = watched();
-    selection.expectOnEcho(["a", "b"]);
+    selection.expectOnEcho(selection.beginAdding(), ["a", "b"]);
 
     selection.forget({ op_id: "o", type: "batch", ops: [{ type: "add", object: room("a", 0, 0, 10, 10) }] });
     selection.selectEchoed(appliedOps(added("a", "b")));
+
+    expect(selection.ids).toEqual(["b"]);
+  });
+
+  it("selects no echoed add once the member selected after the action", () => {
+    const { selection } = watched();
+    selection.expectOnEcho(selection.beginAdding(), ["a"]);
+    selection.select(["old"]);
+
+    selection.selectEchoed(appliedOps(added("a")));
+
+    expect(selection.ids).toEqual(["old"]);
+  });
+
+  it("selects no echoed add once the member toggled an object after the action", () => {
+    const { selection } = watched();
+    selection.expectOnEcho(selection.beginAdding(), ["a"]);
+    selection.toggle("old");
+
+    selection.selectEchoed(appliedOps(added("a")));
+
+    expect(selection.ids).toEqual(["old"]);
+  });
+
+  it("selects no echoed add of an older action once a newer one was sent", () => {
+    const { selection } = watched();
+    selection.expectOnEcho(selection.beginAdding(), ["a"]);
+    selection.expectOnEcho(selection.beginAdding(), ["b"]);
+
+    selection.selectEchoed(appliedOps(added("a")));
+    expect(selection.ids).toEqual([]);
+
+    selection.selectEchoed(appliedOps(added("b")));
+    expect(selection.ids).toEqual(["b"]);
+  });
+
+  it("counts no dropped object as the member changing the selection", () => {
+    const { selection } = watched();
+    selection.select(["r"]);
+    selection.expectOnEcho(selection.beginAdding(), ["a"]);
+    selection.prune(objectsOf());
+
+    selection.selectEchoed(appliedOps(added("a")));
+
+    expect(selection.ids).toEqual(["a"]);
+  });
+
+  it("counts no echoed selection as the member changing the selection", () => {
+    const { selection } = watched();
+    selection.expectOnEcho(selection.beginAdding(), ["a"]);
+    const uploading = selection.beginAdding();
+    selection.selectEchoed(appliedOps(added("a")));
+    selection.expectOnEcho(uploading, ["b"]);
+
+    selection.selectEchoed(appliedOps(added("b")));
 
     expect(selection.ids).toEqual(["b"]);
   });
