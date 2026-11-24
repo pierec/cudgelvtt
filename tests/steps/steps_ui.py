@@ -2481,3 +2481,59 @@ def _(vtt: Vtt, who: str):
         return expect_unconfirmed_seam(page).get("count") == 0 and page.unconfirmed_chip_text() is None
 
     expect_eventually(gone, RECEIVE_SECONDS, f"{who}'s unconfirmed chip going")
+
+
+@given(rx("{who}'s ops after the next one are held", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).hold_ops_after(1)
+
+
+@given(rx("{who}'s next upload is held", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).hold_next_upload()
+
+
+@given(rx("{who} deleted the selection", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    page.delete_selection()
+    page.settle()
+
+
+@when(rx("{who}'s held upload goes through", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    expect_eventually(lambda: page.held_uploads() > 0, RECEIVE_SECONDS, f"{who}'s upload waiting to be sent")
+    page.release_uploads()
+    page.new_object_id_of_kind("image")
+    page.settle()
+
+
+@then(rx("the selection is still {names}", names=QUOTED("names")))
+def _(vtt: Vtt, names: str):
+    page = sole_page(vtt)
+    expected = sorted(vtt.objects.id_of(nick) for nick in names.split(", "))
+    page.barrier()
+    selection = sorted(page.selection())
+    assert selection == expected, f"once every answered op was echoed, the selection was {described_selection(page)}, not {names} ({expected})"
+
+
+@then(rx("the selection is still the new {kind}", kind=OBJECT_WORD("kind", "room", "line", "poi", "note", "image")))
+def _(vtt: Vtt, kind: str):
+    page = sole_page(vtt)
+    page.barrier()
+    object_id = new_object_of_kind(page, kind)
+    selection = page.selection()
+    assert selection == [object_id], f"once every answered op was echoed, the selection was {described_selection(page)}, not only the new {kind} {object_id!r}"
+
+
+def described_selection(page: Chamber) -> list[str]:
+    """Each selected id with its kind and its position among this tab's adds, so a failure names what took the selection."""
+    added = [op["object"]["id"] for op in page.sent_object_ops(since_mark=False) if op["type"] == "add"]
+    objects = page.model_objects()
+    described = []
+    for object_id in page.selection():
+        kind = objects.get(object_id, {}).get("kind", "unknown")
+        origin = f"add #{added.index(object_id) + 1} of {len(added)} sent" if object_id in added else "not added by this tab"
+        described.append(f"{object_id} ({kind}, {origin})")
+    return described

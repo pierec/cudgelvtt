@@ -19,6 +19,10 @@
     lostReplies: 0,
     opsFailing: false,
     lostUploads: 0,
+    opsBeforeHold: null,
+    heldOps: [],
+    uploadsToHold: 0,
+    heldUploads: [],
     snapshotTimes: [],
     restoredAt: null,
     streams: new Set(),
@@ -239,13 +243,32 @@
     return false;
   }
 
+  // A held request is neither sent nor recorded until it is released, so it stays out of every request count.
+  function holds(kind) {
+    if (kind === "op" && probe.opsBeforeHold !== null) {
+      if (probe.opsBeforeHold > 0) {
+        probe.opsBeforeHold -= 1;
+        return null;
+      }
+      return probe.heldOps;
+    }
+    if (kind === "upload" && probe.uploadsToHold > 0) {
+      probe.uploadsToHold -= 1;
+      return probe.heldUploads;
+    }
+    return null;
+  }
+
   window.fetch = function (input, init) {
     const url = input instanceof Request ? input.url : String(input);
     const method = ((init && init.method) || (input instanceof Request && input.method) || "GET").toUpperCase();
     const kind = classify(url, method);
     if (kind === "events") return fetchEvents(input, init);
-    if (kind) return fetchRecorded(kind, input, init, url, method);
-    return realFetch(input, init);
+    if (!kind) return realFetch(input, init);
+
+    const held = holds(kind);
+    if (held) return new Promise((release) => held.push(release)).then(() => fetchRecorded(kind, input, init, url, method));
+    return fetchRecorded(kind, input, init, url, method);
   };
 
   probe.pauseEvents = () => {
@@ -289,6 +312,20 @@
   };
   probe.loseUploads = (n) => {
     probe.lostUploads += n;
+  };
+  probe.holdOpsAfter = (n) => {
+    probe.opsBeforeHold = n;
+  };
+  probe.releaseOps = () => {
+    probe.opsBeforeHold = null;
+    probe.heldOps.splice(0).forEach((release) => release());
+  };
+  probe.holdUploads = (n) => {
+    probe.uploadsToHold += n;
+  };
+  probe.releaseUploads = () => {
+    probe.uploadsToHold = 0;
+    probe.heldUploads.splice(0).forEach((release) => release());
   };
   probe.drain = () => probe.requests.splice(0, probe.requests.length);
 })();

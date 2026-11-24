@@ -788,6 +788,23 @@ class Chamber:
     def lose_next_upload(self) -> None:
         self._eval("() => window.__probe.loseUploads(1)")
 
+    def hold_ops_after(self, n: int) -> None:
+        """Op requests after the next `n` wait in the tab, unsent and unrecorded, until `release_ops()`."""
+        self._eval("(n) => window.__probe.holdOpsAfter(n)", n)
+
+    def release_ops(self) -> None:
+        self._eval("() => window.__probe.releaseOps()")
+
+    def hold_next_upload(self) -> None:
+        """The next upload waits in the tab, unsent and unrecorded, until `release_uploads()`."""
+        self._eval("() => window.__probe.holdUploads(1)")
+
+    def release_uploads(self) -> None:
+        self._eval("() => window.__probe.releaseUploads()")
+
+    def held_uploads(self) -> int:
+        return int(self._eval("() => window.__probe.heldUploads.length"))
+
     def op_requests(self, since_mark: bool = True) -> list[JSON]:
         """The op requests this tab made, answered or not, each with its `body`, `start`, `end`, `status` and `synthetic`."""
         return [r for r in self.sent_requests(since_mark) if r["kind"] == "op"]
