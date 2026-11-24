@@ -44,6 +44,9 @@ export interface InteractionPieces {
   edits: Pick<Edits, "submit" | "paste" | "submitGesture">;
 }
 
+// A left press within this many CSS pixels of where it began, on each axis, at any zoom, is still a click ([UI-67]).
+export const DRAG_THRESHOLD = 4;
+
 const NO_MODIFIERS: Modifiers = { shift: false, space: false };
 
 export class Interaction {
@@ -60,8 +63,9 @@ export class Interaction {
   private readonly toolChanges = createSignal<ToolChanged>();
   private readonly presses = createSignal<void>();
   private readonly noteRequests = createSignal<NoteRequested>();
-  // Where the press began on screen, and whether the pointer has moved since, which keeps the click from acting.
-  private pressedAt: Point | null = null;
+  // Where the press began, on screen and in the world, and whether it has latched into a drag, which keeps the click
+  // from acting ([UI-67d]).
+  private pressedAt: PointerAt | null = null;
   private moved = false;
 
   readonly toolChanged: Listenable<ToolChanged> = this.toolChanges;
@@ -138,11 +142,11 @@ export class Interaction {
     }
 
     this.presses.emit();
-    this.moved = false;
-    this.pressedAt = at.client;
+    const pans = button === 1 || button === 2 || (button === 0 && (mods.space || this.#tool === "pan"));
+    this.moved = pans;
+    this.pressedAt = at;
 
     const ctx = this.context(mods);
-    const pans = button === 1 || button === 2 || (button === 0 && mods.space);
     const gesture = pans ? panGesture(ctx, at) : button === 0 ? toolGesture(ctx, this.#tool, at) : null;
     if (!gesture) {
       return "none";
@@ -157,15 +161,19 @@ export class Interaction {
     return !gesture.preview && !gesture.passive ? "taken" : "held";
   }
 
-  // The gesture follows the pointer once it has left the spot it was pressed at.
+  // The gesture follows the pointer once it has gone beyond the drag threshold from the press, from the press point
+  // on ([UI-67c], [UI-67d]); panning follows from the first pixel ([UI-67e]).
   move(at: PointerAt): void {
     const gesture = this.#gesture;
-    const pressed = this.pressedAt;
-    if (!gesture || (pressed && at.client.x === pressed.x && at.client.y === pressed.y && !this.moved)) {
+    if (!this.moved && !this.beyondThreshold(at)) {
       return;
     }
 
     this.moved = true;
+    if (!gesture) {
+      return;
+    }
+
     gesture.move(at);
     this.#gestureMoves++;
 
@@ -174,13 +182,20 @@ export class Interaction {
     }
   }
 
+  private beyondThreshold(at: PointerAt): boolean {
+    const pressed = this.pressedAt;
+
+    return pressed !== null && Math.max(Math.abs(at.client.x - pressed.client.x), Math.abs(at.client.y - pressed.client.y)) > DRAG_THRESHOLD;
+  }
+
   release(at: PointerAt, mods: Modifiers): void {
     const gesture = this.#gesture;
+    this.move(at);
+
     if (!gesture) {
       return;
     }
 
-    this.move(at);
     this.endGesture(gesture.release(mods), mods);
   }
 
@@ -190,12 +205,14 @@ export class Interaction {
     }
   }
 
-  // A click acts unless the pointer moved since its press or Space held it for panning; while a polygon is being
-  // drawn, it goes to the polygon ([UI-27c]).
-  click(at: PointerAt, mods: Modifiers): void {
+  // A click acts where its press began, unless the press became a drag or Space held it for panning; while a polygon
+  // is being drawn, it goes to the polygon ([UI-27c], [UI-67b]).
+  click(released: PointerAt, mods: Modifiers): void {
     if (this.moved || mods.space) {
       return;
     }
+
+    const at = this.pressedAt ?? released;
 
     const ctx = this.context(mods);
     const drawing = this.#drawing;

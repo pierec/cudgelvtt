@@ -100,6 +100,25 @@ describe("the interaction", () => {
     expect(selection.ids).toEqual(["r"]);
   });
 
+  it("keeps a press moved within the drag threshold a click, acting where it began", () => {
+    interaction.press(pointer(10, 10), 0, NO_MODIFIERS);
+    interaction.release(pointer(11, 11), NO_MODIFIERS);
+    interaction.click(pointer(11, 11), NO_MODIFIERS);
+
+    expect(sync.actions).toEqual([]);
+    expect(selection.ids).toEqual(["r"]);
+  });
+
+  it("latches a press moved beyond the threshold into a drag that never turns back into a click", () => {
+    interaction.press(pointer(10, 10), 0, NO_MODIFIERS);
+    interaction.move(pointer(10, 40));
+    interaction.move(pointer(11, 10));
+    selection.clear();
+    interaction.click(pointer(11, 10), NO_MODIFIERS);
+
+    expect(selection.ids).toEqual([]);
+  });
+
   it("leaves a click after a drag alone", () => {
     drag({ x: 100, y: 100 }, { x: 120, y: 120 });
     selection.clear();
@@ -107,6 +126,24 @@ describe("the interaction", () => {
     interaction.click(pointer(10, 10), NO_MODIFIERS);
 
     expect(selection.ids).toEqual([]);
+  });
+
+  it("pans from the first pixel with the pan tool", () => {
+    interaction.selectTool("pan");
+    interaction.press(pointer(10, 10), 0, NO_MODIFIERS);
+    interaction.move(pointer(10.25, 10));
+
+    expect(board.view.x).toBe(1);
+  });
+
+  it("takes no click from a press dragged past the threshold when its tool has no gesture", () => {
+    interaction.selectTool("note");
+    interaction.press(pointer(100, 100), 0, NO_MODIFIERS);
+    interaction.move(pointer(112, 100));
+    interaction.release(pointer(100, 100), NO_MODIFIERS);
+    interaction.click(pointer(100, 100), NO_MODIFIERS);
+
+    expect(sync.actions).toEqual([]);
   });
 
   it("starts no second gesture while one is under way", () => {
