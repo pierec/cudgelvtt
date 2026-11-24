@@ -30,7 +30,7 @@ A board in play
 You need:
 
 - [Odin](https://odin-lang.org/) `dev-2026-10`, at commit `84bc3fc21`; the build checks the version
-- [Node.js](https://nodejs.org/) 26 or later, with npm 12.2.2 exactly, for the browser client
+- [Node.js](https://nodejs.org/) 26 or later, with npm 12.2.2 or a later 12.x, for the browser client
 - A C compiler (`cc`) and `ar` to build SQLite into the binary, and a static libc, since the binary links statically
 - [uv](https://docs.astral.sh/uv/) and Python 3.11 or later, which fetch the pinned SQLite source
 - `make`

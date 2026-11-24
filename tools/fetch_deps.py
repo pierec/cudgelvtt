@@ -37,11 +37,12 @@ def check_client_toolchain() -> None:
     node = run("node", "--version").removeprefix("v")
     npm = run("npm", "--version")
     minimum_node = int(engines["node"].removeprefix(">="))
+    npm_major = engines["npm"].removeprefix(">=").split(".")[0]
 
     if int(node.split(".")[0]) < minimum_node:
         sys.exit(f"expected node {engines['node']}, found: {node}")
 
-    if npm != engines["npm"]:
+    if npm.split(".")[0] != npm_major:
         sys.exit(f"expected npm {engines['npm']}, found: {npm}")
 
 
