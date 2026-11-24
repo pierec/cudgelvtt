@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 500/500. Scenarios passing: 923/923.
+IDs green: 505/505. Scenarios passing: 932/932.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -311,7 +311,8 @@ IDs green: 500/500. Scenarios passing: 923/923.
 | UI-4d | GREEN | 1 | ui |
 | UI-4c | GREEN | 1 | ui |
 | UI-5 | GREEN | 2 | ui |
-| UI-5b | GREEN | 5 | ui |
+| UI-5b | GREEN | 7 | ui |
+| UI-5c | GREEN | 1 | ui |
 | UI-7 | GREEN | 2 | ui |
 | UI-7d | GREEN | 1 | ui |
 | UI-7c | GREEN | 4 | ui |
@@ -350,7 +351,7 @@ IDs green: 500/500. Scenarios passing: 923/923.
 | UI-22c | GREEN | 2 | ui |
 | UI-22e | GREEN | 2 | ui |
 | UI-22d | GREEN | 3 | ui |
-| UI-24b | GREEN | 5 | ui |
+| UI-24b | GREEN | 7 | ui |
 | UI-24c | GREEN | 3 | ui |
 | UI-24d | GREEN | 1 | ui |
 | UI-24e | GREEN | 3 | ui |
@@ -403,7 +404,7 @@ IDs green: 500/500. Scenarios passing: 923/923.
 | UI-34e | GREEN | 5 | ui |
 | UI-34f | GREEN | 1 | ui |
 | UI-34g | GREEN | 1 | ui |
-| UI-34h | GREEN | 3 | ui |
+| UI-34h | GREEN | 4 | ui |
 | UI-34i | GREEN | 3 | ui |
 | UI-34j | GREEN | 1 | ui |
 | UI-34k | GREEN | 2 | ui |
@@ -462,7 +463,7 @@ IDs green: 500/500. Scenarios passing: 923/923.
 | UI-48b | GREEN | 1 | ui |
 | UI-48c | GREEN | 1 | ui |
 | UI-48d | GREEN | 3 | ui |
-| UI-48e | GREEN | 2 | ui |
+| UI-48e | GREEN | 3 | ui |
 | UI-48f | GREEN | 2 | ui |
 | UI-48g | GREEN | 1 | ui |
 | UI-50 | GREEN | 2 | ui |
@@ -504,6 +505,10 @@ IDs green: 500/500. Scenarios passing: 923/923.
 | UI-74b | GREEN | 1 | ui |
 | UI-74c | GREEN | 1 | ui |
 | UI-74d | GREEN | 1 | ui |
+| UI-75 | GREEN | 3 | ui |
+| UI-75b | GREEN | 2 | ui |
+| UI-75c | GREEN | 2 | ui |
+| UI-75d | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -1004,6 +1009,7 @@ IDs green: 500/500. Scenarios passing: 923/923.
 | ui.feature | A pasted image is centered on the pointer | PASS |
 | ui.feature | A pasted image with the pointer off the board lands in the middle of the view | PASS |
 | ui.feature | A pasted image becomes the selection | PASS |
+| ui.feature | A dropped image becomes the selection | PASS |
 | ui.feature | A click selects an object | PASS |
 | ui.feature | Shift-click extends the selection | PASS |
 | ui.feature | Shift-click on a selected object deselects it | PASS |
@@ -1101,6 +1107,14 @@ IDs green: 500/500. Scenarios passing: 923/923.
 | ui.feature | The unconfirmed chip names its count | PASS |
 | ui.feature | Held note text alone shows no unconfirmed chip | PASS |
 | ui.feature | The unconfirmed chip stays while edits are paused | PASS |
+| ui.feature | A placement confirmed after the member selects another object leaves the selection alone | PASS |
+| ui.feature | A paste confirmed after the member clicks empty board leaves nothing selected | PASS |
+| ui.feature | A duplicate confirmed after the member selects another object leaves the selection alone | PASS |
+| ui.feature | An older placement confirmed while a newer one waits leaves the selection alone | PASS |
+| ui.feature | The newest of several late placements becomes the selection | PASS |
+| ui.feature | A pasted image confirmed after the member selects during its upload leaves the selection alone | PASS |
+| ui.feature | A placement made during an image's upload stays the selection | PASS |
+| ui.feature | Deleting the selection while a placement waits still selects the placement | PASS |
 | ui.feature | A rejected op shows a transient notice | PASS |
 | ui.feature | The client renders user text literally | PASS |
 | ui.feature | The test seam is available | PASS |
