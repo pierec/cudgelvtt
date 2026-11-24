@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { layout } from "../src/render/layout";
+import type { Point } from "../src/domain/wire";
+import type { LineItem } from "../src/render/layout";
 import { HANDLE_REACH, LINE_REACH, entryAt, handleAt } from "../src/render/pick";
 import { line, objectsOf, poi, point, room } from "./domain-fixtures";
 
@@ -54,6 +56,42 @@ describe("entryAt", () => {
 
     expect(entryAt(list, { x: 0, y: 0 })?.id).toBe("l");
     expect(entryAt(list, { x: 100, y: 50 })?.id).toBe("l");
+  });
+
+  describe("under a line attached to the object", () => {
+    it("hits the attached POI rather than the line drawn above it", () => {
+      const list = layout(objectsOf(point("p", 100, 100, { z: 1 }), line("l", 0, 0, [{ object: "p" }, { dx: 200, dy: 100 }], { z: 2 })), textMeasure, 1);
+
+      expect(entryAt(list, { x: 102, y: 101 }, LINE_REACH)?.id).toBe("p");
+      expect(entryAt(list, { x: 150, y: 100 }, LINE_REACH)?.id).toBe("l");
+    });
+
+    it("hits the attached room rather than the line over it", () => {
+      const list = layout(objectsOf(room("r", 0, 0, 100, 100, { z: 1 }), line("l", 0, 0, [{ object: "r" }, { dx: 300, dy: 50 }], { z: 2 })), textMeasure, 1);
+
+      expect(entryAt(list, { x: 97, y: 52 }, LINE_REACH)?.id).toBe("r");
+    });
+
+    it("hits the line along its length inside the room it is attached to", () => {
+      const list = layout(objectsOf(room("r", 0, 0, 200, 200, { z: 1 }), line("l", 0, 0, [{ object: "r" }, { dx: 50, dy: 100 }], { z: 2 }, [{ dx: 25, dy: 20 }])), textMeasure, 1);
+      const middle = list[1] as LineItem;
+      const mid = middle.path[Math.floor(middle.path.length / 2)] as Point;
+
+      expect(entryAt(list, mid, LINE_REACH)?.id).toBe("l");
+    });
+
+    it("hits the attached room at the line's drawn first end", () => {
+      const list = layout(objectsOf(room("r", 0, 0, 200, 200, { z: 1 }), line("l", 0, 0, [{ object: "r" }, { dx: 50, dy: 100 }], { z: 2 })), textMeasure, 1);
+      const [first] = (list[1] as LineItem).path as [Point];
+
+      expect(entryAt(list, first, LINE_REACH)?.id).toBe("r");
+    });
+
+    it("keeps the line over an object it is not attached to", () => {
+      const list = layout(objectsOf(room("map", 0, 0, 400, 400, { z: 1 }), point("p", 100, 100, { z: 1 }), line("l", 0, 0, [{ object: "p" }, { dx: 300, dy: 100 }], { z: 2 })), textMeasure, 1);
+
+      expect(entryAt(list, { x: 200, y: 100 }, LINE_REACH)?.id).toBe("l");
+    });
   });
 });
 

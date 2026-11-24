@@ -5,7 +5,7 @@ import { outlineContains } from "../domain/geometry";
 import type { Outline } from "../domain/geometry";
 import type { Point } from "../domain/wire";
 import { outlinePoints } from "./layout";
-import type { RenderItem } from "./layout";
+import type { LineItem, RenderItem } from "./layout";
 
 // How close, in CSS pixels, a press must be to a corner to grab its resize handle.
 export const HANDLE_REACH = 8;
@@ -13,16 +13,50 @@ export const HANDLE_REACH = 8;
 // How far, in CSS pixels, beyond a line's drawn width a click still hits it; generous, since most lines are hairlines.
 export const LINE_REACH = 6;
 
-// The topmost item under a world point. A line is hit within `lineReach` of its drawn width.
+// The topmost item under a world point. A line is hit within `lineReach` of its drawn width, unless the point lies in
+// the drawn outline of an object one of its ends is attached to, which is hit instead ([UI-68]).
 export function entryAt(renderList: readonly RenderItem[], point: Point, lineReach = 0): RenderItem | undefined {
   for (let index = renderList.length - 1; index >= 0; index -= 1) {
     const item = renderList[index];
+
     if (item && itemHit(item, point, lineReach)) {
-      return item;
+      if (item.kind !== "line" || !anchoredUnder(renderList, item, point)) {
+        return item;
+      }
     }
   }
 
   return undefined;
+}
+
+function anchoredUnder(renderList: readonly RenderItem[], line: LineItem, point: Point): boolean {
+  const nearest = nearestEnd(line.path, point);
+  const anchor = nearest === "first" ? line.attached.first : nearest === "last" ? line.attached.last : undefined;
+
+  return anchor !== undefined && renderList.some((item) => item.kind !== "line" && item.id === anchor && itemHit(item, point, 0));
+}
+
+// Which drawn end of a path, if either, holds the point of it nearest to `point`.
+function nearestEnd(path: readonly Point[], point: Point): "first" | "last" | undefined {
+  let best = Infinity;
+  let end: "first" | "last" | undefined;
+
+  for (let index = 1; index < path.length; index += 1) {
+    const from = path[index - 1] as Point;
+    const to = path[index] as Point;
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const length = dx * dx + dy * dy;
+    const along = length === 0 ? 0 : Math.max(0, Math.min(1, ((point.x - from.x) * dx + (point.y - from.y) * dy) / length));
+    const away = Math.hypot(from.x + along * dx - point.x, from.y + along * dy - point.y);
+
+    if (away < best) {
+      best = away;
+      end = index === 1 && along === 0 ? "first" : index === path.length - 1 && along === 1 ? "last" : undefined;
+    }
+  }
+
+  return end;
 }
 
 function itemHit(item: RenderItem, point: Point, lineReach: number): boolean {

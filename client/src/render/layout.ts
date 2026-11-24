@@ -63,6 +63,7 @@ export interface LineItem extends ItemBase, Labelled {
   bends: Point[];
   middles: Point[];
   path: Point[];
+  attached: { first?: string; last?: string };
   width: number;
   dash: LineDash;
 }
@@ -267,6 +268,17 @@ function labelOf(props: { label?: string; label_at?: LabelOffset } | undefined, 
   return text ? { label: { text, ...offsetLabel(props, at), size, width: textMeasure(text, size) } } : {};
 }
 
+function attachedEnds(line: LineObject): LineItem["attached"] {
+  const points = line.props?.points ?? [];
+  const first = points[0];
+  const last = points[points.length - 1];
+
+  return {
+    ...(first && "object" in first ? { first: first.object } : {}),
+    ...(last && "object" in last ? { last: last.object } : {}),
+  };
+}
+
 function lineItem(line: LineObject, objects: Objects, textMeasure: TextMeasure, dot: number, scale: number): LineItem {
   const { path, ends, bends, middles } = lineShape(line, objects, dot);
   const width = (LINE_WEIGHT_PIXELS[line.props?.weight] as number | undefined ?? LINE_WEIGHT_PIXELS.fine) / scale;
@@ -287,6 +299,7 @@ function lineItem(line: LineObject, objects: Objects, textMeasure: TextMeasure, 
     bends,
     middles,
     path,
+    attached: attachedEnds(line),
     width,
     dash: line.props?.dash ?? "solid",
     ...labelOf(line.props, middle, LINE_LABEL_SIZE, textMeasure),
