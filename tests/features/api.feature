@@ -14,6 +14,39 @@ Feature: API surface
     When a visitor requests a static asset referenced by the board shell
     Then the response status is 200
 
+  @API-10 @http
+  Scenario: A static asset carries a revalidation tag
+    When a visitor requests a static asset referenced by the board shell
+    Then the response has header "Cache-Control" of "no-cache"
+    And the response carries a strong entity tag
+
+  @API-10b @http
+  Scenario: A static asset with a current tag is not resent
+    Given a visitor holds the entity tag of a static asset referenced by the board shell
+    When the visitor requests that asset with its entity tag
+    Then the response status is 304
+    And the response has no body
+    And the response carries a strong entity tag
+
+  @API-10c @http
+  Scenario: A static asset with a stale tag is resent in full
+    Given a visitor holds a static asset referenced by the board shell
+    When the visitor requests that asset with the entity tag "0000000000000000"
+    Then the response status is 200
+    And the response body is the whole asset
+
+  @API-10d @http
+  Scenario: A static asset keeps its tag across a restart
+    Given a visitor holds the entity tag of a static asset referenced by the board shell
+    When the server restarts
+    And the visitor requests that asset again
+    Then the response carries the same entity tag
+
+  @API-10d @http
+  Scenario: Static assets with different content carry different tags
+    When a visitor requests every static asset referenced by the board shell
+    Then each asset carries a different entity tag
+
   @API-4 @http
   Scenario: Errors are JSON with a code
     Given a visitor created a chamber named "Keep"
