@@ -235,8 +235,15 @@ export class Interaction {
     }
   }
 
-  // A double click finishes the polygon being drawn ([UI-27b]), and with the select tool acts on what it hits.
-  doubleClick(at: PointerAt, mods: Modifiers): void {
+  // A double click acts where its second press began, unless that press became a drag; it finishes the polygon being
+  // drawn ([UI-27b]), and with the select tool acts on what it hits.
+  doubleClick(dblclicked: PointerAt, mods: Modifiers): void {
+    if (this.moved) {
+      return;
+    }
+
+    const at = this.pressedAt ?? dblclicked;
+
     if (this.#drawing) {
       this.finishPolygon(mods);
     } else if (this.#tool === "select") {
