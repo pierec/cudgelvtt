@@ -31,7 +31,7 @@ import {
   worldOutline,
 } from "../src/domain/geometry";
 import { newPoi, newImage } from "../src/domain/model";
-import { PX_PER_UNIT, createView, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt } from "../src/domain/view";
+import { PX_PER_UNIT, createView, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt, zoomByFactor } from "../src/domain/view";
 import { line, poi, note, objectsOf, point, room } from "./domain-fixtures";
 
 const NO_SMALLER = { w: 1, h: 1 };
@@ -405,6 +405,27 @@ describe("view", () => {
 
     zoomAt(view, 0, 0, -100000);
     expect(view.zoom).toBe(8);
+  });
+
+  it("zooms by a reciprocal factor around a screen point, within bounds", () => {
+    const view = createView();
+    const before = screenToWorld(view, 100, 100);
+
+    zoomByFactor(view, 100, 100, 1.25);
+    close(screenToWorld(view, 100, 100), before);
+    expect(view.zoom).toBeCloseTo(1.25, 9);
+
+    zoomByFactor(view, 100, 100, 1 / 1.25);
+    close(screenToWorld(view, 100, 100), before);
+    expect(view.zoom).toBeCloseTo(1, 9);
+
+    zoomByFactor(view, 100, 100, 100);
+    expect(view.zoom).toBe(8);
+    close(screenToWorld(view, 100, 100), before);
+
+    zoomByFactor(view, 100, 100, 1 / 100);
+    expect(view.zoom).toBe(0.1);
+    close(screenToWorld(view, 100, 100), before);
   });
 
   it("resets to full zoom on whole pixels and pans", () => {

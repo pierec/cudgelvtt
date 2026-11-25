@@ -38,14 +38,18 @@ export function screenToWorld(view: View, x: number, y: number): Point {
   return { x: (x - view.x) / scale, y: (y - view.y) / scale };
 }
 
-export function zoomAt(view: View, screenX: number, screenY: number, wheelPixels: number): void {
+export function zoomByFactor(view: View, screenX: number, screenY: number, factor: number): void {
   const world = screenToWorld(view, screenX, screenY);
 
-  view.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.zoom * Math.exp(-wheelPixels * ZOOM_PER_WHEEL_UNIT)));
+  view.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.zoom * factor));
 
   const scale = viewScale(view);
   view.x = screenX - world.x * scale;
   view.y = screenY - world.y * scale;
+}
+
+export function zoomAt(view: View, screenX: number, screenY: number, wheelPixels: number): void {
+  zoomByFactor(view, screenX, screenY, Math.exp(-wheelPixels * ZOOM_PER_WHEEL_UNIT));
 }
 
 // Back to 100%, PX_PER_UNIT CSS pixels per world unit, on whole-pixel offsets ([UI-1b]), keeping what is under

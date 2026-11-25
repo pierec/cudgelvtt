@@ -1,7 +1,7 @@
 // Pointer, wheel, drop and keyboard input on the board, turned into tools and gestures.
 
 import { CLIPPING_TYPE, clippingFrom, clippingText } from "../domain/clipboard";
-import { resetZoom, screenToWorld, zoomAt } from "../domain/view";
+import { resetZoom, screenToWorld, zoomAt, zoomByFactor } from "../domain/view";
 import type { Point } from "../domain/wire";
 import type { Chamber } from "../state/chamber.svelte";
 import { selectedObjects } from "../state/selected";
@@ -53,6 +53,13 @@ export function resetZoomOf(chamber: Chamber, viewport: Viewport): void {
   const { width, height } = viewport.size();
 
   chamber.board.changeView((view) => resetZoom(view, width / 2, height / 2));
+}
+
+// Zoom around the middle of the canvas by a fixed factor ([UI-77b], [UI-77c]).
+export function zoomByFactorOf(chamber: Chamber, viewport: Viewport, factor: number): void {
+  const { width, height } = viewport.size();
+
+  chamber.board.changeView((view) => zoomByFactor(view, width / 2, height / 2, factor));
 }
 
 export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardInput {
