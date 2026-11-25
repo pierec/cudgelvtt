@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.86.
+Status: v0.87.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -45,8 +45,7 @@ Non-goals for v1 (the explicit cut line):
 - Chamber deletion in the app (the operator removes the chamber's data directory). Admin API (administration is config file + filesystem).
 - In-app TLS (a reverse proxy handles it). Op rate limiting (a reverse proxy handles it).
 - POI open/closed state. Room nesting. Room, line or POI rotation. Line arrowheads. Shape flip/variant fields. Ellipse POIs.
-- Undo of `clear` or `meta` ops. Undo history that survives a page reload.
-- A clear control in the board UI; members delete objects individually.
+- Undo of `meta` ops. Undo history that survives a page reload.
 - A paintbrush tool or style-copy control in the board UI; members edit each object's properties individually.
 - Unit conversion: "1 square = 10 ft" is implied at most; no unit is shown.
 - Stretching an image out of its aspect ratio; the server still accepts any positive image size ([OPS-10n]).
@@ -334,7 +333,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 
 ## OPS — Operations
 
-- [OPS-1] Op types are `add`, `update`, `delete`, `clear`, `meta`, `batch`.
+- [OPS-1] Op types are `add`, `update`, `delete`, `meta`, `batch`.
 - [OPS-2] `add` carries a full object with a client-generated id. An id equal to a live object's id is rejected with `duplicate_id`.
 - [OPS-2b] An id whose object has been deleted MAY be added again.
 - [OPS-3] `update` carries a patch of top-level fields; listed fields are replaced and unlisted fields are untouched.
@@ -342,8 +341,8 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-3c] An `update` names the `kind` of the object it patches beside its `id`, so its `props` are read as that kind's props ([OPS-11]).
 - [OPS-4] `id` and `kind` are immutable ([OPS-10h]).
 - [OPS-5] `update` or `delete` naming an unknown id responds `{seq: null}`: the op is neither persisted nor broadcast.
-- [OPS-6] `clear` removes all objects unconditionally.
-- [OPS-6b] (tombstone) withdrawn: the board has no clear control, so no client path sends a clear op; the server still accepts `clear` and clients still clear history on a received clear event ([OPS-6], [UNDO-12b]).
+- [OPS-6] (tombstone) withdrawn: `clear` is no longer an op type; a submitted `clear` is rejected as an unknown op type ([OPS-10o]).
+- [OPS-6b] (tombstone) withdrawn: the board has no clear control and `clear` is no longer an op type ([OPS-1], [API-2]).
 - [OPS-7] `meta` carries a chamber-meta patch with fields `name` and `skull`; it is persisted and broadcast like object ops ([SKULL-2]).
 - [OPS-8] Every op carries a client-generated `op_id` of 1 to 64 bytes. Resubmitting an applied op with the same `(client_id, op_id)` returns its original `seq` without re-applying or re-broadcasting it, provided the op is among that client's last 16 applied ops and was applied within the last 2 minutes.
 - [OPS-8b] Rejected and no-op submissions are not remembered: a retry is evaluated afresh.
@@ -383,7 +382,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-12c] If any op in a batch is rejected, the batch is rejected with that op's code, and none of its ops is applied, persisted or broadcast.
 - [OPS-12d] An `update` or `delete` in a batch naming an unknown id is skipped and the rest of the batch applies; a batch whose every op is skipped responds `{seq: null}` ([OPS-5]).
 - [OPS-12e] [OPS-8] and [OPS-8c] apply to a batch as a whole: its `op_id` and `age_ms` belong to the batch, and its ops carry neither.
-- [OPS-12f] Reject `invalid_payload`: a `batch` whose `ops` is empty, that holds a `clear`, `meta` or `batch` op, or that holds an op carrying `op_id`, `age_ms` or `effects`.
+- [OPS-12f] Reject `invalid_payload`: a `batch` whose `ops` is empty, that holds a `meta` or `batch` op, or that holds an op carrying `op_id`, `age_ms` or `effects`.
 
 ## SYNC — Synchronization
 
@@ -432,7 +431,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [SYNC-16d] An unposted `add` and `delete` naming the same id cancel in the outbox; when the add names a room, every unposted add whose `parent` names that room, directly or through a cancelled room, is discarded with them ([OPS-10a]).
 - [SYNC-16e] An op discarded from the outbox is settled at once: it is never posted, retried, given `age_ms`, remembered by [OPS-8], or revived by a resync; its marks and chip count end immediately ([UI-78]) and its action leaves no history step ([UNDO-16]).
 - [SYNC-16f] An op from another seat never enters this seat's outbox, so it never causes a discard ([OPS-9b]); another tab is a different seat.
-- [SYNC-16g] An in-flight op and any `meta`, `clear` or `batch` op stay in the outbox until they settle; they are never discarded, merged, or used to merge another op ([OPS-7], [SKULL-13], [SYNC-12]).
+- [SYNC-16g] An in-flight op and any `meta` or `batch` op stay in the outbox until they settle; they are never discarded, merged, or used to merge another op ([OPS-7], [SKULL-13], [SYNC-12]).
 - [SYNC-16h] When an undo or redo op is discarded from the outbox, it shows no notice and returns its source step to its list, so the step stays available ([UNDO-14]).
 
 ## UNDO — Undo & redo
@@ -455,8 +454,8 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [UNDO-9] The history holds the latest 100 steps; older steps are dropped.
 - [UNDO-10] (tombstone) withdrawn: a step whose target another member deleted is superseded ([UNDO-14]).
 - [UNDO-11] When an op of a step is rejected, the step's remaining ops are not sent, the step is discarded, and the client shows a transient notice.
-- [UNDO-12] `clear` and `meta` ops, including skull toggles, never enter the history.
-- [UNDO-12b] Receipt of a `clear` event empties the undo and redo lists on every client.
+- [UNDO-12] `meta` ops, including skull toggles, never enter the history.
+- [UNDO-12b] (tombstone) withdrawn: `clear` is not an op type, so no clear event exists to empty the undo and redo lists ([OPS-1]).
 - [UNDO-13] Undo and redo are Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z.
 - [UNDO-13b] While a note's text is being edited, the keyboard shortcuts act on the text and not on the history.
 - [UNDO-14] A step is superseded once an op from another seat, this member's other seats included, changes or deletes any object the step changed, counting every op of a batch, every op's `effects` and every delete's `deleted` ids. Undoing a superseded step sends no ops, discards the step, and shows a transient notice. An undo op that responds `{seq: null}` ends its step the same way.
@@ -583,13 +582,12 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 | `POST /c/{id}/img`       | yes     | 201 `{file, natural_w, natural_h}`; raw image bytes as body  |
 | `GET /c/{id}/img/{file}` | yes     | 200 image bytes                                              |
 
-- [API-2] The op envelopes below are normative (umbrella ID over the six shapes):
+- [API-2] The op envelopes below are normative (umbrella ID over the five shapes):
 
 ```json
 { "op_id": "uuid", "type": "add",    "object": { "...full object..." } }
 { "op_id": "uuid", "type": "update", "id": "...", "kind": "room", "patch": { "x": 10, "props": { "...complete props..." } } }
 { "op_id": "uuid", "type": "delete", "id": "..." }
-{ "op_id": "uuid", "type": "clear" }
 { "op_id": "uuid", "type": "meta",   "patch": { "name": "The Sunken Vault" } }
 { "op_id": "uuid", "type": "batch",  "ops": [ { "type": "update", "id": "...", "kind": "note", "patch": { "x": 10 } }, { "type": "delete", "id": "..." } ] }
 ```
@@ -963,6 +961,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.87: `clear` is no longer an op type: a submitted `clear` is refused as `invalid_payload` like any unknown op type, so no member can empty a chamber in one op and no seat clears its history from a clear event. Old chambers keep their write-only `clear` rows in the op log; their objects projection already reflects the clear, so there is no migration or `MODEL_VERSION` bump. The op envelope set drops to five shapes and the persistence port loses the `cleared` projection change (ADR 0056); the top bar's no-clear-control scenario and harness wording go, with [UI-51] still covered. Tombstoned [OPS-6], [UNDO-12b]; reworded [OPS-1], [OPS-6b], [OPS-12f], [SYNC-16g], [UNDO-12], [API-2] and the §GOAL non-goals.
 - v0.86: Skull clips and uploaded images are cacheable in the member's browser for a month with `Cache-Control: private, max-age=2592000, immutable`; while the copy is fresh no request reaches the binary, so the seat-held bytes, `AudioContext` and `MediaStream` of ADR 0055 are unnecessary. The clip carve-out changes [API-10] and adds [API-10h]; images move from revalidation to freshness in [API-10e], with [API-10i] naming the browser behavior. [SKULL-20] and [SKULL-21] count requests to the server, not cached media-element responses. A changed clip, or a deleted image, can remain visible from one browser's cache until the month elapses; hash image names keep edits fresh, and `private` still keeps shared caches out. No op, wire body or storage change; HTTP headers change. Both cache policies are folded into the rewritten ADR 0054 and ADR 0055 is withdrawn. Reworded [API-10], [API-10e], [SKULL-20], [SKULL-21]; added [API-10h], [API-10i].
 - v0.85: Skull clips are acquired on first play and their bodies are not downloaded again by that seat, including after a reload; the existing `no-cache` plus strong byte-derived ETag on every `/static/` response already gives that for fonts, scripts and styles, so asset URLs and Vite output stay as they are. Uploaded images gain `Cache-Control: private, no-cache` and a strong ETag taken from their SHA-256 filename, so a member's browser revalidates without a body transfer while shared proxies cannot store one member's art; the session check still runs before any 304. No op, wire body or storage change; HTTP response headers on the image route change (ADR 0054). Added [API-10e], [API-10f], [API-10g], [SKULL-20], [SKULL-21].
 - v0.84: this seat's op outbox becomes one named mechanism — issued, unsettled ops plus the rules that settle, resend and discard them — with one in-flight part and unposted ops behind it. Unposted ops discard work the server no longer needs: later updates absorb earlier ones per top-level field with `props` as one field and `parent,x,y` together, and add/delete pairs cancel with adds parented to a cancelled room. Discards settle silently, are never posted, retried or revived, leave no history step and no unconfirmed work; in-flight, meta, clear and batch ops are untouched, peer ops never discard ours, and a discarded undo keeps its source step. No op, wire, SSE or storage change; client queue names follow the glossary. Added [ARCH-11] and the §TERM outbox row; reworded [UI-70], [UNDO-3]; added [SYNC-16] to [SYNC-16h], [UNDO-16], [UNDO-16b], [UI-78].
