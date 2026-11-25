@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 519/519. Scenarios passing: 958/958.
+IDs green: 522/522. Scenarios passing: 962/962.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -523,6 +523,9 @@ IDs green: 519/519. Scenarios passing: 958/958.
 | UI-74d | GREEN | 1 | ui |
 | UI-74e | GREEN | 1 | ui |
 | UI-76 | GREEN | 6 | ui |
+| UI-77 | GREEN | 1 | ui |
+| UI-77b | GREEN | 2 | ui |
+| UI-77c | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -1448,6 +1451,10 @@ IDs green: 519/519. Scenarios passing: 958/958.
 | ui.feature | A touch drag moves an object | PASS |
 | ui.feature | A touch drag draws a room | PASS |
 | ui.feature | A touch drag selects an object by marquee | PASS |
+| ui.feature | The zoom buttons sit left of reset zoom | PASS |
+| ui.feature | The zoom buttons multiply and undo the zoom at the canvas centre | PASS |
+| ui.feature | A touch tap on zoom + zooms the view | PASS |
+| ui.feature | Repeated taps clamp the zoom at both limits | PASS |
 | undo.feature | A reload empties the history | PASS |
 | undo.feature | A second tab has its own history | PASS |
 | undo.feature | An echoed op enters the history | PASS |
