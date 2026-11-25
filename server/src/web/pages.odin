@@ -7,6 +7,10 @@ import "core:time"
 
 import "../core"
 import "../httpd"
+import "../logfmt"
+
+// Clips and member art stay fresh in the browser for a month ([API-10e], [API-10h]).
+LONG_LIVED_CACHE_CONTROL :: "private, max-age=2592000, immutable"
 
 // A static asset and the hash of its bytes, which names its version in the ETag.
 Static_Asset :: struct {
@@ -77,9 +81,15 @@ handle_static_asset :: proc(name: string, request: ^httpd.Request, response: ^ht
 		return
 	}
 
+	clip := is_skull_clip(name)
+	httpd.set_header(response, "cache-control", LONG_LIVED_CACHE_CONTROL if clip else "no-cache")
+
 	etag := entity_tag(asset, context.temp_allocator)
-	httpd.set_header(response, "cache-control", "no-cache")
 	httpd.set_header(response, "etag", etag)
+
+	if clip {
+		logfmt.info("static_asset_served", {"name", name})
+	}
 
 	if if_none_match_matches(request.headers["if-none-match"], etag) {
 		response.status = .Not_Modified
@@ -105,6 +115,15 @@ if_none_match_matches :: proc(header: string, etag: string) -> bool {
 		if tag == "*" || tag == etag {
 			return true
 		}
+	}
+
+	return false
+}
+
+is_skull_clip :: proc(name: string) -> bool {
+	switch name {
+	case "skull-chatter.mp3", "skull-cloth.mp3", "skull-thud.mp3", "skull-coin.mp3", "skull-tinkle.mp3":
+		return true
 	}
 
 	return false

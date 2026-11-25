@@ -1,10 +1,13 @@
 package web
 
+import "base:runtime"
+import "core:fmt"
 import "core:strings"
 import "core:time"
 
 import "../core"
 import "../httpd"
+import "../logfmt"
 
 IMAGE_CHUNK_BYTES :: 64 * 1024
 IMAGE_STALL_TIMEOUT :: 15 * time.Second
@@ -57,6 +60,18 @@ handle_image_fetch :: proc(state: ^Web_State, chamber: core.Stored_Chamber, _: c
 
 	switch outcome {
 	case .found:
+		logfmt.info("upload_served", {"file", file})
+
+		etag := image_entity_tag(file, context.temp_allocator)
+		httpd.set_header(response, "cache-control", LONG_LIVED_CACHE_CONTROL)
+		httpd.set_header(response, "etag", etag)
+
+		if if_none_match_matches(request.headers["if-none-match"], etag) {
+			core.release_image(state.chambers, source)
+			response.status = .Not_Modified
+			return
+		}
+
 		send_image(state, source, request, response)
 		core.release_image(state.chambers, source)
 
@@ -66,6 +81,11 @@ handle_image_fetch :: proc(state: ^Web_State, chamber: core.Stored_Chamber, _: c
 	case .failed:
 		respond_failure(response)
 	}
+}
+
+image_entity_tag :: proc(file: string, allocator: runtime.Allocator) -> string {
+	stem, _, _ := strings.partition(file, ".")
+	return fmt.aprintf(`"%s"`, stem, allocator = allocator)
 }
 
 @(private = "file")

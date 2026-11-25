@@ -1,5 +1,6 @@
 package web
 
+import "core:fmt"
 import "core:strings"
 import "core:testing"
 
@@ -221,6 +222,38 @@ a_static_asset_is_revalidated_by_its_content_tag :: proc(t: ^testing.T) {
 	testing.expect_value(t, again.status, httpd.Status.Not_Modified)
 	testing.expect_value(t, strings.builder_len(again.body), 0)
 	testing.expect_value(t, header_of(again, "etag"), etag)
+}
+
+@(test)
+a_skull_clip_stays_fresh_in_the_browser :: proc(t: ^testing.T) {
+	first := serve_static("skull-chatter.mp3", "")
+	defer strings.builder_destroy(&first.body)
+	etag := header_of(first, "etag")
+
+	testing.expect_value(t, first.status, httpd.Status.OK)
+	testing.expect_value(t, header_of(first, "cache-control"), LONG_LIVED_CACHE_CONTROL)
+	testing.expect(t, len(etag) == 18 && etag[0] == '"' && etag[17] == '"')
+
+	again := serve_static("skull-chatter.mp3", etag)
+	defer strings.builder_destroy(&again.body)
+
+	testing.expect_value(t, again.status, httpd.Status.Not_Modified)
+	testing.expect_value(t, header_of(again, "cache-control"), LONG_LIVED_CACHE_CONTROL)
+	testing.expect_value(t, header_of(again, "etag"), etag)
+}
+
+@(test)
+a_served_skull_clip_is_logged_with_its_name :: proc(t: ^testing.T) {
+	logged := Logged_Lines{make([dynamic]string, context.temp_allocator)}
+	runner_logger := context.logger
+	context.logger = capturing_logger(&logged)
+
+	response := serve_static("skull-chatter.mp3", "")
+	context.logger = runner_logger
+	defer strings.builder_destroy(&response.body)
+
+	testing.expect(t, len(logged.lines) == 1, fmt.tprintf("%v", logged.lines))
+	testing.expect_value(t, logged.lines[0], "info event=static_asset_served name=skull-chatter.mp3")
 }
 
 @(test)
