@@ -11,6 +11,7 @@ from steps.rx import ENUM, INT, QUOTED, S, WHO, rx
 from steps.steps_common import PRESENCE_QUIET_SECONDS, RECEIVE_SECONDS, expect_applied, expect_op_event, op_events_since_mark
 from steps.vtt import Vtt
 
+FIRST_CLIP_SCRIPT = "(() => { Math.random = () => 0; })()"
 PRESENCE_STATUSES = {"join", "leave", "rename"}
 SKULL_STATE = ENUM("state", "on", "off")
 PRESSED = ENUM("pressed", "pressed", "unpressed")
@@ -62,6 +63,13 @@ def _(vtt: Vtt, who: str):
     page = vtt.chamber_page(who)
     page.toggle_skull()
     page.await_sound_started()
+
+
+@given(rx("the skull picks the first clip for {who}", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    page.context.add_init_script(FIRST_CLIP_SCRIPT)
+    page.reload()
 
 
 @given(rx("{who} has interacted with the board", who=WHO()))

@@ -145,6 +145,7 @@ Feature: The skull
   @SKULL-18 @ui
   Scenario: A dropped sound is not queued
     Given a board open for Alice
+    And the skull picks the first clip for Alice
     And a skull sound is playing for Alice
     When Alice turns the skull off
     Then Alice has played no further skull sound after it ends

@@ -1772,7 +1772,7 @@ class Chamber:
 
     def await_sound_started(self, timeout: float = ECHO_SECONDS) -> None:
         def started() -> bool:
-            return any(play["ended"] or (not play["paused"] and not play["error"]) for play in self.sound_plays())
+            return any(not play["ended"] and not play["paused"] and not play["error"] for play in self.sound_plays())
 
         expect_eventually(started, timeout, f"{self.name}'s skull sound starting")
 
