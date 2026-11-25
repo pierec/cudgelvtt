@@ -45,6 +45,8 @@ QUIET_SECONDS = 0.15
 RESEND_QUIET_SECONDS = 0.4  # longer than the client's first resend delay of 250 ms
 UNANSWERED_STATUSES = (0, 502, 503, 504)
 AGREEMENT_SECONDS = 1.0
+TOUCH_MOVE_STEPS = 8
+TOUCH_MOVE_SECONDS = 0.02
 DEFAULT_REJECTION = "invalid_size"
 PICK_INSET = 3.0
 READ_RETRIES = 5
@@ -145,7 +147,7 @@ class BrowserHost:
         self._playwright: Playwright | None = None
         self._browser: Browser | None = None
 
-    def new_context(self) -> BrowserContext:
+    def new_context(self, *, touch: bool = False) -> BrowserContext:
         if self._browser is not None and not self._browser.is_connected():
             self.shutdown()
         if self._browser is None:
@@ -155,13 +157,16 @@ class BrowserHost:
                 headless=os.environ.get("VTT_HEADED", "") in ("", "0"),
                 slow_mo=float(os.environ.get("VTT_SLOWMO", "0")),
             )
-        context = self._browser.new_context(
-            viewport=VIEWPORT,
-            device_scale_factor=1,
-            locale="en-US",
-            service_workers="block",
-            permissions=["clipboard-read", "clipboard-write"],
-        )
+        options: dict[str, Any] = {
+            "viewport": VIEWPORT,
+            "device_scale_factor": 1,
+            "locale": "en-US",
+            "service_workers": "block",
+            "permissions": ["clipboard-read", "clipboard-write"],
+        }
+        if touch:
+            options.update(has_touch=True, is_mobile=True)
+        context = self._browser.new_context(**options)
         context.set_default_timeout(ACTION_TIMEOUT_MS)
         context.add_init_script(PROBE_SCRIPT)
         context.add_init_script(SOUND_PROBE_SCRIPT)
@@ -304,6 +309,21 @@ class Chamber:
             if not vtt.clipboard_cleared:
                 tab.clear_clipboard()
                 vtt.clipboard_cleared = True
+            return tab
+        except BaseException:
+            context.close()
+            raise
+
+    @classmethod
+    def open_touch(cls, vtt: Any, who: str) -> "Chamber":
+        """Move `who`'s board into a touch-emulated context, keeping the same member and session."""
+        previous = vtt.chamber_page(who)
+        context = host.new_context(touch=True)
+        try:
+            context.add_cookies(previous.context.cookies())
+            tab = cls(vtt, who, context, context.new_page())
+            tab.joined = True
+            tab.load_chamber_page()
             return tab
         except BaseException:
             context.close()
@@ -868,6 +888,62 @@ class Chamber:
             self.page.mouse.up(button=button)
             if settle:
                 self.settle()
+
+    def _touch_drag_viewport(self, start: Point, end: Point, via: list[Point]) -> None:
+        session = self.context.new_cdp_session(self.page)
+
+        def position(point: Point) -> JSON:
+            return {"x": point[0], "y": point[1]}
+
+        try:
+            session.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [position(start)]})
+            previous = start
+            for waypoint in [*via, end]:
+                for step in range(1, TOUCH_MOVE_STEPS + 1):
+                    moved = _lerp(previous, waypoint, step / TOUCH_MOVE_STEPS)
+                    session.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [position(moved)]})
+                    time.sleep(TOUCH_MOVE_SECONDS)
+                previous = waypoint
+            session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        finally:
+            session.detach()
+
+    def touch_tap(self, point: Point) -> None:
+        x, y = self.screen_point(point)
+        session = self.context.new_cdp_session(self.page)
+
+        try:
+            session.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+            session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        finally:
+            session.detach()
+        self.settle()
+
+    def touch_drag(self, start: Point, end: Point, via: list[Point] | None = None, settle: bool = True) -> None:
+        """Press, move and release through real touch events, with world points like `drag`."""
+        self._touch_drag_viewport(self.screen_point(start), self.screen_point(end), [self.screen_point(point) for point in via or []])
+        if settle:
+            self.settle()
+
+    def touch_drag_screen(self, start: Point, end: Point, settle: bool = True) -> None:
+        """The same gesture between viewport points, for offsets in screen pixels."""
+        self._touch_drag_viewport(start, end, [])
+        if settle:
+            self.settle()
+
+    def touch_pan(self, dx: float, dy: float) -> None:
+        x, y = self.canvas_center()
+        self.touch_drag_screen((x, y), (x + dx, y + dy))
+
+    def touch_tap_object(self, object_id: str) -> None:
+        self.touch_tap(self.pick_point(object_id))
+
+    def touch_drag_object_by(self, object_id: str, dx: float, dy: float) -> None:
+        x, y = self.screen_point(self.pick_point(object_id))
+        self.touch_drag_screen((x, y), (x + dx, y + dy))
+
+    def touch_drag_handle(self, object_id: str, handle: str, to: Point) -> None:
+        self.touch_drag(self.render_corners(object_id)[HANDLE_CORNER[handle]], to)
 
     def press_moving(self, start: Point, offsets: list[Point], button: Literal["left", "middle", "right"] = "left", settle: bool = True) -> None:
         """Press at the viewport point `start`, move to each screen-pixel offset from it in turn, and release there."""

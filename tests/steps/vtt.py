@@ -211,13 +211,13 @@ class Vtt:
         assert who in self.chamber_pages, f"{who} has no board open"
         return self.chamber_pages[who]
 
-    def open_chamber_page(self, who: str) -> "Chamber":
+    def open_chamber_page(self, who: str, *, touch: bool = False) -> "Chamber":
         """Open `who`'s page in the current chamber, creating one if none exists; a page it replaces is closed."""
         from steps.chamber import Chamber
 
         self.ensure_chamber()
         replaced = self.chamber_pages.get(who)
-        self.chamber_pages[who] = Chamber.open(self, who)
+        self.chamber_pages[who] = Chamber.open_touch(self, who) if touch else Chamber.open(self, who)
         if replaced is not None:
             replaced.close()
         return self.chamber_pages[who]

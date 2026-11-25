@@ -2698,3 +2698,42 @@ def described_selection(page: Chamber) -> list[str]:
             origin = "not added by this tab"
         described.append(f"{object_id} ({kind}, {origin})")
     return described
+
+
+@given(rx("{who} switched her board to touch emulation", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.open_chamber_page(who, touch=True)
+
+
+@when(rx("{who} touch-drags the view by {delta} screen pixels", who=WHO(), delta=POINT("dx", "dy")))
+def _(vtt: Vtt, ui_memo: JSON, who: str, dx: float, dy: float):
+    page = page_of(vtt, who)
+    ui_memo["origin"] = (page.view()["x"], page.view()["y"])
+    page.touch_pan(dx, dy)
+
+
+@when(rx("{who} touch-drags the {handle} handle of {nick} to {to}", who=WHO(), handle=ENUM("handle", "top-left", "top-right", "bottom-right", "bottom-left"), nick=QUOTED("nick"), to=POINT()))
+def _(vtt: Vtt, who: str, handle: str, nick: str, x: float, y: float):
+    page_of(vtt, who).touch_drag_handle(vtt.objects.id_of(nick), handle, (x, y))
+
+
+@when(rx("{who} taps {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page_of(vtt, who).touch_tap_object(vtt.objects.id_of(nick))
+
+
+@when(rx("{who} touch-drags {nick} by {delta} screen pixels", who=WHO(), nick=QUOTED("nick"), delta=POINT("dx", "dy")))
+def _(vtt: Vtt, who: str, nick: str, dx: float, dy: float):
+    page_of(vtt, who).touch_drag_object_by(vtt.objects.id_of(nick), dx, dy)
+
+
+@when(rx("{who} touch-drags a box with the {tool} tool from {start} to {end}", who=WHO(), tool=BOX_TOOL, start=POINT("sx", "sy"), end=POINT("ex", "ey")))
+def _(vtt: Vtt, who: str, tool: str, sx: float, sy: float, ex: float, ey: float):
+    page = page_of(vtt, who)
+    page.use_tool(tool)
+    page.touch_drag((sx, sy), (ex, ey))
+
+
+@when(rx("{who} touch-drags from {start} to {end}", who=WHO(), start=POINT("sx", "sy"), end=POINT("ex", "ey")))
+def _(vtt: Vtt, who: str, sx: float, sy: float, ex: float, ey: float):
+    page_of(vtt, who).touch_drag((sx, sy), (ex, ey))
