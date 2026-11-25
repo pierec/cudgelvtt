@@ -18,4 +18,4 @@ canvas, #popover, #connection-banner, #resyncing { grid-area: 3 / 1; }
 #connection-banner, #resyncing { position: relative; z-index: 2; align-self: start; justify-self: center; margin: 8px 0 0; }
 #notices { position: fixed; bottom: 8px; left: 8px; margin: 0; padding: 0; list-style: none; }
 #presence-notices { position: fixed; bottom: 8px; right: 8px; margin: 0; padding: 0; list-style: none; text-align: right; }
-canvas { display: block; width: 100%; height: 100%; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
