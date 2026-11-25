@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 522/522. Scenarios passing: 962/962.
+IDs green: 533/533. Scenarios passing: 974/974.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -57,7 +57,7 @@ IDs green: 522/522. Scenarios passing: 962/962.
 | SKULL-10 | GREEN | 1 | ui |
 | SKULL-11 | GREEN | 1 | ui |
 | SKULL-12 | GREEN | 1 | http |
-| SKULL-13 | GREEN | 1 | ui |
+| SKULL-13 | GREEN | 2 | ui |
 | SKULL-14 | GREEN | 2 | ui |
 | SKULL-15 | GREEN | 2 | ui |
 | SKULL-16 | GREEN | 1 | http |
@@ -191,7 +191,7 @@ IDs green: 522/522. Scenarios passing: 962/962.
 | SYNC-10 | GREEN | 1 | ui |
 | SYNC-11 | GREEN | 2 | http |
 | SYNC-11b | GREEN | 1 | http |
-| SYNC-12 | GREEN | 7 | ui |
+| SYNC-12 | GREEN | 8 | ui |
 | SYNC-13 | GREEN | 2 | ui |
 | SYNC-13b | GREEN | 2 | ui |
 | SYNC-13c | GREEN | 1 | ui |
@@ -211,6 +211,14 @@ IDs green: 522/522. Scenarios passing: 962/962.
 | SYNC-15f | GREEN | 3 | ui |
 | SYNC-15g | GREEN | 1 | ui |
 | SYNC-15h | GREEN | 1 | ui |
+| SYNC-16 | GREEN | 1 | ui |
+| SYNC-16b | GREEN | 2 | ui |
+| SYNC-16c | GREEN | 2 | ui |
+| SYNC-16d | GREEN | 2 | ui |
+| SYNC-16e | GREEN | 2 | ui |
+| SYNC-16f | GREEN | 1 | ui |
+| SYNC-16g | GREEN | 2 | ui |
+| SYNC-16h | GREEN | 1 | ui |
 | UNDO-1 | GREEN | 3 | ui |
 | UNDO-2 | GREEN | 2 | ui |
 | UNDO-3 | GREEN | 2 | ui |
@@ -233,6 +241,8 @@ IDs green: 522/522. Scenarios passing: 962/962.
 | UNDO-14b | GREEN | 1 | ui |
 | UNDO-14c | GREEN | 1 | ui |
 | UNDO-15 | GREEN | 4 | ui |
+| UNDO-16 | GREEN | 1 | ui |
+| UNDO-16b | GREEN | 2 | ui |
 | PER-1 | GREEN | 2 | http |
 | PER-2 | GREEN | 1 | http |
 | PER-2b | GREEN | 3 | http |
@@ -526,6 +536,7 @@ IDs green: 522/522. Scenarios passing: 962/962.
 | UI-77 | GREEN | 1 | ui |
 | UI-77b | GREEN | 2 | ui |
 | UI-77c | GREEN | 1 | ui |
+| UI-78 | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -924,6 +935,7 @@ IDs green: 522/522. Scenarios passing: 962/962.
 | skull.feature | An overlapping toggle plays no sound | PASS |
 | skull.feature | A dropped sound is not queued | PASS |
 | skull.feature | A later toggle plays after the sound ends | PASS |
+| skull.feature | Two unposted skull toggles send two ops | PASS |
 | sync.feature | The event stream is served as SSE | PASS |
 | sync.feature | One POST submits one op | PASS |
 | sync.feature | The first event is a snapshot | PASS |
@@ -983,6 +995,14 @@ IDs green: 522/522. Scenarios passing: 962/962.
 | sync.feature | Note text committed while disconnected is saved after the resync | PASS |
 | sync.feature | Held note text is dropped when its note is gone | PASS |
 | sync.feature | A chamber name committed while disconnected keeps its text | PASS |
+| sync.feature | Two unposted moves send one update | PASS |
+| sync.feature | An in-flight edit survives a discard | PASS |
+| sync.feature | Two unposted edits send one patch | PASS |
+| sync.feature | An unposted add and delete send nothing | PASS |
+| sync.feature | A cancelled room add drops its children | PASS |
+| sync.feature | A peer's edit leaves an unposted move intact | PASS |
+| sync.feature | Two unposted group moves send two batches | PASS |
+| sync.feature | A merged undo keeps its redo step | PASS |
 | ui.feature | Each tool can be selected | PASS |
 | ui.feature | The wheel zooms the view | PASS |
 | ui.feature | The reset control restores the zoom | PASS |
@@ -1455,6 +1475,7 @@ IDs green: 522/522. Scenarios passing: 962/962.
 | ui.feature | The zoom buttons multiply and undo the zoom at the canvas centre | PASS |
 | ui.feature | A touch tap on zoom + zooms the view | PASS |
 | ui.feature | Repeated taps clamp the zoom at both limits | PASS |
+| ui.feature | A discarded add leaves no mark | PASS |
 | undo.feature | A reload empties the history | PASS |
 | undo.feature | A second tab has its own history | PASS |
 | undo.feature | An echoed op enters the history | PASS |
@@ -1493,3 +1514,5 @@ IDs green: 522/522. Scenarios passing: 962/962.
 | undo.feature | Undoing a group move returns every object | PASS |
 | undo.feature | Redo re-applies a group move | PASS |
 | undo.feature | A group move by someone else blocks the undo | PASS |
+| undo.feature | A cancelled action leaves no undo step | PASS |
+| undo.feature | One undo restores two merged edits | PASS |
