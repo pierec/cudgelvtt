@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.84.
+Status: v0.86.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -192,6 +192,8 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [SKULL-17] While a client is playing a skull sound, a later applied toggle still shows its notice but plays no sound.
 - [SKULL-18] A dropped skull sound is never queued: its clip does not play after the current clip ends.
 - [SKULL-19] A client stops treating a skull sound as playing when that clip ends or fails, so a later toggle may play a sound.
+- [SKULL-20] A seat requests a skull clip from the server on the first applied toggle that picks that clip.
+- [SKULL-21] While a skull clip's browser copy is fresh, neither a later toggle nor a page reload requests that clip from the server.
 
 ## OBJ — Object model
 
@@ -614,10 +616,15 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [API-9] Every response carries an `X-Request-Id` header naming the request's id. That includes error responses, redirects, and the response head of an event stream.
 - [API-9b] A request that carries exactly one `X-Request-Id` header takes that header's value as its id, when the value is 1 to 64 characters from `A-Z`, `a-z`, `0-9`, `.`, `_`, `:` and `-`. Otherwise, the server generates the id.
 - [API-9c] A generated request id is 16 characters from the [CHAM-2] alphabet, drawn from a cryptographic random source.
-- [API-10] Every `/static/` response carries `Cache-Control: no-cache` and a strong `ETag`, a 304 included.
+- [API-10] Every `/static/` response other than a skull clip carries `Cache-Control: no-cache` and a strong `ETag`, a 304 included.
 - [API-10b] A `/static/` request whose `If-None-Match` matches the asset's current tag responds 304 Not Modified, with no body.
 - [API-10c] A `/static/` request with no `If-None-Match`, or with one that does not match the asset's current tag, responds 200 with the full asset.
 - [API-10d] An asset's tag depends only on its bytes: it is the same across server restarts, and assets with different bytes carry different tags.
+- [API-10e] An uploaded image response carries `Cache-Control: private, max-age=2592000, immutable` and a strong `ETag` whose content is the quoted SHA-256 hex name of the file. (Umbrella ID over the header pair.)
+- [API-10f] An uploaded image request whose `If-None-Match` matches its current tag responds 304 with no body, after the session check of [CHAM-6].
+- [API-10g] An uploaded image request with no `If-None-Match`, or with one that does not match, responds 200 with the whole image.
+- [API-10h] A skull clip response carries `Cache-Control: private, max-age=2592000, immutable` and a strong `ETag`, a 304 included.
+- [API-10i] A browser with a fresh uploaded image does not request that image from the server again.
 
 ## UI — User interface
 
@@ -956,6 +963,8 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.86: Skull clips and uploaded images are cacheable in the member's browser for a month with `Cache-Control: private, max-age=2592000, immutable`; while the copy is fresh no request reaches the binary, so the seat-held bytes, `AudioContext` and `MediaStream` of ADR 0055 are unnecessary. The clip carve-out changes [API-10] and adds [API-10h]; images move from revalidation to freshness in [API-10e], with [API-10i] naming the browser behavior. [SKULL-20] and [SKULL-21] count requests to the server, not cached media-element responses. A changed clip, or a deleted image, can remain visible from one browser's cache until the month elapses; hash image names keep edits fresh, and `private` still keeps shared caches out. No op, wire body or storage change; HTTP headers change. Both cache policies are folded into the rewritten ADR 0054 and ADR 0055 is withdrawn. Reworded [API-10], [API-10e], [SKULL-20], [SKULL-21]; added [API-10h], [API-10i].
+- v0.85: Skull clips are acquired on first play and their bodies are not downloaded again by that seat, including after a reload; the existing `no-cache` plus strong byte-derived ETag on every `/static/` response already gives that for fonts, scripts and styles, so asset URLs and Vite output stay as they are. Uploaded images gain `Cache-Control: private, no-cache` and a strong ETag taken from their SHA-256 filename, so a member's browser revalidates without a body transfer while shared proxies cannot store one member's art; the session check still runs before any 304. No op, wire body or storage change; HTTP response headers on the image route change (ADR 0054). Added [API-10e], [API-10f], [API-10g], [SKULL-20], [SKULL-21].
 - v0.84: this seat's op outbox becomes one named mechanism — issued, unsettled ops plus the rules that settle, resend and discard them — with one in-flight part and unposted ops behind it. Unposted ops discard work the server no longer needs: later updates absorb earlier ones per top-level field with `props` as one field and `parent,x,y` together, and add/delete pairs cancel with adds parented to a cancelled room. Discards settle silently, are never posted, retried or revived, leave no history step and no unconfirmed work; in-flight, meta, clear and batch ops are untouched, peer ops never discard ours, and a discarded undo keeps its source step. No op, wire, SSE or storage change; client queue names follow the glossary. Added [ARCH-11] and the §TERM outbox row; reworded [UI-70], [UNDO-3]; added [SYNC-16] to [SYNC-16h], [UNDO-16], [UNDO-16b], [UI-78].
 - v0.83: touch-only members can zoom from the tool bar. Buttons named `zoom +` and `zoom -` sit immediately left of `reset zoom` and multiply the view by 1.25 and 0.8 around the canvas centre; zoom, including wheel zoom, stays within 0.1 and 8. Wheel zoom and reset zoom are unchanged. Gesture-based and bespoke touch-only controls remain non-goals, but ordinary toolbar controls usable by mouse and touch are in scope. No op, wire or storage change. Narrowed the mobile/touch non-goal; added [UI-77], [UI-77b], [UI-77c].
 - v0.82: a single-finger touch press on the canvas acts like a left mouse press, so the board's tools and gestures work under Chrome's device toolbar. The canvas opts out of the browser's touch panning and zooming, which used to cancel the pointer stream mid-drag; taps still select, the pan tool still pans, and an empty-board drag still marquee-selects. Double-tap, pinch zoom, phone-width layout and the rest of mobile support stay non-goals. No op, wire or storage change. Narrowed the mobile/touch non-goal; added [UI-76].
