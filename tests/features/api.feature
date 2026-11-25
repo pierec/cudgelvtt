@@ -47,6 +47,58 @@ Feature: API surface
     When a visitor requests every static asset referenced by the board shell
     Then each asset carries a different entity tag
 
+  @API-10e @http
+  Scenario: An uploaded image carries a long-lived cache tag
+    Given a chamber joined by Alice
+    And Alice uploaded a 300 by 200 PNG
+    When Alice requests that upload
+    Then the response has header "Cache-Control" of "private, max-age=2592000, immutable"
+    And the response carries a strong entity tag
+    And the entity tag names the uploaded image
+
+  @API-10h @http
+  Scenario: A skull clip carries a long-lived cache tag
+    When a visitor requests the static asset "/static/skull-chatter.mp3"
+    Then the response has header "Cache-Control" of "private, max-age=2592000, immutable"
+    And the response carries a strong entity tag
+
+  @API-10f @http
+  Scenario: An uploaded image with a current tag is not resent
+    Given a chamber joined by Alice
+    And Alice uploaded a 300 by 200 PNG
+    And Alice holds the entity tag of that upload
+    When Alice requests that upload with its entity tag
+    Then the response status is 304
+    And the response has no body
+
+  @API-10g @http
+  Scenario: An uploaded image with a stale tag is resent in full
+    Given a chamber joined by Alice
+    And Alice uploaded a 300 by 200 PNG
+    When Alice requests that upload with a stale entity tag
+    Then the response status is 200
+    And the response body is the uploaded image
+    And the entity tag names the uploaded image
+
+  @API-10f @CHAM-6 @http
+  Scenario: An upload revalidation needs a session
+    Given a chamber joined by Alice
+    And Alice uploaded a 300 by 200 PNG
+    And Alice holds the entity tag of that upload
+    And Alice's session cookie is missing
+    When Alice requests that upload with its entity tag
+    Then the request is rejected with status 401 and code "invalid_session"
+
+  @API-10i @ui
+  Scenario: A fresh upload is not requested again after reload
+    Given a chamber joined by Alice
+    And Alice uploaded a 300 by 200 PNG
+    And a board open for Alice
+    And an image "Map" referencing that upload at (40, 40) sized 75 by 50
+    When Alice reloads the page
+    Then Alice's render list includes "Map"
+    And the server saw one upload request in total
+
   @API-4 @http
   Scenario: Errors are JSON with a code
     Given a visitor created a chamber named "Keep"

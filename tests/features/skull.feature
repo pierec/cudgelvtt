@@ -167,3 +167,30 @@ Feature: The skull
     And Alice's held ops go through
     Then Alice sent exactly 3 ops during the gesture
     And Alice sees 2 skull notices naming "Alice"
+
+  @SKULL-20 @ui
+  Scenario: The board loads without skull clip requests
+    Given a chamber joined by Alice
+    When Alice opens the board
+    Then no skull clip was requested
+
+  @SKULL-20 @SKULL-21 @ui
+  Scenario: A repeated skull clip is requested once
+    Given a board open for Alice
+    And the skull picks the first clip for Alice
+    When Alice turns the skull on
+    And Alice's skull sound ends
+    And Alice turns the skull off
+    Then Alice has played 2 skull sounds
+    And the skull clip was requested once
+
+  @SKULL-21 @ui
+  Scenario: A reload does not request a played skull clip again
+    Given a board open for Alice
+    And the skull picks the first clip for Alice
+    When Alice turns the skull on
+    And Alice's skull sound ends
+    And Alice reloads the page
+    And Alice turns the skull off
+    Then Alice has played 1 skull sound
+    And the skull clip was requested once
