@@ -7,8 +7,8 @@ import { createHistory } from "../domain/history";
 import type { History, Outcome } from "../domain/history";
 import { applyOpEvent, applyPresence, applySnapshot, createModel, ownName } from "../domain/model";
 import type { Model } from "../domain/model";
-import { createOpQueue, keepEventStream, postName, uploadImage } from "../domain/sync";
-import type { Fetch, OpQueue, StreamKeeper, Upload } from "../domain/sync";
+import { createOutbox, keepEventStream, postName, uploadImage } from "../domain/sync";
+import type { Fetch, Outbox, StreamKeeper, Upload } from "../domain/sync";
 import type { ChamberMeta, ObjectOpDraft, OpDraft, OpEvent, Peer, Presence, Snapshot, SubmittedOp } from "../domain/wire";
 import { createSignal } from "./signal";
 import type { Listenable } from "./signal";
@@ -87,7 +87,7 @@ export class Sync {
 
   private readonly chamberPath: string;
   private readonly fetch: Fetch;
-  private readonly ops: OpQueue;
+  private readonly outbox: Outbox;
   private readonly history: History;
   private stream: StreamKeeper | null = null;
   private synced = false;
@@ -96,7 +96,7 @@ export class Sync {
   constructor(chamberPath: string, fetch: Fetch) {
     this.chamberPath = chamberPath;
     this.fetch = fetch;
-    this.ops = createOpQueue(`${chamberPath}/ops`, (op, outcome) => this.opSettled(op, outcome), {
+    this.outbox = createOutbox(`${chamberPath}/ops`, (op, outcome) => this.opSettled(op, outcome), {
       fetch,
       unanswered: (inRow) => this.postsUnanswered(inRow),
     });
@@ -199,7 +199,7 @@ export class Sync {
       },
       {
         opened: () => {
-          this.ops.resendNow();
+          this.outbox.resendNow();
           if (this.connection === "disconnected") {
             this.connection = "resyncing";
           }
@@ -220,7 +220,7 @@ export class Sync {
   close(): void {
     this.closed = true;
     this.stream?.close();
-    this.ops.close();
+    this.outbox.close();
   }
 
   // Frames already read are still dispatched after a listener closes the sync, so each is checked as it comes.
@@ -239,7 +239,7 @@ export class Sync {
     this.synced = true;
     applySnapshot(this.model, snapshot);
     this.meta = this.model.meta;
-    this.ops.resync(snapshot.seq);
+    this.outbox.resync(snapshot.seq);
     this.peers = this.model.peers;
     this.connection = "connected";
     this.snapshots.emit({ ownName: ownName(this.model) });
@@ -265,7 +265,7 @@ export class Sync {
 
     const own = event.client_id === this.model.clientId;
     this.opsApplied.emit({ event, before, after: this.model.objects, own, peers: this.model.peers });
-    this.ops.acknowledge(event.op.op_id);
+    this.outbox.acknowledge(event.op.op_id);
   }
 
   private opSettled(op: SubmittedOp, outcome: Required<Outcome>): void {
@@ -284,8 +284,8 @@ export class Sync {
 
   // Queues `op` and tells who listens that it was issued, unless the queue no longer takes ops.
   private issue(op: OpDraft): string {
-    const opId = this.ops.submit(op);
-    const queued = this.ops.pendingOps().find((pending) => pending.op_id === opId);
+    const opId = this.outbox.submit(op);
+    const queued = this.outbox.outboxOps().find((pending) => pending.op_id === opId);
     if (queued) {
       this.opsIssued.emit(queued);
     }

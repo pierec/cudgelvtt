@@ -34,7 +34,7 @@ export interface OpRecord {
   deletedBefore?: BoardObject[];
 }
 
-// How an op this seat sent stopped pending; see `createOpQueue`.
+// How an op this seat sent stopped pending; see `createOutbox`.
 export interface Outcome {
   refusal: string | null;
   unsent: boolean;

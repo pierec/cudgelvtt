@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Outcome } from "../src/domain/history";
-import { POST_TIMEOUT_MS, RECONNECT_DELAYS_MS, RESEND_DELAYS_MS, StreamRefused, createOpQueue, keepEventStream, newId, postName, readEventStream, sleepFor, uploadImage } from "../src/domain/sync";
+import { POST_TIMEOUT_MS, RECONNECT_DELAYS_MS, RESEND_DELAYS_MS, StreamRefused, createOutbox, keepEventStream, newId, postName, readEventStream, sleepFor, uploadImage } from "../src/domain/sync";
 import type { Fetch } from "../src/domain/sync";
 import type { SubmittedOp } from "../src/domain/wire";
 
@@ -272,7 +272,7 @@ describe("the wait before a reconnect", () => {
 describe("op queue", () => {
   function queue(fetch: Fetch) {
     const settled: [SubmittedOp, Required<Outcome>][] = [];
-    const ops = createOpQueue("/c/x/ops", (op, outcome) => settled.push([op, outcome]), { fetch });
+    const ops = createOutbox("/c/x/ops", (op, outcome) => settled.push([op, outcome]), { fetch });
 
     return { ops, settled };
   }
@@ -298,7 +298,7 @@ describe("op queue", () => {
     const second = ops.submit({ type: "delete", id: "b" });
 
     expect(calls).toHaveLength(1);
-    expect(ops.pendingOps().map((op) => op.op_id)).toEqual([first, second]);
+    expect(ops.outboxOps().map((op) => op.op_id)).toEqual([first, second]);
 
     calls[0]!.reply(json({ seq: 1 }));
     await settle();
@@ -334,7 +334,7 @@ describe("op queue", () => {
 
     ops.acknowledge(opId);
     expect(settled).toEqual([[expect.objectContaining({ op_id: opId }), { refusal: null, unsent: false, ignored: false }]]);
-    expect(ops.pendingOps()).toEqual([]);
+    expect(ops.outboxOps()).toEqual([]);
   });
 
   it("settles an op whose echo arrives before its reply once", async () => {
@@ -422,12 +422,12 @@ describe("op queue", () => {
     await settle();
 
     expect(settled).toEqual([]);
-    expect(ops.pendingOps()).toHaveLength(1);
+    expect(ops.outboxOps()).toHaveLength(1);
   });
 
   it("posts through the global fetch as it stands when the op is sent", async () => {
     const wrapper = vi.fn(async () => json({ seq: 1 }));
-    const ops = createOpQueue("/ops");
+    const ops = createOutbox("/ops");
     vi.stubGlobal("fetch", wrapper);
 
     ops.submit({ type: "clear" });
@@ -443,7 +443,7 @@ describe("op queue resends", () => {
     const delays: { ms: number; end: () => void }[] = [];
     const unanswered: number[] = [];
     let clock = 1000;
-    const ops = createOpQueue("/c/x/ops", (op, outcome) => settled.push([op, outcome]), {
+    const ops = createOutbox("/c/x/ops", (op, outcome) => settled.push([op, outcome]), {
       fetch,
       unanswered: (inRow) => void unanswered.push(inRow),
       now: () => clock,
@@ -644,8 +644,8 @@ describe("op queue resends", () => {
     offline(calls[4]!);
     await settle();
 
-    expect(ops.pendingOps().map((op) => op.op_id)).not.toContain(older);
-    expect(ops.pendingOps().map((op) => op.op_id)).not.toContain(other);
+    expect(ops.outboxOps().map((op) => op.op_id)).not.toContain(older);
+    expect(ops.outboxOps().map((op) => op.op_id)).not.toContain(other);
     expect(unanswered).toEqual([1, 2, 3]);
   });
 
@@ -722,7 +722,7 @@ describe("op queue resends", () => {
         init?.signal?.addEventListener("abort", () => fail(new DOMException("timed out", "AbortError")));
       });
     const unanswered: number[] = [];
-    const ops = createOpQueue("/ops", () => {}, { fetch, unanswered: (inRow) => void unanswered.push(inRow), timeoutMs: 50, sleep: () => new Promise(() => {}) });
+    const ops = createOutbox("/ops", () => {}, { fetch, unanswered: (inRow) => void unanswered.push(inRow), timeoutMs: 50, sleep: () => new Promise(() => {}) });
 
     ops.submit({ type: "clear" });
     await vi.advanceTimersByTimeAsync(40);

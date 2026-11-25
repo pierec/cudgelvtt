@@ -196,18 +196,18 @@ export function keepEventStream(url: string, handlers: StreamHandlers, { opened 
   return { done: run(), drop, close };
 }
 
-export interface OpQueue {
+export interface Outbox {
   submit(op: OpDraft): string;
   acknowledge(opId: string): void;
   resync(seq: number): void;
-  pendingOps(): SubmittedOp[];
+  outboxOps(): SubmittedOp[];
   // Sends the op waiting to be resent now, without waiting out the rest of its delay.
   resendNow(): void;
   // Sends nothing more: an op already posted is left to finish, and a queued or later one is never posted.
   close(): void;
 }
 
-export interface OpQueueOptions {
+export interface OutboxOptions {
   fetch?: Fetch;
   // Told each time the server leaves a post unanswered, with how many posts in a row it left unanswered.
   unanswered?: (inRow: number) => void;
@@ -226,7 +226,7 @@ export const POST_TIMEOUT_MS = 10_000;
 // A gateway between this seat and the server answered for it, so the op may never have reached the server.
 const GATEWAY_STATUSES: readonly number[] = [502, 503, 504];
 
-interface QueueEntry {
+interface OutboxEntry {
   op: SubmittedOp;
   sent: boolean;
   seq: number | null;
@@ -246,33 +246,33 @@ interface Reply {
 //
 // An op the server never answered is sent again with the same `op_id` and its `age_ms`, after a delay that grows with
 // each resend, and the ops behind it wait ([SYNC-13], [SYNC-13c]); the server applies it once ([OPS-8]).
-export function createOpQueue(
+export function createOutbox(
   opsUrl: string,
   onSettled: (op: SubmittedOp, outcome: Required<Outcome>) => void = () => {},
-  { fetch = globalFetch, unanswered = () => {}, now = () => performance.now(), sleep = sleepFor, timeoutMs = POST_TIMEOUT_MS }: OpQueueOptions = {},
-): OpQueue {
-  const pending: QueueEntry[] = [];
+  { fetch = globalFetch, unanswered = () => {}, now = () => performance.now(), sleep = sleepFor, timeoutMs = POST_TIMEOUT_MS }: OutboxOptions = {},
+): Outbox {
+  const entries: OutboxEntry[] = [];
   let sending = false;
   let snapshotSeq = 0;
   let closed = false;
   let unansweredInRow = 0;
-  let inFlight: QueueEntry | null = null;
+  let inFlight: OutboxEntry | null = null;
   let resendDelay: AbortController | null = null;
 
   function submit(op: OpDraft): string {
-    const entry: QueueEntry = { op: { op_id: newId(), ...op }, sent: false, seq: null };
+    const entry: OutboxEntry = { op: { op_id: newId(), ...op }, sent: false, seq: null };
     if (closed) {
       return entry.op.op_id;
     }
 
-    pending.push(entry);
+    entries.push(entry);
     void sendNext();
 
     return entry.op.op_id;
   }
 
   async function sendNext(): Promise<void> {
-    const entry = pending.find((candidate) => !candidate.sent);
+    const entry = entries.find((candidate) => !candidate.sent);
     if (closed || sending || !entry) {
       return;
     }
@@ -300,12 +300,12 @@ export function createOpQueue(
   }
 
   // Resends `entry` until the server answers, the op settles some other way, or the queue closes.
-  async function sendUntilAnswered(entry: QueueEntry): Promise<Reply> {
+  async function sendUntilAnswered(entry: OutboxEntry): Promise<Reply> {
     const firstSentAt = now();
     let reply = await post(opsUrl, entry.op, fetch, timeoutMs);
 
     for (let resends = 0; reply.unanswered; resends += 1) {
-      if (closed || !pending.includes(entry)) {
+      if (closed || !entries.includes(entry)) {
         return reply;
       }
 
@@ -313,7 +313,7 @@ export function createOpQueue(
       unanswered(unansweredInRow);
 
       await waitToResend(RESEND_DELAYS_MS[Math.min(resends, RESEND_DELAYS_MS.length - 1)]!);
-      if (closed || !pending.includes(entry)) {
+      if (closed || !entries.includes(entry)) {
         return reply;
       }
 
@@ -330,13 +330,13 @@ export function createOpQueue(
     resendDelay = null;
   }
 
-  function discard(entry: QueueEntry, { refusal = null, unsent = false, ignored = false }: Partial<Outcome> = {}): void {
-    const index = pending.indexOf(entry);
+  function discard(entry: OutboxEntry, { refusal = null, unsent = false, ignored = false }: Partial<Outcome> = {}): void {
+    const index = entries.indexOf(entry);
     if (index < 0) {
       return;
     }
 
-    pending.splice(index, 1);
+    entries.splice(index, 1);
     if (entry === inFlight) {
       resendNow();
     }
@@ -346,7 +346,7 @@ export function createOpQueue(
 
   // The echo of the op being resent shows its post got through, which ends the run of unanswered posts.
   function acknowledge(opId: string): void {
-    const entry = pending.find((candidate) => candidate.op.op_id === opId);
+    const entry = entries.find((candidate) => candidate.op.op_id === opId);
     if (!entry) {
       return;
     }
@@ -360,7 +360,7 @@ export function createOpQueue(
 
   function resync(seq: number): void {
     snapshotSeq = seq;
-    for (const entry of pending.filter((candidate) => candidate.seq !== null && candidate.seq <= seq)) {
+    for (const entry of entries.filter((candidate) => candidate.seq !== null && candidate.seq <= seq)) {
       discard(entry);
     }
   }
@@ -374,7 +374,7 @@ export function createOpQueue(
     resendNow();
   }
 
-  return { submit, acknowledge, resync, resendNow, close, pendingOps: () => pending.map((entry) => entry.op) };
+  return { submit, acknowledge, resync, resendNow, close, outboxOps: () => entries.map((entry) => entry.op) };
 }
 
 // The server answered unless the request failed, went without a response for `timeoutMs`, or met a gateway that
