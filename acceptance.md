@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 518/518. Scenarios passing: 952/952.
+IDs green: 519/519. Scenarios passing: 958/958.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -522,6 +522,7 @@ IDs green: 518/518. Scenarios passing: 952/952.
 | UI-74c | GREEN | 1 | ui |
 | UI-74d | GREEN | 1 | ui |
 | UI-74e | GREEN | 1 | ui |
+| UI-76 | GREEN | 6 | ui |
 
 ## Scenarios
 
@@ -1441,6 +1442,12 @@ IDs green: 518/518. Scenarios passing: 952/952.
 | ui.feature | A line inside a moved room gets no patch of its own | PASS |
 | ui.feature | A group move leaves a fully attached line unpatched | PASS |
 | ui.feature | A group move parents each object where it lands | PASS |
+| ui.feature | A touch drag pans with the pan tool | PASS |
+| ui.feature | A touch drag resizes a note | PASS |
+| ui.feature | A tap selects an object | PASS |
+| ui.feature | A touch drag moves an object | PASS |
+| ui.feature | A touch drag draws a room | PASS |
+| ui.feature | A touch drag selects an object by marquee | PASS |
 | undo.feature | A reload empties the history | PASS |
 | undo.feature | A second tab has its own history | PASS |
 | undo.feature | An echoed op enters the history | PASS |
