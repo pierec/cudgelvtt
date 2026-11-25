@@ -422,7 +422,8 @@ class Chamber:
             dialog.dismiss()
 
     def _on_response(self, response: Response) -> None:
-        if IMAGE_PATH.search(urlsplit(response.url).path):
+        path = urlsplit(response.url).path
+        if IMAGE_PATH.search(path):
             self.image_responses.append({"url": response.url, "status": response.status, "content_type": response.headers.get("content-type", "")})
 
     def _on_request(self, request: Request) -> None:

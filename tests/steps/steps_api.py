@@ -10,6 +10,7 @@ from steps import images
 from steps.harness import HOST
 from steps.members import Member, Reply
 from steps.rx import ENUM, INT, QUOTED, WHO, rx
+from steps.server_log import UPLOAD_SERVED, logged, with_fields
 from steps.steps_common import expect_forms, upload_recorded
 from steps.vtt import Vtt
 
@@ -80,6 +81,13 @@ def _(vtt: Vtt):
             break
 
 
+@when(rx("a visitor requests the static asset {path}", path=QUOTED("path")))
+def _(vtt: Vtt, path: str):
+    vtt.server.ensure_started()
+    reply = vtt.visitor.get(path)
+    assert reply.status == 200, f"{path} answered {reply.status}"
+
+
 def hold_asset(vtt: Vtt, path: str) -> Reply:
     reply = vtt.visitor.get(path)
     assert reply.status == 200, f"{path} answered {reply.status}"
@@ -135,6 +143,34 @@ def _(vtt: Vtt):
 def _(vtt: Vtt):
     for path in dict.fromkeys(board_shell_assets(vtt)):
         hold_asset(vtt, path)
+
+
+@given(rx("{who} holds the entity tag of that upload", who=WHO()))
+def _(vtt: Vtt, who: str):
+    assert vtt.last_upload is not None, "no upload has been made"
+    file = vtt.last_upload["reply"].json["file"]
+    path = f"{vtt.current_chamber.path}/img/{file}"
+    reply = vtt.member(who).get(path)
+    assert reply.status == 200, f"{path} answered {reply.status}"
+    tag = reply.headers.get("etag")
+    assert tag, f"{path} carries no ETag: {reply.headers}"
+    vtt.held_assets[path] = reply
+
+
+@when(rx("{who} requests that upload with its entity tag", who=WHO()))
+def _(vtt: Vtt, who: str):
+    path, tag = held_tag(vtt)
+    vtt.member(who).get(path, headers={"If-None-Match": tag})
+
+
+@when(rx("{who} requests that upload with a stale entity tag", who=WHO()))
+def _(vtt: Vtt, who: str):
+    assert vtt.last_upload is not None, "no upload has been made"
+    file = vtt.last_upload["reply"].json["file"]
+    stem = file.rsplit(".", 1)[0]
+    assert stem != "0" * 64, f"the upload's tag is already the stale tag: {file}"
+    tag = '"' + "0" * 64 + '"'
+    vtt.member(who).get(f"{vtt.current_chamber.path}/img/{file}", headers={"If-None-Match": tag})
 
 
 @when(rx("{who} uploads a {w} by {h} {format} image", who=WHO(), w=INT("w"), h=INT("h"), format=IMAGE_FORMAT))
@@ -223,6 +259,35 @@ def _(vtt: Vtt):
     untagged = [path for path, tag in tags.items() if not tag]
     assert not untagged, f"these assets carry no ETag: {untagged}"
     assert len(set(tags.values())) == len(tags), f"assets with different bytes share a tag: {tags}"
+
+
+@then("the entity tag names the uploaded image")
+def _(vtt: Vtt):
+    assert vtt.last_upload is not None, "no upload has been made"
+    tag = vtt.reply.headers.get("etag")
+    assert tag, f"the upload response carries no ETag: {vtt.reply.status} {vtt.reply.headers}"
+    file = vtt.last_upload["reply"].json["file"]
+    expected = f'"{file.rsplit(".", 1)[0]}"'
+    assert tag == expected, f"the upload's ETag is {tag!r}, expected its hash name {expected}"
+
+
+@then("the response body is the uploaded image")
+def _(vtt: Vtt):
+    assert vtt.last_upload is not None, "no upload has been made"
+    assert vtt.reply.body == vtt.last_upload["bytes"], (
+        f"the upload response carries {len(vtt.reply.body)} bytes, the image has {len(vtt.last_upload['bytes'])}"
+    )
+
+
+@then("the server saw one upload request in total")
+def _(vtt: Vtt):
+    assert vtt.last_upload is not None, "no upload has been made"
+    file = vtt.last_upload["reply"].json["file"]
+
+    for page in vtt.chamber_pages.values():
+        page.barrier()
+    found = logged(vtt.server.log, UPLOAD_SERVED, with_fields({"file": file}))
+    assert len(found) == 1, f"the server saw {len(found)} requests for {file}, expected one: {found}"
 
 
 @then(rx("the upload reports natural size {w} by {h}", w=INT("w"), h=INT("h")))

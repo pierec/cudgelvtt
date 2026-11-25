@@ -753,6 +753,11 @@ def _(vtt: Vtt, who: str):
     vtt.open_chamber_page(who)
 
 
+@when(rx("{who} opens the board", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.open_chamber_page(who)
+
+
 @given(rx("a board open for {who} containing a note {nick} at {at}{size}{z}{rot}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=OPT(" sized ", SIZE()), z=OPT(" with z ", INT("z")), rot=OPT(" with rot ", NUM("rot"))))
 def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float | None, h: float | None, z: int | None, rot: float | None):
     vtt.open_chamber_page(who)

@@ -1,5 +1,6 @@
 """Step definitions: skull."""
 
+import time
 from collections.abc import Iterator
 from typing import Any
 
@@ -8,6 +9,7 @@ from pytest_bdd import given, then, when
 from steps import objects as objs
 from steps.harness import expect_eventually
 from steps.rx import ENUM, INT, QUOTED, S, WHO, rx
+from steps.server_log import ABSENCE_SECONDS, STATIC_ASSET_SERVED, logged
 from steps.steps_common import PRESENCE_QUIET_SECONDS, RECEIVE_SECONDS, expect_applied, expect_op_event, op_events_since_mark
 from steps.vtt import Vtt
 
@@ -235,3 +237,36 @@ def _(vtt: Vtt, who: str):
     page.await_sound_end()
     page.page.wait_for_timeout(PRESENCE_QUIET_SECONDS * 1000)
     assert len(sound_plays(vtt, who)) == before, f"{who} played a further sound after the clip ended"
+
+
+def clip_requests(vtt: Vtt) -> list[dict[str, str]]:
+    return logged(vtt.server.log, STATIC_ASSET_SERVED, lambda fields: fields.get("name") in SKULL_CLIPS, since=vtt.log_mark)
+
+
+@then("no skull clip was requested")
+def _(vtt: Vtt):
+    assert vtt.chamber_pages, "no board is open"
+
+    for page in vtt.chamber_pages.values():
+        page.barrier()
+    time.sleep(ABSENCE_SECONDS)
+    found = clip_requests(vtt)
+    assert found == [], f"the server saw skull clip requests: {found}"
+
+
+@then("the skull clip was requested once")
+def _(vtt: Vtt):
+    assert vtt.chamber_pages, "no board is open"
+
+    who = next(iter(vtt.chamber_pages))
+    plays = sound_plays(vtt, who)
+    assert plays, f"{who} played no skull clip"
+    clip = str(plays[0]["src"]).rsplit("/", 1)[-1]
+    assert clip in SKULL_CLIPS, f"{who} played an unknown clip {clip!r}"
+
+    for page in vtt.chamber_pages.values():
+        page.barrier()
+    time.sleep(ABSENCE_SECONDS)
+    found = clip_requests(vtt)
+    assert len(found) == 1, f"the server saw {len(found)} skull clip requests, expected one: {found}"
+    assert found[0].get("name") == clip, f"the server saw {found[0]!r}, expected the clip {clip!r}"

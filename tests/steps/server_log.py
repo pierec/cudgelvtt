@@ -24,6 +24,8 @@ OP_LOG_TRUNCATED = "event=op_log_truncated"
 OBOL_REJECTED = "event=obol_rejected"
 MEMBER_PRESENT = "event=member_present"
 MEMBER_ABSENT = "event=member_absent"
+STATIC_ASSET_SERVED = "event=static_asset_served"
+UPLOAD_SERVED = "event=upload_served"
 
 HEAD = re.compile(r"ts=\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z level=(?:debug|info|warn|error) event=[^\s=\"\\]+(?: |$)")
 FIELD = re.compile(r'([^\s=\"\\]+)=("(?:[^"\\]|\\.)*"|[^\s"=\\]+)(?: |$)')
