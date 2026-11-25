@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.83.
+Status: v0.84.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -79,6 +79,7 @@ Non-goals for v1 (the explicit cut line):
 | seat | One member's place at a chamber in one browser tab, from loading the page to leaving it: its event stream, undo history, selection and tools; a member may hold several |
 | selection  | The objects one seat has selected; never sent or stored           |
 | batch      | One op carrying several `add`, `update` and `delete` ops that apply together |
+| outbox     | The client mechanism holding this seat's issued ops until they settle: one in-flight op, the ops waiting behind it, and the rules that settle, resend and discard them |
 | image placeholder | A client-only preview of an image add from its drop or Ctrl+V until the add is echoed or refused; it carries the id and box the add will use |
 
 ---
@@ -106,6 +107,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [ARCH-8] (tombstone) withdrawn: the server holds no wall or outline geometry, so nothing needs a second implementation ([ARCH-10]).
 - [ARCH-10] Outline geometry ([ROOM-10b], [ROOM-10f]), containment rules ([ROOM-2], [ROOM-2b], [ROOM-3b], [ROOM-3c]) and line paths exist only in the client.
 - [ARCH-9] Config values, the clock, and id/random generation are supplied to the core from outside.
+- [ARCH-11] The client names its seat's issued, unsettled ops and the rules that settle, resend and discard them after §TERM's *outbox*; the posted op is its in-flight part and the ops not yet posted are described as unposted.
 
 ---
 
@@ -422,6 +424,14 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [SYNC-15f] A note's text committed while edits are paused is held: the board draws it on the note, and it is committed once the resync snapshot applies ([UI-42e]).
 - [SYNC-15g] Held note text whose note is gone once the resync snapshot applies is dropped and sends no op ([UI-42g]).
 - [SYNC-15h] A chamber name committed while edits are paused is refused, and the chamber name field keeps the typed text.
+- [SYNC-16] A seat's outbox holds every op it has issued until it settles: one in-flight op awaiting its answer or echo and the unposted ops waiting behind it ([SYNC-10], [SYNC-13]).
+- [SYNC-16b] Only an unposted op in the outbox MAY be discarded; the in-flight op is never discarded, and a settled op has left the outbox ([SYNC-10]).
+- [SYNC-16c] When an unposted `update` in the outbox is followed by another unposted `update` of the same object, the later op replaces both and carries the union of their patches, the later value winning per top-level field, with `props` as one field and `parent`, `x` and `y` as one group ([OPS-3], [OPS-9b], [ROOM-4]).
+- [SYNC-16d] An unposted `add` and `delete` naming the same id cancel in the outbox; when the add names a room, every unposted add whose `parent` names that room, directly or through a cancelled room, is discarded with them ([OPS-10a]).
+- [SYNC-16e] An op discarded from the outbox is settled at once: it is never posted, retried, given `age_ms`, remembered by [OPS-8], or revived by a resync; its marks and chip count end immediately ([UI-78]) and its action leaves no history step ([UNDO-16]).
+- [SYNC-16f] An op from another seat never enters this seat's outbox, so it never causes a discard ([OPS-9b]); another tab is a different seat.
+- [SYNC-16g] An in-flight op and any `meta`, `clear` or `batch` op stay in the outbox until they settle; they are never discarded, merged, or used to merge another op ([OPS-7], [SKULL-13], [SYNC-12]).
+- [SYNC-16h] When an undo or redo op is discarded from the outbox, it shows no notice and returns its source step to its list, so the step stays available ([UNDO-14]).
 
 ## UNDO — Undo & redo
 
@@ -429,7 +439,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 
 - [UNDO-1] Each seat keeps its own in-memory undo history, neither synced nor persisted.
 - [UNDO-2] Only ops from this seat's user actions that were applied (echoed) enter the history; ops sent by undo or redo never do.
-- [UNDO-3] One user action is one undo step, including a bulk action of many ops.
+- [UNDO-3] One user action is one undo step, including a bulk action of many ops; actions whose ops merge in the outbox share one step.
 - [UNDO-3b] Undo sends a step's inverse ops in reverse of their original order; redo sends them in their original order.
 - [UNDO-4] Undo and redo send ordinary ops with new `op_id`s.
 - [UNDO-5] Undoing an `add` deletes the object.
@@ -451,6 +461,8 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [UNDO-14b] Redo is superseded by the same rule as undo.
 - [UNDO-14c] Supersession is per object: another member's edits to objects the step did not change leave it undoable.
 - [UNDO-15] A step of one `batch` is undone and redone by one `batch` holding the inverses of its applied ops, ordered per [UNDO-3b].
+- [UNDO-16] An action whose op is discarded from the outbox leaves no undo step; only surviving ops land as steps ([UNDO-2]).
+- [UNDO-16b] When several actions' updates merge into one outbox op, the surviving op is one step whose undo restores the object to its state before the earliest discarded action ([UNDO-3], [SYNC-16c]).
 
 ## PER — Persistence & projections
 
@@ -892,7 +904,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-67f] A double-click acts at the point where its second press began, not where it was released.
 - [UI-67g] A double-click whose second press became a drag ([UI-67d]) is no double-click: it removes no vertex or bend, opens no note page and finishes no polygon, while the drag still acts.
 - [UI-69] The disconnected banner and the resyncing indicator each also say "Edits are paused." ([UI-11]).
-- [UI-70] An op this seat issued is unconfirmed from 500 ms after it was issued until it is echoed, refused, or settled by a resync snapshot ([SYNC-13]).
+- [UI-70] An op this seat issued is unconfirmed from 500 ms after issue until echoed, refused, settled by a resync snapshot, or discarded from the outbox ([SYNC-13]).
 - [UI-70b] An op echoed or refused within 500 ms of being issued is never unconfirmed: no object is marked for it and the unconfirmed chip does not show.
 - [UI-70c] An image add is unconfirmed work from its drop or Ctrl+V while its upload and add op are pending ([UI-5b], [UI-5c]); it ends at the add's echo or refusal, at an upload failure, at an add op settling without applying, or at a resync snapshot that already holds it, regardless of the 500 ms op rule ([UI-70]).
 - [UI-70d] From the issue of an image's add op until its unconfirmed work ends, the pending image add and that op are two separate unconfirmed units ([UI-70c], [UI-71f], [UI-74]).
@@ -922,6 +934,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-77] The tool bar places buttons named `zoom +` and `zoom -` immediately left of `reset zoom`, in the same right-end control group that ends with `reset zoom` and `help`.
 - [UI-77b] A click or tap of `zoom +` multiplies the view's zoom by 1.25, and `zoom -` by 0.8, around the centre of the canvas, keeping the world point under that centre in place.
 - [UI-77c] Zoom from the wheel or the buttons stays between 0.1 and 8.
+- [UI-78] An op discarded from the outbox stops being unconfirmed at once: it is not counted in the chip and marks it alone caused go immediately, while surviving ops keep the usual marks ([UI-70], [UI-73], [UI-74]).
 
 ## TRACE — Traceability
 
@@ -943,6 +956,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.84: this seat's op outbox becomes one named mechanism — issued, unsettled ops plus the rules that settle, resend and discard them — with one in-flight part and unposted ops behind it. Unposted ops discard work the server no longer needs: later updates absorb earlier ones per top-level field with `props` as one field and `parent,x,y` together, and add/delete pairs cancel with adds parented to a cancelled room. Discards settle silently, are never posted, retried or revived, leave no history step and no unconfirmed work; in-flight, meta, clear and batch ops are untouched, peer ops never discard ours, and a discarded undo keeps its source step. No op, wire, SSE or storage change; client queue names follow the glossary. Added [ARCH-11] and the §TERM outbox row; reworded [UI-70], [UNDO-3]; added [SYNC-16] to [SYNC-16h], [UNDO-16], [UNDO-16b], [UI-78].
 - v0.83: touch-only members can zoom from the tool bar. Buttons named `zoom +` and `zoom -` sit immediately left of `reset zoom` and multiply the view by 1.25 and 0.8 around the canvas centre; zoom, including wheel zoom, stays within 0.1 and 8. Wheel zoom and reset zoom are unchanged. Gesture-based and bespoke touch-only controls remain non-goals, but ordinary toolbar controls usable by mouse and touch are in scope. No op, wire or storage change. Narrowed the mobile/touch non-goal; added [UI-77], [UI-77b], [UI-77c].
 - v0.82: a single-finger touch press on the canvas acts like a left mouse press, so the board's tools and gestures work under Chrome's device toolbar. The canvas opts out of the browser's touch panning and zooming, which used to cancel the pointer stream mid-drag; taps still select, the pan tool still pans, and an empty-board drag still marquee-selects. Double-tap, pinch zoom, phone-width layout and the rest of mobile support stay non-goals. No op, wire or storage change. Narrowed the mobile/touch non-goal; added [UI-76].
 - v0.81: a placement's selection is taken at the action, not when the server answers the op. [UI-24k] now names the op's answer as well as any `add` event, [UI-24l] names the answer and keeps the [UI-24n] restore as the only exception, and [UI-24r] makes a later placement supersede an earlier one while its op is unanswered. The scenarios that let the HTTP answer drive the selection were corrected to hold the op request, so a multi-POI placement and a room placement now pin the behavior. No op, wire or storage change. Reworded [UI-24k], [UI-24l]; added [UI-24r].
