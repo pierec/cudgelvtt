@@ -78,6 +78,8 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "help_close": lambda page: page.get_by_role("dialog", name="help", exact=True).get_by_role("button", name="close", exact=True),
     "help_shortcuts": lambda page: page.get_by_role("dialog", name="help", exact=True).get_by_role("table", name="keyboard shortcuts", exact=True).get_by_role("row"),
     "zoom_reset": _name("button", "reset zoom"),
+    "zoom_in": _name("button", "zoom +"),
+    "zoom_out": _name("button", "zoom -"),
     "wordmark": _name("link", "Cudgel VTT"),
     "clear": _name("button", "clear"),
     "chamber_name": lambda page: page.get_by_label("chamber name", exact=True),
@@ -1470,6 +1472,36 @@ class Chamber:
     def reset_zoom(self) -> None:
         self.loc("zoom_reset").click()
 
+    def zoom_with_button(self, name: str, times: int = 1) -> None:
+        key = {"zoom +": "zoom_in", "zoom -": "zoom_out"}[name]
+        button = self.loc(key)
+        for _ in range(times):
+            button.click()
+
+    def tap_zoom_button(self, name: str) -> None:
+        key = {"zoom +": "zoom_in", "zoom -": "zoom_out"}[name]
+        box = self.loc(key).bounding_box()
+        assert box is not None, "UI contract: the board must show the zoom button"
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        session = self.context.new_cdp_session(self.page)
+        try:
+            session.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+            session.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        finally:
+            session.detach()
+
+    def zoom_group_names(self) -> list[str]:
+        """The exact accessible names of the tool bar's right-end control group, in order."""
+        return self._eval(
+            r"""() => {
+              const toolbar = document.querySelector('[role="toolbar"][aria-label="tools"]');
+              if (!toolbar) return [];
+              const group = [...toolbar.querySelectorAll("button")].slice(-4);
+              if (group.length !== 4 || group.some((button) => button.parentElement !== group[0].parentElement)) return [];
+              return group.map((button) => button.textContent.trim());
+            }"""
+        )
+
     def undo(self) -> None:
         self.press_key("Control+Z")
 
@@ -1554,12 +1586,14 @@ class Chamber:
         )
 
     def top_bar_has_no_grid_or_zoom(self) -> bool:
-        """Whether the top bar holds neither the snap to grid control nor the reset zoom button."""
+        """Whether the top bar holds neither the snap control nor any zoom button."""
         header = self.page.locator("header").first
         return (
             header.count() == 1
             and header.get_by_role("checkbox", name="snap to grid", exact=True).count() == 0
             and header.get_by_role("button", name="reset zoom", exact=True).count() == 0
+            and header.get_by_role("button", name="zoom +", exact=True).count() == 0
+            and header.get_by_role("button", name="zoom -", exact=True).count() == 0
         )
 
     def reset_zoom_beside_help(self) -> bool:

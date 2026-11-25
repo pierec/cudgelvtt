@@ -27,6 +27,9 @@ STROKE_INTERMEDIATE = 6
 
 FULL_ZOOM = 1.0
 ZOOM_TOLERANCE = 1e-6
+CENTRE_TOLERANCE = 0.01
+ZOOM_BUTTON = ENUM("name", "zoom +", "zoom -")
+ZOOM_VALUE = Fragment(r"(?P<zoom>-?\d+(?:\.\d+)?%?)", {"zoom": lambda text: 1.0 if text == "100%" else float(text)})
 HANDLE_TOLERANCE = 0.5
 SQUARE = 10.0
 OBOL = re.compile(r"\b[2-9A-HJKMNP-Z]{8}-[2-9A-HJKMNP-Z]{9}\b")
@@ -126,6 +129,54 @@ def _(vtt: Vtt):
 def _(vtt: Vtt):
     page = sole_page(vtt)
     expect_eventually(lambda: approx(page.view()["zoom"], FULL_ZOOM, ZOOM_TOLERANCE), RECEIVE_SECONDS, "the zoom level being 100%")
+
+
+@given(rx("{who} recorded the world point at the canvas centre", who=WHO()))
+def _(vtt: Vtt, ui_memo: JSON, who: str):
+    ui_memo["view_center"] = page_of(vtt, who).view_center()
+
+
+@when(rx("{who} clicks the \"{name}\" button", who=WHO(), name=ZOOM_BUTTON))
+def _(vtt: Vtt, who: str, name: str):
+    page_of(vtt, who).zoom_with_button(name)
+
+
+@when(rx("{who} clicks the \"{name}\" button {count} times", who=WHO(), name=ZOOM_BUTTON, count=INT("count")))
+def _(vtt: Vtt, who: str, name: str, count: int):
+    page_of(vtt, who).zoom_with_button(name, count)
+
+
+@when(rx("{who} taps the \"{name}\" button", who=WHO(), name=ZOOM_BUTTON))
+def _(vtt: Vtt, who: str, name: str):
+    page_of(vtt, who).tap_zoom_button(name)
+
+
+@then(rx("{who}'s zoom is {zoom}", who=WHO(), zoom=ZOOM_VALUE))
+def _(vtt: Vtt, who: str, zoom: float):
+    page = page_of(vtt, who)
+    expect_eventually(lambda: approx(page.view()["zoom"], zoom, ZOOM_TOLERANCE), RECEIVE_SECONDS, f"{who}'s zoom being {zoom}")
+
+
+@then(rx("the world point at {who}'s canvas centre is unchanged", who=WHO()))
+def _(vtt: Vtt, ui_memo: JSON, who: str):
+    page = page_of(vtt, who)
+    before = ui_memo["view_center"]
+
+    def held() -> bool:
+        now = page.view_center()
+        return all(approx(now[axis], before[axis], CENTRE_TOLERANCE) for axis in (0, 1))
+
+    expect_eventually(held, RECEIVE_SECONDS, f"the world point at {who}'s canvas centre staying at {before}")
+
+
+@then("the tool bar's right-end group reads \"zoom +\", \"zoom -\", \"reset zoom\", \"help\"")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    expect_eventually(
+        lambda: page.zoom_group_names() == ["zoom +", "zoom -", "reset zoom", "help"],
+        RECEIVE_SECONDS,
+        "the tool bar's right-end group reading zoom +, zoom -, reset zoom, help",
+    )
 
 
 @when(rx("{who} pans the view using {method}", who=WHO(), method=ENUM("method", *PAN_METHODS)))
