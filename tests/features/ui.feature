@@ -988,8 +988,149 @@ Feature: User interface
     When Alice's connection is lost
     Then Alice's unconfirmed chip reads "1 unconfirmed"
 
-  @UI-75 @UI-24b @ui
-  Scenario: A placement confirmed after the member selects another object leaves the selection alone
+  @UI-24k @UI-24p @ui
+  Scenario: A placement selects at the action
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice's op requests are held
+    When Alice clicks (150, 150) with the POI tool
+    Then Alice's selection holds the new POI on the board
+    And Alice's board draws the new POI at (150, 150)
+
+  @UI-24k @ui
+  Scenario: A room placement selects at the action
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice's op requests are held
+    When Alice drags a box with the room tool from (100, 100) to (200, 160)
+    Then Alice's selection holds the new room on the board
+
+  @UI-24k @UI-34h @ui
+  Scenario: A paste selects at the action
+    Given a note "A" at (40, 40) sized 40 by 40
+    And Alice selected "A"
+    And Alice pressed Ctrl+C
+    And Alice's op requests are held
+    When Alice presses Ctrl+V with the pointer at (150, 100)
+    Then Alice's selection holds the new note on the board
+
+  @UI-24k @UI-48e @ui
+  Scenario: A duplicate selects at the action
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    And Alice's op requests are held
+    When Alice presses Ctrl+D
+    Then Alice's selection holds the new note on the board
+
+  @UI-5c @UI-5d @ui
+  Scenario: An image drop shows its final box
+    Given Alice's next upload is held
+    When Alice drops a 400 by 200 image at (150, 100)
+    Then Alice's selection holds the pending image
+    And Alice's render list includes "the pending image"
+    And Alice's pending image is at (150, 100) sized 100 by 50
+
+  @UI-5b @UI-5d @ui
+  Scenario: An image paste shows its final box
+    Given Alice has a 400 by 200 image on the clipboard
+    And Alice's next upload is held
+    When Alice presses Ctrl+V with the pointer at (150, 100)
+    Then Alice's selection holds the pending image
+    And Alice's render list includes "the pending image"
+    And Alice's pending image is at (100, 75) sized 100 by 50
+
+  @UI-5c @UI-24k @ui
+  Scenario: An image drop selects the placeholder
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice's next upload is held
+    When Alice drops a 300 by 200 image at (150, 100)
+    Then Alice's selection holds the pending image
+    And the selection is "the pending image"
+
+  @UI-5b @UI-24k @ui
+  Scenario: An image paste selects the placeholder
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice has a 400 by 200 image on the clipboard
+    And Alice's next upload is held
+    When Alice presses Ctrl+V with the pointer at (150, 100)
+    Then Alice's selection holds the pending image
+    And the selection is "the pending image"
+
+  @UI-5e @UI-24q @ui
+  Scenario: Moving a placeholder moves its add
+    Given Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice drags the pending image by (20, 30)
+    Then Alice's pending image is at (170, 130) sized 100 by 50
+    When Alice's held upload goes through
+    Then the pending image is the new image
+    And the new image is at (170, 130) in Alice's model
+
+  @UI-5f @ui
+  Scenario: Delete leaves a placeholder alone
+    Given Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice presses Backspace
+    Then the selection is "the pending image"
+    And Alice sent no op during the gesture
+    And Alice's render list includes "the pending image"
+
+  @UI-70c @UI-71f @UI-74e @ui
+  Scenario: A placeholder counts from the drop
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice's next upload is held
+    When Alice drops a 300 by 200 image at (150, 100)
+    Then Alice's selection holds the pending image
+    And Alice's unconfirmed chip reads "1 unconfirmed"
+    And Alice's board marks "the pending image" as changed
+
+  @UI-70d @UI-74 @ui
+  Scenario: Two units count while an image add waits
+    Given Alice's event stream is paused
+    And Alice has a 400 by 200 image on the clipboard
+    And Alice's next upload is held
+    And Alice pressed Ctrl+V with the pointer at (150, 100)
+    When Alice's held upload goes through
+    Then Alice's unconfirmed chip reads "2 unconfirmed"
+    When the event stream resumes
+    Then Alice's top bar shows no unconfirmed chip
+
+  @UI-71g @ui
+  Scenario: Two causes show one changed mark
+    Given Alice's event stream is paused
+    And Alice has a 400 by 200 image on the clipboard
+    And Alice's next upload is held
+    And Alice pressed Ctrl+V with the pointer at (150, 100)
+    When Alice's held upload goes through
+    Then Alice's board shows one changed mark on "the new image"
+
+  @UI-5g @UI-24n @ui
+  Scenario: A lost image upload restores the earlier selection
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice's next upload will be lost
+    When Alice presses Ctrl+V with the pointer at (150, 100)
+    Then the selection is still "A"
+    And Alice's render list holds no image
+
+  @UI-5g @UI-24n @ui
+  Scenario: A refused image add restores the earlier selection
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice has a 400 by 200 image on the clipboard
+    And Alice's next upload is held
+    And the server will reject Alice's next op
+    And Alice pressed Ctrl+V with the pointer at (150, 100)
+    When Alice's held upload goes through
+    Then the selection is still "A"
+
+  @UI-24l @ui
+  Scenario: A click after a placement keeps its own selection
     Given a note "A" at (10, 10) sized 40 by 40
     And Alice's event stream is paused
     And Alice clicked (150, 150) with the POI tool
@@ -997,8 +1138,8 @@ Feature: User interface
     When the event stream resumes
     Then the selection is still "A"
 
-  @UI-75 @UI-34h @ui
-  Scenario: A paste confirmed after the member clicks empty board leaves nothing selected
+  @UI-24l @ui
+  Scenario: A click after a paste keeps nothing selected
     Given a note "A" at (40, 40) sized 40 by 40
     And Alice selected "A"
     And Alice pressed Ctrl+C
@@ -1008,8 +1149,8 @@ Feature: User interface
     When the event stream resumes
     Then nothing is selected
 
-  @UI-75 @UI-48e @ui
-  Scenario: A duplicate confirmed after the member selects another object leaves the selection alone
+  @UI-24l @ui
+  Scenario: A click after a duplicate keeps its own selection
     Given a note "A" at (100, 100) sized 40 by 40
     And a note "B" at (200, 100) sized 40 by 40
     And Alice selected "B"
@@ -1019,37 +1160,25 @@ Feature: User interface
     When the event stream resumes
     Then the selection is still "A"
 
-  @UI-75b @ui
-  Scenario: An older placement confirmed while a newer one waits leaves the selection alone
+  @UI-24k @UI-24r @ui
+  Scenario: The second of two placements owns the selection
     Given a note "A" at (10, 10) sized 40 by 40
     And Alice selected "A"
-    And Alice's event stream is paused
     And Alice's ops after the next one are held
     And Alice clicked (150, 150) with the POI tool
     And Alice clicked (250, 150) with the POI tool
-    When the event stream resumes
-    Then the selection is still "A"
+    Then Alice's selection holds the new POI at (250, 150)
 
-  @UI-75b @UI-24b @ui
-  Scenario: The newest of several late placements becomes the selection
+  @UI-24l @ui
+  Scenario: The second placement stays the selection through its echo
     Given Alice's event stream is paused
     And Alice clicked (150, 150) with the POI tool
     And Alice clicked (250, 150) with the POI tool
     When the event stream resumes
     Then the selection is still the new POI
 
-  @UI-75c @UI-5b @ui
-  Scenario: A pasted image confirmed after the member selects during its upload leaves the selection alone
-    Given a note "A" at (10, 10) sized 40 by 40
-    And Alice has a 400 by 200 image on the clipboard
-    And Alice's next upload is held
-    And Alice pressed Ctrl+V with the pointer at (150, 100)
-    And Alice selected "A"
-    When Alice's held upload goes through
-    Then the selection is still "A"
-
-  @UI-75c @UI-5b @ui
-  Scenario: A placement made during an image's upload stays the selection
+  @UI-24l @ui
+  Scenario: A placement during an image upload keeps the selection
     Given Alice has a 400 by 200 image on the clipboard
     And Alice's next upload is held
     And Alice pressed Ctrl+V with the pointer at (150, 100)
@@ -1057,15 +1186,67 @@ Feature: User interface
     When Alice's held upload goes through
     Then the selection is still the new POI
 
-  @UI-75d @ui
-  Scenario: Deleting the selection while a placement waits still selects the placement
+  @UI-24m @ui
+  Scenario: Another member's add leaves the selection alone
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    When Bob joins the chamber
+    And Bob adds a note "B" at (150, 100) sized 40 by 40
+    Then the selection is still "A"
+
+  @UI-24n @ui
+  Scenario: A refused placement restores the earlier selection
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And the server will reject Alice's next op
+    When Alice clicks (150, 150) with the POI tool
+    Then the selection is still "A"
+
+  @UI-24n @ui
+  Scenario: A later selection keeps a refused placement from restoring
+    Given a note "A" at (10, 10) sized 40 by 40
+    And a note "B" at (200, 100) sized 40 by 40
+    And Alice selected "A"
+    And the server will reject Alice's next op after 1 second
+    And Alice clicked (150, 150) with the POI tool
+    When Alice selects "B"
+    Then Alice has 1 notice
+    And the selection is still "B"
+
+  @UI-24n @ui
+  Scenario: Undo restores the selection before a placement
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice placed a POI at (150, 100)
+    When Alice presses undo
+    Then the selection is still "A"
+
+  @UI-24n @ui
+  Scenario: A peer delete restores the selection before a placement
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice placed a POI at (150, 100)
+    When another member deletes "the new POI"
+    Then the selection is still "A"
+
+  @UI-24o @ui
+  Scenario: Redo leaves the selection alone
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice placed a POI at (150, 100)
+    And Alice pressed undo
+    When Alice presses redo
+    Then the selection is still "A"
+
+  @UI-24n @ui
+  Scenario: Deleting a just-placed object restores the earlier selection
     Given a note "A" at (10, 10) sized 40 by 40
     And Alice selected "A"
     And Alice's event stream is paused
     And Alice clicked (150, 150) with the POI tool
     And Alice deleted the selection
     When the event stream resumes
-    Then the selection is still the new POI
+    Then the selection is still "A"
 
   @UI-11 @MEM-2 @ui
   Scenario: A rejected op shows a transient notice
