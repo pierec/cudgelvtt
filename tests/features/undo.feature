@@ -328,3 +328,26 @@ Feature: Undo and redo
     And Bob dragged the selection by (0, 90)
     When Alice presses undo
     Then Alice has 1 notice
+  @UNDO-16 @SYNC-16e @ui
+  Scenario: A cancelled action leaves no undo step
+    Given a note "Scrap" at (40, 40)
+    And Alice's op requests are held
+    When Alice drags "Scrap" to (100, 120)
+    And Alice clicks (250, 100) with the POI tool
+    And Alice deletes the selection
+    And Alice's held ops go through
+    Then Alice sent exactly 1 op during the gesture
+    And Alice's undo depth is 1
+
+  @UNDO-16b @ui
+  Scenario: One undo restores two merged edits
+    Given a note "Scrap" at (40, 40)
+    And a note "Blocker" at (250, 20)
+    And Alice's op requests are held
+    When Alice drags "Blocker" to (260, 30)
+    And Alice drags "Scrap" to (100, 100)
+    And Alice drags "Scrap" to (150, 120)
+    And Alice's held ops go through
+    Then Alice's undo depth is 2
+    When Alice presses undo
+    Then "Scrap" is at (40, 40) in Alice's model

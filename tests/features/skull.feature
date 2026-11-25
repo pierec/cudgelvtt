@@ -156,3 +156,13 @@ Feature: The skull
     When Alice's skull sound ends
     And Alice turns the skull off
     Then Alice has played 2 skull sounds
+  @SKULL-13 @SYNC-16g @ui
+  Scenario: Two unposted skull toggles send two ops
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    And Alice's op requests are held
+    When Alice drags "Scrap" to (100, 120)
+    And Alice turns the skull on
+    And Alice turns the skull on
+    And Alice's held ops go through
+    Then Alice sent exactly 3 ops during the gesture
+    And Alice sees 2 skull notices naming "Alice"

@@ -463,3 +463,105 @@ Feature: Synchronization
     When Alice types the chamber name "The Drowned Abbey" in the top bar
     Then Alice sent no op during the gesture
     And the chamber name field shows "The Drowned Abbey"
+  @SYNC-16 @SYNC-16b @SYNC-16c @ui
+  Scenario: Two unposted moves send one update
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    And a note "Blocker" at (250, 20)
+    And Alice's op requests are held
+    When Alice drags "Blocker" to (260, 30)
+    And Alice drags "Scrap" to (100, 100)
+    And Alice drags "Scrap" to (150, 120)
+    And Alice's held ops go through
+    Then Alice sent exactly 2 ops during the gesture
+    And Alice's single posted update of "Scrap" carries x and y
+
+  @SYNC-16b @ui
+  Scenario: An in-flight edit survives a discard
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    And Alice's op requests are held
+    When Alice drags "Scrap" to (150, 120)
+    And Alice clicks (250, 100) with the POI tool
+    And Alice deletes the selection
+    And Alice's held ops go through
+    Then Alice sent exactly 1 op during the gesture
+    And "Scrap" is at (150, 120) in Alice's model
+
+  @SYNC-16c @ui
+  Scenario: Two unposted edits send one patch
+    Given a board open for Alice containing a note "Scrap" at (40, 40) sized 40 by 40
+    And a note "Blocker" at (250, 20)
+    And Alice selected "Scrap"
+    And Alice's op requests are held
+    When Alice drags "Blocker" to (260, 30)
+    And Alice drags "Scrap" to (150, 120)
+    And Alice selects "Scrap"
+    And Alice drags the bottom-right handle of "Scrap" to (190, 150)
+    And Alice's held ops go through
+    Then Alice sent exactly 2 ops during the gesture
+    And Alice's single posted update of "Scrap" carries x and h
+
+  @SYNC-16d @ui
+  Scenario: An unposted add and delete send nothing
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    And Alice's op requests are held
+    When Alice drags "Scrap" to (100, 120)
+    And Alice clicks (250, 100) with the POI tool
+    And Alice deletes the selection
+    And Alice's held ops go through
+    Then Alice sent exactly 1 op during the gesture
+    And "Scrap" is at (100, 120) in Alice's model
+
+  @SYNC-16d @ui
+  Scenario: A cancelled room add drops its children
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    And Alice's op requests are held
+    When Alice drags "Scrap" to (100, 120)
+    And Alice drags a box with the room tool from (180, 40) to (270, 110)
+    And Alice clicks (220, 70) with the POI tool
+    And Alice clicks (190, 50) with the select tool
+    And Alice deletes the selection
+    And Alice's held ops go through
+    Then Alice sent exactly 1 op during the gesture
+
+  @SYNC-16f @ui
+  Scenario: A peer's edit leaves an unposted move intact
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    And a board open for Bob in the same chamber
+    And Alice's op requests are held
+    When Alice drags "Scrap" to (100, 120)
+    And Alice drags "Scrap" to (150, 120)
+    And Bob drags "Scrap" to (200, 120)
+    And Alice's held ops go through
+    Then Alice sent exactly 2 ops during the gesture
+    And "Scrap" is at (150, 120) in Alice's model
+
+  @SYNC-16g @SYNC-12 @ui
+  Scenario: Two unposted group moves send two batches
+    Given a board open for Alice
+    And a note "Blocker" at (10, 10)
+    And a note "A" at (100, 40)
+    And a note "B" at (200, 40)
+    And Alice selected "A, B"
+    And Alice's op requests are held
+    When Alice drags "Blocker" to (20, 20)
+    And Alice selects "A, B"
+    And Alice drags "A" to (110, 100)
+    And Alice drags "A" to (120, 120)
+    And Alice's held ops go through
+    Then Alice sent exactly 3 ops during the gesture
+    And Alice's last 2 ops sent are batches of 2 updates
+
+  @SYNC-16h @UNDO-16b @ui
+  Scenario: A merged undo keeps its redo step
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    And Alice dragged "Scrap" to (100, 80)
+    And Alice pressed undo
+    And Alice's op requests are held
+    When Alice drags "Scrap" to (120, 90)
+    And Alice requests redo
+    And Alice drags "Scrap" to (140, 100)
+    And Alice's held ops go through
+    Then Alice has no notices
+    And Alice's redo depth is 1
+    When Alice presses undo
+    Then "Scrap" is at (120, 90) in Alice's model

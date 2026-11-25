@@ -3577,3 +3577,14 @@ Feature: User interface
     When Alice clicks the "zoom -" button 20 times
     Then Alice's zoom is 0.1
     And the world point at Alice's canvas centre is unchanged
+
+  @UI-78 @SYNC-16e @ui
+  Scenario: A discarded add leaves no mark
+    Given a note "Scrap" at (40, 40)
+    And Alice's event stream is paused
+    And Alice's op requests are held
+    When Alice drags "Scrap" to (100, 120)
+    And Alice clicks (250, 100) with the POI tool
+    And Alice deletes the selection
+    Then Alice's board marks only "Scrap"
+    And Alice's unconfirmed chip reads "1 unconfirmed"
