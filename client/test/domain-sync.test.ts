@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { note, room } from "./domain-fixtures";
+
 import type { Outcome } from "../src/domain/history";
 import { POST_TIMEOUT_MS, RECONNECT_DELAYS_MS, RESEND_DELAYS_MS, StreamRefused, createOutbox, keepEventStream, newId, postName, readEventStream, sleepFor, uploadImage } from "../src/domain/sync";
 import type { Fetch } from "../src/domain/sync";
@@ -730,6 +732,158 @@ describe("op queue resends", () => {
 
     await vi.advanceTimersByTimeAsync(20);
     expect(unanswered).toEqual([1]);
+  });
+});
+
+describe("outbox coalescing", () => {
+  function coalescingOutbox() {
+    const { fetch, calls } = controlledFetch();
+    const settled: [SubmittedOp, Required<Outcome>, boolean | undefined][] = [];
+    const outbox = createOutbox("/c/x/ops", (op, outcome, discarded) => void settled.push([op, outcome, discarded]), { fetch });
+    const bodyOf = (call: Call): Record<string, unknown> => JSON.parse(String(call.init?.body));
+
+    return { outbox, calls, settled, bodyOf };
+  }
+
+  it("absorbs a later unposted update, keeping one patch with the later fields", async () => {
+    const { outbox, calls, settled, bodyOf } = coalescingOutbox();
+
+    outbox.submit({ type: "update", id: "blocker", kind: "note", patch: { x: 1 } });
+    outbox.submit({ type: "update", id: "n", kind: "note", patch: { x: 10, y: 20, w: 30 } });
+    outbox.submit({ type: "update", id: "n", kind: "note", patch: { x: 50, props: note("n", 0, 0).props } });
+    await settle();
+
+    expect(settled.map(([, , discarded]) => discarded)).toEqual([true]);
+    expect(settled[0]![1]).toEqual({ refusal: null, unsent: false, ignored: false });
+
+    calls[0]!.reply(json({ seq: 1 }));
+    await settle();
+
+    expect(calls).toHaveLength(2);
+    expect(bodyOf(calls[1]!)).toMatchObject({ id: "n", patch: { x: 50, w: 30, props: note("n", 0, 0).props } });
+    expect(bodyOf(calls[1]!).patch).not.toHaveProperty("y");
+  });
+
+  it("moves parent, x and y together and replaces props wholesale", async () => {
+    const { outbox, calls, bodyOf } = coalescingOutbox();
+    const props = { ...note("n", 0, 0).props, text: "later" };
+
+    outbox.submit({ type: "update", id: "blocker", kind: "note", patch: { x: 1 } });
+    outbox.submit({ type: "update", id: "n", kind: "note", patch: { parent: "r", x: 10, y: 20, z: 3, props: note("n", 0, 0).props } });
+    outbox.submit({ type: "update", id: "n", kind: "note", patch: { y: 90, props } });
+    await settle();
+
+    calls[0]!.reply(json({ seq: 1 }));
+    await settle();
+
+    expect(bodyOf(calls[1]!).patch).toEqual({ y: 90, z: 3, props });
+  });
+
+  it("leaves an in-flight update alone when a later update of the same object is unposted", async () => {
+    const { outbox, calls, settled } = coalescingOutbox();
+
+    outbox.submit({ type: "update", id: "n", kind: "note", patch: { x: 1 } });
+    outbox.submit({ type: "update", id: "n", kind: "note", patch: { x: 2 } });
+    await settle();
+
+    expect(settled).toEqual([]);
+    calls[0]!.reply(json({ seq: 1 }));
+    await settle();
+
+    expect(calls).toHaveLength(2);
+  });
+
+  it("cancels an unposted add and delete, with the adds parented to a cancelled room", async () => {
+    const { outbox, calls, settled } = coalescingOutbox();
+
+    outbox.submit({ type: "update", id: "blocker", kind: "note", patch: { x: 1 } });
+    outbox.submit({ type: "add", object: room("r", 0, 0, 10, 10) });
+    outbox.submit({ type: "add", object: note("child", 1, 1, { parent: "r" }) });
+    outbox.submit({ type: "delete", id: "r" });
+    await settle();
+
+    expect(settled.map(([op, , discarded]) => [op.op_id, discarded])).toEqual([
+      [expect.any(String), true],
+      [expect.any(String), true],
+      [expect.any(String), true],
+    ]);
+    expect(settled.map(([op]) => op.type)).toEqual(["add", "add", "delete"]);
+
+    calls[0]!.reply(json({ seq: 1 }));
+    await settle();
+
+    expect(calls).toHaveLength(1);
+  });
+
+  it("cancels a room's grandchildren through a cancelled child room", async () => {
+    const { outbox, calls, settled } = coalescingOutbox();
+
+    outbox.submit({ type: "update", id: "blocker", kind: "note", patch: { x: 1 } });
+    outbox.submit({ type: "add", object: room("r", 0, 0, 10, 10) });
+    outbox.submit({ type: "add", object: room("s", 2, 2, 10, 10, { parent: "r" }) });
+    outbox.submit({ type: "add", object: note("child", 3, 3, { parent: "s" }) });
+    outbox.submit({ type: "delete", id: "r" });
+    await settle();
+
+    expect(settled).toHaveLength(4);
+    expect(settled.every(([, , discarded]) => discarded === true)).toBe(true);
+
+    calls[0]!.reply(json({ seq: 1 }));
+    await settle();
+
+    expect(calls).toHaveLength(1);
+  });
+
+  it("cancels an unposted add that follows a delete of the same id", async () => {
+    const { outbox, calls, settled } = coalescingOutbox();
+
+    outbox.submit({ type: "update", id: "blocker", kind: "note", patch: { x: 1 } });
+    outbox.submit({ type: "delete", id: "n" });
+    outbox.submit({ type: "add", object: note("n", 0, 0) });
+    await settle();
+
+    expect(settled.map(([op]) => op.type)).toEqual(["delete", "add"]);
+
+    calls[0]!.reply(json({ seq: 1 }));
+    await settle();
+
+    expect(calls).toHaveLength(1);
+  });
+
+  it("never merges or discards meta, clear, batch or in-flight ops", async () => {
+    const { outbox, calls, settled, bodyOf } = coalescingOutbox();
+
+    outbox.submit({ type: "update", id: "n", kind: "note", patch: { x: 1 } });
+    outbox.submit({ type: "meta", patch: { skull: true } });
+    outbox.submit({ type: "meta", patch: { skull: false } });
+    outbox.submit({ type: "clear" });
+    outbox.submit({ type: "batch", ops: [{ type: "update", id: "n", kind: "note", patch: { x: 2 } }] });
+    await settle();
+
+    expect(settled).toEqual([]);
+
+    for (const [index, call] of calls.entries()) {
+      call.reply(json({ seq: index + 1 }));
+      await settle();
+    }
+
+    expect(calls.map(bodyOf).map((body) => body.type)).toEqual(["update", "meta", "meta", "clear", "batch"]);
+  });
+
+  it("does not revive a discarded op on a resync", async () => {
+    const { outbox, calls, settled } = coalescingOutbox();
+
+    outbox.submit({ type: "update", id: "blocker", kind: "note", patch: { x: 1 } });
+    outbox.submit({ type: "add", object: note("n", 0, 0) });
+    outbox.submit({ type: "delete", id: "n" });
+    await settle();
+
+    outbox.resync(99);
+    calls[0]!.reply(json({ seq: 100 }));
+    await settle();
+
+    expect(calls).toHaveLength(1);
+    expect(settled).toHaveLength(2);
   });
 });
 

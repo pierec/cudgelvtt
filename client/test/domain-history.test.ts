@@ -450,3 +450,78 @@ describe("records", () => {
     expect(objects.size).toBe(2);
   });
 });
+
+describe("discarded steps", () => {
+  it("leaves no step for an action whose op was discarded from the outbox", async () => {
+    const { history, counts, sent, act } = board(note("n", 10, 20));
+    const discarded = { op_id: "act-x", type: "update", id: "n", kind: "note", patch: { x: 30 } } as SubmittedOp;
+
+    history.action(discarded.op_id);
+    await nextTask();
+    history.settled(discarded, { refusal: null, unsent: false }, true);
+
+    expect([history.undoDepth(), history.redoDepth()]).toEqual([0, 0]);
+    expect(counts.discarded).toBe(0);
+
+    await act({ type: "update", id: "n", kind: "note", patch: { x: 50 } });
+    history.undo();
+
+    expect(sent).toMatchObject([{ type: "update", id: "n", patch: { x: 10 } }]);
+  });
+
+  it("returns an undo op's source step to its list without a notice", async () => {
+    const { history, counts, sent, act, replayAll } = board(note("n", 10, 20));
+    await act({ type: "update", id: "n", kind: "note", patch: { x: 50 } });
+
+    history.undo();
+    replayAll();
+    expect([history.undoDepth(), history.redoDepth()]).toEqual([0, 1]);
+
+    history.redo();
+    history.settled(sent.shift()!, { refusal: null, unsent: false }, true);
+
+    expect(counts.discarded).toBe(0);
+    expect([history.undoDepth(), history.redoDepth()]).toEqual([0, 1]);
+
+    history.redo();
+    expect(sent).toHaveLength(1);
+  });
+
+  it("replays while an action's op is still unanswered", async () => {
+    const { history, sent, act, replayAll } = board(note("n", 10, 20));
+    await act({ type: "update", id: "n", kind: "note", patch: { x: 50 } });
+
+    history.undo();
+    replayAll();
+
+    const unanswered = { op_id: "act-open", type: "update", id: "n", kind: "note", patch: { x: 60 } } as SubmittedOp;
+    history.action(unanswered.op_id);
+    await nextTask();
+
+    history.redo();
+    expect(sent).toHaveLength(1);
+
+    history.undo();
+    expect(sent).toHaveLength(1);
+  });
+
+  it("keeps a returned redo step ahead of actions that land later", async () => {
+    const { history, sent, act, replayAll } = board(note("n", 10, 20));
+    await act({ type: "update", id: "n", kind: "note", patch: { x: 50 } });
+
+    history.undo();
+    replayAll();
+
+    history.redo();
+    const discarded = sent.shift()!;
+    history.action("act-later");
+    await nextTask();
+    history.settled(discarded, { refusal: null, unsent: false }, true);
+
+    const later = { op_id: "act-later", type: "update", id: "n", kind: "note", patch: { x: 60 } } as SubmittedOp;
+    history.observe(opEvent(3, { ...later, op_id: later.op_id } as Op, [], "me"), objectsOf(note("n", 10, 20)));
+    history.settled(later, { refusal: null, unsent: false });
+
+    expect(history.redoDepth()).toBe(1);
+  });
+});

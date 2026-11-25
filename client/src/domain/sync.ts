@@ -3,7 +3,7 @@
 // Every request goes through a `Fetch`, by default the global `fetch` as it stands when the request is made, so a
 // wrapper installed after this module loaded still sees every op, upload and event stream.
 
-import type { OpDraft, OpEvent, Presence, Snapshot, SubmittedOp, UploadedImage } from "./wire";
+import type { ObjectPatch, OpDraft, OpEvent, Presence, Snapshot, SubmittedOp, UploadedImage } from "./wire";
 import type { Outcome } from "./history";
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -238,17 +238,41 @@ interface Reply {
   unanswered: boolean;
 }
 
+// The patch a later unposted update carries when it absorbs an earlier one ([SYNC-16c]): every field survives, the
+// later value wins per field, `props` replaces the whole of `props`, and `parent`, `x` and `y` move together instead
+// of being mixed across the two patches.
+function mergedPatch(earlier: ObjectPatch, later: ObjectPatch): ObjectPatch {
+  const merged: Record<string, unknown> = { ...earlier, ...later };
+  const group = ["parent", "x", "y"] as const;
+
+  if (group.some((field) => later[field] !== undefined)) {
+    for (const field of group) {
+      delete merged[field];
+    }
+    for (const field of group) {
+      if (later[field] !== undefined) {
+        merged[field] = later[field];
+      }
+    }
+  }
+
+  return merged as ObjectPatch;
+}
+
 // Ops are posted one at a time in the order issued ([SYNC-10]) and stay pending until their echo, a snapshot that
 // already holds them, or a refusal. `onSettled(op, outcome)` is told once per op when it stops pending:
 // `outcome.refusal` is the server's error code, or null when the op was not refused, `outcome.unsent` is true when
 // the queue closed before the server answered it, and `outcome.ignored` is true when the server answered
-// `{seq: null}` because the op had no effect.
+// `{seq: null}` because the op had no effect. `discarded` marks an op the outbox settled without posting
+// because a later unposted op absorbed or cancelled it ([SYNC-16c], [SYNC-16d]).
 //
-// An op the server never answered is sent again with the same `op_id` and its `age_ms`, after a delay that grows with
-// each resend, and the ops behind it wait ([SYNC-13], [SYNC-13c]); the server applies it once ([OPS-8]).
+// Only an unposted op may be discarded: the in-flight op and one already answered but awaiting its echo stay as
+// they are ([SYNC-16b]). A discarded op is never retried, dated or revived by a resync ([SYNC-16e]). An op the
+// server never answered is sent again with the same `op_id` and its `age_ms`, after a delay that grows with each
+// resend, and the ops behind it wait ([SYNC-13], [SYNC-13c]); the server applies it once ([OPS-8]).
 export function createOutbox(
   opsUrl: string,
-  onSettled: (op: SubmittedOp, outcome: Required<Outcome>) => void = () => {},
+  onSettled: (op: SubmittedOp, outcome: Required<Outcome>, discarded?: boolean) => void = () => {},
   { fetch = globalFetch, unanswered = () => {}, now = () => performance.now(), sleep = sleepFor, timeoutMs = POST_TIMEOUT_MS }: OutboxOptions = {},
 ): Outbox {
   const entries: OutboxEntry[] = [];
@@ -262,6 +286,11 @@ export function createOutbox(
   function submit(op: OpDraft): string {
     const entry: OutboxEntry = { op: { op_id: newId(), ...op }, sent: false, seq: null };
     if (closed) {
+      return entry.op.op_id;
+    }
+
+    if (absorb(entry)) {
+      discardNew(entry.op);
       return entry.op.op_id;
     }
 
@@ -342,6 +371,103 @@ export function createOutbox(
     }
 
     onSettled(entry.op, { refusal, unsent, ignored });
+  }
+
+  // Settles a coalesced op at the end of the submitting task, once the caller has registered its own op id. It is
+  // removed from the outbox at once, so it is never posted, resent, dated or brought back by a resync.
+  function discardUnposted(op: SubmittedOp): void {
+    const entry = entries.find((candidate) => candidate.op.op_id === op.op_id);
+    if (entry) {
+      entries.splice(entries.indexOf(entry), 1);
+    }
+
+    queueMicrotask(() => onSettled(op, { refusal: null, unsent: false, ignored: false }, true));
+  }
+
+  // A cancelled room add takes the adds parented to it with it, and a cancelled child room takes its own children.
+  function discardChildren(roomId: string): void {
+    const rooms = [roomId];
+
+    while (rooms.length > 0) {
+      const parent = rooms.shift()!;
+
+      for (const candidate of [...entries]) {
+        if (candidate.sent || candidate.op.type !== "add" || candidate.op.object.parent !== parent) {
+          continue;
+        }
+
+        discardUnposted(candidate.op);
+        if (candidate.op.object.kind === "room") {
+          rooms.push(candidate.op.object.id);
+        }
+      }
+    }
+  }
+
+  function discardAdd(add: Extract<SubmittedOp, { type: "add" }>): void {
+    discardUnposted(add);
+    if (add.object.kind === "room") {
+      discardChildren(add.object.id);
+    }
+  }
+
+  function discardNew(op: SubmittedOp): void {
+    if (op.type === "add") {
+      discardAdd(op);
+    } else {
+      discardUnposted(op);
+    }
+  }
+
+  // Absorbs or cancels the new op against the unposted ops before it ([SYNC-16c], [SYNC-16d]); the in-flight op,
+  // `meta`, `clear` and `batch` ops take no part ([SYNC-16g]). Returns true when the new op itself is discarded.
+  function absorb(entry: OutboxEntry): boolean {
+    const op = entry.op;
+
+    if (op.type === "update") {
+      let earlier: OutboxEntry | null = null;
+
+      for (const candidate of entries) {
+        if (!candidate.sent && candidate.op.type === "update" && candidate.op.id === op.id) {
+          earlier = candidate;
+        }
+      }
+
+      if (earlier?.op.type === "update") {
+        entry.op = { ...op, patch: mergedPatch(earlier.op.patch, op.patch) };
+        discardUnposted(earlier.op);
+      }
+
+      return false;
+    }
+
+    if (op.type === "add") {
+      let cancelled = false;
+
+      for (const candidate of [...entries]) {
+        if (!candidate.sent && candidate.op.type === "delete" && candidate.op.id === op.object.id) {
+          discardUnposted(candidate.op);
+          cancelled = true;
+        }
+      }
+
+      return cancelled;
+    }
+
+    if (op.type === "delete") {
+      let cancelled = false;
+
+      for (const candidate of [...entries]) {
+        if (!candidate.sent && candidate.op.type === "add" && candidate.op.object.id === op.id) {
+          discardAdd(candidate.op);
+          cancelled = true;
+        }
+      }
+
+      return cancelled;
+    }
+
+    return false;
   }
 
   // The echo of the op being resent shows its post got through, which ends the run of unanswered posts.

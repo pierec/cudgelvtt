@@ -96,7 +96,7 @@ export class Sync {
   constructor(chamberPath: string, fetch: Fetch) {
     this.chamberPath = chamberPath;
     this.fetch = fetch;
-    this.outbox = createOutbox(`${chamberPath}/ops`, (op, outcome) => this.opSettled(op, outcome), {
+    this.outbox = createOutbox(`${chamberPath}/ops`, (op, outcome, discarded) => this.opSettled(op, outcome, discarded), {
       fetch,
       unanswered: (inRow) => this.postsUnanswered(inRow),
     });
@@ -268,12 +268,12 @@ export class Sync {
     this.outbox.acknowledge(event.op.op_id);
   }
 
-  private opSettled(op: SubmittedOp, outcome: Required<Outcome>): void {
+  private opSettled(op: SubmittedOp, outcome: Required<Outcome>, discarded = false): void {
     if (this.closed) {
       return;
     }
 
-    this.history.settled(op, outcome);
+    this.history.settled(op, outcome, discarded);
 
     if (outcome.refusal !== null) {
       this.refuse(outcome.refusal);

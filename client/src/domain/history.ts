@@ -51,7 +51,7 @@ export interface HistoryOptions {
 export interface History {
   action(opId: string): void;
   observe(event: OpEvent, objects: Objects): void;
-  settled(op: { op_id: string }, outcome: Outcome): void;
+  settled(op: { op_id: string }, outcome: Outcome, discarded?: boolean): void;
   undo(): void;
   redo(): void;
   clear(): void;
@@ -80,6 +80,8 @@ interface Step {
   superseded: boolean;
   open: boolean;
   byAction: boolean;
+  // The landed step an undo or replay took this op from, to give back if the op never applies ([SYNC-16h]).
+  source?: { list: StepList; landed: LandedStep };
 }
 
 // `send(op)` submits an op and returns its op id; `onChange()` is told whenever either list changes length, and
@@ -146,8 +148,9 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
   }
 
   // Told once per op this seat sent, when it stops pending: echoed, without effect (`ignored`), refused, or never
-  // answered. An undo or redo op that does not apply ends its step ([UNDO-11], [UNDO-14]).
-  function settled(op: { op_id: string }, { refusal, unsent, ignored = false }: Outcome): void {
+  // answered. An undo or redo op that does not apply ends its step ([UNDO-11], [UNDO-14]); one discarded from the
+  // outbox gives its source step back without a notice ([SYNC-16h]).
+  function settled(op: { op_id: string }, { refusal, unsent, ignored = false }: Outcome, discarded = false): void {
     const step = steps.get(op.op_id);
     if (!step) {
       return;
@@ -156,7 +159,12 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
     steps.delete(op.op_id);
     step.awaiting.delete(op.op_id);
 
-    if (!step.byAction && !step.discarded && (refusal !== null || unsent || ignored)) {
+    if (discarded) {
+      if (!step.source?.landed.superseded) {
+        restoreSource(step);
+      }
+      step.discarded = true;
+    } else if (!step.byAction && !step.discarded && (refusal !== null || unsent || ignored)) {
       step.discarded = true;
       if (ignored) {
         onDiscarded();
@@ -174,9 +182,10 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
     replay(redoList, undoList);
   }
 
-  // Waits for every step under way, so it always takes back the latest step there is.
+  // Waits for an undo or redo already under way, so only one replay is sent at a time. An action whose op has not
+  // answered yet is not a step in the list and does not hold up a replay ([SYNC-16h]).
   function replay(from: StepList, into: StepList): void {
-    if (inFlight.size > 0 || from.steps.length === 0) {
+    if (from.steps.length === 0 || [...inFlight].some((step) => !step.byAction)) {
       return;
     }
 
@@ -188,6 +197,7 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
     }
 
     const step = newStep(into);
+    step.source = { list: from, landed: source };
     const op = batched([...source.records].reverse().flatMap(inverseOps));
     if (op) {
       const opId = send(op);
@@ -197,6 +207,19 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
 
     onChange();
     finish(step);
+  }
+
+  // Puts the step an undo or redo took back where it belongs, with a fresh serial so later actions land ahead of
+  // it and leave it available ([SYNC-16h]).
+  function restoreSource(step: Step): void {
+    const source = step.source;
+    if (!source) {
+      return;
+    }
+
+    step.source = undefined;
+    const landed: LandedStep = { ...source.landed, serial: started++ };
+    source.list.steps.splice(lastIndexBefore(source.list.steps, landed.serial) + 1, 0, landed);
   }
 
   function finish(step: Step): void {
