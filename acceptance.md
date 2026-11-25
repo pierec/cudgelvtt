@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 540/540. Scenarios passing: 983/983.
+IDs green: 538/538. Scenarios passing: 980/980.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -136,7 +136,7 @@ IDs green: 540/540. Scenarios passing: 983/983.
 | LINE-6 | GREEN | 2 | ui |
 | LINE-7 | GREEN | 2 | ui |
 | LINE-7b | GREEN | 1 | ui |
-| OPS-1 | GREEN | 4 | http |
+| OPS-1 | GREEN | 3 | http |
 | OPS-2 | GREEN | 2 | http |
 | OPS-2b | GREEN | 1 | http |
 | OPS-3 | GREEN | 1 | http |
@@ -144,7 +144,6 @@ IDs green: 540/540. Scenarios passing: 983/983.
 | OPS-3c | GREEN | 3 | http |
 | OPS-4 | GREEN | 1 | http |
 | OPS-5 | GREEN | 1 | http |
-| OPS-6 | GREEN | 1 | http |
 | OPS-7 | GREEN | 3 | http |
 | OPS-8 | GREEN | 4 | http |
 | OPS-8b | GREEN | 1 | http |
@@ -236,7 +235,6 @@ IDs green: 540/540. Scenarios passing: 983/983.
 | UNDO-9 | GREEN | 1 | ui |
 | UNDO-11 | GREEN | 2 | ui |
 | UNDO-12 | GREEN | 2 | ui |
-| UNDO-12b | GREEN | 1 | ui |
 | UNDO-13 | GREEN | 3 | ui |
 | UNDO-13b | GREEN | 1 | ui |
 | UNDO-14 | GREEN | 5 | ui |
@@ -295,7 +293,7 @@ IDs green: 540/540. Scenarios passing: 983/983.
 | CONF-6b | GREEN | 1 | http |
 | CONF-6c | GREEN | 1 | http |
 | API-1 | GREEN | 7 | http |
-| API-2 | GREEN | 5 | http |
+| API-2 | GREEN | 4 | http |
 | API-3 | GREEN | 1 | http |
 | API-4 | GREEN | 1 | http |
 | API-5 | GREEN | 3 | http |
@@ -496,7 +494,7 @@ IDs green: 540/540. Scenarios passing: 983/983.
 | UI-48f | GREEN | 2 | ui |
 | UI-48g | GREEN | 1 | ui |
 | UI-50 | GREEN | 2 | ui |
-| UI-51 | GREEN | 2 | ui |
+| UI-51 | GREEN | 1 | ui |
 | UI-52 | GREEN | 1 | ui |
 | UI-53 | GREEN | 3 | ui |
 | UI-54 | GREEN | 3 | ui |
@@ -788,7 +786,6 @@ IDs green: 540/540. Scenarios passing: 983/983.
 | ops.feature | An update naming another kind is rejected | PASS |
 | ops.feature | An update without a kind is rejected | PASS |
 | ops.feature | An op on an unknown id is a silent no-op | PASS |
-| ops.feature | Clear removes every object | PASS |
 | ops.feature | A meta op updates the stored chamber meta | PASS |
 | ops.feature | A retried op returns its original seq | PASS |
 | ops.feature | Op ids are scoped to the sending client | PASS |
@@ -1109,7 +1106,6 @@ IDs green: 540/540. Scenarios passing: 983/983.
 | ui.feature | Snapping off keeps exact positions | PASS |
 | ui.feature | Renaming in the top bar reaches other members | PASS |
 | ui.feature | The rename button sits beside the roster count | PASS |
-| ui.feature | The top bar has no clear control | PASS |
 | ui.feature | The top bar holds no grid or zoom controls | PASS |
 | ui.feature | The reset zoom control sits left of help | PASS |
 | ui.feature | Every bar control is reachable in a 640-pixel window | PASS |
@@ -1522,7 +1518,6 @@ IDs green: 540/540. Scenarios passing: 983/983.
 | undo.feature | A rejected undo is discarded with a notice | PASS |
 | undo.feature | A rejected op stops the rest of its step | PASS |
 | undo.feature | Renaming the chamber is not undoable | PASS |
-| undo.feature | A clear by someone else empties the history | PASS |
 | undo.feature | The keyboard shortcut undoes | PASS |
 | undo.feature | The keyboard shortcut redoes | PASS |
 | undo.feature | Ctrl+Z during note editing leaves the history alone | PASS |
