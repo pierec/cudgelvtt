@@ -3547,3 +3547,33 @@ Feature: User interface
     And a note "A" at (10, 10) sized 40 by 40
     When Alice touch-drags from (0, 0) to (60, 60)
     Then the selection is "A"
+
+  @UI-77 @ui
+  Scenario: The zoom buttons sit left of reset zoom
+    Then the tool bar's right-end group reads "zoom +", "zoom -", "reset zoom", "help"
+
+  @UI-77b @ui
+  Scenario: The zoom buttons multiply and undo the zoom at the canvas centre
+    Given Alice recorded the world point at the canvas centre
+    When Alice clicks the "zoom +" button
+    Then Alice's zoom is 1.25
+    And the world point at Alice's canvas centre is unchanged
+    When Alice clicks the "zoom -" button
+    Then Alice's zoom is 100%
+    And the world point at Alice's canvas centre is unchanged
+
+  @UI-77b @ui
+  Scenario: A touch tap on zoom + zooms the view
+    Given Alice switched her board to touch emulation
+    When Alice taps the "zoom +" button
+    Then Alice's zoom is 1.25
+
+  @UI-77c @ui
+  Scenario: Repeated taps clamp the zoom at both limits
+    Given Alice recorded the world point at the canvas centre
+    When Alice clicks the "zoom +" button 10 times
+    Then Alice's zoom is 8
+    And the world point at Alice's canvas centre is unchanged
+    When Alice clicks the "zoom -" button 20 times
+    Then Alice's zoom is 0.1
+    And the world point at Alice's canvas centre is unchanged
