@@ -7,9 +7,14 @@ from pytest_bdd import given, then, when
 from steps import objects as objs
 from steps.chamber import Chamber
 from steps.harness import approx, expect_eventually
-from steps.rx import INT, NUM, OPT, POINT, QUOTED, S, WHO, Fragment, rx
+from steps.rx import ENUM, INT, NUM, OPT, POINT, QUOTED, S, WHO, Fragment, rx
 from steps.steps_common import RECEIVE_SECONDS, expect_applied, sole_page
 from steps.vtt import Vtt
+
+
+def FIELD(group: str) -> Fragment:
+    return Fragment(rf"(?P<{group}>[a-z_]+)")
+
 
 SECOND_TAB = "Alice's rejoined tab"
 NOTE_ROW = (20, 20)
@@ -310,6 +315,11 @@ def _(vtt: Vtt, name: str):
     assert shown == name, f"the chamber name field shows {shown!r}, expected {name!r}"
 
 
+@when(rx("{who} requests redo", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.chamber_page(who).redo()
+
+
 @then(rx("{who}'s board draws {text} on {nick}", who=WHO(), text=QUOTED("text"), nick=QUOTED("nick")))
 def _(vtt: Vtt, who: str, text: str, nick: str):
     page = vtt.chamber_page(who)
@@ -319,3 +329,45 @@ def _(vtt: Vtt, who: str, text: str, nick: str):
         return " ".join(line.get("text", "") for line in page.render_entry(object_id).get("lines", []))
 
     expect_eventually(lambda: text in drawn(), RECEIVE_SECONDS, f"{who}'s board drawing {text!r} on {nick!r}")
+
+
+@then(rx("{who}'s single posted update of {nick} carries {a} and {b}", who=WHO(), nick=QUOTED("nick"), a=FIELD("a"), b=FIELD("b")))
+def _(vtt: Vtt, who: str, nick: str, a: str, b: str):
+    page = vtt.chamber_page(who)
+    object_id = vtt.objects.id_of(nick)
+
+    def only_update() -> dict | None:
+        updates = [op for op in page.sent_ops() if op.get("type") == "update" and op.get("id") == object_id]
+        return updates[0] if len(updates) == 1 else None
+
+    expect_eventually(only_update, RECEIVE_SECONDS, f"{who} posting one update of {nick!r}; posted: {page.sent_ops()}")
+    page.barrier()
+    op = only_update()
+    assert op is not None, f"{who} posted more than one update of {nick!r}: {page.sent_ops()}"
+    patch = op.get("patch") or {}
+    assert a in patch and b in patch, f"{who}'s posted update of {nick!r} patches {sorted(patch)}, expected both {a!r} and {b!r}: {op}"
+
+
+BATCH_KINDS = {"adds": "add", "updates": "update", "deletes": "delete"}
+
+
+@then(rx("{who}'s last {n} ops sent are batches of {m} {kind}", who=WHO(), n=INT("n"), m=INT("m"), kind=ENUM("kind", *BATCH_KINDS)))
+def _(vtt: Vtt, who: str, n: int, m: int, kind: str):
+    page = vtt.chamber_page(who)
+    kind = BATCH_KINDS[kind]
+
+    def tail() -> list[dict] | None:
+        ops = page.sent_ops()
+        if len(ops) < n:
+            return None
+        last = ops[-n:]
+        return last if all(op.get("type") == "batch" for op in last) else None
+
+    expect_eventually(tail, RECEIVE_SECONDS, f"{who} posting {n} batches; posted: {page.sent_ops()}")
+    page.barrier()
+    last = page.sent_ops()[-n:]
+    assert len(page.sent_ops()) >= n, f"{who} posted {len(page.sent_ops())} op(s), expected at least {n}"
+    for batch in last:
+        assert batch.get("type") == "batch", f"{who}'s last {n} ops are not all batches: {last}"
+        types = [op.get("type") for op in batch.get("ops", [])]
+        assert types == [kind] * m, f"{who}'s batch holds {types}, expected {m} {kind} ops"

@@ -824,6 +824,10 @@ class Chamber:
     def release_uploads(self) -> None:
         self._eval("() => window.__probe.releaseUploads()")
 
+    def held_ops(self) -> int:
+        """The op requests waiting in the tab, unsent and unrecorded, until `release_ops()`."""
+        return int(self._eval("() => window.__probe.heldOps.length"))
+
     def held_uploads(self) -> int:
         return int(self._eval("() => window.__probe.heldUploads.length"))
 

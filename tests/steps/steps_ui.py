@@ -2404,6 +2404,17 @@ def expect_marked(vtt: Vtt, who: str, names: str, mark: str) -> None:
     expect_eventually(shown, RECEIVE_SECONDS, f"{who}'s board marking {names} as {mark}")
 
 
+@then(rx("{who}'s board marks only {names}", who=WHO(), names=QUOTED("names")))
+def _(vtt: Vtt, who: str, names: str):
+    page = page_of(vtt, who)
+    past_threshold(page)
+    value = expect_unconfirmed_seam(page)
+    expected = sorted(ids_of(vtt, names))
+    changed = sorted(value.get("changed") or [])
+    deleting = sorted(value.get("deleting") or [])
+    assert changed == expected and not deleting, f"{who}'s board marks changed {changed} and deleting {deleting}, expected only {expected}: {value}"
+
+
 def past_threshold(page: Chamber) -> None:
     page.barrier()
     time.sleep(PAST_THRESHOLD_SECONDS)

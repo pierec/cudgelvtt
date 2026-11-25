@@ -163,6 +163,15 @@ def expect_sent_ops(vtt: Vtt, who: str, count: int) -> None:
     assert len(sent) == count, f"{who} sent {len(sent)} op(s), expected {count}: {sent}"
 
 
+@when(rx("{who}'s held ops go through", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    expect_eventually(lambda: page.held_ops() > 0, RECEIVE_SECONDS, f"{who}'s op waiting to be sent")
+    page.release_ops()
+    expect_eventually(lambda: len(page.sent_requests()) > 0, RECEIVE_SECONDS, f"{who}'s held op being posted")
+    page.settle()
+
+
 def model_of(vtt: Vtt, who: str, nick: str) -> dict:
     """The nicknamed object in `who`'s model, or an empty dict when absent."""
     return vtt.chamber_page(who).model_object(vtt.objects.id_of(nick)) or {}
