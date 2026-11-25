@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 505/505. Scenarios passing: 932/932.
+IDs green: 518/518. Scenarios passing: 952/952.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -312,7 +312,11 @@ IDs green: 505/505. Scenarios passing: 932/932.
 | UI-4c | GREEN | 1 | ui |
 | UI-5 | GREEN | 2 | ui |
 | UI-5b | GREEN | 7 | ui |
-| UI-5c | GREEN | 1 | ui |
+| UI-5c | GREEN | 3 | ui |
+| UI-5d | GREEN | 2 | ui |
+| UI-5e | GREEN | 1 | ui |
+| UI-5f | GREEN | 1 | ui |
+| UI-5g | GREEN | 2 | ui |
 | UI-7 | GREEN | 2 | ui |
 | UI-7d | GREEN | 1 | ui |
 | UI-7c | GREEN | 4 | ui |
@@ -351,7 +355,7 @@ IDs green: 505/505. Scenarios passing: 932/932.
 | UI-22c | GREEN | 2 | ui |
 | UI-22e | GREEN | 2 | ui |
 | UI-22d | GREEN | 3 | ui |
-| UI-24b | GREEN | 7 | ui |
+| UI-24b | GREEN | 5 | ui |
 | UI-24c | GREEN | 3 | ui |
 | UI-24d | GREEN | 1 | ui |
 | UI-24e | GREEN | 3 | ui |
@@ -359,6 +363,14 @@ IDs green: 505/505. Scenarios passing: 932/932.
 | UI-24g | GREEN | 7 | ui |
 | UI-24h | GREEN | 2 | ui |
 | UI-24j | GREEN | 5 | ui |
+| UI-24k | GREEN | 7 | ui |
+| UI-24l | GREEN | 5 | ui |
+| UI-24m | GREEN | 1 | ui |
+| UI-24n | GREEN | 7 | ui |
+| UI-24o | GREEN | 1 | ui |
+| UI-24p | GREEN | 1 | ui |
+| UI-24q | GREEN | 1 | ui |
+| UI-24r | GREEN | 1 | ui |
 | UI-25 | GREEN | 2 | ui |
 | UI-25b | GREEN | 3 | ui |
 | UI-25c | GREEN | 2 | ui |
@@ -494,21 +506,22 @@ IDs green: 505/505. Scenarios passing: 932/932.
 | UI-69 | GREEN | 2 | ui |
 | UI-70 | GREEN | 1 | ui |
 | UI-70b | GREEN | 1 | ui |
+| UI-70c | GREEN | 1 | ui |
+| UI-70d | GREEN | 1 | ui |
 | UI-71 | GREEN | 3 | ui |
 | UI-71b | GREEN | 2 | ui |
 | UI-71c | GREEN | 1 | ui |
 | UI-71d | GREEN | 1 | ui |
 | UI-71e | GREEN | 1 | ui |
+| UI-71f | GREEN | 1 | ui |
+| UI-71g | GREEN | 1 | ui |
 | UI-72 | GREEN | 1 | ui |
 | UI-73 | GREEN | 2 | ui |
-| UI-74 | GREEN | 3 | ui |
+| UI-74 | GREEN | 4 | ui |
 | UI-74b | GREEN | 1 | ui |
 | UI-74c | GREEN | 1 | ui |
 | UI-74d | GREEN | 1 | ui |
-| UI-75 | GREEN | 3 | ui |
-| UI-75b | GREEN | 2 | ui |
-| UI-75c | GREEN | 2 | ui |
-| UI-75d | GREEN | 1 | ui |
+| UI-74e | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -1107,14 +1120,34 @@ IDs green: 505/505. Scenarios passing: 932/932.
 | ui.feature | The unconfirmed chip names its count | PASS |
 | ui.feature | Held note text alone shows no unconfirmed chip | PASS |
 | ui.feature | The unconfirmed chip stays while edits are paused | PASS |
-| ui.feature | A placement confirmed after the member selects another object leaves the selection alone | PASS |
-| ui.feature | A paste confirmed after the member clicks empty board leaves nothing selected | PASS |
-| ui.feature | A duplicate confirmed after the member selects another object leaves the selection alone | PASS |
-| ui.feature | An older placement confirmed while a newer one waits leaves the selection alone | PASS |
-| ui.feature | The newest of several late placements becomes the selection | PASS |
-| ui.feature | A pasted image confirmed after the member selects during its upload leaves the selection alone | PASS |
-| ui.feature | A placement made during an image's upload stays the selection | PASS |
-| ui.feature | Deleting the selection while a placement waits still selects the placement | PASS |
+| ui.feature | A placement selects at the action | PASS |
+| ui.feature | A room placement selects at the action | PASS |
+| ui.feature | A paste selects at the action | PASS |
+| ui.feature | A duplicate selects at the action | PASS |
+| ui.feature | An image drop shows its final box | PASS |
+| ui.feature | An image paste shows its final box | PASS |
+| ui.feature | An image drop selects the placeholder | PASS |
+| ui.feature | An image paste selects the placeholder | PASS |
+| ui.feature | Moving a placeholder moves its add | PASS |
+| ui.feature | Delete leaves a placeholder alone | PASS |
+| ui.feature | A placeholder counts from the drop | PASS |
+| ui.feature | Two units count while an image add waits | PASS |
+| ui.feature | Two causes show one changed mark | PASS |
+| ui.feature | A lost image upload restores the earlier selection | PASS |
+| ui.feature | A refused image add restores the earlier selection | PASS |
+| ui.feature | A click after a placement keeps its own selection | PASS |
+| ui.feature | A click after a paste keeps nothing selected | PASS |
+| ui.feature | A click after a duplicate keeps its own selection | PASS |
+| ui.feature | The second of two placements owns the selection | PASS |
+| ui.feature | The second placement stays the selection through its echo | PASS |
+| ui.feature | A placement during an image upload keeps the selection | PASS |
+| ui.feature | Another member's add leaves the selection alone | PASS |
+| ui.feature | A refused placement restores the earlier selection | PASS |
+| ui.feature | A later selection keeps a refused placement from restoring | PASS |
+| ui.feature | Undo restores the selection before a placement | PASS |
+| ui.feature | A peer delete restores the selection before a placement | PASS |
+| ui.feature | Redo leaves the selection alone | PASS |
+| ui.feature | Deleting a just-placed object restores the earlier selection | PASS |
 | ui.feature | A rejected op shows a transient notice | PASS |
 | ui.feature | The client renders user text literally | PASS |
 | ui.feature | The test seam is available | PASS |
