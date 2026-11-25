@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 533/533. Scenarios passing: 974/974.
+IDs green: 540/540. Scenarios passing: 983/983.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -27,7 +27,7 @@ IDs green: 533/533. Scenarios passing: 974/974.
 | CHAM-5b | GREEN | 2 | http |
 | CHAM-5c | GREEN | 3 | http |
 | CHAM-5d | GREEN | 2 | http |
-| CHAM-6 | GREEN | 2 | http |
+| CHAM-6 | GREEN | 3 | http |
 | CHAM-6b | GREEN | 1 | ui |
 | CHAM-6c | GREEN | 1 | http |
 | CHAM-7 | GREEN | 1 | http |
@@ -64,6 +64,8 @@ IDs green: 533/533. Scenarios passing: 974/974.
 | SKULL-17 | GREEN | 1 | ui |
 | SKULL-18 | GREEN | 1 | ui |
 | SKULL-19 | GREEN | 1 | ui |
+| SKULL-20 | GREEN | 2 | ui |
+| SKULL-21 | GREEN | 2 | ui |
 | OBJ-1 | GREEN | 1 | http |
 | OBJ-1c | GREEN | 1 | http |
 | OBJ-1b | GREEN | 1 | ui |
@@ -307,6 +309,11 @@ IDs green: 533/533. Scenarios passing: 974/974.
 | API-10b | GREEN | 1 | http |
 | API-10c | GREEN | 1 | http |
 | API-10d | GREEN | 2 | http |
+| API-10e | GREEN | 1 | http |
+| API-10f | GREEN | 2 | http |
+| API-10g | GREEN | 1 | http |
+| API-10h | GREEN | 1 | http |
+| API-10i | GREEN | 1 | ui |
 | UI-1 | GREEN | 2 | ui |
 | UI-1b | GREEN | 3 | ui |
 | UI-1c | GREEN | 2 | ui |
@@ -549,6 +556,12 @@ IDs green: 533/533. Scenarios passing: 974/974.
 | api.feature | A static asset with a stale tag is resent in full | PASS |
 | api.feature | A static asset keeps its tag across a restart | PASS |
 | api.feature | Static assets with different content carry different tags | PASS |
+| api.feature | An uploaded image carries a long-lived cache tag | PASS |
+| api.feature | A skull clip carries a long-lived cache tag | PASS |
+| api.feature | An uploaded image with a current tag is not resent | PASS |
+| api.feature | An uploaded image with a stale tag is resent in full | PASS |
+| api.feature | An upload revalidation needs a session | PASS |
+| api.feature | A fresh upload is not requested again after reload | PASS |
 | api.feature | Errors are JSON with a code | PASS |
 | api.feature | A supported image format uploads | PASS |
 | api.feature | A format is detected from content | PASS |
@@ -936,6 +949,9 @@ IDs green: 533/533. Scenarios passing: 974/974.
 | skull.feature | A dropped sound is not queued | PASS |
 | skull.feature | A later toggle plays after the sound ends | PASS |
 | skull.feature | Two unposted skull toggles send two ops | PASS |
+| skull.feature | The board loads without skull clip requests | PASS |
+| skull.feature | A repeated skull clip is requested once | PASS |
+| skull.feature | A reload does not request a played skull clip again | PASS |
 | sync.feature | The event stream is served as SSE | PASS |
 | sync.feature | One POST submits one op | PASS |
 | sync.feature | The first event is a snapshot | PASS |
