@@ -3502,3 +3502,48 @@ Feature: User interface
     When Alice drags "A" so its anchor lands at (140, 120)
     Then "B" is a child of "Hall" in Alice's model
     And "A" has no parent in Alice's model
+
+  @UI-76 @ui
+  Scenario: A touch drag pans with the pan tool
+    Given Alice switched her board to touch emulation
+    And Alice selected the pan tool
+    When Alice touch-drags the view by (96, 64) screen pixels
+    Then the view origin moved by (96, 64) screen pixels
+    And Alice sent no op during the gesture
+
+  @UI-76 @ui
+  Scenario: A touch drag resizes a note
+    Given Alice switched her board to touch emulation
+    And a note "Scrap" at (100, 100) sized 40 by 40
+    And Alice selected "Scrap"
+    When Alice touch-drags the bottom-right handle of "Scrap" to (160, 150)
+    Then "Scrap" has size 60 by 50 in Alice's model
+
+  @UI-76 @ui
+  Scenario: A tap selects an object
+    Given Alice switched her board to touch emulation
+    And a note "A" at (10, 10) sized 40 by 40
+    When Alice taps "A"
+    Then the selection is "A"
+
+  @UI-76 @ui
+  Scenario: A touch drag moves an object
+    Given Alice switched her board to touch emulation
+    And Alice turned snapping off
+    And a note "A" at (10, 10) sized 40 by 40
+    When Alice touch-drags "A" by (20, 12) screen pixels
+    Then "A" is at (15, 13) in Alice's model
+
+  @UI-76 @ui
+  Scenario: A touch drag draws a room
+    Given Alice switched her board to touch emulation
+    When Alice touch-drags a box with the room tool from (100, 100) to (200, 160)
+    Then Alice sent exactly 1 op during the gesture
+    And Alice's model contains a room at (100, 100) sized 100 by 60
+
+  @UI-76 @ui
+  Scenario: A touch drag selects an object by marquee
+    Given Alice switched her board to touch emulation
+    And a note "A" at (10, 10) sized 40 by 40
+    When Alice touch-drags from (0, 0) to (60, 60)
+    Then the selection is "A"
