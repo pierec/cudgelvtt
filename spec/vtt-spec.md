@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.81.
+Status: v0.82.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -38,7 +38,7 @@ Goals:
 Non-goals for v1 (the explicit cut line):
 
 - Fog of war, tokens/initiative, dice, embedded spreadsheet, asset manager, multi-chamber lobby browser.
-- Mobile/touch support.
+- Full mobile/touch support: two-finger panning and pinch zoom, double-tap gestures, phone-width layout and touch-specific controls. A single-finger touch on the canvas acts as a left press ([UI-76]) at the window widths [UI-63] covers.
 - Live cursors, drag-ghosts, and live updates while another member is dragging. Others see a move when it is dropped.
 - Accounts, permissions, per-member activity indication, authorship attribution.
 - Obol display after creation, obol recovery, obol rotation. A lost obol means no new member can join that chamber.
@@ -918,6 +918,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-75c] (tombstone) withdrawn: an image selects at its drop or keypress ([UI-5b], [UI-5c], [UI-24k]).
 - [UI-75d] (tombstone) withdrawn: deleting a just-placed object restores the selection it replaced ([UI-24n]).
 - *(informative)* Undo and redo neither select nor preview the objects they add ([UI-24o], [UI-24p]).
+- [UI-76] A single-finger tap or drag on the canvas acts as a left mouse press and drag at the same point for every tool and gesture ([UI-67]), and the browser's own panning and zooming never consume the gesture. (Umbrella ID over touch gesture equivalence and native-gesture suppression.)
 
 ## TRACE — Traceability
 
@@ -939,6 +940,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.82: a single-finger touch press on the canvas acts like a left mouse press, so the board's tools and gestures work under Chrome's device toolbar. The canvas opts out of the browser's touch panning and zooming, which used to cancel the pointer stream mid-drag; taps still select, the pan tool still pans, and an empty-board drag still marquee-selects. Double-tap, pinch zoom, phone-width layout and the rest of mobile support stay non-goals. No op, wire or storage change. Narrowed the mobile/touch non-goal; added [UI-76].
 - v0.81: a placement's selection is taken at the action, not when the server answers the op. [UI-24k] now names the op's answer as well as any `add` event, [UI-24l] names the answer and keeps the [UI-24n] restore as the only exception, and [UI-24r] makes a later placement supersede an earlier one while its op is unanswered. The scenarios that let the HTTP answer drive the selection were corrected to hold the op request, so a multi-POI placement and a room placement now pin the behavior. No op, wire or storage change. Reworded [UI-24k], [UI-24l]; added [UI-24r].
 - v0.80: a placement selects the object at the action, not at its echo. Tool placements, pastes and duplicates show their adds as previews and take the selection at the action; an image drop or Ctrl+V shows a client-only placeholder with the final image's id and box, selected from the drop or keypress and movable while it uploads, with the add using its moved box. Echoes, including another member's, never change the selection. An image placeholder counts as unconfirmed work from the drop or keypress; when its add op is issued the placeholder and the op are two chip units, while the object shows one changed mark. Failure, loss, refusal, undo or deletion restores the replaced selection if the add still owns it. Delete/Backspace and resizing on a placeholder are inert in this change. No op, wire or storage change. Reworded [UI-5], [UI-5b], [UI-5c], [UI-24b], [UI-34h], [UI-48e], [UI-73], [UI-74], [UI-74b]; tombstoned [UI-75] to [UI-75d]; added [UI-5d] to [UI-5g], [UI-24k] to [UI-24q], [UI-70c], [UI-70d], [UI-71f], [UI-71g], [UI-74e].
 - v0.79: an adding action no longer overrides a selection the member made while waiting for it. Before, on a slow connection, every echoed placement, paste, duplicate or image took the selection, even after the member had selected something else. Now the objects an adding action adds become the selection on echo only if the member has not selected, shift-selected, marquee-selected or deselected anything since the action, and only if it is this seat's newest adding action, so a run of placements no longer moves the selection through each one as they are confirmed. For an image, the action counts from the drop or Ctrl+V, so the upload is included. Deleting the selection does not count as changing it. Undo and redo still never select. A dropped image's selection on echo is now stated. A placed note's page still opens at placement. No op, wire or storage change. Reworded [UI-5b], [UI-24b], [UI-34h], [UI-48e]; added [UI-5c], [UI-75] to [UI-75d].
