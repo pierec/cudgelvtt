@@ -233,17 +233,6 @@ describe("undo and redo", () => {
     expect(history.redoDepth()).toBe(0);
   });
 
-  it("empties both lists on a clear", async () => {
-    const { history, act, replayAll } = board(note("a", 0, 0));
-    await act({ type: "update", id: "a", kind: "note", patch: { x: 1 } });
-    await act({ type: "update", id: "a", kind: "note", patch: { x: 2 } });
-    history.undo();
-    replayAll();
-
-    history.clear();
-    expect([history.undoDepth(), history.redoDepth()]).toEqual([0, 0]);
-  });
-
   it("keeps only the latest steps up to its limit", async () => {
     const { history, act } = board(note("a", 0, 0));
     for (let x = 1; x <= 5; x++) {
@@ -415,12 +404,11 @@ describe("records", () => {
     ]);
   });
 
-  it("names the objects ops changed, never for a clear or meta", () => {
+  it("names the objects ops changed, never for meta", () => {
     expect(
       changedIds([
         { op: { type: "add", object: note("a", 0, 0) } },
         { op: { type: "delete", id: "b" }, effects: [{ id: "c", patch: {} }] },
-        { op: { type: "clear" } },
         { op: { type: "meta", patch: { name: "x" } } },
       ]),
     ).toEqual(["a", "b", "c"]);

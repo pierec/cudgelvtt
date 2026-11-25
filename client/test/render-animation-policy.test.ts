@@ -4,7 +4,7 @@ import { animationsOf } from "../src/render/animation/policy";
 import type { OpChange } from "../src/render/animation/policy";
 import { layout } from "../src/render/layout";
 import type { BoardObject, OpEvent } from "../src/domain/wire";
-import { objectsOf, opEvent, poi, room } from "./domain-fixtures";
+import { objectsOf, opEvent, poi } from "./domain-fixtures";
 
 const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
 
@@ -86,13 +86,6 @@ describe("animations of an op event", () => {
       { kind: "halo", id: "p", strength: "full" },
       { kind: "appear", id: "n" },
     ]);
-  });
-
-  it("leaves a ghost of every object a clear removes, and nothing else", () => {
-    const before = [room("r", 0, 0, 40, 40), poi("p", 10, 10)];
-    const event = opEvent(1, { op_id: "o", type: "clear" });
-
-    expect(animationsOf(change(event, before, []))).toEqual(layout(objectsOf(...before), textMeasure).map((item) => ({ kind: "ghost", item, strength: "full" })));
   });
 
   it("starts nothing for a meta change", () => {

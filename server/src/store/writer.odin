@@ -27,7 +27,6 @@ Pending_Op :: struct {
 
 Pending_Change :: struct {
 	meta:     Maybe(core.Chamber_Meta),
-	cleared:  bool,
 	upserted: []Object_Row,
 	removed:  []string,
 }
@@ -133,7 +132,7 @@ pending_op_record :: proc(chamber_id: string, applied: core.Op_Applied, change: 
 		type       = applied.op.type,
 		payload    = marshal_stored(stored_op(applied.op, applied.effects), allocator),
 		applied_at = applied_at,
-		change     = Pending_Change{cleared = change.cleared},
+		change     = Pending_Change{},
 	}
 
 	if meta, changed := change.meta.?; changed {

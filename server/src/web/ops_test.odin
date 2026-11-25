@@ -70,7 +70,6 @@ malformed_ops_are_invalid_payloads :: proc(t: ^testing.T) {
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"room","x":0,"y":0,"w":10,"h":10,"props":{"shape":"point","label":"","color":"#000000"}}}`,
 		`{"op_id":"o","type":"delete","id":"a","extra":1}`,
 		`{"op_id":"o","type":"explode"}`,
-		`{"type":"clear"}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"room","x":1,"y":2,"w":30,"h":40,"props":{"shape":"pentagon","label":"","color":"red"}}}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"weight":"fine","dash":"wavy","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"dx":1,"dy":1}]}}}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"weight":"huge","dash":"solid","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"dx":1,"dy":1}]}}}`,
@@ -167,7 +166,6 @@ each_op_marshals_as_its_own_envelope :: proc(t: ^testing.T) {
 	cases := [][2]string {
 		{`{"op_id":"o","type":"update","id":"a","kind":"poi","patch":{"x":9}}`, "id kind op_id patch type"},
 		{`{"op_id":"o","type":"delete","id":"a"}`, "id op_id type"},
-		{`{"op_id":"o","type":"clear"}`, "op_id type"},
 		{`{"op_id":"o","type":"meta","patch":{"name":"Hall"}}`, "op_id patch type"},
 		{`{"op_id":"o","type":"add","object":{"id":"a","kind":"room","x":0,"y":0,"w":40,"h":20,"props":{"shape":"rect","label":"","color":"red"}}}`, "object op_id type"},
 	}
@@ -181,7 +179,7 @@ each_op_marshals_as_its_own_envelope :: proc(t: ^testing.T) {
 	testing.expect_value(t, marshalled_keys(update, "patch"), "x")
 	testing.expect(t, strings.contains(marshalled_op(update), `"kind":"poi"`))
 
-	add, _ := parsed_op(t, cases[4][0])
+	add, _ := parsed_op(t, cases[3][0])
 	(&add.object.?).z = 3
 	testing.expect_value(t, marshalled_keys(add, "object"), "h id kind parent props rot w x y z")
 	testing.expect(t, strings.contains(marshalled_op(add), `"props":{"shape":"rect","label":"","color":"red"}`))
@@ -209,7 +207,7 @@ every_op_type_may_carry_an_age :: proc(t: ^testing.T) {
 	bodies := []string {
 		`{"op_id":"o","type":"update","id":"a","kind":"note","patch":{"x":9},"age_ms":5}`,
 		`{"op_id":"o","type":"delete","id":"a","age_ms":5}`,
-		`{"op_id":"o","type":"clear","age_ms":5}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"note","x":1,"y":2,"w":30,"h":40,"props":{"text":"t","color":"red","size":12,"wrap":true}},"age_ms":5}`,
 		`{"op_id":"o","type":"meta","patch":{"name":"Hall"},"age_ms":5}`,
 	}
 
@@ -233,13 +231,13 @@ an_age_is_a_non_negative_integer_of_milliseconds :: proc(t: ^testing.T) {
 	}
 
 	cases := []Case {
-		{`{"op_id":"o","type":"clear"}`, 0, true},
-		{`{"op_id":"o","type":"clear","age_ms":0}`, 0, true},
-		{`{"op_id":"o","type":"clear","age_ms":60000}`, 60 * time.Second, true},
-		{`{"op_id":"o","type":"clear","age_ms":1e300}`, 60001 * time.Millisecond, true},
-		{`{"op_id":"o","type":"clear","age_ms":-1}`, 0, false},
-		{`{"op_id":"o","type":"clear","age_ms":1.5}`, 0, false},
-		{`{"op_id":"o","type":"clear","age_ms":"5"}`, 0, false},
+		{`{"op_id":"o","type":"delete","id":"a"}`, 0, true},
+		{`{"op_id":"o","type":"delete","id":"a","age_ms":0}`, 0, true},
+		{`{"op_id":"o","type":"delete","id":"a","age_ms":60000}`, 60 * time.Second, true},
+		{`{"op_id":"o","type":"delete","id":"a","age_ms":1e300}`, 60001 * time.Millisecond, true},
+		{`{"op_id":"o","type":"delete","id":"a","age_ms":-1}`, 0, false},
+		{`{"op_id":"o","type":"delete","id":"a","age_ms":1.5}`, 0, false},
+		{`{"op_id":"o","type":"delete","id":"a","age_ms":"5"}`, 0, false},
 	}
 
 	for c in cases {
@@ -253,7 +251,7 @@ an_age_is_a_non_negative_integer_of_milliseconds :: proc(t: ^testing.T) {
 
 @(test)
 an_op_id_longer_than_64_bytes_is_malformed :: proc(t: ^testing.T) {
-	_, failure := parsed_op(t, strings.concatenate({`{"op_id":"`, strings.repeat("o", 65, context.temp_allocator), `","type":"clear"}`}, context.temp_allocator))
+	_, failure := parsed_op(t, strings.concatenate({`{"op_id":"`, strings.repeat("o", 65, context.temp_allocator), `","type":"delete","id":"a"}`}, context.temp_allocator))
 
 	testing.expect_value(t, failure, Op_Parse_Failure.invalid_payload)
 }
@@ -275,7 +273,6 @@ malformed_batches_are_invalid_payloads :: proc(t: ^testing.T) {
 	bodies := []string {
 		`{"op_id":"b","type":"batch","ops":[]}`,
 		`{"op_id":"b","type":"batch","ops":{}}`,
-		`{"op_id":"b","type":"batch","ops":[{"type":"clear"}]}`,
 		`{"op_id":"b","type":"batch","ops":[{"type":"meta","patch":{"name":"Hall"}}]}`,
 		`{"op_id":"b","type":"batch","ops":[{"type":"batch","ops":[{"type":"delete","id":"a"}]}]}`,
 		`{"op_id":"b","type":"batch","ops":[{"op_id":"x","type":"delete","id":"a"}]}`,

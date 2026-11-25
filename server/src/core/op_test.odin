@@ -15,6 +15,10 @@ add_op :: proc(op_id: string, object: Object, assign_z := true) -> Op {
 	return Op{op_id = op_id, type = .add, object = object, assign_z = assign_z}
 }
 
+meta_op :: proc(op_id: string) -> Op {
+	return Op{op_id = op_id, type = .meta, meta = Meta_Patch{}}
+}
+
 op_chamber :: proc(t: ^testing.T, double: ^Storage_Double, chambers: ^Chambers) -> (chamber: ^Chamber, client: Client) {
 	chamber = joined_chamber(t, double, chambers)
 
@@ -230,22 +234,6 @@ sizes_must_be_positive_except_on_lines :: proc(t: ^testing.T) {
 }
 
 @(test)
-clear_removes_every_object :: proc(t: ^testing.T) {
-	double: Storage_Double
-	chambers := test_chambers(&double, 10)
-	chamber, client := op_chamber(t, &double, &chambers)
-
-	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
-	submit_op(&chambers, chamber, client, add_op("op-2", test_note("b")))
-	seq, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-3", type = .clear})
-
-	testing.expect_value(t, rejection, Op_Rejection.none)
-	testing.expect_value(t, seq.?, i64(3))
-	testing.expect_value(t, len(chamber.objects), 0)
-	testing.expect(t, double.changes[2].cleared)
-}
-
-@(test)
 a_retried_op_answers_its_original_seq_without_applying_again :: proc(t: ^testing.T) {
 	double: Storage_Double
 	chambers := test_chambers(&double, 10)
@@ -328,8 +316,8 @@ a_reload_remembers_the_ops_storage_reports_as_recent :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, double.applied_since, time.time_add(test_now, -RECENT_OP_LIFETIME))
 
-	recent, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .clear})
-	expired, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .clear})
+	recent, _ := submit_op(&chambers, chamber, client, meta_op("op-2"))
+	expired, _ := submit_op(&chambers, chamber, client, meta_op("op-1"))
 
 	testing.expect_value(t, recent.?, i64(2))
 	testing.expect_value(t, expired.?, i64(3))
@@ -342,14 +330,14 @@ a_client_remembers_only_its_latest_ops :: proc(t: ^testing.T) {
 	chamber, alice := op_chamber(t, &double, &chambers)
 	bob := Client{chamber.id, "b", "B"}
 
-	submit_op(&chambers, chamber, bob, Op{op_id = "op-0", type = .clear})
+	submit_op(&chambers, chamber, bob, meta_op("op-0"))
 	for index in 1 ..= RECENT_OPS_PER_CLIENT + 1 {
-		submit_op(&chambers, chamber, alice, Op{op_id = fmt.tprintf("op-%d", index), type = .clear})
+		submit_op(&chambers, chamber, alice, meta_op(fmt.tprintf("op-%d", index)))
 	}
 
-	bobs, _ := submit_op(&chambers, chamber, bob, Op{op_id = "op-0", type = .clear})
-	remembered, _ := submit_op(&chambers, chamber, alice, Op{op_id = "op-2", type = .clear})
-	forgotten, _ := submit_op(&chambers, chamber, alice, Op{op_id = "op-1", type = .clear})
+	bobs, _ := submit_op(&chambers, chamber, bob, meta_op("op-0"))
+	remembered, _ := submit_op(&chambers, chamber, alice, meta_op("op-2"))
+	forgotten, _ := submit_op(&chambers, chamber, alice, meta_op("op-1"))
 
 	testing.expect_value(t, bobs.?, i64(1))
 	testing.expect_value(t, remembered.?, i64(3))
@@ -362,13 +350,13 @@ an_op_is_forgotten_once_it_outlives_the_recent_window :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .clear})
+	submit_op(&chambers, chamber, client, meta_op("op-1"))
 
 	test_now = time.time_add(test_now, RECENT_OP_LIFETIME)
-	remembered, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .clear})
+	remembered, _ := submit_op(&chambers, chamber, client, meta_op("op-1"))
 
 	test_now = time.time_add(test_now, time.Millisecond)
-	forgotten, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .clear})
+	forgotten, _ := submit_op(&chambers, chamber, client, meta_op("op-1"))
 
 	testing.expect_value(t, remembered.?, i64(1))
 	testing.expect_value(t, forgotten.?, i64(2))
@@ -382,9 +370,9 @@ a_sweep_drops_expired_ops_and_their_clients :: proc(t: ^testing.T) {
 	chamber, alice := op_chamber(t, &double, &chambers)
 	bob := Client{chamber.id, "b", "B"}
 
-	submit_op(&chambers, chamber, alice, Op{op_id = "op-1", type = .clear})
+	submit_op(&chambers, chamber, alice, meta_op("op-1"))
 	test_now = time.time_add(test_now, time.Minute)
-	submit_op(&chambers, chamber, bob, Op{op_id = "op-1", type = .clear})
+	submit_op(&chambers, chamber, bob, meta_op("op-1"))
 	test_now = time.time_add(test_now, RECENT_OP_LIFETIME)
 
 	sweep_chambers(&chambers)
@@ -405,10 +393,10 @@ an_op_pending_too_long_is_stale_even_when_applied :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	first, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .clear})
-	retried, retried_rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .clear}, MAX_OP_AGE)
-	_, stale := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .clear}, MAX_OP_AGE + time.Millisecond)
-	_, fresh_stale := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .clear}, MAX_OP_AGE + time.Millisecond)
+	first, _ := submit_op(&chambers, chamber, client, meta_op("op-1"))
+	retried, retried_rejection := submit_op(&chambers, chamber, client, meta_op("op-1"), MAX_OP_AGE)
+	_, stale := submit_op(&chambers, chamber, client, meta_op("op-1"), MAX_OP_AGE + time.Millisecond)
+	_, fresh_stale := submit_op(&chambers, chamber, client, meta_op("op-2"), MAX_OP_AGE + time.Millisecond)
 
 	testing.expect_value(t, retried_rejection, Op_Rejection.none)
 	testing.expect_value(t, retried.?, first.?)
@@ -423,9 +411,9 @@ an_op_id_is_one_to_64_bytes :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	_, empty := submit_op(&chambers, chamber, client, Op{op_id = "", type = .clear})
-	_, long := submit_op(&chambers, chamber, client, Op{op_id = strings.repeat("o", MAX_OP_ID_BYTES + 1, context.temp_allocator), type = .clear})
-	longest, _ := submit_op(&chambers, chamber, client, Op{op_id = strings.repeat("o", MAX_OP_ID_BYTES, context.temp_allocator), type = .clear})
+	_, empty := submit_op(&chambers, chamber, client, meta_op(""))
+	_, long := submit_op(&chambers, chamber, client, meta_op(strings.repeat("o", MAX_OP_ID_BYTES + 1, context.temp_allocator)))
+	longest, _ := submit_op(&chambers, chamber, client, meta_op(strings.repeat("o", MAX_OP_ID_BYTES, context.temp_allocator)))
 
 	testing.expect_value(t, empty, Op_Rejection.invalid_payload)
 	testing.expect_value(t, long, Op_Rejection.invalid_payload)

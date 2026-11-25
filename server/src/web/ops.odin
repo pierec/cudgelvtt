@@ -148,9 +148,6 @@ parse_op_fields :: proc(fields: json.Object, envelope: Op_Envelope) -> (op: core
 		op.id = id
 		return op, .none
 
-	case .clear:
-		return op, .none if has_op_fields(fields, envelope) else .invalid_payload
-
 	case .meta:
 		patch_fields, has_patch := fields["patch"].(json.Object)
 		if !has_op_fields(fields, envelope, "patch") || !has_patch || len(patch_fields) == 0 || !has_only(patch_fields, {"name", "skull"}) {

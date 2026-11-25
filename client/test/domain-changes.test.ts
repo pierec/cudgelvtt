@@ -83,12 +83,6 @@ describe("changes of an op event", () => {
     expect(changesOf(event, ["r", "q"], after)).toEqual({ changed: ["q"], removed: ["r"] });
   });
 
-  it("names every object as removed by a clear", () => {
-    const event = opEvent(1, { op_id: "o", type: "clear" });
-
-    expect(changesOf(event, ["r", "q"], objectsOf())).toEqual({ changed: [], removed: ["r", "q"] });
-  });
-
   it("names what every op of a batch changed and removed", () => {
     const after = objectsOf(poi("p", 5, 0), poi("q", 0, 0), poi("n", 0, 0));
     const event = opEvent(1, {

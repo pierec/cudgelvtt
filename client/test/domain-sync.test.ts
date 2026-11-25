@@ -432,7 +432,7 @@ describe("op queue", () => {
     const ops = createOutbox("/ops");
     vi.stubGlobal("fetch", wrapper);
 
-    ops.submit({ type: "clear" });
+    ops.submit({ type: "delete", id: "a" });
 
     expect(wrapper).toHaveBeenCalledOnce();
   });
@@ -726,7 +726,7 @@ describe("op queue resends", () => {
     const unanswered: number[] = [];
     const ops = createOutbox("/ops", () => {}, { fetch, unanswered: (inRow) => void unanswered.push(inRow), timeoutMs: 50, sleep: () => new Promise(() => {}) });
 
-    ops.submit({ type: "clear" });
+    ops.submit({ type: "delete", id: "a" });
     await vi.advanceTimersByTimeAsync(40);
     expect(unanswered).toEqual([]);
 
@@ -850,13 +850,13 @@ describe("outbox coalescing", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it("never merges or discards meta, clear, batch or in-flight ops", async () => {
+  it("never merges or discards meta, batch or in-flight ops", async () => {
     const { outbox, calls, settled, bodyOf } = coalescingOutbox();
 
     outbox.submit({ type: "update", id: "n", kind: "note", patch: { x: 1 } });
     outbox.submit({ type: "meta", patch: { skull: true } });
     outbox.submit({ type: "meta", patch: { skull: false } });
-    outbox.submit({ type: "clear" });
+    outbox.submit({ type: "delete", id: "solo" });
     outbox.submit({ type: "batch", ops: [{ type: "update", id: "n", kind: "note", patch: { x: 2 } }] });
     await settle();
 
@@ -867,7 +867,7 @@ describe("outbox coalescing", () => {
       await settle();
     }
 
-    expect(calls.map(bodyOf).map((body) => body.type)).toEqual(["update", "meta", "meta", "clear", "batch"]);
+    expect(calls.map(bodyOf).map((body) => body.type)).toEqual(["update", "meta", "meta", "delete", "batch"]);
   });
 
   it("does not revive a discarded op on a resync", async () => {

@@ -1,9 +1,9 @@
 // The ops of one action sent as one `batch` ([SYNC-12], [OPS-12]), and an op event taken apart into the ops it applied.
 
-import type { BatchedOp, ClearOpDraft, Effect, MetaOpDraft, ObjectOpDraft, Op, OpDraft } from "./wire";
+import type { BatchedOp, Effect, MetaOpDraft, ObjectOpDraft, Op, OpDraft } from "./wire";
 
 // An op as applied on its own, outside any batch.
-export type AppliedOp = BatchedOp | ClearOpDraft | MetaOpDraft;
+export type AppliedOp = BatchedOp | MetaOpDraft;
 
 export interface Applied {
   op: AppliedOp;

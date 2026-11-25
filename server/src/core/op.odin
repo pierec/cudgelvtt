@@ -8,7 +8,6 @@ Op_Type :: enum {
 	add,
 	update,
 	delete,
-	clear,
 	meta,
 	batch,
 }
@@ -53,7 +52,6 @@ Effect :: struct {
 // What an applied op leaves in the chamber's state, so storage writes it without re-deriving it.
 Projection_Change :: struct {
 	meta:     Maybe(Chamber_Meta),
-	cleared:  bool,
 	upserted: []Object,
 	removed:  []string,
 }
@@ -98,9 +96,6 @@ submit_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op
 	switch op.type {
 	case .add, .update, .delete:
 		return submit_object_op(chambers, chamber, client, op)
-
-	case .clear:
-		return clear_objects(chambers, chamber, client, op), .none
 
 	case .meta:
 		return update_meta(chambers, chamber, client, op)
@@ -679,18 +674,6 @@ world_anchor :: proc(chamber: ^Chamber, object: Object) -> [2]f64 {
 	}
 
 	return anchor
-}
-
-@(private = "file")
-clear_objects :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> i64 {
-	for _, object in chamber.objects {
-		free_object(object, chambers.allocator)
-	}
-
-	clear(&chamber.objects)
-	chamber.object_bytes = 0
-
-	return record_op(chambers, chamber, client, op, Projection_Change{cleared = true})
 }
 
 @(private = "file")

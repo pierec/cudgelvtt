@@ -54,7 +54,6 @@ export interface History {
   settled(op: { op_id: string }, outcome: Outcome, discarded?: boolean): void;
   undo(): void;
   redo(): void;
-  clear(): void;
   supersedeAll(): void;
   undoDepth(): number;
   redoDepth(): number;
@@ -89,7 +88,7 @@ interface Step {
 //
 // Each step is numbered when it starts, and lands in its list in that order, so a step that finishes late still sits
 // where it began. Each list also has a floor: a step that started below it lands nowhere, which is how a user action
-// empties the redo list ([UNDO-8b]) and a clear empties both ([UNDO-12b]) even of steps still in flight.
+// empties the redo list ([UNDO-8b]).
 export function createHistory({ send, onChange = () => {}, onDiscarded = () => {}, limit = HISTORY_LIMIT }: HistoryOptions): History {
   const undoList: StepList = { steps: [], floor: 0 };
   const redoList: StepList = { steps: [], floor: 0 };
@@ -259,25 +258,12 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
     list.steps = list.steps.filter((landed) => landed.serial >= list.floor);
   }
 
-  function clear(): void {
-    for (const step of inFlight) {
-      if (!step.byAction) {
-        step.discarded = true;
-      }
-    }
-
-    raiseFloor(undoList, started);
-    raiseFloor(redoList, started);
-    onChange();
-  }
-
   return {
     action,
     observe,
     settled,
     undo,
     redo,
-    clear,
     supersedeAll,
     undoDepth: () => undoList.steps.length,
     redoDepth: () => redoList.steps.length,
@@ -330,7 +316,7 @@ export function recordOf(applied: { op: AppliedOp; effects?: readonly Effect[]; 
 }
 
 // The ids of the objects some op events or records changed: each op's target, each of its effects' and each delete's
-// deleted children, every op of a batch counted ([UNDO-14]). A `clear` or `meta` op changes no object by id.
+// deleted children, every op of a batch counted ([UNDO-14]). A `meta` op changes no object by id.
 export function changedIds(events: readonly { op: Op | AppliedOp; effects?: readonly Effect[]; deleted?: readonly string[] }[]): string[] {
   return events.flatMap(appliedOps).flatMap(({ op, effects, deleted }) => {
     const target = op.type === "add" ? [op.object.id] : "id" in op && op.id ? [op.id] : [];

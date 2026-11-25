@@ -9,7 +9,6 @@ Op_Wire :: union {
 	Add_Op_Wire,
 	Update_Op_Wire,
 	Delete_Op_Wire,
-	Clear_Op_Wire,
 	Meta_Op_Wire,
 	Batch_Op_Wire,
 }
@@ -32,11 +31,6 @@ Delete_Op_Wire :: struct {
 	op_id: string,
 	type:  core.Op_Type,
 	id:    string,
-}
-
-Clear_Op_Wire :: struct {
-	op_id: string,
-	type:  core.Op_Type,
 }
 
 Meta_Op_Wire :: struct {
@@ -124,9 +118,6 @@ op_wire :: proc(op: core.Op, allocator := context.allocator) -> Op_Wire {
 
 	case .delete:
 		return Delete_Op_Wire{op.op_id, op.type, op.id}
-
-	case .clear:
-		return Clear_Op_Wire{op.op_id, op.type}
 
 	case .meta:
 		patch := op.meta.? or_else {}

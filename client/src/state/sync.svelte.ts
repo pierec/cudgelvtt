@@ -259,10 +259,6 @@ export class Sync {
     applyOpEvent(this.model, event);
     this.meta = this.model.meta;
 
-    if (event.op.type === "clear") {
-      this.history.clear();
-    }
-
     const own = event.client_id === this.model.clientId;
     this.opsApplied.emit({ event, before, after: this.model.objects, own, peers: this.model.peers });
     this.outbox.acknowledge(event.op.op_id);

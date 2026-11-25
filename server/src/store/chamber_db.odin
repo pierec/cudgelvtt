@@ -49,7 +49,6 @@ UPDATE_META :: "UPDATE meta SET value = ?2 WHERE key = ?1"
 UPSERT_META :: "INSERT OR REPLACE INTO meta (key, value) VALUES (?1, ?2)"
 UPSERT_OBJECT :: "INSERT OR REPLACE INTO objects (id, kind, parent, x, y, w, h, rot, z, props) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
 DELETE_OBJECT :: "DELETE FROM objects WHERE id = ?1"
-DELETE_ALL_OBJECTS :: "DELETE FROM objects"
 BUSY_TIMEOUT_MS :: 1000
 
 @(default_calling_convention = "c")
@@ -338,7 +337,6 @@ Op_Statements :: struct {
 	upsert_meta:    rawptr,
 	upsert:         rawptr,
 	remove:         rawptr,
-	remove_all:     rawptr,
 	oldest_op:      rawptr,
 	remove_through: rawptr,
 }
@@ -461,7 +459,6 @@ prepare_op_statements :: proc(db: rawptr, statements: ^Op_Statements) -> c.int {
 		{UPSERT_META, &statements.upsert_meta},
 		{UPSERT_OBJECT, &statements.upsert},
 		{DELETE_OBJECT, &statements.remove},
-		{DELETE_ALL_OBJECTS, &statements.remove_all},
 		{SELECT_OLDEST_OP, &statements.oldest_op},
 		{DELETE_OPS_THROUGH, &statements.remove_through},
 	}
@@ -484,7 +481,6 @@ finalize_op_statements :: proc(statements: Op_Statements) {
 	sqlite3_finalize(statements.upsert_meta)
 	sqlite3_finalize(statements.upsert)
 	sqlite3_finalize(statements.remove)
-	sqlite3_finalize(statements.remove_all)
 	sqlite3_finalize(statements.oldest_op)
 	sqlite3_finalize(statements.remove_through)
 }
@@ -534,13 +530,6 @@ write_change :: proc(statements: Op_Statements, change: Pending_Change) -> Ops_W
 		}
 
 		if write := write_meta(statements.upsert_meta, "skull", meta.skull); write != .written {
-			return write
-		}
-	}
-
-	if change.cleared {
-		sqlite3_reset(statements.remove_all)
-		if write := step_write(statements.remove_all); write != .written {
 			return write
 		}
 	}

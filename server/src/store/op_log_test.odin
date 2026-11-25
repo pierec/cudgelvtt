@@ -12,9 +12,9 @@ import "../core"
 LONG_AGO :: 1_000_000
 
 applied_op_record :: proc(seq: i64, client_id: string, applied_at: time.Time) -> Pending_Op {
-	op := core.Op{op_id = fmt.tprintf("op-%d", seq), type = .clear}
+	op := core.Op{op_id = fmt.tprintf("op-%d", seq), type = .meta}
 
-	return pending_op_record("AAAAAAAA", core.Op_Applied{seq, client_id, op, nil}, {cleared = true}, applied_at, context.temp_allocator)
+	return pending_op_record("AAAAAAAA", core.Op_Applied{seq, client_id, op, nil}, {}, applied_at, context.temp_allocator)
 }
 
 applied_seqs :: proc(first: i64, last: i64, applied_at: time.Time) -> []Pending_Op {

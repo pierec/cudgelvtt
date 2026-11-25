@@ -163,10 +163,6 @@ export function applyToObjects(objects: Map<string, BoardObject>, op: AppliedOp,
         objects.delete(id);
       }
       break;
-
-    case "clear":
-      objects.clear();
-      break;
   }
 
   for (const effect of effects) {

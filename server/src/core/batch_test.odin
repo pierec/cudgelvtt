@@ -196,7 +196,7 @@ a_batch_holds_only_object_ops :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	invalid := []Op{batch_op("b-1"), batch_op("b-2", Op{type = .clear}), batch_op("b-3", Op{type = .meta, meta = Meta_Patch{name = "Hall"}}), batch_op("b-4", batch_op("", add_op("", test_note("a"))))}
+	invalid := []Op{batch_op("b-1"), batch_op("b-2", Op{type = .meta, meta = Meta_Patch{name = "Hall"}}), batch_op("b-3", batch_op("", add_op("", test_note("a"))))}
 	for batch in invalid {
 		_, rejection := submit_op(&chambers, chamber, client, batch)
 		testing.expect_value(t, rejection, Op_Rejection.invalid_payload)

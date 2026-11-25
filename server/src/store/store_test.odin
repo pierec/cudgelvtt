@@ -1179,7 +1179,7 @@ committed_changes_maintain_the_objects_projection :: proc(t: ^testing.T) {
 	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(4, {removed = {"a"}}))
 	testing.expect_value(t, projected_objects(db_path).count, 1)
 
-	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(5, {cleared = true}))
+	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(5, {removed = {"b"}}))
 	testing.expect_value(t, projected_objects(db_path).count, 0)
 	testing.expect_value(t, loaded_seq(&store, "AAAAAAAA"), 5)
 }
@@ -1348,8 +1348,8 @@ appended_ops_stay_unwritten_until_the_writer_writes_them :: proc(t: ^testing.T) 
 
 	testing.expect(t, !port.has_unwritten_ops(port.user_data, "AAAAAAAA"))
 
-	applied := core.Op_Applied{seq = 1, client_id = "client", op = core.Op{op_id = "op-1", type = .clear}}
-	port.append_op(port.user_data, "AAAAAAAA", applied, core.Projection_Change{cleared = true})
+	applied := core.Op_Applied{seq = 1, client_id = "client", op = core.Op{op_id = "op-1", type = .meta}}
+	port.append_op(port.user_data, "AAAAAAAA", applied, core.Projection_Change{})
 	testing.expect(t, port.has_unwritten_ops(port.user_data, "AAAAAAAA"))
 	testing.expect(t, !port.has_unwritten_ops(port.user_data, "BBBBBBBB"))
 

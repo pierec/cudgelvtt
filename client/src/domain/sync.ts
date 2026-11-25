@@ -420,7 +420,7 @@ export function createOutbox(
   }
 
   // Absorbs or cancels the new op against the unposted ops before it ([SYNC-16c], [SYNC-16d]); the in-flight op,
-  // `meta`, `clear` and `batch` ops take no part ([SYNC-16g]). Returns true when the new op itself is discarded.
+  // `meta` and `batch` ops take no part ([SYNC-16g]). Returns true when the new op itself is discarded.
   function absorb(entry: OutboxEntry): boolean {
     const op = entry.op;
 

@@ -60,7 +60,7 @@ describe("applying events", () => {
     expect(ownName(model)).toBe("");
   });
 
-  it("adds, updates, deletes and clears objects from op events and takes their seq", () => {
+  it("adds, updates and deletes objects from op events and takes their seq", () => {
     const model = createModel();
     applySnapshot(model, snapshot());
 
@@ -73,10 +73,6 @@ describe("applying events", () => {
 
     applyOpEvent(model, opEvent(7, { op_id: "c", type: "delete", id: "m" }));
     expect(model.objects.has("m")).toBe(false);
-
-    applyOpEvent(model, opEvent(8, { op_id: "d", type: "clear" }));
-    expect(model.objects.size).toBe(0);
-    expect(model.seq).toBe(8);
   });
 
   it("merges a meta patch into the chamber meta", () => {
