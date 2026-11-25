@@ -191,11 +191,6 @@ def _(vtt: Vtt, who: str, seconds: float):
     assert not stream.closed, f"{who}'s event stream closed while waiting"
 
 
-@when(rx("{who} clears the chamber", who=WHO()))
-def _(vtt: Vtt, who: str):
-    vtt.post_op(who, objs.clear_op())
-
-
 @when(
     rx(
         "{who} adds a note {nick} at {at} with op id {op_id}",
@@ -353,7 +348,6 @@ def malformed_batches() -> dict[str, dict]:
 
     return {
         "with no ops": {**objs.batch_op([]), "ops": []},
-        "holding a clear": objs.batch_op([objs.clear_op()]),
         "holding a meta": objs.batch_op([objs.meta_op(name="Elsewhere")]),
         "holding a batch": objs.batch_op([nested]),
         "holding an op with an op id": {**objs.batch_op([]), "ops": [{**inner_note, "op_id": objs.new_id()}]},

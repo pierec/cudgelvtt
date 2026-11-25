@@ -149,10 +149,6 @@ def delete_op(object_id: str, op_id: str | None = None) -> JSON:
     return {"op_id": op_id or new_id(), "type": "delete", "id": object_id}
 
 
-def clear_op(op_id: str | None = None) -> JSON:
-    return {"op_id": op_id or new_id(), "type": "clear"}
-
-
 def meta_op(op_id: str | None = None, **patch: Any) -> JSON:
     return {"op_id": op_id or new_id(), "type": "meta", "patch": patch}
 

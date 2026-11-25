@@ -167,11 +167,6 @@ def _(vtt: Vtt, nick: str, x: float, y: float):
     post_by_another_member(vtt, vtt.objects.update_of(nick, patch))
 
 
-@when("another member clears the chamber")
-def _(vtt: Vtt):
-    post_by_another_member(vtt, objs.clear_op())
-
-
 @given(rx("{who} pressed {history}", who=WHO(), history=HISTORY))
 def _(vtt: Vtt, who: str, history: str):
     page = vtt.chamber_page(who)

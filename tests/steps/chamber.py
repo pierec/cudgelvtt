@@ -81,7 +81,6 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "zoom_in": _name("button", "zoom +"),
     "zoom_out": _name("button", "zoom -"),
     "wordmark": _name("link", "Cudgel VTT"),
-    "clear": _name("button", "clear"),
     "chamber_name": lambda page: page.get_by_label("chamber name", exact=True),
     "snap": _name("checkbox", "snap to grid"),
     "roster_count": lambda page: page.get_by_role("button", name=re.compile(r"^\d+ connected$")),

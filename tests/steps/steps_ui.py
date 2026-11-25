@@ -714,13 +714,6 @@ def _(vtt: Vtt, who: str):
     expect_eventually(page.rename_beside_roster_count, RECEIVE_SECONDS, f"{who}'s rename button beside the roster count")
 
 
-@then(rx("{who}'s top bar has no clear control", who=WHO()))
-def _(vtt: Vtt, who: str):
-    page = page_of(vtt, who)
-    page.barrier()
-    assert page.loc("clear").count() == 0, f"{who}'s top bar still has a clear control"
-
-
 @when(rx("{who} clicks the wordmark", who=WHO()))
 @when("the visitor clicks the wordmark")
 def _(vtt: Vtt, ui_memo: JSON, who: str = VISITOR):

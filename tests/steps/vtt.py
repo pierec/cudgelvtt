@@ -73,8 +73,6 @@ class ObjectRegistry:
             nick = self.nick_of(op["id"])
             if nick is not None:
                 self.deleted.add(nick)
-        elif op["type"] == "clear":
-            self.deleted.update(self.known)
 
 
 class Vtt:
@@ -299,8 +297,6 @@ def _replay_op(state: JSON | None, op: JSON, effects: list[JSON], object_id: str
     elif op["type"] == "update" and op["id"] == object_id and state is not None:
         state = {**state, **op["patch"]}
     elif op["type"] == "delete" and op["id"] == object_id:
-        state = None
-    elif op["type"] == "clear":
         state = None
 
     for effect in effects:
