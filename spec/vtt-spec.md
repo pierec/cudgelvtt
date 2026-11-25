@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.79.
+Status: v0.81.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -51,6 +51,7 @@ Non-goals for v1 (the explicit cut line):
 - Unit conversion: "1 square = 10 ft" is implied at most; no unit is shown.
 - Stretching an image out of its aspect ratio; the server still accepts any positive image size ([OPS-10n]).
 - Client addresses in the server log; a reverse proxy logs them.
+- Cancelling or resizing an image placeholder before its add op is issued; moving it is supported, and Delete/Backspace is inert on it ([UI-5e], [UI-5f]).
 
 ---
 
@@ -78,6 +79,7 @@ Non-goals for v1 (the explicit cut line):
 | seat | One member's place at a chamber in one browser tab, from loading the page to leaving it: its event stream, undo history, selection and tools; a member may hold several |
 | selection  | The objects one seat has selected; never sent or stored           |
 | batch      | One op carrying several `add`, `update` and `delete` ops that apply together |
+| image placeholder | A client-only preview of an image add from its drop or Ctrl+V until the add is echoed or refused; it carries the id and box the add will use |
 
 ---
 
@@ -666,9 +668,13 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-4b] A note's text is sent as one `update` when its edit ends: when the note page's text field loses focus outside the page, when Esc is pressed in it ([UI-42d]), or when the selection is no longer that note alone.
 - [UI-4d] Ending an edit with unchanged text emits no op.
 - [UI-4c] Drag handles resize a note ([OBJ-9b]).
-- [UI-5] Dropping an image file on the canvas uploads it, then emits one `add` referencing it.
-- [UI-5b] Ctrl/Cmd+V with an image on the system clipboard uploads it, then emits one `add` referencing it, centered on the last pointer position over the board, or on the center of the view when the pointer is not over the board; it lands snapped per [UI-8b], parented per [ROOM-3], and becomes the only selection when its `add` event arrives ([UI-75] to [UI-75c]).
-- [UI-5c] A dropped image becomes the only selection when its `add` event arrives ([UI-75] to [UI-75c]).
+- [UI-5] Dropping an image file on the canvas shows an image placeholder at the drop, uploads the file, then emits one `add` referencing it ([UI-5c], [UI-5d]).
+- [UI-5b] Ctrl/Cmd+V with an image on the system clipboard shows a placeholder at the last pointer position over the board, or at the center of the view when the pointer is not over the board, uploads the file, then emits one `add` referencing it; the placeholder has the box the image will have ([UI-5d]), is the only selection from the keypress ([UI-24k]), and is unconfirmed work from then ([UI-70c], [UI-74e]).
+- [UI-5c] A dropped image shows a placeholder at the drop ([UI-5d]), is the only selection from the drop ([UI-24k]), and is unconfirmed work from then ([UI-70c], [UI-74e]).
+- [UI-5d] An image placeholder is a client-only preview with the id and box the eventual `add` will carry: its size comes from the local file's pixels per [OBJ-10b], and it is snapped and parented as a dropped or pasted image ([UI-8b], [UI-8e], [ROOM-3]); it sends no op until the upload succeeds.
+- [UI-5e] Moving an image placeholder before its add op is issued moves it with the same snapping and parenting as an image ([UI-8b], [UI-8e], [ROOM-3]), and the add uses the placeholder's final box and id ([UI-24q]); the selection stays on that id ([UI-24k]).
+- [UI-5f] Delete/Backspace on a selected image placeholder sends no op, aborts no upload and leaves the placeholder and selection alone.
+- [UI-5g] If an image upload fails, is refused, is never answered, or its add op settles without applying, its placeholder goes, its unconfirmed units go ([UI-70c], [UI-74e]), and the selection returns to what the action replaced ([UI-24n]); the sync rules give the notice ([SYNC-14d], [SYNC-15]).
 - [UI-6] (tombstone) withdrawn: doors are replaced by features ([UI-26]).
 - [UI-6b] (tombstone) withdrawn: a feature is deleted like any object ([UI-7b]).
 - [UI-6c] (tombstone) withdrawn: doors are replaced by features, which need no preview.
@@ -725,7 +731,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-23b] (tombstone) withdrawn: style pickup and application are gone with the paintbrush tool ([UI-23]).
 - [UI-23c] (tombstone) withdrawn: no picked-up style remains to drop ([UI-23]).
 - [UI-24] (tombstone) withdrawn: placing returns to the select tool ([UI-24g]) unless the tool is kept ([UI-24i]).
-- [UI-24b] An object this seat placed becomes the only selection when its `add` event arrives ([UI-75] to [UI-75c]); a placed note's note page takes the focus, with the caret at the end ([UI-4]).
+- [UI-24b] An object this seat places becomes the only selection when the placing action is made ([UI-24k], [UI-24n]); for an image the selection holds the placeholder's id from the drop or Ctrl+V ([UI-5b], [UI-5c]); a placed note's note page takes the focus, with the caret at the end ([UI-4]).
 - [UI-24c] With the room tool, a click on an object without a drag selects it and adds nothing, unless a polygon is being drawn ([UI-27c]).
 - [UI-24d] With the note tool, a click on a note selects it and adds nothing; a click anywhere else, including inside a room, still places a note.
 - [UI-24e] With the line tool, a click without a drag adds nothing; a click on an object selects that object.
@@ -734,6 +740,14 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-24h] When a click with the room, note, line or POI tool selects an object ([UI-24c] to [UI-24e]), the select tool becomes active.
 - [UI-24i] (tombstone) withdrawn: the `keep tool` toggle is replaced by holding Shift ([UI-24j]).
 - [UI-24j] A placement or selection made with Shift held keeps the active tool, so [UI-24g] and [UI-24h] do not apply to it; a shift-click on an object still changes the selection ([UI-24f]).
+- [UI-24k] A placing action selects its added objects as the only selection at the moment of the action, before the op's answer or any `add` event arrives ([UI-24l]); a placing action is a tool placement, a paste, a duplicate, an image drop or an image paste, and an image's selection holds the placeholder id from the drop or keypress ([UI-5d]).
+- [UI-24l] Neither the answer to this seat's op nor any event, including an `add` event, changes this seat's selection; only [UI-24n] restores a selection when an added object goes away ([UI-24k]).
+- [UI-24m] An object another member adds never becomes this seat's selection.
+- [UI-24n] When objects selected by a placing action are refused, never sent, undone, deleted, or fail their upload before this seat selects again, the selection returns to what that action replaced ([UI-24k], [UI-5g]); a later selection by this seat supersedes the restore.
+- [UI-24o] Undo and redo never select the objects they add.
+- [UI-24p] A placing action shows its added objects on the board before their `add` event arrives ([UI-71]); an image shows a placeholder from its drop or Ctrl+V ([UI-5d]); an undo or redo add is shown only when echoed.
+- [UI-24q] Once an image's add op is issued, its placeholder becomes the image's preview with the same id; edits after issue send ordinary `update` ops and leave the add op unchanged ([UI-38], [SYNC-12]).
+- [UI-24r] A later placing action takes the selection at its own moment even while an earlier action's op is still unanswered, so a run of placements never moves the selection back to an earlier one ([UI-24k], [UI-24l]).
 - [UI-25] While a room or POI is being drawn with the room or POI tool, the client shows a size readout next to it.
 - [UI-25b] While a room, POI, note or image is being resized with its handles, the client shows a size readout next to it.
 - [UI-25c] The size readout reads `<w> × <h>` in world units, each rounded to the nearest whole unit, after any grid snapping (`40 × 30`).
@@ -780,7 +794,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-34e] A pasted object lands as a dropped one does: snapped per [UI-8b] and [UI-26c], and parented per [ROOM-3]. Several pasted objects land as a group move drops them ([UI-37c], [UI-37d], [UI-37f]), with the first object copied as the dragged one.
 - [UI-34f] When the pointer is not over the board, the paste lands one square right of and below the copied objects.
 - [UI-34g] Ctrl/Cmd+V with neither a copied object nor an image on the clipboard sends no op.
-- [UI-34h] The pasted objects become the only selection when the paste is echoed ([UI-75] to [UI-75c]), except children pasted with their room ([UI-34i]).
+- [UI-34h] The pasted objects become the only selection when the paste is made ([UI-24k], [UI-24n]), except children pasted with their room ([UI-34i]).
 - [UI-34i] A copied room carries its children as they were when copied; pasting adds the room, then each child under the new room at its copied relative position.
 - [UI-34j] A pasted line end that was Attached, when copied, to an object outside the copy is Free at that object's world center at copy time, moved with the line.
 - [UI-34k] One paste is one undo step ([UNDO-3]), and each paste of the same copy adds new objects.
@@ -847,7 +861,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-48b] Duplicate takes its copy from the current selection: it neither reads nor changes the system clipboard, and a later Ctrl/Cmd+V still pastes whatever was copied last ([UI-34m]).
 - [UI-48c] The duplicate lands one square right of and below the originals ([UI-34f]); it uses no pointer position.
 - [UI-48d] A duplicate lands as a paste does: snapped per [UI-8b] and [UI-26c], parented per [ROOM-3], and, for several objects, as a group move drops them ([UI-37c], [UI-37d], [UI-37f]), with the first copied object as the dragged one.
-- [UI-48e] The duplicated objects become the only selection when the duplicate is echoed ([UI-75] to [UI-75c]), except children duplicated with their room ([UI-34h], [UI-34i]).
+- [UI-48e] The duplicated objects become the only selection when the duplicate is made ([UI-24k], [UI-24n]), except children duplicated with their room ([UI-34h], [UI-34i]).
 - [UI-48f] One duplicate is one undo step ([UNDO-3]), and each duplicate of the same selection adds new objects ([UI-34k]).
 - [UI-48g] During text entry Ctrl/Cmd+D acts on the text, never on the board ([UI-34l]).
 - [UI-49] (tombstone) withdrawn: the grid period field is gone ([OBJ-3]), and snapping is a lone checkbox ([UI-62]).
@@ -880,24 +894,30 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-69] The disconnected banner and the resyncing indicator each also say "Edits are paused." ([UI-11]).
 - [UI-70] An op this seat issued is unconfirmed from 500 ms after it was issued until it is echoed, refused, or settled by a resync snapshot ([SYNC-13]).
 - [UI-70b] An op echoed or refused within 500 ms of being issued is never unconfirmed: no object is marked for it and the unconfirmed chip does not show.
+- [UI-70c] An image add is unconfirmed work from its drop or Ctrl+V while its upload and add op are pending ([UI-5b], [UI-5c]); it ends at the add's echo or refusal, at an upload failure, at an add op settling without applying, or at a resync snapshot that already holds it, regardless of the 500 ms op rule ([UI-70]).
+- [UI-70d] From the issue of an image's add op until its unconfirmed work ends, the pending image add and that op are two separate unconfirmed units ([UI-70c], [UI-71f], [UI-74]).
 - [UI-71] While an op is unconfirmed, the board marks each object it adds or updates as changed, whether the op is plain or a batch and whether it came from a gesture, a key, the popover, undo or redo.
 - [UI-71b] While an op is unconfirmed, the board marks each object it deletes as deleting, and still draws it until the delete is echoed or refused.
 - [UI-71c] While a room delete is unconfirmed, the board also marks as deleting each object whose `parent` is that room ([ROOM-6c]).
 - [UI-71d] An unconfirmed delete marks no line whose end it would free ([LINE-4b]).
 - [UI-71e] An object that an unconfirmed op deletes is marked deleting, not changed, even when another unconfirmed op changes it.
+- [UI-71f] While an image add is unconfirmed, the board marks its placeholder or added object as changed from the drop or Ctrl+V ([UI-70c], [UI-5d], [UI-24q]).
+- [UI-71g] An object marked changed by several causes shows one changed mark; the causes do not stack visually ([UI-70d], [UI-71], [UI-72]).
 - [UI-72] Held note text ([SYNC-15f]) marks its note as changed from the moment it is held until it is committed or dropped ([SYNC-15g]).
-- [UI-73] An object's mark goes as soon as no unconfirmed op and no held note text marks it.
-- [UI-74] While any op is unconfirmed, the top bar shows a status chip reading "N unconfirmed", where N is the number of unconfirmed ops, meta ops included; with none, it shows no chip.
-- [UI-74b] The chip's accessible name is "1 change unconfirmed" for one op and "N changes unconfirmed" otherwise.
+- [UI-73] An object's mark goes as soon as no unconfirmed op, no held note text and no unconfirmed image add marks it ([UI-70c]); a placeholder's mark goes when the placeholder goes.
+- [UI-74] While any unconfirmed work exists — an unconfirmed op or an unconfirmed image add — the top bar shows a status chip reading "N unconfirmed", where N is the number of unconfirmed ops, meta ops included, plus the number of unconfirmed image adds, counted separately during their overlap ([UI-70d], [UI-74e]); with none, it shows no chip.
+- [UI-74b] The chip's accessible name is "1 change unconfirmed" for one unconfirmed unit and "N changes unconfirmed" otherwise.
 - [UI-74c] Held note text does not count toward the chip.
 - [UI-74d] While edits are paused, the chip still shows "N unconfirmed", and it never says that the connection is lost or that edits are paused ([UI-69]).
+- [UI-74e] An unconfirmed image add counts as one chip unit from its drop or Ctrl+V until its unconfirmed work ends ([UI-70c], [UI-70d]); it counts even when no op has been issued yet.
 - *(informative)* A changed object is drawn faded, at about 0.55 alpha, with a dashed outline just outside it in `--wet-ink` amber; a deleting object is a faint ghost, at about 0.22 alpha, with a dashed `--blood` outline. Marks appear and go without animation. These are code constants covered by unit tests and reviewed through screenshots.
-- *(informative)* Objects that undo, redo, paste or duplicate add are not drawn until their echo, so they carry no mark; only the chip counts their op.
-- [UI-75] An adding action's echoed objects do not become the selection when the member changed the selection after that action: a click, shift-click or drag on an object or on empty board that selects or deselects ([UI-7], [UI-7d], [UI-24c], [UI-24f], [UI-36], [UI-36b], [UI-37b]); an adding action is a placement with a tool, an image drop or paste, a paste, or a duplicate.
-- [UI-75b] An adding action's echoed objects do not become the selection when this seat made a newer adding action before that echo.
-- [UI-75c] For an image drop or paste, the action counts from the drop or the keypress, so a selection change or adding action made during the upload applies to it ([UI-75], [UI-75b]).
-- [UI-75d] Deleting the selection, or an object leaving the selection because it was deleted, does not count as changing the selection ([UI-75]).
-- *(informative)* Undo and redo neither select the objects they add nor supersede an adding action; an adding action refused before it is sent ([SYNC-15]) supersedes nothing.
+- *(informative)* Objects that undo or redo add are not drawn until their echo, so they carry no mark; only the chip counts their op. A placing action's previewed adds, including image placeholders, carry the chip's mark like any unconfirmed op ([UI-71], [UI-71f]).
+- *(informative)* A placeholder's look is a client choice reviewed through screenshots; scenarios assert its id, box, selection, mark and chip only. If the upload reports natural dimensions different from the local file's, the box stays as shown, the reported dimensions go into props, and [UI-38b] restores the ratio on the next resize.
+- [UI-75] (tombstone) withdrawn: echoes never change the selection; a placing action selects at the action ([UI-24k], [UI-24l]).
+- [UI-75b] (tombstone) withdrawn: no adding action supersedes another on echo ([UI-24l]).
+- [UI-75c] (tombstone) withdrawn: an image selects at its drop or keypress ([UI-5b], [UI-5c], [UI-24k]).
+- [UI-75d] (tombstone) withdrawn: deleting a just-placed object restores the selection it replaced ([UI-24n]).
+- *(informative)* Undo and redo neither select nor preview the objects they add ([UI-24o], [UI-24p]).
 
 ## TRACE — Traceability
 
@@ -919,6 +939,8 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.81: a placement's selection is taken at the action, not when the server answers the op. [UI-24k] now names the op's answer as well as any `add` event, [UI-24l] names the answer and keeps the [UI-24n] restore as the only exception, and [UI-24r] makes a later placement supersede an earlier one while its op is unanswered. The scenarios that let the HTTP answer drive the selection were corrected to hold the op request, so a multi-POI placement and a room placement now pin the behavior. No op, wire or storage change. Reworded [UI-24k], [UI-24l]; added [UI-24r].
+- v0.80: a placement selects the object at the action, not at its echo. Tool placements, pastes and duplicates show their adds as previews and take the selection at the action; an image drop or Ctrl+V shows a client-only placeholder with the final image's id and box, selected from the drop or keypress and movable while it uploads, with the add using its moved box. Echoes, including another member's, never change the selection. An image placeholder counts as unconfirmed work from the drop or keypress; when its add op is issued the placeholder and the op are two chip units, while the object shows one changed mark. Failure, loss, refusal, undo or deletion restores the replaced selection if the add still owns it. Delete/Backspace and resizing on a placeholder are inert in this change. No op, wire or storage change. Reworded [UI-5], [UI-5b], [UI-5c], [UI-24b], [UI-34h], [UI-48e], [UI-73], [UI-74], [UI-74b]; tombstoned [UI-75] to [UI-75d]; added [UI-5d] to [UI-5g], [UI-24k] to [UI-24q], [UI-70c], [UI-70d], [UI-71f], [UI-71g], [UI-74e].
 - v0.79: an adding action no longer overrides a selection the member made while waiting for it. Before, on a slow connection, every echoed placement, paste, duplicate or image took the selection, even after the member had selected something else. Now the objects an adding action adds become the selection on echo only if the member has not selected, shift-selected, marquee-selected or deselected anything since the action, and only if it is this seat's newest adding action, so a run of placements no longer moves the selection through each one as they are confirmed. For an image, the action counts from the drop or Ctrl+V, so the upload is included. Deleting the selection does not count as changing it. Undo and redo still never select. A dropped image's selection on echo is now stated. A placed note's page still opens at placement. No op, wire or storage change. Reworded [UI-5b], [UI-24b], [UI-34h], [UI-48e]; added [UI-5c], [UI-75] to [UI-75d].
 - v0.78: a seat shows which of its work the server has not confirmed. Once an op has gone 500 ms without its echo or refusal, every object it adds or updates is drawn faded with an amber dashed outline, and every object it deletes, including the children of a deleted room, becomes a faint ghost with a red dashed outline until the delete is echoed or refused. Held note text marks its note the same way. Marks go without animation as soon as nothing unconfirmed touches the object. A status chip in the top bar reads "N unconfirmed", counting unconfirmed ops including meta ops but not held text; it stays while edits are paused and never repeats the banner's offline message. A healthy network shows nothing. Only the 500 ms threshold is normative; the look is reviewed through screenshots. Sync rules are unchanged: when ops are sent, resent or refused, and when edits pause. Known gap: undo, redo, paste and duplicate send their adds without a preview, so the added objects are not drawn, and so not marked, until their echo; an undo or redo that moves an object marks it where it is still drawn. With one op in flight ([SYNC-10]), confirmations queue up behind a slow op, and the marks make that visible. No wire or storage change. Reworded [UI-13]; added [UI-70], [UI-70b], [UI-71] to [UI-71e], [UI-72], [UI-73], [UI-74] to [UI-74d].
 - v0.77: a seat resends an op the server never answered (a failed request, no response within the client's timeout, or a 502, 503 or 504 from a gateway without an error code), with the same `op_id` and with `age_ms` on resends only, in order and one op in flight, keeping the op's preview until it is echoed or refused; the server's dedupe applies a resent op once. A `stale_op` answer says the change was not confirmed in time, since the op may already have applied. One unanswered op no longer drops the event stream, so it no longer costs a resync and the undo history; a second in a row still does, and a reopened stream resends at once. Image uploads are not retried. While the stream is disconnected or resyncing, edits are paused and refused with a notice, and the banner and the resyncing indicator say so; a gesture under way is refused at release, note text is held, drawn on the note and committed after the resync, and the chamber name field keeps its text. An op still being resent does not pause edits. Known gap: tabs of one browser share a `client_id`, so another tab sending 16 ops during a resend can push the op out of the [OPS-8] dedupe window and let it apply twice; this is accepted as rare. No wire or storage change. Added [SYNC-13] to [SYNC-13g], [SYNC-14] to [SYNC-14d], [SYNC-15] to [SYNC-15h], [UI-69].
