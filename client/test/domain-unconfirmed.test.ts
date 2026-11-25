@@ -7,8 +7,8 @@ import { line, note, objectsOf, room } from "./domain-fixtures";
 
 const objects = objectsOf(room("hall", 0, 0, 100, 100), note("child", 10, 10, { parent: "hall" }), note("a", 200, 0), note("b", 300, 0), line("rope", 0, 0, [{ object: "hall" }, { object: "a" }]));
 
-const marksOf = (unconfirmed: SubmittedOp[], previews = [createPreview()], held: string[] = []) => {
-  const marks = unconfirmedMarks({ objects, previews, unconfirmed, held });
+const marksOf = (unconfirmed: SubmittedOp[], previews = [createPreview()], held: string[] = [], imageAdds: string[] = []) => {
+  const marks = unconfirmedMarks({ objects, previews, unconfirmed, held, imageAdds });
 
   return { changed: [...marks.changed].sort(), deleting: [...marks.deleting].sort() };
 };
@@ -51,6 +51,10 @@ describe("unconfirmed marks", () => {
 
   it("marks a note whose text is held as changed", () => {
     expect(marksOf([], undefined, ["a"])).toEqual({ changed: ["a"], deleting: [] });
+  });
+
+  it("marks a pending image add once even when its op also marks it", () => {
+    expect(marksOf([{ op_id: "op1", type: "add", object: note("a", 200, 0) }], undefined, [], ["a", "a"])).toEqual({ changed: ["a"], deleting: [] });
   });
 
   it("marks only objects the board shows, and nothing for a meta op", () => {

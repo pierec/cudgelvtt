@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { appliedOps } from "../src/domain/batch";
+import { createPreview } from "../src/domain/model";
 import type { PlayfulNotice } from "../src/domain/skull-notices";
 import { RECONNECT_DELAYS_MS } from "../src/domain/sync";
 import type { Peer, Presence } from "../src/domain/wire";
@@ -112,6 +112,7 @@ function seat() {
       return () => void timers.delete(run);
     },
     navigate: () => {},
+    imageSize: async () => ({ width: 40, height: 20 }),
     clip: () => {
       const clip = { playing: false };
       clips.push(clip);
@@ -327,10 +328,10 @@ describe("wiring", () => {
     expect(commits).toEqual([["n", "new"]]);
   });
 
-  it("selects this seat's own add when it is echoed", () => {
+  it("leaves the selection alone when this seat's add is echoed", () => {
     const { opShown, settled, selection } = wired();
     selection.select(["old"]);
-    selection.expectOnEcho(selection.beginAdding(), ["a"]);
+    selection.placed(["a"]);
     const applied = ownAdd("a");
 
     opShown.emit(applied);
@@ -339,15 +340,16 @@ describe("wiring", () => {
     expect(selection.ids).toEqual(["a"]);
   });
 
-  it("selects nothing for an add whose op settled without an echo", () => {
+  it("restores the earlier selection when an add's op is refused", () => {
     const { opShown, settled, selection } = wired();
-    selection.expectOnEcho(selection.beginAdding(), ["a"]);
+    selection.select(["old"]);
+    selection.placed(["a"]);
     const applied = ownAdd("a");
 
     settled.emit({ op: applied.event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false } });
     opShown.emit(applied);
 
-    expect(selection.ids).toEqual([]);
+    expect(selection.ids).toEqual(["old"]);
   });
 
   it("settles the op on the board once it is echoed or refused", () => {
@@ -359,17 +361,17 @@ describe("wiring", () => {
     expect(settledOps).toEqual(["add-a"]);
   });
 
-  it("selects an own echoed add only once the op is shown", () => {
-    const { opApplied, selection } = wired();
-    selection.expectOnEcho(selection.beginAdding(), ["a"]);
-    const { event, before, after, own } = ownAdd("a");
+  it("restores the earlier selection when the board drops an add from another member's delete", () => {
+    const { boardChanged, selection } = wired();
+    selection.select(["old"]);
+    selection.placed(["a"]);
 
-    opApplied.emit({ event, before, after, own, peers: [ALICE] });
+    boardChanged.emit({ shown: objectsOf(room("old", 0, 0, 10, 10)) });
 
-    expect(selection.ids).toEqual([]);
+    expect(selection.ids).toEqual(["old"]);
   });
 
-  it("shows an own echoed add that ends a note edit with the layout from before the op", async () => {
+  it("shows an add whose placement ended a note edit with the layout from before the op", async () => {
     const { server, chamber } = seat();
     const renderListsBefore: unknown[] = [];
     chamber.board.opShown.on(({ renderListBefore }) => void renderListsBefore.push(renderListBefore));
@@ -379,7 +381,10 @@ describe("wiring", () => {
     chamber.selection.select(["n"]);
     chamber.notes.begin("n");
     chamber.notes.text = "a longer text";
-    chamber.selection.expectOnEcho(chamber.selection.beginAdding(), ["a"]);
+    const preview = createPreview();
+    preview.adds.set("a", room("a", 200, 0, 10, 10));
+    chamber.board.addPreview(preview, "add-a");
+    chamber.selection.placed(["a"]);
     const laidOutBefore = chamber.board.renderList;
 
     server.send("op", opEvent(2, { op_id: "add-a", type: "add", object: room("a", 200, 0, 10, 10) }, [], "me"));
@@ -473,29 +478,29 @@ describe("disposing", () => {
     wiring.toolChanged.emit({ tool: "room" });
     wiring.pressed.emit();
     const applied = ownAdd("a");
-    wiring.selection.expectOnEcho(wiring.selection.beginAdding(), ["a"]);
+    wiring.selection.placed(["a"]);
     wiring.opShown.emit(applied);
-    wiring.settled.emit({ op: applied.event.op, outcome: { refusal: null, unsent: false, ignored: false } });
+    wiring.settled.emit({ op: applied.event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false } });
 
     expect(wiring.notices.items).toEqual([]);
     expect(wiring.playful.items).toEqual([]);
     expect(wiring.plays()).toBe(0);
     expect(wiring.naming.prompt.open).toBe(false);
-    expect(wiring.selection.ids).toEqual(["n"]);
+    expect(wiring.selection.ids).toEqual(["a"]);
     expect(wiring.notes.edit).toMatchObject({ id: "n" });
     expect(wiring.notes.pending).toBeNull();
     expect(wiring.commits).toEqual([]);
     expect(wiring.settledOps).toEqual([]);
   });
 
-  it("forgets no awaited echo once the wiring is removed", () => {
+  it("restores no selection once the wiring is removed", () => {
     const { settled, selection, unwire } = wired();
     const applied = ownAdd("a");
-    selection.expectOnEcho(selection.beginAdding(), ["a"]);
+    selection.select(["old"]);
+    selection.placed(["a"]);
 
     unwire();
     settled.emit({ op: applied.event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false } });
-    selection.selectEchoed(appliedOps(applied.event));
 
     expect(selection.ids).toEqual(["a"]);
   });

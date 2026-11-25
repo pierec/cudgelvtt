@@ -1,10 +1,11 @@
 // What a click, a double click or a dropped file does with each tool.
 
 import { MIN_POLYGON_POINTS, dropPatch, gridPoint, polygonVertices, reshapedPolygon, snapPeriod, wallSnap } from "../domain/geometry";
+import { droppedImageAdd, issuedImageAdd, pastedImageAdd } from "../domain/image-add";
 import { withBends } from "../domain/lines";
-import { newClickedRoom, newPoi, newImage, newNote, poiShapeOf, roomShapeOf } from "../domain/model";
+import { newClickedRoom, newPoi, newNote, poiShapeOf, roomShapeOf } from "../domain/model";
 import type { BoxKind } from "../domain/model";
-import type { AddingAction } from "../domain/selection-on-echo";
+import type { AddingAction } from "../domain/selection-restore";
 import { UPLOAD_UNANSWERED, newId } from "../domain/sync";
 import type { BoardObject, LineProps, NewObject, ObjectPatch, Point, UploadedImage } from "../domain/wire";
 import { updateOf } from "../domain/wire";
@@ -15,7 +16,7 @@ import { entryUnder, lineBendUnder, polygonHandleUnder, resizeHandleUnder } from
 import { drawnOn } from "./polygon";
 import type { Drawing } from "./polygon";
 
-// Adds `object`, shown where it lands until its `add` is echoed or refused.
+// Adds `object`, shown where it lands until its `add` is echoed or refused, and selected from the click.
 function place(ctx: ToolContext, object: NewObject, action?: AddingAction): void {
   ctx.submit([{ type: "add", object }], action);
 }
@@ -214,31 +215,42 @@ async function uploaded(ctx: ToolContext, file: Blob): Promise<UploadedImage | n
   return null;
 }
 
-// A dropped image is uploaded, then added with its top-left corner where it was dropped, snapped to the half-grid
-// as a moved one is ([UI-5], [UI-8d], [UI-8e]). The adding action counts from the drop ([UI-75c]).
+// A dropped image shows a placeholder with its final id and box at the drop, then uploads and adds it if it can
+// ([UI-5], [UI-5c], [UI-5d]). The placeholder is selected from the drop ([UI-24k]).
 export async function placeImage(ctx: ToolContext, file: Blob, dropped: Point): Promise<void> {
   const action = ctx.beginAdding();
+  const id = newId();
+  const placeholder = droppedImageAdd(id, await ctx.imageSize(file), dropped, ctx.shown, ctx.grid());
+
+  ctx.beginImageAdd(placeholder);
+
   const image = await uploaded(ctx, file);
   if (!image) {
+    ctx.endImageAdd(id);
     return;
   }
 
-  const placed = newImage(newId(), dropped.x, dropped.y, image);
+  const current = ctx.imageAddObject(id) ?? placeholder;
 
-  place(ctx, { ...placed, ...dropPatch(placed, dropped, ctx.shown, ctx.grid()) } as NewObject, action);
+  ctx.submit([{ type: "add", object: issuedImageAdd(current, image) }], action);
 }
 
-// A pasted image is uploaded, then pasted as a copied object is, centered on `at` ([UI-5b]). The adding action counts
-// from the keypress ([UI-75c]).
+// A pasted image shows a placeholder centered on `at` with its final id and box, then uploads and adds it if it can
+// ([UI-5b], [UI-5d]). The placeholder is selected from the keypress ([UI-24k]).
 export async function pasteImage(ctx: ToolContext, file: Blob, at: Point): Promise<void> {
   const action = ctx.beginAdding();
+  const id = newId();
+  const placeholder = pastedImageAdd(id, await ctx.imageSize(file), at, ctx.shown, ctx.grid());
+
+  ctx.beginImageAdd(placeholder);
+
   const image = await uploaded(ctx, file);
   if (!image) {
+    ctx.endImageAdd(id);
     return;
   }
 
-  const object = newImage(newId(), 0, 0, image);
-  const center = { x: object.w / 2, y: object.h / 2 };
+  const current = ctx.imageAddObject(id) ?? placeholder;
 
-  ctx.paste({ objects: [object], center }, at, action);
+  ctx.submit([{ type: "add", object: issuedImageAdd(current, image) }], action);
 }

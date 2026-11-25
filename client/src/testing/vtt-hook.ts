@@ -56,7 +56,7 @@ export function installVttHook(chamber: Chamber): void {
     get unconfirmed() {
       const { changed, deleting } = chamber.marks();
 
-      return { count: chamber.unconfirmedOps.count, changed: [...changed], deleting: [...deleting] };
+      return { count: chamber.unconfirmedOps.count + chamber.pendingImages.count, changed: [...changed], deleting: [...deleting] };
     },
     worldToScreen: (x: number, y: number): Point => worldToScreen(chamber.board.view, x, y),
   };

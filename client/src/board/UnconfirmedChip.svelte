@@ -1,11 +1,7 @@
 <script lang="ts">
-  import type { UnconfirmedOps } from "../state/unconfirmed-ops.svelte";
+  // How many unconfirmed units this seat has: ops and image adds begun before their work ends ([UI-74], [UI-74e]).
 
-  // How many of this seat's ops the server has not confirmed ([UI-74], [UI-74b]); nothing while there are none.
-
-  let { unconfirmed }: { unconfirmed: UnconfirmedOps } = $props();
-
-  const count = $derived(unconfirmed.count);
+  let { count }: { count: number } = $props();
   const name = $derived(count === 1 ? "1 change unconfirmed" : `${count} changes unconfirmed`);
 </script>
 

@@ -29,7 +29,7 @@ export interface Wiring {
   snapshot: Listenable<SnapshotApplied>;
   board: Pick<Board, "changed" | "opShown" | "settle">;
   interaction: Pick<Interaction, "toolChanged" | "pressed" | "noteRequested">;
-  selection: Pick<Selection, "changed" | "prune" | "selectEchoed" | "forget">;
+  selection: Pick<Selection, "changed" | "prune" | "settle">;
   notes: Pick<NoteEditor, "request" | "finish" | "cancelRequest" | "finishUnlessOnly" | "cancelRequestUnlessFor" | "dropIfGone">;
   heldNotes: Pick<HeldNotes, "release">;
   naming: Pick<Naming, "nameIfLostSoul">;

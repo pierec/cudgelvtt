@@ -2,14 +2,15 @@
 // shows over it, and every command the tools give recorded in order.
 
 import type { Clipping } from "../src/domain/clipboard";
+import type { ImageSize } from "../src/domain/image-add";
 import type { Objects } from "../src/domain/geometry";
-import { previewedObjects } from "../src/domain/model";
+import { createPreview, previewedObjects } from "../src/domain/model";
 import type { Preview, Style } from "../src/domain/model";
-import type { AddingAction } from "../src/domain/selection-on-echo";
+import type { AddingAction } from "../src/domain/selection-restore";
 import type { Upload } from "../src/domain/sync";
 import { createView, viewScale } from "../src/domain/view";
 import type { View } from "../src/domain/view";
-import type { BoardObject, ObjectOpDraft, Point } from "../src/domain/wire";
+import type { BoardObject, NewObject, ObjectOpDraft, Point } from "../src/domain/wire";
 import { layout } from "../src/render/layout";
 import type { RenderItem } from "../src/render/layout";
 import { POINT_DOT_RADIUS } from "../src/render/style";
@@ -23,6 +24,7 @@ export interface FakeContextOptions {
   grid?: number;
   style?: Style;
   upload?: Upload;
+  imageSize?: ImageSize;
 }
 
 export type Command =
@@ -30,17 +32,22 @@ export type Command =
   | { name: "toggle"; id: string }
   | { name: "submit"; ops: readonly ObjectOpDraft[]; action?: AddingAction }
   | { name: "paste"; clipping: Clipping; at: Point; action?: AddingAction }
+  | { name: "beginImageAdd"; object: NewObject }
+  | { name: "moveImageAdd"; id: string; object: NewObject }
+  | { name: "endImageAdd"; id: string }
   | { name: "requestNote"; id: string; caret?: number }
   | { name: "refused"; code: string }
   | { name: "toolDone" };
 
-export function fakeContext(objects: readonly BoardObject[], { selection = [], grid = 0, style = {}, upload = { unreachable: true } }: FakeContextOptions = {}) {
+export function fakeContext(objects: readonly BoardObject[], { selection = [], grid = 0, style = {}, upload = { unreachable: true }, imageSize = { width: 40, height: 20 } }: FakeContextOptions = {}) {
   const committed: Objects = objectsOf(...objects);
   const previews: Preview[] = [];
   const commands: Command[] = [];
   let selected = [...selection];
   let view: View = createView();
   let actions = 0;
+  const imageAdds = new Map<string, NewObject>();
+  const imagePreviews = new Map<string, Preview>();
 
   const shown = (): Objects => previewedObjects(committed, previews);
   const renderList = (): RenderItem[] => layout(shown(), textMeasure, viewScale(view));
@@ -83,6 +90,34 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
     },
     submit: (ops, action) => void commands.push(action === undefined ? { name: "submit", ops } : { name: "submit", ops, action }),
     paste: (clipping, at, action) => void commands.push(action === undefined ? { name: "paste", clipping, at } : { name: "paste", clipping, at, action }),
+    imageSize: () => Promise.resolve(imageSize),
+    beginImageAdd: (object) => {
+      imageAdds.set(object.id, object);
+      const preview = createPreview();
+      preview.adds.set(object.id, object);
+      imagePreviews.set(object.id, preview);
+      previews.push(preview);
+      selected = [object.id];
+      commands.push({ name: "beginImageAdd", object });
+      commands.push({ name: "select", ids: [object.id] });
+    },
+    isImageAdd: (id) => imageAdds.has(id),
+    moveImageAdd: (id, object) => {
+      imageAdds.set(id, object);
+      imagePreviews.get(id)?.adds.set(id, object);
+      commands.push({ name: "moveImageAdd", id, object });
+    },
+    imageAddObject: (id) => imageAdds.get(id),
+    endImageAdd: (id) => {
+      imageAdds.delete(id);
+      const preview = imagePreviews.get(id);
+      if (preview) {
+        previews.splice(previews.indexOf(preview), 1);
+        imagePreviews.delete(id);
+      }
+
+      commands.push({ name: "endImageAdd", id });
+    },
     boardWithout: (preview) =>
       previewedObjects(
         committed,

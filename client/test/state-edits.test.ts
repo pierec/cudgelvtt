@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { appliedOps } from "../src/domain/batch";
 import { createPreview, newImage } from "../src/domain/model";
 import type { ObjectOpDraft } from "../src/domain/wire";
 import { Board } from "../src/state/board.svelte";
 import { Edits } from "../src/state/edits";
+import { PendingImages } from "../src/state/pending-images.svelte";
 import { Selection } from "../src/state/selection.svelte";
 import { EDITS_PAUSED } from "../src/state/sync.svelte";
-import { note, opEvent, room } from "./domain-fixtures";
+import { note, objectsOf, room } from "./domain-fixtures";
 import { fakeSync } from "./state-fake-sync";
 import type { FakeSync } from "./state-fake-sync";
 
@@ -19,13 +19,15 @@ describe("the edits", () => {
   let sync: FakeSync;
   let board: Board;
   let selection: Selection;
+  let images: PendingImages;
   let edits: Edits;
 
   beforeEach(() => {
     sync = fakeSync();
     board = new Board(sync, textMeasure);
     selection = new Selection();
-    edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, grid: () => 20 });
+    images = new PendingImages(board, sync);
+    edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, images, grid: () => 20 });
     sync.snapshotOf(room("r", 0, 0, 40, 40), room("s", 100, 0, 40, 40), note("n", 0, 100));
   });
 
@@ -70,16 +72,34 @@ describe("the edits", () => {
     expect(board.shown.get("r")?.w).toBe(80);
   });
 
-  it("places an object in one action, shown and selected once echoed", () => {
+  it("places an object in one action, shown and selected at the action", () => {
     const placed = room("p", 200, 0, 40, 40);
 
     edits.place(placed);
 
     expect(sync.actions.map(({ ops }) => types(ops))).toEqual([["add"]]);
     expect(board.shown.has("p")).toBe(true);
-
-    selection.selectEchoed(appliedOps(opEvent(2, { op_id: sync.actions[0]!.opId, type: "add", object: placed }, [], "me")));
     expect(selection.ids).toEqual(["p"]);
+  });
+
+  it("keeps the placement's selection until it vanishes", () => {
+    selection.select(["r"]);
+
+    edits.place(room("p", 200, 0, 40, 40));
+    expect(selection.ids).toEqual(["p"]);
+
+    sync.settle(sync.actions[0]!.opId);
+    expect(selection.ids).toEqual(["p"]);
+
+    selection.prune(objectsOf(room("r", 0, 0, 40, 40)));
+    expect(selection.ids).toEqual(["r"]);
+  });
+
+  it("takes a later placement's adds while an earlier op is unanswered", () => {
+    edits.place(room("p", 200, 0, 40, 40));
+    edits.place(room("q", 300, 0, 40, 40));
+
+    expect(selection.ids).toEqual(["q"]);
   });
 
   it("reorders the selection in one action", () => {
@@ -139,7 +159,7 @@ describe("the edits", () => {
     expect(edits.copySelection()).toBeNull();
   });
 
-  it("pastes a copy in one action, selecting the pasted objects once echoed", () => {
+  it("pastes a copy in one action, shown and selected at the paste", () => {
     selection.select(["r"]);
     const clipping = edits.copySelection()!;
 
@@ -147,7 +167,7 @@ describe("the edits", () => {
 
     expect(sync.actions.map(({ ops }) => types(ops))).toEqual([["add"]]);
     const added = sync.actions[0]!.ops[0]!;
-    selection.selectEchoed(appliedOps(opEvent(2, { ...added, op_id: sync.actions[0]!.opId } as never, [], "me")));
+    expect(added.type === "add" && board.shown.has(added.object.id)).toBe(true);
     expect(selection.ids).toEqual([added.type === "add" ? added.object.id : ""]);
   });
 
@@ -169,12 +189,15 @@ describe("the edits", () => {
     expect(sync.actions).toHaveLength(1);
   });
 
-  it("duplicates the selection in one action", () => {
+  it("duplicates the selection in one action, shown and selected at the duplicate", () => {
     selection.select(["r", "s"]);
 
     edits.duplicateSelection();
 
     expect(sync.actions.map(({ ops }) => types(ops))).toEqual([["add", "add"]]);
+    const added = sync.actions[0]!.ops.flatMap((op) => (op.type === "add" ? [op.object.id] : []));
+    expect(added.every((id) => board.shown.has(id))).toBe(true);
+    expect(selection.ids).toEqual(added);
   });
 
   it("sends a gesture's ops in one action, its preview kept until the op settles", () => {
@@ -205,33 +228,30 @@ describe("the edits", () => {
     expect(board.shown.get("r")?.x).toBe(0);
   });
 
-  it("selects a gesture's adds once echoed", () => {
+  it("selects a gesture's adds at the gesture's end", () => {
     const drawn = room("d", 300, 0, 40, 40);
 
-    const opId = edits.submitGesture([{ type: "add", object: drawn }], null);
+    edits.submitGesture([{ type: "add", object: drawn }], null);
 
-    selection.selectEchoed(appliedOps(opEvent(2, { op_id: opId!, type: "add", object: drawn }, [], "me")));
     expect(selection.ids).toEqual(["d"]);
   });
 
-  it("selects an echoed placement under the adding action begun before it", () => {
+  it("leaves the selection alone for an add under an action begun before it", () => {
     const placed = room("p", 200, 0, 40, 40);
     const action = selection.beginAdding();
     selection.select(["r"]);
 
     edits.submit([{ type: "add", object: placed }], action);
 
-    selection.selectEchoed(appliedOps(opEvent(2, { op_id: sync.actions[0]!.opId, type: "add", object: placed }, [], "me")));
     expect(selection.ids).toEqual(["r"]);
   });
 
-  it("supersedes no placement with an action of updates only", () => {
+  it("leaves the selection alone for an action of updates only", () => {
     const placed = room("p", 200, 0, 40, 40);
     edits.place(placed);
 
     edits.patch(sync.model.objects.get("r")!, { x: 10 });
 
-    selection.selectEchoed(appliedOps(opEvent(2, { op_id: sync.actions[0]!.opId, type: "add", object: placed }, [], "me")));
     expect(selection.ids).toEqual(["p"]);
   });
 
@@ -254,10 +274,13 @@ describe("the edits", () => {
       expect(board.shown.get("r")?.x).toBe(0);
     });
 
-    it("shows no preview of a refused placement", () => {
+    it("shows and selects no refused placement", () => {
+      selection.select(["r"]);
+
       edits.place(room("p", 300, 0, 40, 40));
 
       expect(board.shown.has("p")).toBe(false);
+      expect(selection.ids).toEqual(["r"]);
     });
 
     it("records no delete in flight, so the selection is deleted once edits resume", () => {
@@ -270,20 +293,19 @@ describe("the edits", () => {
       expect(sync.actions.map(({ ops }) => ops)).toEqual([[{ type: "delete", id: "r" }]]);
     });
 
-    it("selects nothing later for a refused paste or gesture", () => {
+    it("shows and selects neither a refused paste nor a refused gesture", () => {
       selection.select(["r"]);
       const clipping = edits.copySelection()!;
       const drawn = room("d", 300, 0, 40, 40);
+
       edits.paste(clipping, "/c/crypt", { x: 300, y: 300 });
       edits.submitGesture([{ type: "add", object: drawn }], null);
-      selection.select([]);
 
-      selection.selectEchoed(appliedOps(opEvent(2, { op_id: "other", type: "add", object: drawn }, [], "me")));
-
-      expect(selection.ids).toEqual([]);
+      expect(selection.ids).toEqual(["r"]);
+      expect([...board.shown.keys()]).toEqual(["r", "s", "n"]);
     });
 
-    it("supersedes no earlier placement with a refused one", () => {
+    it("leaves an earlier placement's selection alone when a later one is refused", () => {
       sync.editsPaused = false;
       const placed = room("p", 200, 0, 40, 40);
       edits.place(placed);
@@ -291,7 +313,6 @@ describe("the edits", () => {
 
       edits.place(room("q", 300, 0, 40, 40));
 
-      selection.selectEchoed(appliedOps(opEvent(2, { op_id: sync.actions[0]!.opId, type: "add", object: placed }, [], "me")));
       expect(selection.ids).toEqual(["p"]);
     });
   });

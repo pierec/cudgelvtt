@@ -14,6 +14,7 @@ import { Interaction } from "./interaction.svelte";
 import { Naming } from "./naming.svelte";
 import { NoteEditor } from "./note-editor.svelte";
 import { Notices } from "./notices.svelte";
+import { PendingImages } from "./pending-images.svelte";
 import type { Notice } from "./notices.svelte";
 import type { ChamberPorts, Storage } from "./ports";
 import { Selection } from "./selection.svelte";
@@ -26,6 +27,7 @@ export class Chamber {
   readonly chamberPath: string;
   readonly sync: Sync;
   readonly board: Board;
+  readonly pendingImages: PendingImages;
   readonly edits: Edits;
   readonly notices: Notices<Notice>;
   readonly playful: Notices<PlayfulNotice>;
@@ -47,7 +49,8 @@ export class Chamber {
     this.storage = ports.storage;
     this.sync = new Sync(chamberPath, ports.fetch);
     this.board = new Board(this.sync, ports.textMeasure);
-    this.edits = new Edits({ chamberPath, sync: this.sync, board: this.board, selection: this.selection, grid: () => this.interaction.grid() });
+    this.pendingImages = new PendingImages(this.board, this.sync);
+    this.edits = new Edits({ chamberPath, sync: this.sync, board: this.board, selection: this.selection, images: this.pendingImages, grid: () => this.interaction.grid() });
     this.naming = new Naming({
       rename: (name) => this.sync.rename(name),
       storage: ports.storage,
@@ -68,6 +71,8 @@ export class Chamber {
       board: this.board,
       selection: this.selection,
       edits: this.edits,
+      images: this.pendingImages,
+      imageSize: ports.imageSize,
     });
     this.unconfirmedOps = new UnconfirmedOps(this.sync, ports.timer);
     this.notices = new Notices<Notice>(ports.timer);
@@ -98,6 +103,7 @@ export class Chamber {
     this.sync.close();
     this.unwire();
     this.board.dispose();
+    this.pendingImages.dispose();
     this.edits.dispose();
     this.unconfirmedOps.dispose();
     this.notices.dispose();
@@ -107,7 +113,7 @@ export class Chamber {
 
   // The objects marked for this seat's work the server has not confirmed.
   marks(): UnconfirmedMarks {
-    return this.board.marks(this.unconfirmedOps.ops, this.heldNotes.ids());
+    return this.board.marks(this.unconfirmedOps.ops, this.heldNotes.ids(), this.pendingImages.ids);
   }
 
   // Without a valid session the chamber page is the join form, which leads back to the board once joined.

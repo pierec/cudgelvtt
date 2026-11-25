@@ -16,7 +16,7 @@ import type { Gesture, GestureOverlay, PointerAt, Tool, ToolContext } from "./co
 import { entryUnder, labelEntryUnder, lineBendUnder, lineEndUnder, polygonHandleUnder, resizeHandleUnder, selectedLabelUnder } from "./handles";
 
 // Selects `ids` unless they are already the selection, so a drag that leaves the selection as it was does not change
-// it, and an adding action's objects still become the selection on echo ([UI-75]).
+// it. Echoes never select ([UI-24l]).
 function selectUnlessSelected(ctx: ToolContext, ids: readonly string[]): void {
   if (ids.length !== ctx.selection.length || ids.some((id) => !ctx.selection.includes(id))) {
     ctx.select(ids);
@@ -280,6 +280,30 @@ function moveGesture(ctx: ToolContext, pressed: Point): Gesture | null {
   return editGesture(ctx, pressed, object, worldAnchor(object, ctx.shown), ["x", "y"], movedTo, droppedAt);
 }
 
+// Moving an image placeholder before its add op is issued changes its preview and its final box, and sends no op
+// ([UI-5e]). Once the op is issued the ordinary move gesture takes over, whose edits are updates ([UI-24q]).
+function imageAddGesture(ctx: ToolContext, pressed: Point): Gesture | null {
+  const hit = entryUnder(ctx, pressed);
+  const shown = hit ? ctx.shown.get(hit.id) : undefined;
+  if (!shown || !ctx.isImageAdd(shown.id)) {
+    return null;
+  }
+
+  const { z: _z, ...object } = shown;
+  const anchor = worldAnchor(object, ctx.shown);
+  const grab = { x: pressed.x - anchor.x, y: pressed.y - anchor.y };
+
+  return {
+    move(moved) {
+      const to = { x: moved.world.x - grab.x, y: moved.world.y - grab.y };
+
+      ctx.moveImageAdd(object.id, { ...object, ...dropPatch(object, to, ctx.shown, ctx.grid()) } as NewObject);
+    },
+
+    release: () => [],
+  };
+}
+
 // A drag that starts where a click hits no object selects the objects it encloses, or with Shift held adds them to
 // the selection ([UI-36], [UI-36b]); a press released in place leaves the click to select ([UI-7c]).
 function marqueeGesture(ctx: ToolContext, pressed: Point): Gesture {
@@ -315,6 +339,11 @@ function resizeGesture(ctx: ToolContext, pressed: Point): Gesture | null {
   }
 
   const { object, corner, at } = handle;
+  if (ctx.isImageAdd(object.id)) {
+    // A placeholder has no size of its own to change until its add is issued ([UI-5d]); resizing is inert.
+    return { move: () => {}, release: () => [] };
+  }
+
   const reach = ctx.reach(2 * HANDLE_REACH);
   const smallest: Size = { w: Math.min(reach, object.w), h: Math.min(reach, object.h) };
   const grid = snapPeriod(object.kind, ctx.grid());
@@ -434,6 +463,7 @@ export function toolGesture(ctx: ToolContext, tool: Tool, at: PointerAt): Gestur
         lineEndGesture(ctx, pressed) ??
         lineBendGesture(ctx, pressed) ??
         labelGesture(ctx, pressed) ??
+        imageAddGesture(ctx, pressed) ??
         moveGesture(ctx, pressed) ??
         marqueeGesture(ctx, pressed)
       );

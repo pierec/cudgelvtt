@@ -83,7 +83,7 @@
   });
 
   $effect(() => {
-    void [chamber.board.view, chamber.board.renderList, chamber.board.shown, chamber.selection.ids, chamber.interaction.overlay, chamber.unconfirmedOps.ops];
+    void [chamber.board.view, chamber.board.renderList, chamber.board.shown, chamber.selection.ids, chamber.interaction.overlay, chamber.unconfirmedOps.ops, chamber.pendingImages.count];
     paint();
   });
 </script>

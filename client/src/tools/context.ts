@@ -2,12 +2,13 @@
 // commands a tool may give. `Interaction` builds it; a tool never reaches past it.
 
 import type { Clipping } from "../domain/clipboard";
+import type { ImageSize } from "../domain/image-add";
 import type { Objects } from "../domain/geometry";
 import type { Preview, Style } from "../domain/model";
-import type { AddingAction } from "../domain/selection-on-echo";
+import type { AddingAction } from "../domain/selection-restore";
 import type { Upload } from "../domain/sync";
 import type { View } from "../domain/view";
-import type { ObjectOpDraft, Point } from "../domain/wire";
+import type { NewObject, ObjectOpDraft, Point } from "../domain/wire";
 import type { RenderItem } from "../render/layout";
 import type { Overlay } from "../render/overlay";
 
@@ -45,12 +46,23 @@ export interface ToolContext {
   select(ids: readonly string[]): void;
   toggle(id: string): void;
   changeView(change: (view: View) => void): void;
-  // An adding action begins now, though its ops go later, as an image's do after its upload ([UI-75c]).
+  // An adding action begins now, though its ops go later, as an image's do after its upload ([UI-5b], [UI-5c]).
   beginAdding(): AddingAction;
-  // Sends `ops` as one action, shown until it settles; `action` is the adding action they belong to, when it began
-  // earlier.
+  // Sends `ops` as one action, shown until it settles; `action` marks adds selected when it began earlier.
   submit(ops: readonly ObjectOpDraft[], action?: AddingAction): void;
   paste(clipping: Clipping, at: Point, action?: AddingAction): void;
+  // The natural pixels of a local image file, before its upload ([UI-5d]).
+  imageSize(file: Blob): Promise<ImageSize>;
+  // Shows `object` as the image add's placeholder and selects it from this action ([UI-5c], [UI-24k]).
+  beginImageAdd(object: NewObject): void;
+  // The placeholder still editable before the add op is issued.
+  isImageAdd(id: string): boolean;
+  // Restates the placeholder's box and parent as a move before issue ([UI-5e]).
+  moveImageAdd(id: string, object: NewObject): void;
+  // The placeholder's current box and id, which the add op uses ([UI-5e], [UI-24q]).
+  imageAddObject(id: string): NewObject | undefined;
+  // Ends the unconfirmed work without issuing an add ([UI-5g]).
+  endImageAdd(id: string): void;
   boardWithout(preview: Preview): Objects;
   // The note's text field is to take the focus once its page shows, with the caret at `caret`.
   requestNote(id: string, caret?: number): void;

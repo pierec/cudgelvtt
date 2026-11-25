@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { droppedImageAdd } from "../src/domain/image-add";
 import type { LineProps, Point, RoomProps } from "../src/domain/wire";
 import type { Gesture, Tool } from "../src/tools/context";
 import { toolGesture } from "../src/tools/gestures";
 import { selectedHandles } from "../src/tools/handles";
-import { line, room } from "./domain-fixtures";
+import { line, objectsOf, room } from "./domain-fixtures";
 import { NO_MODIFIERS, SHIFT, at, fakeContext } from "./tools-fake-context";
 
 type Fake = ReturnType<typeof fakeContext>;
@@ -62,6 +63,20 @@ describe("the select tool's gestures", () => {
 
     expect(gesture.overlay?.()?.sizeReadout?.text).toBe("60 × 50");
     expect(gesture.release(NO_MODIFIERS)).toMatchObject([{ type: "update", id: "r", patch: { w: 60, h: 50 } }]);
+  });
+
+  it("leaves a pending image's corner drag inert", () => {
+    const fake = fakeContext([], { imageSize: { width: 400, height: 200 } });
+    fake.ctx.beginImageAdd(droppedImageAdd("i", { width: 400, height: 200 }, { x: 0, y: 0 }, objectsOf(), 0));
+    const corner = handleAt(fake, "corner", 2);
+
+    const gesture = drag(fake, "select", corner, { x: corner.x + 20, y: corner.y + 10 });
+
+    expect(gesture.preview).toBeUndefined();
+    expect(gesture.overlay?.()).toBeUndefined();
+    expect(gesture.release(NO_MODIFIERS)).toEqual([]);
+    expect(fake.ctx.imageAddObject("i")).toMatchObject({ x: 0, y: 0, w: 100, h: 50 });
+    expect(fake.commands.filter((command) => command.name === "submit")).toEqual([]);
   });
 
   it("moves every selected object with the one dragged", () => {

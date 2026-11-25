@@ -5,14 +5,16 @@ import { copyOf, holdsImage, pasted } from "../domain/clipboard";
 import type { Clipping } from "../domain/clipboard";
 import { changedProps, createPreview } from "../domain/model";
 import type { Preview } from "../domain/model";
-import type { AddingAction } from "../domain/selection-on-echo";
+import type { AddingAction } from "../domain/selection-restore";
 import { newId } from "../domain/sync";
 import type { BoardObject, NewObject, ObjectOpDraft, ObjectPatch, Point, Props } from "../domain/wire";
 import { updateOf } from "../domain/wire";
 import type { Board } from "./board.svelte";
+import type { PendingImages } from "./pending-images.svelte";
 import { reorderedZ } from "./reorder";
 import { selectedObjects } from "./selected";
 import type { Selection } from "./selection.svelte";
+import { unsubscribeAll } from "./signal";
 import type { Unsubscribe } from "./signal";
 import type { Sync } from "./sync.svelte";
 
@@ -22,7 +24,7 @@ export interface Patching {
   patch: ObjectPatch;
 }
 
-// What the edits need of `Sync`: sending an action, reporting a refusal, and hearing that an op settled.
+// What the edits need of `Sync`: sending an action, reporting a refusal, and hearing when an op settles.
 export type EditsSync = Pick<Sync, "submitAction" | "refuse" | "settled">;
 
 // What the edits need of the board: what it shows, and showing an op's effect until it settles.
@@ -33,6 +35,7 @@ export interface EditsPieces {
   sync: EditsSync;
   board: EditsBoard;
   selection: Selection;
+  images: Pick<PendingImages, "isPlaceholder" | "issued">;
   // The grid period what this member places now snaps to ([UI-8b]).
   grid: () => number;
 }
@@ -42,25 +45,29 @@ export class Edits {
   private readonly sync: EditsSync;
   private readonly board: EditsBoard;
   private readonly selection: Selection;
+  private readonly images: EditsPieces["images"];
   private readonly grid: () => number;
   // The objects with a delete in flight, which a second delete leaves alone.
   private readonly pendingDeletes = new Set<string>();
   private readonly unsubscribe: Unsubscribe;
 
-  constructor({ chamberPath, sync, board, selection, grid }: EditsPieces) {
+  constructor({ chamberPath, sync, board, selection, images, grid }: EditsPieces) {
     this.chamberPath = chamberPath;
     this.sync = sync;
     this.board = board;
     this.selection = selection;
+    this.images = images;
     this.grid = grid;
 
-    this.unsubscribe = sync.settled.on(({ op }) => {
-      for (const sent of sentOps(op)) {
-        if (sent.type === "delete") {
-          this.pendingDeletes.delete(sent.id);
+    this.unsubscribe = unsubscribeAll([
+      sync.settled.on(({ op }) => {
+        for (const sent of sentOps(op)) {
+          if (sent.type === "delete") {
+            this.pendingDeletes.delete(sent.id);
+          }
         }
-      }
-    });
+      }),
+    ]);
   }
 
   // The edits no longer hear the sync's settled ops.
@@ -93,14 +100,17 @@ export class Edits {
     }
   }
 
-  // Adds `object`, shown where it lands until its `add` is echoed or refused, and selected on echo.
+  // Adds `object`, shown where it lands until its `add` is echoed or refused, and selected at the placing action.
   place(object: NewObject): void {
     this.submit([{ type: "add", object }]);
   }
 
-  // Sends adds and updates as one action, each shown until the op is echoed or refused, the adds selected on echo.
-  // An adding action begun earlier, at a drop before its upload, is given as `action` ([UI-75c]).
-  submit(ops: readonly ObjectOpDraft[], action?: AddingAction): void {
+  // Sends adds and updates as one action, each shown until the op is echoed or refused, and takes the adds into the
+  // selection at the action, before its answer or any echo ([UI-24k], [UI-24r]). An adding action begun earlier, before
+  // its objects can be sent, is given as `action`: those objects were selected at its beginning, not here ([UI-5b],
+  // [UI-5c]). `selected` narrows the adds that take the selection, as when a pasted room carries its children
+  // ([UI-34i]).
+  submit(ops: readonly ObjectOpDraft[], action?: AddingAction, selected?: readonly string[]): void {
     const preview = createPreview();
 
     for (const op of ops) {
@@ -116,8 +126,22 @@ export class Edits {
       return;
     }
 
-    this.expectAddsOnEcho(ops, action);
     this.board.addPreview(preview, opId);
+
+    const adds = selected ?? ops.flatMap((op) => (op.type === "add" ? [op.object.id] : []));
+
+    if (action === undefined) {
+      if (adds.length > 0) {
+        this.selection.placed(adds);
+      }
+
+      return;
+    }
+
+    // An image add was selected at its drop or keypress; the placeholder stays as its own unit until this op settles.
+    if (adds.length === 1) {
+      this.images.issued(adds[0]!, opId);
+    }
   }
 
   // Brings the selection above everything else, or sends it below, with a `z` patch per object in one action
@@ -132,7 +156,7 @@ export class Edits {
 
   // Deletes the selection with one `delete` per object, in one action ([UI-7b], [SYNC-12]).
   deleteSelection(): void {
-    const ids = this.selection.ids.filter((selected) => !this.pendingDeletes.has(selected));
+    const ids = this.selection.ids.filter((selected) => !this.pendingDeletes.has(selected) && !this.images.isPlaceholder(selected));
     if (this.sync.submitAction(ids.map((id) => ({ type: "delete", id }))) === null) {
       return;
     }
@@ -148,8 +172,8 @@ export class Edits {
   }
 
   // Duplicates the selection as a paste with no pointer: one grid step right and down, one undo step, and the
-  // duplicates selected on echo ([UI-48], [UI-48c] to [UI-48f]). The copy comes from the model, never the system
-  // clipboard ([UI-48b]).
+  // duplicates selected at the duplicate ([UI-48], [UI-48c] to [UI-48f]). The copy comes from the model,
+  // never the system clipboard ([UI-48b]).
   duplicateSelection(): void {
     const clipping = this.copySelection();
     if (clipping) {
@@ -157,9 +181,9 @@ export class Edits {
     }
   }
 
-  // Adds a copy made in chamber `from` as new objects, one undo step selecting the pasted objects ([UI-34h],
-  // [UI-34k]); a copy holding an image is refused in any other chamber, whose images it cannot reach ([UI-34n]). An
-  // adding action begun earlier, at an image's keypress before its upload, is given as `action` ([UI-75c]).
+  // Adds a copy made in chamber `from` as new objects, one undo step shown and selecting the pasted objects
+  // ([UI-34h], [UI-34k], [UI-24p]); a copy holding an image is refused in any other chamber, whose images it cannot
+  // reach ([UI-34n]). An adding action begun earlier, at an image's keypress before its upload, is given as `action`.
   paste(clipping: Clipping, from: string, at: Point | null, action?: AddingAction): void {
     if (from !== this.chamberPath && holdsImage(clipping)) {
       this.sync.refuse("image_from_another_chamber");
@@ -167,32 +191,31 @@ export class Edits {
     }
 
     const paste = pasted(clipping, at, this.board.shown, this.grid(), newId);
-    if (this.sync.submitAction(paste.objects.map((object) => ({ type: "add", object }))) !== null) {
-      this.selection.expectOnEcho(action ?? this.selection.beginAdding(), paste.selection);
-    }
+
+    this.submit(
+      paste.objects.map((object) => ({ type: "add", object })),
+      action,
+      paste.selection,
+    );
   }
 
-  // Sends what a gesture came to as one action, its adds selected on echo, and releases the gesture's preview to
-  // stay until that op settles ([SYNC-8], [SYNC-12], [SYNC-7b]); the op's id, or null when it sent nothing.
+  // Sends what a gesture came to as one action, selecting its adds at the gesture's end and keeping the gesture's
+  // preview until it settles ([UI-24k], [SYNC-8], [SYNC-12], [SYNC-7b]); the op's id, or null when it sent nothing.
   submitGesture(drafts: readonly ObjectOpDraft[], preview: Preview | null): string | null {
     const opId = this.sync.submitAction(drafts);
-    if (opId !== null) {
-      this.expectAddsOnEcho(drafts);
-    }
 
     if (preview) {
       this.board.releasePreview(preview, opId);
     }
 
-    return opId;
-  }
+    if (opId !== null) {
+      const adds = drafts.flatMap((op) => (op.type === "add" ? [op.object.id] : []));
 
-  // An action with no add is no adding action, so it supersedes none ([UI-75b]).
-  private expectAddsOnEcho(ops: readonly ObjectOpDraft[], action?: AddingAction): void {
-    const adds = ops.flatMap((op) => (op.type === "add" ? [op.object.id] : []));
-
-    if (adds.length > 0) {
-      this.selection.expectOnEcho(action ?? this.selection.beginAdding(), adds);
+      if (adds.length > 0) {
+        this.selection.placed(adds);
+      }
     }
+
+    return opId;
   }
 }

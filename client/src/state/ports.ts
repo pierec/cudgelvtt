@@ -1,5 +1,6 @@
 // What the chamber needs from the browser, injected so it runs anywhere, Vitest included.
 
+import type { ImageSize } from "../domain/image-add";
 import type { ClipFactory } from "../domain/skull-sound";
 import type { Fetch } from "../domain/sync";
 import type { TextMeasure } from "../render/layout";
@@ -8,6 +9,9 @@ import type { TextMeasure } from "../render/layout";
 export type Timer = (run: () => void, ms: number) => () => void;
 
 export type Navigate = (path: string) => void;
+
+// The natural pixels of a local image file, before it is uploaded ([UI-5d]).
+export type ImageSizeOf = (file: Blob) => Promise<ImageSize>;
 
 // Strings kept in the browser across visits; a storage that cannot be read reads as empty and one that cannot be
 // written reports false.
@@ -21,6 +25,7 @@ export interface ChamberPorts {
   fetch: Fetch;
   timer: Timer;
   navigate: Navigate;
+  imageSize: ImageSizeOf;
   clip: ClipFactory;
   storage: Storage;
 }

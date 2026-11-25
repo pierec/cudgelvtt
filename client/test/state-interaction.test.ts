@@ -1,15 +1,15 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { appliedOps } from "../src/domain/batch";
 import { UPLOAD_UNANSWERED } from "../src/domain/sync";
 import type { Upload } from "../src/domain/sync";
 import type { Point } from "../src/domain/wire";
 import { Board } from "../src/state/board.svelte";
 import { Edits } from "../src/state/edits";
 import { Interaction } from "../src/state/interaction.svelte";
+import { PendingImages } from "../src/state/pending-images.svelte";
 import { Selection } from "../src/state/selection.svelte";
 import type { Modifiers, PointerAt } from "../src/tools/context";
-import { opEvent, room } from "./domain-fixtures";
+import { room } from "./domain-fixtures";
 import { fakeSync } from "./state-fake-sync";
 import type { FakeSync } from "./state-fake-sync";
 import { NO_MODIFIERS, SHIFT } from "./tools-fake-context";
@@ -22,6 +22,7 @@ describe("the interaction", () => {
   let sync: FakeSync;
   let board: Board;
   let selection: Selection;
+  let images: PendingImages;
   let edits: Edits;
   let interaction: Interaction;
   let heard: string[];
@@ -31,7 +32,8 @@ describe("the interaction", () => {
     sync = fakeSync();
     board = new Board(sync, textMeasure);
     selection = new Selection();
-    edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, grid: () => interaction.grid() });
+    images = new PendingImages(board, sync);
+    edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, images, grid: () => interaction.grid() });
     heard = [];
     upload = { unreachable: true };
     interaction = new Interaction({
@@ -40,6 +42,8 @@ describe("the interaction", () => {
       board,
       selection,
       edits,
+      images,
+      imageSize: async () => ({ width: 400, height: 200 }),
     });
     interaction.noteRequested.on(({ id }) => void heard.push(`request ${id}`));
     interaction.toolChanged.on(({ tool }) => void heard.push(`tool ${tool}`));
@@ -56,29 +60,28 @@ describe("the interaction", () => {
 
   const sentTypes = (): string[][] => sync.actions.map(({ ops }) => ops.map((op) => op.type));
 
-  function placedAndEchoedAfter(gesture: () => void): readonly string[] {
-    const placed = room("p", 200, 200, 40, 40);
-    edits.place(placed);
+  async function selectionAfterPlacingThen(gesture: () => void): Promise<readonly string[]> {
+    edits.place(room("p", 200, 200, 40, 40));
     gesture();
-    selection.selectEchoed(appliedOps(opEvent(2, { op_id: sync.actions[0]!.opId, type: "add", object: placed }, [], "me")));
+    await Promise.resolve();
 
     return selection.ids;
   }
 
-  it("still selects a placement on echo after a drag of the only selected object", () => {
+  it("keeps a placement's selection after a drag of the only selected object", async () => {
     selection.select(["r"]);
 
-    expect(placedAndEchoedAfter(() => drag({ x: 10, y: 10 }, { x: 30, y: 30 }))).toEqual(["p"]);
+    expect(await selectionAfterPlacingThen(() => drag({ x: 200, y: 200 }, { x: 230, y: 230 }))).toEqual(["p"]);
   });
 
-  it("still selects a placement on echo after a Shift marquee enclosing nothing", () => {
+  it("keeps a placement's selection after a Shift marquee enclosing nothing", async () => {
     selection.select(["r"]);
 
-    expect(placedAndEchoedAfter(() => drag({ x: 100, y: 100 }, { x: 150, y: 150 }, SHIFT))).toEqual(["p"]);
+    expect(await selectionAfterPlacingThen(() => drag({ x: 100, y: 100 }, { x: 150, y: 150 }, SHIFT))).toEqual(["p"]);
   });
 
-  it("selects no placement on echo after a drag selecting another object", () => {
-    expect(placedAndEchoedAfter(() => drag({ x: 10, y: 10 }, { x: 30, y: 30 }))).toEqual(["r"]);
+  it("supersedes a placement's selection with a drag selecting another object", async () => {
+    expect(await selectionAfterPlacingThen(() => drag({ x: 10, y: 10 }, { x: 30, y: 30 }))).toEqual(["r"]);
   });
 
   it("starts with the select tool", () => {

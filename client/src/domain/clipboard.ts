@@ -15,7 +15,7 @@ export interface Clipping {
   center: Point;
 }
 
-// What one paste adds, in the order to send it, and the objects it selects once echoed ([UI-34h]).
+// What one paste adds, in the order to send it, and the objects it selects at the paste ([UI-34h]).
 export interface Paste {
   objects: NewObject[];
   selection: string[];

@@ -59,7 +59,7 @@
     onkeydown={revertName}
   />
   <span class="member-controls">
-    <UnconfirmedChip unconfirmed={chamber.unconfirmedOps} />
+    <UnconfirmedChip count={chamber.unconfirmedOps.count + chamber.pendingImages.count} />
     <button type="button" id="rename" onclick={() => chamber.naming.renameSelf(ownName(chamber.sync.model))}>rename</button>
     <Roster peers={chamber.sync.peers} />
     <button

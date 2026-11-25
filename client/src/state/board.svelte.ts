@@ -158,9 +158,9 @@ export class Board {
     );
   }
 
-  // The objects the board marks for the `unconfirmed` ops and the notes whose text is `held` ([UI-71] to [UI-73]).
-  marks(unconfirmed: readonly SubmittedOp[], held: Iterable<string>): UnconfirmedMarks {
-    return unconfirmedMarks({ objects: this.#shown, previews: this.previews, unconfirmed, held });
+  // The objects the board marks for unconfirmed ops, held note text and image adds ([UI-71] to [UI-73]).
+  marks(unconfirmed: readonly SubmittedOp[], held: Iterable<string>, imageAdds: Iterable<string> = []): UnconfirmedMarks {
+    return unconfirmedMarks({ objects: this.#shown, previews: this.previews, unconfirmed, held, imageAdds });
   }
 
   entryOf(id: string): RenderItem | undefined {

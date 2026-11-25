@@ -23,11 +23,13 @@ export interface UnconfirmedWork {
   unconfirmed: readonly SubmittedOp[];
   // The notes whose text is held while edits are paused ([SYNC-15f]).
   held: Iterable<string>;
+  // The image adds still unconfirmed from their drop or keypress ([UI-70c], [UI-71f]).
+  imageAdds?: Iterable<string>;
 }
 
-export function unconfirmedMarks({ objects, previews, unconfirmed, held }: UnconfirmedWork): UnconfirmedMarks {
+export function unconfirmedMarks({ objects, previews, unconfirmed, held, imageAdds = [] }: UnconfirmedWork): UnconfirmedMarks {
   const opIds = new Set(unconfirmed.map((op) => op.op_id));
-  const changed = new Set<string>(held);
+  const changed = new Set<string>([...held, ...imageAdds]);
   const deleted = new Set<string>();
 
   for (const preview of previews) {

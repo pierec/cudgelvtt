@@ -3,6 +3,7 @@
 // edits.
 
 import { GRID_PERIOD } from "../domain/geometry";
+import type { ImageSize } from "../domain/image-add";
 import type { Style } from "../domain/model";
 import type { ObjectOpDraft, Point } from "../domain/wire";
 import type { Handle } from "../render/handles";
@@ -16,6 +17,7 @@ import { drawnOn, finishPolygon } from "../tools/polygon";
 import type { Drawing } from "../tools/polygon";
 import type { Board } from "./board.svelte";
 import type { Edits } from "./edits";
+import type { PendingImages } from "./pending-images.svelte";
 import type { Selection } from "./selection.svelte";
 import { createSignal } from "./signal";
 import type { Listenable } from "./signal";
@@ -40,8 +42,10 @@ export interface InteractionPieces {
   chamberPath: string;
   sync: Pick<Sync, "model" | "refuse" | "upload">;
   board: Pick<Board, "shown" | "renderList" | "entryOf" | "scale" | "dotRadius" | "changeView" | "boardWithout" | "holdPreview" | "refresh">;
-  selection: Pick<Selection, "ids" | "select" | "toggle" | "beginAdding">;
+  selection: Pick<Selection, "ids" | "select" | "toggle" | "beginAdding" | "placed">;
   edits: Pick<Edits, "submit" | "paste" | "submitGesture">;
+  images: Pick<PendingImages, "begin" | "isPlaceholder" | "move" | "objectOf" | "end">;
+  imageSize: (file: Blob) => Promise<ImageSize>;
 }
 
 // A left press within this many CSS pixels of where it began, on each axis, at any zoom, is still a click ([UI-67]).
@@ -305,7 +309,7 @@ export class Interaction {
   }
 
   private context(mods: Modifiers): ToolContext {
-    const { chamberPath, sync, board, selection, edits } = this.pieces;
+    const { chamberPath, sync, board, selection, edits, images, imageSize } = this.pieces;
 
     return {
       get shown() {
@@ -331,6 +335,15 @@ export class Interaction {
       beginAdding: () => selection.beginAdding(),
       submit: (ops, action) => edits.submit(ops, action),
       paste: (clipping, at, action) => edits.paste(clipping, chamberPath, at, action),
+      imageSize,
+      beginImageAdd: (object) => {
+        images.begin(object);
+        selection.placed([object.id]);
+      },
+      isImageAdd: (id) => images.isPlaceholder(id),
+      moveImageAdd: (id, object) => images.move(id, object),
+      imageAddObject: (id) => images.objectOf(id),
+      endImageAdd: (id) => images.end(id),
       boardWithout: (preview) => board.boardWithout(preview),
       requestNote: (id, caret) => this.noteRequests.emit({ id, caret }),
       upload: (file) => sync.upload(file),

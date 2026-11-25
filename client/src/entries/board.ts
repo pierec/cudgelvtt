@@ -38,6 +38,11 @@ function browserPorts(textMeasure: TextMeasure): ChamberPorts {
       return () => clearTimeout(timeout);
     },
     navigate: (path) => location.assign(path),
+    imageSize: async (file) => {
+      const bitmap = await createImageBitmap(file);
+
+      return { width: bitmap.width, height: bitmap.height };
+    },
     clip: (name) => new Audio(`${import.meta.env.BASE_URL}${name}`),
     storage: browserStorage,
   };

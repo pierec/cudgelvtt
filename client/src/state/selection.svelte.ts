@@ -1,12 +1,12 @@
-// The objects this seat has selected, and the ones this seat added that it selects once their `add` is echoed.
-// Only the member's own selecting counts as changing the selection; selecting an echo and dropping what the board no
-// longer shows do not ([UI-75d]).
+// The objects this seat has selected. A placing action selects its adds at the action; answers and echoes never change
+// it, and the selection it replaced returns if those adds go before the member selects again
+// ([UI-24k], [UI-24l], [UI-24n]).
 
-import type { Applied } from "../domain/batch";
 import { sentOps } from "../domain/batch";
 import type { Objects } from "../domain/geometry";
-import { SelectionOnEcho } from "../domain/selection-on-echo";
-import type { AddingAction } from "../domain/selection-on-echo";
+import type { Outcome } from "../domain/history";
+import type { AddingAction } from "../domain/selection-restore";
+import { SelectionRestore } from "../domain/selection-restore";
 import type { SubmittedOp } from "../domain/wire";
 import { createSignal } from "./signal";
 import type { Listenable } from "./signal";
@@ -19,7 +19,8 @@ export class Selection {
   #ids = $state.raw<string[]>([]);
 
   private readonly changes = createSignal<SelectionChanged>();
-  private readonly onEcho = new SelectionOnEcho();
+  private readonly restore = new SelectionRestore();
+  private actions = 0;
 
   readonly changed: Listenable<SelectionChanged> = this.changes;
 
@@ -29,7 +30,7 @@ export class Selection {
 
   // The member selects: every selection announces itself, even of the ids already selected.
   select(ids: readonly string[]): void {
-    this.onEcho.memberChanged();
+    this.restore.memberChanged();
     this.replace(ids);
   }
 
@@ -42,34 +43,38 @@ export class Selection {
     this.select([]);
   }
 
-  // An adding action begins, at the member's gesture ([UI-75c]).
+  // Marks an adding action that begins before its objects can be sent, as an image's does at its drop.
   beginAdding(): AddingAction {
-    return this.onEcho.begin();
+    this.actions += 1;
+
+    return this.actions;
   }
 
-  // The adding action was sent; `ids` are its adds to select on echo.
-  expectOnEcho(action: AddingAction, ids: Iterable<string>): void {
-    this.onEcho.sent(action, ids);
+  // A placing action takes the selection, keeping what it replaced for as long as its adds are selected.
+  placed(ids: readonly string[]): void {
+    this.restore.placed(ids, this.#ids);
+    this.replace(ids);
   }
 
-  // Selects, as the only selection, this seat's own adds that `applied` echoes, unless the member changed the
-  // selection or made a newer adding action since ([UI-75], [UI-75b]).
-  selectEchoed(applied: readonly Applied[]): void {
-    const echoed = this.onEcho.echoed(applied.flatMap(({ op }) => (op.type === "add" ? [op.object.id] : [])));
+  // A settled op's adds no longer wait: a refused, unsent or skipped add restores what its action replaced.
+  settle(op: SubmittedOp, outcome: Required<Outcome>): void {
+    const applied = outcome.refusal === null && !outcome.unsent && !outcome.ignored;
+    const adds = sentOps(op).flatMap((sent) => (sent.type === "add" ? [sent.object.id] : []));
+    const restored = this.restore.settled(adds, applied);
 
-    if (echoed.length > 0) {
-      this.replace(echoed);
+    if (restored !== null) {
+      this.replace(restored);
     }
   }
 
-  // A settled op's adds are no longer awaited, so one refused or never sent selects nothing later.
-  forget(op: SubmittedOp): void {
-    this.onEcho.forget(sentOps(op).flatMap((sent) => (sent.type === "add" ? [sent.object.id] : [])));
-  }
-
-  // Announces only what it drops.
+  // Announces only what it drops; a selected add that went away restores the earlier selection.
   prune(shown: Objects): void {
-    if (this.ids.some((id) => !shown.has(id))) {
+    const missing = this.ids.filter((id) => !shown.has(id));
+    const restored = this.restore.dropped(missing);
+
+    if (restored !== null) {
+      this.replace(restored.filter((id) => shown.has(id)));
+    } else if (missing.length > 0) {
       this.replace(this.ids.filter((id) => shown.has(id)));
     }
   }

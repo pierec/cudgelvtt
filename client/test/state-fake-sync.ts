@@ -44,7 +44,8 @@ export function fakeSync() {
       }
 
       const opId = `op-${actions.length + 1}`;
-      actions.push({ opId, ops: [...ops], op: { op_id: opId, ...op } as SubmittedOp });
+      const sent = { op_id: opId, ...op } as SubmittedOp;
+      actions.push({ opId, ops: [...ops], op: sent });
 
       return opId;
     },
@@ -65,7 +66,7 @@ export function fakeSync() {
       opApplied.emit({ event, before, after: model.objects, own, peers: [] });
     },
 
-    // The action sent as `opId` was echoed.
+    // The action sent as `opId` was echoed, which can precede its POST answer.
     settle(opId: string): void {
       const action = actions.find((each) => each.opId === opId)!;
       settled.emit({ op: action.op, outcome: { refusal: null, unsent: false, ignored: false } });
