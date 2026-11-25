@@ -2488,6 +2488,11 @@ def _(vtt: Vtt, who: str):
     page_of(vtt, who).hold_ops_after(1)
 
 
+@given(rx("{who}'s op requests are held", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).hold_ops_after(0)
+
+
 @given(rx("{who}'s next upload is held", who=WHO()))
 def _(vtt: Vtt, who: str):
     page_of(vtt, who).hold_next_upload()
@@ -2505,8 +2510,158 @@ def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
     expect_eventually(lambda: page.held_uploads() > 0, RECEIVE_SECONDS, f"{who}'s upload waiting to be sent")
     page.release_uploads()
-    page.new_object_id_of_kind("image")
+    vtt.objects.adopt("the new image", page.new_object_id_of_kind("image"))
     page.settle()
+
+
+@when(rx("{who} drops a {width} by {height} image at {at}", who=WHO(), width=INT("width"), height=INT("height"), at=POINT()))
+@given(rx("{who} dropped a {width} by {height} image at {at}", who=WHO(), width=INT("width"), height=INT("height"), at=POINT()))
+def _(vtt: Vtt, who: str, width: int, height: int, x: float, y: float):
+    page = page_of(vtt, who)
+    page.drop_image_file(images.png(width, height), "dropped.png", "image/png", (x, y))
+    page.settle()
+
+
+@given(rx("{who} placed a POI at {at}", who=WHO(), at=POINT()))
+def _(vtt: Vtt, who: str, x: float, y: float):
+    page = page_of(vtt, who)
+    page.click_with_tool("poi", (x, y))
+    vtt.objects.adopt("the new POI", page.new_object_id_of_kind("poi"))
+
+
+@then(rx("{who}'s selection holds the new {kind} from the sent add", who=WHO(), kind=OBJECT_WORD("kind", "room", "poi", "note", "image", "line")))
+def _(vtt: Vtt, who: str, kind: str):
+    page = page_of(vtt, who)
+    object_id = page.new_object_id_of_kind(kind)
+    expect_eventually(lambda: page.selection() == [object_id], RECEIVE_SECONDS, f"{who}'s selection holding the new {kind} {object_id!r} from the sent add, not {page.selection()}")
+
+
+def drawn_new_entry(page: Chamber, object_id: str, kind: str) -> JSON | None:
+    """The render entry of an object this seat draws but the committed model does not hold."""
+    if object_id in page.model_objects():
+        return None
+
+    return next((entry for entry in page.render_list() if entry.get("id") == object_id and entry.get("kind") == kind), None)
+
+
+@then(rx("{who}'s selection holds the new {kind} on the board", who=WHO(), kind=OBJECT_WORD("kind", "room", "poi", "note", "image", "line")))
+def _(vtt: Vtt, who: str, kind: str):
+    page = page_of(vtt, who)
+
+    def holds() -> bool:
+        ids = page.selection()
+        held = drawn_new_entry(page, ids[0], kind) if len(ids) == 1 else None
+        assert held is not None, f"{who}'s selection was {described_selection(page)}, not only the new {kind} on the board"
+        return True
+
+    expect_eventually(holds, RECEIVE_SECONDS, f"{who}'s selection holding only the new {kind} on the board")
+
+
+@then(rx("{who}'s selection holds the new {kind} at {at}", who=WHO(), kind=OBJECT_WORD("kind", "room", "poi", "note", "image", "line"), at=POINT()))
+def _(vtt: Vtt, who: str, kind: str, x: float, y: float):
+    page = page_of(vtt, who)
+
+    def holds() -> bool:
+        ids = page.selection()
+        entry = drawn_new_entry(page, ids[0], kind) if len(ids) == 1 else None
+        if entry is not None:
+            center = entry["center"]
+            if approx(float(center["x"]), x) and approx(float(center["y"]), y):
+                return True
+        assert False, f"{who}'s selection was {described_selection(page)}, not the new {kind} at ({x}, {y})"
+
+    expect_eventually(holds, RECEIVE_SECONDS, f"{who}'s selection holding the new {kind} at ({x}, {y})")
+
+
+@then(rx("{who}'s board draws the new {kind} at {at}", who=WHO(), kind=OBJECT_WORD("kind", "room", "poi", "note", "image", "line"), at=POINT()))
+def _(vtt: Vtt, who: str, kind: str, x: float, y: float):
+    page = page_of(vtt, who)
+    committed = page.model_objects()
+
+    def drawn() -> bool:
+        for entry in page.render_list():
+            if entry.get("kind") != kind or entry.get("id") in committed:
+                continue
+            center = entry["center"]
+            if approx(float(center["x"]), x) and approx(float(center["y"]), y):
+                return True
+        return False
+
+    expect_eventually(drawn, RECEIVE_SECONDS, f"{who}'s board drawing the new {kind} at ({x}, {y})")
+
+
+@then(rx("{who}'s render list includes the new {kind}", who=WHO(), kind=OBJECT_WORD("kind", "room", "poi", "note", "image", "line")))
+def _(vtt: Vtt, who: str, kind: str):
+    page = page_of(vtt, who)
+    object_id = page.new_object_id_of_kind(kind)
+    expect_eventually(lambda: object_id in page.draw_order(), RECEIVE_SECONDS, f"the new {kind} {object_id!r} being in {who}'s render list")
+
+
+@given(rx("{who}'s selection holds the pending image", who=WHO()))
+@then(rx("{who}'s selection holds the pending image", who=WHO()))
+def _(vtt: Vtt, ui_memo: JSON, who: str):
+    page = page_of(vtt, who)
+
+    def pending() -> str | None:
+        ids = page.selection()
+        assert len(ids) == 1, f"{who}'s selection is {ids}, not one pending image"
+        object_id = ids[0]
+        assert object_id not in page.model_objects(), f"{object_id} is in {who}'s committed model, so it is not a pending image"
+        assert object_id in page.draw_order(), f"{who}'s board draws no placeholder for {object_id}"
+        return object_id
+
+    object_id = expect_eventually(pending, RECEIVE_SECONDS, f"{who}'s selection holding a drawn pending image")
+    vtt.objects.adopt("the pending image", object_id)
+    ui_memo["pending_image"] = object_id
+
+
+@then(rx("{who}'s pending image is at {at} sized {size}", who=WHO(), at=POINT(), size=SIZE()))
+def _(vtt: Vtt, who: str, x: float, y: float, w: float, h: float):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of("the pending image")
+
+    def fits() -> bool:
+        entries = [entry for entry in page.render_list() if entry["id"] == object_id]
+        assert entries, f"{who}'s render list has no pending image {object_id!r}"
+        corners = [(corner["x"], corner["y"]) for corner in entries[0]["corners"]]
+        left, top = min(c[0] for c in corners), min(c[1] for c in corners)
+        right, bottom = max(c[0] for c in corners), max(c[1] for c in corners)
+        return approx(left, x) and approx(top, y) and approx(right - left, w) and approx(bottom - top, h)
+
+    expect_eventually(fits, RECEIVE_SECONDS, f"{who}'s pending image being at ({x}, {y}) sized {w} by {h}")
+
+
+@when(rx("{who} drags the pending image by {delta}", who=WHO(), delta=POINT("dx", "dy")))
+def _(vtt: Vtt, who: str, dx: float, dy: float):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of("the pending image")
+    center = page.render_center(object_id)
+    page.drag_object(object_id, center_to=(center[0] + dx, center[1] + dy), intermediate=DRAG_INTERMEDIATE)
+
+
+@then(rx("the pending image is the new image"))
+def _(vtt: Vtt, ui_memo: JSON):
+    page = sole_page(vtt)
+    object_id = ui_memo.get("pending_image") or vtt.objects.id_of("the pending image")
+    added = page.new_object_id_of_kind("image")
+    assert object_id == added, f"the pending image {object_id!r} became {added!r} instead"
+
+
+@then(rx("{who}'s render list holds no image", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    images_shown = [entry["id"] for entry in page.render_list() if entry.get("kind") == "image"]
+    assert not images_shown, f"{who}'s render list still holds images {images_shown}"
+
+
+@then(rx("{who}'s board shows one changed mark on {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+    page.barrier()
+    changed = expect_unconfirmed_seam(page).get("changed") or []
+    assert changed.count(object_id) == 1, f"{who}'s board marks {nick!r} {changed.count(object_id)} times: {changed}"
 
 
 @then(rx("the selection is still {names}", names=QUOTED("names")))
@@ -2531,9 +2686,15 @@ def described_selection(page: Chamber) -> list[str]:
     """Each selected id with its kind and its position among this tab's adds, so a failure names what took the selection."""
     added = [op["object"]["id"] for op in page.sent_object_ops(since_mark=False) if op["type"] == "add"]
     objects = page.model_objects()
+    drawn = {entry.get("id"): entry for entry in page.render_list()}
     described = []
     for object_id in page.selection():
-        kind = objects.get(object_id, {}).get("kind", "unknown")
-        origin = f"add #{added.index(object_id) + 1} of {len(added)} sent" if object_id in added else "not added by this tab"
+        kind = objects.get(object_id, drawn.get(object_id, {})).get("kind", "unknown")
+        if object_id in added:
+            origin = f"add #{added.index(object_id) + 1} of {len(added)} sent"
+        elif object_id in drawn and object_id not in objects:
+            origin = "drawn, not sent"
+        else:
+            origin = "not added by this tab"
         described.append(f"{object_id} ({kind}, {origin})")
     return described
