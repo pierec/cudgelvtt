@@ -261,12 +261,6 @@ Feature: Undo and redo
     When Alice renames the chamber to "Other" in the top bar
     Then Alice's undo depth is 0
 
-  @UNDO-12b @ui
-  Scenario: A clear by someone else empties the history
-    Given Alice placed a note "Scrap"
-    When another member clears the chamber
-    Then Alice's undo depth is 0
-
   @UNDO-13 @ui
   Scenario: The keyboard shortcut undoes
     Given Alice placed a note "Scrap"

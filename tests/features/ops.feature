@@ -84,15 +84,6 @@ Feature: Operations
       | an update |
       | a delete  |
 
-  @OPS-1 @OPS-6 @API-2 @http
-  Scenario: Clear removes every object
-    Given a note "Scrap" at (1, 2)
-    And a rect room "Hall" at (0, 0) sized 40 by 20
-    When Alice clears the chamber
-    And Carol joins the chamber
-    And Carol connects
-    Then Carol's snapshot has 0 objects
-
   @OPS-1 @OPS-7 @API-2 @http
   Scenario: A meta op updates the stored chamber meta
     When Alice renames the chamber to "The Drowned Hall"
@@ -454,7 +445,6 @@ Feature: Operations
     Examples:
       | content                     |
       | with no ops                 |
-      | holding a clear             |
       | holding a meta              |
       | holding a batch             |
       | holding an op with an op id |

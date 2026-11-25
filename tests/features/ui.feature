@@ -640,10 +640,6 @@ Feature: User interface
     Then Alice's rename button is beside the roster count
 
   @UI-51 @ui
-  Scenario: The top bar has no clear control
-    Then Alice's top bar has no clear control
-
-  @UI-51 @ui
   Scenario: The top bar holds no grid or zoom controls
     Then Alice's top bar has no grid or zoom controls
 
