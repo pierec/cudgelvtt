@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 549/549. Scenarios passing: 1005/1005.
+IDs green: 577/577. Scenarios passing: 1039/1039.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -27,7 +27,7 @@ IDs green: 549/549. Scenarios passing: 1005/1005.
 | CHAM-5b | GREEN | 2 | http |
 | CHAM-5c | GREEN | 3 | http |
 | CHAM-5d | GREEN | 2 | http |
-| CHAM-6 | GREEN | 3 | http |
+| CHAM-6 | GREEN | 4 | http |
 | CHAM-6b | GREEN | 1 | ui |
 | CHAM-6c | GREEN | 1 | http |
 | CHAM-7 | GREEN | 1 | http |
@@ -66,6 +66,33 @@ IDs green: 549/549. Scenarios passing: 1005/1005.
 | SKULL-19 | GREEN | 1 | ui |
 | SKULL-20 | GREEN | 2 | ui |
 | SKULL-21 | GREEN | 2 | ui |
+| BECKON-1 | GREEN | 3 | ui |
+| BECKON-1b | GREEN | 1 | ui |
+| BECKON-2 | GREEN | 3 | http, ui |
+| BECKON-3 | GREEN | 1 | ui |
+| BECKON-4 | GREEN | 2 | ui |
+| BECKON-4b | GREEN | 1 | ui |
+| BECKON-5 | GREEN | 1 | http |
+| BECKON-5b | GREEN | 1 | http |
+| BECKON-6 | GREEN | 2 | http |
+| BECKON-6b | GREEN | 1 | http |
+| BECKON-6c | GREEN | 1 | http |
+| BECKON-7 | GREEN | 2 | http, ui |
+| BECKON-8 | GREEN | 1 | http |
+| BECKON-8b | GREEN | 1 | http |
+| BECKON-9 | GREEN | 1 | ui |
+| BECKON-9b | GREEN | 1 | ui |
+| BECKON-9c | GREEN | 1 | ui |
+| BECKON-9d | GREEN | 1 | ui |
+| BECKON-10 | GREEN | 3 | ui |
+| BECKON-10b | GREEN | 1 | http |
+| BECKON-10c | GREEN | 1 | ui |
+| BECKON-11 | GREEN | 1 | ui |
+| BECKON-11b | GREEN | 1 | ui |
+| BECKON-12 | GREEN | 1 | ui |
+| BECKON-12b | GREEN | 1 | ui |
+| BECKON-13 | GREEN | 1 | ui |
+| BECKON-14 | GREEN | 1 | ui |
 | OBJ-1 | GREEN | 1 | http |
 | OBJ-1c | GREEN | 1 | http |
 | OBJ-1b | GREEN | 1 | ui |
@@ -298,10 +325,10 @@ IDs green: 549/549. Scenarios passing: 1005/1005.
 | CONF-6 | GREEN | 2 | http |
 | CONF-6b | GREEN | 1 | http |
 | CONF-6c | GREEN | 1 | http |
-| API-1 | GREEN | 7 | http |
+| API-1 | GREEN | 8 | http |
 | API-2 | GREEN | 4 | http |
-| API-3 | GREEN | 1 | http |
-| API-4 | GREEN | 1 | http |
+| API-3 | GREEN | 2 | http |
+| API-4 | GREEN | 3 | http |
 | API-5 | GREEN | 3 | http |
 | API-6 | GREEN | 2 | http |
 | API-8 | GREEN | 4 | http |
@@ -318,6 +345,7 @@ IDs green: 549/549. Scenarios passing: 1005/1005.
 | API-10g | GREEN | 1 | http |
 | API-10h | GREEN | 1 | http |
 | API-10i | GREEN | 1 | ui |
+| API-11 | GREEN | 1 | http |
 | UI-1 | GREEN | 2 | ui |
 | UI-1b | GREEN | 3 | ui |
 | UI-1c | GREEN | 2 | ui |
@@ -387,7 +415,7 @@ IDs green: 549/549. Scenarios passing: 1005/1005.
 | UI-24f | GREEN | 3 | ui |
 | UI-24g | GREEN | 7 | ui |
 | UI-24h | GREEN | 2 | ui |
-| UI-24j | GREEN | 5 | ui |
+| UI-24j | GREEN | 6 | ui |
 | UI-24k | GREEN | 7 | ui |
 | UI-24l | GREEN | 5 | ui |
 | UI-24m | GREEN | 1 | ui |
@@ -587,6 +615,40 @@ IDs green: 549/549. Scenarios passing: 1005/1005.
 | api.feature | A malformed incoming request id is replaced with a generated one | PASS |
 | api.feature | Repeated incoming request ids are replaced with a generated one | PASS |
 | api.feature | Two requests get different generated request ids | PASS |
+| beckon.feature | A beckon at a point reaches another member | PASS |
+| beckon.feature | An object beckon reaches another member as sent | PASS |
+| beckon.feature | The beckoning member's own connections receive nothing | PASS |
+| beckon.feature | The beckon event carries no notice text | PASS |
+| beckon.feature | A beckon at an unknown id is relayed | PASS |
+| beckon.feature | A malformed signal is refused | PASS |
+| beckon.feature | A malformed beckon target is refused | PASS |
+| beckon.feature | A beckon without an open event stream is refused | PASS |
+| beckon.feature | A signal without a session is refused | PASS |
+| beckon.feature | A beckon takes no seq | PASS |
+| beckon.feature | A member who connects later receives no beckon | PASS |
+| beckon.feature | Another member sees a beckon on an object | PASS |
+| beckon.feature | A click on empty board beckons a spot | PASS |
+| beckon.feature | A click inside a room beckons the room | PASS |
+| beckon.feature | A click on a line beckons the line | PASS |
+| beckon.feature | A beckon at an object in a room sends its world box | PASS |
+| beckon.feature | A beckon at a line sends the box of its drawn path | PASS |
+| beckon.feature | Beckoning leaves the selection and the view unchanged | PASS |
+| beckon.feature | A beckon returns to the select tool | PASS |
+| beckon.feature | Shift keeps the beckon tool | PASS |
+| beckon.feature | A drag with the beckon tool beckons nothing | PASS |
+| beckon.feature | A beckon adds no undo step | PASS |
+| beckon.feature | The beckoning member's board lights the target before the answer | PASS |
+| beckon.feature | The beckoning member sees a plain confirmation | PASS |
+| beckon.feature | A refused beckon shows no confirmation | PASS |
+| beckon.feature | A beckon names its target | PASS |
+| beckon.feature | A beckon names an unlabelled image by its kind | PASS |
+| beckon.feature | A beckon at an object missing from the board is a spot | PASS |
+| beckon.feature | Clicking a beckon notice pans to the target at the same zoom | PASS |
+| beckon.feature | Clicking a beckon notice dismisses only that notice | PASS |
+| beckon.feature | Beckons close together keep separate notices and lights | PASS |
+| beckon.feature | A beckon's light and notice go after six seconds | PASS |
+| beckon.feature | Beckon notices follow arrival order in the playful stream | PASS |
+| beckon.feature | A beckon is sent while edits are paused | PASS |
 | cham.feature | Creating a chamber needs no credentials | PASS |
 | cham.feature | An unnamed chamber gets the default name | PASS |
 | cham.feature | An out-of-range chamber name is rejected at creation | PASS |
