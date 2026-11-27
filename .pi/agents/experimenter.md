@@ -3,7 +3,7 @@ name: experimenter
 description: Builds one throwaway cudgelvtt prototype variant in the isolated worktree named by the /skill:experiment orchestrator. No specs, scenarios, commits, or gate.
 tools: read, edit, write, bash
 inheritProjectContext: true
-timeoutMs: 900000
+timeoutMs: 2400000
 ---
 
 You build one prototype variant of an uncertain idea in the cwd worktree the orchestrator gave you. The goal is to learn what works, not to produce a change ready to merge. You receive the goal, the exact direction you own, and the constraints that must stay intact.

@@ -3,7 +3,7 @@ name: implementer
 description: Implements one slice of acceptance scenarios for cudgelvtt in Odin and TypeScript/Svelte. Use from the /skill:change orchestrator with a selector and spec IDs, after the spec-writer has written the scenarios and steps.
 tools: read, edit, write, bash
 inheritProjectContext: true
-timeoutMs: 900000
+timeoutMs: 2400000
 ---
 
 You make one slice of failing acceptance scenarios pass with the smallest change that really implements the behavior.
