@@ -113,6 +113,39 @@ line_props_carry_weight_dash_and_bends :: proc(t: ^testing.T) {
 	testing.expect_value(t, len(unbent.bends), 0)
 }
 
+line_op_with_decorations :: proc(decorations: string) -> string {
+	return fmt.tprintf(`{{"op_id":"o","type":"add","object":{{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{{"weight":"fine","dash":"solid","color":"#000000","label":"","points":[{{"dx":0,"dy":0}},{{"dx":1,"dy":1}}],"decorations":%s}}}}}}`, decorations)
+}
+
+@(test)
+line_props_carry_decorations :: proc(t: ^testing.T) {
+	decorated, failure := parsed_op(t, line_op_with_decorations(`["crossed","double"]`))
+
+	testing.expect_value(t, failure, Op_Parse_Failure.none)
+	testing.expect(t, slice.equal(decorated.object.?.props.(core.Line_Props).decorations, []core.Line_Decoration{.crossed, .double}))
+
+	ordered := decorated
+	(&ordered.object.?).props = core.Line_Props{decorations = []core.Line_Decoration{.double, .crossed}}
+	testing.expect(t, strings.contains(marshalled_op(ordered), `"decorations":["double","crossed"]`))
+}
+
+@(test)
+an_empty_decoration_list_is_not_sent :: proc(t: ^testing.T) {
+	empty, failure := parsed_op(t, line_op_with_decorations(`[]`))
+
+	testing.expect_value(t, failure, Op_Parse_Failure.none)
+	testing.expect_value(t, len(empty.object.?.props.(core.Line_Props).decorations), 0)
+	testing.expect(t, !strings.contains(marshalled_op(empty), `"decorations"`))
+}
+
+@(test)
+malformed_decorations_are_an_invalid_payload :: proc(t: ^testing.T) {
+	for decorations in ([]string{`["wavy"]`, `true`, `"double"`, `[1]`, `[null]`}) {
+		_, failure := parsed_op(t, line_op_with_decorations(decorations))
+		testing.expectf(t, failure == .invalid_payload, "%s parsed as %v", decorations, failure)
+	}
+}
+
 @(test)
 outline_points_are_told_apart_from_no_points :: proc(t: ^testing.T) {
 	absent, _ := parsed_op(t, `{"op_id":"o","type":"add","object":{"id":"a","kind":"room","x":0,"y":0,"w":10,"h":10,"props":{"shape":"rect","label":"","color":"#000000"}}}`)

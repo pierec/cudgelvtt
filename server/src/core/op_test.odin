@@ -462,6 +462,61 @@ line_ends_must_be_valid :: proc(t: ^testing.T) {
 	}
 }
 
+decorated_line :: proc(id: string, decorations: ..Line_Decoration) -> Object {
+	line := test_line(id, 0, 0, Free_End{0, 0}, Free_End{1, 1})
+	(&line.props.(Line_Props)).decorations = slice.clone(decorations, context.temp_allocator)
+
+	return line
+}
+
+@(test)
+a_line_lists_its_decorations_in_enum_order :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	submit_op(&chambers, chamber, client, add_op("op-1", decorated_line("rope", .crossed, .double)))
+
+	expected := []Line_Decoration{.double, .crossed}
+	testing.expect(t, slice.equal(chamber.objects["rope"].props.(Line_Props).decorations, expected))
+	testing.expect(t, slice.equal(double.appended[0].op.object.?.props.(Line_Props).decorations, expected))
+	testing.expect(t, slice.equal(double.changes[0].upserted[0].props.(Line_Props).decorations, expected))
+
+	reordered := decorated_line("rope", .crossed, .double).props
+	submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = "rope", kind = .line, patch = Object_Patch{props = reordered}})
+
+	testing.expect(t, slice.equal(double.appended[1].op.patch.?.props.(Line_Props).decorations, expected))
+}
+
+@(test)
+an_empty_decoration_list_is_no_decorations :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	line := decorated_line("rope")
+	(&line.props.(Line_Props)).decorations = make([]Line_Decoration, 0, context.temp_allocator)
+	_, rejection := submit_op(&chambers, chamber, client, add_op("op-1", line))
+
+	testing.expect_value(t, rejection, Op_Rejection.none)
+	testing.expect(t, chamber.objects["rope"].props.(Line_Props).decorations == nil)
+}
+
+@(test)
+a_repeated_decoration_is_an_invalid_payload :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	_, repeated := submit_op(&chambers, chamber, client, add_op("op-1", decorated_line("rope", .double, .double)))
+	submit_op(&chambers, chamber, client, add_op("op-2", decorated_line("rope", .double)))
+	_, patched := submit_op(&chambers, chamber, client, Op{op_id = "op-3", type = .update, id = "rope", kind = .line, patch = Object_Patch{props = decorated_line("rope", .crossed, .crossed).props}})
+
+	testing.expect_value(t, repeated, Op_Rejection.invalid_payload)
+	testing.expect_value(t, patched, Op_Rejection.invalid_payload)
+	testing.expect(t, slice.equal(chamber.objects["rope"].props.(Line_Props).decorations, []Line_Decoration{.double}))
+}
+
 @(test)
 a_polygon_needs_3_to_64_points_within_its_box :: proc(t: ^testing.T) {
 	double: Storage_Double

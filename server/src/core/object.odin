@@ -92,15 +92,55 @@ Line_Bend :: struct {
 	dx, dy: f64,
 }
 
-// A line has exactly two `points`, its ends; `bends` lie between them, in order.
+// An overlay on a line's stroke; the declaration order is the order a line lists them in ([OBJ-14e]).
+Line_Decoration :: enum {
+	double,
+	crossed,
+}
+
+Line_Decorations :: bit_set[Line_Decoration]
+
+// A line has exactly two `points`, its ends; `bends` lie between them, in order. Its `decorations`
+// are a set, held as a list so they travel and are stored as one ([OBJ-14d], ADR 0057).
 Line_Props :: struct {
-	weight:   Line_Weight,
-	dash:     Line_Dash,
-	color:    string,
-	label:    string,
-	points:   []Line_End,
-	bends:    []Line_Bend `json:",omitempty"`,
-	label_at: Maybe(Label_Offset) `json:",omitempty"`,
+	weight:      Line_Weight,
+	dash:        Line_Dash,
+	color:       string,
+	label:       string,
+	points:      []Line_End,
+	bends:       []Line_Bend `json:",omitempty"`,
+	label_at:    Maybe(Label_Offset) `json:",omitempty"`,
+	decorations: []Line_Decoration `json:",omitempty"`,
+}
+
+// The set a line's listed decorations name, and whether they name each value at most once ([OPS-13]).
+decoration_set :: proc(listed: []Line_Decoration) -> (set: Line_Decorations, unrepeated: bool) {
+	unrepeated = true
+
+	for decoration in listed {
+		unrepeated &&= decoration not_in set
+		set += {decoration}
+	}
+
+	return set, unrepeated
+}
+
+// The decorations in `set` in the order a line lists them ([OBJ-14e]); none is nil ([OBJ-14d]).
+ordered_decorations :: proc(set: Line_Decorations, allocator: runtime.Allocator) -> []Line_Decoration {
+	if set == {} {
+		return nil
+	}
+
+	ordered := make([]Line_Decoration, card(set), allocator)
+	index := 0
+	for decoration in Line_Decoration {
+		if decoration in set {
+			ordered[index] = decoration
+			index += 1
+		}
+	}
+
+	return ordered
 }
 
 Image_Props :: struct {
@@ -269,6 +309,8 @@ clone_props :: proc(props: Props, allocator: runtime.Allocator) -> Props {
 		cloned.label = strings.clone(typed.label, allocator)
 		cloned.points = clone_slice(typed.points, allocator)
 		cloned.bends = clone_slice(typed.bends, allocator)
+		listed, _ := decoration_set(typed.decorations)
+		cloned.decorations = ordered_decorations(listed, allocator)
 		for &end in cloned.points {
 			if attached, is_attached := &end.(Attached_End); is_attached {
 				attached.object = strings.clone(attached.object, allocator)
@@ -315,6 +357,7 @@ free_props :: proc(props: Props, allocator: runtime.Allocator) {
 		}
 		delete(typed.points, allocator)
 		delete(typed.bends, allocator)
+		delete(typed.decorations, allocator)
 
 	case Image_Props:
 		delete(typed.file, allocator)

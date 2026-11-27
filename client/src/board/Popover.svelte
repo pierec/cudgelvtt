@@ -1,20 +1,22 @@
 <script lang="ts">
-  import { LINE_DASHES, LINE_WEIGHTS } from "../domain/lines";
+  import { decorationsWith, LINE_DASHES, LINE_DECORATIONS, LINE_WEIGHTS, orderedDecorations, withDecorations } from "../domain/lines";
+  import type { LineDecoration } from "../domain/wire";
   import { LINE_WEIGHT_PIXELS } from "../render/style";
   import { defaultColorOf, defaultStyleOf, placedSizeOf, shapePatch } from "../domain/model";
   import type { Chamber } from "../state/chamber.svelte";
   import { selectedObjects } from "../state/selected";
   import { colorGroupOf, colorsKey, isHexColor, loadColors, presetsOf, rememberColor, swatchColors } from "../state/colors";
-  import { keepsKeyboard, shownValue, typedValue } from "./fields";
+  import { keepsKeyboard, keepsLabelKeyboard, shownValue, typedValue } from "./fields";
   import { inspectorTitle } from "./inspector";
 
   // An inspector titled with what it edits ([UI-61]). While a placing tool is active it shows that tool's options,
   // whatever is selected, with the placed size while the tool's shape has a box ([UI-33], [UI-33b], [UI-33g]);
   // otherwise it is the popover of the selection: sizes, shape, fill color and label for a lone room or POI, a `point`
-  // POI having no size ([UI-2b]), the label for a lone image ([UI-29]), weight, dash, color and label for a lone line
-  // ([UI-56], [UI-57], [UI-58]), and the reordering and delete buttons for any selection. A note's text and wrap live
-  // on its own page ([UI-42], [UI-46g]); a swatch row under the color input shows the committed colors of its group
-  // followed by its presets: pastels for rooms and POIs, inks for lines ([UI-22b], [UI-22e], [UI-47], [UI-47e]).
+  // POI having no size ([UI-2b]), the label for a lone image ([UI-29]), weight, dash, decorations, color and label for a
+  // lone line ([UI-56], [UI-57], [UI-79], [UI-58]), and the reordering and delete buttons for any selection. A note's
+  // text and wrap live on its own page ([UI-42], [UI-46g]); a swatch row under the color input shows the committed
+  // colors of its group followed by its presets: pastels for rooms and POIs, inks for lines ([UI-22b], [UI-22e],
+  // [UI-47], [UI-47e]).
 
   let { chamber }: { chamber: Chamber } = $props();
 
@@ -94,6 +96,21 @@
       chamber.interaction.setToolStyle(toolKind, { [name]: value });
     } else if (object && value !== propText(name)) {
       chamber.edits.commitProps(object.id, { [name]: value });
+    }
+  }
+
+  function decorated(decoration: LineDecoration): boolean {
+    return orderedDecorations(fields.decorations).includes(decoration);
+  }
+
+  function commitDecoration(decoration: LineDecoration, on: boolean): void {
+    const object = current;
+    const decorations = decorationsWith(fields.decorations, decoration, on);
+
+    if (toolKind) {
+      chamber.interaction.setToolStyle(toolKind, { decorations });
+    } else if (object?.kind === "line" && on !== decorated(decoration)) {
+      chamber.edits.patch(object, { props: withDecorations(object.props, decorations) });
     }
   }
 
@@ -195,6 +212,19 @@
       {/each}
     </div>
   </div>
+  {#each LINE_DECORATIONS as decoration (decoration)}
+    <div class="inspector-row" hidden={!shownFor("line")}>
+      <label class="inspector-label" for="popover-{decoration}" use:keepsLabelKeyboard={() => commitDecoration(decoration, !decorated(decoration))}>{decoration}</label>
+      <input
+        id="popover-{decoration}"
+        data-part={decoration}
+        type="checkbox"
+        checked={decorated(decoration)}
+        use:keepsKeyboard
+        onchange={(event) => commitDecoration(decoration, event.currentTarget.checked)}
+      />
+    </div>
+  {/each}
   <div class="inspector-row" hidden={!shownFor("room poi line image", true)}>
     <label class="inspector-label" for="popover-label">label</label>
     <input id="popover-label" data-part="label" type="text" use:typedValue={propText("label")} onchange={(event) => commitProp("label", event.currentTarget.value)} />

@@ -397,6 +397,10 @@ validate_line :: proc(chamber: ^Chamber, line: Line_Props) -> Op_Rejection {
 		return .invalid_line
 	}
 
+	if _, unrepeated := decoration_set(line.decorations); !unrepeated {
+		return .invalid_payload
+	}
+
 	for end in line.points {
 		attached, is_attached := end.(Attached_End)
 		if !is_attached {
@@ -527,7 +531,7 @@ update_object :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^
 	drop_object(chambers, chamber, current)
 	place_object(chamber, stored)
 
-	return op, nil, false, .none
+	return applied_update(op, patch), nil, false, .none
 }
 
 @(private = "file")
@@ -632,6 +636,20 @@ apply_effects :: proc(chambers: ^Chambers, chamber: ^Chamber, effects: []Effect,
 	}
 
 	return effects
+}
+
+// The update as it applied, its props in the order the object stores them ([OBJ-14e]); a later op in
+// a batch may drop the stored object, so the props are copied.
+@(private = "file")
+applied_update :: proc(op: Op, patch: Object_Patch) -> Op {
+	if patch.props == nil {
+		return op
+	}
+
+	applied := op
+	applied.patch = clone_patch(patch, context.temp_allocator)
+
+	return applied
 }
 
 @(private = "file")

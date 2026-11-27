@@ -80,3 +80,26 @@ lines_stored_before_bends_load_at_the_defaults :: proc(t: ^testing.T) {
 	testing.expect_value(t, props.points[0].(core.Free_End), core.Free_End{1, 2})
 	testing.expect_value(t, props.points[1].(core.Attached_End).object, "r1")
 }
+
+@(test)
+lines_stored_before_decorations_load_undecorated :: proc(t: ^testing.T) {
+	text := `{"weight":"bold","dash":"dashed","color":"#6b5b45","label":"","points":[{"dx":1,"dy":2,"object":null},{"dx":0,"dy":0,"object":"r1"}]}`
+	line, ok := object_from_row(Object_Row{id = "c1", kind = .line, props = text}, context.temp_allocator)
+
+	testing.expect(t, ok, text)
+	testing.expect(t, line.props.(core.Line_Props).decorations == nil)
+	testing.expect(t, !strings.contains(marshal_stored(line.props, context.temp_allocator), `"decorations"`))
+}
+
+@(test)
+stored_decorations_load_in_enum_order_without_unknown_values :: proc(t: ^testing.T) {
+	text := `{"weight":"fine","dash":"solid","color":"#6b5b45","label":"","points":[{"dx":0,"dy":0},{"dx":1,"dy":1}],"decorations":["crossed","wavy","double"]}`
+	line, ok := object_from_row(Object_Row{id = "c1", kind = .line, props = text}, context.temp_allocator)
+
+	testing.expect(t, ok, text)
+	decorations := line.props.(core.Line_Props).decorations
+	testing.expect_value(t, len(decorations), 2)
+	testing.expect_value(t, decorations[0], core.Line_Decoration.double)
+	testing.expect_value(t, decorations[1], core.Line_Decoration.crossed)
+	testing.expect(t, strings.contains(marshal_stored(line.props, context.temp_allocator), `"decorations":["double","crossed"]`))
+}

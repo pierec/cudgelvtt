@@ -361,15 +361,16 @@ parse_props :: proc(fields: json.Object, kind: core.Object_Kind) -> (props: core
 		}
 
 	case .line:
-		ok = has_names(fields, {"weight", "dash", "color", "label", "points"}, {"bends", "label_at"})
+		ok = has_names(fields, {"weight", "dash", "color", "label", "points"}, {"bends", "label_at", "decorations"})
 		props = core.Line_Props {
-			weight   = required_enum(core.Line_Weight, fields, "weight", &ok),
-			dash     = required_enum(core.Line_Dash, fields, "dash", &ok),
-			color    = required_string(fields, "color", &ok),
-			label    = required_string(fields, "label", &ok),
-			points   = parse_line_ends(fields["points"], &ok),
-			bends    = parse_line_bends(fields, &ok),
-			label_at = parse_label_offset(fields, &ok),
+			weight      = required_enum(core.Line_Weight, fields, "weight", &ok),
+			dash        = required_enum(core.Line_Dash, fields, "dash", &ok),
+			color       = required_string(fields, "color", &ok),
+			label       = required_string(fields, "label", &ok),
+			points      = parse_line_ends(fields["points"], &ok),
+			bends       = parse_line_bends(fields, &ok),
+			label_at    = parse_label_offset(fields, &ok),
+			decorations = parse_line_decorations(fields, &ok),
 		}
 	}
 
@@ -446,6 +447,35 @@ parse_line_bends :: proc(fields: json.Object, ok: ^bool) -> []core.Line_Bend {
 	}
 
 	return bends
+}
+
+// An absent or empty `decorations` is a line without any; the core refuses a repeated value ([OPS-13]).
+@(private = "file")
+parse_line_decorations :: proc(fields: json.Object, ok: ^bool) -> []core.Line_Decoration {
+	if "decorations" not_in fields {
+		return nil
+	}
+
+	entries, is_array := fields["decorations"].(json.Array)
+	if !is_array {
+		ok^ = false
+		return nil
+	}
+
+	decorations := make([]core.Line_Decoration, len(entries), context.temp_allocator)
+
+	for entry, index in entries {
+		name, is_string := entry.(json.String)
+		decoration, known := reflect.enum_from_name(core.Line_Decoration, name)
+		if !is_string || !known {
+			ok^ = false
+			return nil
+		}
+
+		decorations[index] = decoration
+	}
+
+	return decorations
 }
 
 @(private = "file")

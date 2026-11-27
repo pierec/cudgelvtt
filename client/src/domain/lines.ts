@@ -5,7 +5,7 @@ import { GRID_PERIOD, crossingsAlong, dropParent, gridPoint, lineEndPoints, outl
 import type { Objects, Outline } from "./geometry";
 import type { Style } from "./model";
 import { drawOrder } from "./order";
-import type { BoardObject, LineBend, LineDash, LineEnd, LineObject, LineProps, LineWeight, NewObject, ObjectPatch, Point } from "./wire";
+import type { BoardObject, LineBend, LineDash, LineDecoration, LineEnd, LineObject, LineProps, LineWeight, NewObject, ObjectPatch, Point } from "./wire";
 
 type Line = Pick<LineObject, "parent" | "x" | "y" | "props">;
 
@@ -52,6 +52,14 @@ export function withBends(props: LineProps, bends: readonly LineBend[]): LinePro
   const { bends: _bends, ...rest } = props;
 
   return bends.length > 0 ? { ...rest, bends: [...bends] } : rest;
+}
+
+// The decorations `props` carry in the order a line lists them, without an empty `decorations` ([OBJ-14d], [OBJ-14e]).
+export function withDecorations(props: LineProps, decorations: unknown): LineProps {
+  const { decorations: _decorations, ...rest } = props;
+  const ordered = orderedDecorations(decorations);
+
+  return ordered.length > 0 ? { ...rest, decorations: ordered } : rest;
 }
 
 export interface LineShape {
@@ -167,7 +175,23 @@ export const LINE_DASHES: readonly LineDash[] = ["solid", "dashed", "dotted"];
 
 export const MAX_LINE_BENDS = 32;
 
-// A new line's props before the tool's options apply ([UI-59]).
+export const LINE_DECORATIONS: readonly LineDecoration[] = ["double", "crossed"];
+
+// The known decorations `listed` names, each once, in the order a line lists them ([OBJ-14e]).
+export function orderedDecorations(listed: unknown): LineDecoration[] {
+  const named = Array.isArray(listed) ? (listed as unknown[]) : [];
+
+  return LINE_DECORATIONS.filter((decoration) => named.includes(decoration));
+}
+
+// `listed` with `decoration` turned on or off ([UI-79]).
+export function decorationsWith(listed: unknown, decoration: LineDecoration, on: boolean): LineDecoration[] {
+  const kept = orderedDecorations(listed).filter((other) => other !== decoration);
+
+  return orderedDecorations(on ? [...kept, decoration] : kept);
+}
+
+// A new line's props before the tool's options apply, without decorations ([UI-59]).
 export const LINE_PROPS = { weight: "fine", dash: "solid", color: "#4a4036", label: "" } as const satisfies Partial<LineProps>;
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
@@ -214,5 +238,5 @@ export function newLine(
   const inside = (point: Point): boolean => outlines.some((outline) => outlineContains(outline, point));
   const bends = fittedKnots(stroke, tolerance, MAX_LINE_BENDS, inside).map((knot) => bendAt(anchor, knot));
 
-  return { ...line, props: withBends({ ...LINE_PROPS, ...lineStyle(style), points: ends }, bends) };
+  return { ...line, props: withDecorations(withBends({ ...LINE_PROPS, ...lineStyle(style), points: ends }, bends), style.decorations) };
 }

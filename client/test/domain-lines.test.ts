@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_LINE_BENDS, attachmentAt, bendAt, lineBends, lineEndAt, lineEnds, linePath, lineShape, newLine, sameLineEnd, withBends } from "../src/domain/lines";
+import { MAX_LINE_BENDS, attachmentAt, bendAt, decorationsWith, lineBends, lineEndAt, lineEnds, linePath, lineShape, newLine, orderedDecorations, sameLineEnd, withBends, withDecorations } from "../src/domain/lines";
 import { applyOpEvent, applySnapshot, createModel } from "../src/domain/model";
 import { line, note, objectsOf, opEvent, room } from "./domain-fixtures";
 
@@ -118,6 +118,26 @@ describe("line paths", () => {
     expect(withBends(props, [{ dx: 1, dy: 2 }]).bends).toEqual([{ dx: 1, dy: 2 }]);
   });
 
+  it("lists decorations once each, double before crossed, leaving out what it does not know", () => {
+    expect(orderedDecorations(["crossed", "wavy", "double", "crossed"])).toEqual(["double", "crossed"]);
+    expect(orderedDecorations(undefined)).toEqual([]);
+    expect(orderedDecorations("double")).toEqual([]);
+  });
+
+  it("leaves an empty decorations out of the props", () => {
+    const props = { ...line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 1, dy: 1 }]).props, decorations: ["double" as const] };
+
+    expect(withDecorations(props, [])).not.toHaveProperty("decorations");
+    expect(withDecorations(props, ["crossed", "double"]).decorations).toEqual(["double", "crossed"]);
+  });
+
+  it("turns one decoration on or off, keeping the order", () => {
+    expect(decorationsWith(["crossed"], "double", true)).toEqual(["double", "crossed"]);
+    expect(decorationsWith(["double", "crossed"], "crossed", false)).toEqual(["double"]);
+    expect(decorationsWith(["double"], "double", false)).toEqual([]);
+    expect(decorationsWith(undefined, "crossed", true)).toEqual(["crossed"]);
+  });
+
   it("offers a span handle between the knots of a looped line", () => {
     const objects = objectsOf(room("a", 0, 0, 100, 100));
     const looped = line("l", 0, 0, [{ object: "a" }, { object: "a" }], {}, [{ dx: 50, dy: 300 }]);
@@ -180,6 +200,14 @@ describe("attaching", () => {
 
   it("draws a new line with the weight, dash and color of its style", () => {
     expect(newLine("l2", [{ x: 302, y: 301 }, { x: 50, y: 50 }], objects, 10, 10, 8, { weight: "bold", dash: "dotted", color: "#aa0000" })?.props).toMatchObject({ weight: "bold", dash: "dotted", color: "#aa0000" });
+  });
+
+  it("draws a new line with the decorations of its style, in order", () => {
+    expect(newLine("l2", [{ x: 302, y: 301 }, { x: 50, y: 50 }], objects, 10, 10, 8, { decorations: ["crossed", "double"] })?.props.decorations).toEqual(["double", "crossed"]);
+  });
+
+  it("draws a new line without decorations when its style has none", () => {
+    expect(newLine("l2", [{ x: 302, y: 301 }, { x: 50, y: 50 }], objects, 10, 10, 8, { decorations: [] })?.props).not.toHaveProperty("decorations");
   });
 
   it("ignores a style it does not know", () => {

@@ -7,18 +7,22 @@ import type { RenderItem } from "../src/render/layout";
 import { DEFAULT_PALETTE } from "../src/render/palette";
 import { CHANGED_ALPHA, DELETING_ALPHA, draw, markLook } from "../src/render/paint";
 import type { Overlays, Scene } from "../src/render/paint";
-import { objectsOf, poi, room } from "./domain-fixtures";
+import { PX_PER_UNIT } from "../src/domain/view";
+import { LINE_DASH_PIXELS } from "../src/render/style";
+import { line, objectsOf, poi, room } from "./domain-fixtures";
 
 const NO_OVERLAYS: Overlays = { selection: [], handles: [], drawing: null, sizeReadout: null, marquee: null, stroke: null };
 
-function sceneOf(renderList: readonly RenderItem[], objects: Objects): Scene {
-  return { pixelRatio: 1, view: { x: 0, y: 0, zoom: 1 }, palette: DEFAULT_PALETTE, renderList, objects, images: { get: () => undefined } };
+function sceneOf(renderList: readonly RenderItem[], objects: Objects, zoom = 1): Scene {
+  return { pixelRatio: 1, view: { x: 0, y: 0, zoom }, palette: DEFAULT_PALETTE, renderList, objects, images: { get: () => undefined } };
 }
 
 interface Paint {
   color: string;
   alpha: number;
   width: number;
+  dash: number[];
+  paths: number;
 }
 
 interface Recorder {
@@ -27,6 +31,8 @@ interface Recorder {
   strokeStyle: string;
   globalAlpha: number;
   lineWidth: number;
+  lineDash: number[];
+  paths: number;
   save(): void;
   restore(): void;
   fill(): void;
@@ -47,14 +53,14 @@ interface Recorder {
   rotate(): void;
   rect(): void;
   clip(): void;
-  setLineDash(): void;
+  setLineDash(dash: number[]): void;
   measureText(text: string): { width: number };
 }
 
 function recorder(): { context: Recorder; fills: Paint[]; strokes: Paint[] } {
   const fills: Paint[] = [];
   const strokes: Paint[] = [];
-  const stack: Array<Pick<Recorder, "fillStyle" | "strokeStyle" | "globalAlpha" | "lineWidth">> = [];
+  const stack: Array<Pick<Recorder, "fillStyle" | "strokeStyle" | "globalAlpha" | "lineWidth" | "lineDash">> = [];
   const noop = () => {};
 
   const context: Recorder = {
@@ -63,17 +69,23 @@ function recorder(): { context: Recorder; fills: Paint[]; strokes: Paint[] } {
     strokeStyle: "",
     globalAlpha: 1,
     lineWidth: 1,
-    save: () => stack.push({ fillStyle: context.fillStyle, strokeStyle: context.strokeStyle, globalAlpha: context.globalAlpha, lineWidth: context.lineWidth }),
+    lineDash: [],
+    paths: 0,
+    save: () => stack.push({ fillStyle: context.fillStyle, strokeStyle: context.strokeStyle, globalAlpha: context.globalAlpha, lineWidth: context.lineWidth, lineDash: context.lineDash }),
     restore: () => {
       const previous = stack.pop();
       if (previous) Object.assign(context, previous);
     },
-    fill: () => fills.push({ color: context.fillStyle, alpha: context.globalAlpha, width: context.lineWidth }),
-    stroke: () => strokes.push({ color: context.strokeStyle, alpha: context.globalAlpha, width: context.lineWidth }),
+    fill: () => fills.push({ color: context.fillStyle, alpha: context.globalAlpha, width: context.lineWidth, dash: context.lineDash, paths: context.paths }),
+    stroke: () => strokes.push({ color: context.strokeStyle, alpha: context.globalAlpha, width: context.lineWidth, dash: context.lineDash, paths: context.paths }),
     setTransform: noop,
     fillRect: noop,
-    beginPath: noop,
-    moveTo: noop,
+    beginPath: () => {
+      context.paths = 0;
+    },
+    moveTo: () => {
+      context.paths += 1;
+    },
     lineTo: noop,
     closePath: noop,
     ellipse: noop,
@@ -86,7 +98,9 @@ function recorder(): { context: Recorder; fills: Paint[]; strokes: Paint[] } {
     rotate: noop,
     rect: noop,
     clip: noop,
-    setLineDash: noop,
+    setLineDash: (dash) => {
+      context.lineDash = [...dash];
+    },
     measureText: (text) => ({ width: text.length * 5 }),
   };
 
@@ -123,6 +137,26 @@ describe("canvas paint order", () => {
     expect(strokes[halo]).toMatchObject({ alpha: 0.4 });
     expect(halo).toBeLessThan(outline);
     expect(outline).toBeLessThan(ghost);
+  });
+});
+
+describe("canvas paint of a decorated line", () => {
+  it("strokes a double line's rails with its dash in CSS pixels, and its ticks solid", () => {
+    const object = line("l", 1, 1, [{ dx: 0, dy: 0 }, { dx: 20, dy: 0 }]);
+    const decorated = { ...object, props: { ...object.props, dash: "dashed" as const, color: "#123456", decorations: ["double" as const, "crossed" as const] } };
+    const objects = objectsOf(decorated);
+    const { context, strokes } = recorder();
+
+    const scale = 2 * PX_PER_UNIT;
+
+    draw(context as unknown as CanvasRenderingContext2D, sceneOf(layout(objects, (text) => text.length * 5, scale), objects, 2), NO_OVERLAYS, STILL);
+
+    const inked = strokes.filter((stroke) => stroke.color === "#123456");
+
+    expect(inked).toEqual([
+      expect.objectContaining({ dash: [LINE_DASH_PIXELS.dash / scale, LINE_DASH_PIXELS.gap / scale], paths: 2 }),
+      expect.objectContaining({ dash: [], paths: 2 }),
+    ]);
   });
 });
 

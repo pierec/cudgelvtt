@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { layout, noteText } from "../src/render/layout";
 import type { ImageItem, LineItem, NoteItem, OutlinedItem, RenderItem } from "../src/render/layout";
-import type { ImageObject } from "../src/domain/wire";
+import type { ImageObject, Point } from "../src/domain/wire";
 import { PX_PER_UNIT } from "../src/domain/view";
-import { fontSize, NOTE_PADDING, POI_LABEL_SIZE, ROOM_LABEL_SIZE } from "../src/render/style";
+import { fontSize, LINE_DECORATION_PIXELS, NOTE_PADDING, POI_LABEL_SIZE, ROOM_LABEL_SIZE } from "../src/render/style";
 import { poi, line, note, objectsOf, point, room } from "./domain-fixtures";
 
 const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
@@ -155,6 +155,49 @@ describe("layout of lines", () => {
     expect(item.path.length).toBeGreaterThan(2);
     expect(item.path[0]).toEqual({ x: 0, y: 0 });
     expect(item.path.at(-1)).toEqual({ x: 100, y: 50 });
+  });
+
+  it("lays out no rails or ticks for an undecorated line", () => {
+    const item = only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }])), textMeasure));
+
+    expect(item).not.toHaveProperty("rails");
+    expect(item).not.toHaveProperty("ticks");
+  });
+
+  it("lays out a double line's rails a fixed on-screen distance either side of its path", () => {
+    const object = line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }]);
+    const double = { ...object, props: { ...object.props, decorations: ["double" as const] } };
+    const near = only<LineItem>(layout(objectsOf(double), textMeasure, 1));
+    const far = only<LineItem>(layout(objectsOf(double), textMeasure, 0.5));
+    const gap = LINE_DECORATION_PIXELS.railGap;
+
+    expect(near.rails?.map((rail) => rail.map((point) => point.y))).toEqual([[gap / 2, gap / 2], [-gap / 2, -gap / 2]]);
+    expect(far.rails?.map((rail) => rail[0]!.y)).toEqual([gap, -gap]);
+    expect(near).not.toHaveProperty("ticks");
+  });
+
+  it("lays out a crossed line's ticks across its path, a fixed on-screen length", () => {
+    const object = line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }]);
+    const crossed = { ...object, props: { ...object.props, decorations: ["crossed" as const] } };
+    const near = only<LineItem>(layout(objectsOf(crossed), textMeasure, 1));
+    const far = only<LineItem>(layout(objectsOf(crossed), textMeasure, 0.5));
+    const lengthOf = ([from, to]: [Point, Point]): number => Math.hypot(to.x - from.x, to.y - from.y);
+
+    expect(near.ticks).toHaveLength(2);
+    expect(near.ticks!.map((tick) => tick[0].x)).toEqual([12, 88]);
+    expect(lengthOf(near.ticks![0]!)).toBeCloseTo(LINE_DECORATION_PIXELS.tickLength);
+    expect(lengthOf(far.ticks![0]!)).toBeCloseTo(2 * LINE_DECORATION_PIXELS.tickLength);
+    expect(near).not.toHaveProperty("rails");
+  });
+
+  it("crosses the drawn part of a line attached to a room", () => {
+    const object = line("l", 0, 0, [{ dx: 0, dy: 0 }, { object: "r" }], { z: 2 });
+    const crossed = { ...object, props: { ...object.props, decorations: ["crossed" as const] } };
+    const item = layout(objectsOf(room("r", 200, -50, 100, 100), crossed), textMeasure, 1)[1] as LineItem;
+    const drawn = item.path.at(-1)!.x;
+
+    expect(drawn).toBeCloseTo(200);
+    expect(item.ticks![1]![0].x).toBeCloseTo(0.88 * drawn);
   });
 
   it("labels at the middle of the path", () => {

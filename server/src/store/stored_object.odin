@@ -15,16 +15,19 @@ Stored_Line_End :: struct {
 }
 
 // Lines stored before [OBJ-14] gained a weight, a dash and bends carry a `width` and a `route`, which
-// are ignored: such a line loads `fine`, `solid` and without bends (ADR 0049).
+// are ignored: such a line loads `fine`, `solid` and without bends (ADR 0049). Lines stored before
+// it gained decorations lack them and load undecorated, and a decoration this build does not know
+// is left out (ADR 0057).
 @(private = "file")
 Stored_Line_Props :: struct {
-	weight:   core.Line_Weight,
-	dash:     core.Line_Dash,
-	color:    string,
-	label:    string,
-	points:   []Stored_Line_End,
-	bends:    []core.Line_Bend,
-	label_at: Maybe(core.Label_Offset),
+	weight:      core.Line_Weight,
+	dash:        core.Line_Dash,
+	color:       string,
+	label:       string,
+	points:      []Stored_Line_End,
+	bends:       []core.Line_Bend,
+	label_at:    Maybe(core.Label_Offset),
+	decorations: []string,
 }
 
 // Notes stored before [OBJ-9] gained `wrap` lack it and were drawn wrapped (ADR 0046).
@@ -96,7 +99,30 @@ line_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (p
 		}
 	}
 
-	return core.Line_Props{stored.weight, stored.dash, stored.color, stored.label, ends, stored.bends, stored.label_at}, true
+	line := core.Line_Props {
+		weight      = stored.weight,
+		dash        = stored.dash,
+		color       = stored.color,
+		label       = stored.label,
+		points      = ends,
+		bends       = stored.bends,
+		label_at    = stored.label_at,
+		decorations = decorations_from_stored(stored.decorations, allocator),
+	}
+
+	return line, true
+}
+
+@(private = "file")
+decorations_from_stored :: proc(names: []string, allocator: runtime.Allocator) -> []core.Line_Decoration {
+	set: core.Line_Decorations
+	for name in names {
+		if decoration, known := reflect.enum_from_name(core.Line_Decoration, name); known {
+			set += {decoration}
+		}
+	}
+
+	return core.ordered_decorations(set, allocator)
 }
 
 @(private = "file")

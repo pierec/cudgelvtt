@@ -1,5 +1,6 @@
 // Smooth curves through points, and the few points a drawn stroke comes down to.
 
+import { pathLength, pointAlong } from "./geometry";
 import { PX_PER_UNIT } from "./view";
 import type { Point } from "./wire";
 
@@ -110,6 +111,58 @@ function segmentDistance(point: Point, a: Point, b: Point): number {
   const t = length === 0 ? 0 : Math.min(1, Math.max(0, ((point.x - a.x) * dx + (point.y - a.y) * dy) / length));
 
   return Math.hypot(a.x + t * dx - point.x, a.y + t * dy - point.y);
+}
+
+// The unit normal, to the left of the path's direction, at its vertex `index`, taken across the nearest neighbours
+// that lie apart; undefined on a path with no length.
+function normalAt(path: readonly Point[], index: number): Point | undefined {
+  for (let reach = 1; reach < path.length; reach += 1) {
+    const before = path[Math.max(0, index - reach)]!;
+    const after = path[Math.min(path.length - 1, index + reach)]!;
+    const length = distance(before, after);
+
+    if (length > EPSILON) {
+      return { x: -(after.y - before.y) / length, y: (after.x - before.x) / length };
+    }
+  }
+
+  return undefined;
+}
+
+// `path` moved `offset` world units to its left, or to its right for a negative offset, vertex by vertex.
+export function offsetPath(path: readonly Point[], offset: number): Point[] {
+  return path.map((point, index) => {
+    const normal = normalAt(path, index);
+
+    return normal ? { x: point.x + normal.x * offset, y: point.y + normal.y * offset } : { ...point };
+  });
+}
+
+// Two segments `length` long, each crossing `path` at right angles: the first `fraction` of the way along it, and the
+// last as far from its other end, though never nearer an end than `inset` allows on a long path, nor past a fifth of
+// a short one. None on a path with no length.
+export function endTicks(path: readonly Point[], fraction: number, inset: number, length: number): [Point, Point][] {
+  const total = pathLength(path);
+  if (total <= EPSILON) {
+    return [];
+  }
+
+  const along = Math.max(fraction * total, Math.min(inset, total / 5));
+  const reach = Math.min(total / 8, length / 2);
+
+  return [along, total - along].map((at) => {
+    const point = pointAlong(path, at);
+    const before = pointAlong(path, Math.max(0, at - reach));
+    const after = pointAlong(path, Math.min(total, at + reach));
+    const span = distance(before, after);
+    const normal = span > EPSILON ? { x: -(after.y - before.y) / span, y: (after.x - before.x) / span } : { x: 0, y: 1 };
+    const half = length / 2;
+
+    return [
+      { x: point.x - normal.x * half, y: point.y - normal.y * half },
+      { x: point.x + normal.x * half, y: point.y + normal.y * half },
+    ];
+  });
 }
 
 // How far a point lies from the nearest segment of a polyline.

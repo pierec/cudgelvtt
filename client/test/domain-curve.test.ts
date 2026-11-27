@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cubicAt, distanceToPath, fittedKnots, sampleCubic, sampleSpline, splineCubics } from "../src/domain/curve";
+import { cubicAt, distanceToPath, endTicks, fittedKnots, offsetPath, sampleCubic, sampleSpline, splineCubics } from "../src/domain/curve";
 import { pathLength } from "../src/domain/geometry";
 
 describe("spline through points", () => {
@@ -60,6 +60,60 @@ describe("spline through points", () => {
 
     expect(cubicAt([...cubic], 0)).toEqual({ x: 0, y: 0 });
     expect(cubicAt([...cubic], 1)).toEqual({ x: 4, y: 0 });
+  });
+});
+
+describe("line decorations", () => {
+  const straight = [{ x: 0, y: 0 }, { x: 100, y: 0 }];
+
+  it("offsets a straight path to its left and its right", () => {
+    expect(offsetPath(straight, 4)).toEqual([{ x: 0, y: 4 }, { x: 100, y: 4 }]);
+    expect(offsetPath(straight, -4)).toEqual([{ x: 0, y: -4 }, { x: 100, y: -4 }]);
+  });
+
+  it("keeps a curved path's offset at one distance from it", () => {
+    const curved = sampleSpline([{ x: 0, y: 0 }, { x: 100, y: 50 }, { x: 200, y: 0 }]).path;
+    const offset = offsetPath(curved, 4);
+
+    expect(offset).toHaveLength(curved.length);
+    for (const point of offset) {
+      expect(distanceToPath(curved, point)).toBeCloseTo(4, 1);
+    }
+  });
+
+  it("offsets a vertex repeated on the path along its neighbours", () => {
+    const repeated = [{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 0 }, { x: 100, y: 0 }];
+
+    expect(offsetPath(repeated, 2).map((point) => point.y)).toEqual([2, 2, 2, 2]);
+  });
+
+  it("crosses a path with a tick near each end, the first end's first", () => {
+    expect(endTicks(straight, 0.12, 5, 8)).toEqual([
+      [{ x: 12, y: -4 }, { x: 12, y: 4 }],
+      [{ x: 88, y: -4 }, { x: 88, y: 4 }],
+    ]);
+  });
+
+  it("insets a short path's ticks from its ends, within its outer fifths", () => {
+    expect(endTicks([{ x: 0, y: 0 }, { x: 30, y: 0 }], 0.12, 5, 8).map((tick) => tick[0].x)).toEqual([5, 25]);
+    expect(endTicks([{ x: 0, y: 0 }, { x: 10, y: 0 }], 0.12, 5, 8).map((tick) => tick[0].x)).toEqual([2, 8]);
+  });
+
+  it("crosses a curve at right angles", () => {
+    const curved = sampleSpline([{ x: 0, y: 0 }, { x: 100, y: 50 }, { x: 200, y: 0 }]).path;
+    const [first] = endTicks(curved, 0.12, 5, 8);
+    const middle = { x: (first![0].x + first![1].x) / 2, y: (first![0].y + first![1].y) / 2 };
+    const ahead = curved.find((point) => Math.hypot(point.x - middle.x, point.y - middle.y) > 2)!;
+    const tangent = { x: ahead.x - middle.x, y: ahead.y - middle.y };
+    const across = { x: first![1].x - first![0].x, y: first![1].y - first![0].y };
+    const cosine = (tangent.x * across.x + tangent.y * across.y) / (Math.hypot(tangent.x, tangent.y) * Math.hypot(across.x, across.y));
+
+    expect(distanceToPath(curved, middle)).toBeCloseTo(0, 6);
+    expect(Math.abs(cosine)).toBeLessThan(0.05);
+  });
+
+  it("places no ticks on a path with no length", () => {
+    expect(endTicks([{ x: 0, y: 0 }, { x: 0, y: 0 }], 0.12, 5, 8)).toEqual([]);
   });
 });
 

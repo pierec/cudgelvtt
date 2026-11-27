@@ -137,7 +137,7 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: 
   drawHalos(context, shown, animated, zoom, palette.highlight);
 
   for (const item of shown) {
-    drawAnimated(context, item, animated, () => drawItem(context, item, objects.get(item.id), images, palette), alphaOf(item));
+    drawAnimated(context, item, animated, () => drawItem(context, item, objects.get(item.id), images, palette, zoom), alphaOf(item));
   }
 
   drawMarks(context, shown, unconfirmed, zoom, palette);
@@ -448,7 +448,8 @@ function drawGhosts(context: CanvasRenderingContext2D, animated: AnimationLooks,
 
 function traceOutline(context: CanvasRenderingContext2D, item: RenderItem): void {
   if (item.kind === "line") {
-    tracePath(context, item.path);
+    traceStrokes(context, item);
+    traceTicks(context, item);
   } else if ((item.kind === "room" || item.kind === "poi") && item.radii) {
     context.ellipse(item.center.x, item.center.y, item.radii.x, item.radii.y, (item.rot * Math.PI) / 180, 0, 2 * Math.PI);
   } else {
@@ -484,9 +485,9 @@ function drawRoomFill(context: CanvasRenderingContext2D, item: OutlinedItem, obj
   context.fill();
 }
 
-function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: BoardObject | undefined, images: ImageSource, palette: Palette): void {
+function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: BoardObject | undefined, images: ImageSource, palette: Palette, zoom: number): void {
   if (item.kind === "line") {
-    drawLine(context, item, object, palette);
+    drawLine(context, item, object, palette, 1 / zoom);
     return;
   }
 
@@ -560,10 +561,9 @@ function drawLabel(context: CanvasRenderingContext2D, label: Pick<ItemLabel, "te
   context.restore();
 }
 
-// A dotted line's dots are round and never thinner than DOT_MIN_PIXELS, so a hairline's still show.
-function strokeDash(context: CanvasRenderingContext2D, item: LineItem): void {
-  const pixel = context.lineWidth;
-
+// A dotted line's dots are round and never thinner than DOT_MIN_PIXELS, so a hairline's still show. `pixel` is the
+// world size of a CSS pixel.
+function strokeDash(context: CanvasRenderingContext2D, item: LineItem, pixel: number): void {
   context.lineJoin = "round";
   context.lineWidth = item.width;
 
@@ -581,12 +581,36 @@ function strokeDash(context: CanvasRenderingContext2D, item: LineItem): void {
   context.stroke();
 }
 
-function drawLine(context: CanvasRenderingContext2D, item: LineItem, object: BoardObject | undefined, palette: Palette): void {
+// A line's stroke, or its two rails in place of it ([LINE-8]).
+function traceStrokes(context: CanvasRenderingContext2D, item: LineItem): void {
+  for (const stroke of item.rails ?? [item.path]) {
+    tracePath(context, stroke);
+  }
+}
+
+function traceTicks(context: CanvasRenderingContext2D, item: LineItem): void {
+  for (const tick of item.ticks ?? []) {
+    tracePath(context, tick);
+  }
+}
+
+// Rails take the line's dash; ticks are solid ([LINE-9]). `pixel` is the world size of a CSS pixel.
+function drawLine(context: CanvasRenderingContext2D, item: LineItem, object: BoardObject | undefined, palette: Palette, pixel: number): void {
   context.save();
   context.beginPath();
-  tracePath(context, item.path);
+  traceStrokes(context, item);
   context.strokeStyle = colorOf(object) || palette.outline;
-  strokeDash(context, item);
+  strokeDash(context, item, pixel);
+
+  if (item.ticks) {
+    context.beginPath();
+    traceTicks(context, item);
+    context.lineWidth = item.width;
+    context.lineCap = "round";
+    context.setLineDash([]);
+    context.stroke();
+  }
+
   context.restore();
 
   if (item.label) {

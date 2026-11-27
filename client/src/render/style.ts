@@ -28,6 +28,10 @@ export const POINT_DOT_RADIUS = 5;
 export const LINE_WEIGHT_PIXELS: Record<LineWeight, number> = { hair: 1, fine: 1.5, bold: 2.5 };
 // A dashed line's dash and gap, and a dotted line's gap between round dots, in CSS pixels.
 export const LINE_DASH_PIXELS = { dash: 7, gap: 5, dotGap: 4 };
+// A double line's gap between its rails, and a crossed line's tick length and least inset from an end, in CSS pixels
+// ([LINE-8], [LINE-8b], [LINE-9]); its ticks sit `tickAlong` of the way from each end.
+export const LINE_DECORATION_PIXELS = { railGap: 4, tickLength: 16, tickInset: 5 };
+export const LINE_TICK_ALONG = 0.12;
 
 // The world size of text `pixels` CSS pixels high at 100%.
 export function fontSize(pixels: number): number {

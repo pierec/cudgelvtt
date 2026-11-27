@@ -1,14 +1,15 @@
 // The render list: every drawn geometry of the objects to show, in world coordinates, in draw order.
 
+import { endTicks, offsetPath } from "../domain/curve";
 import { labelAnchor, offsetLabel, pathLength, pointAlong, rotatedAround, worldAnchor, worldOutline } from "../domain/geometry";
 import type { Objects, Outline } from "../domain/geometry";
-import { lineShape } from "../domain/lines";
+import { lineShape, orderedDecorations } from "../domain/lines";
 import { drawOrder } from "../domain/order";
 import { PX_PER_UNIT } from "../domain/view";
 import type { BoardObject, PoiObject, ImageObject, LabelOffset, LineDash, LineObject, NoteObject, Point, RoomObject } from "../domain/wire";
 import { headingSize, layoutNoteText } from "./note-text";
 import type { NoteLine } from "./note-text";
-import { DEFAULT_NOTE_SIZE, fontSize, IMAGE_LABEL_GAP_RATIO, IMAGE_LABEL_SIZE, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, LINE_WEIGHT_PIXELS, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
+import { DEFAULT_NOTE_SIZE, fontSize, IMAGE_LABEL_GAP_RATIO, IMAGE_LABEL_SIZE, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_DECORATION_PIXELS, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, LINE_TICK_ALONG, LINE_WEIGHT_PIXELS, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
 
 // `mono` measures in the note font ([OBJ-9e]); otherwise in the label font.
 export type TextMeasure = (text: string, size: number, face?: "mono") => number;
@@ -56,7 +57,8 @@ export interface NoteItem extends ItemBase, NoteText {
   clipped: boolean;
 }
 
-// `width` is the drawn width in world units at the scale laid out for, the same on screen at every zoom.
+// `width` is the drawn width in world units at the scale laid out for, the same on screen at every zoom. A double
+// line is drawn as its `rails` and a crossed line with its `ticks`, likewise a fixed size on screen ([LINE-8], [LINE-9]).
 export interface LineItem extends ItemBase, Labelled {
   kind: "line";
   ends: Point[];
@@ -66,6 +68,8 @@ export interface LineItem extends ItemBase, Labelled {
   attached: { first?: string; last?: string };
   width: number;
   dash: LineDash;
+  rails?: [Point[], Point[]];
+  ticks?: [Point, Point][];
 }
 
 export type RenderItem = OutlinedItem | ImageItem | NoteItem | LineItem;
@@ -302,7 +306,21 @@ function lineItem(line: LineObject, objects: Objects, textMeasure: TextMeasure, 
     attached: attachedEnds(line),
     width,
     dash: line.props?.dash ?? "solid",
+    ...decorationsOf(line, path, scale),
     ...labelOf(line.props, middle, LINE_LABEL_SIZE, textMeasure),
+  };
+}
+
+// The rails and ticks of a line's decorations along its drawn path, a fixed size on screen ([LINE-8b]).
+function decorationsOf(line: LineObject, path: Point[], scale: number): Pick<LineItem, "rails" | "ticks"> {
+  const decorations = orderedDecorations(line.props?.decorations);
+  const rail = LINE_DECORATION_PIXELS.railGap / scale / 2;
+  const { tickInset, tickLength } = LINE_DECORATION_PIXELS;
+  const ticks = decorations.includes("crossed") ? endTicks(path, LINE_TICK_ALONG, tickInset / scale, tickLength / scale) : [];
+
+  return {
+    ...(decorations.includes("double") ? { rails: [offsetPath(path, rail), offsetPath(path, -rail)] as [Point[], Point[]] } : {}),
+    ...(ticks.length > 0 ? { ticks } : {}),
   };
 }
 

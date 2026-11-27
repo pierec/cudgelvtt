@@ -66,7 +66,11 @@ export interface LineBend {
   dy: number;
 }
 
-// A line runs from its first end to its last through `bends`, in order; an empty `bends` is never sent ([OBJ-14c]).
+// An overlay on a line's stroke ([OBJ-14d]).
+export type LineDecoration = "double" | "crossed";
+
+// A line runs from its first end to its last through `bends`, in order; an empty `bends` is never sent ([OBJ-14c]),
+// nor an empty `decorations` ([OBJ-14d]).
 export interface LineProps {
   weight: LineWeight;
   dash: LineDash;
@@ -75,6 +79,7 @@ export interface LineProps {
   points: LineEnd[];
   bends?: LineBend[];
   label_at?: LabelOffset;
+  decorations?: LineDecoration[];
 }
 
 export interface ImageProps {

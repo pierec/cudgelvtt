@@ -192,7 +192,7 @@ object_bytes :: proc(object: Object) -> int {
 		bytes += len(props.label) + len(props.color) + len(props.points.? or_else nil) * size_of(Vertex)
 
 	case Line_Props:
-		bytes += len(props.color) + len(props.label) + len(props.points) * size_of(Line_End) + len(props.bends) * size_of(Line_Bend)
+		bytes += len(props.color) + len(props.label) + len(props.points) * size_of(Line_End) + len(props.bends) * size_of(Line_Bend) + len(props.decorations) * size_of(Line_Decoration)
 		for end in props.points {
 			if attached, is_attached := end.(Attached_End); is_attached {
 				bytes += len(attached.object)
