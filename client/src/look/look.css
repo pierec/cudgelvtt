@@ -264,6 +264,7 @@
 
 .threshold .reveal [data-copy] {
   height: 3.25rem;
+  min-width: 7.5rem;
   padding: 0 1rem;
   border: 1px solid rgb(154 143 128 / 0.5);
   background: transparent;

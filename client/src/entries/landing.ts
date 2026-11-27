@@ -41,8 +41,23 @@ function showCreated(created: Created): void {
   reveal.hidden = false;
 }
 
-required<HTMLElement>(reveal, "[data-copy]").addEventListener("click", () => {
-  void navigator.clipboard.writeText(required<HTMLElement>(reveal, "[data-obol]").textContent ?? "");
+const copyButton = required<HTMLButtonElement>(reveal, "[data-copy]");
+const COPY_LABEL = "Copy";
+const COPIED_LABEL = "Copied!";
+const COPIED_MS = 2000;
+let revertCopied: ReturnType<typeof setTimeout> | undefined;
+
+async function copyObol(): Promise<void> {
+  await navigator.clipboard.writeText(required<HTMLElement>(reveal, "[data-obol]").textContent ?? "");
+  copyButton.textContent = COPIED_LABEL;
+  clearTimeout(revertCopied);
+  revertCopied = setTimeout(() => {
+    copyButton.textContent = COPY_LABEL;
+  }, COPIED_MS);
+}
+
+copyButton.addEventListener("click", () => {
+  copyObol().catch(() => {});
 });
 
 async function create(name: string): Promise<void> {
