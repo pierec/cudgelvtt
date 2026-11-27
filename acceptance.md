@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 577/577. Scenarios passing: 1039/1039.
+IDs green: 581/581. Scenarios passing: 1044/1044.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -545,7 +545,7 @@ IDs green: 577/577. Scenarios passing: 1039/1039.
 | UI-60 | GREEN | 7 | ui |
 | UI-61 | GREEN | 3 | ui |
 | UI-62 | GREEN | 1 | ui |
-| UI-63 | GREEN | 1 | ui |
+| UI-63 | GREEN | 2 | ui |
 | UI-64 | GREEN | 1 | ui |
 | UI-65 | GREEN | 3 | ui |
 | UI-66 | GREEN | 1 | ui |
@@ -581,6 +581,10 @@ IDs green: 577/577. Scenarios passing: 1039/1039.
 | UI-77b | GREEN | 2 | ui |
 | UI-77c | GREEN | 1 | ui |
 | UI-78 | GREEN | 1 | ui |
+| UI-80 | GREEN | 1 | ui |
+| UI-80b | GREEN | 1 | ui |
+| UI-81 | GREEN | 1 | ui |
+| UI-82 | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -1193,10 +1197,15 @@ IDs green: 577/577. Scenarios passing: 1039/1039.
 | ui.feature | A moved image smaller than the grid centers in its cell | PASS |
 | ui.feature | Snapping off keeps exact positions | PASS |
 | ui.feature | Renaming in the top bar reaches other members | PASS |
+| ui.feature | The chamber name field widens to show another member's longer name | PASS |
+| ui.feature | A very long chamber name keeps the member controls on the first row | PASS |
+| ui.feature | The chamber name field describes the whole chamber name | PASS |
+| ui.feature | The tab title follows a rename | PASS |
 | ui.feature | The rename button sits beside the roster count | PASS |
 | ui.feature | The top bar holds no grid or zoom controls | PASS |
 | ui.feature | The reset zoom control sits left of help | PASS |
 | ui.feature | Every bar control is reachable in a 640-pixel window | PASS |
+| ui.feature | Every bar control is reachable in a 640-pixel window under a very long chamber name | PASS |
 | ui.feature | The canvas starts below a wrapped tool bar | PASS |
 | ui.feature | The popover opens below a wrapped tool bar | PASS |
 | ui.feature | The disconnected banner shows below a wrapped tool bar | PASS |
