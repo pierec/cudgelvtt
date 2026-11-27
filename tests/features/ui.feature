@@ -638,6 +638,28 @@ Feature: User interface
     When Alice renames the chamber to "Vault" in the top bar
     Then Bob's top bar shows "Vault"
 
+  @UI-80 @ui
+  Scenario: The chamber name field widens to show another member's longer name
+    When another member renames the chamber to "The Drowned Hall of the Seventh Sealed Ossuary"
+    Then Alice's chamber name field shows the whole of "The Drowned Hall of the Seventh Sealed Ossuary"
+
+  @UI-80b @ui
+  Scenario: A very long chamber name keeps the member controls on the first row
+    Given Alice's window is 640 pixels wide
+    And another member renamed the chamber to a 120-character name
+    Then Alice's rename button, roster count and skull button stay on the top bar's first row with the chamber name field
+
+  @UI-81 @ui
+  Scenario: The chamber name field describes the whole chamber name
+    Given another member renamed the chamber to a 120-character name
+    Then Alice's chamber name field is described by the whole chamber name
+
+  @UI-82 @ui
+  Scenario: The tab title follows a rename
+    Given a board open for Bob in the same chamber
+    When Alice renames the chamber to "Vault" in the top bar
+    Then Bob's tab title is "Vault"
+
   @UI-50 @ui
   Scenario: The rename button sits beside the roster count
     Then Alice's rename button is beside the roster count
@@ -653,6 +675,12 @@ Feature: User interface
   @UI-63 @ui
   Scenario: Every bar control is reachable in a 640-pixel window
     Given Alice's window is 640 pixels wide
+    Then every control of Alice's top bar and tool bar is fully visible
+
+  @UI-63 @ui
+  Scenario: Every bar control is reachable in a 640-pixel window under a very long chamber name
+    Given Alice's window is 640 pixels wide
+    And another member renamed the chamber to a 120-character name
     Then every control of Alice's top bar and tool bar is fully visible
 
   @UI-64 @ui
