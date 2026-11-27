@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { ownName } from "../domain/model";
   import type { Chamber } from "../state/chamber.svelte";
   import { typedValueKept } from "./fields";
@@ -8,6 +9,58 @@
   let { chamber }: { chamber: Chamber } = $props();
 
   const MAX_CHAMBER_NAME_LENGTH = 120;
+
+  let field: HTMLInputElement;
+  let sizer: HTMLSpanElement;
+
+  function twentyCharacterWidth(): number {
+    field.style.flex = "none";
+    field.style.minWidth = "0";
+    field.style.maxWidth = "none";
+
+    const width = field.offsetWidth;
+
+    field.style.flex = "";
+
+    return width;
+  }
+
+  // The field grows to its text and never below its 20-character width; the flex layout shrinks it to the room left.
+  function fitField(): void {
+    if (!field) return;
+
+    const style = getComputedStyle(field);
+    const frame = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+    const least = twentyCharacterWidth();
+
+    sizer.style.font = style.font;
+    sizer.textContent = field.value;
+    field.style.minWidth = `${least}px`;
+    field.style.flexBasis = `${least}px`;
+    field.style.maxWidth = `${Math.max(least, Math.ceil(sizer.getBoundingClientRect().width + frame + 2))}px`;
+  }
+
+  $effect(() => {
+    const name = chamber.sync.meta.name;
+
+    document.title = name;
+    void tick().then(fitField);
+  });
+
+  $effect(() => {
+    let mounted = true;
+
+    void document.fonts?.load('1.45rem "Pirata One"').then(
+      () => {
+        if (mounted) fitField();
+      },
+      () => {},
+    );
+
+    return () => {
+      mounted = false;
+    };
+  });
 
   // A name refused while edits are paused stays in the field until it is sent or Esc reverts it ([SYNC-15h]).
   let nameKept = false;
@@ -20,6 +73,7 @@
     if (name === "" || [...name].length > MAX_CHAMBER_NAME_LENGTH || name === chamber.sync.meta.name) {
       nameKept = false;
       field.value = chamber.sync.meta.name;
+      fitField();
     } else {
       nameKept = !chamber.sync.submitMeta({ name });
     }
@@ -41,21 +95,29 @@
     if (event.key === "Escape") {
       nameKept = false;
       event.currentTarget.value = chamber.sync.meta.name;
+      fitField();
     }
   }
 </script>
 
 <header>
   <a class="wordmark" href="/">Cudgel <span class="vtt">VTT</span></a>
+  <span class="name-sizer" aria-hidden="true" bind:this={sizer}></span>
   <input
     id="chamber-name"
     type="text"
     aria-label="chamber name"
     size="20"
+    title={chamber.sync.meta.name}
+    bind:this={field}
+    oninput={fitField}
     use:typedValueKept={{ value: String(chamber.sync.meta.name), keeps: () => nameKept }}
     onfocus={() => (changedSinceFocus = false)}
     onchange={nameChanged}
-    onblur={nameLeft}
+    onblur={(event) => {
+      nameLeft(event);
+      void tick().then(fitField);
+    }}
     onkeydown={revertName}
   />
   <span class="member-controls">

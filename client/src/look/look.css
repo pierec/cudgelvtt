@@ -433,6 +433,20 @@
   border-color: transparent;
   background: transparent;
   font: 1.45rem/1 var(--display-face);
+  flex: 1 1 auto;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.board #chamber-name:focus {
+  text-overflow: clip;
+}
+
+.board .name-sizer {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: pre;
 }
 
 .board #chamber-name:hover {
