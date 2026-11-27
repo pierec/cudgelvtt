@@ -1,6 +1,6 @@
 # 0059. Name the client's event primitive Emitter
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-27
 
 ## Context
