@@ -26,6 +26,7 @@ WIDTHS: dict[str, dict[str, int]] = {
     "narrow": {"width": 390, "height": 844},
 }
 CHAMBER_NAME = "The Iron Vault"
+LONG_CHAMBER_NAME = "The Drowned Hall of the Seventh Sealed Ossuary beneath the Ashen Abbey where the Iron Choir keeps its vigils until dawn."
 WRONG_OBOL = "not-an-obol"
 MEMBER_NAME = "Brother Anselm"
 TOO_LONG_MEMBER_NAME = "Brother Anselm of the Seventh Sealed Ossuary"
@@ -72,8 +73,8 @@ def landing_reveal(page: Page, server: ServerProcess) -> None:
     settle(page)
 
 
-def create_chamber(page: Page, base: str) -> dict[str, str]:
-    created = page.request.post(f"{base}/chambers", data={"name": CHAMBER_NAME})
+def create_chamber(page: Page, base: str, name: str = CHAMBER_NAME) -> dict[str, str]:
+    created = page.request.post(f"{base}/chambers", data={"name": name})
     assert created.ok, f"could not create a chamber: {created.status} {created.text()}"
     return created.json()
 
@@ -152,6 +153,13 @@ def board_notes(page: Page, server: ServerProcess) -> None:
 def board(page: Page, server: ServerProcess) -> None:
     canvas = board_entered(page, server.base)
     canvas.click(position={"x": 160, "y": 150})
+    settle(page)
+
+
+def board_long_name(page: Page, server: ServerProcess) -> None:
+    open_board(page, server.base, chamber=create_chamber(page, server.base, LONG_CHAMBER_NAME))
+    name_field(page).fill(MEMBER_NAME)
+    name_field(page).press("Enter")
     settle(page)
 
 
@@ -460,6 +468,7 @@ SURFACES: dict[str, Capture] = {
     "board": board,
     "board-notes": board_notes,
     "board-name": board_name,
+    "board-long-name": board_long_name,
     "board-notice": board_notice,
     "board-disconnected": board_disconnected,
     "board-rejoin": board_rejoin,
