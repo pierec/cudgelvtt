@@ -334,3 +334,4 @@ def _(vtt: Vtt, nick: str, who: str):
         return found is not None and not found.get("props", {}).get("decorations")
 
     expect_eventually(undecorated, RECEIVE_SECONDS, f"{nick!r} without decorations in {who}'s model")
+    assert page.redo_depth() == 1, f"{who}'s redo depth is {page.redo_depth()}, expected the undone decoration toggle"
