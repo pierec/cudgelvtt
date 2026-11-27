@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.91.
+Status: v0.92.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -579,7 +579,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [CONF-4] Each server log line, startup errors included, is a sequence of space-separated `key=value` fields that begins with `ts=<UTC timestamp in RFC 3339 form with millisecond precision and a Z suffix>`, `level=<debug|info|warn|error>`, and `event=<event name>`.
 - [CONF-4b] A field value that is empty, or holds whitespace, a double quote, an equals sign, a backslash, a control character, a line or paragraph separator, or bytes that are not UTF-8, is written double-quoted with backslash escapes, so each logged event is exactly one line.
 - [CONF-4c] The server writes a log line only when its level is at or above `log_level`, in the order debug, info, warn, error.
-- [CONF-4d] The server writes its log to standard error and nothing to standard output.
+- [CONF-4d] Apart from [CONF-7], the server writes its log to standard error and nothing to standard output.
 - [CONF-4e] Every log line written while the server handles a request carries `request_id=<the request's id>`, whatever code writes it.
 - [CONF-4f] A line logged when a client's first connection to a chamber begins, or its last one ends, carries the `request_id` of that event stream request, however the connection ends.
 - [CONF-4g] A log line written outside any request carries no `request_id`. This covers storage writes, idle unloads and evictions, and startup, including the line announcing the listening address.
@@ -587,7 +587,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [CONF-5b] With `metrics.enable` true, the server also listens on `metrics.host`:`metrics.port` and answers `GET /metrics` there with 200, `Content-Type: text/plain; version=0.0.4; charset=utf-8`, and the metrics of [CONF-6] in the Prometheus text exposition format. Any other route on that listener responds 404.
 - [CONF-5c] The public listener never serves metrics: `GET /metrics` there responds 404 `not_found`.
 - [CONF-5d] With `metrics.enable` true, a metrics listener that cannot bind makes the server exit non-zero at startup.
-- [CONF-5e] Metrics are aggregates over the whole server. They carry no labels and never contain a chamber id, an obol, a client id, a display name or a client address.
+- [CONF-5e] Metrics are aggregates over the whole server. Only `cudgelvtt_build_info` carries a label, `version`, naming the build; no metric contains a chamber id, an obol, a client id, a display name or a client address.
 - [CONF-6] The server's metrics (umbrella ID over the table):
 
   | Metric                              | Type    | Meaning                                                                          |
@@ -601,9 +601,11 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | `cudgelvtt_ops_applied_total`       | counter | ops given a seq; a batch counts once, a no-op not at all                         |
   | `cudgelvtt_ops_written_total`       | counter | applied ops written to storage ([PER-2b])                                        |
   | `cudgelvtt_ops_lost_total`          | counter | applied ops dropped without being written ([PER-2f], [PER-7b])                   |
+  | `cudgelvtt_build_info`              | gauge   | always 1; its `version` label is the build's version ([CONF-7])                  |
 
-- [CONF-6b] Each metric has one `# HELP` line, one `# TYPE` line, and one sample without labels. Counters start at 0 when the server starts.
+- [CONF-6b] Each metric has one `# HELP` line, one `# TYPE` line, and one sample, without labels except the one [CONF-5e] allows. Counters start at 0 when the server starts.
 - [CONF-6c] Once every applied op has been written or dropped, `cudgelvtt_ops_written_total` plus `cudgelvtt_ops_lost_total` equals `cudgelvtt_ops_applied_total`.
+- [CONF-7] With `--version` anywhere among its arguments, the server prints one line, `cudgelvtt <version>`, to standard output and exits 0, without reading configuration, creating `data_dir` or listening. `<version>` is the build's version, a Semantic Versioning 2.0 version; every place the product shows its version shows this same string.
 
 ## API — API surface
 
@@ -995,6 +997,8 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - *(informative)* While the chamber name field is not focused, a name too long for it ends in an ellipsis; the field is never narrower than its 20-character width, and a focused field scrolls its text. Their look is reviewed through screenshots.
 - [UI-81] The chamber name field's accessible description, which is also its tooltip, is the chamber's whole current name.
 - [UI-82] The board's document title is the chamber's current name, and it follows every rename by any member.
+- [UI-83] The landing page, before and after the obol reveal, and a chamber's login form show `cudgelvtt <version>`, with the version of [CONF-7].
+- [UI-84] The help dialog ([UI-35]) shows `cudgelvtt <version>`, the version the client was built with, which in a build of the whole product is the version of [CONF-7].
 
 ## TRACE — Traceability
 
@@ -1016,6 +1020,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.92: the product carries a version. `cudgelvtt --version` prints it and exits without reading configuration or listening, wherever the flag appears among the arguments; the metrics gain `cudgelvtt_build_info`, the one metric with a label, `version`; the landing page and a chamber's login form show it in a quiet footer, and the help dialog shows the version the client was built with. How a build derives the string lives in ADR 0060, not here. No op, snapshot or storage change. Reworded [CONF-4d], [CONF-5e], [CONF-6], [CONF-6b]; added [CONF-7], [UI-83], [UI-84].
 - v0.91: the chamber name field in the top bar grows to show the whole name while the bar's first row has room. Beyond that it fills the room left beside the other top-bar controls, which stay on the first row from 640 CSS pixels wide, and the name ends in an ellipsis while the field is not focused. The full name is the field's tooltip and accessible description. The board's tab title follows renames instead of keeping the name the page loaded with. The [CHAM-1c] limit of 120 characters is unchanged. No op, wire or storage change. Added [UI-80], [UI-80b], [UI-81], [UI-82].
 - v0.90: a member can beckon. A new beckon tool on key `A` calls the other members' attention to the object, line or point clicked; each other member's board pulses a light on the target and shows a notice in the playful stream for 6 seconds, and clicking the notice pans their view to the target without changing the zoom. The acting seat lights the target at once and confirms in the stream once the server accepts. Beckons travel as the first signal kind over a new `POST /c/{id}/signals`, the route for ephemeral member input, whose body is a typed envelope `{type, target}`, and arrive as a `beckon` SSE event carrying one world box; they are never ops, never stored, take no `seq` and leave no undo step. A session without an open stream is refused with `not_connected`, not `invalid_session`, so it never opens the rejoin overlay (ADR 0058). Added §BECKON, [API-11], the §API note on delivery contracts, and §TERM's signal and beckon; reworded [ARCH-3], [CHAM-6], [API-1], [API-4], [UI-1], [UI-1d], [UI-13] and §TERM's event.
 - v0.89: the Copy button beside a freshly revealed obol confirms a copy in its own label: it reads `Copied!` for two seconds after the clipboard write succeeds, then `Copy` again. It stays enabled, and another press copies again and restarts the two seconds. A failed write, such as on a server reached over plain HTTP where the browser offers no clipboard, shows no confirmation, so the button never claims a copy that did not happen. The accessible name follows the label; there is no separate live announcement. The button's width and look are reviewed through the `landing-reveal` screenshot. No op, wire or storage change. Added [UI-10e] to [UI-10h].
