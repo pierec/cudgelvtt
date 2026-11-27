@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 538/538. Scenarios passing: 980/980.
+IDs green: 545/545. Scenarios passing: 1000/1000.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -96,9 +96,11 @@ IDs green: 538/538. Scenarios passing: 980/980.
 | OBJ-10 | GREEN | 2 | http |
 | OBJ-10b | GREEN | 2 | ui |
 | OBJ-13 | GREEN | 4 | http |
-| OBJ-14 | GREEN | 4 | http |
+| OBJ-14 | GREEN | 5 | http |
 | OBJ-14b | GREEN | 1 | http |
 | OBJ-14c | GREEN | 2 | http |
+| OBJ-14d | GREEN | 4 | http |
+| OBJ-14e | GREEN | 1 | http |
 | OBJ-15 | GREEN | 4 | http |
 | OBJ-15b | GREEN | 3 | http, ui |
 | OBJ-16 | GREEN | 3 | http, ui |
@@ -136,6 +138,9 @@ IDs green: 538/538. Scenarios passing: 980/980.
 | LINE-6 | GREEN | 2 | ui |
 | LINE-7 | GREEN | 2 | ui |
 | LINE-7b | GREEN | 1 | ui |
+| LINE-8 | GREEN | 3 | ui |
+| LINE-8b | GREEN | 1 | ui |
+| LINE-9 | GREEN | 6 | ui |
 | OPS-1 | GREEN | 3 | http |
 | OPS-2 | GREEN | 2 | http |
 | OPS-2b | GREEN | 1 | http |
@@ -159,7 +164,7 @@ IDs green: 538/538. Scenarios passing: 980/980.
 | OPS-10j | GREEN | 1 | http |
 | OPS-10l | GREEN | 1 | http |
 | OPS-10n | GREEN | 4 | http |
-| OPS-10o | GREEN | 12 | http |
+| OPS-10o | GREEN | 13 | http |
 | OPS-10q | GREEN | 1 | http |
 | OPS-10r | GREEN | 1 | http |
 | OPS-10s | GREEN | 2 | http |
@@ -174,6 +179,7 @@ IDs green: 538/538. Scenarios passing: 980/980.
 | OPS-12d | GREEN | 2 | http |
 | OPS-12e | GREEN | 1 | http |
 | OPS-12f | GREEN | 1 | http |
+| OPS-13 | GREEN | 1 | http |
 | SYNC-1 | GREEN | 2 | http |
 | SYNC-2 | GREEN | 5 | http |
 | SYNC-2b | GREEN | 1 | http |
@@ -226,7 +232,7 @@ IDs green: 538/538. Scenarios passing: 980/980.
 | UNDO-3b | GREEN | 1 | ui |
 | UNDO-4 | GREEN | 1 | ui |
 | UNDO-5 | GREEN | 1 | ui |
-| UNDO-6 | GREEN | 2 | ui |
+| UNDO-6 | GREEN | 3 | ui |
 | UNDO-7 | GREEN | 2 | ui |
 | UNDO-7d | GREEN | 4 | ui |
 | UNDO-7c | GREEN | 3 | ui |
@@ -249,7 +255,7 @@ IDs green: 538/538. Scenarios passing: 980/980.
 | PER-2c | GREEN | 1 | http |
 | PER-2e | GREEN | 1 | http |
 | PER-2f | GREEN | 1 | http |
-| PER-3 | GREEN | 9 | http |
+| PER-3 | GREEN | 10 | http |
 | PER-3b | GREEN | 2 | http |
 | PER-4 | GREEN | 2 | http |
 | PER-4b | GREEN | 2 | http |
@@ -364,7 +370,7 @@ IDs green: 538/538. Scenarios passing: 980/980.
 | UI-16e | GREEN | 1 | ui |
 | UI-17 | GREEN | 5 | ui |
 | UI-17d | GREEN | 3 | ui |
-| UI-17e | GREEN | 4 | ui |
+| UI-17e | GREEN | 5 | ui |
 | UI-22 | GREEN | 3 | ui |
 | UI-22b | GREEN | 3 | ui |
 | UI-22c | GREEN | 2 | ui |
@@ -419,7 +425,7 @@ IDs green: 538/538. Scenarios passing: 980/980.
 | UI-32b | GREEN | 3 | ui |
 | UI-33 | GREEN | 6 | ui |
 | UI-33b | GREEN | 2 | ui |
-| UI-33c | GREEN | 7 | ui |
+| UI-33c | GREEN | 8 | ui |
 | UI-33d | GREEN | 8 | ui |
 | UI-33e | GREEN | 1 | ui |
 | UI-33f | GREEN | 2 | ui |
@@ -503,6 +509,7 @@ IDs green: 538/538. Scenarios passing: 980/980.
 | UI-57 | GREEN | 2 | ui |
 | UI-58 | GREEN | 2 | ui |
 | UI-59 | GREEN | 2 | ui |
+| UI-79 | GREEN | 3 | ui |
 | UI-60 | GREEN | 7 | ui |
 | UI-61 | GREEN | 3 | ui |
 | UI-62 | GREEN | 1 | ui |
@@ -701,6 +708,14 @@ IDs green: 538/538. Scenarios passing: 980/980.
 | line.feature | Dragging a line into a room parents it | PASS |
 | line.feature | Dragging a bend out of a room keeps the line's parent | PASS |
 | line.feature | A line inside a room moves with the room | PASS |
+| line.feature | A double line is drawn as two rails beside its curve | PASS |
+| line.feature | A line without decorations has no rails or ticks | PASS |
+| line.feature | A double line's rails keep their on-screen distance when zoomed | PASS |
+| line.feature | A crossed line is drawn with two ticks across its path | PASS |
+| line.feature | Each tick of a crossed line sits nearer an end than the middle | PASS |
+| line.feature | A short crossed line keeps one tick near each end | PASS |
+| line.feature | A crossed line attached to a room places its ticks on the drawn path | PASS |
+| line.feature | A double crossed line has both rails and ticks | PASS |
 | mem.feature | The object quota rejects further objects | PASS |
 | mem.feature | A batch over the object quota adds nothing | PASS |
 | mem.feature | Deleting an object frees quota | PASS |
@@ -768,6 +783,10 @@ IDs green: 538/538. Scenarios passing: 980/980.
 | obj.feature | A line can mix a free end and an attached end | PASS |
 | obj.feature | A line keeps its style | PASS |
 | obj.feature | A line keeps its bends | PASS |
+| obj.feature | A line keeps its decorations | PASS |
+| obj.feature | An empty decorations list is not kept | PASS |
+| obj.feature | A line's decorations are listed in a fixed order | PASS |
+| obj.feature | A snapshot keeps a line's decorations | PASS |
 | obj.feature | A line without bends carries no bends | PASS |
 | obj.feature | A line with a size is rejected | PASS |
 | obj.feature | A POI carries its props | PASS |
@@ -814,6 +833,8 @@ IDs green: 538/538. Scenarios passing: 980/980.
 | ops.feature | A point room is rejected | PASS |
 | ops.feature | An ellipse POI is rejected | PASS |
 | ops.feature | An unknown line weight or dash is rejected | PASS |
+| ops.feature | A malformed line decoration is rejected | PASS |
+| ops.feature | A repeated line decoration is rejected | PASS |
 | ops.feature | A line carrying a retired prop is rejected | PASS |
 | ops.feature | A line bend attached to an object is rejected | PASS |
 | ops.feature | A line end addressing a wall is rejected | PASS |
@@ -847,6 +868,7 @@ IDs green: 538/538. Scenarios passing: 980/980.
 | per.feature | A write that drops ops is reported at error | PASS |
 | per.feature | A crash under load leaves consistent state | PASS |
 | per.feature | A restart preserves objects | PASS |
+| per.feature | A restart keeps a line's decorations | PASS |
 | per.feature | A restart keeps a cascaded delete | PASS |
 | per.feature | A restart preserves chamber meta | PASS |
 | per.feature | A restart continues the seq sequence | PASS |
@@ -1261,6 +1283,9 @@ IDs green: 538/538. Scenarios passing: 980/980.
 | ui.feature | The weight picker offers three weights | PASS |
 | ui.feature | The dash picker changes a line's dash | PASS |
 | ui.feature | The dash picker offers three dashes | PASS |
+| ui.feature | The double checkbox decorates a selected line | PASS |
+| ui.feature | The crossed checkbox removes a line's decoration | PASS |
+| ui.feature | The popover of a selected line shows its decorations | PASS |
 | ui.feature | The color input changes a line's color | PASS |
 | ui.feature | A selected line's swatch row offers line inks | PASS |
 | ui.feature | A color committed for a line leads its swatch row | PASS |
@@ -1393,6 +1418,7 @@ IDs green: 538/538. Scenarios passing: 980/980.
 | ui.feature | A shape chosen for the POI tool shapes the placed POI | PASS |
 | ui.feature | A color chosen for the POI tool colors the placed POI | PASS |
 | ui.feature | A dash chosen for the line tool styles the drawn line | PASS |
+| ui.feature | Decorations chosen for the line tool decorate the drawn line | PASS |
 | ui.feature | A polygon takes the room tool's color | PASS |
 | ui.feature | A placing tool's options start at its kind's defaults | PASS |
 | ui.feature | The line tool's options start at the line defaults | PASS |
@@ -1527,3 +1553,4 @@ IDs green: 538/538. Scenarios passing: 980/980.
 | undo.feature | A group move by someone else blocks the undo | PASS |
 | undo.feature | A cancelled action leaves no undo step | PASS |
 | undo.feature | One undo restores two merged edits | PASS |
+| undo.feature | Undoing a decoration toggle restores the line's decorations | PASS |
