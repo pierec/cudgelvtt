@@ -789,6 +789,41 @@ Feature: User interface
     When the visitor copies the obol
     Then the clipboard holds the shown obol
 
+  @UI-10e @ui
+  Scenario: Copying the obol confirms on the button
+    Given a visitor shown the obol of a new chamber
+    When the visitor copies the obol
+    Then the Copy button reads "Copied!"
+
+  @UI-10f @ui @slow
+  Scenario: The Copy button reads Copy again after two seconds
+    Given a visitor shown the obol of a new chamber
+    When the visitor copies the obol
+    Then the Copy button still reads "Copied!" 1.5 seconds after the copy
+    And the Copy button reads "Copy" within 3 seconds of the copy
+
+  @UI-10f @ui @slow
+  Scenario: Another copy restarts the confirmation
+    Given a visitor shown the obol of a new chamber
+    And the visitor copied the obol 1.5 seconds ago
+    When the visitor copies the obol
+    Then the Copy button still reads "Copied!" 1.5 seconds after the copy
+
+  @UI-10g @UI-10c @ui
+  Scenario: The confirmed Copy button still copies
+    Given a visitor shown the obol of a new chamber
+    And the visitor copied the obol
+    And the clipboard was then overwritten
+    When the visitor copies the obol
+    Then the clipboard holds the shown obol
+
+  @UI-10h @ui
+  Scenario: A failed copy shows no confirmation
+    Given a visitor shown the obol of a new chamber
+    And the visitor's clipboard refuses writes
+    When the visitor copies the obol
+    Then the Copy button still reads "Copy"
+
   @CHAM-4 @ui
   Scenario: The landing page admits a visitor with the obol alone
     Given a visitor on the landing page
