@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.90.
+Status: v0.91.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -990,6 +990,11 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-77b] A click or tap of `zoom +` multiplies the view's zoom by 1.25, and `zoom -` by 0.8, around the centre of the canvas, keeping the world point under that centre in place.
 - [UI-77c] Zoom from the wheel or the buttons stays between 0.1 and 8.
 - [UI-78] An op discarded from the outbox stops being unconfirmed at once: it is not counted in the chip and marks it alone caused go immediately, while surviving ops keep the usual marks ([UI-70], [UI-73], [UI-74]).
+- [UI-80] The chamber name field is wide enough to show the whole of the text it holds whenever the top bar's first row has room for that text beside the top bar's other controls.
+- [UI-80b] In a window at least 640 CSS pixels wide, however long the chamber name is, the rename button, the roster count and the skull button stay on the top bar's first row with the chamber name field.
+- *(informative)* While the chamber name field is not focused, a name too long for it ends in an ellipsis; the field is never narrower than its 20-character width, and a focused field scrolls its text. Their look is reviewed through screenshots.
+- [UI-81] The chamber name field's accessible description, which is also its tooltip, is the chamber's whole current name.
+- [UI-82] The board's document title is the chamber's current name, and it follows every rename by any member.
 
 ## TRACE — Traceability
 
@@ -1011,6 +1016,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.91: the chamber name field in the top bar grows to show the whole name while the bar's first row has room. Beyond that it fills the room left beside the other top-bar controls, which stay on the first row from 640 CSS pixels wide, and the name ends in an ellipsis while the field is not focused. The full name is the field's tooltip and accessible description. The board's tab title follows renames instead of keeping the name the page loaded with. The [CHAM-1c] limit of 120 characters is unchanged. No op, wire or storage change. Added [UI-80], [UI-80b], [UI-81], [UI-82].
 - v0.90: a member can beckon. A new beckon tool on key `A` calls the other members' attention to the object, line or point clicked; each other member's board pulses a light on the target and shows a notice in the playful stream for 6 seconds, and clicking the notice pans their view to the target without changing the zoom. The acting seat lights the target at once and confirms in the stream once the server accepts. Beckons travel as the first signal kind over a new `POST /c/{id}/signals`, the route for ephemeral member input, whose body is a typed envelope `{type, target}`, and arrive as a `beckon` SSE event carrying one world box; they are never ops, never stored, take no `seq` and leave no undo step. A session without an open stream is refused with `not_connected`, not `invalid_session`, so it never opens the rejoin overlay (ADR 0058). Added §BECKON, [API-11], the §API note on delivery contracts, and §TERM's signal and beckon; reworded [ARCH-3], [CHAM-6], [API-1], [API-4], [UI-1], [UI-1d], [UI-13] and §TERM's event.
 - v0.89: the Copy button beside a freshly revealed obol confirms a copy in its own label: it reads `Copied!` for two seconds after the clipboard write succeeds, then `Copy` again. It stays enabled, and another press copies again and restarts the two seconds. A failed write, such as on a server reached over plain HTTP where the browser offers no clipboard, shows no confirmation, so the button never claims a copy that did not happen. The accessible name follows the label; there is no separate live announcement. The button's width and look are reviewed through the `landing-reveal` screenshot. No op, wire or storage change. Added [UI-10e] to [UI-10h].
 - v0.88: a line can carry decorations, so members draw distinct path kinds on an overland map. `double` draws the line as two thin rails a fixed on-screen distance either side of its curve, keeping its weight, dash, color and label; `crossed` adds two short solid ticks across the curve near its ends, clear of a label at the middle. A selected line and the line tool offer one checkbox for each, off by default; toggling one on a selected line sends one `update`, so every member sees the same path kind. On the wire and in storage they are an optional `decorations` list, omitted when empty, refused with a repeated or unknown value, and listed by the server in a fixed order (ADR 0057). Lines stored, snapshotted or copied before this change load undecorated, and undecorated lines keep their exact prop set and look. Rail gap, tick length and tick positions are look, reviewed through screenshots. Reworded [OBJ-14], [UI-13], [UI-33b], [UI-59]; added [OBJ-14d], [OBJ-14e], [OPS-13], [LINE-8], [LINE-8b], [LINE-9], [UI-79].
