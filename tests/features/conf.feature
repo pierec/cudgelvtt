@@ -258,6 +258,7 @@ Feature: Server configuration
       | cudgelvtt_ops_applied_total       | counter |
       | cudgelvtt_ops_written_total       | counter |
       | cudgelvtt_ops_lost_total          | counter |
+      | cudgelvtt_build_info              | gauge   |
 
   @CONF-6 @CONF-6c @http
   Scenario: The metrics count a member's ops and connection
@@ -273,3 +274,43 @@ Feature: Server configuration
       | cudgelvtt_ops_applied_total     | 2 |
       | cudgelvtt_ops_written_total     | 2 |
       | cudgelvtt_ops_lost_total        | 0 |
+
+  @CONF-5e @CONF-6 @http
+  Scenario: The build info metric carries the server's version
+    Given a server configured with:
+      | metrics.enable | true |
+    When the operator reads the metrics
+    Then the build info metric reads 1 labelled with the server's version
+
+  @CONF-5e @CONF-6b @http
+  Scenario: Only the build info metric carries a label
+    Given a server configured with:
+      | metrics.enable | true |
+    And a chamber with Alice connected
+    When the operator reads the metrics
+    Then only the build info metric carries a label
+
+  @CONF-7 @http
+  Scenario: The version flag prints the server's version
+    When the server is run with "--version"
+    Then the server prints its version and exits 0
+
+  @CONF-7 @http
+  Scenario: The version flag wins over other arguments
+    When the server is run with "--bogus --config missing.conf --version"
+    Then the server prints its version and exits 0
+
+  @CONF-7 @http
+  Scenario: The version flag reads no configuration
+    Given a working directory with "cudgelvtt.conf" containing:
+      """
+      no_such_key = 1
+      """
+    When the server is run with "--version"
+    Then the server prints its version and exits 0
+
+  @CONF-7 @http
+  Scenario: The version flag starts no server
+    When the server is run with "--version"
+    Then the server prints its version and exits 0
+    And no "data" directory exists in the working directory

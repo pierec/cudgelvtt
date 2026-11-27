@@ -2771,6 +2771,23 @@ Feature: User interface
     Then the visitor is on the landing page
     And the wordmark links to the landing page
 
+  @UI-83 @ui
+  Scenario: The landing page shows the server's version
+    When a visitor opens the landing page
+    Then the visitor sees the server's version
+
+  @UI-83 @ui
+  Scenario: The revealed-obol page shows the server's version
+    Given a visitor on the landing page
+    When the visitor creates a chamber
+    Then the obol is displayed
+    And the visitor sees the server's version
+
+  @UI-83 @ui
+  Scenario: The chamber login form shows the server's version
+    When a visitor opens the join form of a chamber
+    Then the visitor sees the server's version
+
   @UI-33 @UI-33b @decorations @curves @mapping @ui
   Scenario Outline: A placing tool shows its options
     When Alice selects the <tool> tool
@@ -3277,6 +3294,11 @@ Feature: User interface
     Given Alice opened the help
     When Alice clicks the help's close button
     Then the help is closed
+
+  @UI-84 @ui
+  Scenario: The help shows the build's version
+    When Alice clicks the help button
+    Then the help shows the server's version
 
   @UI-35b @ui
   Scenario Outline: The help lists a shortcut
