@@ -4,14 +4,23 @@
  * Approved spec/scenario files are committed by tools/contract_commit.py
  * through a one-shot marker. Raw `--no-verify`, a hand-set marker, or a
  * changed core.hooksPath is denied.
+ *
+ * Every change happens in a linked worktree on its own branch: edits to
+ * tracked paths and commits in the main checkout, or in any worktree on main,
+ * are denied. Git-ignored paths such as out/ stay writable.
  */
 
-import { existsSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const CONTRACT_ENV = "CUDGEL_CONTRACT_COMMIT";
+const WORKTREE_REASON =
+	"The main checkout stays on main. Create a worktree: " +
+	"git worktree add -b <type>/<slug> ../cudgelvtt-<slug> main, then work there.";
+const COMMITTING_SUBCOMMANDS = new Set(["commit", "cherry-pick", "revert", "am"]);
 
 const GLOBAL_VALUE_OPTIONS = new Set([
 	"-c", "-C", "--config-env", "--exec-path", "--git-dir", "--work-tree", "--namespace", "--super-prefix",
@@ -158,8 +167,70 @@ function commitSkipsHooks(args: string[]): boolean {
 	return false;
 }
 
-function bashViolation(command: string): string | undefined {
+function git(dir: string, args: string[]): string[] | undefined {
+	try {
+		return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+			.split("\n")
+			.filter((line) => line.length > 0);
+	} catch {
+		return undefined;
+	}
+}
+
+function existingDir(path: string): string | undefined {
+	let candidate = path;
+	for (;;) {
+		if (existsSync(candidate) && statSync(candidate).isDirectory()) return candidate;
+		const parent = dirname(candidate);
+		if (parent === candidate) return undefined;
+		candidate = parent;
+	}
+}
+
+function onMainCheckout(dir: string, repository: string): boolean {
+	const lines = git(dir, ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir", "--abbrev-ref", "HEAD"]);
+	if (!lines || lines.length < 3) return false;
+
+	const [gitDir, common, branch] = lines;
+	if (common !== repository) return false;
+	return gitDir === common || branch === "main";
+}
+
+function repositoryOf(cwd: string): string | undefined {
+	return git(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"])?.[0];
+}
+
+function editOnMain(path: string, cwd: string): boolean {
+	const repository = repositoryOf(cwd);
+	const dir = existingDir(path);
+	if (!repository || !dir || !onMainCheckout(dir, repository)) return false;
+	return spawnSync("git", ["-C", dir, "check-ignore", "-q", path]).status !== 0;
+}
+
+function commitDirOnMain(dir: string, cwd: string): boolean {
+	const repository = repositoryOf(cwd);
+	const existing = existingDir(dir);
+	return !!repository && !!existing && onMainCheckout(existing, repository);
+}
+
+function gitDirectory(global: string[], dir: string): string {
+	for (let index = 0; index < global.length; index += 1) {
+		if (global[index] === "-C" && index + 1 < global.length) dir = resolvePath(global[index + 1], dir);
+	}
+	return dir;
+}
+
+function bashViolation(command: string, cwd: string): string | undefined {
+	let dir = cwd;
 	for (const tokens of shellTokens(command)) {
+		if (tokens[0] === "cd" && tokens.length > 1) {
+			dir = resolvePath(tokens[1], dir);
+			continue;
+		}
+		if (tokens.some((token) => basename(token) === "contract_commit.py") && commitDirOnMain(dir, cwd)) {
+			return WORKTREE_REASON;
+		}
+
 		if (tokens.some((token) => token.startsWith(`${CONTRACT_ENV}=`))) {
 			return `Only tools/contract_commit.py may set ${CONTRACT_ENV}; use uv run tools/contract_commit.py.`;
 		}
@@ -185,6 +256,9 @@ function bashViolation(command: string): string | undefined {
 		}
 		if (subcommand === "commit" && commitSkipsHooks(args.slice(subcommandIndex + 1))) {
 			return "git commit --no-verify is forbidden; use uv run tools/contract_commit.py for approved contract files.";
+		}
+		if (COMMITTING_SUBCOMMANDS.has(subcommand) && commitDirOnMain(gitDirectory(global, dir), cwd)) {
+			return WORKTREE_REASON;
 		}
 	}
 	return undefined;
@@ -225,6 +299,7 @@ export default function agentGuard(pi: ExtensionAPI) {
 			if (typeof input.path !== "string") return undefined;
 
 			const candidate = resolvePath(input.path, ctx.cwd);
+			if (editOnMain(candidate, ctx.cwd)) return { block: true, reason: WORKTREE_REASON };
 			if (!protectedDisplay(candidate, ctx.cwd)) return undefined;
 
 			const display = relative(ctx.cwd, candidate) || candidate;
@@ -242,7 +317,7 @@ export default function agentGuard(pi: ExtensionAPI) {
 			const input = event.input as { command?: string };
 			if (typeof input.command !== "string") return undefined;
 
-			const reason = bashViolation(input.command);
+			const reason = bashViolation(input.command, ctx.cwd);
 			if (reason) return { block: true, reason };
 		}
 

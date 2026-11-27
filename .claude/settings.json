@@ -14,5 +14,18 @@
       "Bash(git -c core.hooksPath*)",
       "Bash(*CUDGEL_CONTRACT_COMMIT=*)"
     ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/worktree_guard.py\""
+          }
+        ]
+      }
+    ]
   }
 }
