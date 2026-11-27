@@ -27,6 +27,7 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 | `make check` / `make check-arch` | Type-check / verify package dependencies |
 | `make gate` | Decide whether the tree may be committed: the full suite, with no scenario lost since `HEAD` |
 | `make gate FINAL=1` | Decide whether a branch may merge: also every scenario green and nothing open in `spec/vtt-defects.md` |
+| `make tag` | Tag the release named by `VERSION` with its `CHANGELOG.md` section; never pushes |
 | `make hooks` | Install the pre-commit guard (once per clone) |
 | `/change <description>` | Take one change from an idea to a branch ready to merge, through the agents and the gate |
 | `/experiment <idea>` | Explore an uncertain idea in throwaway worktrees and produce a handover prompt for `/change` |
@@ -68,6 +69,17 @@ Conventional commits, with types narrowed to `feat`, `fix`, `test`, `doc`, `chor
 Approved spec and scenario changes go in their own commits ahead of other work. The orchestrator makes them with `uv run tools/contract_commit.py --kind spec|scenarios --message "..."`, which stages only those paths and sets a one-shot marker so the fast gate still checks them. Agents never use `git commit --no-verify` or set `CUDGEL_CONTRACT_COMMIT` by hand.
 
 `/tidy-branch` replays approved commits with `CUDGEL_TIDY_REWRITE=1`, which skips the fast hook only while a rebase is in progress. The full gate still decides whether the rewritten history is acceptable.
+
+## Changelog
+
+Every user-visible change adds one line under `## [Unreleased]` in `CHANGELOG.md`, in the same branch, under the right Keep a Changelog heading (`Added`, `Changed`, `Fixed`, `Removed`). Write for members and operators: one brief, plain, playful line in the chamber's voice, with no spec IDs, file names, ops, ADRs or internals. Chores, tests and refactors get no entry.
+
+- Good: `- Lines can bend around a corner, and stay bent when the rooms move.`
+- Bad: `- Added bends to line props (LINE-6, ADR 0047).`
+- Good: `- A note no longer loses its last word when you close it mid-sentence.`
+- Bad: `- fix: flush note-editor state on dialog close`
+
+To release: on a `chore/release-X.Y.Z` branch, set `VERSION`; rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD`, open a fresh empty `[Unreleased]` above it, and update the link references; commit as `chore: release X.Y.Z`. Once it is merged, run `make tag` in the main checkout; then push the tag yourself with `git push origin vX.Y.Z`.
 
 ## Client dependencies
 

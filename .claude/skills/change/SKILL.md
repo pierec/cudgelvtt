@@ -50,11 +50,13 @@ Large changes may be split into slices by `Rule` or by layer, each implemented, 
 
 Run the slice yourself with `make build && make test-bdd ARGS='-m "<selector>"'`. An agent's report is a claim until this confirms it.
 
-Dispatch the `reviewer` agent on `opus` with the output of `git diff`, the list of new files, the scenario text, and the IDs. Leave out the implementer's report, because independence is the point. Tell it not to run the full suite.
+Dispatch the `reviewer` agent on `opus` with the output of `git diff`, the list of new files, the scenario text, and the IDs. Leave out the implementer's report, because independence is the point. Tell it not to run the full suite, and to check that a change visible to members or operators has its `CHANGELOG.md` entry under `## [Unreleased]`, written for them rather than about internals.
 
 On `VERDICT: CHANGES`, send the findings to the implementer and repeat this step, at most twice. If a finding is wrong, record why in the commit message and move on.
 
 ## 6. Gate and commit
+
+If the change is visible to members or operators, add its one-line entry under `## [Unreleased]` in `CHANGELOG.md` (see CLAUDE.md, Changelog) and commit it with the implementation.
 
 Check that no subagent test run is still alive (see below), then run `make gate`. On pass, commit the implementation as `feat:` or `fix:`, then the regenerated `acceptance.md` and any flake the gate logged as `doc: regenerate acceptance for <change>`. On a regression, treat it as a failed fix round.
 
