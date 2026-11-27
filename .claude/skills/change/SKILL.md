@@ -7,13 +7,15 @@ description: Take one cudgelvtt change from an idea to a branch ready to merge, 
 
 The argument is a free-text description of the change. You orchestrate and integrate; the subagents shape the contract, write the code, and judge it. Git, `acceptance.md`, and `spec/vtt-defects.md` hold the state, so a fresh session resumes by reading the branch's commits and picking up at the first step not done.
 
-Pure chores (a refactor with no behavior change, docs, tooling, a dependency bump the user approved) do not need this skill: commit them directly after `make gate`.
+Pure chores (a refactor with no behavior change, docs, tooling, a dependency bump the user approved) do not need this skill: commit them after `make gate` on a `chore/<slug>`, `doc/<slug>`, or `ci/<slug>` branch in its own worktree, as in §1.
 
 An experiment handover from `/experiment` is an input to this loop, not a contract. Start on a fresh branch and use the named prototype worktrees as evidence.
 
 ## 1. Branch
 
-Start from an up-to-date `main` on `feat/<slug>` or `fix/<slug>`, in its own worktree if another session is working in the main checkout. Run `make hooks`. The tree must be clean, because the gate compares against `HEAD`.
+Every change gets its own linked worktree; never work in the main checkout, which stays on `main`. From an up-to-date `main`, create it with `git worktree add -b feat/<slug> ../cudgelvtt-<slug> main` (or `fix/<slug>`). Run `make hooks` once per clone. The tree must be clean, because the gate compares against `HEAD`.
+
+Bash `cd` does not persist outside the project directory, so begin every command with an absolute `cd` to the worktree, and give every agent you dispatch its absolute worktree path in the prompt.
 
 ## 2. Shape the contract
 

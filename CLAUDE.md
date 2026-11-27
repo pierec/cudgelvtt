@@ -42,7 +42,9 @@ Step definitions in `tests/steps/` are ordinary code that may change, but a `The
 
 ## Development loop
 
-v1's milestones are done. Work now arrives as small, independent changes, each on its own `feat/` or `fix/` branch off `main`, with no tracked backlog.
+v1's milestones are done. Work now arrives as small, independent changes, with no tracked backlog.
+
+Every change, chores and docs included, is made in a linked worktree on its own branch off `main`: `git worktree add -b <type>/<slug> ../cudgelvtt-<slug> main`, where `<type>` is a commit type (`feat`, `fix`, `chore`, `doc`, `test`, `ci`). The main checkout stays on `main` and only receives merges. A guard (`tools/worktree_guard.py` for Claude, `.pi/extensions/agent-guard.ts` for pi) refuses agent edits to tracked files and commits in the main checkout or any worktree on `main`; git-ignored paths such as `out/` stay writable.
 
 When the outcome is uncertain, especially for look and feel, `/experiment` runs first: throwaway worktrees, no spec or gate, ending in a handover prompt for `/change`. A prototype is evidence, never a contract; the proper change still defines behavior with scenarios.
 

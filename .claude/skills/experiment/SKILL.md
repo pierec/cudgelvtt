@@ -47,7 +47,7 @@ Before you finish, wait on stray servers or pytest processes by PID (`ps -o pid,
 
 ## 5. Hand over
 
-Write a copy-pasteable prompt to `out/experiment/<slug>/handover.md` in the main checkout and repeat it in your final message. It starts with `/change ` and contains:
+Write a copy-pasteable prompt to `out/experiment/<slug>/handover.md` in the main checkout (`out/` is git-ignored, so the worktree guard allows it) and repeat it in your final message. It starts with `/change ` and contains:
 
 - a one-line goal, followed by the user-visible behavior the proper change should specify
 - the chosen direction, why it won, and which alternatives to drop, with their reasons

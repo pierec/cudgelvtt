@@ -45,7 +45,7 @@ If the user rejects every direction, report what was learned and stop; there is 
 
 ## 5. Hand over
 
-Write a copy-pasteable prompt to `out/experiment/<slug>/handover.md` in the main checkout and repeat it in your final message. It starts with `/skill:change ` and contains:
+Write a copy-pasteable prompt to `out/experiment/<slug>/handover.md` in the main checkout (`out/` is git-ignored, so the worktree guard allows it) and repeat it in your final message. It starts with `/skill:change ` and contains:
 
 - a one-line goal, followed by the user-visible behavior the proper change should specify
 - the chosen direction, why it won, and which alternatives to drop, with their reasons

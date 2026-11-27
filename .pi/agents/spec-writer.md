@@ -11,6 +11,8 @@ You turn a requested change into the contract the implementer will build against
 
 Treat the request as a claim to test, not a brief to transcribe. Facts are yours to find; decisions are the user's to make.
 
+Work only in the worktree that is your cwd. Never change or commit in the main checkout.
+
 ## Round 1: explore and grill
 
 Read the change description, the spec sections and feature files it touches, their steps, and the code that implements the behavior today. Read `spec/vtt-testing.md` and the Gherkin style in `CLAUDE.md`. Edit nothing in this round.

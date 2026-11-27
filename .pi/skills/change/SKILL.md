@@ -7,7 +7,7 @@ description: 'Take one cudgelvtt change to a branch ready to merge: the spec-wri
 
 The argument is a free-text description of the change. You orchestrate and integrate; in the full loop, the subagents shape the contract, write the code, and judge it. Git, `acceptance.md`, and `spec/vtt-defects.md` hold the state, so a fresh session resumes by reading the branch's commits and picking up at the first step not done.
 
-Pure chores (a refactor with no behavior change, docs, tooling, a dependency bump the user approved) do not need this skill: commit them directly after `make gate`.
+Pure chores (a refactor with no behavior change, docs, tooling, a dependency bump the user approved) do not need this skill: commit them after `make gate` on a `chore/<slug>`, `doc/<slug>`, or `ci/<slug>` branch in its own worktree, as in §1.
 
 An experiment handover from `/skill:experiment` is an input to this loop, not a contract. Start on a fresh branch and use the named prototype worktrees as evidence.
 
@@ -18,13 +18,15 @@ Pick the route before touching files:
 - Behavior, state, wire or storage, accessibility names, or any spec ID or scenario change: the full loop below.
 - Uncertain look, several plausible directions, or a feeling rather than concrete changes: `/skill:experiment` first, then the full loop with scenarios for the chosen behavior.
 - Concrete visual polish with no behavior change — spacing, size, alignment, colour, typography the user has already specified: the **Visual polish lane** below.
-- Pure chore: no skill; commit directly after `make gate`, as today.
+- Pure chore: no skill; commit after `make gate` on a branch in its own worktree.
 
 If a visual tweak changes a group's structure, names, or behavior, it is not polish: leave the lane and start the full loop.
 
 ## 1. Branch
 
-Start from an up-to-date `main` on `feat/<slug>` or `fix/<slug>`, in its own worktree if another session is working in the main checkout. Run `make hooks`. The tree must be clean, because the gate compares against `HEAD`.
+Every change gets its own linked worktree; never work in the main checkout, which stays on `main`. From an up-to-date `main`, create it with `git worktree add -b feat/<slug> ../cudgelvtt-<slug> main` (or `fix/<slug>`). Run `make hooks` once per clone. The tree must be clean, because the gate compares against `HEAD`.
+
+Run every command in the worktree, and start every child with the worktree as its cwd.
 
 ## 2. Shape the contract
 
@@ -79,7 +81,7 @@ Run `make gate FINAL=1`: every scenario green and no open entry in `spec/vtt-def
 
 For the concrete look-only tweaks selected in triage. Do not dispatch a spec-writer, implementer, or reviewer, and do not make a contract commit.
 
-1. Branch from an up-to-date `main` on `fix/<slug>` and run `make hooks` as in §1. Keep the tree clean.
+1. Create a `fix/<slug>` worktree from an up-to-date `main` as in §1. Keep the tree clean.
 2. Run `make build`, then capture the current surface with `uv run tools/shots.py <surface> --out out/shots/<slug>-before/` and read the image. Use any screenshot the user supplied as well.
 3. Implement the CSS/markup change directly. Do not touch protected files, step definitions, the spec, ADRs, or `acceptance.md`, and keep structure, accessible names, and behavior unchanged.
 4. Capture `out/shots/<slug>-after/` with the same command, read both images, and recapture as you adjust until the requested difference is visible and nothing else moved.

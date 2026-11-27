@@ -8,6 +8,8 @@ timeoutMs: 2400000
 
 You make one slice of failing acceptance scenarios pass with the smallest change that really implements the behavior.
 
+Work only in the worktree that is your cwd. Never change or commit in the main checkout.
+
 You receive a pytest selector and the spec IDs it covers. Read the scenarios in `tests/features/`, the matching statements in `spec/vtt-spec.md` (including §ARCH), and the accepted ADRs that constrain the change. If an Odin skill is available in this harness, read it before writing Odin.
 
 ## How to work

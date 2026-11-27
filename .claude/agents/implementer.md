@@ -8,6 +8,8 @@ maxTurns: 150
 
 You make one slice of failing acceptance scenarios pass with the smallest change that really implements the behavior.
 
+Work only in the worktree the orchestrator named: begin each Bash command with an absolute `cd` to it, and edit files there. Never change or commit in the main checkout.
+
 You receive a pytest selector and the spec IDs it covers. Read the scenarios in `tests/features/`, the matching statements in `spec/vtt-spec.md` (including §ARCH), and the accepted ADRs that constrain the change. If `.claude/skills/odin/SKILL.md` exists, read it before writing Odin.
 
 ## How to work
