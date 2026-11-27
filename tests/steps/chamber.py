@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
-from playwright.sync_api import Browser, BrowserContext, Dialog, Error as PlaywrightError, Locator, Page, Playwright, Request, Response, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, Dialog, Error as PlaywrightError, Locator, Page, Playwright, Request, Response, expect, sync_playwright
 
 from steps import curves
 from steps import images
@@ -1565,6 +1565,43 @@ class Chamber:
         field = self.loc("chamber_name")
         field.fill(name)
         field.press("Enter")
+
+    def chamber_name_shown_whole(self) -> bool:
+        """Whether the chamber name field's text fits inside the field without scrolling."""
+        return bool(self.loc("chamber_name").evaluate("(field) => field.scrollWidth <= field.clientWidth"))
+
+    def chamber_name_described_by(self, description: str) -> bool:
+        """Whether the chamber name field's accessible description is exactly `description`."""
+        try:
+            expect(self.loc("chamber_name")).to_have_accessible_description(description, timeout=200)
+        except AssertionError:
+            return False
+        return True
+
+    def off_chamber_name_row(self) -> list[str]:
+        """The rename button, roster count and skull button not on the chamber name field's row, and the field itself when another top-bar element lies wholly above it."""
+        field = self.loc("chamber_name").bounding_box()
+        if field is None:
+            return ["chamber name"]
+
+        def shares_row(box: Any) -> bool:
+            return box is not None and max(box["y"], field["y"]) < min(box["y"] + box["height"], field["y"] + field["height"])
+
+        controls = {"rename": self.loc("rename"), "roster count": self.loc("roster_count"), "skull": self.loc("skull")}
+        off = [name for name, control in controls.items() if not shares_row(control.bounding_box())]
+        above = self.loc("chamber_name").evaluate(
+            """(field) => {
+              const top = field.getBoundingClientRect().top;
+              return [...field.closest("header").querySelectorAll("*")].some((el) => {
+                const r = el.getBoundingClientRect();
+                return r.width > 0 && r.height > 0 && r.bottom <= top;
+              });
+            }"""
+        )
+        return off + (["chamber name"] if above else [])
+
+    def tab_title(self) -> str:
+        return self.page.title()
 
     def set_snapping(self, on: bool) -> None:
         self.loc("snap").set_checked(on)

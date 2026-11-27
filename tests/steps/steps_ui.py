@@ -620,6 +620,64 @@ def _(vtt: Vtt, who: str, name: str):
     expect_eventually(lambda: page.chamber_name() == name, RECEIVE_SECONDS, f"{who}'s top bar showing {name!r}")
 
 
+def chamber_name_of_length(length: int) -> str:
+    """A readable chamber name of exactly `length` characters, with no leading or trailing space."""
+    words = "The Drowned Hall of the Seventh Sealed Ossuary beneath the Ashen Abbey where the Iron Choir keeps its vigil"
+    name = " ".join([words] * (length // len(words) + 1))[:length].rstrip()
+    return name.ljust(length, ".")
+
+
+@when(rx("another member renames the chamber to {name}", name=QUOTED("name")))
+def _(vtt: Vtt, name: str):
+    post_by_another_member(vtt, objs.meta_op(name=name))
+
+
+@given(rx("another member renamed the chamber to a {length}-character name", length=INT("length")))
+def _(vtt: Vtt, ui_memo: JSON, length: int):
+    name = chamber_name_of_length(length)
+    assert len(name) == length, f"built a {len(name)}-character name, wanted {length}"
+    ui_memo["chamber name"] = name
+    post_by_another_member(vtt, objs.meta_op(name=name))
+
+
+def expect_chamber_name_shown(page: Chamber, who: str, name: str) -> None:
+    expect_eventually(lambda: page.chamber_name() == name, RECEIVE_SECONDS, f"{who}'s chamber name field holding {name!r}")
+
+
+@then(rx("{who}'s chamber name field shows the whole of {name}", who=WHO(), name=QUOTED("name")))
+def _(vtt: Vtt, who: str, name: str):
+    page = page_of(vtt, who)
+    expect_chamber_name_shown(page, who, name)
+    expect_eventually(page.chamber_name_shown_whole, RECEIVE_SECONDS, f"{who}'s chamber name field showing all of {name!r} without scrolling")
+
+
+@then(rx("{who}'s rename button, roster count and skull button stay on the top bar's first row with the chamber name field", who=WHO()))
+def _(vtt: Vtt, ui_memo: JSON, who: str):
+    page = page_of(vtt, who)
+    expect_chamber_name_shown(page, who, ui_memo["chamber name"])
+
+    def on_first_row() -> bool:
+        off = page.off_chamber_name_row()
+        assert off == [], f"{who}'s top-bar controls off the chamber name field's first row: {off}"
+        return True
+
+    expect_eventually(on_first_row, RECEIVE_SECONDS, f"{who}'s member controls on the top bar's first row with the chamber name field")
+
+
+@then(rx("{who}'s chamber name field is described by the whole chamber name", who=WHO()))
+def _(vtt: Vtt, ui_memo: JSON, who: str):
+    page = page_of(vtt, who)
+    name = ui_memo["chamber name"]
+    expect_chamber_name_shown(page, who, name)
+    expect_eventually(lambda: page.chamber_name_described_by(name), RECEIVE_SECONDS, f"{who}'s chamber name field described by the whole name {name!r}")
+
+
+@then(rx("{who}'s tab title is {title}", who=WHO(), title=QUOTED("title")))
+def _(vtt: Vtt, who: str, title: str):
+    page = page_of(vtt, who)
+    expect_eventually(lambda: page.tab_title() == title, RECEIVE_SECONDS, f"{who}'s tab title reading {title!r}")
+
+
 @then(rx("{who}'s snap to grid checkbox comes right after the tool buttons", who=WHO()))
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
