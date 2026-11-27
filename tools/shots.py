@@ -104,8 +104,8 @@ def sample_objects() -> list[objs.JSON]:
     return [crypt, nave, chapel, well, idol, passage, note]
 
 
-def open_board(page: Page, base: str, objects: list[objs.JSON] | None = None) -> Locator:
-    chamber = create_chamber(page, base)
+def open_board(page: Page, base: str, objects: list[objs.JSON] | None = None, chamber: dict[str, str] | None = None) -> Locator:
+    chamber = chamber or create_chamber(page, base)
     joined = page.request.post(f"{base}/join", data={"obol": chamber["obol"]})
     assert joined.ok, f"could not join the chamber: {joined.status} {joined.text()}"
 
@@ -194,6 +194,53 @@ def board_rejoin(page: Page, server: ServerProcess) -> None:
     label.fill(REFUSED_LABEL)
     label.press("Enter")
     page.get_by_role("dialog", name="rejoin", exact=True).wait_for()
+    settle(page)
+
+
+CALLER_NAME = "Sister Agnes"
+
+
+def labelled_point(page: Page, label: str) -> tuple[float, float]:
+    """The canvas position of what is drawn labelled `label`: a line's path midpoint, or anything else's centre."""
+    return page.evaluate(
+        """(label) => {
+          const item = window.__vtt.renderList.find((entry) => entry.label?.text === label);
+          const at = item.path ? item.path[Math.floor(item.path.length / 2)] : item.center;
+          const screen = window.__vtt.worldToScreen(at.x, at.y);
+          return [screen.x, screen.y];
+        }""",
+        label,
+    )
+
+
+def beckon_at(page: Page, canvas: Locator, at: tuple[float, float]) -> None:
+    page.get_by_role("button", name="beckon", exact=True).click()
+    canvas.click(position={"x": at[0], "y": at[1]})
+
+
+def board_beckon(page: Page, server: ServerProcess) -> None:
+    """Another member beckons to the Crypt and the Idol; this seat beckons to a spot, its confirmation among theirs."""
+    chamber = create_chamber(page, server.base)
+    canvas = open_board(page, server.base, chamber=chamber)
+    name_field(page).fill(MEMBER_NAME)
+    name_field(page).press("Enter")
+    settle(page)
+
+    assert page.context.browser is not None
+    other = page.context.browser.new_context(viewport=page.viewport_size, device_scale_factor=1, locale="en-US")
+    try:
+        caller = other.new_page()
+        caller_canvas = open_board(caller, server.base, objects=[], chamber=chamber)
+        name_field(caller).fill(CALLER_NAME)
+        name_field(caller).press("Enter")
+        settle(caller)
+        beckon_at(caller, caller_canvas, labelled_point(caller, "Crypt"))
+        beckon_at(caller, caller_canvas, labelled_point(caller, "Idol"))
+    finally:
+        other.close()
+
+    beckon_at(page, canvas, (labelled_point(page, "Crypt")[0], labelled_point(page, "Idol")[1] + 60))
+    page.get_by_role("list", name="presence notices", exact=True).get_by_role("listitem").nth(3).wait_for()
     settle(page)
 
 
@@ -416,6 +463,7 @@ SURFACES: dict[str, Capture] = {
     "board-notice": board_notice,
     "board-disconnected": board_disconnected,
     "board-rejoin": board_rejoin,
+    "board-beckon": board_beckon,
     "board-lines": board_lines,
     "board-lines-far": board_lines_far,
     "board-lines-tool": board_lines_tool,
