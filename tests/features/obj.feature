@@ -343,6 +343,34 @@ Feature: Object model
     When Alice adds a line "Rope" from (0, 0) to (200, 0) bending at (50, 40) (150, -40)
     Then Bob receives "Rope" with bends at (50, 40) (150, -40)
 
+  @OBJ-14 @OBJ-14d @decorations @mapping @http
+  Scenario Outline: A line keeps its decorations
+    When Alice adds a line "Rope" with decorations "<decorations>"
+    Then Bob receives "Rope" with decorations "<decorations>"
+
+    Examples:
+      | decorations     |
+      | double          |
+      | crossed         |
+      | double, crossed |
+
+  @OBJ-14d @decorations @mapping @http
+  Scenario: An empty decorations list is not kept
+    When Alice adds a line "Rope" with an empty decorations list
+    Then Bob receives "Rope" with props "weight, dash, color, label, points"
+
+  @OBJ-14e @decorations @mapping @http
+  Scenario: A line's decorations are listed in a fixed order
+    When Alice adds a line "Rope" with decorations "crossed, double"
+    Then Bob receives "Rope" with decorations "double, crossed"
+
+  @OBJ-14d @decorations @mapping @http
+  Scenario: A snapshot keeps a line's decorations
+    Given a line "Rope" from (0, 0) to (40, 20) with decorations "double, crossed"
+    When Carol joins the chamber
+    And Carol connects
+    Then Carol's snapshot has "Rope" with decorations "double, crossed"
+
   @OBJ-14c @curves @mapping @http
   Scenario: A line without bends carries no bends
     When Alice adds a line "Rope" from (0, 0) to (40, 20)

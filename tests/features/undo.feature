@@ -345,3 +345,11 @@ Feature: Undo and redo
     Then Alice's undo depth is 2
     When Alice presses undo
     Then "Scrap" is at (40, 40) in Alice's model
+
+  @UNDO-6 @decorations @ui
+  Scenario: Undoing a decoration toggle restores the line's decorations
+    Given a straight line "Rope" from (10, 10) to (100, 60)
+    And Alice selected "Rope"
+    And Alice ticked "double" in the popover
+    When Alice presses undo
+    Then "Rope" has no decorations in Alice's model

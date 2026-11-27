@@ -293,6 +293,22 @@ Feature: Operations
       | weight | heavy   |
       | dash   | dashdot |
 
+  @OPS-10o @decorations @mapping @http
+  Scenario Outline: A malformed line decoration is rejected
+    When Alice adds a line "Rope" whose decorations are <malformed>
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+    Examples:
+      | malformed               |
+      | an unknown value        |
+      | not a list              |
+      | a list holding a number |
+
+  @OPS-13 @decorations @mapping @http
+  Scenario: A repeated line decoration is rejected
+    When Alice adds a line "Rope" with decorations "double, double"
+    Then the op is rejected with status 400 and code "invalid_payload"
+
   @OPS-10o @curves @mapping @http
   Scenario Outline: A line carrying a retired prop is rejected
     When Alice adds a line "Rope" carrying the retired prop "<prop>"

@@ -101,6 +101,14 @@ Feature: Persistence
     And Alice reconnects
     Then Alice's snapshot has "Scrap" at (1, 2)
 
+  @PER-3 @OBJ-14d @decorations @http
+  Scenario: A restart keeps a line's decorations
+    Given a chamber with Alice connected
+    And a line "Rope" from (0, 0) to (40, 20) with decorations "double, crossed"
+    When the server restarts
+    And Alice reconnects
+    Then Alice's snapshot has "Rope" with decorations "double, crossed"
+
   @ROOM-6c @PER-3 @http
   Scenario: A restart keeps a cascaded delete
     Given a chamber with Alice connected

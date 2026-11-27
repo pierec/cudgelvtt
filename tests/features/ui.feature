@@ -1804,6 +1804,33 @@ Feature: User interface
     And Alice selected "Rope"
     Then the dash picker offers "solid, dashed, dotted"
 
+  @UI-79 @decorations @mapping @ui
+  Scenario: The double checkbox decorates a selected line
+    Given a straight line "Rope" from (10, 10) to (100, 60)
+    And Alice selected "Rope"
+    When Alice ticks "double" in the popover
+    Then Alice sent exactly 1 op during the gesture
+    And "Rope" has decorations "double" in Alice's model
+
+  @UI-79 @decorations @mapping @ui
+  Scenario: The crossed checkbox removes a line's decoration
+    Given a straight line "Rope" from (10, 10) to (100, 60) with decorations "double, crossed"
+    And Alice selected "Rope"
+    When Alice unticks "crossed" in the popover
+    Then Alice sent exactly 1 op during the gesture
+    And "Rope" has decorations "double" in Alice's model
+
+  @UI-79 @decorations @mapping @ui
+  Scenario Outline: The popover of a selected line shows its decorations
+    Given a straight line "Rope" from (10, 10) to (100, 60) with decorations "crossed"
+    When Alice selects "Rope"
+    Then the popover shows <option> <value>
+
+    Examples:
+      | option  | value |
+      | double  | "off" |
+      | crossed | "on"  |
+
   @UI-58 @curves @mapping @ui
   Scenario: The color input changes a line's color
     Given a straight line "Rope" from (10, 10) to (100, 60)
@@ -2677,16 +2704,16 @@ Feature: User interface
     Then the visitor is on the landing page
     And the wordmark links to the landing page
 
-  @UI-33 @UI-33b @curves @mapping @ui
+  @UI-33 @UI-33b @decorations @curves @mapping @ui
   Scenario Outline: A placing tool shows its options
     When Alice selects the <tool> tool
     Then the popover shows only <options>
 
     Examples:
-      | tool  | options               |
-      | room  | "w, h, shape, color"  |
-      | POI   | "w, h, shape, color"  |
-      | line  | "weight, dash, color" |
+      | tool  | options                                |
+      | room  | "w, h, shape, color"                   |
+      | POI   | "w, h, shape, color"                   |
+      | line  | "weight, dash, double, crossed, color" |
 
   @UI-33 @mapping @ui
   Scenario Outline: A tool without options shows no popover
@@ -2732,12 +2759,12 @@ Feature: User interface
     When Alice selects the line tool
     Then the popover is titled "placing line"
 
-  @UI-33 @curves @mapping @ui
+  @UI-33 @decorations @curves @mapping @ui
   Scenario: A placing tool's options replace the selection's properties
     Given a rect room "Hall" at (100, 100) sized 40 by 20
     And Alice selected "Hall"
     When Alice selects the line tool
-    Then the popover shows only "weight, dash, color"
+    Then the popover shows only "weight, dash, double, crossed, color"
 
   @UI-33c @mapping @ui
   Scenario: A shape chosen for the room tool shapes the drawn room
@@ -2767,6 +2794,14 @@ Feature: User interface
     When Alice drags with the line tool from (10, 10) to (100, 60)
     Then the new line has dash "dotted" in Alice's model
 
+  @UI-33c @decorations @mapping @ui
+  Scenario: Decorations chosen for the line tool decorate the drawn line
+    Given Alice selected the line tool
+    And Alice ticked "double" in the popover
+    And Alice ticked "crossed" in the popover
+    When Alice drags with the line tool from (10, 10) to (100, 60)
+    Then the new line has decorations "double, crossed" in Alice's model
+
   @UI-33c @mapping @ui
   Scenario: A polygon takes the room tool's color
     Given Alice selected the room tool
@@ -2789,16 +2824,18 @@ Feature: User interface
       | POI   | shape  | "rect"    |
       | POI   | color  | "#c9a66b" |
 
-  @UI-33d @UI-59 @curves @mapping @ui
+  @UI-33d @UI-59 @decorations @curves @mapping @ui
   Scenario Outline: The line tool's options start at the line defaults
     When Alice selects the line tool
     Then the popover shows <option> <value>
 
     Examples:
-      | option | value     |
-      | weight | "fine"    |
-      | dash   | "solid"   |
-      | color  | "#4a4036" |
+      | option  | value     |
+      | weight  | "fine"    |
+      | dash    | "solid"   |
+      | double  | "off"     |
+      | crossed | "off"     |
+      | color   | "#4a4036" |
 
   @UI-33d @mapping @ui
   Scenario: A tool option holds for later placements

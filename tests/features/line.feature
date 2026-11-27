@@ -281,3 +281,46 @@ Feature: Lines
       Given a line "Rope" anchored at (5, 5) from (5, 5) to (35, 15) bending at (20, 5) inside "Hall"
       When another member moves "Hall" to (500, 100)
       Then Alice's render list draws "Rope" as a curve through (505, 105) (520, 105) (535, 115)
+
+  @LINE-8 @decorations @curves @mapping @ui
+  Scenario: A double line is drawn as two rails beside its curve
+    Given a line "Rope" from (200, 200) to (400, 200) bending at (300, 260) with decorations "double"
+    Then Alice's render list draws "Rope" as two rails, one on each side of its path
+
+  @LINE-8 @LINE-9 @decorations @mapping @ui
+  Scenario: A line without decorations has no rails or ticks
+    Given a line "Rope" from (200, 200) to (400, 200) bending at (300, 260)
+    Then Alice's render list draws "Rope" without rails or ticks
+
+  @LINE-8b @decorations @mapping @ui
+  Scenario: A double line's rails keep their on-screen distance when zoomed
+    Given a line "Rope" from (200, 200) to (400, 200) with decorations "double"
+    And Alice noted the on-screen distance of the rails of "Rope" from its path
+    When Alice clicks the "zoom +" button
+    Then the rails of "Rope" lie the noted on-screen distance from its path
+
+  @LINE-9 @decorations @curves @mapping @ui
+  Scenario: A crossed line is drawn with two ticks across its path
+    Given a line "Rope" from (200, 200) to (400, 200) bending at (300, 260) with decorations "crossed"
+    Then Alice's render list crosses "Rope" with two ticks at right angles to its path
+
+  @LINE-9 @decorations @mapping @ui
+  Scenario: Each tick of a crossed line sits nearer an end than the middle
+    Given a line "Rope" from (200, 200) to (400, 200) labelled "Old road" with decorations "crossed"
+    Then each tick of "Rope" crosses its path nearer an end than its middle
+
+  @LINE-9 @decorations @mapping @ui
+  Scenario: A short crossed line keeps one tick near each end
+    Given a line "Rope" from (200, 200) to (204, 200) with decorations "crossed"
+    Then each tick of "Rope" crosses its path nearer an end than its middle
+
+  @LINE-9 @UI-17e @decorations @mapping @ui
+  Scenario: A crossed line attached to a room places its ticks on the drawn path
+    Given a line "Rope" from (200, 110) to "Hall" with decorations "crossed"
+    Then Alice's render list crosses "Rope" with two ticks at right angles to its path
+
+  @LINE-8 @LINE-9 @decorations @mapping @ui
+  Scenario: A double crossed line has both rails and ticks
+    Given a line "Rope" from (200, 200) to (400, 200) with decorations "double, crossed"
+    Then Alice's render list draws "Rope" as two rails, one on each side of its path
+    And Alice's render list crosses "Rope" with two ticks at right angles to its path
