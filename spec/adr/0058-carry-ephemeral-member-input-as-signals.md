@@ -1,6 +1,6 @@
 # 0058. Carry ephemeral member input as signals on their own route
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-27
 
 ## Context
