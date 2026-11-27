@@ -541,6 +541,8 @@ record_event :: proc(user_data: rawptr, event: Chamber_Event) {
 
 	case Presence_Update:
 		append(&log.presence, typed)
+
+	case Beckon_Sent:
 	}
 }
 

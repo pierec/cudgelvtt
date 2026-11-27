@@ -151,6 +151,9 @@ handle_chamber_route :: proc(state: ^Web_State, id: string, route: []string, req
 	case posts && len(route) == 1 && route[0] == "ops":
 		handle_session_route(state, id, handle_ops, request, response)
 
+	case posts && len(route) == 1 && route[0] == "signals":
+		handle_session_route(state, id, handle_signals, request, response)
+
 	case posts && len(route) == 1 && route[0] == "img":
 		handle_session_route(state, id, handle_image_upload, request, response)
 

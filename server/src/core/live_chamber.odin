@@ -37,6 +37,7 @@ Snapshot :: struct {
 Chamber_Event :: union {
 	Op_Applied,
 	Presence_Update,
+	Beckon_Sent,
 }
 
 // deliver runs on the broadcasting call stack with the chamber held, so it must neither block

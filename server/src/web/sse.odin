@@ -193,6 +193,9 @@ deliver_chamber_event :: proc(user_data: rawptr, event: core.Chamber_Event) {
 
 	case core.Presence_Update:
 		sse_stream_queue(stream, sse_render_frame(&stream.scratch, "presence", nil, typed))
+
+	case core.Beckon_Sent:
+		sse_stream_queue(stream, sse_render_frame(&stream.scratch, "beckon", nil, beckon_event_body(typed)))
 	}
 }
 
