@@ -860,6 +860,30 @@
   color: var(--bone);
 }
 
+.board #presence-notices li.beckon {
+  padding: 0;
+  border: 0;
+}
+
+.board #presence-notices li.beckon button {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-sizing: border-box;
+  padding: 4px 10px;
+  border: 1px solid var(--hairline);
+  background: var(--panel);
+  color: var(--bone);
+  font: inherit;
+  white-space: normal;
+  text-align: right;
+}
+
+.board #presence-notices li.beckon button:hover {
+  border-color: var(--flame);
+  color: var(--flame);
+}
+
 @media (max-width: 40rem) {
   .board .wordmark {
     display: none;

@@ -44,6 +44,7 @@ interface Recorder {
   lineTo(): void;
   closePath(): void;
   ellipse(): void;
+  arc(): void;
   strokeRect(): void;
   strokeText(): void;
   fillText(): void;
@@ -89,6 +90,9 @@ function recorder(): { context: Recorder; fills: Paint[]; strokes: Paint[] } {
     lineTo: noop,
     closePath: noop,
     ellipse: noop,
+    arc: () => {
+      context.paths += 1;
+    },
     strokeRect: noop,
     strokeText: noop,
     fillText: noop,
@@ -207,5 +211,40 @@ describe("canvas paint of unconfirmed work", () => {
     expect(fills).toContainEqual(expect.objectContaining({ color: "#00ff00", alpha: DELETING_ALPHA }));
     expect(strokes).toContainEqual(expect.objectContaining({ color: DEFAULT_PALETTE.unconfirmed, alpha: 1 }));
     expect(strokes).toContainEqual(expect.objectContaining({ color: DEFAULT_PALETTE.withdrawn, alpha: 1 }));
+  });
+});
+
+describe("canvas paint of a beckon", () => {
+  const beckoned = (halos: [string, number][], spots: { x: number; y: number; halo: number }[] = []): Overlays => ({ ...NO_OVERLAYS, beckons: { halos: new Map(halos), spots } });
+
+  it("glows a beckoned line along its drawn path with the halo and no wet-ink rule", () => {
+    const objects = objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 10, dy: 0 }]));
+    const items = layout(objects, (text) => text.length * 5);
+    const { context, strokes } = recorder();
+
+    draw(context as unknown as CanvasRenderingContext2D, sceneOf(items, objects), beckoned([["l", 0.5]]), STILL);
+
+    expect(strokes).toContainEqual(expect.objectContaining({ color: DEFAULT_PALETTE.highlight, alpha: 0.5, dash: [], paths: 1 }));
+    expect(strokes.filter((stroke) => stroke.color === DEFAULT_PALETTE.unconfirmed)).toEqual([]);
+  });
+
+  it("keeps a beckoned object's own paint at full strength", () => {
+    const objects = objectsOf(poi("p", 10, 10, {}, { color: "#ff0000" }));
+    const items = layout(objects, (text) => text.length * 5);
+    const { context, fills } = recorder();
+
+    draw(context as unknown as CanvasRenderingContext2D, sceneOf(items, objects), beckoned([["p", 0.5]]), STILL);
+
+    expect(fills).toContainEqual(expect.objectContaining({ color: "#ff0000", alpha: 1 }));
+  });
+
+  it("rings a beckoned point in flame, in its pulsing glow", () => {
+    const objects = objectsOf();
+    const { context, strokes } = recorder();
+
+    draw(context as unknown as CanvasRenderingContext2D, sceneOf([], objects), beckoned([], [{ x: 5, y: 5, halo: 0.3 }]), STILL);
+
+    const flame = strokes.filter((stroke) => stroke.color === DEFAULT_PALETTE.highlight);
+    expect(flame.map((stroke) => stroke.alpha)).toEqual([0.3, 1]);
   });
 });

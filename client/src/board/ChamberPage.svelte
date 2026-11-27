@@ -24,6 +24,6 @@
 <RejoinDialog {chamber} />
 <ConnectionStatus connection={chamber.sync.connection} />
 <Notices notices={chamber.notices.items} />
-<PresenceNotices notices={chamber.playful.items} />
+<PresenceNotices {chamber} {viewport} />
 <Canvas {chamber} {viewport} />
 <NotePage {chamber} {viewport} />

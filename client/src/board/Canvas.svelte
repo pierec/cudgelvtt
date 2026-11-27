@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { createAnimator } from "../render/animation/animator";
+  import { beckonGlow } from "../render/beckon";
   import { createImageCache, draw } from "../render/paint";
   import type { Overlays, Scene } from "../render/paint";
   import { paletteOf } from "../render/palette";
@@ -31,13 +32,13 @@
 
     const scene = (): Scene => ({ pixelRatio: devicePixelRatio, view: chamber.board.view, palette, renderList: chamber.board.renderList, objects: chamber.board.shown, images, unconfirmed: chamber.marks() });
 
-    const overlays = (): Overlays => ({ selection: chamber.selection.ids, ...chamber.interaction.overlay });
+    const overlays = (now: number): Overlays => ({ selection: chamber.selection.ids, beckons: beckonGlow(chamber.beckons.lights, now), ...chamber.interaction.overlay });
 
     const animator = createAnimator();
     const ticker = createTicker((now) => {
       const { frame, running } = animator.tick(now);
-      draw(context, scene(), overlays(), frame);
-      return running;
+      draw(context, scene(), overlays(now), frame);
+      return running || chamber.beckons.lights.length > 0;
     });
     const unsubscribe = animator.onStart(ticker.request);
     const stopAnimating = animateShownOps(chamber.board, animator, documentVisibility);
@@ -83,7 +84,7 @@
   });
 
   $effect(() => {
-    void [chamber.board.view, chamber.board.renderList, chamber.board.shown, chamber.selection.ids, chamber.interaction.overlay, chamber.unconfirmedOps.ops, chamber.pendingImages.count];
+    void [chamber.board.view, chamber.board.renderList, chamber.board.shown, chamber.selection.ids, chamber.interaction.overlay, chamber.beckons.lights, chamber.unconfirmedOps.ops, chamber.pendingImages.count];
     paint();
   });
 </script>

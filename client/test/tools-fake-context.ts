@@ -10,7 +10,7 @@ import type { AddingAction } from "../src/domain/selection-restore";
 import type { Upload } from "../src/domain/sync";
 import { createView, viewScale } from "../src/domain/view";
 import type { View } from "../src/domain/view";
-import type { BoardObject, NewObject, ObjectOpDraft, Point } from "../src/domain/wire";
+import type { BeckonTarget, BoardObject, NewObject, ObjectOpDraft, Point } from "../src/domain/wire";
 import { layout } from "../src/render/layout";
 import type { RenderItem } from "../src/render/layout";
 import { POINT_DOT_RADIUS } from "../src/render/style";
@@ -30,6 +30,7 @@ export interface FakeContextOptions {
 export type Command =
   | { name: "select"; ids: readonly string[] }
   | { name: "toggle"; id: string }
+  | { name: "beckon"; target: BeckonTarget }
   | { name: "submit"; ops: readonly ObjectOpDraft[]; action?: AddingAction }
   | { name: "paste"; clipping: Clipping; at: Point; action?: AddingAction }
   | { name: "beginImageAdd"; object: NewObject }
@@ -78,6 +79,7 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
       selected = selected.includes(id) ? selected.filter((each) => each !== id) : [...selected, id];
       commands.push({ name: "toggle", id });
     },
+    beckon: (target) => void commands.push({ name: "beckon", target }),
     changeView(change) {
       const changed = { ...view };
       change(changed);

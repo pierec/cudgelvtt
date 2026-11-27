@@ -8,6 +8,9 @@ import type { TextMeasure } from "../render/layout";
 // Runs `run` once after `ms`; the function it returns stops it from running.
 export type Timer = (run: () => void, ms: number) => () => void;
 
+// Milliseconds on the clock the board's frames are painted by.
+export type Clock = () => number;
+
 export type Navigate = (path: string) => void;
 
 // The natural pixels of a local image file, before it is uploaded ([UI-5d]).
@@ -24,6 +27,7 @@ export interface ChamberPorts {
   textMeasure: TextMeasure;
   fetch: Fetch;
   timer: Timer;
+  clock: Clock;
   navigate: Navigate;
   imageSize: ImageSizeOf;
   clip: ClipFactory;

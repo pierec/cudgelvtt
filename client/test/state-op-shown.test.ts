@@ -32,6 +32,7 @@ describe("the chamber's shown ops", () => {
       textMeasure,
       fetch: () => Promise.resolve(new Response(body)),
       timer: () => () => {},
+      clock: () => 0,
       navigate: () => {},
       imageSize: async () => ({ width: 40, height: 20 }),
       clip: () => ({ addEventListener: () => {}, play: () => Promise.resolve(), pause: () => {} }),

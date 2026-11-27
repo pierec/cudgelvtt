@@ -22,7 +22,10 @@ export function installVttHook(chamber: Chamber): void {
       return structuredClone(chamber.notices.items);
     },
     get presenceNotices() {
-      return structuredClone(chamber.playful.items);
+      return chamber.playful.items.map((notice) => ("status" in notice && notice.status === "beckon" ? { name: notice.name, text: notice.text, status: notice.status, own: notice.own } : structuredClone(notice)));
+    },
+    get beckons() {
+      return chamber.beckons.lights.map(({ name, target, own }) => ({ name, id: target.id ?? null, x: target.x, y: target.y, w: target.w, h: target.h, own }));
     },
     get undoDepth() {
       return chamber.sync.undoDepth();

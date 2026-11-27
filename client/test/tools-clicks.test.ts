@@ -40,6 +40,23 @@ describe("a click with a tool", () => {
     expect(fake.ctx.selection).toEqual([]);
   });
 
+  it("beckons the object it hits without selecting it, which ends the tool's turn", () => {
+    const fake = fakeContext([room("r", 10, 20, 30, 40)], { selection: ["x"] });
+
+    clickWithTool(fake.ctx, "beckon", { x: 15, y: 25 }, false);
+
+    expect(fake.commands).toEqual([{ name: "beckon", target: { id: "r", x: 10, y: 20, w: 30, h: 40 } }, { name: "toolDone" }]);
+    expect(fake.ctx.selection).toEqual(["x"]);
+  });
+
+  it("beckons the world point clicked on empty board", () => {
+    const fake = fakeContext([room("r", 10, 20, 30, 40)]);
+
+    clickWithTool(fake.ctx, "beckon", { x: 250.5, y: -60 }, false);
+
+    expect(fake.commands).toEqual([{ name: "beckon", target: { x: 250.5, y: -60, w: 0, h: 0 } }, { name: "toolDone" }]);
+  });
+
   it("places a room with the room tool on empty board, which ends the tool's turn", () => {
     const fake = fakeContext([]);
 

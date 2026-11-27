@@ -3,8 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { createPreview } from "../src/domain/model";
 import type { PlayfulNotice } from "../src/domain/skull-notices";
 import { RECONNECT_DELAYS_MS } from "../src/domain/sync";
-import type { Peer, Presence } from "../src/domain/wire";
+import type { BeckonEvent, Peer, Presence } from "../src/domain/wire";
 import { createChamber } from "../src/state/chamber.svelte";
+import { Beckons } from "../src/state/beckons.svelte";
 import type { BoardChanged, OpShown } from "../src/state/board.svelte";
 import type { NoteRequested, ToolChanged } from "../src/state/interaction.svelte";
 import { Naming } from "../src/state/naming.svelte";
@@ -26,6 +27,7 @@ function wired() {
   const refused = createSignal<Refused>();
   const presence = createSignal<PresenceChanged>();
   const opApplied = createSignal<OpApplied>();
+  const beckoned = createSignal<BeckonEvent>();
   const snapshot = createSignal<SnapshotApplied>();
   const settled = createSignal<Settled>();
   const opShown = createSignal<OpShown>();
@@ -57,6 +59,7 @@ function wired() {
   });
   const notices = new Notices<Notice>(() => () => {});
   const playful = new Notices<PlayfulNotice>(() => () => {});
+  const beckons = new Beckons(() => () => {}, () => 0);
   let plays = 0;
   let releases = 0;
 
@@ -66,7 +69,8 @@ function wired() {
     opApplied,
     settled,
     snapshot,
-    board: { changed: boardChanged, opShown, settle: (opId) => void settledOps.push(opId) },
+    beckoned,
+    board: { changed: boardChanged, opShown, settle: (opId) => void settledOps.push(opId), shown },
     interaction: { toolChanged, pressed, noteRequested },
     selection,
     notes,
@@ -74,10 +78,11 @@ function wired() {
     naming,
     notices,
     playful,
+    beckons,
     sound: { playing: false, play: () => void plays++, stop: () => {} },
   });
 
-  return { refused, presence, opApplied, settled, snapshot, opShown, boardChanged, toolChanged, pressed, noteRequested, selection, notes, commits, naming, notices, playful, settledOps, plays: () => plays, releases: () => releases, unwire };
+  return { refused, presence, beckoned, beckons, opApplied, settled, snapshot, opShown, boardChanged, toolChanged, pressed, noteRequested, selection, notes, commits, naming, notices, playful, settledOps, plays: () => plays, releases: () => releases, unwire };
 }
 
 function ownAdd(id: string): OpShown {
@@ -111,6 +116,7 @@ function seat() {
 
       return () => void timers.delete(run);
     },
+    clock: () => 0,
     navigate: () => {},
     imageSize: async () => ({ width: 40, height: 20 }),
     clip: () => {
@@ -210,6 +216,34 @@ describe("wiring", () => {
     expect(playful.items).toHaveLength(1);
     expect(playful.items[0]).toMatchObject({ name: "Bob" });
     expect(plays()).toBe(1);
+  });
+
+  it("lights another member's beckon and leaves a notice naming its target from this board", () => {
+    const { beckoned, beckons, playful } = wired();
+    const target = { id: "n", x: 0, y: 0, w: 100, h: 60 };
+
+    beckoned.emit({ client_id: "bob", name: "Bob", target });
+
+    expect(playful.items).toEqual([{ status: "beckon", name: "Bob", text: "Bob beckons to the note", own: false, target }]);
+    expect(beckons.lights).toEqual([{ name: "Bob", target, own: false, since: 0 }]);
+  });
+
+  it("lights a beckoned object this board lacks as a spot at its centre", () => {
+    const { beckoned, beckons, playful } = wired();
+
+    beckoned.emit({ client_id: "bob", name: "Bob", target: { id: "ghost", x: 100, y: 100, w: 40, h: 20 } });
+
+    expect(playful.items[0]).toMatchObject({ text: "Bob beckons to a spot" });
+    expect(beckons.lights[0]?.target).toEqual({ x: 120, y: 110, w: 0, h: 0 });
+  });
+
+  it("keeps beckon notices in arrival order among presence notices", () => {
+    const { beckoned, presence, playful } = wired();
+
+    presence.emit({ presence: joined(BOB), peersBefore: [ALICE], clientId: "alice" });
+    beckoned.emit({ client_id: "bob", name: "Bob", target: { x: 1, y: 2, w: 0, h: 0 } });
+
+    expect(playful.items.map((notice) => ("status" in notice ? notice.status : null))).toEqual(["join", "beckon"]);
   });
 
   it("leaves nothing for an op that is not a skull toggle", () => {

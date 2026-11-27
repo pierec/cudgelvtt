@@ -7,7 +7,8 @@ import type { View } from "../domain/view";
 import { NO_MARKS } from "../domain/unconfirmed";
 import type { UnconfirmedMarks } from "../domain/unconfirmed";
 import type { BoardObject, Point } from "../domain/wire";
-import type { AnimationLooks } from "./animation/frame";
+import type { AnimationLooks, ObjectLook } from "./animation/frame";
+import type { BeckonGlow } from "./beckon";
 import { gridLines } from "./grid";
 import type { Handle } from "./handles";
 import { outlinePoints } from "./layout";
@@ -41,6 +42,8 @@ export const DELETING_ALPHA = 0.22;
 const MARK_LINE_WIDTH = 2;
 const MARK_DASH_PIXELS = [6, 4];
 const MARK_GAP_PIXELS = 3;
+const SPOT_RADIUS = 9;
+const SPOT_LINE_WIDTH = 2;
 
 export interface ImageSource {
   get(file: string): CanvasImageSource | undefined;
@@ -100,14 +103,15 @@ export interface Scene {
 // What this seat alone shows over the board, never moved by an animation: the selection, and the interaction's overlay.
 // `drawing` is the vertices of the polygon being drawn, if any; `sizeReadout` the size text to show, if any; `marquee`
 // the two corners of the rectangle being dragged to select by, if any ([UI-36]); `handles` those of the one selected
-// object.
+// object; `beckons` the lit beckon targets, as they pulse now.
 export interface Overlays extends Overlay {
   selection: readonly string[];
+  beckons?: BeckonGlow;
 }
 
 export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: Overlays, animated: AnimationLooks): void {
   const { pixelRatio, view, palette, renderList, objects, images, unconfirmed = NO_MARKS } = scene;
-  const { selection, handles, drawing, sizeReadout, marquee, stroke } = overlays;
+  const { selection, handles, drawing, sizeReadout, marquee, stroke, beckons } = overlays;
   const canvas = context.canvas;
   const zoom = viewScale(view);
   const scale = pixelRatio * zoom;
@@ -134,7 +138,7 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: 
   context.lineWidth = 1 / zoom;
   context.strokeStyle = palette.outline;
 
-  drawHalos(context, shown, animated, zoom, palette.highlight);
+  drawHalos(context, shown, withBeckonHalos(animated, beckons), zoom, palette.highlight);
 
   for (const item of shown) {
     drawAnimated(context, item, animated, () => drawItem(context, item, objects.get(item.id), images, palette, zoom), alphaOf(item));
@@ -142,6 +146,10 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: 
 
   drawMarks(context, shown, unconfirmed, zoom, palette);
   drawGhosts(context, animated, zoom, palette.outline);
+
+  if (beckons) {
+    drawSpots(context, beckons.spots, zoom, palette.highlight);
+  }
 
   for (const item of renderList.filter((candidate) => selection.includes(candidate.id))) {
     drawSelectionMark(context, item, zoom);
@@ -424,6 +432,40 @@ function drawHalos(context: CanvasRenderingContext2D, renderList: readonly Rende
     context.translate(offset.x, offset.y);
     traceOutline(context, item);
     context.restore();
+    context.stroke();
+  }
+
+  context.restore();
+}
+
+// A beckoned object glows with the changed-object halo, the brighter of the two when it is also animated.
+function withBeckonHalos(animated: AnimationLooks, beckons: BeckonGlow | undefined): AnimationLooks {
+  if (!beckons || beckons.halos.size === 0) {
+    return animated;
+  }
+
+  const looks = new Map<string, ObjectLook>(animated.looks);
+  for (const [id, halo] of beckons.halos) {
+    const look = looks.get(id);
+    looks.set(id, { ...look, halo: Math.max(look?.halo ?? 0, halo) });
+  }
+
+  return { looks, ghosts: animated.ghosts };
+}
+
+// A beckoned point is a small ring in flame, in the pulsing glow of the changed-object halo.
+function drawSpots(context: CanvasRenderingContext2D, spots: BeckonGlow["spots"], zoom: number, color: string): void {
+  context.save();
+  context.strokeStyle = color;
+
+  for (const spot of spots) {
+    context.beginPath();
+    context.arc(spot.x, spot.y, SPOT_RADIUS / zoom, 0, 2 * Math.PI);
+    context.globalAlpha = spot.halo;
+    context.lineWidth = HALO_WIDTH / zoom;
+    context.stroke();
+    context.globalAlpha = 1;
+    context.lineWidth = SPOT_LINE_WIDTH / zoom;
     context.stroke();
   }
 

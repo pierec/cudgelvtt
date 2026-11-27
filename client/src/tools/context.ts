@@ -8,16 +8,16 @@ import type { Preview, Style } from "../domain/model";
 import type { AddingAction } from "../domain/selection-restore";
 import type { Upload } from "../domain/sync";
 import type { View } from "../domain/view";
-import type { NewObject, ObjectOpDraft, Point } from "../domain/wire";
+import type { BeckonTarget, NewObject, ObjectOpDraft, Point } from "../domain/wire";
 import type { RenderItem } from "../render/layout";
 import type { Overlay } from "../render/overlay";
 
-export type Tool = "pan" | "select" | "room" | "poi" | "note" | "line";
+export type Tool = "pan" | "select" | "room" | "poi" | "note" | "line" | "beckon";
 
-export const TOOLS: readonly Tool[] = ["pan", "select", "room", "poi", "note", "line"];
+export const TOOLS: readonly Tool[] = ["pan", "select", "room", "poi", "note", "line", "beckon"];
 
-// The tools that place an object, which the select tool replaces once they have placed or selected one.
-export const PLACING_TOOLS: readonly Tool[] = ["room", "line", "note", "poi"];
+// The tools the select tool replaces once they have placed or selected an object, or beckoned.
+export const ONE_SHOT_TOOLS: readonly Tool[] = ["room", "line", "note", "poi", "beckon"];
 
 export interface PointerAt {
   world: Point;
@@ -45,6 +45,8 @@ export interface ToolContext {
   dotRadius(): number;
   select(ids: readonly string[]): void;
   toggle(id: string): void;
+  // Calls the other members' attention to `target`; no edit ([BECKON-14]).
+  beckon(target: BeckonTarget): void;
   changeView(change: (view: View) => void): void;
   // An adding action begins now, though its ops go later, as an image's do after its upload ([UI-5b], [UI-5c]).
   beginAdding(): AddingAction;
@@ -68,7 +70,7 @@ export interface ToolContext {
   requestNote(id: string, caret?: number): void;
   upload(file: Blob): Promise<Upload>;
   refused(code: string): void;
-  // The tool placed or selected an object, which ends a placing tool's turn.
+  // The tool placed or selected an object, or beckoned, which ends a one-shot tool's turn.
   toolDone(): void;
 }
 

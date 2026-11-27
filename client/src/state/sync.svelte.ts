@@ -7,9 +7,9 @@ import { createHistory } from "../domain/history";
 import type { History, Outcome } from "../domain/history";
 import { applyOpEvent, applyPresence, applySnapshot, createModel, ownName } from "../domain/model";
 import type { Model } from "../domain/model";
-import { createOutbox, keepEventStream, postName, uploadImage } from "../domain/sync";
+import { createOutbox, keepEventStream, postName, postSignal, uploadImage } from "../domain/sync";
 import type { Fetch, Outbox, StreamKeeper, Upload } from "../domain/sync";
-import type { ChamberMeta, ObjectOpDraft, OpDraft, OpEvent, Peer, Presence, Snapshot, SubmittedOp } from "../domain/wire";
+import type { BeckonEvent, BeckonTarget, ChamberMeta, ObjectOpDraft, OpDraft, OpEvent, Peer, Presence, Snapshot, SubmittedOp } from "../domain/wire";
 import { createSignal } from "./signal";
 import type { Listenable } from "./signal";
 
@@ -17,6 +17,9 @@ export const SESSION_REFUSAL = "invalid_session";
 
 // What a seat calls an edit refused while the event stream is down or resyncing ([SYNC-15]).
 export const EDITS_PAUSED = "edits_paused";
+
+// What a seat calls a beckon the server refused or never answered ([BECKON-9d]).
+export const BECKON_FAILED = "beckon_failed";
 
 const DISCARDED_STEP_MESSAGE = "Cannot undo.";
 
@@ -76,6 +79,7 @@ export class Sync {
   private readonly opsSettled = createSignal<Settled>();
   private readonly presenceChanges = createSignal<PresenceChanged>();
   private readonly refusals = createSignal<Refused>();
+  private readonly beckonsArrived = createSignal<BeckonEvent>();
 
   readonly snapshot: Listenable<SnapshotApplied> = this.snapshots;
   readonly opApplied: Listenable<OpApplied> = this.opsApplied;
@@ -84,6 +88,8 @@ export class Sync {
   readonly settled: Listenable<Settled> = this.opsSettled;
   readonly presence: Listenable<PresenceChanged> = this.presenceChanges;
   readonly refused: Listenable<Refused> = this.refusals;
+  // Another member's beckon ([BECKON-6]).
+  readonly beckoned: Listenable<BeckonEvent> = this.beckonsArrived;
 
   private readonly chamberPath: string;
   private readonly fetch: Fetch;
@@ -165,6 +171,25 @@ export class Sync {
     return postName(`${this.chamberPath}/name`, name, this.fetch);
   }
 
+  // Sends a beckon, even while edits are paused, since it is no edit ([BECKON-14]): whether the server accepted it.
+  // A refusal or a failure to reach the server is announced as one notice ([BECKON-9d]); a refused session also ends
+  // this seat's session ([CHAM-6b]).
+  async beckon(target: BeckonTarget): Promise<boolean> {
+    const refusal = await postSignal(`${this.chamberPath}/signals`, { type: "beckon", target }, this.fetch);
+    if (this.closed) {
+      return false;
+    }
+
+    if (refusal !== null) {
+      this.refuse(BECKON_FAILED);
+      if (refusal === SESSION_REFUSAL) {
+        this.sessionEnded = true;
+      }
+    }
+
+    return refusal === null;
+  }
+
   // Uploads an image's bytes to the chamber ([API-1]); while edits are paused nothing is sent and the upload is
   // refused, for the caller to announce.
   upload(file: Blob): Promise<Upload> {
@@ -196,6 +221,7 @@ export class Sync {
         snapshot: (snapshot) => this.unlessClosed(() => this.snapshotArrived(snapshot)),
         presence: (presence) => this.unlessClosed(() => this.presenceArrived(presence)),
         op: (event) => this.unlessClosed(() => this.opArrived(event)),
+        beckon: (beckon) => this.unlessClosed(() => this.beckonsArrived.emit(beckon)),
       },
       {
         opened: () => {

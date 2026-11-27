@@ -1,5 +1,6 @@
 // The rules that leave notices, and the skull's clip with its playful notice.
 
+import { beckonSubject, receivedBeckonText } from "../../domain/beckon";
 import { presenceNoticeOf } from "../../domain/presence-notices";
 import { skullNoticesOf } from "../../domain/skull-notices";
 import { refusalMessage } from "../refusals";
@@ -33,6 +34,14 @@ function skullToggleLeavesPlayfulNotice({ opApplied, playful, sound }: Wiring): 
   });
 }
 
+// Another member's beckon leaves a playful notice naming its target as this board knows it ([BECKON-9], [BECKON-10],
+// [BECKON-10b]).
+function beckonLeavesPlayfulNotice({ beckoned, board, playful }: Wiring): Unsubscribe {
+  return beckoned.on(({ name, target }) => {
+    playful.add({ status: "beckon", name, text: receivedBeckonText(name, beckonSubject(target, board.shown)), own: false, target });
+  });
+}
+
 export function noticeRules(wiring: Wiring): Unsubscribe[] {
-  return [refusalLeavesNotice(wiring), presenceLeavesPlayfulNotice(wiring), skullToggleLeavesPlayfulNotice(wiring)];
+  return [refusalLeavesNotice(wiring), presenceLeavesPlayfulNotice(wiring), skullToggleLeavesPlayfulNotice(wiring), beckonLeavesPlayfulNotice(wiring)];
 }

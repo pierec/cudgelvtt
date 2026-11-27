@@ -1,7 +1,7 @@
 // What a refusal code says to the member.
 
 import { UPLOAD_UNANSWERED } from "../domain/sync";
-import { EDITS_PAUSED, SESSION_REFUSAL } from "./sync.svelte";
+import { BECKON_FAILED, EDITS_PAUSED, SESSION_REFUSAL } from "./sync.svelte";
 
 const REFUSAL_MESSAGES: Record<string, string> = {
   [SESSION_REFUSAL]: "Your session has ended; rejoin to keep editing.",
@@ -13,6 +13,7 @@ const REFUSAL_MESSAGES: Record<string, string> = {
   payload_too_large: "That change is too large.",
   stale_op: "The change was not confirmed in time; the board shows what the server kept.",
   [UPLOAD_UNANSWERED]: "The image did not reach the server; try again.",
+  [BECKON_FAILED]: "Beckon failed.",
 };
 
 export function refusalMessage(code: string): string {

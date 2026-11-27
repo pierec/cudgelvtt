@@ -4,6 +4,8 @@
 
 import type { PlayfulNotice } from "../../domain/skull-notices";
 import type { SkullSound } from "../../domain/skull-sound";
+import type { BeckonEvent } from "../../domain/wire";
+import type { Beckons } from "../beckons.svelte";
 import type { Board } from "../board.svelte";
 import type { HeldNotes } from "../held-notes";
 import type { Interaction } from "../interaction.svelte";
@@ -14,6 +16,7 @@ import type { Selection } from "../selection.svelte";
 import { unsubscribeAll } from "../signal";
 import type { Listenable, Unsubscribe } from "../signal";
 import type { OpApplied, PresenceChanged, Refused, Settled, SnapshotApplied } from "../sync.svelte";
+import { beckonRules } from "./beckons";
 import { boardRules } from "./board";
 import { heldNoteRules } from "./held-notes";
 import { namingRules } from "./naming";
@@ -27,7 +30,8 @@ export interface Wiring {
   opApplied: Listenable<OpApplied>;
   settled: Listenable<Settled>;
   snapshot: Listenable<SnapshotApplied>;
-  board: Pick<Board, "changed" | "opShown" | "settle">;
+  beckoned: Listenable<BeckonEvent>;
+  board: Pick<Board, "changed" | "opShown" | "settle" | "shown">;
   interaction: Pick<Interaction, "toolChanged" | "pressed" | "noteRequested">;
   selection: Pick<Selection, "changed" | "prune" | "settle">;
   notes: Pick<NoteEditor, "request" | "finish" | "cancelRequest" | "finishUnlessOnly" | "cancelRequestUnlessFor" | "dropIfGone">;
@@ -35,6 +39,7 @@ export interface Wiring {
   naming: Pick<Naming, "nameIfLostSoul">;
   notices: Pick<Notices<Notice>, "add">;
   playful: Pick<Notices<PlayfulNotice>, "add">;
+  beckons: Pick<Beckons, "light">;
   sound: SkullSound;
 }
 
@@ -47,5 +52,6 @@ export function installWiring(wiring: Wiring): Unsubscribe {
     ...noteRules(wiring),
     ...heldNoteRules(wiring),
     ...boardRules(wiring),
+    ...beckonRules(wiring),
   ]);
 }

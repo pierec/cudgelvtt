@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { UPLOAD_UNANSWERED } from "../src/domain/sync";
 import type { Upload } from "../src/domain/sync";
-import type { Point } from "../src/domain/wire";
+import type { BeckonTarget, Point } from "../src/domain/wire";
 import { Board } from "../src/state/board.svelte";
 import { Edits } from "../src/state/edits";
 import { Interaction } from "../src/state/interaction.svelte";
@@ -26,6 +26,7 @@ describe("the interaction", () => {
   let edits: Edits;
   let interaction: Interaction;
   let heard: string[];
+  let beckoned: BeckonTarget[];
   let upload: Upload;
 
   beforeEach(() => {
@@ -35,6 +36,7 @@ describe("the interaction", () => {
     images = new PendingImages(board, sync);
     edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, images, grid: () => interaction.grid() });
     heard = [];
+    beckoned = [];
     upload = { unreachable: true };
     interaction = new Interaction({
       chamberPath: "/c/crypt",
@@ -44,6 +46,7 @@ describe("the interaction", () => {
       edits,
       images,
       imageSize: async () => ({ width: 400, height: 200 }),
+      beckon: (target) => void beckoned.push(target),
     });
     interaction.noteRequested.on(({ id }) => void heard.push(`request ${id}`));
     interaction.toolChanged.on(({ tool }) => void heard.push(`tool ${tool}`));
@@ -86,6 +89,36 @@ describe("the interaction", () => {
 
   it("starts with the select tool", () => {
     expect(interaction.tool).toBe("select");
+  });
+
+  it("beckons the object clicked with the beckon tool, then returns to select", () => {
+    selection.select(["r"]);
+    interaction.selectTool("beckon");
+    interaction.press(pointer(10, 10), 0, NO_MODIFIERS);
+    interaction.release(pointer(10, 10), NO_MODIFIERS);
+    interaction.click(pointer(10, 10), NO_MODIFIERS);
+
+    expect(beckoned).toEqual([{ id: "r", x: 0, y: 0, w: 40, h: 40 }]);
+    expect(interaction.tool).toBe("select");
+    expect(selection.ids).toEqual(["r"]);
+    expect(sync.actions).toEqual([]);
+  });
+
+  it("keeps the beckon tool while Shift is held", () => {
+    interaction.selectTool("beckon");
+    interaction.click(pointer(200, 120), SHIFT);
+
+    expect(beckoned).toEqual([{ x: 200, y: 120, w: 0, h: 0 }]);
+    expect(interaction.tool).toBe("beckon");
+  });
+
+  it("beckons nothing when the press becomes a drag", () => {
+    interaction.selectTool("beckon");
+    drag({ x: 100, y: 100 }, { x: 110, y: 100 });
+    interaction.click(pointer(110, 100), NO_MODIFIERS);
+
+    expect(beckoned).toEqual([]);
+    expect(interaction.tool).toBe("beckon");
   });
 
   it("snaps to a grid square unless snapping is off", () => {

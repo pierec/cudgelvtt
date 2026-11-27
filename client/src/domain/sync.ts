@@ -3,7 +3,7 @@
 // Every request goes through a `Fetch`, by default the global `fetch` as it stands when the request is made, so a
 // wrapper installed after this module loaded still sees every op, upload and event stream.
 
-import type { ObjectPatch, OpDraft, OpEvent, Presence, Snapshot, SubmittedOp, UploadedImage } from "./wire";
+import type { BeckonEvent, MemberSignal, ObjectPatch, OpDraft, OpEvent, Presence, Snapshot, SubmittedOp, UploadedImage } from "./wire";
 import type { Outcome } from "./history";
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -30,6 +30,7 @@ export interface StreamHandlers {
   snapshot?: (snapshot: Snapshot) => void;
   op?: (event: OpEvent) => void;
   presence?: (presence: Presence) => void;
+  beckon?: (beckon: BeckonEvent) => void;
 }
 
 // The server refused the event stream with `status`.
@@ -546,6 +547,26 @@ export async function postName(url: string, name: string, fetch: Fetch = globalF
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
+    });
+
+    if (response.ok) {
+      return null;
+    }
+
+    const reply = await errorReply(response);
+    return String(reply.error ?? response.status);
+  } catch {
+    return "unreachable";
+  }
+}
+
+// Sends one signal ([API-11]): null once accepted, or the refusal's code, `unreachable` when it never got an answer.
+export async function postSignal(url: string, signal: MemberSignal, fetch: Fetch = globalFetch): Promise<string | null> {
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(signal),
     });
 
     if (response.ok) {

@@ -1,5 +1,6 @@
 // What a click, a double click or a dropped file does with each tool.
 
+import { pointTarget } from "../domain/beckon";
 import { MIN_POLYGON_POINTS, dropPatch, gridPoint, polygonVertices, reshapedPolygon, snapPeriod, wallSnap } from "../domain/geometry";
 import { droppedImageAdd, issuedImageAdd, pastedImageAdd } from "../domain/image-add";
 import { withBends } from "../domain/lines";
@@ -9,6 +10,7 @@ import type { AddingAction } from "../domain/selection-restore";
 import { UPLOAD_UNANSWERED, newId } from "../domain/sync";
 import type { BoardObject, LineProps, NewObject, ObjectPatch, Point, UploadedImage } from "../domain/wire";
 import { updateOf } from "../domain/wire";
+import { drawnTarget } from "../render/beckon";
 import type { RenderItem } from "../render/layout";
 import { noteCaretAt } from "../render/note-caret";
 import type { Tool, ToolContext } from "./context";
@@ -135,6 +137,15 @@ function clickRoomTool(ctx: ToolContext, clicked: Point, shift: boolean): Drawin
   return null;
 }
 
+// A beckon calls attention to the object the select tool would hit, or to the world point clicked, and leaves the
+// selection and the view as they are ([BECKON-1], [BECKON-1b], [BECKON-3]).
+function beckonAt(ctx: ToolContext, clicked: Point): void {
+  const hit = entryUnder(ctx, clicked);
+
+  ctx.beckon(hit ? drawnTarget(hit) : pointTarget(clicked));
+  ctx.toolDone();
+}
+
 // What a click does with `tool` while no polygon is being drawn; the polygon it starts, if any.
 export function clickWithTool(ctx: ToolContext, tool: Tool, clicked: Point, shift: boolean): Drawing | null {
   switch (tool) {
@@ -151,6 +162,9 @@ export function clickWithTool(ctx: ToolContext, tool: Tool, clicked: Point, shif
       return null;
     case "poi":
       return clickPoiTool(ctx, clicked, shift);
+    case "beckon":
+      beckonAt(ctx, clicked);
+      return null;
     default:
       return null;
   }

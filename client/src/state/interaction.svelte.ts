@@ -5,11 +5,11 @@
 import { GRID_PERIOD } from "../domain/geometry";
 import type { ImageSize } from "../domain/image-add";
 import type { Style } from "../domain/model";
-import type { ObjectOpDraft, Point } from "../domain/wire";
+import type { BeckonTarget, ObjectOpDraft, Point } from "../domain/wire";
 import type { Handle } from "../render/handles";
 import type { LabelText, Overlay } from "../render/overlay";
 import { clickWithTool, doubleClickToSelect, pasteImage, placeImage } from "../tools/clicks";
-import { PLACING_TOOLS } from "../tools/context";
+import { ONE_SHOT_TOOLS } from "../tools/context";
 import type { Gesture, GestureOverlay, Modifiers, PointerAt, Tool, ToolContext } from "../tools/context";
 import { panGesture, toolGesture } from "../tools/gestures";
 import { selectedHandles } from "../tools/handles";
@@ -46,6 +46,7 @@ export interface InteractionPieces {
   edits: Pick<Edits, "submit" | "paste" | "submitGesture">;
   images: Pick<PendingImages, "begin" | "isPlaceholder" | "move" | "objectOf" | "end">;
   imageSize: (file: Blob) => Promise<ImageSize>;
+  beckon: (target: BeckonTarget) => void;
 }
 
 // A left press within this many CSS pixels of where it began, on each axis, at any zoom, is still a click ([UI-67]).
@@ -300,16 +301,16 @@ export class Interaction {
     }
   }
 
-  // A placing tool is one-shot: the select tool comes back once it has placed or selected an object, unless Shift is
-  // held ([UI-24g], [UI-24h], [UI-24j]).
+  // A placing tool or the beckon tool is one-shot: the select tool comes back once it has placed or selected an object,
+  // or beckoned, unless Shift is held ([UI-24g], [UI-24h], [UI-24j], [BECKON-4]).
   private returnToSelect(mods: Modifiers): void {
-    if (!mods.shift && PLACING_TOOLS.includes(this.#tool)) {
+    if (!mods.shift && ONE_SHOT_TOOLS.includes(this.#tool)) {
       this.selectTool("select");
     }
   }
 
   private context(mods: Modifiers): ToolContext {
-    const { chamberPath, sync, board, selection, edits, images, imageSize } = this.pieces;
+    const { chamberPath, sync, board, selection, edits, images, imageSize, beckon } = this.pieces;
 
     return {
       get shown() {
@@ -331,6 +332,7 @@ export class Interaction {
       dotRadius: () => board.dotRadius(),
       select: (ids) => selection.select(ids),
       toggle: (id) => selection.toggle(id),
+      beckon,
       changeView: (change) => board.changeView(change),
       beginAdding: () => selection.beginAdding(),
       submit: (ops, action) => edits.submit(ops, action),

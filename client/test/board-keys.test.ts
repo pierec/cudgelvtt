@@ -56,6 +56,7 @@ describe("keyDown", () => {
     expect(keyDown(press({ code: "KeyQ", key: "q" }), idle)).toEqual({ command: "choose-tool", tool: "poi", preventDefault: true });
     expect(keyDown(press({ code: "Digit1", key: "1", shiftKey: true }), idle).tool).toBe("pan");
     expect(keyDown(press({ code: "KeyE", key: "e" }), idle).tool).toBe("line");
+    expect(keyDown(press({ code: "KeyA", key: "q" }), idle).tool).toBe("beckon");
   });
 
   it("leaves a tool key with Ctrl, Cmd or Alt, a repeat, or a text field alone", () => {

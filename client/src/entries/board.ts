@@ -37,6 +37,7 @@ function browserPorts(textMeasure: TextMeasure): ChamberPorts {
 
       return () => clearTimeout(timeout);
     },
+    clock: () => performance.now(),
     navigate: (path) => location.assign(path),
     imageSize: async (file) => {
       const bitmap = await createImageBitmap(file);

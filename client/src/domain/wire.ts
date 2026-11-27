@@ -218,6 +218,30 @@ export interface Presence {
   count: number;
 }
 
+// One beckoned target ([BECKON-2]): an object's world box as the acting seat draws it, with its id, or a point, with no
+// id and no size.
+export interface BeckonTarget {
+  id?: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+// One signal: a member's ephemeral input, named by its `type` with that kind's keys beside it ([API-11]). A beckon
+// is the only kind ([BECKON-2]).
+export interface MemberSignal {
+  type: "beckon";
+  target: BeckonTarget;
+}
+
+// Another member beckoned ([BECKON-6]); `name` is theirs as the roster holds it.
+export interface BeckonEvent {
+  client_id: string;
+  name: string;
+  target: BeckonTarget;
+}
+
 // The reply to an image upload ([API-1]).
 export interface UploadedImage {
   file: string;

@@ -1,6 +1,7 @@
 // Playful notices for applied skull toggles, phrased here so no message text travels on the wire ([SKULL-10], [SKULL-12]).
 
 import { appliedOps } from "./batch";
+import type { BeckonNotice } from "./beckon";
 import type { PresenceNotice } from "./presence-notices";
 import type { OpEvent, Peer } from "./wire";
 
@@ -9,7 +10,8 @@ export interface SkullNotice {
   text: string;
 }
 
-export type PlayfulNotice = PresenceNotice | SkullNotice;
+// The playful notice stream, in arrival order ([BECKON-13]).
+export type PlayfulNotice = PresenceNotice | SkullNotice | BeckonNotice;
 
 type Message = (name: string) => string;
 
