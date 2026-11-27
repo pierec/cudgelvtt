@@ -18,6 +18,7 @@ Feature: User interface
       | POI        |
       | note       |
       | line       |
+      | beckon     |
 
   @UI-1b @ui
   Scenario: The wheel zooms the view
@@ -66,6 +67,7 @@ Feature: User interface
       | Q   | POI    |
       | W   | note   |
       | E   | line   |
+      | A   | beckon |
 
   @UI-1d @ui
   Scenario: A tool key typed into a note leaves the tool unchanged
@@ -92,6 +94,7 @@ Feature: User interface
       | POI    | Q   |
       | note   | W   |
       | line   | E   |
+      | beckon | A   |
 
   @UI-2 @ui
   Scenario Outline: Dragging out a box creates one object
@@ -1645,6 +1648,7 @@ Feature: User interface
       | member      |
       | drawing     |
       | sizeReadout |
+      | beckons     |
 
   @UI-16 @curves @mapping @ui
   Scenario: Dragging with the line tool draws a line
@@ -3259,6 +3263,7 @@ Feature: User interface
       | Q                | POI tool                 |
       | W                | note tool                |
       | E                | line tool                |
+      | A                | beckon tool              |
       | Space-drag       | pan the view             |
       | middle-drag      | pan the view             |
       | right-drag       | pan the view             |
