@@ -1,11 +1,11 @@
 # 0057. Lines carry decorations
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-27
 
 ## Context
 
-On an overland map in the style of Cairn, path kinds are told apart by convention: a road drawn as two parallel rails, a trail or border crossed by short ticks. Weight, dash and ink (ADR 0049) cannot imitate either. A prototype drew both as overlays on the existing curve, and the user chose ticks near the ends over a single tick at the middle, which shared the label's default position. Every member must see the same path kind, so the choice is a prop, and the line prop set is part of the wire format (`add` and `update` ops, snapshots, events, delete effects) and of the storage format (the stored props JSON of each line), so extending it is a format change.
+On an overland map, path kinds are told apart by convention: a road drawn as two parallel rails, a trail or border crossed by short ticks. Weight, dash and ink (ADR 0049) cannot imitate either. A prototype drew both as overlays on the existing curve, and the user chose ticks near the ends over a single tick at the middle, which shared the label's default position. Every member must see the same path kind, so the choice is a prop, and the line prop set is part of the wire format (`add` and `update` ops, snapshots, events, delete effects) and of the storage format (the stored props JSON of each line), so extending it is a format change.
 
 ## Decision
 
