@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 545/545. Scenarios passing: 1000/1000.
+IDs green: 549/549. Scenarios passing: 1005/1005.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -352,8 +352,12 @@ IDs green: 545/545. Scenarios passing: 1000/1000.
 | UI-8e | GREEN | 8 | ui |
 | UI-9 | GREEN | 1 | ui |
 | UI-10b | GREEN | 1 | ui |
-| UI-10c | GREEN | 1 | ui |
+| UI-10c | GREEN | 2 | ui |
 | UI-10d | GREEN | 1 | ui |
+| UI-10e | GREEN | 1 | ui |
+| UI-10f | GREEN | 2 | ui |
+| UI-10g | GREEN | 1 | ui |
+| UI-10h | GREEN | 1 | ui |
 | UI-11 | GREEN | 4 | ui |
 | UI-12 | GREEN | 3 | http, ui |
 | UI-13 | GREEN | 6 | ui |
@@ -1152,6 +1156,11 @@ IDs green: 545/545. Scenarios passing: 1000/1000.
 | ui.feature | The obol is displayed once after creation | PASS |
 | ui.feature | A chamber created from the landing page gets a generated name | PASS |
 | ui.feature | The shown obol can be copied | PASS |
+| ui.feature | Copying the obol confirms on the button | PASS |
+| ui.feature | The Copy button reads Copy again after two seconds | PASS |
+| ui.feature | Another copy restarts the confirmation | PASS |
+| ui.feature | The confirmed Copy button still copies | PASS |
+| ui.feature | A failed copy shows no confirmation | PASS |
 | ui.feature | The landing page admits a visitor with the obol alone | PASS |
 | ui.feature | A failed join shows a message | PASS |
 | ui.feature | The join form refuses an obol for another chamber | PASS |
