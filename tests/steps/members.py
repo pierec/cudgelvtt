@@ -417,6 +417,20 @@ class Member:
             return self.post(f"{target.path}/ops", content=op, headers={"Content-Type": "application/json"})
         return self.post(f"{target.path}/ops", json=op)
 
+    def signal(self, signal: JSON | str, chamber: ChamberAccess | None = None) -> Reply:
+        """POST one signal envelope; a string is sent as the raw body."""
+        destination = chamber or self.chamber
+        assert destination is not None, f"{self.name} has not joined a chamber"
+        if isinstance(signal, str):
+            return self.post(f"{destination.path}/signals", content=signal, headers={"Content-Type": "application/json"})
+        return self.post(f"{destination.path}/signals", json=signal)
+
+    def beckon(self, target: JSON | str, chamber: ChamberAccess | None = None) -> Reply:
+        """POST one beckon signal carrying `target`; a string target is placed raw in the envelope."""
+        if isinstance(target, str):
+            return self.signal(f'{{"type": "beckon", "target": {target}}}', chamber)
+        return self.signal({"type": "beckon", "target": target}, chamber)
+
     def upload(self, content: bytes, content_type: str = "application/octet-stream") -> Reply:
         assert self.chamber is not None, f"{self.name} has not joined a chamber"
         return self.post(f"{self.chamber.path}/img", content=content, headers={"Content-Type": content_type})

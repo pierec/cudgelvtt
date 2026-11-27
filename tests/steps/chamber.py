@@ -73,7 +73,7 @@ def _name(role: Any, name: str) -> Callable[[Page], Locator]:
 
 LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "canvas": lambda page: page.locator("canvas").first,
-    **{f"tool.{tool}": _name("button", "POI" if tool == "poi" else tool) for tool in ("pan", "select", "room", "poi", "note", "line")},
+    **{f"tool.{tool}": _name("button", "POI" if tool == "poi" else tool) for tool in ("pan", "select", "room", "poi", "note", "line", "beckon")},
     "help": _name("button", "help"),
     "help_dialog": _name("dialog", "help"),
     "help_close": lambda page: page.get_by_role("dialog", name="help", exact=True).get_by_role("button", name="close", exact=True),
@@ -88,6 +88,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "roster": _name("list", "roster"),
     "roster_item": lambda page: page.get_by_role("list", name="roster", exact=True).get_by_role("listitem"),
     "skull": _name("button", "skull"),
+    "presence_notices": _name("list", "presence notices"),
     "popover": _name("form", "properties"),
     "popover.title": lambda page: page.get_by_role("form", name="properties", exact=True).get_by_role("heading"),
     "popover.w": lambda page: page.get_by_label("w", exact=True),
@@ -834,6 +835,28 @@ class Chamber:
     def held_uploads(self) -> int:
         return int(self._eval("() => window.__probe.heldUploads.length"))
 
+    def delay_beckon_responses(self, milliseconds: int) -> None:
+        self._eval("(ms) => window.__probe.delayBeckons(ms)", milliseconds)
+
+    def answer_next_beckon(self, status: int, body: JSON | None) -> None:
+        """The next beckon request is answered with `status` and `body` without reaching the server."""
+        self._eval("([status, body]) => window.__probe.answerNextBeckon(status, body)", [status, body])
+
+    def beckon_requests(self, since_mark: bool = True) -> list[JSON]:
+        """The beckon signals this tab sent, answered or not, each with its envelope `body`, the `target` inside it,
+        `start`, `end` and `status`."""
+        requests = [r for r in self.sent_requests(since_mark) if r["kind"] == "beckon"]
+        return [{**r, "target": r["body"].get("target") if isinstance(r["body"], dict) else None} for r in requests]
+
+    def beckons(self) -> list[JSON]:
+        """The lit beckon targets of [UI-13]."""
+        lights = self._seam("beckons")
+        assert isinstance(lights, list), f"UI contract: window.__vtt.beckons must be a list in {self.name}'s board, found {lights!r}"
+        return lights
+
+    def beckon_notice_button(self, text: str) -> Locator:
+        return self.loc("presence_notices").get_by_role("button", name=text, exact=True)
+
     def op_requests(self, since_mark: bool = True) -> list[JSON]:
         """The op requests this tab made, answered or not, each with its `body`, `start`, `end`, `status` and `synthetic`."""
         return [r for r in self.sent_requests(since_mark) if r["kind"] == "op"]
@@ -1577,7 +1600,7 @@ class Chamber:
         """Whether the tool bar's one `snap to grid` checkbox shows that text and is the next control after the last tool button."""
         toolbar = self.page.get_by_role("toolbar", name="tools", exact=True)
         snap = toolbar.get_by_role("checkbox", name="snap to grid", exact=True)
-        last_tool = toolbar.get_by_role("button", name="line", exact=True)
+        last_tool = toolbar.get_by_role("button", name="beckon", exact=True)
         if toolbar.count() != 1 or snap.count() != 1 or last_tool.count() != 1:
             return False
         if not toolbar.get_by_text("snap to grid", exact=True).first.is_visible():

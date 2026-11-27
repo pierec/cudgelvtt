@@ -25,7 +25,7 @@ NEWCOMER = "Newcomer"
 OBOL_GROUP = 3
 
 NAME_SPEC = Fragment(r"(?P<spec>an empty name|a whitespace name|a (?P<length>\d+)-character name)", {"length": int})
-ROUTE = ENUM("route", "events", "ops", "img", "name")
+ROUTE = ENUM("route", "events", "ops", "signals", "img", "name")
 GUARDED_ROUTE = ENUM("route", "page", "name", "events", "ops", "img")
 OBOL_WRITING = ENUM("written", "in lowercase", "without its hyphen", "in groups split by spaces")
 
@@ -100,6 +100,8 @@ def request_route(member: Member, route: str, chamber: ChamberAccess) -> Reply:
         return member.last_reply
     if route == "ops":
         return member.post_op(objs.add_op(objs.note(x=0, y=0)), chamber)
+    if route == "signals":
+        return member.beckon({"x": 0, "y": 0, "w": 0, "h": 0}, chamber)
     return member.post(f"{chamber.path}/img", content=images.png(8, 8), headers={"Content-Type": "image/png"})
 
 

@@ -14,7 +14,7 @@ from steps.steps_common import PRESENCE_QUIET_SECONDS, RECEIVE_SECONDS, expect_a
 from steps.vtt import Vtt
 
 FIRST_CLIP_SCRIPT = "(() => { Math.random = () => 0; })()"
-PRESENCE_STATUSES = {"join", "leave", "rename"}
+NOT_SKULL_STATUSES = {"join", "leave", "rename", "beckon"}
 SKULL_STATE = ENUM("state", "on", "off")
 PRESSED = ENUM("pressed", "pressed", "unpressed")
 SKULL_CLIPS = {"skull-chatter.mp3", "skull-cloth.mp3", "skull-thud.mp3", "skull-coin.mp3", "skull-tinkle.mp3"}
@@ -160,7 +160,7 @@ def _(vtt: Vtt, who: str, state: str):
 def skull_notices(vtt: Vtt, who: str) -> list[dict[str, Any]]:
     notices = vtt.chamber_page(who).presence_notices()
     assert isinstance(notices, list), f"window.__vtt.presenceNotices is not a list in {who}'s board: {notices!r}"
-    return [notice for notice in notices if isinstance(notice, dict) and str(notice.get("status", "")).lower() not in PRESENCE_STATUSES]
+    return [notice for notice in notices if isinstance(notice, dict) and str(notice.get("status", "")).lower() not in NOT_SKULL_STATUSES]
 
 
 def named(entry: dict[str, Any], name: str) -> bool:

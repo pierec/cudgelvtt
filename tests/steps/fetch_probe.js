@@ -12,6 +12,8 @@
     gated: false,
     lost: false,
     opDelayMs: 0,
+    beckonDelayMs: 0,
+    beckonAnswers: [],
     rejections: [],
     delayedRejections: [],
     answers: [],
@@ -54,6 +56,7 @@
     if (method === "GET" && /\/c\/[^/]+\/events$/.test(path)) return "events";
     if (method === "POST" && /\/c\/[^/]+\/ops$/.test(path)) return "op";
     if (method === "POST" && /\/c\/[^/]+\/img$/.test(path)) return "upload";
+    if (method === "POST" && /\/c\/[^/]+\/signals$/.test(path)) return "signal";
     return null;
   }
 
@@ -179,6 +182,7 @@
     const entry = { kind, url, method, body: null, bytes: 0, start: epoch(), end: null, status: null, seq: null, synthetic: false };
     probe.requests.push(entry);
     Object.assign(entry, await readBody(input, init));
+    if (kind === "signal" && entry.body && entry.body.type === "beckon") kind = entry.kind = "beckon";
 
     try {
       if (losesBeforeServer(kind)) {
@@ -189,6 +193,14 @@
       if (kind === "op" && probe.answers.length) {
         entry.synthetic = true;
         const { status, body } = probe.answers.shift();
+        entry.status = status;
+        entry.end = epoch();
+        return new Response(body === null ? "" : JSON.stringify(body), { status, headers: body === null ? {} : { "Content-Type": "application/json" } });
+      }
+
+      if (kind === "beckon" && probe.beckonAnswers.length) {
+        entry.synthetic = true;
+        const { status, body } = probe.beckonAnswers.shift();
         entry.status = status;
         entry.end = epoch();
         return new Response(body === null ? "" : JSON.stringify(body), { status, headers: body === null ? {} : { "Content-Type": "application/json" } });
@@ -221,6 +233,7 @@
         throw new TypeError("Failed to fetch");
       }
       if (kind === "op" && probe.opDelayMs) await sleep(probe.opDelayMs);
+      if (kind === "beckon" && probe.beckonDelayMs) await sleep(probe.beckonDelayMs);
       entry.end = epoch();
       return response;
     } catch (error) {
@@ -290,6 +303,12 @@
   };
   probe.delayOps = (ms) => {
     probe.opDelayMs = ms;
+  };
+  probe.delayBeckons = (ms) => {
+    probe.beckonDelayMs = ms;
+  };
+  probe.answerNextBeckon = (status, body) => {
+    probe.beckonAnswers.push({ status, body });
   };
   probe.rejectNextOp = (code) => {
     probe.rejections.push(code);
