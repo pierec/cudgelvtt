@@ -125,7 +125,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "name_prompt.refusal": lambda page: page.get_by_role("dialog", name="name", exact=True).get_by_role("alert").filter(has_text=re.compile(r"\S")).first,
     "rename": _name("button", "rename"),
     "landing.obol": _name("region", "obol"),
-    "landing.copy_obol": lambda page: page.get_by_role("region", name="obol", exact=True).get_by_role("button", name="Copy", exact=True),
+    "landing.copy_obol": lambda page: page.get_by_role("region", name="obol", exact=True).get_by_role("button"),
     "landing.obol_warning": lambda page: page.get_by_text(re.compile("cannot be shown again", re.IGNORECASE)).first,
     "landing.chamber_link": lambda page: page.get_by_role("region", name="obol", exact=True).get_by_role("link"),
 }
@@ -1979,6 +1979,17 @@ class Chamber:
 
     def clipboard_text(self) -> str:
         return self.page.evaluate("navigator.clipboard.readText()")
+
+    def overwrite_clipboard(self, text: str) -> None:
+        self.page.evaluate("(text) => navigator.clipboard.writeText(text)", text)
+
+    def copy_button_label(self) -> str:
+        return self.loc("landing.copy_obol").inner_text().strip()
+
+    def refuse_clipboard_writes(self) -> None:
+        self.page.evaluate("""() => {
+          navigator.clipboard.writeText = () => Promise.reject(new DOMException("refused", "NotAllowedError"));
+        }""")
 
     def injected_markup_ran(self) -> bool:
         self.barrier()

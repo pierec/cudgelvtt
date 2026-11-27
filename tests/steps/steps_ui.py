@@ -44,6 +44,7 @@ NULLABLE_SEAM_MEMBERS = ("drawing", "sizeReadout")
 SEAM_MEMBER = ENUM("member", "model", "renderList", "worldToScreen", "notices", "undoDepth", "redoDepth", "selection", "tool", "view", "snapping", *NULLABLE_SEAM_MEMBERS)
 PAN_METHODS = {"space-drag": "space-drag", "a middle-drag": "middle-drag", "a right-drag": "right-drag"}
 WRONG_OBOL = "WRONG0000"
+NOT_THE_OBOL = "not the obol"
 OTHER_CHAMBER_NAME = "Elsewhere"
 QUIET_SECONDS = 0.5
 POINTS = VERTICES("points")
@@ -783,9 +784,70 @@ def _(vtt: Vtt):
     expect_eventually(lambda: OBOL.search(page.obol_text()), RECEIVE_SECONDS, "an obol appearing in the obol region")
 
 
-@when("the visitor copies the obol")
-def _(vtt: Vtt):
+def copy_obol(vtt: Vtt, ui_memo: JSON) -> None:
     vtt.chamber_page(VISITOR).copy_obol()
+    ui_memo["copied_at"] = time.monotonic()
+
+
+def seconds_since_copy(ui_memo: JSON) -> float:
+    return time.monotonic() - ui_memo["copied_at"]
+
+
+@when("the visitor copies the obol")
+def _(vtt: Vtt, ui_memo: JSON):
+    copy_obol(vtt, ui_memo)
+
+
+@given("the visitor copied the obol")
+def _(vtt: Vtt, ui_memo: JSON):
+    copy_obol(vtt, ui_memo)
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(lambda: page.copy_button_label() == "Copied!", RECEIVE_SECONDS, "the Copy button reading Copied!")
+
+
+@given(rx("the visitor copied the obol {seconds} seconds ago", seconds=NUM("seconds")))
+def _(vtt: Vtt, ui_memo: JSON, seconds: float):
+    copy_obol(vtt, ui_memo)
+    time.sleep(max(0.0, seconds - seconds_since_copy(ui_memo)))
+
+
+@given("the clipboard was then overwritten")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    page.overwrite_clipboard(NOT_THE_OBOL)
+    assert page.clipboard_text() == NOT_THE_OBOL, "the clipboard was not overwritten"
+
+
+@given("the visitor's clipboard refuses writes")
+def _(vtt: Vtt):
+    vtt.chamber_page(VISITOR).refuse_clipboard_writes()
+
+
+@then(rx("the Copy button reads {label}", label=QUOTED("label")))
+def _(vtt: Vtt, label: str):
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(lambda: page.copy_button_label() == label, RECEIVE_SECONDS, f"the Copy button reading {label}")
+
+
+@then(rx("the Copy button still reads {label}", label=QUOTED("label")))
+def _(vtt: Vtt, label: str):
+    time.sleep(QUIET_SECONDS * 2)
+    shown = vtt.chamber_page(VISITOR).copy_button_label()
+    assert shown == label, f"the Copy button reads {shown!r}, not {label!r}"
+
+
+@then(rx("the Copy button still reads {label} {seconds} seconds after the copy", label=QUOTED("label"), seconds=NUM("seconds")))
+def _(vtt: Vtt, ui_memo: JSON, label: str, seconds: float):
+    time.sleep(max(0.0, seconds - seconds_since_copy(ui_memo)))
+    shown = vtt.chamber_page(VISITOR).copy_button_label()
+    assert shown == label, f"{seconds} s after the copy the Copy button reads {shown!r}, not {label!r}"
+
+
+@then(rx("the Copy button reads {label} within {seconds} seconds of the copy", label=QUOTED("label"), seconds=NUM("seconds")))
+def _(vtt: Vtt, ui_memo: JSON, label: str, seconds: float):
+    page = vtt.chamber_page(VISITOR)
+    remaining = max(0.0, seconds - seconds_since_copy(ui_memo))
+    expect_eventually(lambda: page.copy_button_label() == label, remaining, f"the Copy button reading {label} within {seconds} s of the copy")
 
 
 @then("the clipboard holds the shown obol")
