@@ -1,10 +1,12 @@
 """Process control and polling helpers shared by every step module."""
 
+import functools
 import os
 import re
 import signal
 import socket
 import subprocess
+import tempfile
 import threading
 import time
 from collections.abc import Callable
@@ -27,6 +29,14 @@ HARNESS_LOG_LEVEL = "debug"
 TCP_LISTEN_STATE = "0A"
 CHROMIUM_DEFAULT = "/usr/bin/chromium"
 MISSING_BROWSER = "Executable doesn't exist"
+VERSION_FLAG = "--version"
+VERSION_SECONDS = 5.0
+SEMVER = re.compile(
+    r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+    r"(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?"
+    r"(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?"
+)
+VERSION_LINE = re.compile(rf"cudgelvtt ({SEMVER.pattern})")
 
 
 class ServerStartError(AssertionError):
@@ -155,6 +165,28 @@ def launch_chromium(playwright: Playwright, *, headless: bool = True, slow_mo: f
 
 def binary_path() -> str:
     return os.environ.get("VTT_BINARY", os.path.join(os.getcwd(), "out", "cudgelvtt"))
+
+
+def expect_version_line(stdout: list[str]) -> str:
+    """The version named by the one `cudgelvtt <version>` line a `--version` run prints ([CONF-7])."""
+    assert len(stdout) == 1, f"--version printed {len(stdout)} lines to standard output, expected 1: {stdout}"
+    line = VERSION_LINE.fullmatch(stdout[0])
+    assert line is not None, f"--version printed {stdout[0]!r}, not 'cudgelvtt <semver>'"
+    return line.group(1)
+
+
+@functools.cache
+def binary_version() -> str:
+    """The version the binary under test reports for itself, the string every surface must show."""
+    with tempfile.TemporaryDirectory() as workdir:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("VTT_")}
+        try:
+            ran = subprocess.run([binary_path(), VERSION_FLAG], cwd=workdir, env=env, capture_output=True, text=True, timeout=VERSION_SECONDS)
+        except subprocess.TimeoutExpired:
+            raise AssertionError(f"{binary_path()} {VERSION_FLAG} kept running for {VERSION_SECONDS}s") from None
+
+    assert ran.returncode == 0, f"{binary_path()} {VERSION_FLAG} exited {ran.returncode}: {ran.stdout}{ran.stderr}"
+    return expect_version_line(ran.stdout.splitlines())
 
 
 def env_name(config_key: str) -> str:

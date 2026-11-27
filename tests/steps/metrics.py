@@ -24,16 +24,22 @@ CHAMBER_EVICTIONS = "cudgelvtt_chamber_evictions_total"
 OPS_APPLIED = "cudgelvtt_ops_applied_total"
 OPS_WRITTEN = "cudgelvtt_ops_written_total"
 OPS_LOST = "cudgelvtt_ops_lost_total"
+BUILD_INFO = "cudgelvtt_build_info"
+BUILD_INFO_LABEL = "version"
 
 COMMENT = re.compile(r"# (HELP|TYPE) ([a-zA-Z_:][a-zA-Z0-9_:]*) (.*)")
 SAMPLE = re.compile(r"([a-zA-Z_:][a-zA-Z0-9_:]*)(\{.*\})? (\S+)(?: \S+)?")
+LABEL = re.compile(r'([a-zA-Z_][a-zA-Z0-9_]*)="((?:[^"\\\n]|\\[\\"n])*)"')
+LABEL_ESCAPES = {"\\\\": "\\", '\\"': '"', "\\n": "\n"}
 
 
 @dataclass
 class Exposition:
-    """A parsed exposition: one value, help and type per metric, plus whatever broke the format."""
+    """A parsed exposition: one value, help and type per metric, the labels of any labelled sample,
+    plus whatever broke the format. Only the build info metric may carry a label ([CONF-5e])."""
 
     samples: dict[str, float] = field(default_factory=dict)
+    labels: dict[str, dict[str, str]] = field(default_factory=dict)
     helps: dict[str, str] = field(default_factory=dict)
     types: dict[str, str] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)
@@ -84,7 +90,9 @@ def parse_exposition(text: str) -> Exposition:
 
         name, labels, value = sample.groups()
         if labels is not None:
-            parsed.problems.append(f"a labelled sample: {line!r}")
+            parsed.labels[name] = parse_labels(labels, line, parsed.problems)
+            if name != BUILD_INFO or set(parsed.labels[name]) != {BUILD_INFO_LABEL}:
+                parsed.problems.append(f"a labelled sample other than {BUILD_INFO}{{{BUILD_INFO_LABEL}}}: {line!r}")
         if name in parsed.samples:
             parsed.problems.append(f"a second sample of {name}")
 
@@ -94,6 +102,24 @@ def parse_exposition(text: str) -> Exposition:
             parsed.problems.append(f"a sample that is not a number: {line!r}")
 
     return parsed
+
+
+def parse_labels(braced: str, line: str, problems: list[str]) -> dict[str, str]:
+    """The `{name="value",...}` label set of a sample, unescaped as the text format requires."""
+    inner = braced[1:-1].rstrip(",")
+    pairs = [part for part in re.split(r',(?=[a-zA-Z_][a-zA-Z0-9_]*=")', inner) if part]
+    labels: dict[str, str] = {}
+
+    for pair in pairs:
+        label = LABEL.fullmatch(pair)
+        if label is None:
+            problems.append(f"an unreadable label {pair!r}: {line!r}")
+            continue
+
+        name, raw = label.groups()
+        labels[name] = re.sub(r'\\[\\"n]', lambda escape: LABEL_ESCAPES[escape.group(0)], raw)
+
+    return labels
 
 
 def read_metrics(server: ServerProcess) -> MetricsReply:

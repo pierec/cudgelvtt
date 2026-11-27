@@ -15,7 +15,7 @@ from steps import curves
 from steps import images
 from steps import objects as objs
 from steps.chamber import VIEWPORT, Chamber
-from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_eventually
+from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, binary_version, expect_eventually
 from steps.members import ChamberAccess
 from steps.rx import CLICKED, ENUM, INT, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, S, Fragment, parse_points, rx
 from steps.steps_common import DRAG_INTERMEDIATE, END_WORD, LOST_SOUL, RECEIVE_SECONDS, decorations_of, expect_line_end, is_attached_to, is_free, label_offset_of, object_fields, points_match, post_by_another_member, sole_page
@@ -798,6 +798,7 @@ def _(vtt: Vtt, ui_memo: JSON):
 
 
 @given("a visitor on the landing page")
+@when("a visitor opens the landing page")
 def _(vtt: Vtt):
     vtt.chamber_pages[VISITOR] = Chamber.open_landing(vtt, VISITOR)
 
@@ -917,6 +918,7 @@ def _(vtt: Vtt):
 
 
 @given("a visitor on the join form of a chamber")
+@when("a visitor opens the join form of a chamber")
 def _(vtt: Vtt):
     vtt.ensure_chamber()
     vtt.chamber_pages[VISITOR] = Chamber.open_join_form(vtt, VISITOR)
@@ -2222,6 +2224,21 @@ def _(vtt: Vtt):
 @then("the help is open")
 def _(vtt: Vtt):
     expect_eventually(sole_page(vtt).help_visible, RECEIVE_SECONDS, "the help being open")
+
+
+@then("the help shows the server's version")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    shown = f"cudgelvtt {binary_version()}"
+    expect_eventually(page.help_visible, RECEIVE_SECONDS, "the help being open")
+    expect_eventually(lambda: page.help_shows_text(shown), RECEIVE_SECONDS, f"the help showing {shown!r}")
+
+
+@then("the visitor sees the server's version")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    shown = f"cudgelvtt {binary_version()}"
+    expect_eventually(lambda: page.shows_text(shown), RECEIVE_SECONDS, f"the visitor's page showing {shown!r}")
 
 
 @then("the help is closed")

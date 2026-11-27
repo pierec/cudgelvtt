@@ -1,11 +1,12 @@
 """Step definitions: conf."""
 
+import shlex
 from http.client import HTTPConnection
 
 from pytest_bdd import given, then, when
 
-from steps.harness import HOST, listening_ports, listening_sockets
-from steps.metrics import Exposition, MetricsReply, expect_exposition, expect_metrics_reach, read_metrics
+from steps.harness import HOST, binary_version, expect_version_line, listening_ports, listening_sockets
+from steps.metrics import BUILD_INFO, BUILD_INFO_LABEL, Exposition, MetricsReply, expect_exposition, expect_metrics_reach, read_metrics
 from steps.rx import ENUM, QUOTED, WHO, rx
 from steps.server_log import (
     CHAMBER_CREATED,
@@ -86,6 +87,12 @@ def _(vtt: Vtt, name: str, value: str):
     start_expecting_serving(vtt)
 
 
+@when(rx("the server is run with {args}", args=QUOTED("args")))
+def _(vtt: Vtt, args: str):
+    vtt.server.args = shlex.split(args)
+    start_expecting_exit(vtt)
+
+
 @when("the server is started in that directory")
 def _(vtt: Vtt):
     start_expecting_exit(vtt)
@@ -123,6 +130,19 @@ def _(vtt: Vtt, key: str):
     assert code is not None, f"the server kept running:\n{vtt.server.output}"
     assert code != 0, f"the server exited with status 0:\n{vtt.server.output}"
     assert key in vtt.server.output, f"the output does not name {key!r}:\n{vtt.server.output}"
+
+
+@then("the server prints its version and exits 0")
+def _(vtt: Vtt):
+    code = vtt.server.wait_for_exit(5.0)
+    assert code is not None, f"the server kept running:\n{vtt.server.output}"
+    assert code == 0, f"the server exited with status {code}:\n{vtt.server.output}"
+    expect_version_line(vtt.server.stdout.lines())
+
+
+@then(rx("no {name} directory exists in the working directory", name=QUOTED("name")))
+def _(vtt: Vtt, name: str):
+    assert not (vtt.workdir / name).exists(), f"{name!r} exists in {sorted(p.name for p in vtt.workdir.iterdir())}"
 
 
 @then("the server exits non-zero")
@@ -192,6 +212,23 @@ def _(vtt: Vtt, datatable: list[list[str]]):
         assert parsed.helps.get(name, "").strip(), f"{name} has no # HELP text: {parsed.helps}"
         assert parsed.types.get(name) == kind, f"{name} is typed {parsed.types.get(name)!r}, expected {kind!r}"
         assert name in parsed.samples, f"{name} has no sample: {sorted(parsed.samples)}"
+
+
+@then("the build info metric reads 1 labelled with the server's version")
+def _(vtt: Vtt):
+    parsed = expect_exposition(metrics_read(vtt))
+    assert parsed.value(BUILD_INFO) == 1, f"{BUILD_INFO} reads {parsed.value(BUILD_INFO)}, expected 1"
+
+    labels = parsed.labels.get(BUILD_INFO, {})
+    expected = {BUILD_INFO_LABEL: binary_version()}
+    assert labels == expected, f"{BUILD_INFO} is labelled {labels}, expected {expected}"
+
+
+@then("only the build info metric carries a label")
+def _(vtt: Vtt):
+    parsed = expect_exposition(metrics_read(vtt))
+    assert set(parsed.labels) == {BUILD_INFO}, f"the labelled metrics are {sorted(parsed.labels)}, expected only {BUILD_INFO}"
+    assert set(parsed.labels[BUILD_INFO]) == {BUILD_INFO_LABEL}, f"{BUILD_INFO} carries labels {sorted(parsed.labels[BUILD_INFO])}, expected only {BUILD_INFO_LABEL}"
 
 
 @then("the metrics read:")

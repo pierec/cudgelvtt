@@ -1553,6 +1553,14 @@ class Chamber:
     def help_text(self) -> str:
         return self.loc("help_dialog").inner_text()
 
+    def help_shows_text(self, text: str) -> bool:
+        shown = self.loc("help_dialog").get_by_text(text, exact=True)
+        return shown.count() > 0 and shown.first.is_visible()
+
+    def shows_text(self, text: str) -> bool:
+        shown = self.page.get_by_text(text, exact=True)
+        return shown.count() > 0 and shown.first.is_visible()
+
     def help_shortcuts(self) -> list[tuple[list[str], str]]:
         """Each row of the help's shortcut table as its key chips and its action text."""
         rows = self.loc("help_shortcuts")
