@@ -3,7 +3,7 @@
 Every builder returns a complete, valid object. Keyword arguments override the
 defaults: top-level fields (`x`, `y`, `w`, `h`, `z`, `parent`, `rot`, `id`) and the
 props of the kind. `omit=(...)` drops top-level fields to exercise the defaults of
-[OBJ-1c] and [OBJ-4]. `label_at`, `points` and a line's `bends` are props that a kind carries only when given.
+[OBJ-1c] and [OBJ-4]. `label_at`, `points` and a line's `bends` and `decorations` are props that a kind carries only when given.
 """
 
 import copy
@@ -18,7 +18,7 @@ PROP_NAMES = {
     "note": ("text", "color", "size", "wrap"),
     "room": ("shape", "label", "color", "points", "label_at"),
     "image": ("file", "natural_w", "natural_h", "label", "label_at"),
-    "line": ("weight", "dash", "color", "label", "points", "bends", "label_at"),
+    "line": ("weight", "dash", "color", "label", "points", "bends", "label_at", "decorations"),
     "poi": ("shape", "label", "color", "points", "label_at"),
 }
 

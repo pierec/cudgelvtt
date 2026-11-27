@@ -104,3 +104,44 @@ def split_at(path: list[Point], knots: list[Point]) -> list[list[Point]]:
 def span_middles(path: list[Point], bends: list[Point]) -> list[Point]:
     """The middle, by length, of the drawn part of each span between consecutive knots ([UI-54])."""
     return [point_along(piece, length(piece) / 2) if len(piece) > 1 else piece[0] for piece in split_at(path, bends)]
+
+
+def _projection(point: Point, a: Point, b: Point) -> tuple[float, Point]:
+    """Where along `a`–`b`, as a fraction, the point nearest `point` lies, and that point."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    span = dx * dx + dy * dy
+    u = 0.0 if span < 1e-18 else max(0.0, min(1.0, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / span))
+    return u, (a[0] + u * dx, a[1] + u * dy)
+
+
+def side_of_path(point: Point, path: list[Point]) -> tuple[float, int]:
+    """The distance from `point` to `path` and the side it lies on: 1 left of the path's direction, -1 right, 0 on it."""
+    best: tuple[float, int] = (math.inf, 0)
+    for i in range(len(path) - 1):
+        a, b = path[i], path[i + 1]
+        _, nearest = _projection(point, a, b)
+        gap = distance(point, nearest)
+        if gap < best[0]:
+            cross = (b[0] - a[0]) * (point[1] - a[1]) - (b[1] - a[1]) * (point[0] - a[0])
+            best = (gap, 0 if abs(cross) < 1e-12 else (1 if cross > 0 else -1))
+    return best
+
+
+def crossing(a: Point, b: Point, path: list[Point]) -> tuple[float, float] | None:
+    """Where segment `a`–`b` crosses `path`: the arc length along the path, and the angle in degrees between the
+    segment and the path there; None when they do not cross."""
+    walked = 0.0
+    for i in range(len(path) - 1):
+        p, q = path[i], path[i + 1]
+        rx_, ry_ = q[0] - p[0], q[1] - p[1]
+        sx, sy = b[0] - a[0], b[1] - a[1]
+        denominator = rx_ * sy - ry_ * sx
+        step = distance(p, q)
+        if abs(denominator) > 1e-12:
+            t = ((a[0] - p[0]) * sy - (a[1] - p[1]) * sx) / denominator
+            u = ((a[0] - p[0]) * ry_ - (a[1] - p[1]) * rx_) / denominator
+            if -1e-9 <= t <= 1 + 1e-9 and -1e-9 <= u <= 1 + 1e-9:
+                cosine = abs(rx_ * sx + ry_ * sy) / (math.hypot(rx_, ry_) * math.hypot(sx, sy))
+                return walked + t * step, math.degrees(math.acos(min(1.0, cosine)))
+        walked += step
+    return None

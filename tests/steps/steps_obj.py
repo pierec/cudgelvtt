@@ -7,7 +7,7 @@ from pytest_bdd import then, when
 from steps import objects as objs
 from steps.harness import ECHO_TOLERANCE, approx, expect_eventually
 from steps.rx import ENUM, INT, NUM, OPT, POINT, QUOTED, SIZE, VERTICES, WHO, parse_points, rx
-from steps.steps_common import VALID_KINDS, expect_fields, label_offset_of, op_events_since_mark, points_match, valid_object_of
+from steps.steps_common import VALID_KINDS, decorations_of, expect_fields, label_offset_of, op_events_since_mark, points_match, valid_object_of
 from steps.vtt import JSON, Vtt
 
 RECEIVE_SECONDS = 5.0
@@ -165,3 +165,14 @@ def _(vtt: Vtt, who: str, nick: str, points: str):
 def _(vtt: Vtt, who: str, nick: str):
     found = vtt.expect_observed(who, nick, lambda line: isinstance(line.get("props"), dict))
     assert "bends" not in found["props"], f"{nick} carries bends {found['props']['bends']!r}, expected none sent"
+
+
+@when(rx("{who} adds a line {nick} with an empty decorations list", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    vtt.add_object(who, nick, objs.line(decorations=[]))
+
+
+@then(rx("{who} receives {nick} with decorations {decorations}", who=WHO(), nick=QUOTED("nick"), decorations=QUOTED("decorations")))
+def _(vtt: Vtt, who: str, nick: str, decorations: str):
+    expected = decorations_of(decorations)
+    vtt.expect_observed(who, nick, lambda line: line.get("props", {}).get("decorations") == expected)

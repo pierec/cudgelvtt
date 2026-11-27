@@ -56,8 +56,9 @@ SOUND_PROBE_SCRIPT = Path(__file__).with_name("sound_probe.js").read_text()
 OPS_PATH = re.compile(r"/c/[^/]+/ops$")
 IMAGE_PATH = re.compile(r"/c/[^/]+/img/[^/]+$")
 
-POPOVER_PARTS = ("w", "h", "shape", "weight", "dash", "color", "label", "front", "back", "delete")
+POPOVER_PARTS = ("w", "h", "shape", "weight", "dash", "double", "crossed", "color", "label", "front", "back", "delete")
 CHOICE_PARTS = ("weight", "dash")
+CHECKBOX_PARTS = ("double", "crossed")
 SWATCH_BUTTON = re.compile(r'^\s*- button "([^"]*)"', re.M)
 HANDLE_CORNER: dict[str, int] = {"top-left": 0, "top-right": 1, "bottom-right": 2, "bottom-left": 3}
 HANDLE_REACH = 0.5
@@ -96,6 +97,8 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "popover.color": lambda page: page.get_by_label("color", exact=True),
     "popover.weight": _name("group", "weight"),
     "popover.dash": _name("group", "dash"),
+    "popover.double": _name("checkbox", "double"),
+    "popover.crossed": _name("checkbox", "crossed"),
     "recent_colors": _name("list", "recent colors"),
     "default_color": _name("button", "default color"),
     "popover.front": _name("button", "front"),
@@ -1855,6 +1858,11 @@ class Chamber:
     def popover_value(self, part: str) -> str:
         if part in CHOICE_PARTS:
             return self.popover_choice(part)
+        if part in CHECKBOX_PARTS:
+            checkbox = self.loc(f"popover.{part}")
+            if checkbox.count() == 0:
+                return "absent"
+            return "on" if checkbox.is_checked() else "off"
         return self.loc(f"popover.{part}").input_value()
 
     def popover_front(self) -> None:
@@ -1865,6 +1873,12 @@ class Chamber:
 
     def popover_delete(self) -> None:
         self.loc("popover.delete").click()
+
+    def set_popover_decoration(self, decoration: str, on: bool) -> None:
+        """Ticks or unticks the popover's `double` or `crossed` checkbox ([UI-79])."""
+        checkbox = self.loc(f"popover.{decoration}")
+        expect_eventually(checkbox.is_visible, ECHO_SECONDS, f"UI-79: the popover offering a {decoration!r} checkbox")
+        checkbox.set_checked(on)
 
     def set_popover_wrap(self, on: bool) -> None:
         checkbox = self.loc("popover.wrap")

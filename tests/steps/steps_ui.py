@@ -18,7 +18,7 @@ from steps.chamber import VIEWPORT, Chamber
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_eventually
 from steps.members import ChamberAccess
 from steps.rx import CLICKED, ENUM, INT, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, S, Fragment, parse_points, rx
-from steps.steps_common import DRAG_INTERMEDIATE, END_WORD, LOST_SOUL, RECEIVE_SECONDS, expect_line_end, is_attached_to, is_free, label_offset_of, object_fields, points_match, post_by_another_member, sole_page
+from steps.steps_common import DRAG_INTERMEDIATE, END_WORD, LOST_SOUL, RECEIVE_SECONDS, decorations_of, expect_line_end, is_attached_to, is_free, label_offset_of, object_fields, points_match, post_by_another_member, sole_page
 from steps.vtt import VISITOR, Vtt
 
 JSON = dict[str, Any]
@@ -1386,6 +1386,20 @@ def _(vtt: Vtt, style: str, value: str, who: str):
     expect_model(page, new_object_of_kind(page, "line"), lambda obj: obj["props"].get(style) == value, f"the new line with {style} {value!r} in {who}'s model")
 
 
+@then(rx("{nick} has decorations {decorations} in {who}'s model", nick=QUOTED("nick"), decorations=QUOTED("decorations"), who=WHO()))
+def _(vtt: Vtt, nick: str, decorations: str, who: str):
+    page = page_of(vtt, who)
+    expected = decorations_of(decorations)
+    expect_model(page, vtt.objects.id_of(nick), lambda obj: obj["props"].get("decorations") == expected, f"{nick!r} with decorations {expected} in {who}'s model")
+
+
+@then(rx("the new line has decorations {decorations} in {who}'s model", decorations=QUOTED("decorations"), who=WHO()))
+def _(vtt: Vtt, decorations: str, who: str):
+    page = page_of(vtt, who)
+    expected = decorations_of(decorations)
+    expect_model(page, new_object_of_kind(page, "line"), lambda obj: obj["props"].get("decorations") == expected, f"the new line with decorations {expected} in {who}'s model")
+
+
 @then(rx("the {style} picker offers {names}", style=LINE_STYLE, names=QUOTED("names")))
 def _(vtt: Vtt, style: str, names: str):
     page = sole_page(vtt)
@@ -1917,7 +1931,7 @@ def _(vtt: Vtt, picker: str, names: str):
     expect_eventually(lambda: page.popover_options(f"popover.{picker}") == expected, RECEIVE_SECONDS, f"the {picker} picker offering {expected}")
 
 
-POPOVER_OPTION = ENUM("option", "w", "h", "shape", "color", "weight", "dash")
+POPOVER_OPTION = ENUM("option", "w", "h", "shape", "color", "weight", "dash", "double", "crossed")
 
 
 @then(rx("the popover shows only {options}", options=QUOTED("options")))

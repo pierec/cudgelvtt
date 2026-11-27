@@ -426,3 +426,11 @@ def _(vtt: Vtt, who: str, nick: str, target: str):
 @when(rx("{who} adds a line {nick} with {n} bends", who=WHO(), nick=QUOTED("nick"), n=INT("n")))
 def _(vtt: Vtt, who: str, nick: str, n: int):
     vtt.add_object(who, nick, objs.line(bends=objs.bends_at(objs.zigzag((0, 0), (50, 0), n))))
+
+
+MALFORMED_DECORATIONS = {"an unknown value": ["wavy"], "not a list": True, "a list holding a number": [1]}
+
+
+@when(rx("{who} adds a line {nick} whose decorations are {malformed}", who=WHO(), nick=QUOTED("nick"), malformed=ENUM("malformed", *MALFORMED_DECORATIONS)))
+def _(vtt: Vtt, who: str, nick: str, malformed: str):
+    vtt.add_object(who, nick, objs.line(decorations=MALFORMED_DECORATIONS[malformed]))

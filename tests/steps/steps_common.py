@@ -248,6 +248,7 @@ class LineClauses:
     bends: tuple[tuple[float, float], ...] = ()
     anchor: tuple[float, float] = (0.0, 0.0)
     decor: Decor = Decor()
+    decorations: tuple[str, ...] = ()
 
 
 def line_end_of(groups: dict, prefix: str) -> tuple[float, float] | str:
@@ -262,12 +263,18 @@ def build_line_clauses(groups: dict) -> LineClauses:
     if groups.get("bend_count") is not None:
         assert isinstance(start, tuple) and isinstance(end, tuple), "a line given a count of bends needs Free ends"
         bends = objs.zigzag(start, end, groups["bend_count"])
-    return LineClauses(start, end, tuple(bends), anchor, groups["decor"])
+    decorations = tuple(decorations_of(groups["decorations"])) if groups.get("decorations") else ()
+    return LineClauses(start, end, tuple(bends), anchor, groups["decor"], decorations)
+
+
+def decorations_of(text: str) -> list[str]:
+    """A line's `decorations` as a scenario writes them: values separated by commas, in the order given."""
+    return [value.strip() for value in text.split(",") if value.strip()]
 
 
 LINE_CLAUSES = COMPOSITE(
     "clauses",
-    "{anchor} from {start} to {end}{bends}{bend_count}{decor}",
+    "{anchor} from {start} to {end}{bends}{bend_count}{decor}{decorations}",
     build_line_clauses,
     anchor=OPT(" anchored at ", POINT("ax", "ay")),
     start=END("start"),
@@ -275,6 +282,7 @@ LINE_CLAUSES = COMPOSITE(
     bends=OPT(" bending at ", VERTICES("bends")),
     bend_count=Fragment(r"(?: with (?P<bend_count>\d+) bends)?", {"bend_count": int}),
     decor=DECOR,
+    decorations=OPT(" with decorations ", QUOTED("decorations")),
 )
 
 
@@ -294,6 +302,8 @@ def line_object(vtt: Vtt, straight: str | None, clauses: LineClauses, parent: st
     props: dict = {**clauses.decor.props(), "points": [stored(clauses.start), stored(clauses.end)]}
     if clauses.bends:
         props["bends"] = objs.bends_at(list(clauses.bends), (ax, ay))
+    if clauses.decorations:
+        props["decorations"] = list(clauses.decorations)
     placement = {} if parent is None else {"parent": vtt.objects.id_of(parent)}
     return objs.line(x=ax, y=ay, **placement, **props)
 
@@ -1252,3 +1262,33 @@ def _(vtt: Vtt, who: str, nick: str, points: str):
         return True
 
     expect_eventually(drawn, RECEIVE_SECONDS, f"{nick!r} drawn as a curve through {knots} in {who}'s render list")
+
+
+@when(rx("{who} adds a line {nick} with decorations {decorations}", who=WHO(), nick=QUOTED("nick"), decorations=QUOTED("decorations")))
+def _(vtt: Vtt, who: str, nick: str, decorations: str):
+    vtt.add_object(who, nick, objs.line(decorations=decorations_of(decorations)))
+
+
+@then(rx("{who}'s snapshot has {nick} with decorations {decorations}", who=WHO(), nick=QUOTED("nick"), decorations=QUOTED("decorations")))
+def _(vtt: Vtt, who: str, nick: str, decorations: str):
+    found = expect_snapshot_object(vtt, who, nick).get("props", {}).get("decorations")
+    expected = decorations_of(decorations)
+    assert found == expected, f"{who}'s snapshot has {nick!r} with decorations {found!r}, expected {expected!r}"
+
+
+QUOTED_DECORATION = Fragment(r'"(?P<decoration>double|crossed)"')
+
+
+@when(rx("{who} ticks {decoration} in the popover", who=WHO(), decoration=QUOTED_DECORATION))
+@given(rx("{who} ticked {decoration} in the popover", who=WHO(), decoration=QUOTED_DECORATION))
+def _(vtt: Vtt, who: str, decoration: str):
+    page = vtt.chamber_page(who)
+    page.set_popover_decoration(decoration, True)
+    page.settle()
+
+
+@when(rx("{who} unticks {decoration} in the popover", who=WHO(), decoration=QUOTED_DECORATION))
+def _(vtt: Vtt, who: str, decoration: str):
+    page = vtt.chamber_page(who)
+    page.set_popover_decoration(decoration, False)
+    page.settle()

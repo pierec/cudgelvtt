@@ -322,3 +322,15 @@ def _(vtt: Vtt, nick: str):
     assert fetched["status"] == 200 and fetched["content_type"].startswith("image/"), f"fetching {file} answered {fetched}"
     failed = page.image_failures(file)
     assert not failed, f"the image file of {nick!r} failed to load: {failed}"
+
+
+@then(rx("{nick} has no decorations in {who}'s model", nick=QUOTED("nick"), who=WHO()))
+def _(vtt: Vtt, nick: str, who: str):
+    page = vtt.chamber_page(who)
+    object_id = vtt.objects.id_of(nick)
+
+    def undecorated() -> bool:
+        found = page.model_object(object_id)
+        return found is not None and not found.get("props", {}).get("decorations")
+
+    expect_eventually(undecorated, RECEIVE_SECONDS, f"{nick!r} without decorations in {who}'s model")
