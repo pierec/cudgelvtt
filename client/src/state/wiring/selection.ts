@@ -1,6 +1,6 @@
 // The rules that change the selection.
 
-import type { Unsubscribe } from "../signal";
+import type { Unsubscribe } from "../emitter";
 import type { Wiring } from "./index";
 
 // The selection keeps only what the board shows. A selected add that went away returns the selection it replaced

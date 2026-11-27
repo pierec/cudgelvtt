@@ -6,8 +6,8 @@ import { createPreview } from "../domain/model";
 import type { Preview } from "../domain/model";
 import type { NewObject, SubmittedOp } from "../domain/wire";
 import type { Board } from "./board.svelte";
-import { unsubscribeAll } from "./signal";
-import type { Unsubscribe } from "./signal";
+import { unsubscribeAll } from "./emitter";
+import type { Unsubscribe } from "./emitter";
 import type { Sync } from "./sync.svelte";
 
 export type PendingImagesBoard = Pick<Board, "keepPreview" | "dropPreview" | "refresh">;

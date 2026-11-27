@@ -4,7 +4,7 @@
 import { batched } from "../src/domain/batch";
 import { applyOpEvent, createModel } from "../src/domain/model";
 import type { BoardObject, ObjectOpDraft, OpEvent, SubmittedOp } from "../src/domain/wire";
-import { createSignal } from "../src/state/signal";
+import { createEmitter } from "../src/state/emitter";
 import { EDITS_PAUSED } from "../src/state/sync.svelte";
 import type { OpApplied, Settled, SnapshotApplied } from "../src/state/sync.svelte";
 
@@ -16,9 +16,9 @@ export interface SentAction {
 
 export function fakeSync() {
   const model = createModel();
-  const opApplied = createSignal<OpApplied>();
-  const snapshot = createSignal<SnapshotApplied>();
-  const settled = createSignal<Settled>();
+  const opApplied = createEmitter<OpApplied>();
+  const snapshot = createEmitter<SnapshotApplied>();
+  const settled = createEmitter<Settled>();
   const actions: SentAction[] = [];
   const refusals: string[] = [];
 

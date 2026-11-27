@@ -4,7 +4,7 @@ import { beckonSubject, receivedBeckonText } from "../../domain/beckon";
 import { presenceNoticeOf } from "../../domain/presence-notices";
 import { skullNoticesOf } from "../../domain/skull-notices";
 import { refusalMessage } from "../refusals";
-import type { Unsubscribe } from "../signal";
+import type { Unsubscribe } from "../emitter";
 import type { Wiring } from "./index";
 
 // Every refused op or upload leaves a notice for a while ([UI-11], [MEM-2]), and so does an undo or redo step that is

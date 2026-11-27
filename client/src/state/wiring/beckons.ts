@@ -1,6 +1,6 @@
 // The rule that lights another member's beckon on this board ([BECKON-9], [BECKON-10c]).
 
-import type { Unsubscribe } from "../signal";
+import type { Unsubscribe } from "../emitter";
 import type { Wiring } from "./index";
 
 function beckonLightsTarget({ beckoned, board, beckons }: Wiring): Unsubscribe {

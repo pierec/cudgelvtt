@@ -23,7 +23,7 @@ import { PendingImages } from "./pending-images.svelte";
 import type { Notice } from "./notices.svelte";
 import type { ChamberPorts, Storage } from "./ports";
 import { Selection } from "./selection.svelte";
-import type { Unsubscribe } from "./signal";
+import type { Unsubscribe } from "./emitter";
 import { Sync } from "./sync.svelte";
 import { UnconfirmedOps } from "./unconfirmed-ops.svelte";
 import { installWiring } from "./wiring";

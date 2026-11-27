@@ -14,8 +14,8 @@ import type { PendingImages } from "./pending-images.svelte";
 import { reorderedZ } from "./reorder";
 import { selectedObjects } from "./selected";
 import type { Selection } from "./selection.svelte";
-import { unsubscribeAll } from "./signal";
-import type { Unsubscribe } from "./signal";
+import { unsubscribeAll } from "./emitter";
+import type { Unsubscribe } from "./emitter";
 import type { Sync } from "./sync.svelte";
 
 // An object and the patch a change gives it.

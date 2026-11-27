@@ -30,8 +30,8 @@ check-arch:
 	! grep -nE "from ['\"]\./animation/(policy|animation|animator)['\"]" src/render/paint.ts src/render/ticker.ts 2>/dev/null
 	! grep -Pzo '(?m)^import(?!\s+type\b)(\s+[^;\x27"]*?\bfrom)?\s*[\x27"]\./animation/' src/render/paint.ts src/render/ticker.ts
 	! grep -rnE "from ['\"](\.\./)+(render/(animation|paint)|board)/?['\"/]" src/state 2>/dev/null
-	! grep -nP "from ['\"](\./(?!signal['\"])|(\.\./)+state/(?!signal['\"]))" src/state/sync* src/state/selection* 2>/dev/null
-	! grep -nP "from ['\"](\./(?!(sync(\.svelte)?|signal)['\"])|(\.\./)+state/(?!(sync(\.svelte)?|signal)['\"]))" src/state/board* 2>/dev/null
+	! grep -nP "from ['\"](\./(?!emitter['\"])|(\.\./)+state/(?!emitter['\"]))" src/state/sync* src/state/selection* 2>/dev/null
+	! grep -nP "from ['\"](\./(?!(sync(\.svelte)?|emitter)['\"])|(\.\./)+state/(?!(sync(\.svelte)?|emitter)['\"]))" src/state/board* 2>/dev/null
 	! grep -rnE "from ['\"](\.\./)+(state|board)/" src/tools 2>/dev/null
 	! grep -rnE "\b(document|window|location|localStorage|setTimeout|Audio)\b" src/state 2>/dev/null
 	! grep -rnE "from ['\"](\./|(\.\./)+state/)wiring(/[^'\"]*)?['\"]" src 2>/dev/null | grep -vE '^src/state/(chamber\.svelte\.ts|wiring/[^:]*):'

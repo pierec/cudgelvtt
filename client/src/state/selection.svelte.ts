@@ -8,8 +8,8 @@ import type { Outcome } from "../domain/history";
 import type { AddingAction } from "../domain/selection-restore";
 import { SelectionRestore } from "../domain/selection-restore";
 import type { SubmittedOp } from "../domain/wire";
-import { createSignal } from "./signal";
-import type { Listenable } from "./signal";
+import { createEmitter } from "./emitter";
+import type { Listenable } from "./emitter";
 
 export interface SelectionChanged {
   ids: readonly string[];
@@ -18,7 +18,7 @@ export interface SelectionChanged {
 export class Selection {
   #ids = $state.raw<string[]>([]);
 
-  private readonly changes = createSignal<SelectionChanged>();
+  private readonly changes = createEmitter<SelectionChanged>();
   private readonly restore = new SelectionRestore();
   private actions = 0;
 

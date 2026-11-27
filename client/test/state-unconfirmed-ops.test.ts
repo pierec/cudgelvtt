@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SubmittedOp } from "../src/domain/wire";
-import { createSignal } from "../src/state/signal";
+import { createEmitter } from "../src/state/emitter";
 import type { Settled } from "../src/state/sync.svelte";
 import { UNCONFIRMED_AFTER_MS, UnconfirmedOps } from "../src/state/unconfirmed-ops.svelte";
 
@@ -27,8 +27,8 @@ function clock() {
 }
 
 function unconfirmedOps() {
-  const issued = createSignal<SubmittedOp>();
-  const settled = createSignal<Settled>();
+  const issued = createEmitter<SubmittedOp>();
+  const settled = createEmitter<Settled>();
   const time = clock();
   const ops = new UnconfirmedOps({ issued, settled }, time.timer);
   const op = (opId: string): SubmittedOp => ({ op_id: opId, type: "delete", id: opId });

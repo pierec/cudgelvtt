@@ -19,8 +19,8 @@ import type { Board } from "./board.svelte";
 import type { Edits } from "./edits";
 import type { PendingImages } from "./pending-images.svelte";
 import type { Selection } from "./selection.svelte";
-import { createSignal } from "./signal";
-import type { Listenable } from "./signal";
+import { createEmitter } from "./emitter";
+import type { Listenable } from "./emitter";
 import type { Sync } from "./sync.svelte";
 
 // The member chose `tool`, announced before the interaction switches to it.
@@ -65,9 +65,9 @@ export class Interaction {
   snapping = $state(true);
 
   private readonly pieces: InteractionPieces;
-  private readonly toolChanges = createSignal<ToolChanged>();
-  private readonly presses = createSignal<void>();
-  private readonly noteRequests = createSignal<NoteRequested>();
+  private readonly toolChanges = createEmitter<ToolChanged>();
+  private readonly presses = createEmitter<void>();
+  private readonly noteRequests = createEmitter<NoteRequested>();
   // Where the press began, on screen and in the world, and whether it has latched into a drag, which keeps the click
   // from acting ([UI-67d]).
   private pressedAt: PointerAt | null = null;

@@ -1,6 +1,6 @@
 // The rules that open, end or drop the note edit, and the request that a note's text field take the focus.
 
-import type { Unsubscribe } from "../signal";
+import type { Unsubscribe } from "../emitter";
 import type { Wiring } from "./index";
 
 // A note a tool places or double-clicks opens its page ([UI-24b], [UI-46h]).

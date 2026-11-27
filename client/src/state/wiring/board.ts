@@ -1,6 +1,6 @@
 // The rules that change what the board shows.
 
-import type { Unsubscribe } from "../signal";
+import type { Unsubscribe } from "../emitter";
 import type { Wiring } from "./index";
 
 // A settled op drops the preview that awaited it alone, and the gesture under way restates its own preview over the

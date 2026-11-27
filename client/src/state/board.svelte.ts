@@ -12,8 +12,8 @@ import type { OpEvent, SubmittedOp } from "../domain/wire";
 import { createLayout } from "../render/layout";
 import type { Layout, RenderItem, TextMeasure } from "../render/layout";
 import { POINT_DOT_RADIUS } from "../render/style";
-import { createSignal, unsubscribeAll } from "./signal";
-import type { Listenable, Unsubscribe } from "./signal";
+import { createEmitter, unsubscribeAll } from "./emitter";
+import type { Listenable, Unsubscribe } from "./emitter";
 import type { Sync } from "./sync.svelte";
 
 // An op as the board shows it: the objects `before` and `after` it, the render list laid out before it, and whether the
@@ -53,9 +53,9 @@ export class Board {
   private readonly kept = new Set<Preview>();
   private readonly unsubscribe: Unsubscribe;
 
-  private readonly changes = createSignal<BoardChanged>();
-  private readonly opsShown = createSignal<OpShown>();
-  private readonly resets = createSignal<void>();
+  private readonly changes = createEmitter<BoardChanged>();
+  private readonly opsShown = createEmitter<OpShown>();
+  private readonly resets = createEmitter<void>();
 
   // Each layout, each applied op once the board shows it, and each snapshot once it replaced the board.
   readonly changed: Listenable<BoardChanged> = this.changes;

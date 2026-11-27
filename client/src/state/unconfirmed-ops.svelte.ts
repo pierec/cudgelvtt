@@ -3,8 +3,8 @@
 
 import type { SubmittedOp } from "../domain/wire";
 import type { Timer } from "./ports";
-import { unsubscribeAll } from "./signal";
-import type { Unsubscribe } from "./signal";
+import { unsubscribeAll } from "./emitter";
+import type { Unsubscribe } from "./emitter";
 import type { Sync } from "./sync.svelte";
 
 export const UNCONFIRMED_AFTER_MS = 500;

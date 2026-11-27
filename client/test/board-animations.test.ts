@@ -10,8 +10,8 @@ import { GHOST_FADES } from "../src/render/animation/curves";
 import { STILL } from "../src/render/animation/frame";
 import { layout } from "../src/render/layout";
 import type { OpShown } from "../src/state/board.svelte";
-import { createSignal } from "../src/state/signal";
-import type { Signal } from "../src/state/signal";
+import { createEmitter } from "../src/state/emitter";
+import type { Emitter } from "../src/state/emitter";
 import { opEvent, room } from "./domain-fixtures";
 
 const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
@@ -27,20 +27,20 @@ function shownOp(event: OpEvent, before: Objects, after: Objects, own = false): 
 const DELETED = shownOp(opEvent(2, { op_id: "o", type: "delete", id: "r" }), objectsOf(room("r", 0, 0, 40, 40)), objectsOf());
 
 describe("the canvas's animations", () => {
-  let opShown: Signal<OpShown>;
-  let reset: Signal<void>;
+  let opShown: Emitter<OpShown>;
+  let reset: Emitter<void>;
   let animator: Animator;
   let hidden: boolean;
   let hide: () => void;
   let stop: () => void;
 
   beforeEach(() => {
-    opShown = createSignal<OpShown>();
-    reset = createSignal<void>();
+    opShown = createEmitter<OpShown>();
+    reset = createEmitter<void>();
     animator = createAnimator();
     hidden = false;
 
-    const hides = createSignal<void>();
+    const hides = createEmitter<void>();
     const visibility: PageVisibility = {
       get hidden() {
         return hidden;

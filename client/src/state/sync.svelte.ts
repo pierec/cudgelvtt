@@ -10,8 +10,8 @@ import type { Model } from "../domain/model";
 import { createOutbox, keepEventStream, postName, postSignal, uploadImage } from "../domain/sync";
 import type { Fetch, Outbox, StreamKeeper, Upload } from "../domain/sync";
 import type { BeckonEvent, BeckonTarget, ChamberMeta, ObjectOpDraft, OpDraft, OpEvent, Peer, Presence, Snapshot, SubmittedOp } from "../domain/wire";
-import { createSignal } from "./signal";
-import type { Listenable } from "./signal";
+import { createEmitter } from "./emitter";
+import type { Listenable } from "./emitter";
 
 export const SESSION_REFUSAL = "invalid_session";
 
@@ -73,13 +73,13 @@ export class Sync {
   // The server no longer accepts this seat's session ([CHAM-6b]).
   sessionEnded = $state(false);
 
-  private readonly snapshots = createSignal<SnapshotApplied>();
-  private readonly opsApplied = createSignal<OpApplied>();
-  private readonly opsIssued = createSignal<SubmittedOp>();
-  private readonly opsSettled = createSignal<Settled>();
-  private readonly presenceChanges = createSignal<PresenceChanged>();
-  private readonly refusals = createSignal<Refused>();
-  private readonly beckonsArrived = createSignal<BeckonEvent>();
+  private readonly snapshots = createEmitter<SnapshotApplied>();
+  private readonly opsApplied = createEmitter<OpApplied>();
+  private readonly opsIssued = createEmitter<SubmittedOp>();
+  private readonly opsSettled = createEmitter<Settled>();
+  private readonly presenceChanges = createEmitter<PresenceChanged>();
+  private readonly refusals = createEmitter<Refused>();
+  private readonly beckonsArrived = createEmitter<BeckonEvent>();
 
   readonly snapshot: Listenable<SnapshotApplied> = this.snapshots;
   readonly opApplied: Listenable<OpApplied> = this.opsApplied;
