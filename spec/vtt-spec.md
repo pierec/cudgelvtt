@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.89.
+Status: v0.90.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -51,6 +51,7 @@ Non-goals for v1 (the explicit cut line):
 - Stretching an image out of its aspect ratio; the server still accepts any positive image size ([OPS-10n]).
 - Client addresses in the server log; a reverse proxy logs them.
 - Cancelling or resizing an image placeholder before its add op is issued; moving it is supported, and Delete/Backspace is inert on it ([UI-5e], [UI-5f]).
+- Beckoning several objects or an area at once, a beckon sound, beckon text, or a beckon history.
 
 ---
 
@@ -69,7 +70,7 @@ Non-goals for v1 (the explicit cut line):
 | POI        | Point of interest: a labelled mark, such as a door, statue or altar, drawn as a point, a rect or a polygon |
 | line       | Two-ended connector whose ends are free or attached to objects    |
 | op         | Client → server change request                                    |
-| event      | Server → client message (snapshot, op, presence)                  |
+| event      | Server → client message (snapshot, op, presence, beckon)          |
 | effects    | Server-computed patches to other objects, carried on an op event  |
 | projection | Current chamber state, updated with every applied op              |
 | presence   | Ephemeral set of connected members; never persisted               |
@@ -80,6 +81,8 @@ Non-goals for v1 (the explicit cut line):
 | batch      | One op carrying several `add`, `update` and `delete` ops that apply together |
 | outbox     | The client mechanism holding this seat's issued ops until they settle: one in-flight op, the ops waiting behind it, and the rules that settle, resend and discard them |
 | image placeholder | A client-only preview of an image add from its drop or Ctrl+V until the add is echoed or refused; it carries the id and box the add will use |
+| signal | A member's ephemeral input relayed to the other members: never sequenced, stored, retried or undone; a beckon is one |
+| beckon | One member's signal calling the other members' attention to one object or world point |
 
 ---
 
@@ -97,7 +100,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 
 - [ARCH-1] Adapters depend on the core; the core imports neither adapter. Nothing in the core references HTTP, SSE, JSON, cookies, files, pages, or SQL.
 - [ARCH-2] The core exposes the behavioral surface of this document as plain operations and event streams over domain types.
-- [ARCH-3] The core operation set is: `create_chamber(name?) → {id, obol}`; `authenticate(id, obol) → ok?`; `submit_op(client, op) → {seq?} | rejection`; `subscribe(client) → snapshot + ordered event stream`; `unsubscribe(client)`; `store_image(bytes) → {file, dims}`; `load_image(file) → {format, size, reader}`, read in chunks so an image is never held whole in memory; `residency_stats() → {chambers loaded, estimated loaded bytes}`; plus chamber load/unload and eviction. The core counts no metrics: each adapter counts what it observes.
+- [ARCH-3] The core operation set is: `create_chamber(name?) → {id, obol}`; `authenticate(id, obol) → ok?`; `submit_op(client, op) → {seq?} | rejection`; `signal(client, signal) → sent | rejection`, where a signal is one of the signal kinds (only beckon today); `subscribe(client) → snapshot + ordered event stream`; `unsubscribe(client)`; `store_image(bytes) → {file, dims}`; `load_image(file) → {format, size, reader}`, read in chunks so an image is never held whole in memory; `residency_stats() → {chambers loaded, estimated loaded bytes}`; plus chamber load/unload and eviction. The core counts no metrics: each adapter counts what it observes.
 - [ARCH-4] Events originate in the core; adapters render them onto a wire.
 - [ARCH-5] The web adapter contains no domain rules: routing, session cookies, JSON mapping, SSE framing and keepalives, server-rendered pages, and dropping slow consumers only.
 - [ARCH-6] Persistence is a port: a small struct of procedures owned by the core, implemented by the storage adapter, and wired in `main`. One production implementation exists; a test double MAY exist.
@@ -142,7 +145,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [CHAM-5b] No two connected members of a chamber share a display name; names compare ignoring case.
 - [CHAM-5c] A rename to a name that another connected member holds is rejected with `name_taken`; a member may change the case of their own name.
 - [CHAM-5d] A member connecting under a name that another connected member holds is connected under a fresh lost-soul name ([CHAM-4f]), and the event stream's response re-issues the session cookie with it.
-- [CHAM-6] A missing, expired, tampered, or other-chamber cookie yields 401 `invalid_session` on the `events`, `ops`, `img`, and `name` routes.
+- [CHAM-6] A missing, expired, tampered, or other-chamber cookie yields 401 `invalid_session` on the `events`, `ops`, `signals`, `img`, and `name` routes.
 - [CHAM-6b] On 401 the client MUST present a rejoin overlay and keep the last known board visible behind it.
 - [CHAM-6c] Every `/c/{id}` route naming a chamber that does not exist responds 404 `unknown_chamber`.
 - [CHAM-7] The chamber name is editable by any member at any time, via a `meta` op ([OPS-7]).
@@ -193,6 +196,38 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [SKULL-19] A client stops treating a skull sound as playing when that clip ends or fails, so a later toggle may play a sound.
 - [SKULL-20] A seat requests a skull clip from the server on the first applied toggle that picks that clip.
 - [SKULL-21] While a skull clip's browser copy is fresh, neither a later toggle nor a page reload requests that clip from the server.
+
+## BECKON — Beckon
+
+*(informative — a beckon is one member's short call for the other members' attention to one object or one point on the board. Each lit target is drawn with the changed-object halo, looped so it pulses, with no dashed wet-ink rule: an object's halo follows its drawn outline, a line's its drawn path, and a point gets a small ring. Each light pulses on its own phase. The look is reviewed through `tools/shots.py` screenshots, not scenarios; see ADR 0058.)*
+
+- [BECKON-1] With the beckon tool, a click on an object beckons the object the select tool would hit there ([UI-68]), ignoring handles; a click on no object beckons that world point.
+- [BECKON-1b] A click inside a room's drawn outline that hits no other object beckons the room.
+- [BECKON-2] A beckon sends one `POST /c/{id}/signals` whose body is `{"type": "beckon", "target": <target>}`, with the target for an object `{id, x, y, w, h}`, the world bounding box of the object as the acting seat draws it, a line's drawn path included; for a point `{x, y, w, h}` with `w` and `h` 0 and no `id`.
+- [BECKON-3] A beckon click leaves the acting seat's selection, view and zoom unchanged.
+- [BECKON-4] After a beckon click the select tool becomes active, unless Shift was held ([UI-24j]).
+- [BECKON-4b] A press with the beckon tool that becomes a drag ([UI-67d]) beckons nothing.
+- [BECKON-5] The server accepts a beckon's `target` only as a JSON object with exactly the keys `x`, `y`, `w`, `h` and optionally `id`, where `x`, `y`, `w`, `h` are finite numbers, `w` and `h` are not negative, `id` is a non-empty string, and a target without `id` has `w` and `h` 0; any other target is rejected with `invalid_payload` and broadcasts nothing. (Umbrella ID over the validation rules.)
+- [BECKON-5b] The server does not check that a beckoned `id` names a live object.
+- [BECKON-6] An accepted beckon broadcasts one `beckon` event `{client_id, name, target}` to every connection of every other connected member, with `name` the acting member's display name from the roster and `target` as sent.
+- [BECKON-6b] No connection of the acting member receives its beckon event.
+- [BECKON-6c] A beckon event carries no SSE `id` and takes no `seq`; the next applied op takes the next `seq` with no gap.
+- [BECKON-7] A beckon is never persisted: it is no op, enters no undo or redo history, and no later snapshot reflects it, so a member who connects afterwards sees nothing of it.
+- [BECKON-8] An accepted beckon is answered 200 `{}`.
+- [BECKON-8b] A beckon from a valid session whose member has no open event stream is rejected with 409 `not_connected` and broadcasts nothing.
+- [BECKON-9] A received beckon event lights its target on the board and shows one notice in the playful notice stream reading `<name> beckons to <subject>`.
+- [BECKON-9b] The acting seat lights its own target at the click, without waiting for the server's answer.
+- [BECKON-9c] Once the server accepts a beckon, the acting seat shows `You beckon to <subject>` in the playful notice stream, and that line cannot be activated.
+- [BECKON-9d] A beckon that is refused or fails to reach the server shows the acting seat no confirmation and one transient notice, "Beckon failed.".
+- [BECKON-10] A beckon's subject is `a spot` for a point; for an object it is `the <label>` with the label trimmed, the label as written when it starts with `the ` in any case, and `the <kind>` when it has no label, with kinds named `room`, `POI`, `line`, `note` and `image` ([UI-61]).
+- [BECKON-10b] Each seat composes the subject from its own board; no notice text appears in the request or the event.
+- [BECKON-10c] A beckoned `id` that is not on the receiving seat's board is treated as a point at the centre of the sent box.
+- [BECKON-11] Activating a received beckon's notice pans the view so the centre of the sent box lies at the centre of the canvas, leaving the zoom unchanged.
+- [BECKON-11b] Activating a beckon notice dismisses that notice only; other notices and every light keep their own timers.
+- [BECKON-12] A beckon's light and its notice each go 6 seconds after they appear, like the other playful notices.
+- [BECKON-12b] Beckons received close together keep separate notices and separate lights.
+- [BECKON-13] Beckon notices take their place in the playful notice stream in arrival order, among presence and skull notices.
+- [BECKON-14] A beckon is not an edit: it is sent while edits are paused ([SYNC-15]).
 
 ## OBJ — Object model
 
@@ -585,6 +620,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 | `POST /c/{id}/name`      | yes     | 200 `{client_id, name}` + session cookie                     |
 | `GET /c/{id}/events`     | yes     | 200 SSE stream                                               |
 | `POST /c/{id}/ops`       | yes     | 200 `{seq}`; `{seq: null}` for a no-op                       |
+| `POST /c/{id}/signals`   | yes     | 200 `{}` ([BECKON-8], [API-11])                              |
 | `POST /c/{id}/img`       | yes     | 201 `{file, natural_w, natural_h}`; raw image bytes as body  |
 | `GET /c/{id}/img/{file}` | yes     | 200 image bytes                                              |
 
@@ -607,7 +643,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | 401 | `invalid_session` |
   | 403 | `invalid_obol` |
   | 404 | `unknown_chamber`, `not_found` |
-  | 409 | `duplicate_id`, `stale_op`, `name_taken` |
+  | 409 | `duplicate_id`, `stale_op`, `name_taken`, `not_connected` |
   | 413 | `payload_too_large`, `image_too_large` |
   | 415 | `unsupported_image` |
   | 422 | `invalid_name`, `invalid_display_name`, `parent_not_room`, `room_cannot_have_parent`, `invalid_attachment`, `unknown_kind`, `kind_mismatch`, `immutable_field`, `rotation_not_allowed`, `parent_without_coordinates`, `invalid_size`, `invalid_line`, `invalid_polygon`, `unknown_image`, `object_quota_exceeded`, `image_quota_exceeded` |
@@ -629,6 +665,9 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [API-10g] An uploaded image request with no `If-None-Match`, or with one that does not match, responds 200 with the whole image.
 - [API-10h] A skull clip response carries `Cache-Control: private, max-age=2592000, immutable` and a strong `ETag`, a 304 included.
 - [API-10i] A browser with a fresh uploaded image does not request that image from the server again.
+- [API-11] `POST /c/{id}/signals` takes one signal: a JSON object whose `type` names a signal kind, with exactly the keys `type` plus that kind's keys; the only kind is `beckon`, whose key is `target` ([BECKON-2]). A body that is not a JSON object, or has a missing, non-string or unknown `type`, a missing key or an extra key, is rejected with `invalid_payload` and broadcasts nothing. (Umbrella ID over the envelope rules.)
+
+*(informative — routes follow delivery contracts, not input types: `ops` carries ordered, persisted, undoable ops through the outbox; `signals` carries ephemeral member input, never sequenced, stored, retried or undone; `name` and `img` stay apart because one re-issues the session cookie and the other takes a binary body. See ADR 0058.)*
 
 ## UI — User interface
 
@@ -676,10 +715,10 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 
 ### Behaviors
 
-- [UI-1] Tools, in toolbar order, are pan, select/move, room, POI, note, line.
+- [UI-1] Tools, in toolbar order, are pan, select/move, room, POI, note, line, beckon.
 - [UI-1b] The wheel zooms and a control resets the zoom to 100%, where one world unit is 4 CSS pixels, so a square ([OBJ-3]) is 40; a new view starts at 100% with integer screen offsets.
 - [UI-1c] Space-drag, middle-drag and right-drag pan the view; a right press on the canvas opens no context menu.
-- [UI-1d] Outside a text field and without Ctrl, Cmd or Alt, the keys `1`, `2`, `3`, `Q`, `W` and `E` choose the pan, select, room, POI, note and line tool, by key position rather than the character typed.
+- [UI-1d] Outside a text field and without Ctrl, Cmd or Alt, the keys `1`, `2`, `3`, `Q`, `W`, `E` and `A` choose the pan, select, room, POI, note, line and beckon tool, by key position rather than the character typed.
 - [UI-1e] Each tool button with a key shows that key.
 - [UI-2] Dragging a rectangle with the room tool, or with the POI tool set to `rect` or `polygon`, emits one `add` on release.
 - [UI-2b] The selected room, or `rect` or `poly` POI, exposes typed `w/h` inputs, a shape picker and a fill color in its popover; a selected `point` POI exposes a shape picker and a fill color.
@@ -724,7 +763,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-10h] A press of the Copy button whose clipboard write fails leaves its label reading `Copy`.
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
 - [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as HTML, in both server-rendered pages and the client; note text is interpreted only as [OBJ-9f] to [OBJ-9i] say.
-- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, with every room before every non-room object, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; rooms, POIs, lines and images with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices sampled along their curve, passing through each bend, and being exactly the two drawn end points for a line without bends; a line with the `double` decoration includes `rails`, two lists of world `{x, y}` vertices, one drawn on each side of its path; a line with the `crossed` decoration includes `ticks`, two segments each `[{x, y}, {x, y}]` in world coordinates, the one nearer the first end first; a line without that decoration has no `rails` or no `ticks`; notes include `lines`, the available `textWidth` and `textHeight`, and `clipped`, each line `{text, width, height}` with `text` the drawn text without markers, plus `heading: true` on a heading line, `rule: true` on a rule line, and `bold` as `[from, to]` character ranges of the drawn text, end exclusive, on a line with bold text), `worldToScreen(x, y)`, `notices` (every transient notice except playful notices), `presenceNotices` (the shown playful notices of [PRES-8] to [PRES-8c] and [SKULL-10] to [SKULL-14], each `{name, text}` with `name` the member's display name; presence entries also carry `status` `join`, `leave` or `rename`), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `handles` (the world `{x, y}` of each handle drawn for the one selected object, empty unless exactly one object is selected), `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`), and `unconfirmed` (`{count, changed, deleting}`: the number of unconfirmed ops the chip counts, and the ids of the objects marked changed and marked deleting).
+- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, with every room before every non-room object, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; rooms, POIs, lines and images with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices sampled along their curve, passing through each bend, and being exactly the two drawn end points for a line without bends; a line with the `double` decoration includes `rails`, two lists of world `{x, y}` vertices, one drawn on each side of its path; a line with the `crossed` decoration includes `ticks`, two segments each `[{x, y}, {x, y}]` in world coordinates, the one nearer the first end first; a line without that decoration has no `rails` or no `ticks`; notes include `lines`, the available `textWidth` and `textHeight`, and `clipped`, each line `{text, width, height}` with `text` the drawn text without markers, plus `heading: true` on a heading line, `rule: true` on a rule line, and `bold` as `[from, to]` character ranges of the drawn text, end exclusive, on a line with bold text), `worldToScreen(x, y)`, `notices` (every transient notice except playful notices), `presenceNotices` (the shown playful notices of [PRES-8] to [PRES-8c], [SKULL-10] to [SKULL-14] and [BECKON-9] to [BECKON-9c], each `{name, text}` with `name` the member's display name; presence entries also carry `status` `join`, `leave` or `rename`; beckon entries carry `status` `beckon` and `own`, true for the acting seat's confirmation), `beckons` (the lit beckon targets, each `{name, id, x, y, w, h, own}` with the sent world box, `id` `null` for a point and for an id treated as a point ([BECKON-10c]), whose box is then the sent box's centre with `w` and `h` 0, and `own` true for the acting seat's own light), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `handles` (the world `{x, y}` of each handle drawn for the one selected object, empty unless exactly one object is selected), `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`), and `unconfirmed` (`{count, changed, deleting}`: the number of unconfirmed ops the chip counts, and the ids of the objects marked changed and marked deleting).
 - [UI-14] Entering the board under a lost-soul name ([CHAM-4f]) prompts for a display name unless the browser remembers one; dismissing the prompt keeps the current name.
 - [UI-14b] Entering the board under a lost-soul name applies the display name last chosen in the same browser, in any chamber, without a prompt; if that name is taken ([CHAM-5c]), the board prompts instead.
 - [UI-14d] A name refused as taken shows a message in the name prompt, which stays open.
@@ -972,6 +1011,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.90: a member can beckon. A new beckon tool on key `A` calls the other members' attention to the object, line or point clicked; each other member's board pulses a light on the target and shows a notice in the playful stream for 6 seconds, and clicking the notice pans their view to the target without changing the zoom. The acting seat lights the target at once and confirms in the stream once the server accepts. Beckons travel as the first signal kind over a new `POST /c/{id}/signals`, the route for ephemeral member input, whose body is a typed envelope `{type, target}`, and arrive as a `beckon` SSE event carrying one world box; they are never ops, never stored, take no `seq` and leave no undo step. A session without an open stream is refused with `not_connected`, not `invalid_session`, so it never opens the rejoin overlay (ADR 0058). Added §BECKON, [API-11], the §API note on delivery contracts, and §TERM's signal and beckon; reworded [ARCH-3], [CHAM-6], [API-1], [API-4], [UI-1], [UI-1d], [UI-13] and §TERM's event.
 - v0.89: the Copy button beside a freshly revealed obol confirms a copy in its own label: it reads `Copied!` for two seconds after the clipboard write succeeds, then `Copy` again. It stays enabled, and another press copies again and restarts the two seconds. A failed write, such as on a server reached over plain HTTP where the browser offers no clipboard, shows no confirmation, so the button never claims a copy that did not happen. The accessible name follows the label; there is no separate live announcement. The button's width and look are reviewed through the `landing-reveal` screenshot. No op, wire or storage change. Added [UI-10e] to [UI-10h].
 - v0.88: a line can carry decorations, so members draw distinct path kinds on an overland map. `double` draws the line as two thin rails a fixed on-screen distance either side of its curve, keeping its weight, dash, color and label; `crossed` adds two short solid ticks across the curve near its ends, clear of a label at the middle. A selected line and the line tool offer one checkbox for each, off by default; toggling one on a selected line sends one `update`, so every member sees the same path kind. On the wire and in storage they are an optional `decorations` list, omitted when empty, refused with a repeated or unknown value, and listed by the server in a fixed order (ADR 0057). Lines stored, snapshotted or copied before this change load undecorated, and undecorated lines keep their exact prop set and look. Rail gap, tick length and tick positions are look, reviewed through screenshots. Reworded [OBJ-14], [UI-13], [UI-33b], [UI-59]; added [OBJ-14d], [OBJ-14e], [OPS-13], [LINE-8], [LINE-8b], [LINE-9], [UI-79].
 - v0.87: `clear` is no longer an op type: a submitted `clear` is refused as `invalid_payload` like any unknown op type, so no member can empty a chamber in one op and no seat clears its history from a clear event. Old chambers keep their write-only `clear` rows in the op log; their objects projection already reflects the clear, so there is no migration or `MODEL_VERSION` bump. The op envelope set drops to five shapes and the persistence port loses the `cleared` projection change (ADR 0056); the top bar's no-clear-control scenario and harness wording go, with [UI-51] still covered. Tombstoned [OPS-6], [UNDO-12b]; reworded [OPS-1], [OPS-6b], [OPS-12f], [SYNC-16g], [UNDO-12], [API-2] and the §GOAL non-goals.
