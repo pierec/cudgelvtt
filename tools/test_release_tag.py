@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from release_tag import Decision, ReleaseError, changelog_section, decide, parse_version, release, tagged_commit
+from release_tag import Decision, ReleaseError, changelog_section, check, decide, parse_version, release, tagged_commit
 
 CHANGELOG = """# Changelog
 
@@ -146,3 +146,17 @@ def test_a_version_missing_from_the_changelog_blocks_the_tag(repo: Path) -> None
         release(repo)
 
     assert tagged_commit(repo, "v1.2.0") is None
+
+
+def test_a_check_prints_the_section_and_tags_nothing(repo: Path) -> None:
+    (repo / "stray.txt").write_text("not yet committed")
+
+    assert check(repo) == "## [1.0.0] - 2026-11-24\n\n### Added\n\n- Chambers.\n"
+    assert tagged_commit(repo, "v1.0.0") is None
+
+
+def test_a_check_refuses_a_version_already_released(repo: Path) -> None:
+    release(repo)
+
+    with pytest.raises(ReleaseError, match="already released"):
+        check(repo)

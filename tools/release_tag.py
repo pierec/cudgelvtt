@@ -113,6 +113,16 @@ def release(root: Path) -> str:
             return f"Tagged {head[:12]} as {tag}. Publish it with:\n\n    git push origin {tag}"
 
 
+def check(root: Path) -> str:
+    version = parse_version(read(root / "VERSION"))
+    section = changelog_section(read(root / "CHANGELOG.md"), version)
+
+    if tagged_commit(root, f"v{version}") is not None:
+        raise ReleaseError(f"v{version} is already released; choose a higher version")
+
+    return section
+
+
 def read(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8")
@@ -123,10 +133,11 @@ def read(path: Path) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT, help="the repository to tag (default: this one)")
+    parser.add_argument("--check", action="store_true", help="print the section the release would be tagged with, and tag nothing")
     options = parser.parse_args()
 
     try:
-        print(release(options.root))
+        print(check(options.root) if options.check else release(options.root))
     except ReleaseError as error:
         print(f"release_tag: {error}", file=sys.stderr)
         return 1
