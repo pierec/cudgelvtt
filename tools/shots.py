@@ -29,6 +29,7 @@ WIDTHS: dict[str, dict[str, int]] = {
 CHAMBER_NAME = "The Iron Vault"
 LONG_CHAMBER_NAME = "The Drowned Hall of the Seventh Sealed Ossuary beneath the Ashen Abbey where the Iron Choir keeps its vigils until dawn."
 WRONG_OBOL = "not-an-obol"
+DANAKE = "obol-of-the-dead"
 MEMBER_NAME = "Brother Anselm"
 TOO_LONG_MEMBER_NAME = "Brother Anselm of the Seventh Sealed Ossuary"
 REFUSED_LABEL = "Sealed crypt"
@@ -72,6 +73,22 @@ def landing_reveal(page: Page, server: ServerProcess) -> None:
     page.locator("#create button").click()
     page.locator('[aria-label="obol"]').wait_for()
     settle(page)
+
+
+def landing_pay(page: Page, server: ServerProcess) -> None:
+    with tempfile.TemporaryDirectory(prefix="cudgelvtt-shots-danake-") as workdir:
+        gated = ServerProcess(server.binary, Path(workdir))
+        gated.configure("creation.mode", "danake")
+        gated.configure("creation.danake", DANAKE)
+        gated.start()
+
+        try:
+            open_page(page, f"{gated.base}/")
+            page.locator("#create button").click()
+            page.locator("#pay").wait_for()
+            settle(page)
+        finally:
+            gated.stop()
 
 
 def create_chamber(page: Page, base: str, name: str = CHAMBER_NAME) -> dict[str, str]:
@@ -484,6 +501,7 @@ SURFACES: dict[str, Capture] = {
     "landing-initial": landing_initial,
     "landing-error": landing_error,
     "landing-reveal": landing_reveal,
+    "landing-pay": landing_pay,
     "join-initial": join_initial,
     "join-error": join_error,
     "board": board,
