@@ -24,7 +24,7 @@ run: build
 test: client
 	$(MAKE) -C server test
 	$(MAKE) -C client test
-	uv run pytest tools/test_build_version.py tools/test_release_tag.py
+	uv run pytest tools/test_build_version.py tools/test_release_tag.py tools/test_gate.py
 
 check: client
 	$(MAKE) -C server check
@@ -70,7 +70,7 @@ spec-coverage:
 	uv run tools/spec_coverage.py
 
 gate:
-	uv run tools/gate.py $(if $(FINAL),--final)
+	uv run tools/gate.py $(if $(FINAL),--final) $(if $(FULL),--full)
 
 tag:
 	uv run tools/release_tag.py

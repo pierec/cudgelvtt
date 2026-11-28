@@ -28,6 +28,23 @@ PYTHON_ESCAPE_RE = re.compile(r"pytest\.(skip|xfail|importorskip)|mark\.(skip|sk
 SCENARIO_ROW_RE = re.compile(r"^\| (\S+\.feature) \| (.+) \| (PASS|FAIL|NOT RUN) \|$", re.M)
 WORKERS = os.environ.get("BDD_WORKERS", "3")
 
+SUITE_FREE_DIRS = (".claude/", ".pi/", ".githooks/", "doc/", "spec/adr/")
+SUITE_FREE_FILES = frozenset({
+    "spec/vtt-testing.md",
+    "spec/vtt-defects.md",
+    "tools/gate.py",
+    "tools/test_gate.py",
+    "tools/release_tag.py",
+    "tools/test_release_tag.py",
+    "tools/contract_commit.py",
+    "tools/worktree_guard.py",
+    "tools/step_lint.py",
+    "tools/lockfile_check.py",
+    "tools/perf.py",
+    "tools/shots.py",
+})
+CHEAP_TARGETS = ("check", "check-arch", "test", "client-check", "lockfile-check", "client-signatures", "step-lint")
+
 
 class GateFailure(Exception):
     pass
@@ -48,6 +65,32 @@ def staged_protected_paths() -> list[str]:
 
 def staged_paths() -> list[str]:
     return git("diff", "--cached", "--name-only", "--no-renames").splitlines()
+
+
+def reaches_suite(path: str) -> bool:
+    if path.startswith(SUITE_FREE_DIRS) or path in SUITE_FREE_FILES:
+        return False
+    top_level_doc = "/" not in path and path.endswith(".md") and path != "acceptance.md"
+    return not top_level_doc
+
+
+def changed_paths(base: str) -> set[str]:
+    listings = (
+        git("diff", "--name-only", "-z", "--no-renames", base),
+        git("diff", "--cached", "--name-only", "-z", "--no-renames", base),
+        git("ls-files", "-z", "--others", "--exclude-standard"),
+    )
+    return {path for listing in listings for path in listing.split("\0") if path}
+
+
+def merge_base() -> str | None:
+    return git("merge-base", "HEAD", "main").strip() or None
+
+
+def suite_relevant_changes(base: str | None) -> list[str]:
+    if base is None:
+        return ["(no merge-base with main)"]
+    return sorted(path for path in changed_paths(base) if reaches_suite(path))
 
 
 def changed_protected_paths() -> list[str]:
@@ -213,15 +256,26 @@ def fast_gate(contract_allowed: bool = False) -> None:
     require_make("step-lint")
 
 
-def full_gate(final: bool) -> None:
+def full_gate(final: bool, force: bool = False) -> None:
     require_hooks_installed()
     require_contract_intact(changed_protected_paths())
 
-    for target in ("check", "check-arch", "test", "client-check", "lockfile-check", "client-signatures", "step-lint", "build", "test-transport"):
+    for target in CHEAP_TARGETS:
         require_make(target)
 
     if final:
         require_make("client-audit")
+
+    base = merge_base() if final else "HEAD"
+    if not force and not suite_relevant_changes(base):
+        since = "the merge-base with main" if final else "HEAD"
+        print(f"gate: suite skipped: nothing changed since {since} reaches the build or the suite; acceptance.md left as it is")
+        if final:
+            require_all_green()
+        return
+
+    for target in ("build", "test-transport"):
+        require_make(target)
 
     built = binary_fingerprint()
     run_suite()
@@ -238,12 +292,15 @@ def main() -> int:
     parser.add_argument("--final", action="store_true", help="also require every scenario to pass and no parked work to be open")
     parser.add_argument("--fast", action="store_true", help="run only the pre-commit checks on staged files")
     parser.add_argument("--contract", action="store_true", help="allow staged contract files in the fast gate (used by the commit marker)")
+    parser.add_argument("--full", action="store_true", help="run the build and the suite even when no changed path reaches them")
     args = parser.parse_args()
     if args.contract and not args.fast:
         parser.error("--contract requires --fast")
+    if args.full and args.fast:
+        parser.error("--full cannot be combined with --fast")
 
     try:
-        fast_gate(args.contract) if args.fast else full_gate(args.final)
+        fast_gate(args.contract) if args.fast else full_gate(args.final, args.full)
     except GateFailure as failure:
         print(f"gate: FAIL: {failure}", file=sys.stderr)
         return 1
