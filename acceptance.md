@@ -1,12 +1,18 @@
 # Acceptance matrix (generated)
 
-IDs green: 587/587. Scenarios passing: 1059/1059.
+IDs green: 601/601. Scenarios passing: 1089/1089.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
 | CHAM-1 | GREEN | 1 | http |
 | CHAM-1b | GREEN | 1 | http |
 | CHAM-1c | GREEN | 2 | http |
+| CHAM-1e | GREEN | 4 | http |
+| CHAM-1f | GREEN | 1 | http |
+| CHAM-1g | GREEN | 1 | http |
+| CHAM-1h | GREEN | 2 | http |
+| CHAM-1i | GREEN | 2 | http |
+| CHAM-1j | GREEN | 2 | http |
 | CHAM-2 | GREEN | 2 | http |
 | CHAM-2b | GREEN | 1 | http |
 | CHAM-3 | GREEN | 3 | http |
@@ -307,9 +313,9 @@ IDs green: 587/587. Scenarios passing: 1059/1059.
 | MEM-4b | GREEN | 1 | http |
 | CONF-1 | GREEN | 2 | http |
 | CONF-2 | GREEN | 2 | http |
-| CONF-2b | GREEN | 3 | http |
-| CONF-2c | GREEN | 2 | http |
-| CONF-3 | GREEN | 5 | http |
+| CONF-2b | GREEN | 4 | http |
+| CONF-2c | GREEN | 5 | http |
+| CONF-3 | GREEN | 7 | http |
 | CONF-4 | GREEN | 2 | http |
 | CONF-4b | GREEN | 2 | http |
 | CONF-4c | GREEN | 3 | http |
@@ -326,13 +332,15 @@ IDs green: 587/587. Scenarios passing: 1059/1059.
 | CONF-6b | GREEN | 2 | http |
 | CONF-6c | GREEN | 1 | http |
 | CONF-7 | GREEN | 4 | http |
+| CONF-8 | GREEN | 6 | http, ui |
+| CONF-8b | GREEN | 4 | http |
 | API-1 | GREEN | 8 | http |
 | API-2 | GREEN | 4 | http |
 | API-3 | GREEN | 2 | http |
-| API-4 | GREEN | 3 | http |
+| API-4 | GREEN | 4 | http |
 | API-5 | GREEN | 3 | http |
 | API-6 | GREEN | 2 | http |
-| API-8 | GREEN | 4 | http |
+| API-8 | GREEN | 5 | http |
 | API-7 | GREEN | 2 | http |
 | API-9 | GREEN | 4 | http |
 | API-9b | GREEN | 4 | http |
@@ -382,11 +390,17 @@ IDs green: 587/587. Scenarios passing: 1059/1059.
 | UI-9 | GREEN | 1 | ui |
 | UI-10b | GREEN | 1 | ui |
 | UI-10c | GREEN | 2 | ui |
-| UI-10d | GREEN | 1 | ui |
+| UI-10d | GREEN | 2 | ui |
 | UI-10e | GREEN | 1 | ui |
 | UI-10f | GREEN | 2 | ui |
 | UI-10g | GREEN | 1 | ui |
 | UI-10h | GREEN | 1 | ui |
+| UI-10i | GREEN | 1 | ui |
+| UI-86 | GREEN | 1 | ui |
+| UI-86b | GREEN | 1 | ui |
+| UI-86c | GREEN | 1 | ui |
+| UI-86d | GREEN | 1 | ui |
+| UI-86e | GREEN | 1 | ui |
 | UI-11 | GREEN | 4 | ui |
 | UI-12 | GREEN | 3 | http, ui |
 | UI-13 | GREEN | 6 | ui |
@@ -663,6 +677,24 @@ IDs green: 587/587. Scenarios passing: 1059/1059.
 | cham.feature | An unnamed chamber gets the default name | PASS |
 | cham.feature | An out-of-range chamber name is rejected at creation | PASS |
 | cham.feature | A 120-character chamber name is accepted | PASS |
+| cham.feature | A chamber opens with the operator's danake | PASS |
+| cham.feature | A wrong danake is refused | PASS |
+| cham.feature | A missing danake is refused | PASS |
+| cham.feature | A refused danake opens no chamber | PASS |
+| cham.feature | Case and separators in the danake are ignored | PASS |
+| cham.feature | A danake sent to a free server is ignored | PASS |
+| cham.feature | A free server refuses a danake that is not a string | PASS |
+| cham.feature | A danake server refuses a danake that is not a string | PASS |
+| cham.feature | The operator's danake stays out of the server log | PASS |
+| cham.feature | A refused danake stays out of the server log | PASS |
+| cham.feature | The operator's danake never reaches disk | PASS |
+| cham.feature | No response carries the operator's danake | PASS |
+| cham.feature | Opening a chamber on a danake server asks for the danake | PASS |
+| cham.feature | The danake step takes focus | PASS |
+| cham.feature | The operator's danake reveals the obol | PASS |
+| cham.feature | A wrong danake shows the ferryman's refusal | PASS |
+| cham.feature | Leaving the danake step returns to the choice | PASS |
+| cham.feature | The landing page of a danake server admits a visitor with the obol alone | PASS |
 | cham.feature | Chamber ids use the unambiguous alphabet | PASS |
 | cham.feature | The share URL contains the chamber id | PASS |
 | cham.feature | A lowercase chamber link redirects to the canonical id | PASS |
@@ -720,6 +752,8 @@ IDs green: 587/587. Scenarios passing: 1059/1059.
 | conf.feature | The environment wins over the file | PASS |
 | conf.feature | An unknown key stops startup | PASS |
 | conf.feature | An invalid value stops startup | PASS |
+| conf.feature | A bad metrics port stops startup while metrics are off | PASS |
+| conf.feature | An unknown environment variable is ignored | PASS |
 | conf.feature | The listen port comes from configuration | PASS |
 | conf.feature | An unsupported log level stops startup | PASS |
 | conf.feature | Every server log line starts with a timestamp, a level and an event | PASS |
@@ -750,6 +784,15 @@ IDs green: 587/587. Scenarios passing: 1059/1059.
 | conf.feature | The version flag wins over other arguments | PASS |
 | conf.feature | The version flag reads no configuration | PASS |
 | conf.feature | The version flag starts no server | PASS |
+| conf.feature | Chamber creation is free by default | PASS |
+| conf.feature | Joining needs no danake on a danake server | PASS |
+| conf.feature | The creation mode can be set through the environment | PASS |
+| conf.feature | An unknown creation mode stops startup | PASS |
+| conf.feature | A danake mode without a danake stops startup | PASS |
+| conf.feature | A danake shorter than eight characters stops startup | PASS |
+| conf.feature | A danake of eight characters starts the server | PASS |
+| conf.feature | A danake on a free server has no effect | PASS |
+| conf.feature | A short danake on a free server stops startup | PASS |
 | line.feature | A line can be added inside a room | PASS |
 | line.feature | A line can be moved into a room | PASS |
 | line.feature | A line naming a note as its parent is refused | PASS |
@@ -1244,6 +1287,7 @@ IDs green: 587/587. Scenarios passing: 1059/1059.
 | ui.feature | Another copy restarts the confirmation | PASS |
 | ui.feature | The confirmed Copy button still copies | PASS |
 | ui.feature | A failed copy shows no confirmation | PASS |
+| ui.feature | A free server opens a chamber without asking for a danake | PASS |
 | ui.feature | The landing page admits a visitor with the obol alone | PASS |
 | ui.feature | A failed join shows a message | PASS |
 | ui.feature | The join form refuses an obol for another chamber | PASS |
