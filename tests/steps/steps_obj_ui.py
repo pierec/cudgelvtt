@@ -15,6 +15,7 @@ FIT_TOLERANCE = 0.01  # the client computes the fit-within-100 size, which can b
 NOTE_ORIGIN = (50.0, 50.0)
 NOTE_SPACING = 40.0
 FIT_SLACK = 0.01  # keeps a box that fits its body lines exactly from clipping on float rounding
+LAYOUT_TOLERANCE = 0.01
 
 
 def note_entry(vtt: Vtt, nick: str) -> dict[str, Any]:
@@ -155,7 +156,30 @@ def _(vtt: Vtt, kind: str, x: float, y: float, who: str):
 
 
 def is_plain_line(line: dict) -> bool:
-    return not line.get("heading") and not line.get("rule") and not line.get("bold")
+    return not line.get("heading") and not line.get("rule") and not line.get("bold") and not line.get("centered")
+
+
+def is_centered_on_its_text(line: dict, text_width: float) -> bool:
+    text = str(line.get("text", ""))
+    width = float(line.get("width", 0.0))
+    if line.get("centered") is not True or "offset" not in line or not text or width > text_width + LAYOUT_TOLERANCE:
+        return False
+
+    visible = len(text.rstrip(" ")) * width / len(text)
+    return approx(float(line["offset"]), max(0.0, (text_width - visible) / 2), LAYOUT_TOLERANCE)
+
+
+def is_level_heading(line: dict, level: int) -> bool:
+    return line.get("heading") is True and line.get("level") == level
+
+
+def bold_ranges_of(line: dict) -> list[list[int]]:
+    return [list(r) for r in line.get("bold") or []]
+
+
+def expect_centered_line(vtt: Vtt, nick: str, check: Callable[[dict], bool], what: str) -> None:
+    text_width = note_lines(vtt, nick)[1]
+    expect_line(vtt, nick, lambda line: check(line) and is_centered_on_its_text(line, text_width), f"{what}, centered on its text within {text_width}")
 
 
 def describe_lines(lines: list[dict]) -> str:
@@ -181,16 +205,52 @@ def _(vtt: Vtt, nick: str, text: str):
     expect_line(vtt, nick, lambda line: line.get("text") == text and is_plain_line(line), f"the plain line {text!r}")
 
 
-@then(rx("{nick} draws the heading {text}", nick=QUOTED("nick"), text=QUOTED("text")))
+@then(rx("{nick} draws the level {level} heading {text}", nick=QUOTED("nick"), level=INT("level"), text=QUOTED("text")))
+def _(vtt: Vtt, nick: str, level: int, text: str):
+    expect_line(vtt, nick, lambda line: line.get("text") == text and is_level_heading(line, level), f"the level {level} heading {text!r}")
+
+
+@then(rx("{nick} draws the centered level {level} heading {text}", nick=QUOTED("nick"), level=INT("level"), text=QUOTED("text")))
+def _(vtt: Vtt, nick: str, level: int, text: str):
+    expect_centered_line(vtt, nick, lambda line: line.get("text") == text and is_level_heading(line, level), f"the level {level} heading {text!r}")
+
+
+@then(rx("{nick} draws the centered line {text}", nick=QUOTED("nick"), text=QUOTED("text")))
 def _(vtt: Vtt, nick: str, text: str):
-    expect_line(vtt, nick, lambda line: line.get("text") == text and line.get("heading") is True, f"the heading {text!r}")
+    expect_centered_line(vtt, nick, lambda line: line.get("text") == text and not line.get("heading") and not line.get("bold"), f"the body line {text!r}")
+
+
+@then(rx("{nick} draws the centered line {text} with {bold} bold", nick=QUOTED("nick"), text=QUOTED("text"), bold=QUOTED("bold")))
+def _(vtt: Vtt, nick: str, text: str, bold: str):
+    start = text.index(bold)
+    expected = [[start, start + len(bold)]]
+    expect_centered_line(vtt, nick, lambda line: line.get("text") == text and not line.get("heading") and bold_ranges_of(line) == expected, f"the line {text!r} with bold ranges {expected}")
+
+
+@then(rx("{nick} draws the centered line {text} from its left edge", nick=QUOTED("nick"), text=QUOTED("text")))
+def _(vtt: Vtt, nick: str, text: str):
+    def from_left_edge(line: dict) -> bool:
+        return line.get("text") == text and line.get("centered") is True and approx(float(line.get("offset", float("nan"))), 0.0, LAYOUT_TOLERANCE)
+
+    expect_line(vtt, nick, from_left_edge, f"the centered line {text!r} starting at the left edge")
+
+
+@then(rx("every line of {nick} is centered on its own text", nick=QUOTED("nick")))
+def _(vtt: Vtt, nick: str):
+    sole_page(vtt).barrier()
+
+    def all_centered() -> bool:
+        lines, text_width = note_lines(vtt, nick)
+        return bool(lines) and all(is_centered_on_its_text(line, text_width) for line in lines)
+
+    expect_eventually(all_centered, RECEIVE_SECONDS, f"every line of {nick!r} centered on its own text; it draws: {describe_lines(note_lines(vtt, nick)[0])} within {note_lines(vtt, nick)[1]}")
 
 
 @then(rx("{nick} draws the line {text} with {bold} bold", nick=QUOTED("nick"), text=QUOTED("text"), bold=QUOTED("bold")))
 def _(vtt: Vtt, nick: str, text: str, bold: str):
     start = text.index(bold)
     expected = [[start, start + len(bold)]]
-    expect_line(vtt, nick, lambda line: line.get("text") == text and [list(r) for r in line.get("bold") or []] == expected, f"the line {text!r} with bold ranges {expected}")
+    expect_line(vtt, nick, lambda line: line.get("text") == text and bold_ranges_of(line) == expected and not line.get("centered"), f"the uncentered line {text!r} with bold ranges {expected}")
 
 
 @then(rx("{nick} draws a rule as its line {n}", nick=QUOTED("nick"), n=INT("n")))
@@ -237,6 +297,29 @@ def _(vtt: Vtt, nick: str):
     bodies = [height for line, height in zip(lines, heights) if is_plain_line(line)]
     assert headings and bodies, f"{nick!r} draws no heading and body line to compare: {describe_lines(lines)}"
     assert min(headings) > max(bodies), f"the heading of {nick!r} is {headings} high, its body lines {bodies}"
+
+
+def heading_heights(vtt: Vtt, nick: str, level: int) -> list[float]:
+    lines = note_lines(vtt, nick)[0]
+    return [height for line, height in zip(lines, line_heights(vtt, nick)) if is_level_heading(line, level)]
+
+
+@then(rx("the level 1 heading of {nick} is taller than its level 2 heading", nick=QUOTED("nick")))
+def _(vtt: Vtt, nick: str):
+    sole_page(vtt).barrier()
+    first, second = heading_heights(vtt, nick, 1), heading_heights(vtt, nick, 2)
+    assert first and second, f"{nick!r} draws no level 1 and level 2 heading to compare: {describe_lines(note_lines(vtt, nick)[0])}"
+    assert min(first) > max(second), f"the level 1 heading of {nick!r} is {first} high, its level 2 heading {second}"
+
+
+@then(rx("the level 2 heading of {nick} is taller than its body line", nick=QUOTED("nick")))
+def _(vtt: Vtt, nick: str):
+    sole_page(vtt).barrier()
+    lines = note_lines(vtt, nick)[0]
+    second = heading_heights(vtt, nick, 2)
+    bodies = [height for line, height in zip(lines, line_heights(vtt, nick)) if is_plain_line(line)]
+    assert second and bodies, f"{nick!r} draws no level 2 heading and body line to compare: {describe_lines(lines)}"
+    assert min(second) > max(bodies), f"the level 2 heading of {nick!r} is {second} high, its body lines {bodies}"
 
 
 @when(rx("another member resizes {nick} to fit its lines as body lines", nick=QUOTED("nick")))

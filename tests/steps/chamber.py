@@ -1451,7 +1451,7 @@ class Chamber:
         pad_x = (float(obj["w"]) - float(entry["textWidth"])) / 2
         pad_y = (float(obj["h"]) - float(entry["textHeight"])) / 2
         above = sum(float(part["height"]) for part in lines[: line - 1])
-        x = float(obj["x"]) + pad_x + (max(after - 1, 0) + 0.5) * advance
+        x = float(obj["x"]) + pad_x + float(drawn.get("offset", 0.0)) + (max(after - 1, 0) + 0.5) * advance
         y = float(obj["y"]) + pad_y + above + float(drawn["height"]) / 2
         self.double_click((x, y))
 
