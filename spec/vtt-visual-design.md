@@ -189,7 +189,7 @@ Landing:
 - Errors: "This server holds no more chambers." · "That obol does not open this chamber." · generic: "Could not
   create the chamber. Try again." / "Could not join the chamber. Try again."
 - Epigraph, beneath the entry panel and above the version footer: `A shared
-  tabletop for the theatre of the mind. Bring the obol and take a seat — no
+  tabletop for the theatre of the mind. Bring the obol and take a seat: no
   ledger of names, no master over the table.`
 
 Join page: heading is the chamber name; the same obol input and "Enter the
