@@ -494,3 +494,13 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     sit in one centered row at the default page width and wrap onto centered
     rows only on windows too narrow for it. It is reviewed through
     screenshots, not scenarios.
+
+## Decisions taken (2026-11-29, frames)
+
+45. **Board labels follow the 4-pixel unit.** Since the grid was fixed at
+    10 world units and 4 CSS pixels per unit, room, line and image labels
+    are drawn at 13 and POI labels at 12, which amends 35's 11 and 10. A
+    frame's label is 1.2 times a room's, in the frame's own ink with the
+    label halo and a small paper patch behind it, so the border never shows
+    through, even between words; the border is always drawn whole. It is
+    reviewed through `tools/shots.py` screenshots, not scenarios.
