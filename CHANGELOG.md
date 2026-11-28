@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A note line starting with ### now shows its hashes as written.
 
+### Fixed
+
+- A chamber's login form keeps its version at the same height as the front door's.
+
 ## [1.0.0] - 2026-11-28
 
 The doors creak open. One small binary, one shared board, and nothing standing between your table and the dungeon.
