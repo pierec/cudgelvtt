@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The popover now says whether a thing lies beneath, like rooms, or atop, like everything else.
 - The operator can set a danake, and then only those who pay the ferryman open new chambers; joining still takes just the obol.
+- Every server setting is now written down, with an example config that lists them all and their defaults.
 
 ## [1.0.0] - 2026-11-28
 

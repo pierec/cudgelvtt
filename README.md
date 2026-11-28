@@ -56,6 +56,43 @@ make run       # build and start the server
 
 The build takes its version from `VERSION`. A build from anything but a clean checkout of that version's tag adds the commit, and `.dirty` for uncommitted changes, as in `1.0.0+32ac219.dirty`. `out/cudgelvtt --version` prints it, and the server logs it at startup. What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 
+## How to configure
+
+The server runs without configuration. To change a setting, put `key = value` lines in `./cudgelvtt.conf`, or in a file named by `--config <path>`; blank lines and lines starting with `#` are ignored. [`doc/cudgelvtt.conf.example`](doc/cudgelvtt.conf.example) lists every key with its default and the values it takes, so copying it is a good start.
+
+Each key can also come from the environment: `VTT_` plus the key in upper case, with `.` replaced by `_`, as in `VTT_LISTEN_PORT=9000`. The environment wins over the file. An unknown key in the file, or an invalid value anywhere, stops the server at startup with a message naming the key. An unknown `VTT_` variable is ignored.
+
+Some keys only matter while another key allows it, such as `metrics.port` with metrics off. Such a key is still checked when set, and the server logs a warning that it has no effect.
+
+| Key | Default | Values and meaning |
+|---|---|---|
+| `listen.host` | `0.0.0.0` | IP address the board is served on |
+| `listen.port` | `8080` | Port the board is served on, 1 to 65535 |
+| `public_base_url` | empty | Prefix for a new chamber's link, such as `https://vtt.example.com`; empty gives a relative `/c/{id}`. An `https://` prefix marks session cookies `Secure` |
+| `data_dir` | `./data` | Directory for chambers, images and the server's secret; must not be empty |
+| `flush_interval_seconds` | `0.1` | Longest wait before applied ops are written to storage |
+| `op_log_retain` | `100000` | Ops kept in a chamber's op log after truncation; `0` keeps none |
+| `creation.mode` | `free` | `free` lets anyone open a chamber; `danake` asks for the operator's danake. Joining is the same either way |
+| `creation.danake` | empty | The operator's danake, at least 8 characters once hyphens and whitespace are removed, and matched ignoring case, hyphens and whitespace. Required in the `danake` mode. It is never logged or stored, so prefer `VTT_CREATION_DANAKE` |
+| `quotas.objects_per_chamber` | `10000` | Objects on one chamber's board |
+| `quotas.op_payload_bytes` | `262144` | Bytes in one op's request body |
+| `quotas.image_bytes` | `10485760` | Bytes in one image file |
+| `quotas.chamber_images_bytes` | `524288000` | Bytes of images in one chamber, each distinct image counted once |
+| `quotas.subscribers_per_chamber` | `32` | Open board tabs on one chamber |
+| `quotas.chambers` | `1000` | Chambers on the server |
+| `idle_unload_seconds` | `900` | How long a chamber nobody has open stays in memory |
+| `max_loaded_chambers` | `64` | Chambers in memory before idle ones are evicted, least recently used first |
+| `max_loaded_bytes` | `536870912` | Estimated bytes of chambers in memory before idle ones are evicted |
+| `keepalive_seconds` | `20` | Interval between keepalives on an open event stream |
+| `sse_write_timeout_seconds` | `10` | How long a client whose event stream has filled up stays connected |
+| `session_ttl_seconds` | `2592000` | How long a member stays signed in after joining; 30 days |
+| `log_level` | `info` | Lowest level logged to standard error: `debug`, `info`, `warn` or `error` |
+| `metrics.enable` | `false` | `true` serves Prometheus metrics at `GET /metrics` on a second listener, never the public one |
+| `metrics.host` | `127.0.0.1` | IP address of the metrics listener; in effect only with `metrics.enable` |
+| `metrics.port` | `9464` | Port of the metrics listener; in effect only with `metrics.enable` |
+
+Counts are whole numbers of 0 or more. Keys ending in `_seconds` take numbers above 0, fractions allowed, except `session_ttl_seconds`, which takes whole seconds. Addresses are IPv4 or IPv6 literals, not host names.
+
 ## How to develop
 
 Development is driven by the acceptance suite. The scenarios in `tests/features/` decide what the product does, the spec explains why, and accepted ADRs record the decisions that bind it.

@@ -1,0 +1,138 @@
+# cudgelvtt example configuration
+#
+# Copy this file to ./cudgelvtt.conf, or point the server at it with
+# `cudgelvtt --config <path>`. Without a config file the server runs on the
+# defaults below.
+#
+# Lines are `key = value`. Blank lines and lines starting with `#` are ignored.
+# Every key can also be set through the environment: `VTT_` plus the key in
+# upper case with `.` replaced by `_` (`listen.port` -> `VTT_LISTEN_PORT`).
+# The environment wins over this file.
+#
+# An unknown key, or an invalid value of any key, stops the server at startup
+# with a message naming the key. Every key set here holds its default, except
+# those commented out: they have no default to show, or have effect only when
+# another key is changed. A key set while it has no effect is still checked,
+# and the server logs a warning that it does nothing.
+#
+# Value types:
+#   address  an IPv4 or IPv6 address literal, not a host name
+#   port     a whole number from 1 to 65535
+#   count    a whole number of 0 or more, digits only, at most 18 of them
+#   seconds  a number greater than 0; fractions are allowed
+
+
+# --- Listening -------------------------------------------------------------
+
+# Address the board is served on (address). 0.0.0.0 listens on every IPv4
+# interface; use 127.0.0.1 behind a reverse proxy on the same host.
+listen.host = 0.0.0.0
+
+# Port the board is served on (port).
+listen.port = 8080
+
+# Prefix for the chamber link a new chamber is given, such as
+# https://vtt.example.com. Empty, the default, gives a relative /c/{id} link.
+# When it starts with https://, session cookies are marked Secure.
+# public_base_url = https://vtt.example.com
+
+
+# --- Storage ---------------------------------------------------------------
+
+# Directory holding the chambers, their images and the server's secret.
+# Must not be empty. Created when missing.
+data_dir = ./data
+
+# How long a chamber's ops may wait in memory before they are written to
+# storage (seconds). A crash may lose ops not yet written.
+flush_interval_seconds = 0.1
+
+# Ops kept in a chamber's op log after it is truncated (count). 0 keeps none;
+# truncation has no visible effect on the board.
+op_log_retain = 100000
+
+
+# --- Chamber creation ------------------------------------------------------
+
+# Who may open a new chamber: `free` lets anyone who can reach the server,
+# `danake` asks for the operator's danake below. Joining a chamber with its
+# obol works the same either way.
+creation.mode = free
+
+# The operator's danake, the coin that opens a new chamber in the `danake`
+# mode. At least 8 characters once hyphens and whitespace are removed; it is
+# matched ignoring case, hyphens and whitespace. Required in the `danake`
+# mode; in the `free` mode it has no effect, but a danake of 1 to 7 characters
+# still stops startup. It is never logged, stored or sent to anyone, so
+# consider setting it through VTT_CREATION_DANAKE rather than in this file.
+# creation.danake = ferry-fare-for-the-dead
+
+
+# --- Quotas ----------------------------------------------------------------
+
+# Objects (rooms, POIs, notes, lines, images) on one chamber's board (count).
+quotas.objects_per_chamber = 10000
+
+# Bytes in one op's request body (count). 262144 is 256 KiB.
+quotas.op_payload_bytes = 262144
+
+# Bytes in one uploaded image file (count). 10485760 is 10 MiB.
+quotas.image_bytes = 10485760
+
+# Bytes of images in one chamber, each distinct image counted once (count).
+# 524288000 is 500 MiB.
+quotas.chamber_images_bytes = 524288000
+
+# Open event streams to one chamber, one per open board tab (count).
+quotas.subscribers_per_chamber = 32
+
+# Chambers on this server (count).
+quotas.chambers = 1000
+
+
+# --- Memory ----------------------------------------------------------------
+
+# A chamber nobody has open is unloaded from memory after this long (seconds).
+# It reloads, unchanged, on the next request.
+idle_unload_seconds = 900
+
+# Chambers kept in memory at once (count). Past this, the least recently used
+# chambers nobody has open are evicted.
+max_loaded_chambers = 64
+
+# Estimated bytes of chambers kept in memory (count), evicted the same way.
+# 536870912 is 512 MiB.
+max_loaded_bytes = 536870912
+
+
+# --- Connections and sessions ----------------------------------------------
+
+# How often an open event stream gets a keepalive comment (seconds), so
+# proxies don't close it as idle.
+keepalive_seconds = 20
+
+# A client that stops reading its event stream is disconnected this long after
+# the stream fills up (seconds); everybody else keeps receiving.
+sse_write_timeout_seconds = 10
+
+# How long a member stays signed in to a chamber after joining (count of
+# seconds). 2592000 is 30 days.
+session_ttl_seconds = 2592000
+
+
+# --- Logging ---------------------------------------------------------------
+
+# Lowest level written to standard error: debug, info, warn or error.
+log_level = info
+
+
+# --- Metrics ---------------------------------------------------------------
+
+# Serve Prometheus metrics at GET /metrics on a second listener: true or false.
+# The public listener never serves them.
+metrics.enable = false
+
+# Address and port of the metrics listener (address, port); in effect only
+# when metrics.enable is true. A listener that cannot bind stops startup.
+# metrics.host = 127.0.0.1
+# metrics.port = 9464
