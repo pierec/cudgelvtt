@@ -404,3 +404,47 @@ Feature: Server configuration
       """
     When the server is started in that directory
     Then the server exits non-zero naming "creation.danake"
+
+  @CONF-9 @CONF-2c @http
+  Scenario Outline: A landing source that is not a web address stops startup
+    When the server is started with environment "VTT_LANDING_SOURCE_URL" set to "<value>"
+    Then the server exits non-zero naming "landing.source_url"
+
+    Examples:
+      | value                       |
+      | javascript:alert(1)         |
+      | github.com/pierec/cudgelvtt |
+      | https://                    |
+      | ftp://example.org/vtt       |
+      | https://example.org/my repo |
+
+  @CONF-9 @http
+  Scenario: A plain http landing source starts the server
+    When the server is started with environment "VTT_LANDING_SOURCE_URL" set to "http://git.example.org/vtt" on a free port
+    And a visitor requests the path "/"
+    Then the landing page response links to "http://git.example.org/vtt"
+
+  @CONF-3 @CONF-2b @http
+  Scenario: The landing source can be set through the environment
+    Given a server configured through the environment with:
+      | VTT_LANDING_SOURCE_URL | https://example.org/cudgel |
+    When a visitor requests the path "/"
+    Then the landing page response links to "https://example.org/cudgel"
+
+  @UI-87 @UI-87b @ui
+  Scenario: An operator's landing source replaces the default
+    Given a server whose landing source is "http://git.example.org/vtt/"
+    When a visitor opens the landing page
+    Then the landing page links to "http://git.example.org/vtt/" reading "git.example.org/vtt"
+
+  @UI-87d @ui
+  Scenario: An empty landing source hides the link
+    Given a server with an empty landing source
+    When a visitor opens the landing page
+    Then the visitor's page shows no source link
+
+  @UI-87d @ui
+  Scenario: An empty landing source hides the login form's link
+    Given a server with an empty landing source
+    When a visitor opens the join form of a chamber
+    Then the visitor's page shows no source link

@@ -2805,6 +2805,39 @@ Feature: User interface
     When a visitor opens the join form of a chamber
     Then the visitor sees the server's version
 
+  @UI-87 @UI-87b @ui
+  Scenario: The landing page links to the source repository
+    When a visitor opens the landing page
+    Then the landing page links to "https://github.com/pierec/cudgelvtt" reading "github.com/pierec/cudgelvtt"
+
+  @UI-87 @ui
+  Scenario: The revealed-obol page links to the source repository
+    Given a visitor on the landing page
+    When the visitor creates a chamber
+    Then the obol is displayed
+    And the landing page links to "https://github.com/pierec/cudgelvtt" reading "github.com/pierec/cudgelvtt"
+
+  @UI-87c @ui
+  Scenario: Following the source link keeps the revealed obol on screen
+    Given a visitor on the landing page
+    And the visitor created a chamber there
+    When the visitor follows the source link
+    Then "https://github.com/pierec/cudgelvtt" opens in a new tab
+    And the obol is displayed
+
+  @UI-87e @UI-87b @ui
+  Scenario: The chamber login form links to the source repository
+    When a visitor opens the join form of a chamber
+    Then the login form links to "https://github.com/pierec/cudgelvtt" reading "github.com/pierec/cudgelvtt"
+
+  @UI-87c @ui
+  Scenario: Following the login form's source link keeps the typed obol
+    Given a visitor on the join form of a chamber
+    And the visitor typed an obol without entering it
+    When the visitor follows the source link
+    Then "https://github.com/pierec/cudgelvtt" opens in a new tab
+    And the visitor's obol field still holds the typed obol
+
   @UI-33 @UI-33b @decorations @curves @mapping @ui
   Scenario Outline: A placing tool shows its options
     When Alice selects the <tool> tool
