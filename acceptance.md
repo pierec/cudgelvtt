@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 584/584. Scenarios passing: 1054/1054.
+IDs green: 587/587. Scenarios passing: 1059/1059.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -456,7 +456,7 @@ IDs green: 584/584. Scenarios passing: 1054/1054.
 | UI-31c | GREEN | 3 | ui |
 | UI-32 | GREEN | 1 | ui |
 | UI-32b | GREEN | 3 | ui |
-| UI-33 | GREEN | 6 | ui |
+| UI-33 | GREEN | 8 | ui |
 | UI-33b | GREEN | 2 | ui |
 | UI-33c | GREEN | 8 | ui |
 | UI-33d | GREEN | 8 | ui |
@@ -545,6 +545,9 @@ IDs green: 584/584. Scenarios passing: 1054/1054.
 | UI-79 | GREEN | 3 | ui |
 | UI-60 | GREEN | 7 | ui |
 | UI-61 | GREEN | 3 | ui |
+| UI-85 | GREEN | 3 | ui |
+| UI-85b | GREEN | 1 | ui |
+| UI-85c | GREEN | 1 | ui |
 | UI-62 | GREEN | 1 | ui |
 | UI-63 | GREEN | 2 | ui |
 | UI-64 | GREEN | 1 | ui |
@@ -1505,6 +1508,11 @@ IDs green: 584/584. Scenarios passing: 1054/1054.
 | ui.feature | The popover names the placing tool | PASS |
 | ui.feature | The popover names the selection | PASS |
 | ui.feature | A placing tool's title replaces the selection's | PASS |
+| ui.feature | The popover names the selection's layer | PASS |
+| ui.feature | The popover names the placing tool's layer | PASS |
+| ui.feature | A placing tool's layer replaces the selection's | PASS |
+| ui.feature | A selection spanning both layers names no layer | PASS |
+| ui.feature | The popover's layer explains itself on hover | PASS |
 | ui.feature | A placing tool's options replace the selection's properties | PASS |
 | ui.feature | A shape chosen for the room tool shapes the drawn room | PASS |
 | ui.feature | A shape chosen for the POI tool shapes the placed POI | PASS |
