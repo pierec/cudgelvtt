@@ -74,6 +74,7 @@ Some keys only matter while another key allows it, such as `metrics.port` with m
 | `op_log_retain` | `100000` | Ops kept in a chamber's op log after truncation; `0` keeps none |
 | `creation.mode` | `free` | `free` lets anyone open a chamber; `danake` asks for the operator's danake. Joining is the same either way |
 | `creation.danake` | empty | The operator's danake, at least 8 characters once hyphens and whitespace are removed, and matched ignoring case, hyphens and whitespace. Required in the `danake` mode. It is never logged or stored, so prefer `VTT_CREATION_DANAKE` |
+| `landing.source_url` | `https://github.com/pierec/cudgelvtt` | Where the source link on the landing page and a chamber's login form points, an absolute `http://` or `https://` URL. A missing key means the default; an empty value hides the link |
 | `quotas.objects_per_chamber` | `10000` | Objects on one chamber's board |
 | `quotas.op_payload_bytes` | `262144` | Bytes in one op's request body |
 | `quotas.image_bytes` | `10485760` | Bytes in one image file |

@@ -6,6 +6,7 @@ import "core:strconv"
 import "core:strings"
 
 import "core"
+import "web"
 
 Log_Level :: enum {
 	debug,
@@ -34,6 +35,7 @@ Config :: struct {
 	metrics_port:              int,
 	creation_mode:             core.Creation_Mode,
 	creation_danake:           string,
+	landing_source_url:        string,
 }
 
 Config_Value_Kind :: enum {
@@ -79,6 +81,7 @@ CONFIG_KEYS := [?]Config_Key {
 	{"metrics.port", offset_of(Config, metrics_port), .port},
 	{"creation.mode", offset_of(Config, creation_mode), .creation_mode},
 	{"creation.danake", offset_of(Config, creation_danake), .text},
+	{"landing.source_url", offset_of(Config, landing_source_url), .text},
 }
 
 // A key that only matters while a condition holds ([CONF-3]); set otherwise, it is checked but has no effect.
@@ -135,6 +138,7 @@ config_default :: proc() -> Config {
 		metrics_port = 9464,
 		creation_mode = .free,
 		creation_danake = "",
+		landing_source_url = "https://github.com/pierec/cudgelvtt",
 	}
 }
 
@@ -163,6 +167,10 @@ config_set :: proc(config: ^Config, key, value: string) -> Config_Error {
 config_check :: proc(config: Config) -> Config_Error {
 	if !core.operator_danake_valid(config.creation_mode, config.creation_danake) {
 		return {"creation.danake", .invalid_value}
+	}
+
+	if !web.source_url_valid(config.landing_source_url) {
+		return {"landing.source_url", .invalid_value}
 	}
 
 	return {}

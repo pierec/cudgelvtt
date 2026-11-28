@@ -217,3 +217,17 @@ hosts_must_be_addresses_whether_or_not_in_effect :: proc(t: ^testing.T) {
 		testing.expect_value(t, config_set(&config, key, "10.0.0.2").problem, Config_Problem.none)
 	}
 }
+
+@(test)
+the_source_url_defaults_and_is_checked_in_every_case :: proc(t: ^testing.T) {
+	config := config_default()
+	testing.expect_value(t, config.landing_source_url, "https://github.com/pierec/cudgelvtt")
+
+	config_set(&config, "landing.source_url", "")
+	testing.expect_value(t, config_check(config).problem, Config_Problem.none)
+
+	config_set(&config, "landing.source_url", "github.com/pierec")
+	failure := config_check(config)
+	testing.expect_value(t, failure.key, "landing.source_url")
+	testing.expect_value(t, failure.problem, Config_Problem.invalid_value)
+}

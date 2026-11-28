@@ -30,6 +30,7 @@ Web_Config :: struct {
 	session_ttl_seconds:       int,
 	keepalive_seconds:         f64,
 	sse_write_timeout_seconds: f64,
+	source_url:                string,
 }
 
 Web_State :: struct {
@@ -120,7 +121,7 @@ handle_request :: proc(user_data: rawptr, request: ^httpd.Request, response: ^ht
 
 	switch {
 	case reads && request.path == "/":
-		respond_html(response, render_page(LANDING_PAGE, {}, context.temp_allocator, state.gate.mode))
+		respond_html(response, render_page(LANDING_PAGE, {}, context.temp_allocator, state.gate.mode, state.config.source_url))
 
 	case posts && request.path == "/chambers":
 		handle_create_chamber(state, request, response)

@@ -322,3 +322,46 @@ the_landing_page_names_the_creation_mode :: proc(t: ^testing.T) {
 	testing.expect(t, strings.contains(free, `data-creation="free"`))
 	testing.expect(t, strings.contains(gated, `data-creation="danake"`))
 }
+
+@(test)
+the_source_url_is_empty_or_an_absolute_http_url_with_a_host :: proc(t: ^testing.T) {
+	for url in ([]string{"", "http://a", "https://github.com/pierec/cudgelvtt", "https://host:8080/x?y#z", "https://h/"}) {
+		testing.expectf(t, source_url_valid(url), "%q is refused", url)
+	}
+
+	for url in ([]string{"github.com", "ftp://host", "HTTP://host", "https://", "https:///x", "https://?q", "https://#f", "https://:80", "https://a b", "https://a\tb", "https://a\nb", "https://a\x7fb", " https://a", "https://a\u0085b", "https://a\u00a0b", "https://a\u2028b", "https://a\u3000b", "https://a\x80b", "https://a\xffb"}) {
+		testing.expectf(t, !source_url_valid(url), "%q is accepted", url)
+	}
+}
+
+@(test)
+the_source_link_text_drops_the_scheme_and_one_trailing_slash :: proc(t: ^testing.T) {
+	testing.expect_value(t, source_link_text("https://github.com/pierec/cudgelvtt"), "github.com/pierec/cudgelvtt")
+	testing.expect_value(t, source_link_text("http://example.org/"), "example.org")
+	testing.expect_value(t, source_link_text("https://example.org//"), "example.org/")
+}
+
+@(test)
+the_landing_page_links_the_source_escaped :: proc(t: ^testing.T) {
+	page := render_page("{{source}}", {}, context.temp_allocator, source_url = `https://h/?a=1&b="2"`)
+
+	testing.expect(t, strings.contains(page, `href="https://h/?a=1&amp;b=&quot;2&quot;"`))
+	testing.expect(t, strings.contains(page, `>h/?a=1&amp;b=&quot;2&quot;</a>`))
+	testing.expect(t, strings.contains(page, `target="_blank" rel="noopener noreferrer"`))
+}
+
+@(test)
+an_empty_source_url_renders_no_link :: proc(t: ^testing.T) {
+	testing.expect_value(t, render_page("a{{source}}b", {}, context.temp_allocator), "ab")
+}
+
+@(test)
+only_the_threshold_pages_hold_the_source_link :: proc(t: ^testing.T) {
+	for template in ([]string{LANDING_PAGE, JOIN_PAGE}) {
+		page := render_page(template, chamber_named("Keep"), context.temp_allocator, source_url = "https://example.org/src")
+
+		testing.expect(t, strings.contains(page, `href="https://example.org/src"`))
+	}
+
+	testing.expect(t, !strings.contains(BOARD_SHELL_PAGE, SOURCE_PLACEHOLDER))
+}

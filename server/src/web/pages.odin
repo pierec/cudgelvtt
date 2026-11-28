@@ -4,6 +4,8 @@ import "base:runtime"
 import "core:fmt"
 import "core:strings"
 import "core:time"
+import "core:unicode"
+import "core:unicode/utf8"
 
 import "../core"
 import "../httpd"
@@ -31,6 +33,7 @@ NAME_PLACEHOLDER :: "{{name}}"
 ID_PLACEHOLDER :: "{{id}}"
 VERSION_PLACEHOLDER :: "{{version}}"
 CREATION_PLACEHOLDER :: "{{creation}}"
+SOURCE_PLACEHOLDER :: "{{source}}"
 
 handle_chamber_page :: proc(state: ^Web_State, id: string, request: ^httpd.Request, response: ^httpd.Response) {
 	chamber, found := resolve_chamber(state, id, response)
@@ -47,7 +50,7 @@ handle_chamber_page :: proc(state: ^Web_State, id: string, request: ^httpd.Reque
 
 	client, is_member := member_session(state.config, request, chamber.id, now, context.temp_allocator)
 	if !is_member {
-		respond_html(response, render_page(JOIN_PAGE, chamber, context.temp_allocator))
+		respond_html(response, render_page(JOIN_PAGE, chamber, context.temp_allocator, source_url = state.config.source_url))
 		return
 	}
 
@@ -185,7 +188,7 @@ static_asset :: proc(name: string) -> (asset: Static_Asset, known: bool) {
 	return {}, false
 }
 
-render_page :: proc(template: string, chamber: core.Stored_Chamber, allocator: runtime.Allocator, creation_mode := core.Creation_Mode.free) -> string {
+render_page :: proc(template: string, chamber: core.Stored_Chamber, allocator: runtime.Allocator, creation_mode := core.Creation_Mode.free, source_url := "") -> string {
 	page := strings.builder_make(allocator)
 	rest := template
 
@@ -215,6 +218,10 @@ render_page :: proc(template: string, chamber: core.Stored_Chamber, allocator: r
 			write_html_escaped(&page, fmt.tprint(creation_mode))
 			rest = rest[len(CREATION_PLACEHOLDER):]
 
+		case strings.has_prefix(rest, SOURCE_PLACEHOLDER):
+			write_source_link(&page, source_url)
+			rest = rest[len(SOURCE_PLACEHOLDER):]
+
 		case:
 			strings.write_string(&page, PLACEHOLDER_OPEN)
 			rest = rest[len(PLACEHOLDER_OPEN):]
@@ -224,6 +231,57 @@ render_page :: proc(template: string, chamber: core.Stored_Chamber, allocator: r
 	strings.write_string(&page, rest)
 
 	return strings.to_string(page)
+}
+
+// An absolute http(s) URL with a host and no whitespace or control character; empty is valid and means no link ([CONF-9]).
+source_url_valid :: proc(url: string) -> bool {
+	if url == "" {
+		return true
+	}
+
+	rest: string
+	switch {
+	case strings.has_prefix(url, "http://"):
+		rest = url[len("http://"):]
+
+	case strings.has_prefix(url, "https://"):
+		rest = url[len("https://"):]
+
+	case:
+		return false
+	}
+
+	if !utf8.valid_string(url) {
+		return false
+	}
+
+	for character in url {
+		if unicode.is_space(character) || unicode.is_control(character) {
+			return false
+		}
+	}
+
+	return len(rest) > 0 && !strings.contains_rune("/?#:", rune(rest[0]))
+}
+
+// The URL without its scheme, the `://` after it and one trailing `/` ([UI-87b]).
+source_link_text :: proc(url: string) -> string {
+	text := url[strings.index(url, "://") + len("://"):]
+
+	return strings.trim_suffix(text, "/")
+}
+
+@(private = "file")
+write_source_link :: proc(page: ^strings.Builder, url: string) {
+	if url == "" {
+		return
+	}
+
+	strings.write_string(page, `<footer class="version source"><a href="`)
+	write_html_escaped(page, url)
+	strings.write_string(page, `" target="_blank" rel="noopener noreferrer">`)
+	write_html_escaped(page, source_link_text(url))
+	strings.write_string(page, "</a></footer>")
 }
 
 @(private = "file")

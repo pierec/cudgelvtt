@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The front door now says, quietly, what lies beyond it.
 - Wrap a note line in -> and <- to sit it in the middle, and use ## for a smaller heading than #.
+- The landing page and a chamber's login form now point to where cudgelvtt lives, tucked beneath the version.
+- An operator can point that link somewhere else, or hide it altogether.
 - The popover now says whether a thing lies beneath, like rooms, or atop, like everything else.
 - The operator can set a danake, and then only those who pay the ferryman open new chambers; joining still takes just the obol.
 - Every server setting is now written down, with an example config that lists them all and their defaults.

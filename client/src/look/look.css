@@ -337,6 +337,15 @@
   display: none;
 }
 
+.threshold .version.source {
+  margin-top: 0;
+  padding-top: 0.75rem;
+}
+
+.threshold .version.source a {
+  color: inherit;
+}
+
 .threshold .reveal p {
   margin: 0 0 1rem;
 }

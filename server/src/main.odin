@@ -75,7 +75,7 @@ main :: proc() {
 	}
 
 	gate := core.creation_gate(config.creation_mode, config.creation_danake)
-	web_config := web.Web_Config{config.public_base_url, session_secret, config.session_ttl_seconds, config.keepalive_seconds, config.sse_write_timeout_seconds}
+	web_config := web.Web_Config{config.public_base_url, session_secret, config.session_ttl_seconds, config.keepalive_seconds, config.sse_write_timeout_seconds, config.landing_source_url}
 	endpoint := net.Endpoint{address, config.listen_port}
 	if err := web.serve(&chambers, gate, web_config, endpoint, web.Stop_Handler{&chamber_store, stop_server}); err != nil {
 		exit_with("server_listen_failed", {"reason", fmt.tprintf("cannot listen on %s:%d: %v", config.listen_host, config.listen_port, err)})
