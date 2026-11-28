@@ -32,6 +32,7 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 | `/change <description>` | Take one change from an idea to a branch ready to merge, through the agents and the gate |
 | `/experiment <idea>` | Explore an uncertain idea in throwaway worktrees and produce a handover prompt for `/change` |
 | `/tidy-branch [branch]` | Fold bug fixes and iterations into the commits that introduced them before merging |
+| `/release [X.Y.Z]` | Cut a release from `main`: the release commit on its own branch, the gate, and `make tag` after the merge; never pushes |
 
 ## Sources of truth
 
@@ -79,7 +80,7 @@ Every user-visible change adds one line under `## [Unreleased]` in `CHANGELOG.md
 - Good: `- A note no longer loses its last word when you close it mid-sentence.`
 - Bad: `- fix: flush note-editor state on dialog close`
 
-To release: on a `chore/release-X.Y.Z` branch, set `VERSION`; rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD`, open a fresh empty `[Unreleased]` above it, and update the link references; commit as `chore: release X.Y.Z`. Once it is merged, run `make tag` in the main checkout; then push the tag yourself with `git push origin vX.Y.Z`.
+To release, use `/release`, which follows these steps: on a `chore/release-X.Y.Z` branch, set `VERSION`; rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD`, open a fresh empty `[Unreleased]` above it, and update the link references; commit as `chore: release X.Y.Z`. Once it is merged, run `make tag` in the main checkout; then push the tag yourself with `git push origin vX.Y.Z`.
 
 ## Client dependencies
 
