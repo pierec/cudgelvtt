@@ -126,7 +126,10 @@ def trail(
         "dash": dash,
         "color": color,
         "label": label,
-        "points": [objs.attached_end(start["id"]), objs.attached_end(end["id"])],
+        "points": [
+            objs.attached_end(start["id"]),
+            objs.attached_end(end["id"]),
+        ],
         "bends": objs.bends_at(bends),
     }
     return objs.line(x=0, y=0, props=props)
@@ -143,9 +146,19 @@ def overland() -> list[objs.JSON]:
         mill,
         ford,
         keep,
-        trail(highwater, mill, bends=[(145, 15)], dash="dotted", label="(3 watches)"),
         trail(
-            mill, ford, bends=[(220, 25), (225, 42.5)], dash="dashed", label="(1 watch)"
+            highwater,
+            mill,
+            bends=[(145, 15)],
+            dash="dotted",
+            label="(3 watches)",
+        ),
+        trail(
+            mill,
+            ford,
+            bends=[(220, 25), (225, 42.5)],
+            dash="dashed",
+            label="(1 watch)",
         ),
         trail(
             highwater,
@@ -170,7 +183,7 @@ def door(x: float, y: float) -> objs.JSON:
 
 
 def dungeon() -> list[objs.JSON]:
-    """The keep's first level: a gatehouse, a slanted stair, a flooded cistern, a mossy cloister and its doors."""
+    """The keep's first level."""
     stair = objs.room(
         x=127.5,
         y=125,
@@ -271,7 +284,7 @@ def handout(picture: objs.JSON, cistern: objs.JSON) -> list[objs.JSON]:
         y=222.5,
         w=37.5,
         h=20,
-        text="found beneath the cistern's waters",
+        text="this weird lil' guy dwells within the cistern",
         color=PARCHMENT,
     )
     return [
