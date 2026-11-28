@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.93.
+Status: v0.94.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -65,6 +65,7 @@ Non-goals for v1 (the explicit cut line):
 | chamber (client) | One seat's hold on a chamber: its copy of the committed state, the board it shows, its selection and what its member is doing |
 | board | The chamber as one seat shows it: its committed objects with this seat's pending changes over them, laid out at the seat's view |
 | obol       | Server-generated token granting entry to one chamber; names it    |
+| danake     | Operator-set token that opens a new chamber when chamber creation is gated ([CONF-8]); a sibling of the obol, the coin paid to the ferryman to open a chamber |
 | object     | Anything placed in a chamber (room, line, image, note, POI)       |
 | room       | Container object, outlined by a preset shape or a drawn polygon   |
 | POI        | Point of interest: a labelled mark, such as a door, statue or altar, drawn as a point, a rect or a polygon |
@@ -115,10 +116,16 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 
 ## CHAM — Chamber lifecycle & sessions
 
-- [CHAM-1] Anyone who can reach the server MAY create a chamber via `POST /chambers`; creation is unauthenticated.
+- [CHAM-1] In the `free` creation mode ([CONF-8]), anyone who can reach the server MAY create a chamber via `POST /chambers` without credentials.
 - [CHAM-1b] The chamber name is optional at creation and defaults to "Untitled chamber".
 - [CHAM-1c] A chamber name MUST be 1 to 120 characters after trimming; otherwise the request is rejected with `invalid_name`.
 - [CHAM-1d] (tombstone) withdrawn: which events the server logs, and their names, levels and fields, live in the code and its unit tests, not in the spec (ADR 0043).
+- [CHAM-1e] In the `danake` creation mode, `POST /chambers` creates a chamber only when its `danake` matches `creation.danake`; a missing or wrong danake is rejected with `invalid_danake`, and no chamber is created.
+- [CHAM-1f] Danake comparison ignores case, hyphens and whitespace, so a danake read aloud or regrouped still opens a chamber.
+- [CHAM-1g] In the `free` creation mode, a string `danake` in `POST /chambers` is ignored, and the chamber is created.
+- [CHAM-1h] A `danake` in `POST /chambers` that is present but not a string is rejected with `invalid_payload` in every creation mode.
+- [CHAM-1i] Neither `creation.danake` nor a submitted danake MUST appear in the server log at any level.
+- [CHAM-1j] `creation.danake` MUST NOT appear in the data directory or in any response.
 - [CHAM-2] Chamber ids are server-generated 8-character codes from the alphabet `23456789ABCDEFGHJKMNPQRSTUVWXYZ`. The share URL is `/c/{id}`.
 - [CHAM-2b] `GET /c/{id}` with a non-canonical case MUST respond 308 redirecting to the canonical uppercase id, so a code read aloud and typed in lowercase works.
 - [CHAM-2c] (tombstone) withdrawn: joining no longer names the chamber in its path; the obol carries the id ([CHAM-3]) and the cookie path is canonical per [CHAM-4b].
@@ -553,28 +560,30 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [CONF-1] The server MUST run with no configuration: every setting has the default in [CONF-3].
 - [CONF-2] Configuration is read from `./cudgelvtt.conf`, or the path given by `--config`, when that file exists. Lines are `key = value`; blank lines and lines starting with `#` are ignored.
 - [CONF-2b] Each key MAY be overridden by the environment variable `VTT_` + the uppercased key with `.` replaced by `_`; the environment wins over the file.
-- [CONF-2c] An unknown key or an invalid value makes the server exit non-zero at startup with a message naming the key.
-- [CONF-3] Keys and defaults (umbrella ID over the table):
+- [CONF-2c] An unknown key in the config file, or an invalid value of any key, whether or not it is in effect ([CONF-3]), makes the server exit non-zero at startup with a message naming the key; an environment variable starting with `VTT_` that names no key is ignored.
+- [CONF-3] Keys and defaults (umbrella ID over the table). A key set while its "In effect when" condition does not hold has no effect, but its value is still checked ([CONF-2c]):
 
-  | Key                         | Default     | Meaning                                         |
-  |-----------------------------|-------------|-------------------------------------------------|
-  | `listen.host`               | `0.0.0.0`   | bind address                                    |
-  | `listen.port`               | `8080`      | bind port                                       |
-  | `data_dir`                  | `./data`    | chamber stores + images                         |
-  | `public_base_url`           | `""`        | prefix for the `url` in `POST /chambers`; empty means a relative `/c/{id}` |
-  | `quotas.*`                  | per [MEM-1] | the six quota values                            |
-  | `idle_unload_seconds`       | `900`       | [MEM-3]; fractions allowed                      |
-  | `max_loaded_chambers`       | `64`        | [MEM-4]                                         |
-  | `max_loaded_bytes`          | `536870912` | [MEM-4]                                         |
-  | `keepalive_seconds`         | `20`        | [SYNC-5]; fractions allowed                     |
-  | `sse_write_timeout_seconds` | `10`        | [SYNC-9]; fractions allowed                     |
-  | `session_ttl_seconds`       | `2592000`   | [CHAM-4b]; 30 days                              |
-  | `op_log_retain`             | `100000`    | [PER-4]; ops kept after a truncation, 0 keeps none |
-  | `flush_interval_seconds`    | `0.1`       | [PER-2b]; fractions allowed                     |
-  | `log_level`                 | `info`      | debug, info, warn, error; [CONF-4c]             |
-  | `metrics.enable`            | `false`     | [CONF-5]; `true` or `false`                     |
-  | `metrics.host`              | `127.0.0.1` | [CONF-5b]; metrics bind address                 |
-  | `metrics.port`              | `9464`      | [CONF-5b]; metrics bind port                    |
+  | Key                         | Default     | Meaning                                         | In effect when              |
+  |-----------------------------|-------------|-------------------------------------------------|-----------------------------|
+  | `listen.host`               | `0.0.0.0`   | bind address                                    | always                      |
+  | `listen.port`               | `8080`      | bind port                                       | always                      |
+  | `data_dir`                  | `./data`    | chamber stores + images                         | always                      |
+  | `public_base_url`           | `""`        | prefix for the `url` in `POST /chambers`; empty means a relative `/c/{id}` | always                      |
+  | `quotas.*`                  | per [MEM-1] | the six quota values                            | always                      |
+  | `idle_unload_seconds`       | `900`       | [MEM-3]; fractions allowed                      | always                      |
+  | `max_loaded_chambers`       | `64`        | [MEM-4]                                         | always                      |
+  | `max_loaded_bytes`          | `536870912` | [MEM-4]                                         | always                      |
+  | `keepalive_seconds`         | `20`        | [SYNC-5]; fractions allowed                     | always                      |
+  | `sse_write_timeout_seconds` | `10`        | [SYNC-9]; fractions allowed                     | always                      |
+  | `session_ttl_seconds`       | `2592000`   | [CHAM-4b]; 30 days                              | always                      |
+  | `op_log_retain`             | `100000`    | [PER-4]; ops kept after a truncation, 0 keeps none | always                      |
+  | `flush_interval_seconds`    | `0.1`       | [PER-2b]; fractions allowed                     | always                      |
+  | `log_level`                 | `info`      | debug, info, warn, error; [CONF-4c]             | always                      |
+  | `metrics.enable`            | `false`     | [CONF-5]; `true` or `false`                     | always                      |
+  | `metrics.host`              | `127.0.0.1` | [CONF-5b]; metrics bind address                 | `metrics.enable` is `true`  |
+  | `metrics.port`              | `9464`      | [CONF-5b]; metrics bind port                    | `metrics.enable` is `true`  |
+  | `creation.mode`             | `free`      | [CONF-8]; `free` or `danake`                    | always                      |
+  | `creation.danake`           | `""`        | [CONF-8b]; the operator's danake                | `creation.mode` is `danake` |
 
 - [CONF-4] Each server log line, startup errors included, is a sequence of space-separated `key=value` fields that begins with `ts=<UTC timestamp in RFC 3339 form with millisecond precision and a Z suffix>`, `level=<debug|info|warn|error>`, and `event=<event name>`.
 - [CONF-4b] A field value that is empty, or holds whitespace, a double quote, an equals sign, a backslash, a control character, a line or paragraph separator, or bytes that are not UTF-8, is written double-quoted with backslash escapes, so each logged event is exactly one line.
@@ -606,6 +615,8 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [CONF-6b] Each metric has one `# HELP` line, one `# TYPE` line, and one sample, without labels except the one [CONF-5e] allows. Counters start at 0 when the server starts.
 - [CONF-6c] Once every applied op has been written or dropped, `cudgelvtt_ops_written_total` plus `cudgelvtt_ops_lost_total` equals `cudgelvtt_ops_applied_total`.
 - [CONF-7] With `--version` anywhere among its arguments, the server prints one line, `cudgelvtt <version>`, to standard output and exits 0, without reading configuration, creating `data_dir` or listening. `<version>` is the build's version, a Semantic Versioning 2.0 version; every place the product shows its version shows this same string.
+- [CONF-8] `creation.mode` decides who may create chambers: `free` lets anyone ([CHAM-1]), and `danake` requires the operator's danake ([CHAM-1e]). Joining is the same in every creation mode.
+- [CONF-8b] A `creation.danake` with 1 to 7 characters left after removing hyphens and whitespace makes the server exit non-zero at startup with a message naming `creation.danake`, in every creation mode; in the `danake` mode, so does an empty one.
 
 ## API — API surface
 
@@ -643,7 +654,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   |--------|-------|
   | 400 | `invalid_payload` |
   | 401 | `invalid_session` |
-  | 403 | `invalid_obol` |
+  | 403 | `invalid_obol`, `invalid_danake` |
   | 404 | `unknown_chamber`, `not_found` |
   | 409 | `duplicate_id`, `stale_op`, `name_taken`, `not_connected` |
   | 413 | `payload_too_large`, `image_too_large` |
@@ -653,7 +664,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 
 - [API-5] Image uploads accept PNG, JPEG, WebP, and GIF identified by magic bytes, whatever the declared type; anything else is rejected with `unsupported_image`.
 - [API-6] Image responses carry the sniffed `Content-Type` and `X-Content-Type-Options: nosniff`.
-- [API-8] `POST /chambers` takes a JSON body `{name?}`, `POST /join` and `POST /c/{id}/join` take `{obol}`, and `POST /c/{id}/name` takes `{name}`.
+- [API-8] `POST /chambers` takes a JSON body `{name?, danake?}`, `POST /join` and `POST /c/{id}/join` take `{obol}`, and `POST /c/{id}/name` takes `{name}`.
 - [API-7] An image path that is not a stored file of this chamber, including any traversal attempt, responds 404 `not_found`.
 - [API-9] Every response carries an `X-Request-Id` header naming the request's id. That includes error responses, redirects, and the response head of an event stream.
 - [API-9b] A request that carries exactly one `X-Request-Id` header takes that header's value as its id, when the value is 1 to 64 characters from `A-Z`, `a-z`, `0-9`, `.`, `_`, `:` and `-`. Otherwise, the server generates the id.
@@ -759,11 +770,17 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-10] (tombstone) withdrawn: the board has no share panel; the chamber URL in the browser's address bar is the link to share ([CHAM-2]).
 - [UI-10b] After creating a chamber, the obol is shown once, with a warning that it cannot be shown again.
 - [UI-10c] A Copy button beside the shown obol puts exactly the obol on the clipboard.
-- [UI-10d] Creating a chamber from the landing page asks for nothing: the page names the chamber `The {adjective} {place}` from built-in word lists, and any member can rename it later ([CHAM-7]).
+- [UI-10d] A chamber created from the landing page, in either creation mode, is named `The {adjective} {place}` from built-in word lists, and any member can rename it later ([CHAM-7]).
 - [UI-10e] After the Copy button puts the obol on the clipboard, its label reads `Copied!`.
 - [UI-10f] The Copy button's label reads `Copy` again two seconds after the last successful copy.
 - [UI-10g] The Copy button stays enabled while its label reads `Copied!`, and pressing it then copies the obol again ([UI-10c]).
 - [UI-10h] A press of the Copy button whose clipboard write fails leaves its label reading `Copy`.
+- [UI-10i] In the `free` creation mode, "Open a New Chamber" on the landing page creates the chamber at once, asking for nothing.
+- [UI-86] In the `danake` creation mode, "Open a New Chamber" replaces the join-or-open choice in the landing page's entry panel with a step headed "Pay the Ferryman", which holds a danake field and an "Open the Chamber" button, without leaving the page.
+- [UI-86b] Opening the "Pay the Ferryman" step moves focus to its danake field.
+- [UI-86c] "Open the Chamber" with the operator's danake shows the obol reveal of [UI-10b].
+- [UI-86d] A refused danake shows "The ferryman does not take that coin." as an alert, and the step stays open.
+- [UI-86e] Back or Escape on the "Pay the Ferryman" step returns to the join-or-open choice, with focus on "Open a New Chamber".
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
 - [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as HTML, in both server-rendered pages and the client; note text is interpreted only as [OBJ-9f] to [OBJ-9i] say.
 - [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, with every room before every non-room object, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; rooms, POIs, lines and images with a non-empty label include the drawn `label` as `{text, x, y}`, centered on a world position; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices sampled along their curve, passing through each bend, and being exactly the two drawn end points for a line without bends; a line with the `double` decoration includes `rails`, two lists of world `{x, y}` vertices, one drawn on each side of its path; a line with the `crossed` decoration includes `ticks`, two segments each `[{x, y}, {x, y}]` in world coordinates, the one nearer the first end first; a line without that decoration has no `rails` or no `ticks`; notes include `lines`, the available `textWidth` and `textHeight`, and `clipped`, each line `{text, width, height}` with `text` the drawn text without markers, plus `heading: true` on a heading line, `rule: true` on a rule line, and `bold` as `[from, to]` character ranges of the drawn text, end exclusive, on a line with bold text), `worldToScreen(x, y)`, `notices` (every transient notice except playful notices), `presenceNotices` (the shown playful notices of [PRES-8] to [PRES-8c], [SKULL-10] to [SKULL-14] and [BECKON-9] to [BECKON-9c], each `{name, text}` with `name` the member's display name; presence entries also carry `status` `join`, `leave` or `rename`; beckon entries carry `status` `beckon` and `own`, true for the acting seat's confirmation), `beckons` (the lit beckon targets, each `{name, id, x, y, w, h, own}` with the sent world box, `id` `null` for a point and for an id treated as a point ([BECKON-10c]), whose box is then the sent box's centre with `w` and `h` 0, and `own` true for the acting seat's own light), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `handles` (the world `{x, y}` of each handle drawn for the one selected object, empty unless exactly one object is selected), `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`), and `unconfirmed` (`{count, changed, deleting}`: the number of unconfirmed ops the chip counts, and the ids of the objects marked changed and marked deleting).
@@ -1024,6 +1041,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.94: chamber creation can be gated. `creation.mode` is `free`, the default and unchanged, or `danake`, where `POST /chambers` needs the operator's `creation.danake`, matched ignoring case, hyphens and whitespace, and refused with `invalid_danake`; a `danake` that is not a string is `invalid_payload` in every mode. A `creation.danake` of 1 to 7 characters stops startup in every mode, and an empty one in the `danake` mode. Each key in [CONF-3] now says when it is in effect; a key set while not in effect, such as `metrics.port` with metrics off or `creation.danake` in the `free` mode, has no effect but is still validated, so an invalid value stops startup either way. An unknown key in the config file stops startup, while an unknown `VTT_` environment variable is ignored, as before. The landing page asks for the danake in a "Pay the Ferryman" step; joining is unchanged. No op, snapshot or storage change; the wire change is in ADR 0061. Reworded [CHAM-1], [CONF-2c], [CONF-3], [API-4], [API-8], [UI-10d]; added [CHAM-1e] to [CHAM-1j], [CONF-8], [CONF-8b], [UI-10i], [UI-86] to [UI-86e].
 - v0.93: the popover names where its subject is drawn, under its title: `beneath` for rooms, `atop` for POIs, notes, lines and images, so it shows why front and back never lift a room over a POI. It follows the placing tool while one is active, shows for a selection all in one layer, and shows nothing for a selection that spans both. A hover tooltip explains each word. Look is reviewed through screenshots. No op, wire or storage change. Added [UI-85], [UI-85b], [UI-85c].
 - v0.92: the product carries a version. `cudgelvtt --version` prints it and exits without reading configuration or listening, wherever the flag appears among the arguments; the metrics gain `cudgelvtt_build_info`, the one metric with a label, `version`; the landing page and a chamber's login form show it in a quiet footer, and the help dialog shows the version the client was built with. How a build derives the string lives in ADR 0060, not here. No op, snapshot or storage change. Reworded [CONF-4d], [CONF-5e], [CONF-6], [CONF-6b]; added [CONF-7], [UI-83], [UI-84].
 - v0.91: the chamber name field in the top bar grows to show the whole name while the bar's first row has room. Beyond that it fills the room left beside the other top-bar controls, which stay on the first row from 640 CSS pixels wide, and the name ends in an ellipsis while the field is not focused. The full name is the field's tooltip and accessible description. The board's tab title follows renames instead of keeping the name the page loaded with. The [CHAM-1c] limit of 120 characters is unchanged. No op, wire or storage change. Added [UI-80], [UI-80b], [UI-81], [UI-82].
