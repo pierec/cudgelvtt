@@ -112,6 +112,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "note_page_wrap": lambda page: page.get_by_role("region", name="note page", exact=True).get_by_role("checkbox", name="wrap", exact=True),
     "note_page_wrap_label": lambda page: page.get_by_role("region", name="note page", exact=True).locator("header").get_by_text("wrap", exact=True),
     "note_page_close": lambda page: page.get_by_role("region", name="note page", exact=True).get_by_role("button", name="close", exact=True),
+    "note_page_legend": lambda page: page.get_by_role("region", name="note page", exact=True).get_by_role("list", name="note formatting", exact=True),
     "note_editor": lambda page: page.get_by_role("region", name="note page", exact=True).get_by_role("textbox", name="note text", exact=True),
     "rejoin_overlay": _name("dialog", "rejoin"),
     "disconnected_banner": lambda page: page.get_by_role("alert").filter(has_text=re.compile("disconnected", re.IGNORECASE)).first,
@@ -1419,6 +1420,31 @@ class Chamber:
                 }"""
             )
         )
+
+    def note_page_legend_entries(self) -> list[str] | None:
+        """The legend's entry texts in order, or None when the page shows no legend."""
+        legend = self.loc("note_page_legend")
+        if legend.count() != 1 or not legend.is_visible():
+            return None
+        return [text.strip() for text in legend.get_by_role("listitem").all_inner_texts()]
+
+    def note_page_legend_below_field(self) -> bool:
+        """Whether the legend sits under the text field and inside the page."""
+        legend = self.loc("note_page_legend")
+        if legend.count() != 1:
+            return False
+        box, field, page = legend.bounding_box(), self.note_page_field_box(), self.note_page_box()
+        if box is None or field is None or page is None:
+            return False
+        inside = box["x"] >= page["x"] - 0.5 and box["x"] + box["width"] <= page["x"] + page["width"] + 0.5 and box["y"] + box["height"] <= page["y"] + page["height"] + 0.5
+        return box["y"] >= field["y"] + field["height"] - 0.5 and inside
+
+    def double_click_note_page_legend_entry(self, text: str) -> None:
+        legend = self.loc("note_page_legend")
+        expect_eventually(lambda: legend.count() == 1 and legend.is_visible(), ECHO_SECONDS, "UI-46p: the note page showing a `note formatting` legend")
+        entry = legend.get_by_role("listitem").filter(has_text=re.compile(rf"^\s*{re.escape(text)}\s*$"))
+        expect_eventually(lambda: entry.count() == 1, ECHO_SECONDS, f"UI-46p: the note page legend holding the entry {text!r}")
+        entry.dblclick()
 
     def board_focused(self) -> bool:
         """Whether Esc gave the keyboard back to the canvas."""

@@ -521,6 +521,29 @@ def _(vtt: Vtt, who: str, nick: str, line: int, column: int):
     expect_eventually(page.note_page_visible, RECEIVE_SECONDS, f"{who}'s note page opening")
 
 
+@given(rx("{who} double-clicked the drawn text of {nick} at line {line}, after {column} characters", who=WHO(), nick=QUOTED("nick"), line=INT("line"), column=INT("column")))
+def _(vtt: Vtt, who: str, nick: str, line: int, column: int):
+    page = page_of(vtt, who)
+    page.click_note_text_at(vtt.objects.id_of(nick), line, column)
+    expect_eventually(page.note_editing, RECEIVE_SECONDS, f"{who}'s note page opening with its field focused")
+    page.settle()
+
+
+@when(rx("{who} double-clicks the {entry} entry of the note page legend", who=WHO(), entry=QUOTED("entry")))
+def _(vtt: Vtt, who: str, entry: str):
+    page = page_of(vtt, who)
+    page.double_click_note_page_legend_entry(entry)
+    page.settle()
+
+
+@then("the note page legend below its text field shows:")
+def _(vtt: Vtt, docstring: str):
+    page = sole_page(vtt)
+    expected = docstring.strip("\n").split("\n")
+    expect_eventually(lambda: page.note_page_legend_entries() == expected, RECEIVE_SECONDS, f"the note page legend showing {expected}; it shows {page.note_page_legend_entries()}")
+    expect_eventually(page.note_page_legend_below_field, RECEIVE_SECONDS, "the note page legend sitting below the text field, inside the page")
+
+
 @when(rx("{who} closes the note page", who=WHO()))
 def _(vtt: Vtt, who: str):
     page_of(vtt, who).close_note_page()
