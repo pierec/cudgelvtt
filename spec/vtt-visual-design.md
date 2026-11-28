@@ -142,7 +142,8 @@ No overlap with M3; can start any time once this doc is accepted.
   panels**, side-by-side when the viewport permits, stacked otherwise; the
   button labels carry the meaning. Wordless means no *prose*: field labels, button labels, the reveal,
   and error text all stay — the suite locates several of them by accessible
-  name.
+  name. The one exception is a gated creation step (decision 42): it carries
+  one short italic line in the chamber's voice under its title.
 - The column sits on a double-rule panel over the textured, vignetted
   background. **Layout reserves a hero-art slot above the wordmark** (empty in
   phase A, filled in phase C) so decoration doesn't force a redesign. The slot
@@ -453,3 +454,19 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     rule, one line in the italic body face in `--ash` names the layer
     (`beneath` or `atop`, spec v0.93). It never carries digits: IM Fell's
     old-style "1" reads like "ı".
+
+## Decisions taken (2026-11-28, gated creation)
+
+42. **Pay the Ferryman.** When the server gates creation (spec v0.94,
+    `creation.mode = danake`), "Open a New Chamber" swaps the entry panel's
+    content in place for a step titled "Pay the Ferryman": one italic
+    explanation line in the chamber's voice, the danake field (placeholder
+    "DANAKE", `aria-label="Danake"`, styled like the obol input), "Open the
+    Chamber" as the primary button, and a quiet "Back". The panel keeps its
+    size and position through the swap, and Back or Escape restores the
+    join-or-open choice. A refused danake reads "The ferryman does not take
+    that coin." in the join error's `role="alert"` style. This amends 3: the
+    explanation line is the only prose on a threshold page, and only on this
+    step. Free mode's landing page is unchanged. The swap, the line and the
+    narrow layout are reviewed through `tools/shots.py` screenshots, not
+    scenarios.
