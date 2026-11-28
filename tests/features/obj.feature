@@ -206,15 +206,19 @@ Feature: Object model
     Then "Sheet" renders as clipped
 
   @OBJ-9f @ui
-  Scenario Outline: A note line starting with hashes and a space is a heading
+  Scenario Outline: A note line starting with one or two hashes and a space is a heading
     Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "<source>"
-    Then "Sheet" draws the heading "Stats"
+    Then "Sheet" draws the level <level> heading "Stats"
 
     Examples:
-      | source    |
-      | # Stats   |
-      | ## Stats  |
-      | ### Stats |
+      | source   | level |
+      | # Stats  | 1     |
+      | ## Stats | 2     |
+
+  @OBJ-9f @ui
+  Scenario: Three hashes are drawn as written
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "### Stats"
+    Then "Sheet" draws the line "### Stats"
 
   @OBJ-9f @ui
   Scenario: A hash without a space is drawn as written
@@ -234,6 +238,25 @@ Feature: Object model
       HP 12
       """
     Then the heading of "Sheet" is taller than its body line
+
+  @OBJ-9f @OBJ-9k @ui
+  Scenario: A level-1 heading is taller than a level-2 heading
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text:
+      """
+      # Stats
+      ## Gear
+      HP 12
+      """
+    Then the level 1 heading of "Sheet" is taller than its level 2 heading
+
+  @OBJ-9f @OBJ-9k @ui
+  Scenario: A level-2 heading is taller than a body line
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text:
+      """
+      ## Gear
+      HP 12
+      """
+    Then the level 2 heading of "Sheet" is taller than its body line
 
   @OBJ-9g @ui
   Scenario: Text between double asterisks is drawn bold
@@ -279,7 +302,69 @@ Feature: Object model
       | \# Stats     | # Stats    |
       | HP \**12**   | HP **12**  |
       | \---         | ---        |
+      | \->Title<-   | ->Title<-  |
       | C:\temp      | C:\temp    |
+
+  @OBJ-9n @ui
+  Scenario: A line between arrow markers is drawn centered
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "->Title<-"
+    Then "Sheet" draws the centered line "Title"
+
+  @OBJ-9o @OBJ-9e @ui
+  Scenario: Spaces just inside the arrow markers are dropped
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "->  Title  <-"
+    Then "Sheet" draws the centered line "Title"
+
+  @OBJ-9n @OBJ-9g @ui
+  Scenario: A centered line can hold bold text
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "->HP **12**<-"
+    Then "Sheet" draws the centered line "HP 12" with "12" bold
+
+  @OBJ-9n @OBJ-9c @ui
+  Scenario: Each wrapped piece of a centered line is centered on its own text
+    Given a board open for Alice containing a note "Scrap" sized 60 by 200 with text "->the quick brown fox jumps over the lazy dog<-"
+    Then "Scrap" renders more than one line
+    And every line of "Scrap" is centered on its own text
+
+  @OBJ-9n @OBJ-9f @ui
+  Scenario: A heading line can be centered
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "## ->Gear<-"
+    Then "Sheet" draws the centered level 2 heading "Gear"
+
+  @OBJ-9n @OBJ-9f @ui
+  Scenario: A hash inside the arrow markers is drawn as written
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "-># Title<-"
+    Then "Sheet" draws the centered line "# Title"
+
+  @OBJ-9n @OBJ-9h @ui
+  Scenario: Dashes inside the arrow markers are not a rule
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "->---<-"
+    Then "Sheet" draws the centered line "---"
+
+  @OBJ-9n @ui
+  Scenario Outline: A line with one arrow marker is drawn as written
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "<source>"
+    Then "Sheet" draws the line "<source>"
+
+    Examples:
+      | source  |
+      | ->Title |
+      | Title<- |
+
+  @OBJ-9n @ui
+  Scenario: An indented line in arrow markers is drawn as written
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "  ->Title<-"
+    Then "Sheet" draws the line "  ->Title<-"
+
+  @OBJ-9n @OBJ-9g @ui
+  Scenario: Bold around the arrow markers leaves them as written
+    Given a board open for Alice containing a note "Sheet" sized 300 by 100 with text "**->Title<-**"
+    Then "Sheet" draws the line "->Title<-" with "->Title<-" bold
+
+  @OBJ-9p @OBJ-9l @ui
+  Scenario: A centered line wider than an unwrapped note starts at its left edge
+    Given a board open for Alice containing a note "Sheet" sized 60 by 200 with wrap off and text "->the quick brown fox jumps over the lazy dog<-"
+    Then "Sheet" draws the centered line "the quick brown fox jumps over the lazy dog" from its left edge
 
   @OBJ-9j @UI-12 @ui
   Scenario: Other markup in a note is drawn as written

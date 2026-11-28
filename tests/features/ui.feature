@@ -1551,6 +1551,16 @@ Feature: User interface
     When Alice double-clicks the drawn text of "Sheet" at line 2, after 4 characters
     Then the note page caret sits under drawn line 2 after 4 characters
 
+  @UI-46i @ui
+  Scenario: The caret follows a centered heading
+    Given a note "Sheet" at (100, 100) sized 220 by 80 with text:
+      """
+      # ->Stats<-
+      HP 12
+      """
+    When Alice double-clicks the drawn text of "Sheet" at line 1, after 2 characters
+    Then the note page caret sits after 6 characters of source line 1
+
   @UI-4b @ui
   Scenario: Selecting another object closes the note page
     Given a note "A" at (100, 100) sized 80 by 40
