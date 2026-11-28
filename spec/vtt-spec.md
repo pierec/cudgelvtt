@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.95.
+Status: v0.96.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -587,6 +587,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | `metrics.port`              | `9464`      | [CONF-5b]; metrics bind port                    | `metrics.enable` is `true`  |
   | `creation.mode`             | `free`      | [CONF-8]; `free` or `danake`                    | always                      |
   | `creation.danake`           | `""`        | [CONF-8b]; the operator's danake                | `creation.mode` is `danake` |
+  | `landing.source_url`        | `https://github.com/pierec/cudgelvtt` | [CONF-9], [UI-87]; the source link on the landing page and a chamber's login form, empty hides it | always |
 
 - [CONF-4] Each server log line, startup errors included, is a sequence of space-separated `key=value` fields that begins with `ts=<UTC timestamp in RFC 3339 form with millisecond precision and a Z suffix>`, `level=<debug|info|warn|error>`, and `event=<event name>`.
 - [CONF-4b] A field value that is empty, or holds whitespace, a double quote, an equals sign, a backslash, a control character, a line or paragraph separator, or bytes that are not UTF-8, is written double-quoted with backslash escapes, so each logged event is exactly one line.
@@ -620,6 +621,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [CONF-7] With `--version` anywhere among its arguments, the server prints one line, `cudgelvtt <version>`, to standard output and exits 0, without reading configuration, creating `data_dir` or listening. `<version>` is the build's version, a Semantic Versioning 2.0 version; every place the product shows its version shows this same string.
 - [CONF-8] `creation.mode` decides who may create chambers: `free` lets anyone ([CHAM-1]), and `danake` requires the operator's danake ([CHAM-1e]). Joining is the same in every creation mode.
 - [CONF-8b] A `creation.danake` with 1 to 7 characters left after removing hyphens and whitespace makes the server exit non-zero at startup with a message naming `creation.danake`, in every creation mode; in the `danake` mode, so does an empty one.
+- [CONF-9] `landing.source_url` is either empty or an absolute URL that starts with `http://` or `https://`, followed by a host of at least one character before any `/`, `?`, `#` or `:`, and contains no whitespace or control character. Any other value makes the server exit non-zero at startup with a message naming `landing.source_url` ([CONF-2c]).
 
 ## API — API surface
 
@@ -1023,6 +1025,12 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-82] The board's document title is the chamber's current name, and it follows every rename by any member.
 - [UI-83] The landing page, before and after the obol reveal, and a chamber's login form show `cudgelvtt <version>`, with the version of [CONF-7].
 - [UI-84] The help dialog ([UI-35]) shows `cudgelvtt <version>`, the version the client was built with, which in a build of the whole product is the version of [CONF-7].
+- [UI-87] The landing page, before and after the obol reveal, and a chamber's login form show a link to the URL in `landing.source_url` ([CONF-3]).
+- [UI-87b] The link's text is that URL without its scheme, the `://` after it, and one trailing `/`. So `https://github.com/pierec/cudgelvtt` reads `github.com/pierec/cudgelvtt`.
+- [UI-87c] Following the link on either page opens it in a new tab, and the page stays as it was, a revealed obol ([UI-10b]) or an obol typed into the login form included.
+- [UI-87d] With `landing.source_url` empty, neither the landing page nor a chamber's login form shows a source link.
+- [UI-87e] A chamber's login form shows the same source link as the landing page, with the same text ([UI-87b]).
+- *(informative)* The link sits beneath `cudgelvtt <version>` ([UI-83]) on both pages, in the same quiet style, and the referring page is not passed on. Its look is reviewed through the `landing-initial`, `landing-reveal` and join-form screenshots of `tools/shots.py`.
 
 ## TRACE — Traceability
 
@@ -1044,6 +1052,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.96: the threshold pages link to where cudgelvtt's source lives. Beneath the version line, on the landing page before and after the obol reveal and on a chamber's login form, a link points to `landing.source_url`, which defaults to `https://github.com/pierec/cudgelvtt`. The link reads the URL without its scheme and trailing slash, and opens in a new tab, so a freshly revealed obol or a half-typed one stays on screen. An operator may point it elsewhere, or set it empty to hide it on both pages, and a missing key means the default. The key keeps its `landing.` name although the login form shows the link too. A value that is not an absolute `http` or `https` URL with a host, or that holds whitespace or a control character, stops startup. The help dialog and the board's rejoin overlay show no source link. No op, wire or storage change. Reworded [CONF-3]; added [CONF-9], [UI-87] to [UI-87e].
 - v0.95: a note line can be centered, and headings come in two sizes. A line written `->text<-` is drawn without its markers, centered on its visible text within the note's text width, and so is each wrapped piece; spaces just inside the markers are dropped, the one exception to keeping every space. Centering is exact, so a centered line may sit half a column off its neighbours, while other lines keep their columns. A heading prefix comes first, so `# ->Title<-` is a centered heading and `-># Title<-` a centered line reading `# Title`; `\->` keeps the markers as written, and a line with one marker, or with anything but a heading prefix before `->`, is drawn as written. A centered line wider than an unwrapped note starts at its left edge and is clipped like other overflow. `# ` is now the larger heading and `## ` a smaller one, both bold; `### ` and deeper are drawn as written, so existing notes using them change appearance, as do existing lines between `->` and `<-`. Heading sizes are look, reviewed through screenshots; only their order is normative. No op, wire or storage change. Reworded [OBJ-9e], [OBJ-9f], [OBJ-9i], [OBJ-9k], [UI-12], [UI-13], [UI-46i]; added [OBJ-9n], [OBJ-9o], [OBJ-9p].
 - v0.94: chamber creation can be gated. `creation.mode` is `free`, the default and unchanged, or `danake`, where `POST /chambers` needs the operator's `creation.danake`, matched ignoring case, hyphens and whitespace, and refused with `invalid_danake`; a `danake` that is not a string is `invalid_payload` in every mode. A `creation.danake` of 1 to 7 characters stops startup in every mode, and an empty one in the `danake` mode. Each key in [CONF-3] now says when it is in effect; a key set while not in effect, such as `metrics.port` with metrics off or `creation.danake` in the `free` mode, has no effect but is still validated, so an invalid value stops startup either way. An unknown key in the config file stops startup, while an unknown `VTT_` environment variable is ignored, as before. The landing page asks for the danake in a "Pay the Ferryman" step; joining is unchanged. No op, snapshot or storage change; the wire change is in ADR 0061. Reworded [CHAM-1], [CONF-2c], [CONF-3], [API-4], [API-8], [UI-10d]; added [CHAM-1e] to [CHAM-1j], [CONF-8], [CONF-8b], [UI-10i], [UI-86] to [UI-86e].
 - v0.93: the popover names where its subject is drawn, under its title: `beneath` for rooms, `atop` for POIs, notes, lines and images, so it shows why front and back never lift a room over a POI. It follows the placing tool while one is active, shows for a selection all in one layer, and shows nothing for a selection that spans both. A hover tooltip explains each word. Look is reviewed through screenshots. No op, wire or storage change. Added [UI-85], [UI-85b], [UI-85c].
