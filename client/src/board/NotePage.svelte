@@ -12,7 +12,7 @@
   let { chamber, viewport }: { chamber: Chamber; viewport: ViewportSlot } = $props();
 
   const WIDTH = 560;
-  const HEIGHT = 510;
+  const HEIGHT = 544;
   const GAP = 16;
   const BELOW_BARS = 8;
   const DROP = 20;
@@ -156,5 +156,15 @@
       onblur={noteBlurred}
       onkeydown={noteKeydown}
     ></textarea>
+    <footer class="note-page-legend" use:keepsKeyboard>
+      <ul aria-label="note formatting">
+        <li><code># Heading</code></li>
+        <li><code>## Smaller</code></li>
+        <li><code>**bold**</code></li>
+        <li><code>---</code></li>
+        <li><code>-&gt;center&lt;-</code></li>
+        <li><code>\**kept**</code></li>
+      </ul>
+    </footer>
   </section>
 {/if}

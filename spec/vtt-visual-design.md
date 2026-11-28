@@ -488,3 +488,9 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     short or narrow viewports. The join page has no epigraph. "No master over
     the table" means no roles or permissions, not no GM. This amends 3 and
     42. It is reviewed through `tools/shots.py` screenshots, not scenarios.
+44. **Note legend chips.** The legend at the foot of the note page shows each
+    markup entry as a uniform chip: ink fill, bone text, a hairline border, set
+    in the obol face at 0.78rem, no per-entry font, size or weight. The chips
+    sit in one centered row at the default page width and wrap onto centered
+    rows only on windows too narrow for it. It is reviewed through
+    screenshots, not scenarios.

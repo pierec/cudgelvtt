@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The note page keeps a little legend at its foot, so nobody has to remember how to make a heading, bold words or a rule.
 - The front door now says, quietly, what lies beyond it.
 - Wrap a note line in -> and <- to sit it in the middle, and use ## for a smaller heading than #.
 - The landing page and a chamber's login form now point to where cudgelvtt lives, tucked beneath the version.

@@ -903,6 +903,19 @@
   border-bottom-color: rgb(26 26 26 / 0.25);
 }
 
+.board .note-page-legend {
+  border-top-color: rgb(26 26 26 / 0.25);
+}
+
+.board .note-page-legend code {
+  padding: 3px 6px;
+  border: 1px solid var(--hairline);
+  background: var(--ink);
+  color: var(--bone);
+  font: 0.78rem/1 var(--obol-face);
+  white-space: pre;
+}
+
 .board .note-page-field:focus-visible {
   outline: 0;
 }

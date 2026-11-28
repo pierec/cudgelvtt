@@ -13,6 +13,9 @@ canvas, #popover, #connection-banner, #resyncing { grid-area: 3 / 1; }
 .note-page { position: fixed; z-index: 20; display: flex; flex-direction: column; color-scheme: light; color: #1a1a1a; border: 1px solid #8a7754; box-shadow: 0 14px 40px rgb(0 0 0 / 0.5); }
 .note-page-header { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid rgb(26 26 26 / 0.25); font-family: "IM Fell English", Georgia, serif; }
 .note-page-spacer { flex: 1 1 auto; }
+.note-page-legend { flex: 0 0 auto; padding: 7px 10px; border-top: 1px solid rgb(26 26 26 / 0.25); user-select: none; cursor: default; }
+.note-page-legend ul { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.note-page-legend li { display: flex; }
 .note-page-field { flex: 1 1 auto; box-sizing: border-box; width: 100%; min-height: 0; margin: 0; padding: 12px; resize: none; overflow: auto; field-sizing: fixed; color-scheme: light; color: #1a1a1a; border: 0; outline: 0; background: transparent; font-family: "Courier Prime", ui-monospace, monospace; tab-size: 4; }
 #popover[hidden], #popover [hidden] { display: none; }
 #connection-banner, #resyncing { position: relative; z-index: 2; align-self: start; justify-self: center; margin: 8px 0 0; }
