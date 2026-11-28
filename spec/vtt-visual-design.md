@@ -133,10 +133,9 @@ load-bearing:
 
 No overlap with M3; can start any time once this doc is accepted.
 
-- Full-viewport layout, content centered as a single column, optically
-  slightly above true center. Landing column ~40rem so the two panels fit
-  side by side; below ~36rem they stack and the column narrows to ~24rem.
-  Join column ~24rem.
+- Full-viewport layout, content in a single column centred horizontally and
+  aligned to the top (decision 32). Landing and join share the ~26rem column
+  (decision 39), which narrows with the viewport.
 - Wordless above the doors, for mystery: the hero, then the Pirata One
   `Cudgel VTT` wordmark, then one entry panel, with no tagline or explanatory
   copy between them; the button labels carry the meaning. Wordless means no
