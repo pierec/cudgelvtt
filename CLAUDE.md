@@ -27,6 +27,7 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 | `make check` / `make check-arch` | Type-check / verify package dependencies |
 | `make gate` | Decide whether the tree may be committed: no scenario lost since `HEAD`, running the suite only when a changed path reaches it; `FULL=1` forces it |
 | `make gate FINAL=1` | Decide whether a branch may merge: also every scenario green and nothing open in `spec/vtt-defects.md`, judged on the branch's diff from `main` |
+| `make readme-shots` | Build, then retake the README screenshots in `doc/screenshots/`; one shot with `ARGS=board` |
 | `make tag` | Tag the release named by `VERSION` with its `CHANGELOG.md` section; never pushes |
 | `make hooks` | Install the pre-commit guard (once per clone) |
 | `/change <description>` | Take one change from an idea to a branch ready to merge, through the agents and the gate |

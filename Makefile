@@ -5,7 +5,7 @@ CUDGEL_VERSION := $(shell tools/build_version.sh)
 endif
 export CUDGEL_VERSION
 
-.PHONY: all build release run test client client-check client-test client-audit client-signatures lockfile-check browser test-bdd test-transport perf step-lint spec-coverage check check-arch gate tag hooks vet clean deps
+.PHONY: all build release run test client client-check client-test client-audit client-signatures lockfile-check browser test-bdd test-transport perf readme-shots step-lint spec-coverage check check-arch gate tag hooks vet clean deps
 
 all: build
 
@@ -62,6 +62,9 @@ test-transport: build
 
 perf: build
 	uv run tools/perf.py $(ARGS)
+
+readme-shots: build
+	uv run tools/readme_shots.py $(ARGS)
 
 step-lint:
 	uv run tools/step_lint.py $(ARGS)
