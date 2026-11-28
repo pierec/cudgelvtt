@@ -1,6 +1,6 @@
 # 0061. Gate chamber creation with an operator danake
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-28
 
 ## Context
