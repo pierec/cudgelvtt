@@ -31,6 +31,154 @@ Feature: Chamber lifecycle and sessions
     When a visitor creates a chamber with a 120-character name
     Then the response status is 201
 
+  @CHAM-1e @API-8 @http
+  Scenario: A chamber opens with the operator's danake
+    Given a server whose chambers open with the danake "BONE-COIN-7"
+    When a visitor creates a chamber named "Keep" with the danake "BONE-COIN-7"
+    Then the response status is 201
+    And the response has fields "id, obol, url"
+
+  @CHAM-1e @API-4 @http
+  Scenario: A wrong danake is refused
+    Given a server whose chambers open with the danake "BONE-COIN-7"
+    When a visitor creates a chamber named "Keep" with the danake "TIN-COIN-7"
+    Then the request is rejected with status 403 and code "invalid_danake"
+
+  @CHAM-1e @http
+  Scenario: A missing danake is refused
+    Given a server whose chambers open with the danake "BONE-COIN-7"
+    When a visitor creates a chamber named "Keep"
+    Then the request is rejected with status 403 and code "invalid_danake"
+
+  @CHAM-1e @http
+  Scenario: A refused danake opens no chamber
+    Given a server configured with:
+      | creation.mode   | danake      |
+      | creation.danake | BONE-COIN-7 |
+      | quotas.chambers | 1           |
+    And a visitor tried to create a chamber named "Lost" with the danake "TIN-COIN-7"
+    When a visitor creates a chamber named "Keep" with the danake "BONE-COIN-7"
+    Then the response status is 201
+
+  @CHAM-1f @http
+  Scenario Outline: Case and separators in the danake are ignored
+    Given a server whose chambers open with the danake "BONE-COIN-7"
+    When a visitor creates a chamber named "Keep" with the danake "<written>"
+    Then the response status is 201
+
+    Examples:
+      | written        |
+      | bone-coin-7    |
+      | BONECOIN7      |
+      | BO NEC-OIN 7   |
+
+  @CHAM-1g @http
+  Scenario: A danake sent to a free server is ignored
+    When a visitor creates a chamber named "Keep" with the danake "TIN-COIN-7"
+    Then the response status is 201
+
+  @CHAM-1h @http
+  Scenario Outline: A free server refuses a danake that is not a string
+    When a visitor creates a chamber named "Keep" with the JSON danake <value>
+    Then the request is rejected with status 400 and code "invalid_payload"
+
+    Examples:
+      | value     |
+      | 7         |
+      | null      |
+      | ["BONE"]  |
+
+  @CHAM-1h @http
+  Scenario Outline: A danake server refuses a danake that is not a string
+    Given a server whose chambers open with the danake "BONE-COIN-7"
+    When a visitor creates a chamber named "Keep" with the JSON danake <value>
+    Then the request is rejected with status 400 and code "invalid_payload"
+
+    Examples:
+      | value     |
+      | 7         |
+      | null      |
+      | ["BONE"]  |
+
+  @CHAM-1i @http
+  Scenario: The operator's danake stays out of the server log
+    Given a server whose chambers open with the danake "BONE-COIN-7"
+    When a visitor creates a chamber named "Keep" with the danake "BONE-COIN-7"
+    Then no server log line contains the danake "BONE-COIN-7"
+
+  @CHAM-1i @http
+  Scenario: A refused danake stays out of the server log
+    Given a server whose chambers open with the danake "BONE-COIN-7"
+    When a visitor creates a chamber named "Keep" with the danake "TIN-COIN-7"
+    Then no server log line contains the danake "TIN-COIN-7"
+
+  @CHAM-1j @http
+  Scenario: The operator's danake never reaches disk
+    Given a server whose chambers open with the danake "BONE-COIN-7"
+    And a visitor created a chamber named "Keep" with the danake "BONE-COIN-7"
+    When the server is stopped
+    Then no file in the data directory contains the danake "BONE-COIN-7"
+
+  @CHAM-1j @http
+  Scenario: No response carries the operator's danake
+    Given a server whose chambers open with the danake "BONE-COIN-7"
+    And a visitor created a chamber named "Keep" with the danake "BONE-COIN-7"
+    And a visitor tried to create a chamber named "Lost" with the danake "TIN-COIN-7"
+    When a visitor requests the path "/"
+    And a visitor requests the join form of that chamber
+    Then no response so far contains the danake "BONE-COIN-7"
+
+  @UI-86 @ui
+  Scenario: Opening a chamber on a danake server asks for the danake
+    Given a server whose chambers open with the danake "BONE-COIN-7"
+    And a visitor on the landing page
+    When the visitor creates a chamber
+    Then the landing page shows the danake step in place of the join-or-open choice
+
+  @UI-86b @ui
+  Scenario: The danake step takes focus
+    Given a server whose chambers open with the danake "BONE-COIN-7"
+    And a visitor on the landing page
+    When the visitor creates a chamber
+    Then the danake field has the focus
+
+  @UI-86c @UI-10d @ui
+  Scenario: The operator's danake reveals the obol
+    Given a server whose chambers open with the danake "BONE-COIN-7"
+    And a visitor on the danake step of the landing page
+    When the visitor pays the danake "BONE-COIN-7"
+    Then the obol is displayed
+    And the created chamber has a generated name
+
+  @UI-86d @ui
+  Scenario: A wrong danake shows the ferryman's refusal
+    Given a server whose chambers open with the danake "BONE-COIN-7"
+    And a visitor on the danake step of the landing page
+    When the visitor pays the danake "TIN-COIN-7"
+    Then the landing page alerts "The ferryman does not take that coin."
+    And the landing page still shows the danake step
+
+  @UI-86e @ui
+  Scenario Outline: Leaving the danake step returns to the choice
+    Given a server whose chambers open with the danake "BONE-COIN-7"
+    And a visitor on the danake step of the landing page
+    When the visitor leaves the danake step with <way>
+    Then the landing page shows the join-or-open choice
+    And the "Open a New Chamber" button has the focus
+
+    Examples:
+      | way             |
+      | the Back button |
+      | the Escape key  |
+
+  @CONF-8 @ui
+  Scenario: The landing page of a danake server admits a visitor with the obol alone
+    Given a server whose chambers open with the danake "BONE-COIN-7"
+    And a visitor created a chamber named "Keep" with the danake "BONE-COIN-7"
+    And a visitor on the landing page
+    When the visitor joins with the obol of that chamber
+    Then the visitor is on the board of that chamber
+
   @CHAM-2 @http
   Scenario: Chamber ids use the unambiguous alphabet
     When a visitor creates a chamber named "Keep"

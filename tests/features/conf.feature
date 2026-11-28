@@ -76,6 +76,21 @@ Feature: Server configuration
     When the server is started in that directory
     Then the server exits non-zero naming "listen.port"
 
+  @CONF-2c @http
+  Scenario: A bad metrics port stops startup while metrics are off
+    Given a working directory with "cudgelvtt.conf" containing:
+      """
+      metrics.enable = false
+      metrics.port = many
+      """
+    When the server is started in that directory
+    Then the server exits non-zero naming "metrics.port"
+
+  @CONF-2c @http
+  Scenario: An unknown environment variable is ignored
+    When the server is started with environment "VTT_LISTEN_PROT" set to "9000" on a free port
+    Then the server accepts requests
+
   @CONF-3 @http
   Scenario: The listen port comes from configuration
     When the server is started in an empty directory on a free port
@@ -314,3 +329,78 @@ Feature: Server configuration
     When the server is run with "--version"
     Then the server prints its version and exits 0
     And no "data" directory exists in the working directory
+
+  @CONF-8 @CONF-3 @http
+  Scenario: Chamber creation is free by default
+    When the server is started in an empty directory on a free port
+    And a visitor creates a chamber named "Keep"
+    Then the response status is 201
+
+  @CONF-8 @http
+  Scenario: Joining needs no danake on a danake server
+    Given a server whose chambers open with the danake "BONE-COIN-7"
+    And a visitor created a chamber named "Keep" with the danake "BONE-COIN-7"
+    When Alice joins that chamber
+    Then the response status is 200
+
+  @CONF-8 @CONF-2b @http
+  Scenario: The creation mode can be set through the environment
+    Given a server configured through the environment with:
+      | VTT_CREATION_MODE   | danake      |
+      | VTT_CREATION_DANAKE | BONE-COIN-7 |
+    When a visitor creates a chamber named "Keep"
+    Then the request is rejected with status 403 and code "invalid_danake"
+
+  @CONF-2c @CONF-8 @http
+  Scenario: An unknown creation mode stops startup
+    Given a working directory with "cudgelvtt.conf" containing:
+      """
+      creation.mode = invite
+      """
+    When the server is started in that directory
+    Then the server exits non-zero naming "creation.mode"
+
+  @CONF-8b @http
+  Scenario: A danake mode without a danake stops startup
+    Given a working directory with "cudgelvtt.conf" containing:
+      """
+      creation.mode = danake
+      """
+    When the server is started in that directory
+    Then the server exits non-zero naming "creation.danake"
+
+  @CONF-8b @http
+  Scenario: A danake shorter than eight characters stops startup
+    Given a working directory with "cudgelvtt.conf" containing:
+      """
+      creation.mode = danake
+      creation.danake = AB-CD EF-G
+      """
+    When the server is started in that directory
+    Then the server exits non-zero naming "creation.danake"
+
+  @CONF-8b @http
+  Scenario: A danake of eight characters starts the server
+    Given a working directory with "cudgelvtt.conf" containing:
+      """
+      creation.mode = danake
+      creation.danake = AB-CD EF-GH
+      """
+    When the server is started in that directory on a free port
+    Then the server accepts requests
+
+  @CONF-3 @CONF-8 @http
+  Scenario: A danake on a free server has no effect
+    Given a server configured with:
+      | creation.danake | BONE-COIN-7 |
+    When a visitor creates a chamber named "Keep"
+    Then the response status is 201
+
+  @CONF-8b @http
+  Scenario: A short danake on a free server stops startup
+    Given a working directory with "cudgelvtt.conf" containing:
+      """
+      creation.danake = AB-CD EF-G
+      """
+    When the server is started in that directory
+    Then the server exits non-zero naming "creation.danake"

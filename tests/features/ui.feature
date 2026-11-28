@@ -855,6 +855,13 @@ Feature: User interface
     When the visitor copies the obol
     Then the Copy button still reads "Copy"
 
+  @UI-10i @ui
+  Scenario: A free server opens a chamber without asking for a danake
+    Given a visitor on the landing page
+    When the visitor creates a chamber
+    Then the obol is displayed
+    And the landing page shows no danake field
+
   @CHAM-4 @ui
   Scenario: The landing page admits a visitor with the obol alone
     Given a visitor on the landing page
