@@ -2843,6 +2843,65 @@ Feature: User interface
     When Alice selects the line tool
     Then the popover is titled "placing line"
 
+  @UI-85 @mapping @ui
+  Scenario Outline: The popover names the selection's layer
+    Given a rect room "Hall" at (10, 10) sized 40 by 20
+    And a rect room "Crypt" at (60, 10) sized 40 by 20
+    And a POI "Altar" at (110, 10) sized 10 by 10
+    And a note "A" at (10, 60) sized 30 by 20
+    And a note "B" at (50, 60) sized 30 by 20
+    And a line "Rope" from (10, 130) to (100, 150)
+    And an image "Map" on the board
+    When Alice selects "<names>"
+    Then the popover names the layer "<layer>"
+
+    Examples:
+      | names       | layer   |
+      | Hall        | beneath |
+      | Altar       | atop    |
+      | A           | atop    |
+      | Rope        | atop    |
+      | Map         | atop    |
+      | Hall, Crypt | beneath |
+      | A, B        | atop    |
+
+  @UI-85 @UI-33 @mapping @ui
+  Scenario Outline: The popover names the placing tool's layer
+    When Alice selects the <tool> tool
+    Then the popover names the layer "<layer>"
+
+    Examples:
+      | tool | layer   |
+      | room | beneath |
+      | POI  | atop    |
+      | line | atop    |
+
+  @UI-85 @UI-33 @mapping @ui
+  Scenario: A placing tool's layer replaces the selection's
+    Given a rect room "Hall" at (100, 100) sized 40 by 20
+    And Alice selected "Hall"
+    When Alice selects the POI tool
+    Then the popover names the layer "atop"
+
+  @UI-85b @mapping @ui
+  Scenario: A selection spanning both layers names no layer
+    Given a rect room "Hall" at (40, 40) sized 40 by 20
+    And a note "A" at (160, 40) sized 40 by 40
+    When Alice selects "Hall, A"
+    Then the popover names no layer
+
+  @UI-85c @mapping @ui
+  Scenario Outline: The popover's layer explains itself on hover
+    Given a rect room "Hall" at (40, 40) sized 40 by 20
+    And a POI "Altar" at (160, 40) sized 10 by 10
+    When Alice selects "<names>"
+    Then the popover's layer has the tooltip "<tooltip>"
+
+    Examples:
+      | names | tooltip                                       |
+      | Hall  | drawn beneath every POI, note, line and image |
+      | Altar | drawn atop every room                         |
+
   @UI-33 @decorations @curves @mapping @ui
   Scenario: A placing tool's options replace the selection's properties
     Given a rect room "Hall" at (100, 100) sized 40 by 20
