@@ -134,6 +134,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "landing.danake": _name("textbox", "Danake"),
     "landing.open": _name("button", "Open the Chamber"),
     "landing.back": _name("button", "Back"),
+    "links": lambda page: page.locator("a[href]"),
     "landing.alert": lambda page: page.get_by_role("alert").filter(has_text=re.compile(r"\S")).first,
 }
 
@@ -2094,6 +2095,37 @@ class Chamber:
 
     def obol_warning_visible(self) -> bool:
         return self.loc("landing.obol_warning").is_visible()
+
+    def _source_link_indices(self) -> list[int]:
+        """Positions among the page's links of the visible ones leading off this server ([UI-87])."""
+        return self.loc("links").evaluate_all(
+            """links => links
+                .map((link, index) => ({link, index}))
+                .filter(({link}) => new URL(link.href, location.href).origin !== location.origin && link.checkVisibility())
+                .map(({index}) => index)"""
+        )
+
+    def source_links(self) -> list[tuple[str, str]]:
+        """Each visible link leading off this server, as its target and its text."""
+        links = self.loc("links")
+        return [(links.nth(i).get_attribute("href") or "", links.nth(i).inner_text().strip()) for i in self._source_link_indices()]
+
+    def follow_source_link(self) -> Page:
+        """Click the one link leading off this server, with every off-server request stubbed; returns the tab it opened."""
+        indices = self._source_link_indices()
+        assert len(indices) == 1, f"expected one source link, found {self.source_links()}"
+        origin = self.vtt.server.base
+        self.context.route(lambda url: not url.startswith(origin), lambda route: route.fulfill(status=200, content_type="text/html", body="<title>stub</title>"))
+
+        try:
+            with self.context.expect_page(timeout=5000) as opened:
+                self.loc("links").nth(indices[0]).click()
+        except PlaywrightError as error:
+            raise AssertionError(f"following the source link opened no new tab; this tab is at {self.page.url}") from error
+
+        tab = opened.value
+        tab.wait_for_load_state()
+        return tab
 
     def copy_obol(self) -> None:
         self.loc("landing.copy_obol").click()

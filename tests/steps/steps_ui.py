@@ -44,6 +44,7 @@ NULLABLE_SEAM_MEMBERS = ("drawing", "sizeReadout")
 SEAM_MEMBER = ENUM("member", "model", "renderList", "worldToScreen", "notices", "undoDepth", "redoDepth", "selection", "tool", "view", "snapping", "beckons", *NULLABLE_SEAM_MEMBERS)
 PAN_METHODS = {"space-drag": "space-drag", "a middle-drag": "middle-drag", "a right-drag": "right-drag"}
 WRONG_OBOL = "WRONG0000"
+TYPED_OBOL = "K7MPQ2RX-9ZDHT4WNB"
 NOT_THE_OBOL = "not the obol"
 OTHER_CHAMBER_NAME = "Elsewhere"
 QUIET_SECONDS = 0.5
@@ -2269,6 +2270,71 @@ def _(vtt: Vtt):
     page = vtt.chamber_page(VISITOR)
     shown = f"cudgelvtt {binary_version()}"
     expect_eventually(lambda: page.shows_text(shown), RECEIVE_SECONDS, f"the visitor's page showing {shown!r}")
+
+
+@given(rx("a server whose landing source is {url}", url=QUOTED("url")))
+def _(vtt: Vtt, url: str):
+    vtt.server.configure("landing.source_url", url)
+
+
+@given("a server with an empty landing source")
+def _(vtt: Vtt):
+    vtt.server.configure("landing.source_url", "")
+
+
+@given("the visitor created a chamber there")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    page.create_chamber_from_landing()
+    expect_eventually(lambda: OBOL.search(page.obol_text()), RECEIVE_SECONDS, "an obol appearing in the obol region")
+
+
+@then(rx("the {where} links to {url} reading {text}", where=ENUM("where", "landing page", "login form"), url=QUOTED("url"), text=QUOTED("text")))
+def _(vtt: Vtt, where: str, url: str, text: str):
+    page = vtt.chamber_page(VISITOR)
+    if where == "landing page":
+        assert page.path == "/", f"the visitor is at {page.path}, not the landing page"
+    else:
+        assert page.path == vtt.current_chamber.path, f"the visitor is at {page.path}, not the chamber's login form"
+        assert page.loc("join.obol").is_visible(), "the visitor's page shows no Obol field"
+    expect_eventually(lambda: page.source_links() == [(url, text)], RECEIVE_SECONDS, f"one source link to {url!r} reading {text!r}, not {page.source_links()}")
+
+
+@then("the visitor's page shows no source link")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    shown = f"cudgelvtt {binary_version()}"
+    expect_eventually(lambda: page.shows_text(shown), RECEIVE_SECONDS, f"the visitor's page showing {shown!r}")
+    assert page.source_links() == [], f"the visitor's page shows source links {page.source_links()}"
+
+
+@given("the visitor typed an obol without entering it")
+def _(vtt: Vtt, ui_memo: JSON):
+    page = vtt.chamber_page(VISITOR)
+    page.loc("join.obol").fill(TYPED_OBOL)
+    ui_memo["typed_obol"] = TYPED_OBOL
+
+
+@when("the visitor follows the source link")
+def _(vtt: Vtt, ui_memo: JSON):
+    page = vtt.chamber_page(VISITOR)
+    ui_memo["source_from"] = page.page.url
+    ui_memo["source_tab"] = page.follow_source_link()
+
+
+@then(rx("{url} opens in a new tab", url=QUOTED("url")))
+def _(vtt: Vtt, ui_memo: JSON, url: str):
+    tab = ui_memo["source_tab"]
+    assert tab.url == url, f"the new tab is at {tab.url!r}, not {url!r}"
+    page = vtt.chamber_page(VISITOR)
+    page.page.wait_for_timeout(1)
+    assert page.page.url == ui_memo["source_from"], f"the visitor's tab moved from {ui_memo['source_from']} to {page.page.url}"
+
+
+@then("the visitor's obol field still holds the typed obol")
+def _(vtt: Vtt, ui_memo: JSON):
+    held = vtt.chamber_page(VISITOR).loc("join.obol").input_value()
+    assert held == ui_memo["typed_obol"], f"the obol field holds {held!r}, not {ui_memo['typed_obol']!r}"
 
 
 @then("the help is closed")

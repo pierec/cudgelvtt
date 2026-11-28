@@ -1,6 +1,7 @@
 """Step definitions: conf."""
 
 import shlex
+from html.parser import HTMLParser
 from http.client import HTTPConnection
 
 from pytest_bdd import given, then, when
@@ -85,6 +86,12 @@ def _(vtt: Vtt, name: str):
 def _(vtt: Vtt, name: str, value: str):
     vtt.server.set_env(name, value)
     start_expecting_serving(vtt)
+
+
+@when(rx("the server is started with environment {name} set to {value}", name=QUOTED("name"), value=QUOTED("value")))
+def _(vtt: Vtt, name: str, value: str):
+    vtt.server.set_env(name, value)
+    vtt.server.start(wait_ready=False)
 
 
 @when(rx("the server is run with {args}", args=QUOTED("args")))
@@ -318,3 +325,25 @@ def _(vtt: Vtt, who: str, moment: str, owner: str):
 def _(vtt: Vtt):
     fields = expect_logged_entry(vtt.server.log, CHAMBER_FLUSHED, None, 0, id=vtt.current_chamber.id)
     assert REQUEST_ID not in fields, f"the line logged for the chamber's storage write carries a request id: {fields}"
+
+
+class LinkTargets(HTMLParser):
+    """The `href` of every link in a page."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.hrefs: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        href = dict(attrs).get("href")
+        if tag == "a" and href is not None:
+            self.hrefs.append(href)
+
+
+@then(rx("the landing page response links to {url}", url=QUOTED("url")))
+def _(vtt: Vtt, url: str):
+    reply = vtt.reply
+    assert reply.status == 200, f"the landing page answered {reply.status} {reply.text}"
+    links = LinkTargets()
+    links.feed(reply.text)
+    assert url in links.hrefs, f"the landing page links to {links.hrefs}, not {url!r}"
