@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 601/601. Scenarios passing: 1089/1089.
+IDs green: 604/604. Scenarios passing: 1104/1104.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -115,17 +115,20 @@ IDs green: 601/601. Scenarios passing: 1089/1089.
 | OBJ-7 | GREEN | 2 | http |
 | OBJ-9 | GREEN | 2 | http |
 | OBJ-9b | GREEN | 1 | http |
-| OBJ-9c | GREEN | 2 | ui |
+| OBJ-9c | GREEN | 3 | ui |
 | OBJ-9d | GREEN | 4 | ui |
-| OBJ-9e | GREEN | 4 | ui |
-| OBJ-9f | GREEN | 4 | ui |
-| OBJ-9g | GREEN | 3 | ui |
-| OBJ-9h | GREEN | 2 | ui |
+| OBJ-9e | GREEN | 5 | ui |
+| OBJ-9f | GREEN | 9 | ui |
+| OBJ-9g | GREEN | 5 | ui |
+| OBJ-9h | GREEN | 3 | ui |
 | OBJ-9i | GREEN | 1 | ui |
 | OBJ-9j | GREEN | 1 | ui |
-| OBJ-9k | GREEN | 3 | ui |
-| OBJ-9l | GREEN | 2 | ui |
+| OBJ-9k | GREEN | 5 | ui |
+| OBJ-9l | GREEN | 3 | ui |
 | OBJ-9m | GREEN | 1 | ui |
+| OBJ-9n | GREEN | 9 | ui |
+| OBJ-9o | GREEN | 1 | ui |
+| OBJ-9p | GREEN | 1 | ui |
 | OBJ-10 | GREEN | 2 | http |
 | OBJ-10b | GREEN | 2 | ui |
 | OBJ-13 | GREEN | 4 | http |
@@ -525,7 +528,7 @@ IDs green: 601/601. Scenarios passing: 1089/1089.
 | UI-46f | GREEN | 3 | ui |
 | UI-46g | GREEN | 1 | ui |
 | UI-46h | GREEN | 1 | ui |
-| UI-46i | GREEN | 2 | ui |
+| UI-46i | GREEN | 3 | ui |
 | UI-46j | GREEN | 1 | ui |
 | UI-46k | GREEN | 1 | ui |
 | UI-46l | GREEN | 2 | ui |
@@ -890,16 +893,30 @@ IDs green: 601/601. Scenarios passing: 1089/1089.
 | obj.feature | A tab in a note advances to the next tab stop | PASS |
 | obj.feature | A long line of an unwrapped note stays one line | PASS |
 | obj.feature | A line wider than an unwrapped note is clipped | PASS |
-| obj.feature | A note line starting with hashes and a space is a heading | PASS |
+| obj.feature | A note line starting with one or two hashes and a space is a heading | PASS |
+| obj.feature | Three hashes are drawn as written | PASS |
 | obj.feature | A hash without a space is drawn as written | PASS |
 | obj.feature | Four hashes are drawn as written | PASS |
 | obj.feature | A heading line is taller than a body line | PASS |
+| obj.feature | A level-1 heading is taller than a level-2 heading | PASS |
+| obj.feature | A level-2 heading is taller than a body line | PASS |
 | obj.feature | Text between double asterisks is drawn bold | PASS |
 | obj.feature | An unclosed double asterisk is drawn as written | PASS |
 | obj.feature | Bold markers take no width | PASS |
 | obj.feature | A line of dashes is drawn as a rule | PASS |
 | obj.feature | A table separator row is not a rule | PASS |
 | obj.feature | A backslash keeps a marker as written | PASS |
+| obj.feature | A line between arrow markers is drawn centered | PASS |
+| obj.feature | Spaces just inside the arrow markers are dropped | PASS |
+| obj.feature | A centered line can hold bold text | PASS |
+| obj.feature | Each wrapped piece of a centered line is centered on its own text | PASS |
+| obj.feature | A heading line can be centered | PASS |
+| obj.feature | A hash inside the arrow markers is drawn as written | PASS |
+| obj.feature | Dashes inside the arrow markers are not a rule | PASS |
+| obj.feature | A line with one arrow marker is drawn as written | PASS |
+| obj.feature | An indented line in arrow markers is drawn as written | PASS |
+| obj.feature | Bold around the arrow markers leaves them as written | PASS |
+| obj.feature | A centered line wider than an unwrapped note starts at its left edge | PASS |
 | obj.feature | Other markup in a note is drawn as written | PASS |
 | obj.feature | A heading counts its larger height toward clipping | PASS |
 | obj.feature | An image references its uploaded file | PASS |
@@ -1376,6 +1393,7 @@ IDs green: 601/601. Scenarios passing: 1089/1089.
 | ui.feature | A double-click places the caret in the drawn text | PASS |
 | ui.feature | The caret skips hidden bold markers | PASS |
 | ui.feature | The caret follows a wrapped line | PASS |
+| ui.feature | The caret follows a centered heading | PASS |
 | ui.feature | Selecting another object closes the note page | PASS |
 | ui.feature | Clicking empty board closes the note page | PASS |
 | ui.feature | Esc closes the note page and keeps the note selected | PASS |
