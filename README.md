@@ -29,7 +29,7 @@ A board in play
 
 This project is largely me trying to figure out the whole "agentic coding" thing while producing something useful at the same time. I came to the conclusion that the only way to explore sustained, long-term development work with AI is to build something I would actually want to use, and therefore care about enough to keep hacking at. Pardon the slop. Finding a good strategy for cleaning things up is the next big milestone.
 
-That said, I'm very happy with the end result! Cudgel VTT was born from my frustration with the lack of simple software for running RPGs online the way **I** like. I found the other options too complex, too fiddly, too limiting, or too full of stuff that distracts from the experience. It either a bit too little or way too much for me. The premise of Cudgel VTT is a pared-down toolset with a couple of simple primitives that users can assign their own meaning to, and to make those primitives as non-fiddly as possible. Another big point for me was to keep onboarding as simple as possible. Grab an obol, hit "join", boom, done. No signups, no bullshit.
+That said, I'm very happy with the end result! Cudgel VTT was born from my frustration with the lack of simple software for running RPGs online the way **I** like. The premise of Cudgel VTT is a pared-down toolset with a couple of simple primitives that users can assign their own meaning to, and to make those primitives as non-fiddly as possible. Another big point for me was to keep onboarding as simple as possible. Grab an obol, hit "join", boom, done. No signups, no bullshit.
 
 The time I saved on writing code went into session prep. ;)
 
