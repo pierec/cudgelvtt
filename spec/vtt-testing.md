@@ -86,7 +86,7 @@ pytest-bdd resolves step definitions only from the test module, conftests, and p
 - "During the gesture" means since `Vtt.begin_when`, which marks every open page. `await_seq(n)` returns when the event stream has delivered `seq` n to the page, because [UI-13] does not expose the applied `seq`.
 - Gestures that end in a release settle by default; the others are raw. `settle()` waits until the tab's ops and uploads are answered and echoed; `barrier()` additionally waits for the model to stop changing and backs every negative or zero-count assertion.
 - The client must use the page's `fetch` for ops and for the event stream. Op POSTs are also counted from the network, and `sent_ops` fails if the probe and the network disagree (for instance a client posting from a Worker).
-- Clicks target `pick_point(id)`: the first of a line's path segment midpoints, the object's center, edge midpoints and corners inset about 3 px, outline vertices inset, and a coarse grid over the outline, that lies in the object's drawn outline (`outline`, or `radii` for an ellipse, else `corners`) and under no later `renderList` entry's drawn outline. `place_note` clicks the next free point of a lattice.
+- Clicks target `pick_point(id)`: the first of a line's path segment midpoints, the object's center, edge midpoints and corners inset about 3 px, outline vertices inset, and a coarse grid over the outline, that lies in the object's drawn outline (`outline`, or `radii` for an ellipse, else `corners`), under no later `renderList` entry's drawn outline, and not covered by the popover or other chrome (`elementFromPoint` is the canvas). `place_note` clicks the next free point of a lattice.
 
 ## UI contract for tests
 

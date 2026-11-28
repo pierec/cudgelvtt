@@ -632,6 +632,11 @@ class Chamber:
         sx, sy = self.world_to_screen(point)
         return 0 <= sx <= box["width"] and 0 <= sy <= box["height"]
 
+    def _canvas_on_top(self, point: Point) -> bool:
+        """Whether the canvas, not a popover, bar or notice, is the element a member would press at this world point."""
+        x, y = self.screen_point(point)
+        return bool(self._eval("([x, y]) => document.elementFromPoint(x, y)?.tagName === 'CANVAS'", [x, y]))
+
     def screen_point(self, point: Point) -> Point:
         """Viewport coordinates of a world point: `worldToScreen` is canvas-relative, the mouse is not."""
         box = self._canvas_box()
@@ -1098,7 +1103,7 @@ class Chamber:
         return candidates
 
     def pick_point(self, object_id: str) -> Point:
-        """A world point where a click lands on this object: on a line's path or inside its drawn outline, on screen, under no later object."""
+        """A world point where a click lands on this object: on a line's path or inside its drawn outline, on screen, under no later object and not under the popover or other chrome."""
         entries = self.render_list()
         index = next((i for i, e in enumerate(entries) if e["id"] == object_id), None)
         assert index is not None, f"{object_id} is not in {self.name}'s render list"
@@ -1108,7 +1113,7 @@ class Chamber:
         for candidate, on_path in self._pick_candidates(entry):
             if not (on_path or _hit(entry, candidate)):
                 continue
-            if any(_hit_near(other, candidate) for other in above) or not self._on_screen(candidate):
+            if any(_hit_near(other, candidate) for other in above) or not self._on_screen(candidate) or not self._canvas_on_top(candidate):
                 continue
             return candidate
         raise AssertionError(f"no point of {object_id} is clickable in {self.name}'s view (covered or off-screen)")
