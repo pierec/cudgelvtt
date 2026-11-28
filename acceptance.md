@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 604/604. Scenarios passing: 1104/1104.
+IDs green: 610/610. Scenarios passing: 1115/1115.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -316,9 +316,9 @@ IDs green: 604/604. Scenarios passing: 1104/1104.
 | MEM-4b | GREEN | 1 | http |
 | CONF-1 | GREEN | 2 | http |
 | CONF-2 | GREEN | 2 | http |
-| CONF-2b | GREEN | 4 | http |
-| CONF-2c | GREEN | 5 | http |
-| CONF-3 | GREEN | 7 | http |
+| CONF-2b | GREEN | 5 | http |
+| CONF-2c | GREEN | 6 | http |
+| CONF-3 | GREEN | 8 | http |
 | CONF-4 | GREEN | 2 | http |
 | CONF-4b | GREEN | 2 | http |
 | CONF-4c | GREEN | 3 | http |
@@ -337,6 +337,7 @@ IDs green: 604/604. Scenarios passing: 1104/1104.
 | CONF-7 | GREEN | 4 | http |
 | CONF-8 | GREEN | 6 | http, ui |
 | CONF-8b | GREEN | 4 | http |
+| CONF-9 | GREEN | 2 | http |
 | API-1 | GREEN | 8 | http |
 | API-2 | GREEN | 4 | http |
 | API-3 | GREEN | 2 | http |
@@ -608,6 +609,11 @@ IDs green: 604/604. Scenarios passing: 1104/1104.
 | UI-82 | GREEN | 1 | ui |
 | UI-83 | GREEN | 3 | ui |
 | UI-84 | GREEN | 1 | ui |
+| UI-87 | GREEN | 3 | ui |
+| UI-87b | GREEN | 3 | ui |
+| UI-87c | GREEN | 2 | ui |
+| UI-87d | GREEN | 2 | ui |
+| UI-87e | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -796,6 +802,12 @@ IDs green: 604/604. Scenarios passing: 1104/1104.
 | conf.feature | A danake of eight characters starts the server | PASS |
 | conf.feature | A danake on a free server has no effect | PASS |
 | conf.feature | A short danake on a free server stops startup | PASS |
+| conf.feature | A landing source that is not a web address stops startup | PASS |
+| conf.feature | A plain http landing source starts the server | PASS |
+| conf.feature | The landing source can be set through the environment | PASS |
+| conf.feature | An operator's landing source replaces the default | PASS |
+| conf.feature | An empty landing source hides the link | PASS |
+| conf.feature | An empty landing source hides the login form's link | PASS |
 | line.feature | A line can be added inside a room | PASS |
 | line.feature | A line can be moved into a room | PASS |
 | line.feature | A line naming a note as its parent is refused | PASS |
@@ -1565,6 +1577,11 @@ IDs green: 604/604. Scenarios passing: 1104/1104.
 | ui.feature | The landing page shows the server's version | PASS |
 | ui.feature | The revealed-obol page shows the server's version | PASS |
 | ui.feature | The chamber login form shows the server's version | PASS |
+| ui.feature | The landing page links to the source repository | PASS |
+| ui.feature | The revealed-obol page links to the source repository | PASS |
+| ui.feature | Following the source link keeps the revealed obol on screen | PASS |
+| ui.feature | The chamber login form links to the source repository | PASS |
+| ui.feature | Following the login form's source link keeps the typed obol | PASS |
 | ui.feature | A placing tool shows its options | PASS |
 | ui.feature | A tool without options shows no popover | PASS |
 | ui.feature | The popover names the placing tool | PASS |
