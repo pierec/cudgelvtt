@@ -215,10 +215,10 @@ Feature: Operations
     Then the op is rejected with status 422 and code "unknown_kind"
     And Bob receives no op within 1 second
 
-  @OPS-10a @http
+  @OPS-14 @http
   Scenario: A parent naming no object is rejected
     When Alice adds a note "Scrap" with parent "Nowhere"
-    Then the op is rejected with status 422 and code "parent_not_room"
+    Then the op is rejected with status 422 and code "parent_not_container"
 
   @OPS-10y @mapping @http
   Scenario: Attaching to an unknown object is rejected
@@ -425,7 +425,7 @@ Feature: Operations
   @OPS-12c @http
   Scenario: A batch is rejected with the code of its rejected op
     When Alice sends a batch adding a note "A" at (10, 10) and a note "B" inside the missing room "Nowhere"
-    Then the op is rejected with status 422 and code "parent_not_room"
+    Then the op is rejected with status 422 and code "parent_not_container"
 
   @OPS-12c @http
   Scenario: A rejected op rejects the whole batch

@@ -122,6 +122,15 @@ Feature: Beckon
     Then Bob's board lights a spot at (250, 60)
     And Bob sees a beckon notice reading "Alice beckons to a spot"
 
+  @BECKON-1 @FRAME-11b @ui
+  Scenario: Beckoning a frame's empty interior beckons the frame
+    Given a board open for Alice
+    And a board open for Bob in the same chamber
+    And a frame "Keep" at (20, 20) sized 200 by 140 labelled "Lower Abbey"
+    When Alice clicks (60, 120) with the beckon tool
+    Then Bob's board lights "Keep"
+    And Bob sees a beckon notice reading "Alice beckons to the Lower Abbey"
+
   @BECKON-1b @ui
   Scenario: A click inside a room beckons the room
     Given a board open for Alice

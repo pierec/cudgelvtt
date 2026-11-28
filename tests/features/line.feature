@@ -19,11 +19,11 @@ Feature: Lines
       When Alice patches "Rope" with parent "Hall" at (10, 5)
       Then Bob receives an update of "Rope" with parent "Hall" at (10, 5)
 
-    @OPS-10a @mapping @http
+    @OPS-14 @mapping @http
     Scenario: A line naming a note as its parent is refused
       Given a note "Scrap" at (300, 300)
       When Alice adds a line "Rope" with parent "Scrap"
-      Then the op is rejected with status 422 and code "parent_not_room"
+      Then the op is rejected with status 422 and code "parent_not_container"
 
     @LINE-2 @mapping @http
     Scenario Outline: A line end can attach to any other kind of object
@@ -42,6 +42,12 @@ Feature: Lines
     Scenario: A line end cannot attach to another line
       Given a line "Rope" from (0, 0) to (40, 20)
       When Alice adds a line "Cord" from (0, 0) to "Rope"
+      Then the op is rejected with status 422 and code "invalid_attachment"
+
+    @LINE-2 @OPS-10y @mapping @http
+    Scenario: A line end cannot attach to a frame
+      Given a frame "Keep" at (100, 100) sized 200 by 150
+      When Alice adds a line "Rope" from (0, 0) to "Keep"
       Then the op is rejected with status 422 and code "invalid_attachment"
 
     @LINE-3 @mapping @http
@@ -179,6 +185,13 @@ Feature: Lines
     Scenario: A freshly drawn line attaches its first end
       When Alice drags with the line tool from (125, 105) to (200, 150)
       Then the first end of the new line is attached to "Hall" in Alice's model
+
+    @LINE-5 @mapping @ui
+    Scenario: A line end released on a frame's border stays free
+      Given a frame "Keep" at (20, 20) sized 60 by 40
+      And a line "Rope" from (200, 150) to (230, 150)
+      When Alice drags the last end of "Rope" to (50, 60)
+      Then the last end of "Rope" is Free in Alice's model
 
     @LINE-5 @mapping @ui
     Scenario: The topmost object under the end wins

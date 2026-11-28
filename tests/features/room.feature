@@ -162,17 +162,17 @@ Feature: Room semantics
     Background:
       Given a chamber with Alice and Bob connected
 
-    @ROOM-1 @OPS-10a @http
+    @ROOM-1 @OPS-14 @http
     Scenario: A note cannot be the parent of an object
       Given a note "Box" at (0, 0)
       When Alice adds a note "Scrap" at (1, 1) with parent "Box"
-      Then the op is rejected with status 422 and code "parent_not_room"
+      Then the op is rejected with status 422 and code "parent_not_container"
 
-    @ROOM-1b @OPS-10b @http
-    Scenario: A room cannot have a parent
+    @ROOM-1b @OPS-15 @http
+    Scenario: A room cannot stand in a room
       Given a rect room "Hall" at (0, 0) sized 40 by 20
       When Alice adds a rect room "Hut" with parent "Hall"
-      Then the op is rejected with status 422 and code "room_cannot_have_parent"
+      Then the op is rejected with status 422 and code "invalid_parent"
 
     @ROOM-1 @OBJ-15 @mapping @http
     Scenario: A POI can stand in a room
@@ -279,6 +279,27 @@ Feature: Room semantics
       And Alice selected "Hall"
       When Alice deletes the selection
       Then "Rope" is gone from Alice's board
+
+    @ROOM-7b @ui
+    Scenario: Resizing a room from its top-left corner leaves its children in place
+      Given a board open for Alice in a new chamber
+      And a rect room "Hall" at (40, 40) sized 100 by 80
+      And a note "Scrap" at (20, 20) sized 10 by 10 inside "Hall"
+      And Alice selected "Hall"
+      When Alice drags the top-left handle of "Hall" to (20, 30)
+      Then Alice's render list has the center of "Scrap" at (65, 65)
+
+    @ROOM-7b @UNDO-3 @ui
+    Scenario: Undoing a room resize restores its children's coordinates
+      Given a board open for Alice in a new chamber
+      And a rect room "Hall" at (40, 40) sized 100 by 80
+      And a note "Scrap" at (20, 20) sized 10 by 10 inside "Hall"
+      And Alice selected "Hall"
+      And Alice dragged the top-left handle of "Hall" to (20, 30)
+      When Alice presses undo
+      Then Alice's last op sent is a batch of 2 updates
+      And "Scrap" is at (20, 20) in Alice's model
+      And "Hall" is at (40, 40) in Alice's model
 
     @ROOM-7 @http
     Scenario: Shrinking a room strands children without changing them

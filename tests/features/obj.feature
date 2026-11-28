@@ -106,6 +106,7 @@ Feature: Object model
       | room    |
       | line    |
       | poi     |
+      | frame   |
 
   @OBJ-6 @mapping @http
   Scenario Outline: Each kind can be added
@@ -119,6 +120,7 @@ Feature: Object model
       | image   |
       | note    |
       | poi     |
+      | frame   |
 
   @OBJ-7 @mapping @http
   Scenario Outline: Rooms accept every preset shape
@@ -500,3 +502,4 @@ Feature: Object model
       | poi     |
       | line    |
       | image   |
+      | frame   |

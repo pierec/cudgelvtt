@@ -15,6 +15,7 @@ Feature: User interface
       | pan        |
       | select     |
       | room       |
+      | frame      |
       | POI        |
       | note       |
       | line       |
@@ -64,6 +65,7 @@ Feature: User interface
       | 1   | pan    |
       | 2   | select |
       | 3   | room   |
+      | R   | frame  |
       | Q   | POI    |
       | W   | note   |
       | E   | line   |
@@ -91,6 +93,7 @@ Feature: User interface
       | pan    | 1   |
       | select | 2   |
       | room   | 3   |
+      | frame  | R   |
       | POI    | Q   |
       | note   | W   |
       | line   | E   |
@@ -2076,6 +2079,11 @@ Feature: User interface
     When Alice drags a box with the room tool from (100, 100) to (200, 160)
     Then the select tool is active
 
+  @UI-24g @ui
+  Scenario: Drawing a frame returns to the select tool
+    When Alice drags a box with the frame tool from (100, 100) to (200, 160)
+    Then the select tool is active
+
   @UI-24g @mapping @ui
   Scenario: Placing a POI returns to the select tool
     When Alice clicks (150, 150) with the POI tool
@@ -2244,6 +2252,11 @@ Feature: User interface
   Scenario: Drawing a room shows its size
     When Alice holds a box with the room tool from (100, 100) to (140, 130) without releasing
     Then Alice's size readout shows "40 × 30"
+
+  @UI-25 @ui
+  Scenario: Drawing a frame shows its size
+    When Alice holds a box with the frame tool from (100, 100) to (160, 140) without releasing
+    Then Alice's size readout shows "60 × 40"
 
   @UI-25b @mapping @ui
   Scenario: Resizing a POI shows its size
@@ -2878,6 +2891,7 @@ Feature: User interface
     Examples:
       | tool  | options                                |
       | room  | "w, h, shape, color"                   |
+      | frame | "weight, dash, color"                  |
       | POI   | "w, h, shape, color"                   |
       | line  | "weight, dash, double, crossed, color" |
 
@@ -2898,10 +2912,11 @@ Feature: User interface
     Then the popover is titled "<title>"
 
     Examples:
-      | tool | title        |
-      | room | placing room |
-      | POI  | placing POI  |
-      | line | placing line |
+      | tool  | title         |
+      | room  | placing room  |
+      | frame | placing frame |
+      | POI   | placing POI   |
+      | line  | placing line  |
 
   @UI-61 @mapping @ui
   Scenario Outline: The popover names the selection
@@ -2953,10 +2968,11 @@ Feature: User interface
     Then the popover names the layer "<layer>"
 
     Examples:
-      | tool | layer   |
-      | room | beneath |
-      | POI  | atop    |
-      | line | atop    |
+      | tool  | layer   |
+      | room  | beneath |
+      | frame | atop    |
+      | POI   | atop    |
+      | line  | atop    |
 
   @UI-85 @UI-33 @mapping @ui
   Scenario: A placing tool's layer replaces the selection's
@@ -2980,9 +2996,9 @@ Feature: User interface
     Then the popover's layer has the tooltip "<tooltip>"
 
     Examples:
-      | names | tooltip                                       |
-      | Hall  | drawn beneath every POI, note, line and image |
-      | Altar | drawn atop every room                         |
+      | names | tooltip                                              |
+      | Hall  | drawn beneath every POI, note, line, image and frame |
+      | Altar | drawn atop every room                                |
 
   @UI-33 @decorations @curves @mapping @ui
   Scenario: A placing tool's options replace the selection's properties
@@ -3451,6 +3467,7 @@ Feature: User interface
       | 1                | pan tool                 |
       | 2                | select tool              |
       | 3                | room tool                |
+      | R                | frame tool               |
       | Q                | POI tool                 |
       | W                | note tool                |
       | E                | line tool                |

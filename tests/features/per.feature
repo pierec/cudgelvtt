@@ -109,6 +109,16 @@ Feature: Persistence
     And Alice reconnects
     Then Alice's snapshot has "Rope" with decorations "double, crossed"
 
+  @PER-3 @OBJ-18 @http
+  Scenario: A restart keeps a frame and its children
+    Given a chamber with Alice connected
+    And a frame "Keep" at (100, 100) sized 200 by 150 labelled "Lower Abbey"
+    And a note "Scrap" at (5, 6) inside "Keep"
+    When the server restarts
+    And Alice reconnects
+    Then Alice's snapshot has "Scrap" at (5, 6) inside "Keep"
+    And Alice's snapshot has "Keep" labelled "Lower Abbey"
+
   @ROOM-6c @PER-3 @http
   Scenario: A restart keeps a cascaded delete
     Given a chamber with Alice connected

@@ -523,6 +523,18 @@ Feature: Synchronization
     And Alice's held ops go through
     Then Alice sent exactly 1 op during the gesture
 
+  @SYNC-16d @ui
+  Scenario: A cancelled frame add drops its children
+    Given a board open for Alice containing a note "Scrap" at (40, 40)
+    And Alice's op requests are held
+    When Alice drags "Scrap" to (100, 120)
+    And Alice drags a box with the frame tool from (180, 40) to (270, 110)
+    And Alice clicks (220, 70) with the POI tool
+    And Alice clicks (190, 50) with the select tool
+    And Alice deletes the selection
+    And Alice's held ops go through
+    Then Alice sent exactly 1 op during the gesture
+
   @SYNC-16f @ui
   Scenario: A peer's edit leaves an unposted move intact
     Given a board open for Alice containing a note "Scrap" at (40, 40)

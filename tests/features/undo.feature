@@ -136,6 +136,15 @@ Feature: Undo and redo
     When Alice presses undo
     Then the last end of "Rope" is attached to "Scrap" in Alice's model
 
+  @UNDO-7e @ui
+  Scenario: Undoing a frame delete returns its children to it
+    Given a frame "Keep" at (100, 100) sized 100 by 80
+    And a note "Scrap" at (5, 6) inside "Keep"
+    And Alice deleted "Keep"
+    When Alice presses undo
+    Then "Scrap" is a child of "Keep" in Alice's model
+    And "Scrap" is at (5, 6) in Alice's model
+
   @UNDO-14 @ROOM-6c @ui
   Scenario: A re-added child blocks the room delete undo
     Given a rect room "Hall" at (100, 100) sized 40 by 20
