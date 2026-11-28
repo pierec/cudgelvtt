@@ -446,3 +446,10 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     bars' last row rather than at a fixed offset. At 800 px and wider the
     board looks exactly as before; this is checked by comparing screenshots
     with main.
+
+## Decisions taken (2026-11-28, layer line)
+
+41. **The popover's layer line.** Under the title, inside the title's hairline
+    rule, one line in the italic body face in `--ash` names the layer
+    (`beneath` or `atop`, spec v0.93). It never carries digits: IM Fell's
+    old-style "1" reads like "ı".

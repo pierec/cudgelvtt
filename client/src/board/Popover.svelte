@@ -7,7 +7,7 @@
   import { selectedObjects } from "../state/selected";
   import { colorGroupOf, colorsKey, isHexColor, loadColors, presetsOf, rememberColor, swatchColors } from "../state/colors";
   import { keepsKeyboard, keepsLabelKeyboard, shownValue, typedValue } from "./fields";
-  import { inspectorTitle } from "./inspector";
+  import { inspectorTitle, LAYER_TOOLTIPS } from "./inspector";
 
   // An inspector titled with what it edits ([UI-61]). While a placing tool is active it shows that tool's options,
   // whatever is selected, with the placed size while the tool's shape has a box ([UI-33], [UI-33b], [UI-33g]);
@@ -16,7 +16,7 @@
   // lone line ([UI-56], [UI-57], [UI-79], [UI-58]), and the reordering and delete buttons for any selection. A note's
   // text and wrap live on its own page ([UI-42], [UI-46g]); a swatch row under the color input shows the committed
   // colors of its group followed by its presets: pastels for rooms and POIs, inks for lines ([UI-22b], [UI-22e],
-  // [UI-47], [UI-47e]).
+  // [UI-47], [UI-47e]). Under the title, the layer it draws on: rooms beneath, everything else atop ([UI-85]).
 
   let { chamber }: { chamber: Chamber } = $props();
 
@@ -144,10 +144,13 @@
 </script>
 
 <form id="popover" class="dr" class:bare={!toolKind && !current} aria-label="properties" hidden={!toolKind && selected.length === 0} onsubmit={(event) => event.preventDefault()}>
-  <h2 class="inspector-title" class:placing={toolKind !== undefined}>
-    <span class="inspector-mode">{title.mode}</span>
-    <span class="inspector-kind">{title.subject}</span>
-  </h2>
+  <div class="inspector-head">
+    <h2 class="inspector-title" class:placing={toolKind !== undefined}>
+      <span class="inspector-mode">{title.mode}</span>
+      <span class="inspector-kind">{title.subject}</span>
+    </h2>
+    {#if title.layer}<p class="inspector-layer" title={LAYER_TOOLTIPS[title.layer]}>{title.layer}</p>{/if}
+  </div>
   <div class="inspector-row" hidden={!shownFor("room poi")}>
     <label class="inspector-label" for="popover-shape">shape</label>
     {#key shapes}<select id="popover-shape" data-part="shape" aria-label="shape" use:shownValue={propText("shape")} onchange={(event) => commitShape(event.currentTarget.value)}>

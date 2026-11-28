@@ -597,13 +597,23 @@
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.5);
 }
 
+.board #popover .inspector-head {
+  margin: 0 0 2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.board #popover .inspector-layer {
+  margin: 2px 0 0;
+  color: var(--ash);
+  font: italic 0.95rem/1.2 var(--body-face);
+}
+
 .board #popover .inspector-title {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin: 0 0 2px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--hairline);
+  margin: 0;
   font-size: inherit;
   font-weight: normal;
 }

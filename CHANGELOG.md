@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The popover now says whether a thing lies beneath, like rooms, or atop, like everything else.
+
 ## [1.0.0] - 2026-11-28
 
 The doors creak open. One small binary, one shared board, and nothing standing between your table and the dungeon.
