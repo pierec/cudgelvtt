@@ -2071,6 +2071,29 @@ def _(vtt: Vtt, title: str):
     expect_eventually(lambda: page.popover_title() == title.casefold(), RECEIVE_SECONDS, f"the popover titled {title!r}, found {page.popover_title()!r}")
 
 
+@then(rx("the popover names the layer {layer}", layer=QUOTED("layer")))
+def _(vtt: Vtt, layer: str):
+    page = sole_page(vtt)
+    page.barrier()
+    expect_eventually(lambda: page.popover_layers() == [layer.casefold()], RECEIVE_SECONDS, f"the popover naming the layer {layer!r}, found {page.popover_layers()}")
+
+
+@then("the popover names no layer")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    page.barrier()
+    expect_eventually(page.popover_visible, RECEIVE_SECONDS, "the popover showing")
+    assert page.popover_title() is not None, "the popover has no title to stand under"
+    assert page.popover_layers() == [], f"the popover naming no layer, found {page.popover_layers()}"
+
+
+@then(rx("the popover's layer has the tooltip {tooltip}", tooltip=QUOTED("tooltip")))
+def _(vtt: Vtt, tooltip: str):
+    page = sole_page(vtt)
+    page.barrier()
+    expect_eventually(lambda: page.popover_layer_tooltips() == [tooltip], RECEIVE_SECONDS, f"the popover's layer with the tooltip {tooltip!r}, found {page.popover_layer_tooltips()}")
+
+
 @then("the popover is hidden")
 def _(vtt: Vtt):
     page = sole_page(vtt)

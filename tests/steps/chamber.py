@@ -91,6 +91,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "presence_notices": _name("list", "presence notices"),
     "popover": _name("form", "properties"),
     "popover.title": lambda page: page.get_by_role("form", name="properties", exact=True).get_by_role("heading"),
+    "popover.layer": lambda page: page.get_by_role("form", name="properties", exact=True).get_by_role("paragraph"),
     "popover.w": lambda page: page.get_by_label("w", exact=True),
     "popover.h": lambda page: page.get_by_label("h", exact=True),
     "popover.label": lambda page: page.get_by_label("label", exact=True),
@@ -1915,6 +1916,16 @@ class Chamber:
         if heading.count() != 1 or not heading.is_visible():
             return None
         return " ".join(heading.inner_text().split()).casefold()
+
+    def popover_layers(self) -> list[str]:
+        """The texts of the popover's visible layer lines ([UI-85]), whitespace normalized and casefolded."""
+        lines = self.loc("popover.layer")
+        return [" ".join(line.inner_text().split()).casefold() for line in lines.all() if line.is_visible()]
+
+    def popover_layer_tooltips(self) -> list[str | None]:
+        """The tooltips of the popover's visible layer lines ([UI-85c])."""
+        lines = self.loc("popover.layer")
+        return [line.get_attribute("title") for line in lines.all() if line.is_visible()]
 
     def popover_visible(self) -> bool:
         return self.loc("popover").is_visible()
