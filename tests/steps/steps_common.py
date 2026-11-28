@@ -420,6 +420,33 @@ def _(vtt: Vtt, name: str, request_id: str):
     vtt.create_chamber(name, headers=[("X-Request-Id", request_id)])
 
 
+def canonical_danake(danake: str) -> str:
+    """A danake with hyphens and whitespace removed and case folded ([CHAM-1f])."""
+    return re.sub(r"[-\s]", "", danake).upper()
+
+
+@given(rx("a server whose chambers open with the danake {danake}", danake=QUOTED("danake")))
+def _(vtt: Vtt, danake: str):
+    """Configure the gate, then check it is in effect, so a scenario that opens a chamber cannot pass on a free server."""
+    vtt.server.configure("creation.mode", "danake")
+    vtt.server.configure("creation.danake", danake)
+    vtt.server.ensure_started()
+
+    probe = vtt.visitor.create_chamber("Gate probe")
+    assert probe.status == 403, f"the server does not gate creation: a chamber without a danake answered {probe.status} {probe.text}"
+
+
+@given(rx("a visitor created a chamber named {name} with the danake {danake}", name=QUOTED("name"), danake=QUOTED("danake")))
+def _(vtt: Vtt, name: str, danake: str):
+    reply = vtt.create_chamber(name, danake=danake)
+    assert reply.status == 201, f"chamber creation with the danake failed: {reply.status} {reply.text}"
+
+
+@when(rx("a visitor creates a chamber named {name} with the danake {danake}", name=QUOTED("name"), danake=QUOTED("danake")))
+def _(vtt: Vtt, name: str, danake: str):
+    vtt.create_chamber(name, danake=danake)
+
+
 @given(rx("a chamber joined by {who}", who=WHO()))
 def _(vtt: Vtt, who: str):
     vtt.joined(who)

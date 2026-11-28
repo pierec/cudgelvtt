@@ -134,8 +134,10 @@ class Vtt:
         return self.chamber
 
     def create_chamber(self, name: str | None = DEFAULT_CHAMBER_NAME, headers: list[tuple[str, str]] | None = None, **body: Any) -> Reply:
+        """POST /chambers as the visitor; `body` adds fields, such as `danake`, beside the name."""
         self.server.ensure_started()
-        reply = self.visitor.create_chamber(name, raw_body=body or None, headers=headers)
+        raw_body = ({} if name is None else {"name": name}) | body if body else None
+        reply = self.visitor.create_chamber(name, raw_body=raw_body, headers=headers)
         if reply.status == 201:
             created = reply.json
             self.chamber = ChamberAccess(created["id"], created["obol"], created["url"], name)

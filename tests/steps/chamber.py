@@ -130,6 +130,11 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "landing.copy_obol": lambda page: page.get_by_role("region", name="obol", exact=True).get_by_role("button"),
     "landing.obol_warning": lambda page: page.get_by_text(re.compile("cannot be shown again", re.IGNORECASE)).first,
     "landing.chamber_link": lambda page: page.get_by_role("region", name="obol", exact=True).get_by_role("link"),
+    "landing.danake_step": _name("heading", "Pay the Ferryman"),
+    "landing.danake": _name("textbox", "Danake"),
+    "landing.open": _name("button", "Open the Chamber"),
+    "landing.back": _name("button", "Back"),
+    "landing.alert": lambda page: page.get_by_role("alert").filter(has_text=re.compile(r"\S")).first,
 }
 
 _OBJECTS_OF = "(m) => (Array.isArray(m) ? m : m instanceof Map ? [...m.values()] : Object.values(m || {}))"
@@ -2046,7 +2051,39 @@ class Chamber:
         return self.loc("join.failure").is_visible()
 
     def create_chamber_from_landing(self) -> None:
+        """Press "Open a New Chamber", first marking the document so `stayed_on_landing` can tell whether the page was replaced."""
+        self.page.evaluate("() => { window.__landingMark = true; }")
         self.loc("landing.create").click()
+
+    def stayed_on_landing(self) -> bool:
+        return self.path == "/" and bool(self.page.evaluate("() => window.__landingMark === true"))
+
+    def danake_step_shown(self) -> bool:
+        return self.loc("landing.danake_step").is_visible() and self.loc("landing.danake").is_visible() and self.loc("landing.open").is_visible()
+
+    def landing_choice_shown(self) -> bool:
+        return self.loc("landing.create").is_visible() and self.loc("join.obol").is_visible()
+
+    def danake_field_present(self) -> bool:
+        return self.loc("landing.danake").count() > 0 and self.loc("landing.danake").is_visible()
+
+    def pay_danake(self, danake: str) -> None:
+        self.loc("landing.danake").fill(danake)
+        self.loc("landing.open").click()
+
+    def leave_danake_step(self, by_escape: bool) -> None:
+        if by_escape:
+            self.loc("landing.danake").press("Escape")
+        else:
+            self.loc("landing.back").click()
+
+    def has_focus(self, key: str) -> bool:
+        locator = self.loc(key)
+        return locator.count() == 1 and bool(locator.evaluate("(el) => el === document.activeElement"))
+
+    def landing_alert_text(self) -> str:
+        alert = self.loc("landing.alert")
+        return alert.inner_text().strip() if alert.count() and alert.is_visible() else ""
 
     def created_chamber_id(self) -> str:
         href = self.loc("landing.chamber_link").get_attribute("href") or ""

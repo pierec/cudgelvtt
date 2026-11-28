@@ -16,8 +16,9 @@ from steps.harness import expect_eventually
 from steps.members import ChamberAccess, Member, Reply
 from steps.rx import ENUM, INT, QUOTED, WHO, Fragment, rx
 from steps.server_log import ABSENCE_SECONDS, server_lines
-from steps.steps_common import LOST_SOUL, RECEIVE_SECONDS, STATIC_SCRIPT, expect_presence, forms_of, has_obol_input, sole_page
-from steps.vtt import Vtt
+from steps.chamber import Chamber
+from steps.steps_common import LOST_SOUL, RECEIVE_SECONDS, STATIC_SCRIPT, canonical_danake, expect_presence, forms_of, has_obol_input, sole_page
+from steps.vtt import VISITOR, Vtt
 
 NONEXISTENT_CHAMBER = ChamberAccess("23456789", "23456789-23456789A", "/c/23456789")
 OTHER_BROWSER = "Alice's other browser"
@@ -437,3 +438,128 @@ def _(vtt: Vtt, who: str):
     issued = vtt.member(who).cookies.issued
     assert issued, f"{who} was issued no session cookie"
     expect_log_free_of(vtt, issued, f"a session cookie issued to {who}")
+
+
+JSON_VALUE = Fragment(r"(?P<value>\S+)")
+
+
+def danake_forms(danake: str) -> list[str]:
+    """The danake as written and in its canonical form, both uppercased, for case-insensitive searches."""
+    return sorted({danake.upper(), canonical_danake(danake)})
+
+
+@given(rx("a visitor tried to create a chamber named {name} with the danake {danake}", name=QUOTED("name"), danake=QUOTED("danake")))
+def _(vtt: Vtt, name: str, danake: str):
+    vtt.create_chamber(name, danake=danake)
+
+
+@when(rx("a visitor creates a chamber named {name} with the JSON danake {value}", name=QUOTED("name"), value=JSON_VALUE))
+def _(vtt: Vtt, name: str, value: str):
+    vtt.create_chamber(name, danake=json.loads(value))
+
+
+@when("a visitor requests the join form of that chamber")
+def _(vtt: Vtt):
+    vtt.visitor.get(vtt.current_chamber.path)
+
+
+@then(rx("no server log line contains the danake {danake}", danake=QUOTED("danake")))
+def _(vtt: Vtt, danake: str):
+    expect_log_free_of(vtt, danake_forms(danake), f"the danake {danake!r}")
+
+
+@then(rx("no file in the data directory contains the danake {danake}", danake=QUOTED("danake")))
+def _(vtt: Vtt, danake: str):
+    forms = [form.encode() for form in danake_forms(danake)]
+    files = data_files(vtt)
+    assert files, f"the data directory {vtt.server.data_dir} holds no files to search"
+    leaking = [str(path) for path in files if any(form in path.read_bytes().upper() for form in forms)]
+    assert not leaking, f"the danake {danake!r} appears in {leaking}"
+
+
+@then(rx("no response so far contains the danake {danake}", danake=QUOTED("danake")))
+def _(vtt: Vtt, danake: str):
+    forms = danake_forms(danake)
+    assert len(vtt.replies) >= 4, f"only {len(vtt.replies)} responses were recorded to search"
+
+    def carries(reply: Reply) -> bool:
+        text = (reply.text + "\n".join(f"{k}: {v}" for k, v in reply.headers.items()) + "\n".join(reply.set_cookies)).upper()
+        return any(form in text for form in forms)
+
+    leaking = [f"{reply.status} {reply.text[:120]!r}" for reply in vtt.replies if carries(reply)]
+    assert not leaking, f"the danake {danake!r} appears in responses: {leaking}"
+
+
+@given("a visitor on the danake step of the landing page")
+def _(vtt: Vtt):
+    page = Chamber.open_landing(vtt, VISITOR)
+    vtt.chamber_pages[VISITOR] = page
+    page.create_chamber_from_landing()
+    expect_eventually(page.danake_step_shown, RECEIVE_SECONDS, "the danake step appearing")
+
+
+@when(rx("the visitor pays the danake {danake}", danake=QUOTED("danake")))
+def _(vtt: Vtt, danake: str):
+    vtt.chamber_page(VISITOR).pay_danake(danake)
+
+
+@when(rx("the visitor leaves the danake step with {way}", way=ENUM("way", "the Back button", "the Escape key")))
+def _(vtt: Vtt, way: str):
+    vtt.chamber_page(VISITOR).leave_danake_step(by_escape=way == "the Escape key")
+
+
+@when("the visitor joins with the obol of that chamber")
+def _(vtt: Vtt):
+    vtt.chamber_page(VISITOR).submit_landing_join(vtt.current_chamber.obol)
+
+
+@then("the landing page shows the danake step in place of the join-or-open choice")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(page.danake_step_shown, RECEIVE_SECONDS, "the danake step appearing")
+    assert not page.loc("landing.create").is_visible(), "the Open a New Chamber button is still shown beside the danake step"
+    assert not page.loc("join.obol").is_visible(), "the join form is still shown beside the danake step"
+    assert page.stayed_on_landing(), f"the visitor left the landing page, now at {page.path}"
+
+
+@then("the danake field has the focus")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(lambda: page.has_focus("landing.danake"), RECEIVE_SECONDS, "the danake field taking the focus")
+
+
+@then(rx("the landing page alerts {text}", text=QUOTED("text")))
+def _(vtt: Vtt, text: str):
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(lambda: page.landing_alert_text() == text, RECEIVE_SECONDS, f"the alert {text!r} (now {page.landing_alert_text()!r})")
+
+
+@then("the landing page still shows the danake step")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    time.sleep(ABSENCE_SECONDS)
+    assert page.danake_step_shown(), "the danake step closed"
+    assert page.stayed_on_landing(), f"the visitor left the landing page, now at {page.path}"
+
+
+@then("the landing page shows the join-or-open choice")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(page.landing_choice_shown, RECEIVE_SECONDS, "the join-or-open choice returning")
+    assert not page.loc("landing.danake_step").is_visible(), "the danake step is still shown"
+
+
+@then(rx("the {name} button has the focus", name=QUOTED("name")))
+def _(vtt: Vtt, name: str):
+    keys = {"Open a New Chamber": "landing.create"}
+    assert name in keys, f"no landing button named {name!r} is known to the steps"
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(lambda: page.has_focus(keys[name]), RECEIVE_SECONDS, f"the {name!r} button taking the focus")
+
+
+@then("the visitor is on the board of that chamber")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    path = vtt.current_chamber.path
+    expect_eventually(lambda: page.path == path, RECEIVE_SECONDS, f"the visitor reaching {path}")
+    expect_eventually(page.board_shown, RECEIVE_SECONDS, "the board shell showing instead of the join form")

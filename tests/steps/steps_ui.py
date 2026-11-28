@@ -814,6 +814,13 @@ def _(vtt: Vtt):
     expect_eventually(lambda: OBOL.search(page.obol_text()), RECEIVE_SECONDS, "an obol appearing in the obol region")
 
 
+@then("the landing page shows no danake field")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    assert not page.danake_field_present(), "the landing page shows a danake field"
+    assert not page.loc("landing.danake_step").is_visible(), "the landing page shows the danake step"
+
+
 @then("a warning says it cannot be shown again")
 def _(vtt: Vtt):
     page = vtt.chamber_page(VISITOR)
