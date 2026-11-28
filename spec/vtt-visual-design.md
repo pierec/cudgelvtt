@@ -137,21 +137,20 @@ No overlap with M3; can start any time once this doc is accepted.
   slightly above true center. Landing column ~40rem so the two panels fit
   side by side; below ~36rem they stack and the column narrows to ~24rem.
   Join column ~24rem.
-- Wordless, for mystery: the Pirata One `Cudgel VTT` wordmark alone at the top
-  — no tagline, no explanatory copy. Create and join live in **two separate
-  panels**, side-by-side when the viewport permits, stacked otherwise; the
-  button labels carry the meaning. Wordless means no *prose*: field labels, button labels, the reveal,
-  and error text all stay — the suite locates several of them by accessible
-  name. The one exception is a gated creation step (decision 42): it carries
-  one short italic line in the chamber's voice under its title.
+- Wordless above the doors, for mystery: the hero, then the Pirata One
+  `Cudgel VTT` wordmark, then one entry panel, with no tagline or explanatory
+  copy between them; the button labels carry the meaning. Wordless means no
+  *prose*: field labels, button labels, the reveal and error text all stay,
+  and the suite locates several of them by accessible name. Two exceptions: a
+  gated creation step carries one short italic line in the chamber's voice
+  under its title (decision 42), and the landing page closes with one short
+  italic epigraph beneath the entry panel saying what the place is
+  (decision 43).
 - The column sits on a double-rule panel over the textured, vignetted
   background. **Layout reserves a hero-art slot above the wordmark** (empty in
-  phase A, filled in phase C) so decoration doesn't force a redesign. The slot
-  is a wide band (~2.5:1), not mock A's 4:3, so both panels and their buttons
+  phase A, filled in phase C) so decoration doesn't force a redesign. The hero
+  is the 4:3 vanitas at 24rem (decision 32); the entry panel and its buttons
   sit above the fold at 1440×900.
-- The two landing panels align to the top (`align-items: start`) rather than
-  stretching: the create panel is one field and must not become an empty
-  box.
 - The obol reveal ([UI-10b]) **replaces the panel's content** after creation —
   both forms are hidden; the chamber link is the way in. Hiding the forms is a
   one-line `landing.js` change, in scope for Phase A; [UI-10b] continues to
@@ -186,9 +185,13 @@ Landing:
 - Create form: no field, only the button "Open a New Chamber". The page names
   the chamber `The {Adjective} {Place}` ([UI-10d])
 - Obol reveal: "Your chamber is …" (chamber link), "obol: …", button "Copy",
-  "This obol cannot be shown again. Keep it to let others in."
+  "This obol opens the chamber. Share it with anyone you'd let in. It cannot
+  be shown again."
 - Errors: "This server holds no more chambers." · "That obol does not open this chamber." · generic: "Could not
   create the chamber. Try again." / "Could not join the chamber. Try again."
+- Epigraph, beneath the entry panel and above the version footer: `A shared
+  tabletop for the theatre of the mind. Bring the obol and take a seat — no
+  ledger of names, no master over the table.`
 
 Join page: heading is the chamber name; the same obol input and "Enter the
 Chamber" button as the landing join form; same join error wording.
@@ -466,7 +469,23 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     size and position through the swap, and Back or Escape restores the
     join-or-open choice. A refused danake reads "The ferryman does not take
     that coin." in the join error's `role="alert"` style. This amends 3: the
-    explanation line is the only prose on a threshold page, and only on this
-    step. Free mode's landing page is unchanged. The swap, the line and the
-    narrow layout are reviewed through `tools/shots.py` screenshots, not
+    explanation line is the only prose inside the entry panel, and only on
+    this step; the landing epigraph (43) sits outside it. Free mode's
+    landing page is unchanged. The swap, the line and the narrow layout are reviewed through `tools/shots.py` screenshots, not
     scenarios.
+
+## Decisions taken (2026-11-28, landing epigraph)
+
+43. **The landing epigraph.** The landing page closes with one short italic
+    line in the chamber's voice saying what the place is. It sits beneath the
+    entry panel and above the version footer: a hairline rule broken by a
+    dagger (†, hidden from assistive technology), then the line, centred in
+    IM Fell italic, about 22rem wide with balanced wrapping. It is real text,
+    not part of the wordmark heading's accessible name. It shows in the
+    initial, error and Pay the Ferryman states and is hidden while the obol
+    is revealed, so nothing competes with the one-time warning (23). Nothing
+    above the panel moves for it. The panel stays above the fold where it did
+    before; the epigraph and the version footer may fall below the fold on
+    short or narrow viewports. The join page has no epigraph. "No master over
+    the table" means no roles or permissions, not no GM. This amends 3 and
+    42. It is reviewed through `tools/shots.py` screenshots, not scenarios.
