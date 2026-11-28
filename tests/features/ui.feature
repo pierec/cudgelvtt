@@ -245,6 +245,38 @@ Feature: User interface
     Then the note page field shows about 25 lines
     And the note page field does not scroll vertically
 
+  @UI-46p @ui
+  Scenario: The note page legend lists the note markup
+    Given a note "Scrap" at (100, 100) sized 80 by 40
+    When Alice double-clicks "Scrap"
+    Then the note page legend below its text field shows:
+      """
+      # Heading
+      ## Smaller
+      **bold**
+      ---
+      ->center<-
+      \**kept**
+      """
+
+  @UI-46q @ui
+  Scenario: A double-click on the legend keeps the note edit
+    Given a note "Scrap" at (100, 100) sized 160 by 80 with text:
+      """
+      HP 12
+      AC 14
+      """
+    And Alice double-clicked the drawn text of "Scrap" at line 2, after 2 characters
+    When Alice double-clicks the "**bold**" entry of the note page legend
+    Then Alice sent no op during the gesture
+    And the note editor is open
+    And the note page field holds:
+      """
+      HP 12
+      AC 14
+      """
+    And the note page caret sits after 2 characters of source line 2
+
   @UI-46l @ui
   Scenario: The page field scrolls sideways with wrap off
     Given a note "Scrap" at (100, 100) sized 200 by 80 with wrap off and text "one two three four five six seven eight nine ten one two three four five six seven eight nine ten"
