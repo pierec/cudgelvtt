@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.92.
+Status: v0.93.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -704,6 +704,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 
 +--------------------------------+
 | SELECTED room                  |
+| beneath                        |
 | shape  [rect ▾]                |
 | size   w [ 40 ]  h [ 30 ]      |
 | fill   [■] [default]           |
@@ -947,6 +948,9 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-79] The popover of a selected line offers a `double` and a `crossed` checkbox, each showing whether the line has that decoration and changing the line's `decorations` with one `update`.
 - [UI-60] With the room tool set to `rect` or `ellipse`, a click on empty board places a room of the tool's shape and size, centered on the click; with snapping on, its top-left corner is then snapped to the nearest grid intersection ([UI-8b]), keeping its size, so its far corner may fall between grid lines.
 - [UI-61] The popover is titled with what it edits: `placing <kind>` while a placing tool is active ([UI-33]), `selected <kind>` for one selected object, `selected <n> <kinds>` for several objects of one kind, and `selected <n> objects` otherwise; kinds are named `room`, `POI`, `line`, `note` and `image`, and their plurals add `s`.
+- [UI-85] Under its title, the popover names where its subject is drawn: `beneath` for a room, and `atop` for a POI, note, line or image ([ROOM-8], [ROOM-8b]). It shows for one selected object, for several selected objects that are all rooms or all non-rooms, and for the active placing tool instead of the selection ([UI-33]).
+- [UI-85b] A selection of rooms and other objects together shows no such line under the popover's title.
+- [UI-85c] The line's tooltip is `drawn beneath every POI, note, line and image` under `beneath`, and `drawn atop every room` under `atop`.
 - [UI-62] Right after the tool buttons, the tool bar shows a checkbox with the visible label and accessible name `snap to grid`; it shows and toggles the snapping preference ([UI-8]).
 - [UI-63] In a window at least 640 CSS pixels wide, with no dropdown or dialog open, every control of the top bar and the tool bar lies fully inside the window and is covered by no other element; a bar whose controls do not fit on one row continues them on further rows.
 - [UI-64] The board's canvas begins below the last row of the tool bar.
@@ -1020,6 +1024,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.93: the popover names where its subject is drawn, under its title: `beneath` for rooms, `atop` for POIs, notes, lines and images, so it shows why front and back never lift a room over a POI. It follows the placing tool while one is active, shows for a selection all in one layer, and shows nothing for a selection that spans both. A hover tooltip explains each word. Look is reviewed through screenshots. No op, wire or storage change. Added [UI-85], [UI-85b], [UI-85c].
 - v0.92: the product carries a version. `cudgelvtt --version` prints it and exits without reading configuration or listening, wherever the flag appears among the arguments; the metrics gain `cudgelvtt_build_info`, the one metric with a label, `version`; the landing page and a chamber's login form show it in a quiet footer, and the help dialog shows the version the client was built with. How a build derives the string lives in ADR 0060, not here. No op, snapshot or storage change. Reworded [CONF-4d], [CONF-5e], [CONF-6], [CONF-6b]; added [CONF-7], [UI-83], [UI-84].
 - v0.91: the chamber name field in the top bar grows to show the whole name while the bar's first row has room. Beyond that it fills the room left beside the other top-bar controls, which stay on the first row from 640 CSS pixels wide, and the name ends in an ellipsis while the field is not focused. The full name is the field's tooltip and accessible description. The board's tab title follows renames instead of keeping the name the page loaded with. The [CHAM-1c] limit of 120 characters is unchanged. No op, wire or storage change. Added [UI-80], [UI-80b], [UI-81], [UI-82].
 - v0.90: a member can beckon. A new beckon tool on key `A` calls the other members' attention to the object, line or point clicked; each other member's board pulses a light on the target and shows a notice in the playful stream for 6 seconds, and clicking the notice pans their view to the target without changing the zoom. The acting seat lights the target at once and confirms in the stream once the server accepts. Beckons travel as the first signal kind over a new `POST /c/{id}/signals`, the route for ephemeral member input, whose body is a typed envelope `{type, target}`, and arrive as a `beckon` SSE event carrying one world box; they are never ops, never stored, take no `seq` and leave no undo step. A session without an open stream is refused with `not_connected`, not `invalid_session`, so it never opens the rejoin overlay (ADR 0058). Added §BECKON, [API-11], the §API note on delivery contracts, and §TERM's signal and beckon; reworded [ARCH-3], [CHAM-6], [API-1], [API-4], [UI-1], [UI-1d], [UI-13] and §TERM's event.
