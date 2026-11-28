@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 610/610. Scenarios passing: 1115/1115.
+IDs green: 612/612. Scenarios passing: 1117/1117.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -536,6 +536,8 @@ IDs green: 610/610. Scenarios passing: 1115/1115.
 | UI-46m | GREEN | 1 | ui |
 | UI-46n | GREEN | 1 | ui |
 | UI-46o | GREEN | 1 | ui |
+| UI-46p | GREEN | 1 | ui |
+| UI-46q | GREEN | 1 | ui |
 | UI-43 | GREEN | 1 | ui |
 | UI-45 | GREEN | 2 | ui |
 | UI-47 | GREEN | 1 | ui |
@@ -1222,6 +1224,8 @@ IDs green: 610/610. Scenarios passing: 1115/1115.
 | ui.feature | The note page size ignores zoom | PASS |
 | ui.feature | Long note text scrolls on the page | PASS |
 | ui.feature | The note page shows about 25 lines without scrolling | PASS |
+| ui.feature | The note page legend lists the note markup | PASS |
+| ui.feature | A double-click on the legend keeps the note edit | PASS |
 | ui.feature | The page field scrolls sideways with wrap off | PASS |
 | ui.feature | The page field wraps with wrap on | PASS |
 | ui.feature | Note text is sent when editing ends | PASS |
