@@ -301,6 +301,42 @@
   text-align: center;
 }
 
+.threshold .landing {
+  padding-bottom: 2rem;
+}
+
+.threshold .epigraph {
+  margin: 1.75rem auto 0;
+  max-width: 22rem;
+  color: color-mix(in srgb, var(--bone) 65%, var(--ash));
+  font-size: 1.05rem;
+  font-style: italic;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.threshold .epigraph::before {
+  content: "\2020" / "";
+  display: block;
+  margin-bottom: 0.5rem;
+  color: var(--ash);
+  font-size: 1.3rem;
+  font-style: normal;
+  line-height: 1;
+  background:
+    linear-gradient(var(--hairline), var(--hairline)) left 50% / calc(50% - 1.25rem) 1px no-repeat,
+    linear-gradient(var(--hairline), var(--hairline)) right 50% / calc(50% - 1.25rem) 1px no-repeat;
+}
+
+.threshold .epigraph + .version {
+  padding-top: 1.5rem;
+}
+
+.threshold .landing:has(.reveal:not([hidden])) .epigraph {
+  display: none;
+}
+
 .threshold .reveal p {
   margin: 0 0 1rem;
 }
