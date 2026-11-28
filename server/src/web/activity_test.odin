@@ -2,6 +2,7 @@ package web
 
 import "core:fmt"
 import "core:log"
+import "core:net"
 import "core:testing"
 
 import "../core"
@@ -62,4 +63,18 @@ a_rename_is_logged_at_info_with_both_names :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, logged_activity(.member_renamed, "ABCDEFGH", renamed, "Alice"), "info event=member_renamed id=ABCDEFGH client_id=CLIENTA name=Alicia old_name=Alice")
 	testing.expect_value(t, logged_activity(.member_renamed, "ABCDEFGH", ALICE, "Alice"), "info event=member_renamed id=ABCDEFGH client_id=CLIENTA name=Alice old_name=Alice")
+}
+
+@(test)
+the_listening_server_is_logged_at_info_with_its_version :: proc(t: ^testing.T) {
+	logged := Logged_Lines{make([dynamic]string, context.temp_allocator)}
+	runner_logger := context.logger
+	context.logger = capturing_logger(&logged)
+
+	log_listening({net.IP4_Loopback, 8080})
+
+	context.logger = runner_logger
+
+	testing.expect_value(t, len(logged.lines), 1)
+	testing.expect_value(t, logged.lines[0], fmt.tprintf("info event=server_listening address=127.0.0.1:8080 version=%s", VERSION))
 }

@@ -46,13 +46,18 @@ serve_metrics :: proc(collectors: []metrics.Collector, endpoint: net.Endpoint) -
 collect_metrics :: proc(user_data: rawptr, samples: ^[dynamic]metrics.Metric) {
 	residency := core.residency_stats((^core.Chambers)(user_data))
 
-	append(samples, metrics.Metric{"cudgelvtt_chambers_loaded", .gauge, "Chambers in memory now.", residency.chambers_loaded})
-	append(samples, metrics.Metric{"cudgelvtt_chamber_loads_total", .counter, "Chambers loaded from storage.", sync.atomic_load(&chamber_loads)})
-	append(samples, metrics.Metric{"cudgelvtt_chamber_unloads_total", .counter, "Idle chambers unloaded.", sync.atomic_load(&chamber_unloads)})
-	append(samples, metrics.Metric{"cudgelvtt_chamber_evictions_total", .counter, "Idle chambers evicted over a limit.", sync.atomic_load(&chamber_evictions)})
-	append(samples, metrics.Metric{"cudgelvtt_loaded_bytes", .gauge, "Estimated bytes of the chambers in memory.", residency.loaded_bytes})
-	append(samples, metrics.Metric{"cudgelvtt_subscribers", .gauge, "Open event streams across all chambers.", sync.atomic_load(&subscribers)})
-	append(samples, metrics.Metric{"cudgelvtt_ops_applied_total", .counter, "Ops given a seq.", sync.atomic_load(&ops_applied)})
+	append(samples, metrics.Metric{name = "cudgelvtt_chambers_loaded", type = .gauge, help = "Chambers in memory now.", value = residency.chambers_loaded})
+	append(samples, metrics.Metric{name = "cudgelvtt_chamber_loads_total", type = .counter, help = "Chambers loaded from storage.", value = sync.atomic_load(&chamber_loads)})
+	append(samples, metrics.Metric{name = "cudgelvtt_chamber_unloads_total", type = .counter, help = "Idle chambers unloaded.", value = sync.atomic_load(&chamber_unloads)})
+	append(samples, metrics.Metric{name = "cudgelvtt_chamber_evictions_total", type = .counter, help = "Idle chambers evicted over a limit.", value = sync.atomic_load(&chamber_evictions)})
+	append(samples, metrics.Metric{name = "cudgelvtt_loaded_bytes", type = .gauge, help = "Estimated bytes of the chambers in memory.", value = residency.loaded_bytes})
+	append(samples, metrics.Metric{name = "cudgelvtt_subscribers", type = .gauge, help = "Open event streams across all chambers.", value = sync.atomic_load(&subscribers)})
+	append(samples, metrics.Metric{name = "cudgelvtt_ops_applied_total", type = .counter, help = "Ops given a seq.", value = sync.atomic_load(&ops_applied)})
+}
+
+// The version serving, as a constant 1 labelled with it, the one labelled metric.
+collect_build_info :: proc(_: rawptr, samples: ^[dynamic]metrics.Metric) {
+	append(samples, metrics.Metric{name = "cudgelvtt_build_info", type = .gauge, help = "The build serving, labelled with its version.", value = 1, label = {name = "version", value = VERSION}})
 }
 
 @(private)

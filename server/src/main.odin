@@ -5,6 +5,7 @@ import "core:fmt"
 import "core:log"
 import "core:net"
 import "core:os"
+import "core:slice"
 import "core:time"
 
 import "core"
@@ -24,6 +25,11 @@ log_background := logfmt.Scope{sink = &log_sink}
 main :: proc() {
 	log_sink.output = os.stderr
 	context.logger = logfmt.logger(&log_background)
+
+	if slice.contains(os.args[1:], "--version") {
+		fmt.println("cudgelvtt", web.VERSION)
+		os.exit(0)
+	}
 
 	config := load_config()
 	log_sink.lowest_level = logger_level(config.log_level)
@@ -63,7 +69,7 @@ main :: proc() {
 	}
 
 	if config.metrics_enable {
-		collectors := []metrics.Collector{{web.collect_metrics, &chambers}, {store.collect_metrics, nil}}
+		collectors := []metrics.Collector{{web.collect_build_info, nil}, {web.collect_metrics, &chambers}, {store.collect_metrics, nil}}
 		serve_metrics(collectors, net.Endpoint{metrics_address, config.metrics_port})
 	}
 

@@ -54,6 +54,8 @@ make release   # optimized build
 make run       # build and start the server
 ```
 
+The build takes its version from `VERSION`. A build from anything but a clean checkout of that version's tag adds the commit, and `.dirty` for uncommitted changes, as in `1.0.0+32ac219.dirty`. `out/cudgelvtt --version` prints it, and the server logs it at startup. What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
+
 ## How to develop
 
 Development is driven by the acceptance suite. The scenarios in `tests/features/` decide what the product does, the spec explains why, and accepted ADRs record the decisions that bind it.
@@ -113,6 +115,7 @@ Run every Python script and pytest through `uv run` (for example `uv run tools/c
 | `uv run tools/spec_coverage.py --todo` | List spec IDs that are not green |
 | `make gate` | Decide whether the tree may be committed |
 | `make gate FINAL=1` | Decide whether a branch may merge |
+| `make tag` | Tag the release named by `VERSION` with its `CHANGELOG.md` section; never pushes |
 
 ### The development loop
 

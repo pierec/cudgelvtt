@@ -13,12 +13,19 @@ Type :: enum {
 	gauge,
 }
 
-// An unlabelled sample, so no metric can name a chamber, a member or an address.
+Label :: struct {
+	name:  string,
+	value: string,
+}
+
+// Unlabelled but for the build's info metric, so no metric can name a chamber, a member or an
+// address.
 Metric :: struct {
 	name:  string,
 	type:  Type,
 	help:  string,
 	value: int,
+	label: Label,
 }
 
 // Appends the package's samples as they read now.
@@ -44,6 +51,36 @@ write_exposition :: proc(builder: ^strings.Builder, samples: []Metric) {
 	for metric in samples {
 		fmt.sbprintf(builder, "# HELP %s %s\n", metric.name, metric.help)
 		fmt.sbprintf(builder, "# TYPE %s %v\n", metric.name, metric.type)
-		fmt.sbprintf(builder, "%s %d\n", metric.name, metric.value)
+		strings.write_string(builder, metric.name)
+
+		if metric.label.name != "" {
+			write_label(builder, metric.label)
+		}
+
+		fmt.sbprintf(builder, " %d\n", metric.value)
 	}
+}
+
+// The value escapes a backslash, a double quote and a line feed, as the text format requires.
+@(private = "file")
+write_label :: proc(builder: ^strings.Builder, label: Label) {
+	fmt.sbprintf(builder, "{{%s=\"", label.name)
+
+	for index in 0 ..< len(label.value) {
+		switch label.value[index] {
+		case '\\':
+			strings.write_string(builder, `\\`)
+
+		case '"':
+			strings.write_string(builder, `\"`)
+
+		case '\n':
+			strings.write_string(builder, `\n`)
+
+		case:
+			strings.write_byte(builder, label.value[index])
+		}
+	}
+
+	strings.write_string(builder, "\"}")
 }

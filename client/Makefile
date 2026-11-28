@@ -1,4 +1,5 @@
 OUT := ../out/client
+CUDGEL_VERSION ?= $(shell ../tools/build_version.sh)
 
 .PHONY: all install build check test audit signatures check-arch clean
 
@@ -8,7 +9,7 @@ install:
 	@if [ ! -f node_modules/.package-lock.json ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then npm ci; fi
 
 build: install
-	npm run build
+	CUDGEL_VERSION='$(CUDGEL_VERSION)' npm run build
 
 check: install
 	npm run check

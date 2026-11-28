@@ -7,6 +7,8 @@
 
   let dialog: HTMLDialogElement;
 
+  const VERSION = `cudgelvtt ${__CUDGEL_VERSION__}`;
+
   const SHORTCUTS = [...TOOL_KEYS.map((entry) => ({ keys: [entry.label], action: `${toolLabel(entry.tool)} tool` })), ...BOARD_SHORTCUTS];
 
   $effect(() => {
@@ -30,5 +32,8 @@
       {/each}
     </tbody>
   </table>
-  <button type="button" data-part="close" onclick={() => (open = false)}>close</button>
+  <footer>
+    <button type="button" data-part="close" onclick={() => (open = false)}>close</button>
+    <span class="version">{VERSION}</span>
+  </footer>
 </dialog>

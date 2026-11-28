@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to cudgelvtt are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.0.0] - YYYY-MM-DD
+
+The doors creak open. One small binary, one shared board, and nothing standing between your table and the dungeon.
+
+### Added
+
+- Open a new chamber and get its obol, the coin for the ferryman: shown once, so copy it and keep it close.
+- Anyone holding the obol walks right in. No accounts, no roles, no sign-up scroll to sign in blood.
+- Lay out rooms as rectangles, ellipses or hand-drawn polygons; whatever you place inside a room moves with it.
+- Mark points of interest, from a single pin to a polygon, and label everything.
+- Pin parchment notes to the board, with headings and **bold**, and open any note on a page of its own.
+- Draw lines between things: hair, fine or bold, solid, dashed or dotted, doubled like a road or crossed like a rail, bent where you like, and still attached when the rooms move.
+- Drop an image file on the board, or paste one, for maps, handouts and portraits of the villain.
+- Everyone sees every change as it lands, and the board is still there after a restart.
+- A shaky connection loses nothing: unanswered work is sent again, shown faded until the server confirms it, and the board waits for you while the link is down.
+- Undo and redo your own work, copy, paste and duplicate, snap to the grid, and find every shortcut under help.
+- Zoom from the tool bar, and work every tool with a single finger on a touch screen.
+- Arrive as a lost soul, take a name on the board, change it whenever you like, and see who else is lurking in the roster.
+- The board announces, with some flair, when companions arrive, leave or take a new name.
+- Beckon your companions: point at anything and their boards light it up, one click away.
+- Light the shared skull, if you dare. Everyone will know, and everyone will hear it.
+- For the keeper of the server: one self-contained binary with embedded storage, a plain config file, a quiet log, and optional Prometheus metrics.
+- The landing page, a chamber's door and the help name the version that is running, and so does `cudgelvtt --version`.
+
+[unreleased]: https://github.com/pierec/cudgel-vtt/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.0.0

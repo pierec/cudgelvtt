@@ -17,6 +17,6 @@ count_settled_ops :: proc(written, lost: int) {
 }
 
 collect_metrics :: proc(_: rawptr, samples: ^[dynamic]metrics.Metric) {
-	append(samples, metrics.Metric{"cudgelvtt_ops_written_total", .counter, "Applied ops written to storage.", sync.atomic_load(&ops_written)})
-	append(samples, metrics.Metric{"cudgelvtt_ops_lost_total", .counter, "Applied ops dropped without being written.", sync.atomic_load(&ops_lost)})
+	append(samples, metrics.Metric{name = "cudgelvtt_ops_written_total", type = .counter, help = "Applied ops written to storage.", value = sync.atomic_load(&ops_written)})
+	append(samples, metrics.Metric{name = "cudgelvtt_ops_lost_total", type = .counter, help = "Applied ops dropped without being written.", value = sync.atomic_load(&ops_lost)})
 }

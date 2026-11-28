@@ -5,22 +5,24 @@ SRC        := src
 PACKAGES   := $(SRC) $(SRC)/core $(SRC)/web $(SRC)/store $(SRC)/json_number $(SRC)/json_text $(SRC)/httpd $(SRC)/logfmt $(SRC)/metrics
 LINK       := -extra-linker-flags:-static
 SQLITE_LIB := $(OUT)/libsqlite3.a
+CUDGEL_VERSION ?= $(shell ../tools/build_version.sh)
+DEFINES    := -define:CUDGEL_VERSION=$(CUDGEL_VERSION)
 
 .PHONY: all build release test check check-arch vet clean
 
 all: build
 
 build: $(SQLITE_LIB)
-	odin build $(SRC) -out:$(BIN) $(LINK)
+	odin build $(SRC) -out:$(BIN) $(DEFINES) $(LINK)
 
 release: $(SQLITE_LIB)
-	odin build $(SRC) -out:$(BIN) -o:speed -no-bounds-check $(LINK)
+	odin build $(SRC) -out:$(BIN) $(DEFINES) -o:speed -no-bounds-check $(LINK)
 
 test: $(SQLITE_LIB)
-	@for package in $(PACKAGES); do odin test $$package -out:$(OUT)/test-$$(basename $$package) || exit 1; done
+	@for package in $(PACKAGES); do odin test $$package -out:$(OUT)/test-$$(basename $$package) $(DEFINES) -ignore-unused-defineables || exit 1; done
 
 check:
-	odin check $(SRC)
+	odin check $(SRC) $(DEFINES)
 
 check-arch:
 	! grep -nE 'import .*"(core:net|core:encoding/json|core:log|.*http.*|.*sqlite.*|\.\./web|\.\./store|\.\./json_number|\.\./json_text|\.\./logfmt|\.\./metrics)"' $(SRC)/core/*.odin
@@ -32,7 +34,7 @@ check-arch:
 	uv run ../tools/thread_context_check.py
 
 vet:
-	odin check $(SRC) -vet
+	odin check $(SRC) $(DEFINES) -vet
 
 clean:
 	rm -f $(BIN) $(OUT)/test-* $(OUT)/sqlite3.o $(SQLITE_LIB)

@@ -29,6 +29,7 @@ client_asset :: proc($file: string) -> Static_Asset {
 PLACEHOLDER_OPEN :: "{{"
 NAME_PLACEHOLDER :: "{{name}}"
 ID_PLACEHOLDER :: "{{id}}"
+VERSION_PLACEHOLDER :: "{{version}}"
 
 handle_chamber_page :: proc(state: ^Web_State, id: string, request: ^httpd.Request, response: ^httpd.Response) {
 	chamber, found := resolve_chamber(state, id, response)
@@ -204,6 +205,10 @@ render_page :: proc(template: string, chamber: core.Stored_Chamber, allocator: r
 		case strings.has_prefix(rest, ID_PLACEHOLDER):
 			write_html_escaped(&page, chamber.id)
 			rest = rest[len(ID_PLACEHOLDER):]
+
+		case strings.has_prefix(rest, VERSION_PLACEHOLDER):
+			write_html_escaped(&page, VERSION)
+			rest = rest[len(VERSION_PLACEHOLDER):]
 
 		case:
 			strings.write_string(&page, PLACEHOLDER_OPEN)

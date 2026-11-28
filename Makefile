@@ -1,7 +1,11 @@
 BIN := out/cudgelvtt
 BDD_WORKERS ?= 3
+ifndef CUDGEL_VERSION
+CUDGEL_VERSION := $(shell tools/build_version.sh)
+endif
+export CUDGEL_VERSION
 
-.PHONY: all build release run test client client-check client-test client-audit client-signatures lockfile-check browser test-bdd test-transport perf step-lint spec-coverage check check-arch gate hooks vet clean deps
+.PHONY: all build release run test client client-check client-test client-audit client-signatures lockfile-check browser test-bdd test-transport perf step-lint spec-coverage check check-arch gate tag hooks vet clean deps
 
 all: build
 
@@ -20,6 +24,7 @@ run: build
 test: client
 	$(MAKE) -C server test
 	$(MAKE) -C client test
+	uv run pytest tools/test_build_version.py tools/test_release_tag.py
 
 check: client
 	$(MAKE) -C server check
@@ -66,6 +71,9 @@ spec-coverage:
 
 gate:
 	uv run tools/gate.py $(if $(FINAL),--final)
+
+tag:
+	uv run tools/release_tag.py
 
 hooks:
 	git config core.hooksPath .githooks

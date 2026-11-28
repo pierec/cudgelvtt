@@ -18,6 +18,9 @@ import "../core"
 import "../httpd"
 import "../logfmt"
 
+// The build's version, stamped by the Makefile from VERSION ("dev" for a build it did not stamp).
+VERSION :: #config(CUDGEL_VERSION, "dev")
+
 STOP_SIGNAL_POLL_INTERVAL :: 50 * time.Millisecond
 REQUEST_ID_LENGTH :: 16
 
@@ -71,7 +74,7 @@ serve :: proc(chambers: ^core.Chambers, config: Web_Config, endpoint: net.Endpoi
 	watch_stop_signals()
 	core.sweep_start(chambers, CHAMBER_SWEEP_INTERVAL)
 
-	logfmt.info("server_listening", {"address", net.endpoint_to_string(endpoint, context.temp_allocator)})
+	log_listening(endpoint)
 
 	thread.create_and_start_with_poly_data(&server, httpd.serve, init_context = context)
 
@@ -80,6 +83,11 @@ serve :: proc(chambers: ^core.Chambers, config: Web_Config, endpoint: net.Endpoi
 	}
 
 	on_stop.stop(on_stop.user_data)
+}
+
+@(private)
+log_listening :: proc(endpoint: net.Endpoint) {
+	logfmt.info("server_listening", {"address", net.endpoint_to_string(endpoint, context.temp_allocator)}, {"version", VERSION})
 }
 
 // Drawn from the cryptographic source, so ids neither repeat nor tell anything ([API-9c]).
@@ -111,7 +119,7 @@ handle_request :: proc(user_data: rawptr, request: ^httpd.Request, response: ^ht
 
 	switch {
 	case reads && request.path == "/":
-		respond_html(response, LANDING_PAGE)
+		respond_html(response, render_page(LANDING_PAGE, {}, context.temp_allocator))
 
 	case posts && request.path == "/chambers":
 		handle_create_chamber(state, request, response)

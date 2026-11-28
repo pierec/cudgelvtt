@@ -163,6 +163,13 @@ def board_long_name(page: Page, server: ServerProcess) -> None:
     settle(page)
 
 
+def board_help(page: Page, server: ServerProcess) -> None:
+    board_entered(page, server.base)
+    page.get_by_role("button", name="help", exact=True).click()
+    page.get_by_role("dialog", name="help", exact=True).wait_for()
+    settle(page)
+
+
 def board_name(page: Page, server: ServerProcess) -> None:
     open_board(page, server.base)
     name_field(page).fill(TOO_LONG_MEMBER_NAME)
@@ -467,6 +474,7 @@ SURFACES: dict[str, Capture] = {
     "join-error": join_error,
     "board": board,
     "board-notes": board_notes,
+    "board-help": board_help,
     "board-name": board_name,
     "board-long-name": board_long_name,
     "board-notice": board_notice,

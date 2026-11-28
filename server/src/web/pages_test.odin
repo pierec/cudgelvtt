@@ -295,3 +295,21 @@ every_page_preloads_the_fonts_above_its_fold :: proc(t: ^testing.T) {
 		testing.expect(t, !strings.contains(page, "im-fell-english-italic.woff2"))
 	}
 }
+
+@(test)
+the_version_placeholder_names_the_build :: proc(t: ^testing.T) {
+	page := render_page("{{version}}", chamber_named("x"), context.temp_allocator)
+
+	testing.expect_value(t, page, VERSION)
+}
+
+@(test)
+the_threshold_pages_close_with_the_version :: proc(t: ^testing.T) {
+	footer := strings.concatenate({`<footer class="version">cudgelvtt `, VERSION, `</footer>`}, context.temp_allocator)
+
+	for template in ([]string{LANDING_PAGE, JOIN_PAGE}) {
+		page := render_page(template, chamber_named("Keep"), context.temp_allocator)
+
+		testing.expect(t, strings.contains(page, footer))
+	}
+}

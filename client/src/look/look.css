@@ -229,6 +229,14 @@
   text-align: center;
 }
 
+.threshold .version {
+  margin-top: auto;
+  padding-top: 2.5rem;
+  color: var(--ash);
+  font: 0.75rem/1 var(--obol-face);
+  text-align: center;
+}
+
 .threshold .reveal p {
   margin: 0 0 1rem;
 }
@@ -829,6 +837,18 @@
 .board #help td {
   padding: 3px 12px 3px 0;
   vertical-align: baseline;
+}
+
+.board #help footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.board #help .version {
+  color: var(--ash);
+  font: 0.75rem/1 var(--obol-face);
 }
 
 .board #help kbd {
