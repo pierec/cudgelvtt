@@ -1,6 +1,6 @@
 # 0060. VERSION names the release, and the build stamps its commit
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-28
 
 ## Context
