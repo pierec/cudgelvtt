@@ -24,6 +24,7 @@ OPS_PATH = re.compile(r"/c/[^/]+/ops$")
 WIDTHS: dict[str, dict[str, int]] = {
     "desktop": {"width": 1440, "height": 900},
     "narrow": {"width": 390, "height": 844},
+    "min": {"width": 640, "height": 900},
 }
 CHAMBER_NAME = "The Iron Vault"
 LONG_CHAMBER_NAME = "The Drowned Hall of the Seventh Sealed Ossuary beneath the Ashen Abbey where the Iron Choir keeps its vigils until dawn."
@@ -444,6 +445,17 @@ def inspected_line(_: objs.JSON) -> list[objs.JSON]:
     return [crypt, nave, trail(crypt, nave, weight="bold", dash="dashed", label="Passage")]
 
 
+def room_under_image(picture: objs.JSON) -> list[objs.JSON]:
+    return [
+        objs.image(file=picture["file"], natural_w=picture["natural_w"], natural_h=picture["natural_h"], x=35, y=25, w=30, h=22.5, label="Map of the vault"),
+        objs.room(x=15, y=15, w=30, h=25, label="Crypt", z=10),
+    ]
+
+
+def mixed_poi(_: objs.JSON) -> list[objs.JSON]:
+    return [objs.room(x=15, y=15, w=25, h=25, label="Crypt"), objs.poi(x=5, y=50, w=5, h=5, label="Chest")]
+
+
 def mixed(_: objs.JSON) -> list[objs.JSON]:
     return [objs.room(x=15, y=15, w=25, h=25, label="Crypt"), objs.note(x=5, y=47.5, w=35, h=15, text="Barred.")]
 
@@ -458,6 +470,8 @@ POPOVER_SURFACES: dict[str, Capture] = {
     "board-popover-image": inspected(inspected_image),
     "board-popover-note": inspected(lambda _: [objs.note(x=10, y=15, w=45, h=22.5, text="The vault door is barred from within.")]),
     "board-popover-multi": inspected(mixed, shift_at=(50, 220)),
+    "board-popover-multi-poi": inspected(mixed_poi, shift_at=(30, 210)),
+    "board-popover-room-under-image": inspected(room_under_image),
     "board-popover-tool-room": placing("room"),
     "board-popover-tool-room-poly": placing("room", "poly"),
     "board-popover-tool-poi": placing("poi"),
