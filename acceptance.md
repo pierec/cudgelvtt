@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 581/581. Scenarios passing: 1044/1044.
+IDs green: 584/584. Scenarios passing: 1054/1054.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -321,10 +321,11 @@ IDs green: 581/581. Scenarios passing: 1044/1044.
 | CONF-5b | GREEN | 2 | http |
 | CONF-5c | GREEN | 1 | http |
 | CONF-5d | GREEN | 1 | http |
-| CONF-5e | GREEN | 1 | http |
-| CONF-6 | GREEN | 2 | http |
-| CONF-6b | GREEN | 1 | http |
+| CONF-5e | GREEN | 3 | http |
+| CONF-6 | GREEN | 3 | http |
+| CONF-6b | GREEN | 2 | http |
 | CONF-6c | GREEN | 1 | http |
+| CONF-7 | GREEN | 4 | http |
 | API-1 | GREEN | 8 | http |
 | API-2 | GREEN | 4 | http |
 | API-3 | GREEN | 2 | http |
@@ -585,6 +586,8 @@ IDs green: 581/581. Scenarios passing: 1044/1044.
 | UI-80b | GREEN | 1 | ui |
 | UI-81 | GREEN | 1 | ui |
 | UI-82 | GREEN | 1 | ui |
+| UI-83 | GREEN | 3 | ui |
+| UI-84 | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -738,6 +741,12 @@ IDs green: 581/581. Scenarios passing: 1044/1044.
 | conf.feature | The metrics reveal no chamber or member | PASS |
 | conf.feature | Every metric is listed with its help and type | PASS |
 | conf.feature | The metrics count a member's ops and connection | PASS |
+| conf.feature | The build info metric carries the server's version | PASS |
+| conf.feature | Only the build info metric carries a label | PASS |
+| conf.feature | The version flag prints the server's version | PASS |
+| conf.feature | The version flag wins over other arguments | PASS |
+| conf.feature | The version flag reads no configuration | PASS |
+| conf.feature | The version flag starts no server | PASS |
 | line.feature | A line can be added inside a room | PASS |
 | line.feature | A line can be moved into a room | PASS |
 | line.feature | A line naming a note as its parent is refused | PASS |
@@ -1488,6 +1497,9 @@ IDs green: 581/581. Scenarios passing: 1044/1044.
 | ui.feature | The landing wordmark leads to the landing page | PASS |
 | ui.feature | The revealed-obol wordmark leads to the landing page | PASS |
 | ui.feature | The chamber login wordmark leads to the landing page | PASS |
+| ui.feature | The landing page shows the server's version | PASS |
+| ui.feature | The revealed-obol page shows the server's version | PASS |
+| ui.feature | The chamber login form shows the server's version | PASS |
 | ui.feature | A placing tool shows its options | PASS |
 | ui.feature | A tool without options shows no popover | PASS |
 | ui.feature | The popover names the placing tool | PASS |
@@ -1548,6 +1560,7 @@ IDs green: 581/581. Scenarios passing: 1044/1044.
 | ui.feature | The help explains pasting an image | PASS |
 | ui.feature | Esc closes the help | PASS |
 | ui.feature | The close button closes the help | PASS |
+| ui.feature | The help shows the build's version | PASS |
 | ui.feature | The help lists a shortcut | PASS |
 | ui.feature | Pasting several objects keeps their arrangement | PASS |
 | ui.feature | A paste of several objects sends one op | PASS |
