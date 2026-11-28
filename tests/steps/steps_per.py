@@ -225,3 +225,11 @@ def _(vtt: Vtt, count: int):
 @then("the chamber's op log is not truncated")
 def _(vtt: Vtt):
     expect_not_logged(vtt.server.log, OP_LOG_TRUNCATED, vtt.current_chamber.id, 0)
+
+
+@then(rx("{who}'s snapshot has {nick} labelled {label}", who=WHO(), nick=QUOTED("nick"), label=QUOTED("label")))
+def _(vtt: Vtt, who: str, nick: str, label: str):
+    object_id = vtt.objects.id_of(nick)
+    found = next((o for o in vtt.member(who).snapshot["objects"] if o["id"] == object_id), None)
+    assert found is not None, f"{who}'s snapshot has no {nick!r}"
+    assert found["props"].get("label") == label, f"{nick!r} is labelled {found['props'].get('label')!r}, expected {label!r}"

@@ -62,6 +62,7 @@ CHECKBOX_PARTS = ("double", "crossed")
 SWATCH_BUTTON = re.compile(r'^\s*- button "([^"]*)"', re.M)
 HANDLE_CORNER: dict[str, int] = {"top-left": 0, "top-right": 1, "bottom-right": 2, "bottom-left": 3}
 HANDLE_REACH = 0.5
+FRAME_BORDER_REACH = 0.5
 LINE_BODY_CLEARANCE = 12
 NOTE_LATTICE: list[Point] = [(15.0 + 50.0 * column, 15.0 + 35.0 * row) for row in range(5) for column in range(6)]
 NOTE_FOOTPRINT = (-15.0, -10.0, 35.0, 25.0)
@@ -73,7 +74,7 @@ def _name(role: Any, name: str) -> Callable[[Page], Locator]:
 
 LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "canvas": lambda page: page.locator("canvas").first,
-    **{f"tool.{tool}": _name("button", "POI" if tool == "poi" else tool) for tool in ("pan", "select", "room", "poi", "note", "line", "beckon")},
+    **{f"tool.{tool}": _name("button", "POI" if tool == "poi" else tool) for tool in ("pan", "select", "room", "frame", "poi", "note", "line", "beckon")},
     "help": _name("button", "help"),
     "help_dialog": _name("dialog", "help"),
     "help_close": lambda page: page.get_by_role("dialog", name="help", exact=True).get_by_role("button", name="close", exact=True),
@@ -242,8 +243,18 @@ def _inside(point: Point, polygon: list[Point]) -> bool:
     return inside
 
 
+def _on_border(entry: JSON, point: Point, reach: float = FRAME_BORDER_REACH) -> bool:
+    """Whether `point` lies within `reach` world units of the entry's box edges."""
+    left, top, right, bottom = _bounds([_point(c) for c in entry["corners"]])
+    x, y = point
+    within_x, within_y = left - reach <= x <= right + reach, top - reach <= y <= bottom + reach
+    return (within_x and (abs(y - top) <= reach or abs(y - bottom) <= reach)) or (within_y and (abs(x - left) <= reach or abs(x - right) <= reach))
+
+
 def _hit(entry: JSON, point: Point) -> bool:
-    """Whether a click at `point` lands on the entry's drawn outline: polygon, ellipse, or box."""
+    """Whether a click at `point` lands on the entry's drawn outline: polygon, ellipse, box, or a frame's border."""
+    if entry.get("kind") == "frame":
+        return _on_border(entry, point)
     outline = entry.get("outline")
     if outline:
         return _inside(point, [_point(v) for v in outline])
@@ -258,6 +269,16 @@ def _hit_near(entry: JSON, point: Point, reach: float = 1.0) -> bool:
     """Whether `point` or a point within `reach` of it hits the entry, so an entry's edge counts as covering its border."""
     x, y = point
     return any(_hit(entry, (x + dx, y + dy)) for dx in (-reach, 0, reach) for dy in (-reach, 0, reach))
+
+
+def _frame_border_points(entry: JSON, steps: int = 8) -> list[Point]:
+    """Points on a frame's drawn border, the bottom edge's middle first and its top edge, where the label sits, last."""
+    left, top, right, bottom = _bounds([_point(c) for c in entry["corners"]])
+    fractions = sorted((i / steps for i in range(1, steps)), key=lambda f: abs(f - 0.5))
+    bottom_edge = [(left + (right - left) * f, bottom) for f in fractions]
+    sides = [(x, top + (bottom - top) * f) for f in fractions for x in (left, right)]
+    top_edge = [(left + (right - left) * f, top) for f in fractions]
+    return [*bottom_edge, *sides, *top_edge]
 
 
 def _grid_over(polygon: list[Point], steps: int = 9) -> list[Point]:
@@ -1091,6 +1112,8 @@ class Chamber:
             self.select_tool(tool)
 
     def _pick_candidates(self, entry: JSON) -> list[tuple[Point, bool]]:
+        if entry.get("kind") == "frame":
+            return [(p, False) for p in _frame_border_points(entry)]
         corners = [_point(c) for c in entry["corners"]]
         center = _point(entry["center"])
         scale = self.pixels_per_unit()

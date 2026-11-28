@@ -66,10 +66,21 @@ def _(vtt: Vtt, who: str, nick: str, rot: float):
     vtt.expect_observed(who, nick, lambda o: approx(o.get("rot", float("nan")), rot, ECHO_TOLERANCE))
 
 
-@when(rx("{who} adds a valid {kind} {nick}{offset}", who=WHO(), kind=KIND, nick=QUOTED("nick"), offset=OPT(" with label offset ", POINT("dx", "dy"))))
-def _(vtt: Vtt, who: str, kind: str, nick: str, dx: float | None, dy: float | None):
-    props = {} if dx is None else {"label_at": objs.label_at(dx, dy)}
-    vtt.add_object(who, nick, valid_object_of(vtt, who, kind, **props))
+@when(
+    rx(
+        "{who} adds a valid {kind} {nick}{offset}{parent}",
+        who=WHO(),
+        kind=KIND,
+        nick=QUOTED("nick"),
+        offset=OPT(" with label offset ", POINT("dx", "dy")),
+        parent=OPT(" with parent ", QUOTED("parent")),
+    )
+)
+def _(vtt: Vtt, who: str, kind: str, nick: str, dx: float | None, dy: float | None, parent: str | None):
+    fields: dict = {} if dx is None else {"label_at": objs.label_at(dx, dy)}
+    if parent is not None:
+        fields["parent"] = vtt.objects.id_of(parent)
+    vtt.add_object(who, nick, valid_object_of(vtt, who, kind, **fields))
 
 
 @then(rx("{who} receives {nick} of kind {kind}", who=WHO(), nick=QUOTED("nick"), kind=QUOTED("kind")))

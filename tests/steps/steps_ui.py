@@ -35,8 +35,8 @@ SQUARE = 10.0
 OBOL = re.compile(r"\b[2-9A-HJKMNP-Z]{8}-[2-9A-HJKMNP-Z]{9}\b")
 GENERATED_CHAMBER_NAME = re.compile(r"The \S+( \S+)+")
 CHAMBER_TITLE = re.compile(r'<h1 class="chamber-title">(.*?)</h1>', re.DOTALL)
-TOOLS = ("pan", "select", "room", "poi", "note", "line", "beckon")
-TOOL_KEY_CODES = ("1", "2", "3", "Q", "W", "E", "A")
+TOOLS = ("pan", "select", "room", "frame", "poi", "note", "line", "beckon")
+TOOL_KEY_CODES = ("1", "2", "3", "R", "Q", "W", "E", "A")
 TOOL = OBJECT_WORD("tool", *TOOLS)
 KIND = OBJECT_WORD("kind", "room", "poi", "note")
 ARTICLE = ENUM("article", "a", "an")
@@ -49,7 +49,7 @@ NOT_THE_OBOL = "not the obol"
 OTHER_CHAMBER_NAME = "Elsewhere"
 QUIET_SECONDS = 0.5
 POINTS = VERTICES("points")
-BOX_TOOL = OBJECT_WORD("tool", "room", "poi")
+BOX_TOOL = OBJECT_WORD("tool", "room", "poi", "frame")
 BOX_TOOL_KIND = OBJECT_WORD("kind", "room", "poi")
 COLOR = ENUM("color", *images.COLORS)
 PIXEL_TOLERANCE = 8
@@ -574,6 +574,14 @@ def _(vtt: Vtt, who: str):
 @when(rx("{who} drags the {handle} handle of {nick} to {to}", who=WHO(), handle=ENUM("handle", "top-left", "top-right", "bottom-right", "bottom-left"), nick=QUOTED("nick"), to=POINT()))
 def _(vtt: Vtt, who: str, handle: str, nick: str, x: float, y: float):
     page_of(vtt, who).drag_handle(vtt.objects.id_of(nick), handle, (x, y))
+
+
+@given(rx("{who} dragged the {handle} handle of {nick} to {to}", who=WHO(), handle=ENUM("handle", "top-left", "top-right", "bottom-right", "bottom-left"), nick=QUOTED("nick"), to=POINT()))
+def _(vtt: Vtt, who: str, handle: str, nick: str, x: float, y: float):
+    page = page_of(vtt, who)
+    before = page.undo_depth()
+    page.drag_handle(vtt.objects.id_of(nick), handle, (x, y))
+    expect_eventually(lambda: page.undo_depth() == before + 1, RECEIVE_SECONDS, f"{who}'s resize of {nick!r} landing as an undo step")
 
 
 @then("one upload was sent before exactly 1 op")
@@ -2374,8 +2382,8 @@ def _(vtt: Vtt):
     assert "drop an image file on the canvas to add it" in text, f"the help does not explain dropping an image: {text!r}"
 
 
-HELP_KEYS = ENUM("keys", "1", "2", "3", "Q", "W", "E", "A", "Space-drag", "middle-drag", "right-drag", "wheel", "Delete", "Backspace", "Shift", "Enter", "Esc", "Ctrl/Cmd+Z", "Ctrl/Cmd+Shift+Z", "Ctrl/Cmd+C", "Ctrl/Cmd+V", "Ctrl/Cmd+D")
-HELP_ACTIONS = ENUM("action", "pan tool", "select tool", "room tool", "POI tool", "note tool", "line tool", "beckon tool", "pan the view", "zoom", "delete the selection", "keep the tool", "finish the polygon", "abandon the polygon", "open the note page", "finish editing the note", "undo", "redo", "copy", "paste", "duplicate")
+HELP_KEYS = ENUM("keys", "1", "2", "3", "R", "Q", "W", "E", "A", "Space-drag", "middle-drag", "right-drag", "wheel", "Delete", "Backspace", "Shift", "Enter", "Esc", "Ctrl/Cmd+Z", "Ctrl/Cmd+Shift+Z", "Ctrl/Cmd+C", "Ctrl/Cmd+V", "Ctrl/Cmd+D")
+HELP_ACTIONS = ENUM("action", "pan tool", "select tool", "room tool", "frame tool", "POI tool", "note tool", "line tool", "beckon tool", "pan the view", "zoom", "delete the selection", "keep the tool", "finish the polygon", "abandon the polygon", "open the note page", "finish editing the note", "undo", "redo", "copy", "paste", "duplicate")
 
 
 @then(rx("the help lists {keys} for {action}", keys=HELP_KEYS, action=HELP_ACTIONS))
@@ -2915,7 +2923,7 @@ def _(vtt: Vtt, who: str, kind: str, x: float, y: float):
     expect_eventually(drawn, RECEIVE_SECONDS, f"{who}'s board drawing the new {kind} at ({x}, {y})")
 
 
-@then(rx("{who}'s render list includes the new {kind}", who=WHO(), kind=OBJECT_WORD("kind", "room", "poi", "note", "image", "line")))
+@then(rx("{who}'s render list includes the new {kind}", who=WHO(), kind=OBJECT_WORD("kind", "room", "poi", "note", "image", "line", "frame")))
 def _(vtt: Vtt, who: str, kind: str):
     page = page_of(vtt, who)
     object_id = page.new_object_id_of_kind(kind)

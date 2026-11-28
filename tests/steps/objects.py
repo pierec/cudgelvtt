@@ -20,6 +20,7 @@ PROP_NAMES = {
     "image": ("file", "natural_w", "natural_h", "label", "label_at"),
     "line": ("weight", "dash", "color", "label", "points", "bends", "label_at", "decorations"),
     "poi": ("shape", "label", "color", "points", "label_at"),
+    "frame": ("weight", "dash", "color", "label", "label_at"),
 }
 
 
@@ -65,10 +66,12 @@ def default_props(kind: str) -> JSON:
         return {"weight": "fine", "dash": "solid", "color": "#4a4036", "label": "", "points": [free_end(0, 0), free_end(50, 0)]}
     if kind == "poi":
         return {"shape": "rect", "label": "", "color": "#c9a66b"}
+    if kind == "frame":
+        return {"weight": "fine", "dash": "dashed", "color": "#4a4036", "label": ""}
     raise ValueError(f"no default props for kind {kind!r}")
 
 
-DEFAULT_SIZE = {"note": (30, 20), "room": (40, 30), "image": (25, 25), "line": (0, 0), "poi": (5, 5)}
+DEFAULT_SIZE = {"note": (30, 20), "room": (40, 30), "image": (25, 25), "line": (0, 0), "poi": (5, 5), "frame": (100, 80)}
 
 
 def build_object(kind: str, *, omit: tuple[str, ...] = (), props: JSON | None = None, **fields: Any) -> JSON:
@@ -122,6 +125,10 @@ def line(**fields: Any) -> JSON:
 
 def poi(**fields: Any) -> JSON:
     return build_object("poi", **fields)
+
+
+def frame(**fields: Any) -> JSON:
+    return build_object("frame", **fields)
 
 
 def image(*, file: str, natural_w: int = 100, natural_h: int = 100, label: str = "", **fields: Any) -> JSON:

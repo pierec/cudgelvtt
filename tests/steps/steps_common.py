@@ -235,7 +235,7 @@ DECOR = COMPOSITE(
     color=OPT(" with color ", QUOTED("color")),
 )
 STRAIGHT_WORD = Fragment(r"(?: (?P<straight>straight))?")
-VALID_KINDS = ("room", "note", "image", "line", "poi")
+VALID_KINDS = ("room", "note", "image", "line", "poi", "frame")
 UPLOAD_SIZE = (300, 200)
 
 
@@ -591,7 +591,7 @@ def _(vtt: Vtt, nick: str, x: float, y: float, w: float | None, h: float | None,
 
 @given(
     rx(
-        "{article} {shape} room {nick} at {at} sized {size}{z}{points}{point_count}{decor}",
+        "{article} {shape} room {nick} at {at} sized {size}{z}{points}{point_count}{decor}{inside}",
         article=ENUM("article", "a", "an"),
         shape=SHAPE,
         nick=QUOTED("nick"),
@@ -601,10 +601,17 @@ def _(vtt: Vtt, nick: str, x: float, y: float, w: float | None, h: float | None,
         points=OPT(" with points ", VERTICES("points")),
         point_count=Fragment(r"(?: with (?P<point_count>\d+) points)?", {"point_count": int}),
         decor=DECOR,
+        inside=OPT(" inside ", QUOTED("parent")),
     )
 )
-def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, z: int | None, points: str | None, decor: Decor, point_count: int | None = None):
-    vtt.seed(nick, objs.room(props=outlined_props("room", shape, points, decor, point_count), **object_fields(vtt, x, y, w, h, z)))
+def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, z: int | None, points: str | None, decor: Decor, point_count: int | None = None, parent: str | None = None):
+    fields = object_fields(vtt, x, y, w, h, z, parent=parent)
+    vtt.seed(nick, objs.room(props=outlined_props("room", shape, points, decor, point_count), **fields))
+
+
+@given(rx("a frame {nick} at {at} sized {size}{z}{decor}", nick=QUOTED("nick"), at=POINT(), size=SIZE(), z=OPT(" with z ", INT("z")), decor=DECOR))
+def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, z: int | None, decor: Decor):
+    vtt.seed(nick, objs.frame(**decor.props(), **object_fields(vtt, x, y, w, h, z)))
 
 
 @given(
@@ -688,6 +695,11 @@ def _(vtt: Vtt, who: str, shape: str, nick: str, x: float | None, y: float | Non
 def _(vtt: Vtt, who: str, shape: str, nick: str, x: float, y: float, w: float | None, h: float | None, points: str | None):
     w, h = poi_size(shape, w, h)
     vtt.add_object(who, nick, objs.poi(props=outlined_props("poi", shape, points, Decor()), **object_fields(vtt, x, y, w, h)))
+
+
+@when(rx("{who} adds a frame {nick} at {at} sized {size}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE()))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float, h: float):
+    vtt.add_object(who, nick, objs.frame(**object_fields(vtt, x, y, w, h)))
 
 
 @when(rx("{who} adds a POI {nick} at {at} sized {size}{parent}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE(), parent=OPT(" with parent ", QUOTED("parent"))))
