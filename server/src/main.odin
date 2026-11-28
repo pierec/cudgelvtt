@@ -31,19 +31,20 @@ main :: proc() {
 		os.exit(0)
 	}
 
-	config := load_config()
+	config, set_keys := load_config()
+	if failure := config_check(config); failure.problem != .none {
+		exit_config_error(failure)
+	}
+
 	log_sink.lowest_level = logger_level(config.log_level)
 	context.logger = logfmt.logger(&log_background)
 
-	address := net.parse_address(config.listen_host)
-	if address == nil {
-		exit_config_error({"listen.host", .invalid_value})
+	for key in config_keys_without_effect(config, set_keys, context.temp_allocator) {
+		logfmt.warn("config_key_without_effect", {"key", key})
 	}
 
+	address := net.parse_address(config.listen_host)
 	metrics_address := net.parse_address(config.metrics_host)
-	if config.metrics_enable && metrics_address == nil {
-		exit_config_error({"metrics.host", .invalid_value})
-	}
 
 	chamber_store: store.Store
 	store.store_init(&chamber_store, config.data_dir)
@@ -73,9 +74,10 @@ main :: proc() {
 		serve_metrics(collectors, net.Endpoint{metrics_address, config.metrics_port})
 	}
 
+	gate := core.creation_gate(config.creation_mode, config.creation_danake)
 	web_config := web.Web_Config{config.public_base_url, session_secret, config.session_ttl_seconds, config.keepalive_seconds, config.sse_write_timeout_seconds}
 	endpoint := net.Endpoint{address, config.listen_port}
-	if err := web.serve(&chambers, web_config, endpoint, web.Stop_Handler{&chamber_store, stop_server}); err != nil {
+	if err := web.serve(&chambers, gate, web_config, endpoint, web.Stop_Handler{&chamber_store, stop_server}); err != nil {
 		exit_with("server_listen_failed", {"reason", fmt.tprintf("cannot listen on %s:%d: %v", config.listen_host, config.listen_port, err)})
 	}
 }
@@ -92,11 +94,13 @@ stop_server :: proc(user_data: rawptr) -> ! {
 	os.exit(1 if ops_lost > 0 else 0)
 }
 
-load_config :: proc() -> Config {
-	config := config_default()
+// The config, and the keys the file or the environment set.
+load_config :: proc() -> (config: Config, set_keys: []string) {
+	config = config_default()
+	set := make([dynamic]string)
 
 	if text, found := read_config_file(config_path()); found {
-		if failure := config_apply_text(&config, text); failure.problem != .none {
+		if failure := config_apply_text(&config, text, &set); failure.problem != .none {
 			exit_config_error(failure)
 		}
 	}
@@ -108,10 +112,12 @@ load_config :: proc() -> Config {
 			if failure := config_set(&config, entry.name, value); failure.problem != .none {
 				exit_config_error(failure)
 			}
+
+			append(&set, entry.name)
 		}
 	}
 
-	return config
+	return config, set[:]
 }
 
 config_path :: proc() -> string {

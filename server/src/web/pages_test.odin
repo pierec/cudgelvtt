@@ -313,3 +313,12 @@ the_threshold_pages_close_with_the_version :: proc(t: ^testing.T) {
 		testing.expect(t, strings.contains(page, footer))
 	}
 }
+
+@(test)
+the_landing_page_names_the_creation_mode :: proc(t: ^testing.T) {
+	free := render_page(LANDING_PAGE, {}, context.temp_allocator)
+	gated := render_page(LANDING_PAGE, {}, context.temp_allocator, .danake)
+
+	testing.expect(t, strings.contains(free, `data-creation="free"`))
+	testing.expect(t, strings.contains(gated, `data-creation="danake"`))
+}

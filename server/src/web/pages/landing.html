@@ -8,7 +8,7 @@
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/im-fell-english.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/courier-prime.woff2">
 <link rel="stylesheet" href="/static/look.css">
-<main class="landing">
+<main class="landing" data-creation="{{creation}}">
   <div class="hero dr"></div>
   <h1 class="wordmark"><a href="/">Cudgel <span class="vtt">VTT</span></a></h1>
   <div class="entry panel dr">
@@ -23,6 +23,16 @@
       <p role="alert" hidden></p>
     </form>
   </div>
+  <template id="creation-steps">
+    <form id="pay" class="step" action="/chambers" method="post" aria-labelledby="pay-title">
+      <h2 id="pay-title" class="step-title">Pay the Ferryman</h2>
+      <p class="step-lede">No new chamber opens without the ferryman's coin.</p>
+      <input name="danake" aria-label="Danake" placeholder="DANAKE" required autocomplete="off" spellcheck="false">
+      <button>Open the Chamber</button>
+      <p role="alert" hidden></p>
+      <p class="step-ways"><button type="button" data-back>Back</button></p>
+    </form>
+  </template>
   <section role="region" aria-label="obol" class="reveal panel dr" hidden>
     <p>Your chamber is <a data-chamber-link></a></p>
     <p class="warning">This obol opens the chamber. Share it with anyone you'd let in. It cannot be shown again.</p>

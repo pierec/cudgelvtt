@@ -2,6 +2,8 @@ package main
 
 import "core:testing"
 
+import "core"
+
 @(test)
 defaults_match_the_key_table :: proc(t: ^testing.T) {
 	config := config_default()
@@ -14,6 +16,9 @@ defaults_match_the_key_table :: proc(t: ^testing.T) {
 	testing.expect_value(t, config.metrics_enable, false)
 	testing.expect_value(t, config.metrics_host, "127.0.0.1")
 	testing.expect_value(t, config.metrics_port, 9464)
+	testing.expect_value(t, config.creation_mode, core.Creation_Mode.free)
+	testing.expect_value(t, config.creation_danake, "")
+	testing.expect_value(t, config_check(config).problem, Config_Problem.none)
 }
 
 @(test)
@@ -41,6 +46,12 @@ every_key_is_settable :: proc(t: ^testing.T) {
 
 		case .boolean:
 			value = "true"
+
+		case .creation_mode:
+			value = "danake"
+
+		case .address:
+			value = "127.0.0.1"
 		}
 
 		config := config_default()
@@ -128,4 +139,81 @@ fractional_seconds_are_allowed :: proc(t: ^testing.T) {
 env_names_are_uppercased_and_underscored :: proc(t: ^testing.T) {
 	testing.expect_value(t, config_env_name("quotas.chambers", context.temp_allocator), "VTT_QUOTAS_CHAMBERS")
 	testing.expect_value(t, config_env_name("data_dir", context.temp_allocator), "VTT_DATA_DIR")
+}
+
+@(test)
+creation_mode_takes_free_or_danake_alone :: proc(t: ^testing.T) {
+	config := config_default()
+
+	testing.expect_value(t, config_set(&config, "creation.mode", "danake").problem, Config_Problem.none)
+	testing.expect_value(t, config.creation_mode, core.Creation_Mode.danake)
+	testing.expect_value(t, config_set(&config, "creation.mode", "free").problem, Config_Problem.none)
+	testing.expect_value(t, config.creation_mode, core.Creation_Mode.free)
+
+	for refused in ([]string{"", "invite", "DANAKE", "email"}) {
+		testing.expect_value(t, config_set(&config, "creation.mode", refused).problem, Config_Problem.invalid_value)
+	}
+}
+
+@(test)
+the_operators_danake_is_checked_in_every_mode :: proc(t: ^testing.T) {
+	config := config_default()
+
+	config_set(&config, "creation.danake", "AB-CD EF-G")
+	testing.expect_value(t, config_check(config).key, "creation.danake")
+
+	config_set(&config, "creation.danake", "AB-CD EF-GH")
+	testing.expect_value(t, config_check(config).problem, Config_Problem.none)
+
+	config_set(&config, "creation.mode", "danake")
+	testing.expect_value(t, config_check(config).problem, Config_Problem.none)
+
+	config_set(&config, "creation.danake", "")
+	failure := config_check(config)
+	testing.expect_value(t, failure.key, "creation.danake")
+	testing.expect_value(t, failure.problem, Config_Problem.invalid_value)
+}
+
+@(test)
+dependent_keys_set_out_of_effect_are_named :: proc(t: ^testing.T) {
+	config := config_default()
+	set_keys := make([dynamic]string, context.temp_allocator)
+	text := "metrics.port = 9500\nmetrics.host = 127.0.0.2\ncreation.danake = BONE-COIN-7\nlisten.port = 9000"
+
+	testing.expect_value(t, config_apply_text(&config, text, &set_keys).problem, Config_Problem.none)
+	testing.expect_value(t, len(set_keys), 4)
+
+	idle := config_keys_without_effect(config, set_keys[:], context.temp_allocator)
+	testing.expect_value(t, len(idle), 3)
+	testing.expect_value(t, idle[0], "metrics.host")
+	testing.expect_value(t, idle[1], "metrics.port")
+	testing.expect_value(t, idle[2], "creation.danake")
+
+	config_set(&config, "metrics.enable", "true")
+	config_set(&config, "creation.mode", "danake")
+	testing.expect_value(t, len(config_keys_without_effect(config, set_keys[:], context.temp_allocator)), 0)
+}
+
+@(test)
+dependent_keys_left_unset_are_not_named :: proc(t: ^testing.T) {
+	idle := config_keys_without_effect(config_default(), {"listen.port", "log_level"}, context.temp_allocator)
+
+	testing.expect_value(t, len(idle), 0)
+}
+
+@(test)
+hosts_must_be_addresses_whether_or_not_in_effect :: proc(t: ^testing.T) {
+	config := config_default()
+
+	testing.expect_value(t, config_set(&config, "metrics.enable", "false").problem, Config_Problem.none)
+
+	for key in ([]string{"metrics.host", "listen.host"}) {
+		for refused in ([]string{"", "not-an-address", "300.1.1.1"}) {
+			failure := config_set(&config, key, refused)
+			testing.expectf(t, failure.problem == .invalid_value && failure.key == key, "%s = %q was accepted", key, refused)
+		}
+
+		testing.expect_value(t, config_set(&config, key, "::1").problem, Config_Problem.none)
+		testing.expect_value(t, config_set(&config, key, "10.0.0.2").problem, Config_Problem.none)
+	}
 }

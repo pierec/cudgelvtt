@@ -1,4 +1,5 @@
 import { generateChamberName } from "../domain/chamber-names";
+import { createFailure, creationMode, creationRequest, GENERIC_CREATE_FAILURE } from "../domain/creation";
 
 function required<T extends Element>(root: ParentNode, selector: string): T {
   const found = root.querySelector<T>(selector);
@@ -22,14 +23,11 @@ const failure = required<HTMLElement>(createForm, '[role="alert"]');
 const entry = required<HTMLElement>(document, ".entry");
 const reveal = required<HTMLElement>(document, '[aria-label="obol"]');
 
-const GENERIC_FAILURE = "Could not create the chamber. Try again.";
-const FAILURE_MESSAGES: Record<string, string> = {
-  chamber_limit: "This server holds no more chambers.",
-};
+const mode = creationMode(required<HTMLElement>(document, "main").dataset["creation"]);
 
-function showFailure(message: string): void {
-  failure.textContent = message;
-  failure.hidden = false;
+function showFailure(message: string, alert: HTMLElement = failure): void {
+  alert.textContent = message;
+  alert.hidden = false;
 }
 
 function showCreated(created: Created): void {
@@ -60,11 +58,11 @@ copyButton.addEventListener("click", () => {
   copyObol().catch(() => {});
 });
 
-async function create(name: string): Promise<void> {
+async function create(name: string, danake = "", alert: HTMLElement = failure): Promise<void> {
   const response = await fetch(createForm.action, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name }),
+    body: JSON.stringify(creationRequest(name, mode, danake)),
   });
 
   if (response.ok) {
@@ -73,15 +71,70 @@ async function create(name: string): Promise<void> {
   }
 
   const reply: Failure = await response.json().catch(() => ({}));
-  showFailure((reply.error && FAILURE_MESSAGES[reply.error]) ?? GENERIC_FAILURE);
+  showFailure(createFailure(reply.error), alert);
 }
+
+const payStep = mode === "danake" ? mountPayStep() : null;
 
 createForm.addEventListener("submit", (event) => {
   event.preventDefault();
   failure.hidden = true;
 
-  create(generateChamberName()).catch(() => showFailure(GENERIC_FAILURE));
+  if (payStep) {
+    payStep.open();
+    return;
+  }
+
+  create(generateChamberName()).catch(() => showFailure(GENERIC_CREATE_FAILURE));
 });
+
+/**
+ * Stacks the join-or-open choice and the "Pay the Ferryman" step in one cell of the entry panel,
+ * so the panel keeps its size and place while one swaps for the other.
+ */
+function mountPayStep(): { open: () => void } {
+  const template = required<HTMLTemplateElement>(document, "#creation-steps");
+  const choice = document.createElement("div");
+  choice.className = "choice";
+  choice.append(...entry.children);
+  entry.append(choice, template.content.cloneNode(true));
+  entry.classList.add("stepped");
+
+  const pay = required<HTMLFormElement>(entry, "#pay");
+  const danake = required<HTMLInputElement>(pay, 'input[name="danake"]');
+  const payFailure = required<HTMLElement>(pay, '[role="alert"]');
+
+  function showStep(stepShown: boolean): void {
+    choice.inert = stepShown;
+    pay.inert = !stepShown;
+    payFailure.hidden = true;
+  }
+
+  function swap(stepShown: boolean): void {
+    showStep(stepShown);
+    (stepShown ? danake : required<HTMLElement>(createForm, "button")).focus();
+  }
+
+  showStep(false);
+
+  pay.addEventListener("submit", (event) => {
+    event.preventDefault();
+    payFailure.hidden = true;
+
+    create(generateChamberName(), danake.value, payFailure).catch(() => showFailure(GENERIC_CREATE_FAILURE, payFailure));
+  });
+
+  required<HTMLElement>(pay, "[data-back]").addEventListener("click", () => swap(false));
+
+  pay.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      swap(false);
+    }
+  });
+
+  return { open: () => swap(true) };
+}
 
 const joinFailure = required<HTMLElement>(joinForm, '[role="alert"]');
 const JOIN_FAILURE_MESSAGES: Record<string, string> = {

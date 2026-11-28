@@ -1,6 +1,7 @@
 package main
 
 import "core:math"
+import "core:net"
 import "core:strconv"
 import "core:strings"
 
@@ -31,16 +32,20 @@ Config :: struct {
 	metrics_enable:            bool,
 	metrics_host:              string,
 	metrics_port:              int,
+	creation_mode:             core.Creation_Mode,
+	creation_danake:           string,
 }
 
 Config_Value_Kind :: enum {
 	text,
 	required_text,
+	address,
 	port,
 	count,
 	seconds,
 	log_level,
 	boolean,
+	creation_mode,
 }
 
 Config_Key :: struct {
@@ -50,7 +55,7 @@ Config_Key :: struct {
 }
 
 CONFIG_KEYS := [?]Config_Key {
-	{"listen.host", offset_of(Config, listen_host), .required_text},
+	{"listen.host", offset_of(Config, listen_host), .address},
 	{"listen.port", offset_of(Config, listen_port), .port},
 	{"data_dir", offset_of(Config, data_dir), .required_text},
 	{"public_base_url", offset_of(Config, public_base_url), .text},
@@ -70,8 +75,22 @@ CONFIG_KEYS := [?]Config_Key {
 	{"flush_interval_seconds", offset_of(Config, flush_interval_seconds), .seconds},
 	{"log_level", offset_of(Config, log_level), .log_level},
 	{"metrics.enable", offset_of(Config, metrics_enable), .boolean},
-	{"metrics.host", offset_of(Config, metrics_host), .required_text},
+	{"metrics.host", offset_of(Config, metrics_host), .address},
 	{"metrics.port", offset_of(Config, metrics_port), .port},
+	{"creation.mode", offset_of(Config, creation_mode), .creation_mode},
+	{"creation.danake", offset_of(Config, creation_danake), .text},
+}
+
+// A key that only matters while a condition holds ([CONF-3]); set otherwise, it is checked but has no effect.
+Dependent_Key :: struct {
+	name:      string,
+	in_effect: proc(config: Config) -> bool,
+}
+
+DEPENDENT_KEYS := [?]Dependent_Key {
+	{"metrics.host", proc(config: Config) -> bool {return config.metrics_enable}},
+	{"metrics.port", proc(config: Config) -> bool {return config.metrics_enable}},
+	{"creation.danake", proc(config: Config) -> bool {return config.creation_mode == .danake}},
 }
 
 Config_Problem :: enum {
@@ -114,6 +133,8 @@ config_default :: proc() -> Config {
 		metrics_enable = false,
 		metrics_host = "127.0.0.1",
 		metrics_port = 9464,
+		creation_mode = .free,
+		creation_danake = "",
 	}
 }
 
@@ -138,7 +159,33 @@ config_set :: proc(config: ^Config, key, value: string) -> Config_Error {
 	return {key, .unknown_key}
 }
 
-config_apply_text :: proc(config: ^Config, text: string) -> Config_Error {
+// Checks what no single value can: values that must fit together ([CONF-8b]).
+config_check :: proc(config: Config) -> Config_Error {
+	if !core.operator_danake_valid(config.creation_mode, config.creation_danake) {
+		return {"creation.danake", .invalid_value}
+	}
+
+	return {}
+}
+
+// The dependent keys among those set that have no effect under the rest of the config.
+config_keys_without_effect :: proc(config: Config, set_keys: []string, allocator := context.allocator) -> []string {
+	idle := make([dynamic]string, allocator)
+
+	for dependent in DEPENDENT_KEYS {
+		for key in set_keys {
+			if key == dependent.name && !dependent.in_effect(config) {
+				append(&idle, dependent.name)
+				break
+			}
+		}
+	}
+
+	return idle[:]
+}
+
+// Applies each `key = value` line, appending each key set to `set_keys` when it is given.
+config_apply_text :: proc(config: ^Config, text: string, set_keys: ^[dynamic]string = nil) -> Config_Error {
 	remaining := text
 
 	for line in strings.split_lines_iterator(&remaining) {
@@ -160,6 +207,10 @@ config_apply_text :: proc(config: ^Config, text: string) -> Config_Error {
 		if failure := config_set(config, key, value); failure.problem != .none {
 			return failure
 		}
+
+		if set_keys != nil {
+			append(set_keys, key)
+		}
 	}
 
 	return {}
@@ -171,6 +222,10 @@ config_store_value :: proc(target: rawptr, kind: Config_Value_Kind, value: strin
 	case .text:
 		(^string)(target)^ = value
 		return true
+
+	case .address:
+		(^string)(target)^ = value
+		return net.parse_address(value) != nil
 
 	case .required_text:
 		(^string)(target)^ = value
@@ -203,6 +258,17 @@ config_store_value :: proc(target: rawptr, kind: Config_Value_Kind, value: strin
 			return true
 		case "false":
 			(^bool)(target)^ = false
+			return true
+		}
+		return false
+
+	case .creation_mode:
+		switch value {
+		case "free":
+			(^core.Creation_Mode)(target)^ = .free
+			return true
+		case "danake":
+			(^core.Creation_Mode)(target)^ = .danake
 			return true
 		}
 		return false

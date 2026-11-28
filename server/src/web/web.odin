@@ -34,6 +34,7 @@ Web_Config :: struct {
 
 Web_State :: struct {
 	chambers: ^core.Chambers,
+	gate:     core.Creation_Gate,
 	config:   Web_Config,
 }
 
@@ -65,8 +66,8 @@ Error_Body :: struct {
 }
 
 // Serves until SIGTERM or SIGINT, then runs on_stop, which is expected to end the process.
-serve :: proc(chambers: ^core.Chambers, config: Web_Config, endpoint: net.Endpoint, on_stop: Stop_Handler) -> net.Network_Error {
-	state := Web_State{chambers, config}
+serve :: proc(chambers: ^core.Chambers, gate: core.Creation_Gate, config: Web_Config, endpoint: net.Endpoint, on_stop: Stop_Handler) -> net.Network_Error {
+	state := Web_State{chambers, gate, config}
 
 	server := httpd.Server{handler = handle_request, user_data = &state, new_request_id = new_request_id}
 	httpd.listen(&server, endpoint) or_return
@@ -119,7 +120,7 @@ handle_request :: proc(user_data: rawptr, request: ^httpd.Request, response: ^ht
 
 	switch {
 	case reads && request.path == "/":
-		respond_html(response, render_page(LANDING_PAGE, {}, context.temp_allocator))
+		respond_html(response, render_page(LANDING_PAGE, {}, context.temp_allocator, state.gate.mode))
 
 	case posts && request.path == "/chambers":
 		handle_create_chamber(state, request, response)
@@ -191,7 +192,18 @@ handle_create_chamber :: proc(state: ^Web_State, request: ^httpd.Request, respon
 		name = text
 	}
 
-	created, rejection := core.create_chamber(state.chambers, name, context.temp_allocator)
+	danake: Maybe(string)
+	if supplied, present := fields["danake"]; present {
+		text, is_text := supplied.(json.String)
+		if !is_text {
+			respond_error(response, "invalid_payload", .Bad_Request)
+			return
+		}
+
+		danake = text
+	}
+
+	created, rejection := core.create_gated_chamber(state.chambers, state.gate, name, danake, context.temp_allocator)
 
 	switch rejection {
 	case .none:
@@ -202,6 +214,9 @@ handle_create_chamber :: proc(state: ^Web_State, request: ^httpd.Request, respon
 
 	case .chamber_limit:
 		respond_error(response, "chamber_limit", .Too_Many_Requests)
+
+	case .invalid_danake:
+		respond_error(response, "invalid_danake", .Forbidden)
 
 	case .storage_failed:
 		respond_failure(response)

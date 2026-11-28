@@ -30,6 +30,7 @@ PLACEHOLDER_OPEN :: "{{"
 NAME_PLACEHOLDER :: "{{name}}"
 ID_PLACEHOLDER :: "{{id}}"
 VERSION_PLACEHOLDER :: "{{version}}"
+CREATION_PLACEHOLDER :: "{{creation}}"
 
 handle_chamber_page :: proc(state: ^Web_State, id: string, request: ^httpd.Request, response: ^httpd.Response) {
 	chamber, found := resolve_chamber(state, id, response)
@@ -184,7 +185,7 @@ static_asset :: proc(name: string) -> (asset: Static_Asset, known: bool) {
 	return {}, false
 }
 
-render_page :: proc(template: string, chamber: core.Stored_Chamber, allocator: runtime.Allocator) -> string {
+render_page :: proc(template: string, chamber: core.Stored_Chamber, allocator: runtime.Allocator, creation_mode := core.Creation_Mode.free) -> string {
 	page := strings.builder_make(allocator)
 	rest := template
 
@@ -209,6 +210,10 @@ render_page :: proc(template: string, chamber: core.Stored_Chamber, allocator: r
 		case strings.has_prefix(rest, VERSION_PLACEHOLDER):
 			write_html_escaped(&page, VERSION)
 			rest = rest[len(VERSION_PLACEHOLDER):]
+
+		case strings.has_prefix(rest, CREATION_PLACEHOLDER):
+			write_html_escaped(&page, fmt.tprint(creation_mode))
+			rest = rest[len(CREATION_PLACEHOLDER):]
 
 		case:
 			strings.write_string(&page, PLACEHOLDER_OPEN)

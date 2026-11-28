@@ -124,6 +124,7 @@ Rejection :: enum {
 	none,
 	invalid_name,
 	chamber_limit,
+	invalid_danake,
 	storage_failed,
 }
 
