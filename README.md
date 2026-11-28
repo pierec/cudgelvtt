@@ -113,7 +113,7 @@ Run every Python script and pytest through `uv run` (for example `uv run tools/c
 | `make check` / `make check-arch` | Type-check / verify package dependencies |
 | `make step-lint` | Find undefined, ambiguous, or non-asserting steps |
 | `uv run tools/spec_coverage.py --todo` | List spec IDs that are not green |
-| `make gate` | Decide whether the tree may be committed |
+| `make gate` | Decide whether the tree may be committed; `FULL=1` runs the suite even when no changed path reaches it |
 | `make gate FINAL=1` | Decide whether a branch may merge |
 | `make tag` | Tag the release named by `VERSION` with its `CHANGELOG.md` section; never pushes |
 
@@ -128,7 +128,9 @@ With `Claude Code`, `/change <description>` runs the loop below and stops when t
 3. Implement the smallest change that makes them pass.
 4. Run the scenarios, then their feature file.
 5. Have someone independent review the diff.
-6. Run `make gate`, then commit the change and the regenerated `acceptance.md`.
-7. Before merging, run `make gate FINAL=1`, which also requires every scenario green and nothing parked.
+6. Run `make gate`, then commit the change and the regenerated `acceptance.md`. The branch's last change can skip this step, because step 7 gates it.
+7. Before merging, run `make gate FINAL=1`, which also requires every scenario green and nothing parked, then commit the `acceptance.md` it regenerated.
 
 Run `make gate` rather than `make spec-coverage` before committing. A narrow test run covers only part of the suite, and the pre-commit hook rejects a matrix that drops earlier passes.
+
+The gate always runs the type checks, unit and tool tests, lockfile checks and step lint. It builds and runs the acceptance suite only when a changed path can reach them. Docs, agent skills, ADRs and standalone tools cannot; product code, tests, build files, `VERSION`, the lockfiles and any unlisted path can. When it skips the suite, it says so and leaves `acceptance.md` as it is. `make gate FULL=1` forces a full run.

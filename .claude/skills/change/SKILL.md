@@ -7,7 +7,7 @@ description: Take one cudgelvtt change from an idea to a branch ready to merge, 
 
 The argument is a free-text description of the change. You orchestrate and integrate; the subagents shape the contract, write the code, and judge it. Git, `acceptance.md`, and `spec/vtt-defects.md` hold the state, so a fresh session resumes by reading the branch's commits and picking up at the first step not done.
 
-Pure chores (a refactor with no behavior change, docs, tooling, a dependency bump the user approved) do not need this skill: commit them after `make gate` on a `chore/<slug>`, `doc/<slug>`, or `ci/<slug>` branch in its own worktree, as in §1.
+Pure chores (a refactor with no behavior change, docs, tooling, a dependency bump the user approved) do not need this skill: commit them on a `chore/<slug>`, `doc/<slug>`, or `ci/<slug>` branch in its own worktree, as in §1. Run `make gate` before each commit but the last, and `make gate FINAL=1` after the last. For docs, skills and the other paths the suite never reaches, the gate skips the suite and takes about a minute (CLAUDE.md, The gate).
 
 An experiment handover from `/experiment` is an input to this loop, not a contract. Start on a fresh branch and use the named prototype worktrees as evidence.
 
@@ -58,11 +58,11 @@ On `VERDICT: CHANGES`, send the findings to the implementer and repeat this step
 
 If the change is visible to members or operators, add its one-line entry under `## [Unreleased]` in `CHANGELOG.md` (see CLAUDE.md, Changelog) and commit it with the implementation.
 
-Check that no subagent test run is still alive (see below), then run `make gate`. On pass, commit the implementation as `feat:` or `fix:`, then the regenerated `acceptance.md` and any flake the gate logged as `doc: regenerate acceptance for <change>`. On a regression, treat it as a failed fix round.
+Check that no subagent test run is still alive (see below). If more slices follow, run `make gate`; on pass, commit the slice as `feat:` or `fix:`, then the regenerated `acceptance.md` and any flake the gate logged as `doc: regenerate acceptance for <slice>`. The last slice needs no separate `make gate`: commit it with the normal hook, and let §7's `FINAL=1` gate it. On a regression in either gate, treat it as a failed fix round; once the slice is committed, the round ends in a `fix:` commit for `/tidy-branch` to fold.
 
 ## 7. Finish
 
-Run `make gate FINAL=1`: every scenario green and no open entry in `spec/vtt-defects.md`. Stop there, whatever the result, and do not merge; the user does that. Report:
+Check for stray runs again, then run `make gate FINAL=1`: no scenario lost since `HEAD`, every scenario green, and no open entry in `spec/vtt-defects.md`. Unless it found a regression, commit the `acceptance.md` it regenerated and any flake it logged as `doc: regenerate acceptance for <change>`. Stop there, whatever the result, and do not merge; the user does that. Report:
 
 - the commits on the branch
 - whether `FINAL=1` passed

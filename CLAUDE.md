@@ -25,8 +25,8 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 | `make spec-coverage` | Check traceability and regenerate `acceptance.md` from the last run; after a narrow run, use `make gate` before committing it |
 | `uv run tools/spec_coverage.py --todo` | List spec IDs that are not green |
 | `make check` / `make check-arch` | Type-check / verify package dependencies |
-| `make gate` | Decide whether the tree may be committed: the full suite, with no scenario lost since `HEAD` |
-| `make gate FINAL=1` | Decide whether a branch may merge: also every scenario green and nothing open in `spec/vtt-defects.md` |
+| `make gate` | Decide whether the tree may be committed: no scenario lost since `HEAD`, running the suite only when a changed path reaches it; `FULL=1` forces it |
+| `make gate FINAL=1` | Decide whether a branch may merge: also every scenario green and nothing open in `spec/vtt-defects.md`, judged on the branch's diff from `main` |
 | `make tag` | Tag the release named by `VERSION` with its `CHANGELOG.md` section; never pushes |
 | `make hooks` | Install the pre-commit guard (once per clone) |
 | `/change <description>` | Take one change from an idea to a branch ready to merge, through the agents and the gate |
@@ -55,9 +55,13 @@ When the outcome is uncertain, especially for look and feel, `/experiment` runs 
 3. Implement the smallest change that makes them pass. Use Odin unit tests and Vitest as inner loops for pure logic.
 4. Run the scenarios, then their feature file. A scenario that passed earlier must still pass.
 5. Have an independent reviewer check the diff: behavior really implemented, steps really asserting, no protected files touched, no architecture violations.
-6. Run `make gate`, then commit. Before the branch merges, `make gate FINAL=1` must pass.
+6. Run `make gate`, then commit. Before the branch merges, `make gate FINAL=1` must pass. The branch's last commit needs no separate `make gate`: commit it with the hook, run `FINAL=1` as its gate, then commit the `acceptance.md` that run regenerated.
 
 Use subagents for shaping the contract, implementation, and independent review; the parent session orchestrates and integrates. `/change` is the operational form of this loop. Chores with no behavior change skip steps 1 and 2.
+
+### The gate
+
+`make gate` always runs the cheap tier: type checks, the architecture check, unit and tool tests, lockfile and signature checks, and step lint. It builds, runs the transport checks and runs the acceptance suite only when a path changed since `HEAD` can reach them; with `FINAL=1`, the paths changed since the merge-base with `main`. These cannot reach the suite: top-level docs other than `acceptance.md`, `.claude/`, `.pi/`, `.githooks/`, `doc/`, `spec/adr/`, `spec/vtt-testing.md`, `spec/vtt-defects.md`, and the tools named in `SUITE_FREE_FILES` in `tools/gate.py`. Every other path can, including `acceptance.md`, Makefiles, `VERSION` and the lockfiles. A path the list doesn't know counts as reaching the suite. A skipped suite leaves `acceptance.md` and `out/bdd-results.json` alone, and `FINAL=1` then requires the committed matrix to be all green. A new tool that neither the build, the suite nor the gate uses belongs in `SUITE_FREE_FILES`. Use `make gate FULL=1` to force a full run, for example after a toolchain or browser update.
 
 ## Architectural decisions
 

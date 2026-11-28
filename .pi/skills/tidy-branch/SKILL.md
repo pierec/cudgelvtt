@@ -81,7 +81,7 @@ git status --porcelain --untracked-files=normal
 
 On a mismatch, reset to `$ORIG` (the backup ref also holds it), stop, and report.
 
-Then run `make gate` and `make gate FINAL=1`, and inspect the final log against the plan. The gate may regenerate `acceptance.md` or auto-record a retryable flake in `spec/vtt-defects.md`. Commit a derived acceptance change as `doc:` with the normal hook, restore `spec/vtt-defects.md` to `HEAD` for an auto-recorded flake, and re-run the gate before checking tree equality again. If a flake recurs, any other file changes, or the gate fails, reset to `$ORIG` and report.
+Then run `make gate FINAL=1`, and inspect the final log against the plan. A plain `make gate` would prove nothing here: the tree is clean, so it finds nothing changed since `HEAD` and skips the suite. The gate may regenerate `acceptance.md` or auto-record a retryable flake in `spec/vtt-defects.md`. Commit a derived acceptance change as `doc:` with the normal hook, restore `spec/vtt-defects.md` to `HEAD` for an auto-recorded flake, and re-run the gate before checking tree equality again. If a flake recurs, any other file changes, or the gate fails, reset to `$ORIG` and report.
 
 ## 6. Finish
 
