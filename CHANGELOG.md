@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-28
+
+The ferryman learns to charge for new doors, and the notes learn to stand up straight.
+
 ### Added
 
 - The note page keeps a little legend at its foot, so nobody has to remember how to make a heading, bold words or a rule.
@@ -50,5 +54,6 @@ The doors creak open. One small binary, one shared board, and nothing standing b
 - For the keeper of the server: one self-contained binary with embedded storage, a plain config file, a quiet log, and optional Prometheus metrics.
 - The landing page, a chamber's door and the help name the version that is running, and so does `cudgelvtt --version`.
 
-[unreleased]: https://github.com/pierec/cudgel-vtt/compare/v1.0.0...HEAD
+[unreleased]: https://github.com/pierec/cudgel-vtt/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.1.0
 [1.0.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.0.0
