@@ -3,6 +3,7 @@
 import { objectCenter } from "../domain/geometry";
 import type { Objects } from "../domain/geometry";
 import type { NoteObject, Point } from "../domain/wire";
+import { noteLineAdvance } from "./layout";
 import type { NoteItem } from "./layout";
 import { headingSize, noteCaretOffset } from "./note-text";
 import type { NoteTextLayout } from "./note-text";
@@ -30,13 +31,19 @@ export function noteCaretAt(item: NoteItem, object: NoteObject, objects: Objects
 
   line = Math.min(line, Math.max(0, item.lines.length - 1));
   const drawn = item.lines[line];
-  const advance = drawn?.heading ? item.headingAdvance : item.advance;
-  const column = Math.max(0, Math.min(Math.floor(textX / advance + 0.5), drawn?.text.length ?? 0));
+  const advance = drawn ? noteLineAdvance(item, drawn) : item.advance;
+  const column = Math.max(0, Math.min(Math.floor((textX - (drawn?.offset ?? 0)) / advance + 0.5), drawn?.text.length ?? 0));
   const options: NoteTextLayout = {
     size: item.size,
     wrap: object.props?.wrap !== false,
     textWidth: item.textWidth,
-    advance: (size: number): number => (size === headingSize(item.size) ? item.headingAdvance : (item.advance * size) / item.size),
+    advance: (size: number): number => {
+      if (size === headingSize(item.size, 1)) {
+        return item.headingAdvance[1];
+      }
+
+      return size === headingSize(item.size, 2) ? item.headingAdvance[2] : (item.advance * size) / item.size;
+    },
   };
 
   return noteCaretOffset(String(object.props?.text ?? ""), options, { line, column });

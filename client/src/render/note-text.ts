@@ -4,12 +4,19 @@ import { LINE_HEIGHT_RATIO } from "./style";
 
 export type BoldRange = [number, number];
 
+export type HeadingLevel = 1 | 2;
+
 export interface NoteLine {
   text: string;
   width: number;
   height: number;
   heading?: true;
+  // 1 for `# `, the larger heading, 2 for `## `; set on every heading line.
+  level?: HeadingLevel;
   rule?: true;
+  // A `->…<-` line, drawn `offset` from the text's left edge so its visible text sits in the middle.
+  centered?: true;
+  offset?: number;
   bold?: BoldRange[];
 }
 
@@ -31,22 +38,29 @@ export interface NoteTextLayout {
 // One source line with its markers removed: the drawn characters, their source positions, and which are bold.
 interface ParsedLine {
   rule: boolean;
-  heading: boolean;
+  level: HeadingLevel | 0;
+  centered: boolean;
   text: string;
   offsets: number[];
   bold: boolean[];
 }
 
-export const HEADING_RATIO = 1.3;
+export const HEADING_RATIOS: Record<HeadingLevel, number> = { 1: 1.5, 2: 1.2 };
 
 const TAB_STOP = 4;
 const BOLD_MARKER = "**";
 const ESCAPED_BOLD = "\\**";
-const HEADING = /^#{1,3} /;
+const HEADING = /^(#{1,2}) /;
+const CENTER_OPEN = "->";
+const CENTER_CLOSE = "<-";
 const RULE = /^-{3,} *$/;
 
-export function headingSize(size: number): number {
-  return size * HEADING_RATIO;
+export function headingSize(size: number, level: HeadingLevel): number {
+  return size * HEADING_RATIOS[level];
+}
+
+export function lineSize(size: number, line: Pick<NoteLine, "level">): number {
+  return line.level ? headingSize(size, line.level) : size;
 }
 
 export function layoutNoteText(text: string, options: NoteTextLayout): NoteLine[] {
@@ -59,23 +73,63 @@ export function layoutNoteText(text: string, options: NoteTextLayout): NoteLine[
 
 function parseLine(source: string): ParsedLine {
   if (RULE.test(source)) {
-    return { rule: true, heading: false, text: "", offsets: [], bold: [] };
+    return { rule: true, level: 0, centered: false, text: "", offsets: [], bold: [] };
   }
 
   const escaped = source.startsWith("\\") && (RULE.test(source.slice(1)) || HEADING.test(source.slice(1)));
   if (escaped) {
-    return { rule: false, heading: false, ...shifted(expandTabs(parseInline(source.slice(1))), 1) };
+    return { rule: false, level: 0, centered: false, ...shifted(expandTabs(parseInline(source.slice(1))), 1) };
   }
 
-  const prefix = HEADING.exec(source)?.[0];
-  if (prefix) {
-    return { rule: false, heading: true, ...shifted(expandTabs(parseInline(source.slice(prefix.length))), prefix.length) };
+  const hashes = HEADING.exec(source)?.[1];
+  if (hashes) {
+    const prefix = hashes.length + 1;
+    return { rule: false, level: hashes.length as HeadingLevel, ...shifted(parseBody(source.slice(prefix)), prefix) };
   }
 
-  return { rule: false, heading: false, ...expandTabs(parseInline(source)) };
+  return { rule: false, level: 0, ...parseBody(source) };
 }
 
-function shifted(parsed: Pick<ParsedLine, "text" | "offsets" | "bold">, by: number): Pick<ParsedLine, "text" | "offsets" | "bold"> {
+type ParsedBody = Pick<ParsedLine, "centered" | "text" | "offsets" | "bold">;
+
+// A body opening with `->` and closing with `<-`, apart from trailing spaces, is centered, its spaces just inside
+// the markers dropped; a `\` before the `->` keeps both markers as written.
+function parseBody(source: string): ParsedBody {
+  if (source.startsWith("\\") && centeredSpan(source.slice(1))) {
+    return { centered: false, ...shifted(expandTabs(parseInline(source.slice(1))), 1) };
+  }
+
+  const span = centeredSpan(source);
+  if (span) {
+    const [from, to] = span;
+    return { centered: true, ...shifted(expandTabs(parseInline(source.slice(from, to))), from) };
+  }
+
+  return { centered: false, ...expandTabs(parseInline(source)) };
+}
+
+function centeredSpan(source: string): [number, number] | undefined {
+  const trimmed = source.replace(/ +$/, "");
+  const open = CENTER_OPEN.length;
+  const close = trimmed.length - CENTER_CLOSE.length;
+
+  if (!trimmed.startsWith(CENTER_OPEN) || !trimmed.endsWith(CENTER_CLOSE) || close < open) {
+    return undefined;
+  }
+
+  let from = open;
+  let to = close;
+  while (from < to && source.charAt(from) === " ") {
+    from += 1;
+  }
+  while (to > from && source.charAt(to - 1) === " ") {
+    to -= 1;
+  }
+
+  return [from, to];
+}
+
+function shifted<T extends { offsets: number[] }>(parsed: T, by: number): T {
   return { ...parsed, offsets: parsed.offsets.map((offset) => offset + by) };
 }
 
@@ -167,7 +221,7 @@ interface LaidOutLine {
 }
 
 function layoutLine(parsed: ParsedLine, options: NoteTextLayout): LaidOutLine[] {
-  const size = parsed.heading ? headingSize(options.size) : options.size;
+  const size = parsed.level ? headingSize(options.size, parsed.level) : options.size;
   const height = size * LINE_HEIGHT_RATIO;
 
   if (parsed.rule) {
@@ -181,8 +235,13 @@ function layoutLine(parsed: ParsedLine, options: NoteTextLayout): LaidOutLine[] 
     const line: NoteLine = { text: parsed.text.slice(from, to), width: Math.min(to - from, columns) * advance, height };
     const bold = boldRanges(parsed.bold.slice(from, to));
 
-    if (parsed.heading) {
+    if (parsed.level) {
       line.heading = true;
+      line.level = parsed.level;
+    }
+    if (parsed.centered) {
+      line.centered = true;
+      line.offset = centeredOffset(parsed.text.slice(from, to), advance, options.textWidth);
     }
     if (bold.length > 0) {
       line.bold = bold;
@@ -190,6 +249,14 @@ function layoutLine(parsed: ParsedLine, options: NoteTextLayout): LaidOutLine[] 
 
     return { line, from };
   });
+}
+
+// Centered on its visible text, trailing spaces left out; a line wider than the box starts at its left edge, like
+// any other overflow.
+function centeredOffset(text: string, advance: number, textWidth: number): number {
+  const visible = text.replace(/ +$/, "").length * advance;
+
+  return Math.max(0, (textWidth - visible) / 2);
 }
 
 // The source offset under a drawn line and column, counting hidden markers, expanded tabs and wrapped lines.

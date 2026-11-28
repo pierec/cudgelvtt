@@ -8,6 +8,7 @@ import { drawOrder } from "../domain/order";
 import { PX_PER_UNIT } from "../domain/view";
 import type { BoardObject, PoiObject, ImageObject, LabelOffset, LineDash, LineObject, NoteObject, Point, RoomObject } from "../domain/wire";
 import { headingSize, layoutNoteText } from "./note-text";
+import type { HeadingLevel } from "./note-text";
 import type { NoteLine } from "./note-text";
 import { DEFAULT_NOTE_SIZE, fontSize, IMAGE_LABEL_GAP_RATIO, IMAGE_LABEL_SIZE, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_DECORATION_PIXELS, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, LINE_TICK_ALONG, LINE_WEIGHT_PIXELS, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
 
@@ -151,7 +152,7 @@ function stillLaidOut(cached: LaidOut, object: BoardObject, objects: Objects, sc
 function measureFingerprint(textMeasure: TextMeasure): string {
   const size = fontSize(DEFAULT_NOTE_SIZE);
 
-  return [textMeasure(ADVANCE_SAMPLE, size, "mono"), textMeasure(ADVANCE_SAMPLE, headingSize(size), "mono"), textMeasure(ADVANCE_SAMPLE, size)].join(" ");
+  return [textMeasure(ADVANCE_SAMPLE, size, "mono"), textMeasure(ADVANCE_SAMPLE, headingSize(size, 1), "mono"), textMeasure(ADVANCE_SAMPLE, headingSize(size, 2), "mono"), textMeasure(ADVANCE_SAMPLE, size)].join(" ");
 }
 
 // The board as one object's layout sees it, recording each object it looks up; reading the whole board makes the
@@ -331,10 +332,14 @@ const ADVANCE_SAMPLE = "0".repeat(10);
 // [OBJ-9l]).
 export interface NoteText {
   size: number;
-  // The width of one column of body text, and of heading text.
+  // The width of one column of body text, and of each heading level's text.
   advance: number;
-  headingAdvance: number;
+  headingAdvance: Record<HeadingLevel, number>;
   lines: NoteLine[];
+}
+
+export function noteLineAdvance(text: Pick<NoteText, "advance" | "headingAdvance">, line: Pick<NoteLine, "level">): number {
+  return line.level ? text.headingAdvance[line.level] : text.advance;
 }
 
 export function noteText(object: NoteObject, textWidth: number, textMeasure: TextMeasure): NoteText {
@@ -342,7 +347,7 @@ export function noteText(object: NoteObject, textWidth: number, textMeasure: Tex
   const advance = (at: number): number => textMeasure(ADVANCE_SAMPLE, at, "mono") / ADVANCE_SAMPLE.length;
   const lines = layoutNoteText(String(object.props?.text ?? ""), { size, wrap: object.props?.wrap !== false, textWidth, advance });
 
-  return { size, advance: advance(size), headingAdvance: advance(headingSize(size)), lines };
+  return { size, advance: advance(size), headingAdvance: { 1: advance(headingSize(size, 1)), 2: advance(headingSize(size, 2)) }, lines };
 }
 
 function noteItem(base: ItemBase, object: NoteObject, textMeasure: TextMeasure): NoteItem {

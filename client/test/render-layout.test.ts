@@ -281,7 +281,7 @@ describe("note text laid out at a width", () => {
     expect(text.lines.map((entry) => entry.text)).toEqual(["aaaa ", "bbbb ", "cccc"]);
     expect(text.size).toBe(10);
     expect(text.advance).toBe(5);
-    expect(text.headingAdvance).toBe(6.5);
+    expect(text.headingAdvance).toEqual({ 1: 7.5, 2: 6 });
   });
 
   it("keeps each line whole when wrap is off, whatever the width", () => {

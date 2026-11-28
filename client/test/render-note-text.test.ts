@@ -50,10 +50,62 @@ describe("note text", () => {
     expect(texts("the quick brown fox\nover", { textWidth: 20, wrap: false })).toEqual(["the quick brown fox", "over"]);
   });
 
-  it("draws one to three hashes and a space as a larger heading", () => {
-    for (const source of ["# Stats", "## Stats", "### Stats"]) {
-      expect(lines(source)).toEqual([{ text: "Stats", width: 32.5, height: 16.25, heading: true }]);
-    }
+  it("draws one hash and a space as the larger heading, two as the smaller", () => {
+    expect(lines("# Stats")).toEqual([{ text: "Stats", width: 37.5, height: 18.75, heading: true, level: 1 }]);
+    expect(lines("## Stats")).toEqual([{ text: "Stats", width: 30, height: 15, heading: true, level: 2 }]);
+  });
+
+  it("draws three hashes as written", () => {
+    expect(lines("### Stats")).toEqual([{ text: "### Stats", width: 45, height: 12.5 }]);
+  });
+
+  it("centers a line between arrows without the markers", () => {
+    expect(lines("->Stats<-", { textWidth: 100 })).toEqual([{ text: "Stats", width: 25, height: 12.5, centered: true, offset: 37.5 }]);
+    expect(texts("->  Stats  <-   ")).toEqual(["Stats"]);
+    expect(lines("-><-", { textWidth: 100 })).toEqual([{ text: "", width: 0, height: 12.5, centered: true, offset: 50 }]);
+  });
+
+  it("centers a heading's text after its prefix", () => {
+    expect(lines("# ->Stats<-", { textWidth: 100 })).toEqual([{ text: "Stats", width: 37.5, height: 18.75, heading: true, level: 1, centered: true, offset: 31.25 }]);
+    expect(lines("-># Stats<-", { textWidth: 100 })).toEqual([{ text: "# Stats", width: 35, height: 12.5, centered: true, offset: 32.5 }]);
+  });
+
+  it("keeps bold inside a centered line", () => {
+    expect(lines("->HP **12**<-")[0]?.bold).toEqual([[3, 5]]);
+  });
+
+  it("centers each wrapped continuation on its visible text", () => {
+    const wrapped = lines("->aaaa bb<-", { textWidth: 25 });
+
+    expect(wrapped.map((line) => [line.text, line.offset])).toEqual([["aaaa ", 2.5], ["bb", 7.5]]);
+  });
+
+  it("starts an unwrapped centered line wider than the box at its left edge", () => {
+    expect(lines("->aaaaaaaa<-", { textWidth: 20, wrap: false })[0]?.offset).toBe(0);
+  });
+
+  it("draws arrows that do not pair as written", () => {
+    expect(texts("->Stats")).toEqual(["->Stats"]);
+    expect(texts("Stats<-")).toEqual(["Stats<-"]);
+    expect(texts("\\->Stats<-")).toEqual(["->Stats<-"]);
+    expect(lines("\\->Stats<-")[0]?.centered).toBeUndefined();
+  });
+
+  it("keeps tabs just inside the markers", () => {
+    expect(texts("->\tab<-")).toEqual(["    ab"]);
+    expect(texts("->a\tb<-")).toEqual(["a   b"]);
+  });
+
+  it("does not pair bold across a marker", () => {
+    const [line] = lines("**a ->b** c<-");
+
+    expect(line?.centered).toBeUndefined();
+    expect(line?.text).toBe("a ->b c<-");
+  });
+
+  it("maps a column in a centered line to its source", () => {
+    expect(noteCaretOffset("->HP 12<-", options, { line: 0, column: 3 })).toBe(5);
+    expect(noteCaretOffset("## -> HP <-", options, { line: 0, column: 0 })).toBe(6);
   });
 
   it("keeps a heading's continuations headings", () => {

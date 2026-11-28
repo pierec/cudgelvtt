@@ -11,9 +11,9 @@ import type { AnimationLooks, ObjectLook } from "./animation/frame";
 import type { BeckonGlow } from "./beckon";
 import { gridLines } from "./grid";
 import type { Handle } from "./handles";
-import { outlinePoints } from "./layout";
+import { noteLineAdvance, outlinePoints } from "./layout";
 import type { ItemLabel, LineItem, NoteItem, OutlinedItem, RenderItem, TextMeasure } from "./layout";
-import { headingSize, weightRuns } from "./note-text";
+import { lineSize, weightRuns } from "./note-text";
 import type { LabelText, Overlay, StrokeShown } from "./overlay";
 import type { Palette } from "./palette";
 import { FALLBACK_FILL, LINE_DASH_PIXELS, NOTE_FONT, NOTE_PADDING, SELECTION_COLOR, SIZE_READOUT_PIXELS } from "./style";
@@ -681,15 +681,16 @@ function drawNoteLines(context: CanvasRenderingContext2D, item: NoteItem, left: 
   context.scale(1 / TEXT_SCALE, 1 / TEXT_SCALE);
   for (const line of item.lines) {
     if (!line.rule) {
-      const size = line.heading ? headingSize(item.size) : item.size;
+      const size = lineSize(item.size, line);
+      const start = left + (line.offset ?? 0);
 
-      for (const run of weightRuns(line, line.heading ? item.headingAdvance : item.advance)) {
+      for (const run of weightRuns(line, noteLineAdvance(item, line))) {
         const next = noteFont(size, run.bold || line.heading === true);
         if (next !== font) {
           context.font = next;
           font = next;
         }
-        context.fillText(run.text, (left + run.x) * TEXT_SCALE, at * TEXT_SCALE);
+        context.fillText(run.text, (start + run.x) * TEXT_SCALE, at * TEXT_SCALE);
       }
     }
     at += line.height;
