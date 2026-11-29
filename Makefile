@@ -24,7 +24,7 @@ run: build
 test: client
 	$(MAKE) -C server test
 	$(MAKE) -C client test
-	uv run pytest tools/test_build_version.py tools/test_release_tag.py tools/test_gate.py tools/test_land.py
+	uv run pytest tools/test_build_version.py tools/test_release_tag.py tools/test_gate.py tools/test_land.py tools/test_bdd_lock.py
 
 check: client
 	$(MAKE) -C server check
@@ -54,8 +54,15 @@ lockfile-check:
 browser:
 	uv run playwright install chromium-headless-shell
 
+BDD_LOCK_FILE := out/.bdd.lock
+BDD_WAITING := echo "waiting for another acceptance run in this worktree to finish" >&2
+
 test-bdd:
-	uv run pytest -n $(BDD_WORKERS) --dist worksteal $(ARGS)
+	@mkdir -p out
+ifndef CUDGEL_BDD_LOCK_HELD
+	@flock -n $(BDD_LOCK_FILE) true || $(BDD_WAITING)
+endif
+	$(if $(CUDGEL_BDD_LOCK_HELD),,flock $(BDD_LOCK_FILE)) uv run pytest -n $(BDD_WORKERS) --dist worksteal $(ARGS)
 
 test-transport: build
 	uv run pytest tests/transport $(ARGS)
@@ -70,7 +77,11 @@ step-lint:
 	uv run tools/step_lint.py $(ARGS)
 
 spec-coverage:
-	uv run tools/spec_coverage.py
+	@mkdir -p out
+ifndef CUDGEL_BDD_LOCK_HELD
+	@flock -n -s $(BDD_LOCK_FILE) true || $(BDD_WAITING)
+endif
+	$(if $(CUDGEL_BDD_LOCK_HELD),,flock -s $(BDD_LOCK_FILE)) uv run tools/spec_coverage.py
 
 gate:
 	uv run tools/gate.py $(if $(FINAL),--final) $(if $(FULL),--full)

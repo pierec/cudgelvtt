@@ -12,12 +12,14 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from bdd_lock import bdd_lock
 from spec_coverage import load_scenarios
 
 ROOT =Path(__file__).resolve().parents[1]
 ACCEPTANCE = ROOT / "acceptance.md"
 RESULTS = ROOT / "out" / "bdd-results.json"
 FINAL_RECORD = ROOT / "out" / "gate-final-tree"
+LOCK = ROOT / "out" / ".bdd.lock"
 DEFECTS = ROOT / "spec" / "vtt-defects.md"
 
 ScenarioKey = tuple[str, str]
@@ -35,6 +37,8 @@ SUITE_FREE_FILES = frozenset({
     "spec/vtt-testing.md",
     "spec/vtt-defects.md",
     "tools/gate.py",
+    "tools/bdd_lock.py",
+    "tools/test_bdd_lock.py",
     "tools/test_gate.py",
     "tools/release_tag.py",
     "tools/test_release_tag.py",
@@ -262,6 +266,17 @@ def fast_gate(contract_allowed: bool = False) -> None:
     require_make("step-lint")
 
 
+def build_and_run_suite() -> None:
+    for target in ("build", "test-transport"):
+        require_make(target)
+
+    built = binary_fingerprint()
+    run_suite()
+    require_binary_unchanged(built)
+    require_make("spec-coverage")
+    require_no_regressions(built)
+
+
 def full_gate(final: bool, force: bool = False) -> None:
     require_hooks_installed()
     require_contract_intact(changed_protected_paths())
@@ -280,14 +295,8 @@ def full_gate(final: bool, force: bool = False) -> None:
             require_all_green()
         return
 
-    for target in ("build", "test-transport"):
-        require_make(target)
-
-    built = binary_fingerprint()
-    run_suite()
-    require_binary_unchanged(built)
-    require_make("spec-coverage")
-    require_no_regressions(built)
+    with bdd_lock(LOCK):
+        build_and_run_suite()
 
     if final:
         require_all_green()
