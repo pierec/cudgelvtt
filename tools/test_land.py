@@ -138,8 +138,22 @@ def test_landing_rebases_gates_fast_forwards_and_cleans_up(repo: Path, monkeypat
 
 RECORDING_GATE = (
     "sh -c 'echo v1 > acceptance.md; d=$(mktemp -d); export GIT_INDEX_FILE=$d/i; "
-    "git read-tree HEAD; git add -A; mkdir -p out; git write-tree > out/gate-final-tree'"
+    "git read-tree HEAD; git add -A; mkdir -p out; (git write-tree; echo suite-tree) > out/gate-final-tree'"
 )
+
+
+@pytest.mark.parametrize("record, tree", [
+    ("abc\n", "abc"),
+    ("abc\nsuite\n", "abc"),
+    ("", None),
+    (None, None),
+])
+def test_the_recorded_tree_is_the_record_first_line(tmp_path: Path, record: str | None, tree: str | None) -> None:
+    if record is not None:
+        (tmp_path / "out").mkdir()
+        (tmp_path / land.FINAL_RECORD).write_text(record)
+
+    assert land.recorded_tree(tmp_path) == tree
 
 
 def test_a_recorded_pass_on_the_tip_skips_the_gate(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:

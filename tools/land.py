@@ -5,8 +5,10 @@ Landing refuses unless the branch exists, its worktree is clean, the main checko
 tracked change in the main checkout overlaps the files the branch would bring. A branch that does not
 yet contain main's tip is rebased in its worktree. The gate (make gate FINAL=1) is skipped only when
 the branch contains main and its tip's tree is the one the last passing FINAL run recorded in
-out/gate-final-tree; otherwise it runs. Then main is fast-forwarded, never merged, and the worktree
-and branch are removed with the safe forms (git worktree remove, git branch -d).
+out/gate-final-tree; otherwise it runs, and skips the suite itself when nothing that reaches the suite
+changed since that pass, as after a rebase onto suite-free changes on main. Then main is fast-forwarded,
+never merged, and the worktree and branch are removed with the safe forms (git worktree remove,
+git branch -d).
 """
 
 import argparse
@@ -178,7 +180,8 @@ def rebase_stopped_in(worktrees: list[Worktree], branch: str) -> Path | None:
 
 def recorded_tree(worktree: Path) -> str | None:
     record = worktree / FINAL_RECORD
-    return record.read_text().strip() if record.exists() else None
+    ids = record.read_text().split() if record.exists() else []
+    return ids[0] if ids else None
 
 
 def gather_state(main: Path, worktrees: list[Worktree], branch: str) -> LandState:

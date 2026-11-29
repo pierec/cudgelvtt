@@ -303,6 +303,10 @@ def final_pass_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         subprocess.run(["git", *args], cwd=repo, check=True)
     (repo / "a.txt").write_text("a\n")
     (repo / "acceptance.md").write_text("v0\n")
+    (repo / "README.md").write_text("readme\n")
+    (repo / "doc").mkdir()
+    (repo / "doc" / "guide.md").write_text("guide\n")
+    (repo / ".gitignore").write_text("out/\n")
     subprocess.run(["git", "add", "."], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-q", "-m", "a"], cwd=repo, check=True)
     monkeypatch.setattr(gate, "ROOT", repo)
@@ -310,22 +314,128 @@ def final_pass_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return repo
 
 
+def head_tree(repo: Path) -> str:
+    return subprocess.run(["git", "rev-parse", "HEAD^{tree}"], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+
+
 def test_a_final_pass_records_the_tree_it_judged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     repo = final_pass_repo(tmp_path, monkeypatch)
-    start = gate.working_tree_id()
+    start = gate.working_tree_ids()
     (repo / "acceptance.md").write_text("v1\n")
 
     assert gate.record_final_pass(start)
     subprocess.run(["git", "commit", "-q", "-am", "b"], cwd=repo, check=True)
-    committed = subprocess.run(["git", "rev-parse", "HEAD^{tree}"], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
 
-    assert (repo / "out" / "gate-final-tree").read_text().strip() == committed
+    full, suite = (repo / "out" / "gate-final-tree").read_text().split()
+    assert full == head_tree(repo)
+    assert suite == gate.working_tree_ids().suite == gate.recorded_suite_tree()
 
 
 def test_edits_during_the_run_leave_no_final_pass_recorded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     repo = final_pass_repo(tmp_path, monkeypatch)
-    start = gate.working_tree_id()
+    start = gate.working_tree_ids()
     (repo / "a.txt").write_text("edited mid-run\n")
 
     assert not gate.record_final_pass(start)
     assert not (repo / "out" / "gate-final-tree").exists()
+    assert gate.recorded_suite_tree() is None
+
+
+def test_suite_free_edits_during_the_run_also_leave_no_final_pass_recorded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = final_pass_repo(tmp_path, monkeypatch)
+    start = gate.working_tree_ids()
+    (repo / "README.md").write_text("edited mid-run\n")
+
+    assert not gate.record_final_pass(start)
+    assert gate.recorded_suite_tree() is None
+
+
+def test_the_suite_tree_ignores_suite_free_changes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = final_pass_repo(tmp_path, monkeypatch)
+    before = gate.working_tree_ids()
+    (repo / "README.md").write_text("edited\n")
+    (repo / "doc" / "guide.md").unlink()
+    (repo / "doc" / "new.md").write_text("new\n")
+    subprocess.run(["git", "add", "doc"], cwd=repo, check=True)
+    after = gate.working_tree_ids()
+
+    assert after.full != before.full
+    assert after.suite == before.suite
+    assert subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=repo, capture_output=True, text=True).stdout.split() == ["doc/guide.md", "doc/new.md"]
+
+
+@pytest.mark.parametrize("path", ["a.txt", "acceptance.md", "new.txt"])
+def test_the_suite_tree_follows_suite_reaching_changes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, path: str) -> None:
+    repo = final_pass_repo(tmp_path, monkeypatch)
+    before = gate.working_tree_ids()
+    (repo / path).write_text("changed\n")
+
+    assert gate.working_tree_ids().suite != before.suite
+
+
+def test_suite_free_commits_after_a_recorded_pass_keep_its_suite_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = final_pass_repo(tmp_path, monkeypatch)
+    assert gate.record_final_pass(gate.working_tree_ids())
+    (repo / "README.md").write_text("docs after the pass\n")
+    subprocess.run(["git", "commit", "-q", "-am", "docs"], cwd=repo, check=True)
+
+    assert gate.working_tree_ids().suite == gate.recorded_suite_tree()
+
+    (repo / "a.txt").write_text("code after the pass\n")
+    subprocess.run(["git", "commit", "-q", "-am", "code"], cwd=repo, check=True)
+
+    assert gate.working_tree_ids().suite != gate.recorded_suite_tree()
+
+
+def test_an_old_one_line_record_has_no_suite_tree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = final_pass_repo(tmp_path, monkeypatch)
+    (repo / "out").mkdir()
+    (repo / "out" / "gate-final-tree").write_text(head_tree(repo) + "\n")
+
+    assert gate.recorded_suite_tree() is None
+
+
+def test_a_matching_suite_tree_skips_the_suite_before_merging(recorder: Recorder, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    recorder.relevant = ["server/src/main.odin"]
+    monkeypatch.setattr(gate, "recorded_suite_tree", lambda: "suite-tree")
+
+    gate.full_gate(final=True, suite_tree="suite-tree")
+
+    assert recorder.made == [*gate.CHEAP_TARGETS, "client-audit"]
+    assert recorder.calls == ["all green"]
+    assert "since the last passing FINAL run" in capsys.readouterr().out
+
+
+def test_a_different_suite_tree_runs_the_suite(recorder: Recorder, monkeypatch: pytest.MonkeyPatch) -> None:
+    recorder.relevant = ["server/src/main.odin"]
+    monkeypatch.setattr(gate, "recorded_suite_tree", lambda: "older-suite-tree")
+
+    gate.full_gate(final=True, suite_tree="suite-tree")
+
+    assert recorder.calls == ["suite", "regressions", "all green"]
+
+
+def test_without_a_suite_tree_record_the_suite_runs(recorder: Recorder, monkeypatch: pytest.MonkeyPatch) -> None:
+    recorder.relevant = ["server/src/main.odin"]
+    monkeypatch.setattr(gate, "recorded_suite_tree", lambda: None)
+
+    gate.full_gate(final=True, suite_tree="suite-tree")
+
+    assert recorder.calls == ["suite", "regressions", "all green"]
+
+
+def test_a_plain_gate_ignores_the_recorded_pass(recorder: Recorder, monkeypatch: pytest.MonkeyPatch) -> None:
+    recorder.relevant = ["server/src/main.odin"]
+    monkeypatch.setattr(gate, "recorded_suite_tree", lambda: "suite-tree")
+
+    gate.full_gate(final=False, suite_tree="suite-tree")
+
+    assert recorder.calls == ["suite", "regressions"]
+
+
+def test_full_ignores_the_recorded_pass(recorder: Recorder, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gate, "recorded_suite_tree", lambda: "suite-tree")
+
+    gate.full_gate(final=True, force=True, suite_tree="suite-tree")
+
+    assert recorder.calls == ["suite", "regressions", "all green"]

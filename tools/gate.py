@@ -11,6 +11,7 @@ import sys
 import tempfile
 from datetime import date
 from pathlib import Path
+from typing import NamedTuple
 
 import pytest
 from bdd_lock import bdd_lock
@@ -62,6 +63,11 @@ CHEAP_TARGETS = ("check", "vet", "check-arch", "test", "client-check", "lockfile
 
 class GateFailure(Exception):
     pass
+
+
+class TreeIds(NamedTuple):
+    full: str
+    suite: str
 
 
 def git(*args: str) -> str:
@@ -314,7 +320,7 @@ def build_and_run_suite() -> None:
     require_no_regressions(built)
 
 
-def full_gate(final: bool, force: bool = False) -> None:
+def full_gate(final: bool, force: bool = False, suite_tree: str | None = None) -> None:
     require_hooks_installed()
     require_contract_intact(changed_protected_paths())
 
@@ -333,6 +339,11 @@ def full_gate(final: bool, force: bool = False) -> None:
             require_all_green()
         return
 
+    if not force and final and suite_tree is not None and suite_tree == recorded_suite_tree():
+        print("gate: suite skipped: nothing that reaches the suite changed since the last passing FINAL run; acceptance.md left as it is")
+        require_all_green()
+        return
+
     if not force and base is not None and set(relevant) <= MATRIX_TOOLING:
         print(f"gate: suite skipped: only matrix tooling changed since {since}; checking it against the committed acceptance.md")
         require_matrix_regenerates(base)
@@ -347,26 +358,42 @@ def full_gate(final: bool, force: bool = False) -> None:
         require_all_green()
 
 
-def working_tree_id() -> str:
+def working_tree_ids() -> TreeIds:
     with tempfile.TemporaryDirectory() as scratch:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(scratch) / "index")}
-        for args in (("read-tree", "HEAD"), ("add", "-A")):
-            subprocess.run(["git", *args], cwd=ROOT, env=env, capture_output=True, check=True)
-        return subprocess.run(["git", "write-tree"], cwd=ROOT, env=env, capture_output=True, text=True, check=True).stdout.strip()
+
+        def index_git(*args: str, stdin: str | None = None) -> str:
+            return subprocess.run(["git", *args], cwd=ROOT, env=env, input=stdin, capture_output=True, text=True, check=True).stdout
+
+        index_git("read-tree", "HEAD")
+        index_git("add", "-A")
+        full = index_git("write-tree").strip()
+
+        suite_free = [path for path in index_git("ls-files", "-z").split("\0") if path and not reaches_suite(path)]
+        index_git("update-index", "--force-remove", "-z", "--stdin", stdin="\0".join(suite_free))
+        return TreeIds(full, index_git("write-tree").strip())
+
+
+def recorded_suite_tree() -> str | None:
+    if not FINAL_RECORD.exists():
+        return None
+
+    ids = FINAL_RECORD.read_text().split()
+    return ids[1] if len(ids) == 2 else None
 
 
 def changed_between(start: str, end: str) -> set[str]:
     return set(git("diff-tree", "-r", "--name-only", start, end).split())
 
 
-def record_final_pass(start: str) -> bool:
-    end = working_tree_id()
-    if not changed_between(start, end) <= {"acceptance.md"}:
+def record_final_pass(start: TreeIds) -> bool:
+    end = working_tree_ids()
+    if not changed_between(start.full, end.full) <= {"acceptance.md"}:
         print("gate: files changed during the run; no final pass recorded")
         return False
 
     FINAL_RECORD.parent.mkdir(parents=True, exist_ok=True)
-    FINAL_RECORD.write_text(end + "\n")
+    FINAL_RECORD.write_text(f"{end.full}\n{end.suite}\n")
     return True
 
 
@@ -383,15 +410,15 @@ def main() -> int:
         parser.error("--full cannot be combined with --fast")
 
     recording = args.final and not args.fast
-    start = working_tree_id() if recording else ""
+    start = working_tree_ids() if recording else None
 
     try:
-        fast_gate(args.contract) if args.fast else full_gate(args.final, args.full)
+        fast_gate(args.contract) if args.fast else full_gate(args.final, args.full, start.suite if start else None)
     except GateFailure as failure:
         print(f"gate: FAIL: {failure}", file=sys.stderr)
         return 1
 
-    if recording:
+    if start is not None:
         record_final_pass(start)
 
     print("gate: PASS")
