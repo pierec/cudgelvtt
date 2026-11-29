@@ -311,7 +311,7 @@ Containment:
 - [ROOM-6d] A room delete's event carries the ids of the children it deleted in `deleted`: at the event's top level for a plain delete and on the delete in `op.ops` for a batch; clients remove those objects from their projection when they apply the event.
 - [ROOM-6e] Rooms are never children of rooms: a room drawn inside a deleted room is world-parented or in a frame, and survives ([ROOM-1b], [ROOM-3e]).
 - [ROOM-7] Shrinking a room leaves children outside its walls parented; a resize that keeps the room's anchor leaves their coordinates unchanged ([ROOM-7b]).
-- [ROOM-7b] A resize or a polygon edit ([UI-28] to [UI-28c]) that moves a container's anchor, a room's or a frame's, sends the container's patch, then an `update` of `x` and `y` for each of its children, offset against the anchor's move so that no child moves in the world, as one batch ([SYNC-12]); it is one undo step ([UNDO-3]).
+- [ROOM-7b] A resize or a polygon edit ([UI-28] to [UI-28c]) that moves a container's anchor, a room's or a frame's, sends the container's patch, then an `update` of `{parent, x, y}` for each of its children, naming the parent it has and offset against the anchor's move so that no child moves in the world, as one batch ([SYNC-12], [ROOM-4]); it is one undo step ([UNDO-3]).
 - [ROOM-8] A room's children render above every room, whatever their `z`.
 - [ROOM-8b] Rooms render below every POI, note, image, line and frame, whatever their `z`.
 
