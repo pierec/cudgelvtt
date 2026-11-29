@@ -40,11 +40,11 @@ Check the result:
 - `uv run tools/release_tag.py --check` prints the section the tag will carry, or refuses for the reason `make tag` would; it tags nothing.
 - `git diff --stat` touches only `VERSION` and `CHANGELOG.md`.
 
-Commit with the normal hook: `git commit -am "chore: release X.Y.Z"`. Then run `make gate FINAL=1`; first check with `ps -o pid,etime,args` that no other test run is alive. A release ships only a tree where every scenario is green and nothing is parked.
+Commit with the normal hook: `git commit -am "chore: release X.Y.Z"`. Then run `make gate FINAL=1`. A release ships only a tree where every scenario is green and nothing is parked.
 
 ## 4. Hand over the merge
 
-Stop and report: the branch, the commit, the new CHANGELOG section, and whether `FINAL=1` passed. The user merges. If they ask you to, fast-forward from the main checkout with `git merge --ff-only chore/release-X.Y.Z`; if that is refused because `main` moved, rebase the branch onto `main` in its worktree, re-run `make gate FINAL=1`, and ask again.
+Stop and report: the branch, the commit, the new CHANGELOG section, and whether `FINAL=1` passed. Ask the user whether to land it. On yes, run `uv run tools/land.py chore/release-X.Y.Z`: it rebases onto a moved `main` and re-gates, fast-forwards `main`, and removes the worktree and branch. If it stops on a conflict or a failed gate, report that and do not land by hand.
 
 ## 5. Tag
 
@@ -61,4 +61,3 @@ Report:
 - the tag and the commit it points at (`git tag -n20 -l vX.Y.Z`)
 - the commands for the user to publish, which you do not run: `git push origin main` and `git push origin vX.Y.Z`
 - `make release` builds the optimized binary, which then reports `cudgelvtt X.Y.Z` with `--version`
-- that the worktree and branch can go, with `git worktree remove ../cudgelvtt-release-X.Y.Z` and `git branch -d chore/release-X.Y.Z`; remove them only if the user agrees

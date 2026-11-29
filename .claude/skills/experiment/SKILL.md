@@ -43,7 +43,7 @@ An agent's report is a claim. For each worktree, inspect `git status --short` an
 
 If the user rejects every direction, report what was learned and stop; there is no handover prompt.
 
-Before you finish, wait on stray servers or pytest processes by PID (`ps -o pid,etime,args`), not by a polling `pgrep` pattern.
+Before you finish, check for stray servers by PID (`ps -o pid,etime,args`) and stop any a child left running; never poll a `pgrep -f` pattern, which matches its own command line.
 
 ## 5. Hand over
 

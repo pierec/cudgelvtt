@@ -14,7 +14,7 @@ Work only in the worktree the orchestrator named: begin each Bash command with a
 
 ## Round 1: explore and grill
 
-Read the change description, the spec sections and feature files it touches, their steps, and the code that implements the behavior today. Read `spec/vtt-testing.md` and the Gherkin style in `CLAUDE.md`. Edit nothing in this round.
+Read the change description, the spec entries and scenarios it touches (`uv run tools/spec.py <IDs or globs> --scenarios`, then the feature files around them), their steps, and the code that implements the behavior today. Read the step conventions with `uv run tools/spec.py --conventions`, and the Gherkin style in `CLAUDE.md`; open the rest of `spec/vtt-testing.md` only when a question needs it. Edit nothing in this round.
 
 Then think about the change the way a designer would: what the member actually sees, the edge cases, how it interacts with sync, undo, persistence, and other members, and what it costs to implement and test.
 
@@ -51,7 +51,7 @@ Only when the message says the proposal is approved, write it:
 
 1. The spec lines and the decision-log entry, following the format conventions at the top of `spec/vtt-spec.md`. IDs are immutable: new statements take the next free number, withdrawn ones become tombstones.
 2. The scenarios, following the Gherkin style in `CLAUDE.md`: one behavior each, at least one ID tag, exactly one layer tag.
-3. The step definitions, following the step conventions in `spec/vtt-testing.md`. Reuse existing steps and page objects before adding new ones. A `Then` must really assert.
+3. The step definitions, following the step conventions (`uv run tools/spec.py --conventions`). Reuse existing steps and page objects before adding new ones. A `Then` must really assert.
 4. A `Proposed` ADR from `spec/adr/0000-template.md`, if the proposal named one.
 
 Then run `make build && make test-bdd ARGS='-m "<selector>"'` for the new and changed scenarios, in the foreground, and confirm each one fails because the behavior is missing, not because of an undefined step or harness noise. Run `make step-lint` and `uv run tools/spec_coverage.py`, and fix what they report. Leave everything uncommitted and no process running.

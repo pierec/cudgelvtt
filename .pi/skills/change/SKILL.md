@@ -7,7 +7,7 @@ description: 'Take one cudgelvtt change to a branch ready to merge: the spec-wri
 
 The argument is a free-text description of the change. You orchestrate and integrate; in the full loop, the subagents shape the contract, write the code, and judge it. Git, `acceptance.md`, and `spec/vtt-defects.md` hold the state, so a fresh session resumes by reading the branch's commits and picking up at the first step not done.
 
-Pure chores (a refactor with no behavior change, docs, tooling, a dependency bump the user approved) do not need this skill: commit them on a `chore/<slug>`, `doc/<slug>`, or `ci/<slug>` branch in its own worktree, as in §1. Run `make gate` before each commit but the last, and `make gate FINAL=1` after the last. For docs, skills and the other paths the suite never reaches, the gate skips the suite and takes about a minute (CLAUDE.md, The gate).
+Pure chores (a refactor with no behavior change, docs, tooling, a dependency bump the user approved) do not need this skill: commit them on a `chore/<slug>`, `doc/<slug>`, or `ci/<slug>` branch in its own worktree, as in §1. Run `make gate` before each commit but the last, and `make gate FINAL=1` after the last; land them as in §7. For docs, skills and the other paths the suite never reaches, the gate skips the suite and takes about a minute (CLAUDE.md, The gate).
 
 An experiment handover from `/skill:experiment` is an input to this loop, not a contract. Start on a fresh branch and use the named prototype worktrees as evidence.
 
@@ -60,7 +60,7 @@ Large changes may be split into slices by `Rule` or by layer, each implemented, 
 
 Run the slice yourself with `make build && make test-bdd ARGS='-m "<selector>"'`. An agent's report is a claim until this confirms it.
 
-Dispatch the `reviewer` agent with the output of `git diff`, the list of new files, the scenario text, and the IDs. Leave out the implementer's report, because independence is the point. It starts with fresh context by definition. Tell it not to run the full suite, and to check that a change visible to members or operators has its `CHANGELOG.md` entry under `## [Unreleased]`, written for them rather than about internals.
+Write `git diff` (new files included, e.g. with `git add -N` first) to a file under `out/` and dispatch the `reviewer` agent with its path, the scenario selector, and the IDs; do not paste the diff into the prompt. Leave out the implementer's report, because independence is the point. It starts with fresh context by definition. Tell it not to run the full suite, and to check that a change visible to members or operators has its `CHANGELOG.md` entry under `## [Unreleased]`, written for them rather than about internals.
 
 On `VERDICT: CHANGES`, resume the implementer child with the findings and repeat this step, at most twice. If a finding is wrong, record why in the commit message and move on.
 
@@ -68,16 +68,18 @@ On `VERDICT: CHANGES`, resume the implementer child with the findings and repeat
 
 If the change is visible to members or operators, add its one-line entry under `## [Unreleased]` in `CHANGELOG.md` (see CLAUDE.md, Changelog) and commit it with the implementation.
 
-Check that no subagent test run is still alive (see below). If more slices follow, run `make gate`; on pass, commit the slice as `feat:` or `fix:`, then the regenerated `acceptance.md` and any flake the gate logged as `doc: regenerate acceptance for <slice>`. The last slice needs no separate `make gate`: commit it with the normal hook, and let §7's `FINAL=1` gate it. On a regression in either gate, treat it as a failed fix round; once the slice is committed, the round ends in a `fix:` commit for `/tidy-branch` to fold.
+If more slices follow, run `make gate`; on pass, commit the slice as `feat:` or `fix:`, then the regenerated `acceptance.md` and any flake the gate logged as `doc: regenerate acceptance for <slice>`. The last slice needs no separate `make gate`: commit it with the normal hook, and let §7's `FINAL=1` gate it. On a regression in either gate, treat it as a failed fix round; once the slice is committed, the round ends in a `fix:` commit for `/tidy-branch` to fold.
 
 ## 7. Finish
 
-Check for stray runs again, then run `make gate FINAL=1`: no scenario lost since `HEAD`, every scenario green, and no open entry in `spec/vtt-defects.md`. Unless it found a regression, commit the `acceptance.md` it regenerated and any flake it logged as `doc: regenerate acceptance for <change>`. Stop there, whatever the result, and do not merge; the user does that. Report:
+Run `make gate FINAL=1`: no scenario lost since `HEAD`, every scenario green, and no open entry in `spec/vtt-defects.md`. Unless it found a regression, commit the `acceptance.md` it regenerated and any flake it logged as `doc: regenerate acceptance for <change>`. Then report:
 
 - the commits on the branch
 - whether `FINAL=1` passed
 - `Proposed` ADRs, which the user accepts before the merge
 - parked entries awaiting triage
+
+If `FINAL=1` passed and no ADR is still `Proposed`, ask the user whether to land the branch now; otherwise stop. On yes, run `uv run tools/land.py <branch>` from any checkout: it rebases onto `main` and re-runs `make gate FINAL=1` unless that gate already passed on this exact tree, fast-forwards `main`, then removes the worktree and deletes the branch. If it stops on a rebase conflict or a failed gate, report that and do not land by hand. Never push.
 
 ## Visual polish lane
 
@@ -89,15 +91,13 @@ For the concrete look-only tweaks selected in triage. Do not dispatch a spec-wri
 4. Capture `out/shots/<slug>-after/` with the same command, read both images, and recapture as you adjust until the requested difference is visible and nothing else moved.
 5. Run the narrow BDD slice covering the affected controls (`make build && make test-bdd ARGS='-m "<selector>"'`) plus `make check check-arch client-check client-test`. Never assert pixel geometry in a scenario: spacing and text styling are screenshot-reviewed.
 6. Commit once as `fix:` with the normal hook. As the branch's last commit, it needs no separate `make gate` (§6).
-7. Run `make gate FINAL=1` once after the commit; it is the commit's gate. Stop there, whatever the result, and do not merge; the user does that. Report the commit, the before/after screenshot paths, and whether `FINAL=1` passed.
+7. Run `make gate FINAL=1` once after the commit; it is the commit's gate. Report the commit, the before/after screenshot paths, and whether `FINAL=1` passed, then offer to land the branch as in §7.
 
 A failure that needs a spec ID, scenario, or behavior change is not polish: abandon this lane and start the full loop at §1.
 
-## Waiting and stray runs
+## Waiting
 
-A subagent can leave a pytest run behind, and it clashes with the gate over `out/bdd-results.json`. Before gating, list what is actually running by PID with `ps -o pid,etime,args`, and kill or wait for any leftover run.
-
-Ordinary subagent runs wake this session natively: do not poll them or call `bg_wait`. A stray pytest is different: list it by PID with `ps -o pid,etime,args`, then wait on that PID (`while kill -0 <pid>; do sleep 5; done`) or kill it. Never loop on `pgrep -f "<pattern>"`: the pattern is in the loop's own command line, so it matches itself and never ends. When the user asks for status during a wait, first check that the wait still means something.
+Acceptance runs in one worktree hold a lock (`out/.bdd.lock`), and the gate holds it throughout, so a second run waits instead of clashing; you need not hunt for stray runs before gating. Ordinary subagent runs wake this session natively: do not poll them or call `bg_wait`. Never loop on `sleep` or `pgrep -f "<pattern>"` to wait for a command. When the user asks for status during a wait, first check that the wait still means something.
 
 ## When the change cannot pass
 

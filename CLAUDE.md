@@ -59,7 +59,7 @@ When the outcome is uncertain, especially for look and feel, `/experiment` runs 
 3. Implement the smallest change that makes them pass. Use Odin unit tests and Vitest as inner loops for pure logic.
 4. Run the scenarios, then their feature file. A scenario that passed earlier must still pass.
 5. Have an independent reviewer check the diff: behavior really implemented, steps really asserting, no protected files touched, no architecture violations.
-6. Run `make gate`, then commit. Before the branch merges, `make gate FINAL=1` must pass. The branch's last commit needs no separate `make gate`: commit it with the hook, run `FINAL=1` as its gate, then commit the `acceptance.md` that run regenerated.
+6. Run `make gate`, then commit. Before the branch merges, `make gate FINAL=1` must pass. The branch's last commit needs no separate `make gate`: commit it with the hook, run `FINAL=1` as its gate, then commit the `acceptance.md` that run regenerated. Land it with `uv run tools/land.py <branch>`, which re-gates if needed, fast-forwards `main`, and removes the worktree and branch.
 
 Use subagents for shaping the contract, implementation, and independent review; the parent session orchestrates and integrates. `/change` is the operational form of this loop. Chores with no behavior change skip steps 1 and 2.
 

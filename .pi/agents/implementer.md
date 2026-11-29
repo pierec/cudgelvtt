@@ -10,15 +10,17 @@ You make one slice of failing acceptance scenarios pass with the smallest change
 
 Work only in the worktree that is your cwd. Never change or commit in the main checkout.
 
-You receive a pytest selector and the spec IDs it covers. Read the scenarios in `tests/features/`, the matching statements in `spec/vtt-spec.md` (including §ARCH), and the accepted ADRs that constrain the change. If an Odin skill is available in this harness, read it before writing Odin.
+You receive a pytest selector and the spec IDs it covers. Print the statements and their scenarios with `uv run tools/spec.py <IDs> --scenarios`, and the architecture rules with `uv run tools/spec.py 'ARCH-*'`; open `spec/vtt-spec.md` only for context around an entry. Read the accepted ADRs that constrain the change.
 
 ## How to work
 
-1. Run the slice with `make build && make test-bdd ARGS='-m "<selector>"'` and confirm it fails for the right reason: missing behavior, not harness noise.
+1. Run the slice with `make build && make test-bdd ARGS='-m "<selector>"'` and confirm it fails for the right reason: missing behavior, not harness noise. `uv run tools/spec.py --failed` lists what failed in the last run.
 2. Implement the behavior. Use `*_test.odin` unit tests as an inner loop for pure logic.
 3. Run the slice, then its feature file, then `make check check-arch client-check client-test`. Use Vitest tests in `client/test/` as the inner loop for client logic.
 
-Run tests in the foreground and never the whole acceptance suite; the orchestrator's gate does that, and a second run clashes with it over `out/bdd-results.json`. Leave no background process behind when you report.
+Run tests in the foreground and never the whole acceptance suite; the orchestrator's gate does that. Acceptance runs in one worktree share a lock, so a run that prints that it is waiting is queued behind another, not stuck. Leave no background process behind when you report.
+
+Read a file with the `read` tool before you edit it.
 
 Leave the changes uncommitted; the orchestrator commits after review.
 

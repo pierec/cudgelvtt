@@ -55,4 +55,4 @@ Write a copy-pasteable prompt to `out/experiment/<slug>/handover.md` in the main
 - validation already run, known gaps, and open questions for the `spec-writer`
 - an explicit note that the prototype is uncommitted evidence, not a contract, and that `/skill:change` starts on a fresh branch
 
-Do not commit, write spec statements or scenarios, add ADRs, touch `acceptance.md`, or run `make gate` or `make test-bdd`. Check for stray servers or pytest processes by PID (`ps -o pid,etime,args`) before finishing; wait for or kill anything a child left running. Tell the user they can discard the worktrees once the handover has been used.
+Do not commit, write spec statements or scenarios, add ADRs, touch `acceptance.md`, or run `make gate` or `make test-bdd`. Check for stray servers by PID (`ps -o pid,etime,args`) before finishing, and stop any a child left running. Tell the user they can discard the worktrees once the handover has been used.
