@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.99.
+Status: v0.100.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -150,6 +150,8 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [CHAM-4k] (tombstone) withdrawn: which events the server logs, and their names, levels and fields, live in the code and its unit tests, not in the spec (ADR 0043).
 - [CHAM-4l] The value of a session cookie MUST NOT appear in the server log at any level.
 - [CHAM-4m] (tombstone) withdrawn: which events the server logs, and their names, levels and fields, live in the code and its unit tests, not in the spec (ADR 0043).
+- [CHAM-4n] A response to a request without a valid session cookie sets no cookie, unless it is a successful join ([CHAM-4], [CHAM-4h]).
+- [CHAM-4o] The only cookie any response sets is the session cookie of [CHAM-4b].
 - [CHAM-5] (tombstone) withdrawn: display names are unique among connected members ([CHAM-5b]).
 - [CHAM-5b] No two connected members of a chamber share a display name; names compare ignoring case.
 - [CHAM-5c] A rename to a name that another connected member holds is rejected with `name_taken`; a member may change the case of their own name.
@@ -639,6 +641,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [CONF-4e] Every log line written while the server handles a request carries `request_id=<the request's id>`, whatever code writes it.
 - [CONF-4f] A line logged when a client's first connection to a chamber begins, or its last one ends, carries the `request_id` of that event stream request, however the connection ends.
 - [CONF-4g] A log line written outside any request carries no `request_id`. This covers storage writes, idle unloads and evictions, and startup, including the line announcing the listening address.
+- [CONF-4h] No server log line contains the network address a client connects from, at any level.
 - [CONF-5] With `metrics.enable` false, the server listens only on `listen.host`:`listen.port`.
 - [CONF-5b] With `metrics.enable` true, the server also listens on `metrics.host`:`metrics.port` and answers `GET /metrics` there with 200, `Content-Type: text/plain; version=0.0.4; charset=utf-8`, and the metrics of [CONF-6] in the Prometheus text exposition format. Any other route on that listener responds 404.
 - [CONF-5c] The public listener never serves metrics: `GET /metrics` there responds 404 `not_found`.
@@ -1082,6 +1085,24 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-88c] The zoom group holds, from top to bottom, `zoom +`, the zoom readout, `zoom -` and `reset zoom`.
 - [UI-88d] The zoom readout shows the view's current zoom as a whole percentage, rounded to the nearest, followed by `%`.
 - [UI-89] Every transient notice, playful or not, shows in one column, below every notice that arrived before it.
+- [UI-90] The landing page, before and after the obol reveal, and a chamber's login form show a disclosure labelled `privacy`, folded at first so that only its label shows.
+- [UI-90b] Activating the label unfolds the disclosure in place, without leaving the page, and the page stays as it was, a revealed obol ([UI-10b]) or an obol typed into the login form included; activating it again folds it.
+- [UI-90c] The unfolded disclosure states these guarantees, in this order, and nothing else (umbrella ID over the table):
+
+  | # | Guarantee | Backed by |
+  |---|-----------|-----------|
+  | 1 | No accounts, no emails, no passwords. The obol is the only key, and this server keeps only a salted hash of it. | [CHAM-3b], [CHAM-4] |
+  | 2 | Looking around sets no cookie. Joining a chamber sets one that scripts cannot read and only that chamber receives. It holds a random id for your visit, the name you go by, and when it expires. | [CHAM-4n], [CHAM-4o], [CHAM-4b], [CHAM-4c] |
+  | 3 | Your browser remembers the last name you chose, so the next chamber can greet you by it. | [UI-14b] |
+  | 4 | No tracking, no analytics, no advertising. Every font, picture and script comes from this server, and nothing is fetched from anywhere else. | [UI-91] |
+  | 5 | The server's log notes members coming, going and renaming, by chamber and by name, but never your address, your obol or your cookie. Its tallies, if the operator turns them on, count only totals and name no chamber, member or address. | [CHAM-3g], [CHAM-4l], [CONF-4h], [CONF-5e] |
+  | 6 | Anyone holding the obol sees what is on the board. This server keeps what you put there until its operator removes the chamber, and pictures stay even after they are deleted from the board. | [CHAM-4], [PER-1], [PER-5b] |
+  | 7 | This server is self-hosted: whoever runs it, and any proxy in front of it, may keep their own records, addresses included. Ask your host. | §GOAL non-goals |
+
+- [UI-90d] A chamber's login form shows the same disclosure as the landing page, with the same guarantees ([UI-90c]).
+- [UI-90e] The disclosure shows whether or not `landing.source_url` is empty ([UI-87d]).
+- *(informative)* The disclosure sits beneath the source link ([UI-87]), or directly beneath `cudgelvtt <version>` ([UI-83]) when there is none, centred and quiet like them. It is built in: no setting changes it, and every guarantee holds under every configuration. It does not scroll into view when unfolded, and the page does not remember that it was unfolded. Its look is reviewed through the `landing-privacy` and `join-privacy` screenshots of `tools/shots.py`. A change to a statement in the table's "Backed by" column calls for re-reading the guarantee it backs.
+- [UI-91] The landing page, before and after the obol reveal, a chamber's login form, and the board request nothing from any origin other than the server's own; following the source link ([UI-87c]) is a navigation the member chooses, not a request the page makes.
 
 ## TRACE — Traceability
 
@@ -1103,6 +1124,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.100: the threshold pages tell members plainly what this server keeps about them. Below the source link, or below the version line when there is none, the landing page, before and after the obol reveal, and a chamber's login form show a `privacy` disclosure, folded at first; unfolding it stays on the page, so a revealed or half-typed obol stays on screen. It states seven built-in guarantees that operators cannot configure, each naming the statements behind it, so a change to cookies, logging, metrics or storage shows which line needs re-reading. Three guarantees had no statement behind them and now have one: neither visiting nor creating a chamber sets a cookie, only a join does; the session cookie is the only cookie the server ever sets; no log line holds a client's address; and the threshold pages and the board fetch nothing from any other origin. The disclosure admits what is kept, including that the log names members by chamber and name as they come, go and rename, and that pictures outlive their deletion. The help dialog and the board's rejoin overlay show no disclosure. No op, wire or storage change. Added [CHAM-4n], [CHAM-4o], [CONF-4h], [UI-90] to [UI-90e], [UI-91].
 - v0.99: the board chrome is rearranged. The tool bar holds only the tools and `snap to grid`. Help moves to the top bar, immediately left of rename. Zoom leaves the bar for a small vertical group over the canvas's lower-left corner: `zoom +`, a readout of the current zoom as a rounded whole percentage, `zoom -`, then `reset zoom`. From 640 by 480 pixels every control of the group is on screen and uncovered. Refusals and playful notices share one column at the lower right, in arrival order, oldest at the top. Zoom step, limits and reset are unchanged, and the buttons do not disable at the limits. Corners, sizes and the look are reviewed through screenshots. No op, wire or storage change. Reworded [UI-35], [UI-51] and the touch non-goal; tombstoned [UI-52], [UI-77]; added [UI-63b], [UI-88], [UI-88b], [UI-88c], [UI-88d], [UI-89].
 - v0.98: frames group the map. A `frame` is a new kind: a labelled border with a line's weight, dash and ink and no fill, drawn atop with POIs, notes, lines and images. It holds rooms and other objects, a room in it keeps its own children, and frames never nest, so the hierarchy is at most frame, room, object; `parent_not_room` and `room_cannot_have_parent` give way to `parent_not_container` and `invalid_parent`. Drawing with the frame tool (R) adopts the world-parented objects inside the frame in the same batch; a dropped room joins the smallest frame holding it, any other object the smallest room, else the smallest frame. Moving a frame moves its members. A resize that moves a room's or a frame's anchor now keeps its children where they are in the world, one batch and one undo step, where a room's children used to shift with its anchor. A polygon room's vertex drag, edge insert or vertex removal that moves its anchor keeps its children in place the same way. Deleting a frame releases its children at their world positions through reparent `effects`, and undo returns them. With the select tool a frame is hit on its border and label among the atop objects and, below rooms, through its empty interior, where a drag box-selects unless the frame is selected and then moves the selection. Lines don't attach to frames; a beckon on a frame's interior beckons the frame (ADR 0062, ADR 0063). Tombstoned [OPS-10a], [OPS-10b]; reworded [ARCH-10], [OBJ-2b], [OBJ-4c], [OBJ-5b], [OBJ-6], [OBJ-17], [ROOM-1], [ROOM-1b], [ROOM-3b], [ROOM-3d], [ROOM-3e], [ROOM-6e], [ROOM-7], [ROOM-8b], [LINE-2], [LINE-5], [OPS-10j], [OPS-10y], [SYNC-3], [SYNC-16d], [API-4], [UI-1], [UI-1d], [UI-7c], [UI-13], [UI-22], [UI-22e], [UI-24e] to [UI-24h], [UI-25], [UI-25b], [UI-28], [UI-28b], [UI-28c], [UI-29], [UI-33], [UI-33b], [UI-34h], [UI-34i], [UI-34n], [UI-34p], [UI-36], [UI-37e], [UI-37f], [UI-47e], [UI-48], [UI-48e], [UI-61], [UI-85], [UI-85c]; added §FRAME, [OBJ-18], [ROOM-7b], [OPS-14], [OPS-15], [UNDO-7e].
 - v0.97: the note page shows a formatting legend at its foot, below the text field: `# Heading`, `## Smaller`, `**bold**`, `---`, `->center<-` and `\**kept**`, each written as a member types it, and nothing the note draws as written. The legend is static and always shown; clicking it keeps the edit, the focus and the caret. The page grows by the legend's height, so the field still shows about 25 lines. The chip look and how the row wraps below 640 pixels are reviewed through screenshots. No op, wire or storage change. Added [UI-46p], [UI-46q].
