@@ -1,7 +1,7 @@
 // World geometry of objects: anchors, outlines, grid snapping, resizing, dropping into rooms, and paths.
 
 import { byZThenId } from "./order";
-import type { BoardObject, LabelOffset, LineEnd, NewObject, ObjectPatch, OutlineProps, Point, Props, RoomObject, Shape, Vertex } from "./wire";
+import type { BoardObject, ContainerObject, LabelOffset, LineEnd, NewObject, ObjectPatch, OutlineProps, Point, Props, RoomObject, Shape, Vertex } from "./wire";
 
 export type Objects = ReadonlyMap<string, BoardObject>;
 
@@ -505,30 +505,78 @@ function containedPoints(object: BoardObject | NewObject, anchor: Point, objects
   return [{ x: anchor.x + object.w / 2, y: anchor.y + object.h / 2 }];
 }
 
-// The room an object dropped with its anchor at `anchor` belongs to: the smallest room containing it, the topmost on
-// a tie ([ROOM-3b], [ROOM-3c]). Rooms take no parent.
-export function dropParent(object: BoardObject | NewObject, anchor: Point, objects: Objects): RoomObject | null {
+// The container an object dropped with its anchor at `anchor` belongs to: for a room, the smallest frame containing
+// it ([FRAME-3]); for any other child kind, the smallest room containing it, else the smallest frame ([ROOM-3b],
+// [FRAME-3b]). The topmost wins a tie ([ROOM-3c]). A frame takes no parent ([FRAME-3c]).
+export function dropParent(object: BoardObject | NewObject, anchor: Point, objects: Objects): ContainerObject | null {
+  const points = containedPoints(object, anchor, objects);
+
+  if (object.kind === "room") {
+    return smallestContaining("frame", object.id, points, objects);
+  }
+
   if (!CHILD_KINDS.includes(object.kind)) {
     return null;
   }
 
-  const points = containedPoints(object, anchor, objects);
-  let best: RoomObject | null = null;
+  return smallestContaining("room", object.id, points, objects) ?? smallestContaining("frame", object.id, points, objects);
+}
 
-  for (const room of objects.values()) {
-    if (room.kind !== "room" || room.id === object.id || !points.every((point) => roomContains(room, point, objects))) {
+function smallestContaining(kind: ContainerObject["kind"], self: string, points: readonly Point[], objects: Objects): ContainerObject | null {
+  let best: ContainerObject | null = null;
+
+  for (const container of objects.values()) {
+    if (container.kind !== kind || container.id === self || !points.every((point) => roomContains(container, point, objects))) {
       continue;
     }
 
-    const smaller = best === null || room.w * room.h < best.w * best.h;
-    const tied = best !== null && room.w * room.h === best.w * best.h && byZThenId(room, best) > 0;
+    const smaller = best === null || container.w * container.h < best.w * best.h;
+    const tied = best !== null && container.w * container.h === best.w * best.h && byZThenId(container, best) > 0;
 
     if (smaller || tied) {
-      best = room;
+      best = container;
     }
   }
 
   return best;
+}
+
+// The world-parented rooms and objects a frame drawn as `frame` takes in when it is created: each inside it, a room by
+// its center and a line by its two ends ([FRAME-2], [FRAME-4]). An object that already has a parent stays where it is
+// ([FRAME-4b]).
+export function adoptedBy(frame: NewObject, objects: Objects): BoardObject[] {
+  return [...objects.values()].filter(
+    (object) =>
+      object.parent === "" &&
+      object.kind !== "frame" &&
+      object.id !== frame.id &&
+      containedPoints(object, worldAnchor(object, objects), objects).every((point) => roomContains(frame, point, objects)),
+  );
+}
+
+// The `x, y` updates that keep a room's or a frame's direct children where they are in the world once `patch` moves
+// its anchor, each offset against the anchor's move; none when the anchor stays or for any other kind ([ROOM-7b]).
+export function anchorKeepingPatches(container: BoardObject, patch: ObjectPatch, objects: Objects): Map<string, ObjectPatch> {
+  const patches = new Map<string, ObjectPatch>();
+  if (container.kind !== "room" && container.kind !== "frame") {
+    return patches;
+  }
+
+  const before = worldAnchor(container, objects);
+  const after = worldAnchor({ parent: patch.parent ?? container.parent, x: patch.x ?? container.x, y: patch.y ?? container.y }, objects);
+  const moved = { x: after.x - before.x, y: after.y - before.y };
+
+  if (moved.x === 0 && moved.y === 0) {
+    return patches;
+  }
+
+  for (const child of objects.values()) {
+    if (child.parent === container.id) {
+      patches.set(child.id, { x: child.x - moved.x, y: child.y - moved.y });
+    }
+  }
+
+  return patches;
 }
 
 // The coordinates of an object, under the parent it has, once its anchor is at `anchor` in the world:
@@ -561,7 +609,7 @@ function positionOnGrid(object: Placement, snapped: Point, objects: Objects): Po
 // position under the parent it has, or under another drop-parent, against that parent's anchor and carrying
 // it ([ROOM-4]). The drop-parent is the one for where the object lands.
 // A POI snapped to a room's wall belongs to that room ([UI-26g]); `wallRoom` names the room an earlier snap chose.
-export function dropPatch(object: BoardObject | NewObject, anchor: Point, objects: Objects, grid = 0, wallRoom: RoomObject | null = null): ObjectPatch {
+export function dropPatch(object: BoardObject | NewObject, anchor: Point, objects: Objects, grid = 0, wallRoom: ContainerObject | null = null): ObjectPatch {
   const { target, snapped, room } = snappedAnchor(object, anchor, objects, grid);
   const landed = snapped ?? target;
   const parent = wallRoom ?? room ?? dropParent(object, landed, objects);

@@ -103,7 +103,7 @@ export function roomShapeOf(style: Style): RoomProps["shape"] {
   return optionedProps("room", style).shape;
 }
 
-const RESIZABLE_KINDS = ["note", "image", "room", "poi"];
+const RESIZABLE_KINDS = ["note", "image", "room", "poi", "frame"];
 
 // Where and how large an object is. `rot` must join once a gesture rotates.
 const PLACEMENT = ["parent", "x", "y", "w", "h"] as const;

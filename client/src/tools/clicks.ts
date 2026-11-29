@@ -14,7 +14,7 @@ import { drawnTarget } from "../render/beckon";
 import type { RenderItem } from "../render/layout";
 import { noteCaretAt } from "../render/note-caret";
 import type { Tool, ToolContext } from "./context";
-import { entryUnder, lineBendUnder, polygonHandleUnder, resizeHandleUnder } from "./handles";
+import { entryUnder, lineBendUnder, polygonHandleUnder, resizeHandleUnder, selectableUnder } from "./handles";
 import { drawnOn } from "./polygon";
 import type { Drawing } from "./polygon";
 
@@ -28,9 +28,10 @@ function patch(ctx: ToolContext, object: BoardObject, values: ObjectPatch): void
 }
 
 // A click selects the object it hits, or nothing; with Shift held it adds the object to the selection or removes it
-// ([UI-7], [UI-7d]).
-function selectAt(ctx: ToolContext, point: Point, shift: boolean): boolean {
-  const hit = entryUnder(ctx, point);
+// ([UI-7], [UI-7d]). The select tool also hits a frame through its empty interior ([FRAME-11b]); a placing tool does
+// not, so it places there ([FRAME-12]).
+function selectAt(ctx: ToolContext, point: Point, shift: boolean, interiors = false): boolean {
+  const hit = interiors ? selectableUnder(ctx, point) : entryUnder(ctx, point);
 
   if (!hit) {
     if (!shift) {
@@ -53,7 +54,7 @@ function selectWithTool(ctx: ToolContext, point: Point, shift: boolean): void {
 
 function clickToSelect(ctx: ToolContext, point: Point, shift: boolean): void {
   if (!resizeHandleUnder(ctx, point) && !polygonHandleUnder(ctx, point)) {
-    selectAt(ctx, point, shift);
+    selectAt(ctx, point, shift, true);
   }
 }
 
@@ -140,7 +141,7 @@ function clickRoomTool(ctx: ToolContext, clicked: Point, shift: boolean): Drawin
 // A beckon calls attention to the object the select tool would hit, or to the world point clicked, and leaves the
 // selection and the view as they are ([BECKON-1], [BECKON-1b], [BECKON-3]).
 function beckonAt(ctx: ToolContext, clicked: Point): void {
-  const hit = entryUnder(ctx, clicked);
+  const hit = selectableUnder(ctx, clicked);
 
   ctx.beckon(hit ? drawnTarget(hit) : pointTarget(clicked));
   ctx.toolDone();

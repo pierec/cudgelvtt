@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Frames gather rooms and all they hold under one labelled border, so a whole wing of the map moves as one.
+
+### Fixed
+
+- Stretching a room from its top or left edge no longer shoves everything inside it across the map.
+
 ## [1.1.0] - 2026-11-28
 
 The ferryman learns to charge for new doors, and the notes learn to stand up straight.

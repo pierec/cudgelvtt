@@ -5,7 +5,7 @@ import { labelContains, outlineContains } from "../domain/geometry";
 import type { Outline } from "../domain/geometry";
 import type { Point } from "../domain/wire";
 import { outlinePoints } from "./layout";
-import type { LineItem, RenderItem } from "./layout";
+import type { FrameItem, LineItem, RenderItem } from "./layout";
 
 // How close, in CSS pixels, a press must be to a corner to grab its resize handle.
 export const HANDLE_REACH = 8;
@@ -27,6 +27,37 @@ export function entryAt(renderList: readonly RenderItem[], point: Point, lineRea
   }
 
   return undefined;
+}
+
+// The frame whose box holds a world point that no drawn outline holds: the smallest by area, the topmost on a tie
+// ([FRAME-11b]). `among` narrows the frames considered.
+export function frameInteriorAt(renderList: readonly RenderItem[], point: Point, among: (id: string) => boolean = () => true): FrameItem | undefined {
+  let best: { item: FrameItem; area: number } | undefined;
+
+  for (const item of renderList) {
+    if (item.kind !== "frame" || !among(item.id) || !outlineContains({ polygon: item.corners }, point)) {
+      continue;
+    }
+
+    const area = polygonArea(item.corners);
+
+    if (!best || area <= best.area) {
+      best = { item, area };
+    }
+  }
+
+  return best?.item;
+}
+
+function polygonArea(corners: readonly Point[]): number {
+  let twice = 0;
+
+  corners.forEach((corner, index) => {
+    const next = corners[(index + 1) % corners.length] as Point;
+    twice += corner.x * next.y - next.x * corner.y;
+  });
+
+  return Math.abs(twice) / 2;
 }
 
 function anchoredUnder(renderList: readonly RenderItem[], line: LineItem, point: Point): boolean {

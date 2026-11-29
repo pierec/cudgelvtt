@@ -5,7 +5,7 @@ import type { LineProps, Point, RoomProps } from "../src/domain/wire";
 import type { Gesture, Tool } from "../src/tools/context";
 import { toolGesture } from "../src/tools/gestures";
 import { selectedHandles } from "../src/tools/handles";
-import { line, objectsOf, room } from "./domain-fixtures";
+import { frame, line, note, objectsOf, poi, room } from "./domain-fixtures";
 import { NO_MODIFIERS, SHIFT, at, fakeContext } from "./tools-fake-context";
 
 type Fake = ReturnType<typeof fakeContext>;
@@ -63,6 +63,49 @@ describe("the select tool's gestures", () => {
 
     expect(gesture.overlay?.()?.sizeReadout?.text).toBe("60 × 50");
     expect(gesture.release(NO_MODIFIERS)).toMatchObject([{ type: "update", id: "r", patch: { w: 60, h: 50 } }]);
+  });
+
+  it("keeps a room's children in place when its top-left corner moves its anchor", () => {
+    const fake = fakeContext([room("r", 40, 40, 100, 80), note("n", 20, 20, { parent: "r", w: 10, h: 10 })], { selection: ["r"] });
+    const corner = handleAt(fake, "corner", 0);
+
+    const gesture = drag(fake, "select", corner, { x: corner.x - 20, y: corner.y - 10 });
+
+    expect(fake.ctx.shown.get("n")).toMatchObject({ x: 40, y: 30 });
+    expect(gesture.release(NO_MODIFIERS)).toMatchObject([
+      { type: "update", id: "r", patch: { x: 20, y: 30, w: 120, h: 90 } },
+      { type: "update", id: "n", patch: { x: 40, y: 30 } },
+    ]);
+  });
+
+  it("moves the selection from a selected frame's empty interior", () => {
+    const fake = fakeContext([frame("f", 0, 0, 200, 200)], { selection: ["f"] });
+
+    const gesture = drag(fake, "select", { x: 100, y: 100 }, { x: 130, y: 110 });
+
+    expect(gesture.release(NO_MODIFIERS)).toMatchObject([{ type: "update", id: "f", patch: { x: 30, y: 10 } }]);
+  });
+
+  it("box-selects from an unselected frame's empty interior", () => {
+    const fake = fakeContext([frame("f", 0, 0, 200, 200), poi("p", 100, 100)]);
+
+    const gesture = drag(fake, "select", { x: 90, y: 90 }, { x: 120, y: 120 });
+
+    expect(gesture.release(NO_MODIFIERS)).toEqual([]);
+    expect(fake.ctx.selection).toEqual(["p"]);
+  });
+
+  it("draws a frame that adopts the world-parented objects inside it in the same release", () => {
+    const fake = fakeContext([room("r", 20, 20, 40, 40), note("n", 5, 5, { parent: "r", w: 10, h: 10 }), poi("out", 500, 500)]);
+
+    const gesture = drag(fake, "frame", { x: 10, y: 10 }, { x: 210, y: 110 });
+    const issued = gesture.release(NO_MODIFIERS);
+
+    expect(issued).toMatchObject([
+      { type: "add", object: { kind: "frame", x: 10, y: 10, w: 200, h: 100 } },
+      { type: "update", id: "r", patch: { x: 10, y: 10 } },
+    ]);
+    expect(issued).toHaveLength(2);
   });
 
   it("leaves a pending image's corner drag inert", () => {

@@ -8,8 +8,8 @@ import { byZThenId } from "./order";
 import type { BoardObject, LineEnd, LineObject, NewObject, ObjectKind, Point } from "./wire";
 
 // A snapshot of copied objects as they were when copied, in the order to add them: each top-level object
-// world-parented at its world anchor, a room's children after it and against it ([UI-34i]), and lines, a room's
-// included, after the objects they stay attached to ([UI-34o]). `center` is the center of the box bounding them ([UI-34d]).
+// world-parented at its world anchor, a room's or frame's children after it and against it, a frame's rooms' children
+// after those rooms ([UI-34i]), and lines, a container's included, after the objects they stay attached to ([UI-34o]). `center` is the center of the box bounding them ([UI-34d]).
 export interface Clipping {
   objects: NewObject[];
   center: Point;
@@ -23,7 +23,7 @@ export interface Paste {
 
 export const CLIPPING_TYPE = "application/x-cudgelvtt+json";
 
-const OBJECT_KINDS: readonly string[] = ["room", "line", "image", "note", "poi"] satisfies ObjectKind[];
+const OBJECT_KINDS: readonly string[] = ["room", "line", "image", "note", "poi", "frame"] satisfies ObjectKind[];
 const OBJECT_NUMBERS = ["x", "y", "w", "h"];
 
 function withoutZ(object: BoardObject): NewObject {
@@ -38,12 +38,21 @@ function worldParented(object: BoardObject, objects: Objects): NewObject {
   return { ...withoutZ(object), parent: "", x: anchor.x, y: anchor.y } as NewObject;
 }
 
+// A room's children, or a frame's followed by its rooms' children, each after its own container ([UI-34i]).
 function childrenOf(object: BoardObject, objects: Objects): BoardObject[] {
-  if (object.kind !== "room") {
+  if (object.kind !== "room" && object.kind !== "frame") {
     return [];
   }
 
-  return [...objects.values()].filter((child) => child.parent === object.id).sort(byZThenId);
+  const children = [...objects.values()].filter((child) => child.parent === object.id).sort(byZThenId);
+
+  return [...children, ...children.flatMap((child) => (child.kind === "room" ? childrenOf(child, objects) : []))];
+}
+
+function hasChosenAncestor(object: BoardObject, chosenIds: ReadonlySet<string>, objects: Objects): boolean {
+  const parent = objects.get(object.parent);
+
+  return parent !== undefined && (chosenIds.has(parent.id) || hasChosenAncestor(parent, chosenIds, objects));
 }
 
 // A line whose ends stay attached to the objects in the copy, any other end Free where it was ([UI-34j], [UI-34o]).
@@ -91,12 +100,12 @@ function boundingCenter(objects: readonly NewObject[]): Point {
   return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
 }
 
-// The selected objects as a copy, or none when nothing is selected ([UI-34], [UI-34c]). A selected child whose room
-// is selected too comes only as that room's child ([UI-34p]).
+// The selected objects as a copy, or none when nothing is selected ([UI-34], [UI-34c]). A selected object whose room
+// or frame, or whose room's frame, is selected too comes only as that container's descendant ([UI-34p]).
 export function copyOf(selection: readonly string[], objects: Objects): Clipping | null {
   const chosen = selection.map((id) => objects.get(id)).filter((object): object is BoardObject => object !== undefined);
   const chosenIds = new Set(chosen.map((object) => object.id));
-  const topLevel = chosen.filter((object) => !chosenIds.has(object.parent));
+  const topLevel = chosen.filter((object) => !hasChosenAncestor(object, chosenIds, objects));
   const children = topLevel.flatMap((object) => childrenOf(object, objects));
   const withChildren = (object: BoardObject): NewObject[] => [worldParented(object, objects), ...childrenOf(object, objects).filter((child) => !isLine(child)).map(withoutZ)];
   const copied = topLevel.filter((object) => !isLine(object)).flatMap(withChildren);
@@ -157,10 +166,10 @@ function landedTogether(topLevel: readonly NewObject[], copy: readonly NewObject
   return topLevel.map((object) => ({ ...object, ...patches.get(object.id) }) as NewObject);
 }
 
-// Where an object goes among a paste's adds: rooms before anything that may be parented to them, lines after the
-// objects they attach to, and otherwise in copy order, which keeps the copied stacking.
+// Where an object goes among a paste's adds: frames, then rooms, before anything that may be parented to them, lines
+// after the objects they attach to, and otherwise in copy order, which keeps the copied stacking.
 function addRank(object: NewObject): number {
-  return object.kind === "room" ? 0 : object.kind === "line" ? 2 : 1;
+  return object.kind === "frame" ? 0 : object.kind === "room" ? 1 : object.kind === "line" ? 3 : 2;
 }
 
 function addOrder(a: NewObject, b: NewObject): number {

@@ -8,11 +8,23 @@ import type { BoardObject, LineObject, Point, PolygonObject } from "../domain/wi
 import { handlesOf } from "../render/handles";
 import type { Handle, HandleRole } from "../render/handles";
 import type { RenderItem } from "../render/layout";
-import { HANDLE_REACH, LINE_REACH, entryAt, handleAt } from "../render/pick";
+import { HANDLE_REACH, LINE_REACH, entryAt, frameInteriorAt, handleAt } from "../render/pick";
 import type { ToolContext } from "./context";
 
 export function entryUnder(ctx: ToolContext, point: Point): RenderItem | undefined {
   return entryAt(ctx.renderList, point, ctx.reach(LINE_REACH));
+}
+
+// What the select tool hits at a point: the topmost object drawn there, else the frame whose empty interior holds it
+// ([UI-7c], [FRAME-11b]).
+export function selectableUnder(ctx: ToolContext, point: Point): RenderItem | undefined {
+  return entryUnder(ctx, point) ?? frameInteriorAt(ctx.renderList, point);
+}
+
+// The selected frame whose empty interior holds a point, the smallest first, when nothing drawn is hit there
+// ([FRAME-13]).
+export function selectedFrameInteriorUnder(ctx: ToolContext, point: Point): RenderItem | undefined {
+  return entryUnder(ctx, point) ? undefined : frameInteriorAt(ctx.renderList, point, (id) => ctx.selection.includes(id));
 }
 
 // The entry whose drawn label lies under a point, topmost first.

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { layout } from "../src/render/layout";
 import type { Point } from "../src/domain/wire";
 import type { LineItem } from "../src/render/layout";
-import { HANDLE_REACH, LINE_REACH, entryAt, handleAt } from "../src/render/pick";
+import { HANDLE_REACH, LINE_REACH, entryAt, frameInteriorAt, handleAt } from "../src/render/pick";
 import { frame, line, objectsOf, poi, point, room } from "./domain-fixtures";
 
 const textMeasure = (text: string): number => text.length;
@@ -124,5 +124,27 @@ describe("handleAt", () => {
 
     expect(handleAt(small!, { x: 2, y: 2 }, HANDLE_REACH)).toBe(-1);
     expect(handleAt(small!, { x: 0, y: 1 }, HANDLE_REACH)).toBe(0);
+  });
+});
+
+describe("frameInteriorAt", () => {
+  it("takes the smallest frame holding the point", () => {
+    const list = layout(objectsOf(frame("big", 0, 0, 400, 400), frame("small", 50, 50, 100, 100)), textMeasure);
+
+    expect(frameInteriorAt(list, { x: 100, y: 100 })?.id).toBe("small");
+    expect(frameInteriorAt(list, { x: 300, y: 300 })?.id).toBe("big");
+    expect(frameInteriorAt(list, { x: 500, y: 500 })).toBeUndefined();
+  });
+
+  it("takes the topmost of two equal frames", () => {
+    const list = layout(objectsOf(frame("over", 0, 0, 100, 100, { z: 2 }), frame("under", 0, 0, 100, 100, { z: 1 })), textMeasure);
+
+    expect(frameInteriorAt(list, { x: 50, y: 50 })?.id).toBe("over");
+  });
+
+  it("considers only the frames it is narrowed to", () => {
+    const list = layout(objectsOf(frame("big", 0, 0, 400, 400), frame("small", 50, 50, 100, 100)), textMeasure);
+
+    expect(frameInteriorAt(list, { x: 100, y: 100 }, (id) => id === "big")?.id).toBe("big");
   });
 });

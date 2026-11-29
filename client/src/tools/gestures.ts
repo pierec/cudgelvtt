@@ -1,6 +1,6 @@
 // The gestures a press on the board starts, from the press to the release.
 
-import { aspectResizePatch, dragPosition, dropPatch, gridPoint, gridResizePatch, polygonVertices, reshapedPolygon, resizePatch, snapPeriod, worldAnchor } from "../domain/geometry";
+import { adoptedBy, anchorKeepingPatches, aspectResizePatch, dragPosition, dropPatch, gridPoint, gridResizePatch, polygonVertices, reshapedPolygon, resizePatch, snapPeriod, worldAnchor } from "../domain/geometry";
 import type { Objects, Size } from "../domain/geometry";
 import { groupDragPatches, groupDropPatches, groupMovers, groupOffset } from "../domain/group";
 import { ATTACH_REACH, bendAt, lineEndAt, lineParentPatch, lineStyle, newLine, sameLineEnd, withBends } from "../domain/lines";
@@ -9,11 +9,11 @@ import { createPreview, gesturePatch, hasArea, newBox, newFrame, pendingPlacemen
 import type { BoxKind, Preview } from "../domain/model";
 import { panBy } from "../domain/view";
 import { newId } from "../domain/sync";
-import type { BoardObject, ImageProps, LabelOffset, LineObject, LineProps, NewObject, ObjectPatch, OutlineProps, PatchField, Point, UpdateOpDraft } from "../domain/wire";
+import type { BoardObject, ImageProps, LabelOffset, LineObject, LineProps, NewObject, ObjectOpDraft, ObjectPatch, OutlineProps, PatchField, Point, UpdateOpDraft } from "../domain/wire";
 import { updateOf } from "../domain/wire";
 import { HANDLE_REACH } from "../render/pick";
 import type { Gesture, GestureOverlay, PointerAt, Tool, ToolContext } from "./context";
-import { entryUnder, labelEntryUnder, lineBendUnder, lineEndUnder, polygonHandleUnder, resizeHandleUnder, selectedLabelUnder } from "./handles";
+import { entryUnder, labelEntryUnder, lineBendUnder, lineEndUnder, polygonHandleUnder, resizeHandleUnder, selectedFrameInteriorUnder, selectedLabelUnder } from "./handles";
 
 // Selects `ids` unless they are already the selection, so a drag that leaves the selection as it was does not change
 // it. Echoes never select ([UI-24l]).
@@ -259,9 +259,10 @@ function groupMoveGesture(ctx: ToolContext, pressed: Point, dragged: BoardObject
 
 // An unselected object is moved by its label as by its body, whichever is drawn later ([UI-30b]). A selected one
 // moves the whole selection with it ([UI-37]); an unselected one moves alone and becomes the only selection
-// ([UI-37b]).
+// ([UI-37b]). A press in a selected frame's empty interior moves as one on that frame does ([FRAME-13]); in an
+// unselected frame's it starts no move, so the drag selects by marquee ([UI-36]).
 function moveGesture(ctx: ToolContext, pressed: Point): Gesture | null {
-  const body = entryUnder(ctx, pressed);
+  const body = entryUnder(ctx, pressed) ?? selectedFrameInteriorUnder(ctx, pressed);
   const label = labelEntryUnder(ctx, pressed);
   const top = label && (!body || ctx.renderList.indexOf(label) > ctx.renderList.indexOf(body)) ? label : body;
   const object = top && ctx.shown.get(top.id);
@@ -365,7 +366,67 @@ function resizeGesture(ctx: ToolContext, pressed: Point): Gesture | null {
 
   const gesture = editGesture(ctx, pressed, object, at, ["x", "y", "w", "h"], resizedTo);
 
-  return { ...gesture, overlay: () => sizeShown(ctx, object.id, gesture.preview) };
+  return { ...anchorKeeping(ctx, object.id, gesture), overlay: () => sizeShown(ctx, object.id, gesture.preview) };
+}
+
+// A resize of a room or a frame that moves its anchor offsets each of its children against the move, so none moves in
+// the world: the children's updates follow the container's in the release's batch, one undo step ([ROOM-7b]).
+function anchorKeeping(ctx: ToolContext, id: string, gesture: Gesture & { preview: Preview }): Gesture & { preview: Preview } {
+  const { preview } = gesture;
+
+  function childPatches(): Map<string, ObjectPatch> {
+    const board = ctx.boardWithout(preview);
+    const container = board.get(id);
+    const patch = preview.patches.get(id);
+
+    return container && patch ? anchorKeepingPatches(container, patch, board) : new Map();
+  }
+
+  function showChildren(): Map<string, ObjectPatch> {
+    const children = childPatches();
+
+    for (const childId of [...preview.patches.keys()]) {
+      if (childId !== id) {
+        preview.patches.delete(childId);
+      }
+    }
+
+    for (const [childId, patch] of children) {
+      preview.patches.set(childId, patch);
+    }
+
+    return children;
+  }
+
+  return {
+    ...gesture,
+
+    reshow() {
+      gesture.reshow?.();
+      showChildren();
+    },
+
+    move(moved) {
+      gesture.move(moved);
+      showChildren();
+    },
+
+    release(mods) {
+      const issued = gesture.release(mods);
+      if (issued.length === 0) {
+        return issued;
+      }
+
+      const board = ctx.boardWithout(preview);
+      const children = [...showChildren()].flatMap(([childId, patch]) => {
+        const child = board.get(childId);
+
+        return child ? [updateOf(child, patch)] : [];
+      });
+
+      return [...issued, ...children];
+    },
+  };
 }
 
 // The size of the room, POI or frame being drawn, or of any object being resized, as `<w> × <h>` in whole world units just
@@ -418,7 +479,8 @@ function boxGesture(ctx: ToolContext, kind: BoxKind, pressed: Point): Gesture {
 }
 
 // Dragging with the frame tool draws a frame with the dragged box, snapped to the grid, world-parented on release
-// ([FRAME-15], [FRAME-3c]); a click without a drag adds nothing ([UI-24e]).
+// ([FRAME-15], [FRAME-3c]); a click without a drag adds nothing ([UI-24e]). The frame adopts the world-parented rooms
+// and objects inside it, each against its anchor, in the same batch as its add ([FRAME-4], [FRAME-4b]).
 function frameGesture(ctx: ToolContext, pressed: Point): Gesture {
   const id = newId();
   const grid = ctx.grid();
@@ -441,7 +503,20 @@ function frameGesture(ctx: ToolContext, pressed: Point): Gesture {
     },
 
     release() {
-      return hasArea(frame) ? [{ type: "add", object: frame }] : [];
+      if (!hasArea(frame)) {
+        return [];
+      }
+
+      const board = ctx.boardWithout(preview);
+      const adoptions = adoptedBy(frame, board).map((object): ObjectOpDraft => {
+        const anchor = worldAnchor(object, board);
+        const patch = { parent: id, x: anchor.x - frame.x, y: anchor.y - frame.y };
+        preview.patches.set(object.id, patch);
+
+        return updateOf(object, patch);
+      });
+
+      return [{ type: "add", object: frame }, ...adoptions];
     },
   };
 }
