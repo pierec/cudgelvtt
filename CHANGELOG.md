@@ -7,13 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-29
+
+The map grows wings: frames gather whole quarters under one banner, and nothing inside a room wanders off when its walls move.
+
 ### Added
 
 - Frames gather rooms and all they hold under one labelled border, so a whole wing of the map moves as one.
 
 ### Fixed
 
-- Stretching a room from its top or left edge no longer shoves everything inside it across the map.
+- Stretching a room from its top or left edge, or dragging a corner of a drawn room, no longer shoves everything inside it across the map.
 
 ## [1.1.0] - 2026-11-28
 
@@ -62,6 +66,7 @@ The doors creak open. One small binary, one shared board, and nothing standing b
 - For the keeper of the server: one self-contained binary with embedded storage, a plain config file, a quiet log, and optional Prometheus metrics.
 - The landing page, a chamber's door and the help name the version that is running, and so does `cudgelvtt --version`.
 
-[unreleased]: https://github.com/pierec/cudgel-vtt/compare/v1.1.0...HEAD
+[unreleased]: https://github.com/pierec/cudgel-vtt/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.2.0
 [1.1.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.1.0
 [1.0.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.0.0
