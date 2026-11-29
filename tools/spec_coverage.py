@@ -91,10 +91,10 @@ def load_scenarios() -> list[Scenario]:
     return scenarios
 
 
-def load_results() -> dict[tuple[str, str], str]:
-    if not RESULTS.exists():
+def load_results(path: Path = RESULTS) -> dict[tuple[str, str], str]:
+    if not path.exists():
         return {}
-    return {(r["file"], r["scenario"]): r["status"] for r in json.loads(RESULTS.read_text())}
+    return {(r["file"], r["scenario"]): r["status"] for r in json.loads(path.read_text())}
 
 
 def rfc_violations() -> list[str]:
@@ -168,11 +168,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--todo", action="store_true", help="list IDs that are not green")
     parser.add_argument("--out", default=str(ROOT / "acceptance.md"))
+    parser.add_argument("--results", default=str(RESULTS), help="the scenario results to render")
     args = parser.parse_args()
 
     ids = spec_ids()
     scenarios = load_scenarios()
-    results = load_results()
+    results = load_results(Path(args.results))
 
     if args.todo:
         for i in ids:

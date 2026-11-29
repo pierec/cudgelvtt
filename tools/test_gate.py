@@ -1,9 +1,11 @@
+import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
 import gate
+import spec_coverage
 
 
 @pytest.mark.parametrize("path", [
@@ -134,6 +136,7 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
     monkeypatch.setattr(gate, "require_binary_unchanged", lambda built: None)
     monkeypatch.setattr(gate, "require_no_regressions", lambda built: recorder.calls.append("regressions"))
     monkeypatch.setattr(gate, "require_all_green", lambda: recorder.calls.append("all green"))
+    monkeypatch.setattr(gate, "require_matrix_regenerates", lambda base: recorder.calls.append(f"matrix from {base}"))
     return recorder
 
 
@@ -177,6 +180,120 @@ def test_full_runs_the_suite_with_nothing_relevant_changed(recorder: Recorder) -
 
     assert "build" in recorder.made
     assert recorder.calls == ["suite", "regressions"]
+
+
+def test_a_matrix_tooling_change_is_checked_against_the_committed_matrix(recorder: Recorder, capsys: pytest.CaptureFixture[str]) -> None:
+    recorder.relevant = ["tools/spec_coverage.py"]
+
+    gate.full_gate(final=False)
+
+    assert recorder.made == list(gate.CHEAP_TARGETS)
+    assert recorder.calls == ["matrix from HEAD"]
+    assert "only matrix tooling changed" in capsys.readouterr().out
+
+
+def test_a_matrix_tooling_branch_is_checked_against_its_merge_base(recorder: Recorder) -> None:
+    recorder.relevant = ["tools/spec_coverage.py"]
+
+    gate.full_gate(final=True)
+
+    assert recorder.made == [*gate.CHEAP_TARGETS, "client-audit"]
+    assert recorder.calls == ["matrix from base-commit", "all green"]
+
+
+def test_matrix_tooling_with_another_relevant_change_runs_the_suite(recorder: Recorder) -> None:
+    recorder.relevant = ["tools/spec_coverage.py", "tests/steps/chamber.py"]
+
+    gate.full_gate(final=False)
+
+    assert "build" in recorder.made
+    assert recorder.calls == ["suite", "regressions"]
+
+
+def test_full_runs_the_suite_for_a_matrix_tooling_change(recorder: Recorder) -> None:
+    recorder.relevant = ["tools/spec_coverage.py"]
+
+    gate.full_gate(final=False, force=True)
+
+    assert recorder.calls == ["suite", "regressions"]
+
+
+SPEC_TEXT = "# Spec\n\n## GOAL\n\n- [ONE-1] A thing MUST happen.\n- [ONE-2] Another thing MUST happen.\n- [ONE-3] A third thing MUST happen.\n"
+FEATURE_TEXT = """Feature: One
+
+  @ONE-1 @http
+  Scenario: A thing | with a pipe
+    Given a thing
+
+  @ONE-2 @ui
+  Scenario: Another thing
+    Given another thing
+
+  @ONE-3 @http
+  Scenario: A third thing
+    Given a third thing
+"""
+
+
+def matrix_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    repo = tmp_path / "repo"
+    (repo / "tools").mkdir(parents=True)
+    (repo / "spec").mkdir()
+    (repo / "tests" / "features").mkdir(parents=True)
+    shutil.copy(Path(spec_coverage.__file__), repo / "tools" / "spec_coverage.py")
+    (repo / "spec" / "vtt-spec.md").write_text(SPEC_TEXT)
+    (repo / "tests" / "features" / "one.feature").write_text(FEATURE_TEXT)
+
+    monkeypatch.setattr(spec_coverage, "SPEC", repo / "spec" / "vtt-spec.md")
+    monkeypatch.setattr(spec_coverage, "FEATURES", repo / "tests" / "features")
+    results = {("one.feature", "A thing | with a pipe"): "PASS", ("one.feature", "Another thing"): "FAIL"}
+    (repo / "acceptance.md").write_text(spec_coverage.render(spec_coverage.spec_ids(), spec_coverage.load_scenarios(), results))
+
+    for args in (["init", "-q"], ["config", "user.email", "t@e.x"], ["config", "user.name", "t"], ["add", "."], ["commit", "-q", "-m", "a"]):
+        subprocess.run(["git", *args], cwd=repo, check=True)
+    monkeypatch.setattr(gate, "ROOT", repo)
+    return repo
+
+
+def test_results_rebuilt_from_a_matrix_render_the_same_matrix(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = matrix_repo(tmp_path, monkeypatch)
+    committed = (repo / "acceptance.md").read_text()
+    rebuilt = {(row["file"], row["scenario"]): row["status"] for row in gate.results_from_matrix(committed)}
+
+    assert rebuilt == {("one.feature", "A thing | with a pipe"): "PASS", ("one.feature", "Another thing"): "FAIL"}
+    assert spec_coverage.render(spec_coverage.spec_ids(), spec_coverage.load_scenarios(), rebuilt) == committed
+
+
+def test_unchanged_matrix_tooling_reproduces_the_committed_matrix(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = matrix_repo(tmp_path, monkeypatch)
+
+    gate.require_matrix_regenerates("HEAD")
+
+    assert not (repo / "out").exists()
+    assert subprocess.run(["git", "status", "--porcelain"], cwd=repo, capture_output=True, text=True).stdout == ""
+
+
+def test_a_format_change_fails_and_points_at_a_full_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = matrix_repo(tmp_path, monkeypatch)
+    tool = repo / "tools" / "spec_coverage.py"
+    reworded = "_render = render\n\n\ndef render(*args):\n    return _render(*args).replace(\"# Acceptance\", \"# Reworded acceptance\")\n\n\ndef main() -> int:"
+    tool.write_text(tool.read_text().replace("def main() -> int:", reworded))
+
+    with pytest.raises(gate.GateFailure, match="make gate FULL=1") as failure:
+        gate.require_matrix_regenerates("HEAD")
+
+    assert "+# Reworded acceptance" in str(failure.value)
+    assert not (repo / "out").exists()
+    assert subprocess.run(["git", "status", "--porcelain", "acceptance.md"], cwd=repo, capture_output=True, text=True).stdout == ""
+
+
+def test_a_traceability_error_fails_the_matrix_check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = matrix_repo(tmp_path, monkeypatch)
+    tool = repo / "tools" / "spec_coverage.py"
+    tool.write_text(tool.read_text().replace('LAYERS = {"http", "ui"}', 'LAYERS = {"http"}'))
+
+    with pytest.raises(gate.GateFailure, match="TRACE-2"):
+        gate.require_matrix_regenerates("HEAD")
 
 
 def final_pass_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

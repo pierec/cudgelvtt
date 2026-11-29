@@ -2,6 +2,7 @@
 """Decide whether the working tree may be committed."""
 
 import argparse
+import difflib
 import json
 import os
 import re
@@ -55,6 +56,7 @@ SUITE_FREE_FILES = frozenset({
     "tools/readme_shots.py",
     "tools/readme_shots_img_00.png",
 })
+MATRIX_TOOLING = frozenset({"tools/spec_coverage.py"})
 CHEAP_TARGETS = ("check", "vet", "check-arch", "test", "client-check", "lockfile-check", "client-signatures", "step-lint")
 
 
@@ -251,6 +253,39 @@ def require_no_regressions(built: Fingerprint) -> None:
         raise GateFailure("regressions: " + describe(lost))
 
 
+def results_from_matrix(acceptance: str) -> list[dict[str, object]]:
+    statuses = parse_statuses(acceptance)
+    return [{"file": file, "scenario": name, "status": status, "nodeids": []} for (file, name), status in statuses.items() if status != "NOT RUN"]
+
+
+def first_difference(expected: str, actual: str) -> str:
+    diff = difflib.unified_diff(expected.splitlines(), actual.splitlines(), "committed", "regenerated", n=0, lineterm="")
+    return "\n".join(list(diff)[2:8])
+
+
+def require_matrix_regenerates(base: str) -> None:
+    committed = git("show", f"{base}:acceptance.md")
+    if not parse_statuses(committed):
+        raise GateFailure(f"{base} has no scenario table in acceptance.md to check the matrix tooling against")
+
+    with tempfile.TemporaryDirectory() as scratch:
+        results = Path(scratch) / "bdd-results.json"
+        regenerated = Path(scratch) / "acceptance.md"
+        results.write_text(json.dumps(results_from_matrix(committed)))
+        command = [sys.executable, str(ROOT / "tools" / "spec_coverage.py"), "--results", str(results), "--out", str(regenerated)]
+        run = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+
+        if run.returncode != 0:
+            raise GateFailure("spec_coverage.py failed on the committed matrix's results:\n" + (run.stdout + run.stderr).strip())
+
+        if (actual := regenerated.read_text()) != committed:
+            raise GateFailure(
+                "spec_coverage.py no longer reproduces the committed acceptance.md from its own results:\n"
+                + first_difference(committed, actual)
+                + "\nif the format change is deliberate, run make gate FULL=1 to regenerate the matrix from a full run"
+            )
+
+
 def require_all_green() -> None:
     statuses = parse_statuses(ACCEPTANCE.read_text())
     not_green = [(s.file, s.name) for s in load_scenarios() if statuses.get((s.file, s.name)) != "PASS"]
@@ -290,9 +325,17 @@ def full_gate(final: bool, force: bool = False) -> None:
         require_make("client-audit")
 
     base = merge_base() if final else "HEAD"
-    if not force and not suite_relevant_changes(base):
-        since = "the merge-base with main" if final else "HEAD"
+    since = "the merge-base with main" if final else "HEAD"
+    relevant = suite_relevant_changes(base)
+    if not force and not relevant:
         print(f"gate: suite skipped: nothing changed since {since} reaches the build or the suite; acceptance.md left as it is")
+        if final:
+            require_all_green()
+        return
+
+    if not force and base is not None and set(relevant) <= MATRIX_TOOLING:
+        print(f"gate: suite skipped: only matrix tooling changed since {since}; checking it against the committed acceptance.md")
+        require_matrix_regenerates(base)
         if final:
             require_all_green()
         return
