@@ -68,6 +68,7 @@ LINE_BODY_CLEARANCE = 12
 NOTE_LATTICE: list[Point] = [(15.0 + 50.0 * column, 15.0 + 35.0 * row) for row in range(5) for column in range(6)]
 NOTE_FOOTPRINT = (-15.0, -10.0, 35.0, 25.0)
 ZOOM_GROUP_CORNER_MARGIN = 24
+VISIBLE_LABEL_JS = """(button) => { const copy = button.cloneNode(true); copy.querySelectorAll("kbd").forEach((chip) => chip.remove()); return copy.textContent.trim(); }"""
 NOT_FULLY_VISIBLE_JS = r"""() => {
   const owns = (control, hit) => hit !== null && (hit === control || control.contains(hit) || (hit instanceof HTMLLabelElement && hit.control === control));
   const name = (control) => control.getAttribute("aria-label") || control.textContent.trim() || control.id || control.tagName;
@@ -1126,6 +1127,12 @@ class Chamber:
     def press_key(self, key: str) -> None:
         self.page.keyboard.press(key)
 
+    def hold_key(self, key: str, downs: int) -> None:
+        """Press `key` and send `downs` keydowns before releasing it, every one after the first marked as a repeat."""
+        for _ in range(downs):
+            self.page.keyboard.down(key)
+        self.page.keyboard.up(key)
+
     def type_text(self, text: str) -> None:
         self.page.keyboard.type(text)
 
@@ -1225,6 +1232,15 @@ class Chamber:
         finally:
             if shift:
                 self.page.keyboard.up("Shift")
+
+    def drag_box_pressing_midway(self, tool: str, start: Point, end: Point, key: str) -> None:
+        """Drag a box with `tool`, pressing `key` once the pointer is halfway, before the release."""
+        self.use_tool(tool)
+        self.drag(start, _lerp(start, end, 0.5), intermediate=2, hold=True)
+        self.page.keyboard.press(key)
+        self.move(end)
+        self.page.mouse.up()
+        self.settle()
 
     def _vertices_of(self, object_id: str) -> list[Point]:
         outline = self.render_outline(object_id)
@@ -1744,7 +1760,7 @@ class Chamber:
         last_tool = toolbar.get_by_role("button", name="beckon", exact=True)
         if toolbar.count() != 1 or snap.count() != 1 or last_tool.count() != 1:
             return False
-        if not toolbar.get_by_text("snap to grid", exact=True).first.is_visible():
+        if not snap.is_visible() or snap.evaluate(VISIBLE_LABEL_JS) != "snap to grid":
             return False
         return bool(
             snap.evaluate(
@@ -1755,6 +1771,18 @@ class Chamber:
                 last_tool.element_handle(),
             )
         )
+
+    def tool_order(self, names: list[str]) -> list[str] | None:
+        """The tool buttons named `names`, in the tool bar's control order; None when any is not exactly one button."""
+        toolbar = self.page.get_by_role("toolbar", name="tools", exact=True)
+        buttons = {name: toolbar.get_by_role("button", name=name, exact=True) for name in names}
+        if toolbar.count() != 1 or any(button.count() != 1 for button in buttons.values()):
+            return None
+        positions = {
+            name: button.evaluate("""(button) => [...button.closest('[role="toolbar"]').querySelectorAll("button, input, select, textarea")].indexOf(button)""")
+            for name, button in buttons.items()
+        }
+        return sorted(names, key=lambda name: positions[name])
 
     def top_bar_has_no_grid_or_zoom(self) -> bool:
         """Whether the top bar holds neither the snap control nor any zoom button."""

@@ -36,7 +36,11 @@ OBOL = re.compile(r"\b[2-9A-HJKMNP-Z]{8}-[2-9A-HJKMNP-Z]{9}\b")
 GENERATED_CHAMBER_NAME = re.compile(r"The \S+( \S+)+")
 CHAMBER_TITLE = re.compile(r'<h1 class="chamber-title">(.*?)</h1>', re.DOTALL)
 TOOLS = ("pan", "select", "room", "frame", "poi", "note", "line", "beckon")
-TOOL_KEY_CODES = ("1", "2", "3", "R", "Q", "W", "E", "A")
+TOOL_KEY_CODES = ("1", "2", "3", "Q", "W", "E", "R", "A")
+SNAP_KEY = "X"
+BOARD_KEY_CODES = (*TOOL_KEY_CODES, SNAP_KEY)
+TOOL_NAMES = Fragment(r"(?P<names>[A-Za-z]+(?:, [A-Za-z]+)*)")
+REPEATED_KEY_DOWNS = 4
 TOOL = OBJECT_WORD("tool", *TOOLS)
 KIND = OBJECT_WORD("kind", "room", "poi", "note")
 ARTICLE = ENUM("article", "a", "an")
@@ -268,6 +272,11 @@ def _(vtt: Vtt, who: str, sx: float, sy: float, ex: float, ey: float):
     page_of(vtt, who).drag((sx, sy), (ex, ey), intermediate=DRAG_INTERMEDIATE)
 
 
+@when(rx("{who} drags a box with the {tool} tool from {start} to {end}, pressing the {key} key midway", who=WHO(), tool=BOX_TOOL, start=POINT("sx", "sy"), end=POINT("ex", "ey"), key=ENUM("key", SNAP_KEY)))
+def _(vtt: Vtt, who: str, tool: str, sx: float, sy: float, ex: float, ey: float, key: str):
+    page_of(vtt, who).drag_box_pressing_midway(tool, (sx, sy), (ex, ey), key.lower())
+
+
 @when(rx("{who} drags a box with the {tool} tool from {start} to {end} holding Shift", who=WHO(), tool=BOX_TOOL, start=POINT("sx", "sy"), end=POINT("ex", "ey")))
 def _(vtt: Vtt, who: str, tool: str, sx: float, sy: float, ex: float, ey: float):
     page_of(vtt, who).drag_box(tool, (sx, sy), (ex, ey), shift=True)
@@ -299,14 +308,19 @@ def _(vtt: Vtt, who: str, tool: str):
     expect_eventually(lambda: page.tool() == tool, RECEIVE_SECONDS, f"the {tool} tool becoming active")
 
 
-@when(rx("{who} presses the {key} key", who=WHO(), key=ENUM("key", *TOOL_KEY_CODES)))
+@when(rx("{who} presses the {key} key", who=WHO(), key=ENUM("key", *BOARD_KEY_CODES)))
 def _(vtt: Vtt, who: str, key: str):
     page_of(vtt, who).press_key(key)
 
 
-@when(rx("{who} presses Ctrl+Q", who=WHO()))
-def _(vtt: Vtt, who: str):
-    page_of(vtt, who).press_key("Control+q")
+@when(rx("{who} presses Ctrl+{key}", who=WHO(), key=ENUM("key", "Q", SNAP_KEY)))
+def _(vtt: Vtt, who: str, key: str):
+    page_of(vtt, who).press_key(f"Control+{key.lower()}")
+
+
+@when(rx("{who} holds the {key} key down until it repeats", who=WHO(), key=ENUM("key", SNAP_KEY)))
+def _(vtt: Vtt, who: str, key: str):
+    page_of(vtt, who).hold_key(key.lower(), REPEATED_KEY_DOWNS)
 
 
 @when(rx("{who} presses Shift+Enter", who=WHO()))
@@ -673,6 +687,16 @@ def _(vtt: Vtt, names: str):
 def _(vtt: Vtt):
     page = sole_page(vtt)
     expect_eventually(page.snapping, RECEIVE_SECONDS, "snapping being on")
+    page.settle()
+    assert page.snapping(), "snapping turned off after settling"
+
+
+@then("snapping is off")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    expect_eventually(lambda: not page.snapping(), RECEIVE_SECONDS, "snapping being off")
+    page.settle()
+    assert not page.snapping(), "snapping turned back on after settling"
 
 
 @when(rx("{who} turns snapping off", who=WHO()))
@@ -765,6 +789,23 @@ def _(vtt: Vtt, who: str, title: str):
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
     expect_eventually(page.snap_follows_tools, RECEIVE_SECONDS, f"{who}'s snap to grid toggle right after the tool buttons")
+
+
+@then(rx("{who}'s snap to grid toggle shows the key {key}", who=WHO(), key=ENUM("key", SNAP_KEY)))
+def _(vtt: Vtt, who: str, key: str):
+    page = page_of(vtt, who)
+    expect_eventually(lambda: page.snap_pressed() is not None, RECEIVE_SECONDS, f"{who}'s tool bar showing a snap to grid toggle")
+    assert page.loc("snap").locator("kbd").count() == 1, f"{who}'s snap to grid toggle shows no key chip"
+    chip, shortcut = page.button_chip("snap")
+    assert chip == key, f"{who}'s snap to grid toggle shows {chip!r}, expected {key!r}"
+    assert shortcut == key, f"{who}'s snap to grid toggle has aria-keyshortcuts {shortcut!r}, expected {key!r}"
+
+
+@then(rx("{who}'s tool bar shows the tools {names} in that order", who=WHO(), names=TOOL_NAMES))
+def _(vtt: Vtt, who: str, names: str):
+    page = page_of(vtt, who)
+    expected = names.split(", ")
+    expect_eventually(lambda: page.tool_order(expected) == expected, RECEIVE_SECONDS, f"{who}'s tool bar showing {names} in that order")
 
 
 @then(rx("{who}'s snap to grid toggle is {pressed}", who=WHO(), pressed=SNAP_PRESSED))
@@ -1827,6 +1868,7 @@ def _(vtt: Vtt):
 
 
 @when(rx("{who} clicks points {clicked} with the {tool} tool", who=WHO(), clicked=CLICKED(), tool=BOX_TOOL))
+@given(rx("{who} clicked points {clicked} with the {tool} tool", who=WHO(), clicked=CLICKED(), tool=BOX_TOOL))
 def _(vtt: Vtt, who: str, clicked: str, tool: str):
     page_of(vtt, who).click_points_with_tool(tool, parse_points(clicked))
 
@@ -2520,8 +2562,8 @@ def _(vtt: Vtt):
     assert "drop an image file on the canvas to add it" in text, f"the help does not explain dropping an image: {text!r}"
 
 
-HELP_KEYS = ENUM("keys", "1", "2", "3", "R", "Q", "W", "E", "A", "Space-drag", "middle-drag", "right-drag", "wheel", "Delete", "Backspace", "Shift", "Enter", "Esc", "Ctrl/Cmd+Z", "Ctrl/Cmd+Shift+Z", "Ctrl/Cmd+C", "Ctrl/Cmd+V", "Ctrl/Cmd+D")
-HELP_ACTIONS = ENUM("action", "pan tool", "select tool", "room tool", "frame tool", "POI tool", "note tool", "line tool", "beckon tool", "pan the view", "zoom", "delete the selection", "keep the tool", "finish the polygon", "abandon the polygon", "open the note page", "finish editing the note", "undo", "redo", "copy", "paste", "duplicate")
+HELP_KEYS = ENUM("keys", "1", "2", "3", "R", "Q", "W", "E", "A", "Space-drag", "middle-drag", "right-drag", "wheel", "Delete", "Backspace", "Shift", "Enter", "Esc", "Ctrl/Cmd+Z", "Ctrl/Cmd+Shift+Z", "Ctrl/Cmd+C", "Ctrl/Cmd+V", "Ctrl/Cmd+D", SNAP_KEY)
+HELP_ACTIONS = ENUM("action", "pan tool", "select tool", "room tool", "frame tool", "POI tool", "note tool", "line tool", "beckon tool", "pan the view", "zoom", "delete the selection", "keep the tool", "finish the polygon", "abandon the polygon", "open the note page", "finish editing the note", "undo", "redo", "copy", "paste", "duplicate", "snap to grid")
 
 
 @then(rx("the help lists {keys} for {action}", keys=HELP_KEYS, action=HELP_ACTIONS))
