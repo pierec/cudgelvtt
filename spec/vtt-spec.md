@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.98.
+Status: v0.99.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -38,7 +38,7 @@ Goals:
 Non-goals for v1 (the explicit cut line):
 
 - Fog of war, tokens/initiative, dice, embedded spreadsheet, asset manager, multi-chamber lobby browser.
-- Full mobile/touch support: two-finger panning and pinch zoom, double-tap gestures, phone-width layout and bespoke touch-only controls; ordinary toolbar controls that work with both mouse and touch are in scope. A single-finger touch on the canvas acts as a left press ([UI-76]) at the window widths [UI-63] covers.
+- Full mobile/touch support: two-finger panning and pinch zoom, double-tap gestures, phone-width layout and bespoke touch-only controls; ordinary on-screen controls that work with both mouse and touch are in scope. A single-finger touch on the canvas acts as a left press ([UI-76]) at the window widths [UI-63] covers.
 - Live cursors, drag-ghosts, and live updates while another member is dragging. Others see a move when it is dropped.
 - Accounts, permissions, per-member activity indication, authorship attribution.
 - Obol display after creation, obol recovery, obol rotation. A lost obol means no new member can join that chamber.
@@ -937,7 +937,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-34n] A copy pastes into any chamber, except that a copy holding an image, among its objects or below a copied room or frame, pasted in a chamber other than the one it was copied from sends no op and shows a transient notice.
 - [UI-34o] A pasted line end that was Attached, when copied, to an object in the copy, a room's children included, is attached to that object's pasted copy.
 - [UI-34p] A selected object whose room or frame, or whose room's frame, is also selected is copied only as that container's descendant.
-- [UI-35] A help button at the end of the toolbar opens a dialog that lists the keyboard shortcuts and explains that dropping an image file on the canvas or pasting an image adds it to the board ([UI-5], [UI-5b]); Esc or its close button dismisses it.
+- [UI-35] A help button in the top bar opens a dialog that lists the keyboard shortcuts and explains that dropping an image file on the canvas or pasting an image adds it to the board ([UI-5], [UI-5b]); Esc or its close button dismisses it.
 - [UI-35b] The help lists the tool keys ([UI-1d]), Space-, middle- and right-drag to pan and the wheel to zoom ([UI-1b], [UI-1c]), Delete or Backspace to delete, Shift held to keep the tool ([UI-24j]), Enter and Esc to finish and abandon a polygon, Enter to open the selected note's page ([UI-42c]) and Esc to finish editing it ([UI-42d]), Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo ([UNDO-13]), Ctrl/Cmd+C and Ctrl/Cmd+V to copy and paste ([UI-34], [UI-34d]), and Ctrl/Cmd+D to duplicate ([UI-48]).
 - [UI-36] With the select tool, a drag that starts where a click would hit no object ([UI-7c]), or would hit an unselected frame only through its interior ([FRAME-11b]), selects exactly the objects whose drawn outline, or a line's drawn path, lies wholly inside the dragged rectangle.
 - [UI-36b] Such a drag with Shift held adds those objects to the selection.
@@ -1003,8 +1003,8 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-49] (tombstone) withdrawn: the grid period field is gone ([OBJ-3]), and snapping is a lone checkbox ([UI-62]).
 - [UI-49b] (tombstone) withdrawn: the `grid` group is gone ([UI-62]).
 - [UI-50] The top bar places the rename button beside the roster count, immediately to its left in the same row with no other top-bar control or stretched gap between them.
-- [UI-51] The top bar's controls are the chamber name field, the rename button, the roster count and the skull button. (Umbrella ID over the top-bar control set.)
-- [UI-52] The tool bar places the reset zoom control immediately left of the help button at the right end of the bar.
+- [UI-51] The top bar's controls are the chamber name field, the help button, the rename button, the roster count and the skull button. (Umbrella ID over the top-bar control set.)
+- [UI-52] (tombstone) withdrawn: reset zoom left the tool bar for the zoom group ([UI-88b], [UI-88c]).
 - [UI-53] Dragging a bend handle of the one selected line moves that bend, emitting one `update` of its `props`.
 - [UI-54] Dragging the handle at the middle of the drawn part of a span of the one selected line inserts a bend there and moves it, emitting one `update`; a line with 32 bends shows no such handles.
 - [UI-55] Double-clicking a bend handle removes that bend, emitting one `update`.
@@ -1020,6 +1020,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-85c] The line's tooltip is `drawn beneath every POI, note, line, image and frame` under `beneath`, and `drawn atop every room` under `atop`.
 - [UI-62] Right after the tool buttons, the tool bar shows a checkbox with the visible label and accessible name `snap to grid`; it shows and toggles the snapping preference ([UI-8]).
 - [UI-63] In a window at least 640 CSS pixels wide, with no dropdown or dialog open, every control of the top bar and the tool bar lies fully inside the window and is covered by no other element; a bar whose controls do not fit on one row continues them on further rows.
+- [UI-63b] In a window at least 640 CSS pixels wide and 480 high, with no dropdown or dialog open, every control of the zoom group lies fully inside the window and is covered by no other element.
 - [UI-64] The board's canvas begins below the last row of the tool bar.
 - [UI-65] The popover, the disconnected banner and the resyncing indicator start below the last row of the tool bar. (Umbrella ID over the three overlays.)
 - [UI-66] The popover never extends below the bottom of the window.
@@ -1059,7 +1060,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-75d] (tombstone) withdrawn: deleting a just-placed object restores the selection it replaced ([UI-24n]).
 - *(informative)* Undo and redo neither select nor preview the objects they add ([UI-24o], [UI-24p]).
 - [UI-76] A single-finger tap or drag on the canvas acts as a left mouse press and drag at the same point for every tool and gesture ([UI-67]), and the browser's own panning and zooming never consume the gesture. (Umbrella ID over touch gesture equivalence and native-gesture suppression.)
-- [UI-77] The tool bar places buttons named `zoom +` and `zoom -` immediately left of `reset zoom`, in the same right-end control group that ends with `reset zoom` and `help`.
+- [UI-77] (tombstone) withdrawn: `zoom +` and `zoom -` left the tool bar for the zoom group ([UI-88b], [UI-88c]).
 - [UI-77b] A click or tap of `zoom +` multiplies the view's zoom by 1.25, and `zoom -` by 0.8, around the centre of the canvas, keeping the world point under that centre in place.
 - [UI-77c] Zoom from the wheel or the buttons stays between 0.1 and 8.
 - [UI-78] An op discarded from the outbox stops being unconfirmed at once: it is not counted in the chip and marks it alone caused go immediately, while surviving ops keep the usual marks ([UI-70], [UI-73], [UI-74]).
@@ -1076,6 +1077,11 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-87d] With `landing.source_url` empty, neither the landing page nor a chamber's login form shows a source link.
 - [UI-87e] A chamber's login form shows the same source link as the landing page, with the same text ([UI-87b]).
 - *(informative)* The link sits beneath `cudgelvtt <version>` ([UI-83]) on both pages, in the same quiet style, and the referring page is not passed on. Its look is reviewed through the `landing-initial`, `landing-reveal` and join-form screenshots of `tools/shots.py`.
+- [UI-88] The top bar places the help button immediately left of the rename button.
+- [UI-88b] The board shows a group of zoom controls over the lower-left corner of the canvas.
+- [UI-88c] The zoom group holds, from top to bottom, `zoom +`, the zoom readout, `zoom -` and `reset zoom`.
+- [UI-88d] The zoom readout shows the view's current zoom as a whole percentage, rounded to the nearest, followed by `%`.
+- [UI-89] Every transient notice, playful or not, shows in one column, below every notice that arrived before it.
 
 ## TRACE — Traceability
 
@@ -1097,6 +1103,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.99: the board chrome is rearranged. The tool bar holds only the tools and `snap to grid`. Help moves to the top bar, immediately left of rename. Zoom leaves the bar for a small vertical group over the canvas's lower-left corner: `zoom +`, a readout of the current zoom as a rounded whole percentage, `zoom -`, then `reset zoom`. From 640 by 480 pixels every control of the group is on screen and uncovered. Refusals and playful notices share one column at the lower right, in arrival order, oldest at the top. Zoom step, limits and reset are unchanged, and the buttons do not disable at the limits. Corners, sizes and the look are reviewed through screenshots. No op, wire or storage change. Reworded [UI-35], [UI-51] and the touch non-goal; tombstoned [UI-52], [UI-77]; added [UI-63b], [UI-88], [UI-88b], [UI-88c], [UI-88d], [UI-89].
 - v0.98: frames group the map. A `frame` is a new kind: a labelled border with a line's weight, dash and ink and no fill, drawn atop with POIs, notes, lines and images. It holds rooms and other objects, a room in it keeps its own children, and frames never nest, so the hierarchy is at most frame, room, object; `parent_not_room` and `room_cannot_have_parent` give way to `parent_not_container` and `invalid_parent`. Drawing with the frame tool (R) adopts the world-parented objects inside the frame in the same batch; a dropped room joins the smallest frame holding it, any other object the smallest room, else the smallest frame. Moving a frame moves its members. A resize that moves a room's or a frame's anchor now keeps its children where they are in the world, one batch and one undo step, where a room's children used to shift with its anchor. A polygon room's vertex drag, edge insert or vertex removal that moves its anchor keeps its children in place the same way. Deleting a frame releases its children at their world positions through reparent `effects`, and undo returns them. With the select tool a frame is hit on its border and label among the atop objects and, below rooms, through its empty interior, where a drag box-selects unless the frame is selected and then moves the selection. Lines don't attach to frames; a beckon on a frame's interior beckons the frame (ADR 0062, ADR 0063). Tombstoned [OPS-10a], [OPS-10b]; reworded [ARCH-10], [OBJ-2b], [OBJ-4c], [OBJ-5b], [OBJ-6], [OBJ-17], [ROOM-1], [ROOM-1b], [ROOM-3b], [ROOM-3d], [ROOM-3e], [ROOM-6e], [ROOM-7], [ROOM-8b], [LINE-2], [LINE-5], [OPS-10j], [OPS-10y], [SYNC-3], [SYNC-16d], [API-4], [UI-1], [UI-1d], [UI-7c], [UI-13], [UI-22], [UI-22e], [UI-24e] to [UI-24h], [UI-25], [UI-25b], [UI-28], [UI-28b], [UI-28c], [UI-29], [UI-33], [UI-33b], [UI-34h], [UI-34i], [UI-34n], [UI-34p], [UI-36], [UI-37e], [UI-37f], [UI-47e], [UI-48], [UI-48e], [UI-61], [UI-85], [UI-85c]; added §FRAME, [OBJ-18], [ROOM-7b], [OPS-14], [OPS-15], [UNDO-7e].
 - v0.97: the note page shows a formatting legend at its foot, below the text field: `# Heading`, `## Smaller`, `**bold**`, `---`, `->center<-` and `\**kept**`, each written as a member types it, and nothing the note draws as written. The legend is static and always shown; clicking it keeps the edit, the focus and the caret. The page grows by the legend's height, so the field still shows about 25 lines. The chip look and how the row wraps below 640 pixels are reviewed through screenshots. No op, wire or storage change. Added [UI-46p], [UI-46q].
 - v0.96: the threshold pages link to where cudgelvtt's source lives. Beneath the version line, on the landing page before and after the obol reveal and on a chamber's login form, a link points to `landing.source_url`, which defaults to `https://github.com/pierec/cudgelvtt`. The link reads the URL without its scheme and trailing slash, and opens in a new tab, so a freshly revealed obol or a half-typed one stays on screen. An operator may point it elsewhere, or set it empty to hide it on both pages, and a missing key means the default. The key keeps its `landing.` name although the login form shows the link too. A value that is not an absolute `http` or `https` URL with a host, or that holds whitespace or a control character, stops startup. The help dialog and the board's rejoin overlay show no source link. No op, wire or storage change. Reworded [CONF-3]; added [CONF-9], [UI-87] to [UI-87e].
