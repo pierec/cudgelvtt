@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from datetime import date
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from spec_coverage import load_scenarios
 ROOT =Path(__file__).resolve().parents[1]
 ACCEPTANCE = ROOT / "acceptance.md"
 RESULTS = ROOT / "out" / "bdd-results.json"
+FINAL_RECORD = ROOT / "out" / "gate-final-tree"
 DEFECTS = ROOT / "spec" / "vtt-defects.md"
 
 ScenarioKey = tuple[str, str]
@@ -291,6 +293,19 @@ def full_gate(final: bool, force: bool = False) -> None:
         require_all_green()
 
 
+def working_tree_id() -> str:
+    with tempfile.TemporaryDirectory() as scratch:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(scratch) / "index")}
+        for args in (("read-tree", "HEAD"), ("add", "-A")):
+            subprocess.run(["git", *args], cwd=ROOT, env=env, capture_output=True, check=True)
+        return subprocess.run(["git", "write-tree"], cwd=ROOT, env=env, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def record_final_pass() -> None:
+    FINAL_RECORD.parent.mkdir(parents=True, exist_ok=True)
+    FINAL_RECORD.write_text(working_tree_id() + "\n")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--final", action="store_true", help="also require every scenario to pass and no parked work to be open")
@@ -308,6 +323,9 @@ def main() -> int:
     except GateFailure as failure:
         print(f"gate: FAIL: {failure}", file=sys.stderr)
         return 1
+
+    if args.final and not args.fast:
+        record_final_pass()
 
     print("gate: PASS")
     return 0

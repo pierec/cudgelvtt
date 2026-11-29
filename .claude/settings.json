@@ -1,8 +1,7 @@
 {
   "permissions": {
     "allow": [
-      "Bash(uv run tools/land.py*)",
-      "Bash(make land*)"
+      "Bash(uv run tools/land.py:*)"
     ],
     "ask": [
       "Edit(/tests/features/**)",

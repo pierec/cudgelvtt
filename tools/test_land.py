@@ -41,13 +41,22 @@ def test_unrelated_dirty_files_in_main_do_not_refuse() -> None:
     assert land.refusals(state(main_dirty=["doc/screenshots/board.png"])) == []
 
 
-@pytest.mark.parametrize("contains_main, forced, expected", [
-    (True, False, False),
-    (False, False, True),
-    (True, True, True),
+@pytest.mark.parametrize("contains_main, tip, recorded, forced, gated", [
+    (True, "t1", "t1", False, False),
+    (True, "t1", "t1", True, True),
+    (False, "t1", "t1", False, True),
+    (True, "t1", None, False, True),
+    (True, "t2", "t1", False, True),
 ])
-def test_gate_runs_when_rebased_or_forced(contains_main: bool, forced: bool, expected: bool) -> None:
-    assert land.needs_gate(contains_main, forced) is expected
+def test_gate_is_skipped_only_for_a_recorded_pass_on_this_tree(contains_main: bool, tip: str, recorded: str | None, forced: bool, gated: bool) -> None:
+    assert (land.gate_reason(contains_main, tip, recorded, forced) is not None) is gated
+
+
+def test_a_rebase_in_progress_is_named() -> None:
+    reasons = land.refusals(state(branch_worktree=None, rebase_in_progress=True, rebase_path=Path("/w/x")))
+
+    assert any("rebase is in progress in /w/x" in reason for reason in reasons)
+    assert not any("not checked out" in reason for reason in reasons)
 
 
 def test_parse_worktrees() -> None:
@@ -95,6 +104,7 @@ def repo(tmp_path: Path) -> Path:
     sh(main, "git", "config", "user.name", "t")
     (main / "base.txt").write_text("base\n")
     (main / "acceptance.md").write_text("v0\n")
+    (main / ".gitignore").write_text("out/\n")
     sh(main, "git", "add", ".")
     sh(main, "git", "commit", "-q", "-m", "base")
     return main
@@ -112,7 +122,8 @@ def add_branch(main: Path, name: str, filename: str) -> Path:
 def test_landing_rebases_gates_fast_forwards_and_cleans_up(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     first = add_branch(repo, "one", "one.txt")
     second = add_branch(repo, "two", "two.txt")
-    monkeypatch.setenv("LAND_GATE_CMD", "sh -c 'echo v1 > acceptance.md'")
+    monkeypatch.setenv("LAND_TEST_HOOKS", "1")
+    monkeypatch.setenv("LAND_TEST_GATE_CMD", "sh -c 'echo v1 > acceptance.md'")
 
     land.land(repo, "feat/one", force_gate=False, keep=False, dry_run=False)
     land.land(repo, "feat/two", force_gate=False, keep=False, dry_run=False)
@@ -121,13 +132,61 @@ def test_landing_rebases_gates_fast_forwards_and_cleans_up(repo: Path, monkeypat
     assert sh(repo, "git", "branch", "--list", "feat/*") == ""
     assert (repo / "one.txt").exists() and (repo / "two.txt").exists()
     assert (repo / "acceptance.md").read_text() == "v1\n"
-    assert sh(repo, "git", "log", "--format=%s").splitlines()[0] == "doc: regenerate acceptance for feat/two"
+    assert "doc: regenerate acceptance for feat/one" in sh(repo, "git", "log", "--format=%s").splitlines()
     assert sh(repo, "git", "rev-list", "--merges", "--count", "main") == "0"
+
+
+RECORDING_GATE = (
+    "sh -c 'echo v1 > acceptance.md; d=$(mktemp -d); export GIT_INDEX_FILE=$d/i; "
+    "git read-tree HEAD; git add -A; mkdir -p out; git write-tree > out/gate-final-tree'"
+)
+
+
+def test_a_recorded_pass_on_the_tip_skips_the_gate(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    worktree = add_branch(repo, "one", "one.txt")
+    monkeypatch.setenv("LAND_TEST_HOOKS", "1")
+    monkeypatch.setenv("LAND_TEST_GATE_CMD", RECORDING_GATE)
+    land.land(repo, "feat/one", force_gate=True, keep=True, dry_run=False)
+    assert land.recorded_tree(worktree) == sh(worktree, "git", "rev-parse", "HEAD^{tree}")
+
+    monkeypatch.setenv("LAND_TEST_GATE_CMD", "false")
+    land.land(repo, "feat/one", force_gate=False, keep=False, dry_run=False)
+
+    assert not worktree.exists()
+
+
+def test_a_failed_gate_run_is_gated_again_on_the_next_land(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    add_branch(repo, "one", "one.txt")
+    monkeypatch.setenv("LAND_TEST_HOOKS", "1")
+    monkeypatch.setenv("LAND_TEST_GATE_CMD", "false")
+
+    for _ in range(2):
+        with pytest.raises(land.LandError, match="gate failed"):
+            land.land(repo, "feat/one", force_gate=False, keep=False, dry_run=False)
+
+
+def test_a_hand_resolved_rebase_is_gated(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    worktree = add_branch(repo, "one", "clash.txt")
+    (repo / "clash.txt").write_text("other\n")
+    sh(repo, "git", "add", ".")
+    sh(repo, "git", "commit", "-q", "-m", "main moves")
+    monkeypatch.setenv("LAND_TEST_HOOKS", "1")
+    monkeypatch.setenv("LAND_TEST_GATE_CMD", "false")
+    with pytest.raises(land.LandError, match="conflict"):
+        land.land(repo, "feat/one", force_gate=False, keep=False, dry_run=False)
+
+    (worktree / "clash.txt").write_text("resolved\n")
+    sh(worktree, "git", "add", ".")
+    subprocess.run(["git", "-c", "core.editor=true", "rebase", "--continue"], cwd=worktree, check=True, capture_output=True)
+
+    with pytest.raises(land.LandError, match="gate failed"):
+        land.land(repo, "feat/one", force_gate=False, keep=False, dry_run=False)
 
 
 def test_a_failing_gate_leaves_main_untouched(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     worktree = add_branch(repo, "one", "one.txt")
-    monkeypatch.setenv("LAND_GATE_CMD", "false")
+    monkeypatch.setenv("LAND_TEST_HOOKS", "1")
+    monkeypatch.setenv("LAND_TEST_GATE_CMD", "false")
     before = sh(repo, "git", "rev-parse", "main")
 
     with pytest.raises(land.LandError, match="gate failed"):
@@ -141,7 +200,8 @@ def test_a_rebase_conflict_stops_and_leaves_it_for_a_human(repo: Path, monkeypat
     (repo / "clash.txt").write_text("other\n")
     sh(repo, "git", "add", ".")
     sh(repo, "git", "commit", "-q", "-m", "main moves")
-    monkeypatch.setenv("LAND_GATE_CMD", "true")
+    monkeypatch.setenv("LAND_TEST_HOOKS", "1")
+    monkeypatch.setenv("LAND_TEST_GATE_CMD", "true")
 
     with pytest.raises(land.LandError, match="conflict"):
         land.land(repo, "feat/one", force_gate=False, keep=False, dry_run=False)
@@ -180,3 +240,16 @@ def test_prune_removes_merged_worktrees_only_with_yes(repo: Path) -> None:
     land.prune(repo, act=True)
     assert not merged.exists() and open_.exists()
     assert sh(repo, "git", "branch", "--list", "feat/done") == ""
+
+
+def test_a_failed_cleanup_says_the_branch_landed(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    worktree = add_branch(repo, "one", "one.txt")
+    (worktree / "x").mkdir()
+    monkeypatch.setenv("LAND_TEST_HOOKS", "1")
+    monkeypatch.setenv("LAND_TEST_GATE_CMD", RECORDING_GATE)
+    monkeypatch.setattr(land, "remove_worktree", lambda *_: (_ for _ in ()).throw(land.LandError("boom")))
+
+    with pytest.raises(land.LandError, match="landed on main, but cleanup failed"):
+        land.land(repo, "feat/one", force_gate=False, keep=False, dry_run=False)
+
+    assert (repo / "one.txt").exists()

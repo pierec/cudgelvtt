@@ -177,3 +177,22 @@ def test_full_runs_the_suite_with_nothing_relevant_changed(recorder: Recorder) -
 
     assert "build" in recorder.made
     assert recorder.calls == ["suite", "regressions"]
+
+
+def test_a_final_pass_records_the_tree_it_judged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for args in (["init", "-q"], ["config", "user.email", "t@e.x"], ["config", "user.name", "t"]):
+        subprocess.run(["git", *args], cwd=repo, check=True)
+    (repo / "a.txt").write_text("a\n")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "a"], cwd=repo, check=True)
+    (repo / "a.txt").write_text("changed\n")
+    monkeypatch.setattr(gate, "ROOT", repo)
+    monkeypatch.setattr(gate, "FINAL_RECORD", repo / "out" / "gate-final-tree")
+
+    gate.record_final_pass()
+    subprocess.run(["git", "commit", "-q", "-am", "b"], cwd=repo, check=True)
+    committed = subprocess.run(["git", "rev-parse", "HEAD^{tree}"], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+
+    assert (repo / "out" / "gate-final-tree").read_text().strip() == committed

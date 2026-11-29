@@ -76,7 +76,7 @@ gate:
 	uv run tools/gate.py $(if $(FINAL),--final) $(if $(FULL),--full)
 
 land:
-	uv run tools/land.py $(BRANCH) $(ARGS)
+	uv run tools/land.py '$(BRANCH)' $(ARGS)
 
 prune-worktrees:
 	uv run tools/land.py --prune $(ARGS)

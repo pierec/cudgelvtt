@@ -3,9 +3,10 @@
 
 Landing refuses unless the branch exists, its worktree is clean, the main checkout is on main, and no
 tracked change in the main checkout overlaps the files the branch would bring. A branch that does not
-yet contain main's tip is rebased in its worktree and re-gated with make gate FINAL=1 (override the
-command with LAND_GATE_CMD); then main is fast-forwarded, never merged, and the worktree and branch
-are removed with the safe forms (git worktree remove, git branch -d).
+yet contain main's tip is rebased in its worktree. The gate (make gate FINAL=1) is skipped only when
+the branch contains main and its tip's tree is the one the last passing FINAL run recorded in
+out/gate-final-tree; otherwise it runs. Then main is fast-forwarded, never merged, and the worktree
+and branch are removed with the safe forms (git worktree remove, git branch -d).
 """
 
 import argparse
@@ -17,7 +18,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 MAIN = "main"
-DEFAULT_GATE = "make gate FINAL=1"
+GATE_COMMAND = ["make", "gate", "FINAL=1"]
+FINAL_RECORD = Path("out") / "gate-final-tree"
 DEPLOY_MARKER = "cudgelvtt-deploy"
 WORKTREE_PREFIX = "cudgelvtt-"
 
@@ -38,6 +40,8 @@ class LandState:
     main_branch: str | None
     main_dirty: list[str]
     incoming: set[str]
+    rebase_in_progress: bool = False
+    rebase_path: Path | None = None
 
 
 class LandError(Exception):
@@ -70,7 +74,9 @@ def refusals(state: LandState) -> list[str]:
     if not state.branch_exists:
         return [f"branch {state.branch} does not exist"]
 
-    if state.branch_worktree is None:
+    if state.rebase_in_progress:
+        reasons.append(f"a rebase is in progress in {state.rebase_path}; finish or abort it, then land again")
+    elif state.branch_worktree is None:
         reasons.append(f"branch {state.branch} is not checked out in any worktree; add one with git worktree add")
     elif state.worktree_dirty:
         reasons.append(f"the worktree {state.branch_worktree.path} has uncommitted changes: " + ", ".join(state.worktree_dirty))
@@ -83,8 +89,16 @@ def refusals(state: LandState) -> list[str]:
     return reasons
 
 
-def needs_gate(contains_main: bool, forced: bool) -> bool:
-    return forced or not contains_main
+def gate_reason(contains_main: bool, tip_tree: str, recorded_tree: str | None, forced: bool) -> str | None:
+    if forced:
+        return "forced with --gate"
+    if not contains_main:
+        return "the branch does not contain main's tip"
+    if recorded_tree is None:
+        return "no passing FINAL gate is recorded for this worktree"
+    if recorded_tree != tip_tree:
+        return "the branch tip differs from the tree the last passing FINAL gate judged"
+    return None
 
 
 def prune_candidates(
@@ -150,9 +164,26 @@ def is_ancestor(directory: Path, ancestor: str, descendant: str) -> bool:
     return git(directory, "merge-base", "--is-ancestor", ancestor, descendant).returncode == 0
 
 
+def rebase_stopped_in(worktrees: list[Worktree]) -> Path | None:
+    for worktree in worktrees:
+        if worktree.branch is not None:
+            continue
+        for name in ("rebase-merge", "rebase-apply"):
+            marker = git(worktree.path, "rev-parse", "--git-path", name).stdout.strip()
+            if marker and (worktree.path / marker).is_dir():
+                return worktree.path
+    return None
+
+
+def recorded_tree(worktree: Path) -> str | None:
+    record = worktree / FINAL_RECORD
+    return record.read_text().strip() if record.exists() else None
+
+
 def gather_state(main: Path, worktrees: list[Worktree], branch: str) -> LandState:
     exists = branch_exists(main, branch)
     checkout = next((w for w in worktrees if w.branch == branch), None)
+    stopped = rebase_stopped_in(worktrees) if checkout is None else None
     main_branch = git(main, "symbolic-ref", "--quiet", "--short", "HEAD").stdout.strip() or None
     incoming = set(git_out(main, "diff", "--name-only", f"{MAIN}...{branch}").splitlines()) if exists else set()
     return LandState(
@@ -163,11 +194,13 @@ def gather_state(main: Path, worktrees: list[Worktree], branch: str) -> LandStat
         main_branch=main_branch,
         main_dirty=status(main, "--untracked-files=no"),
         incoming=incoming,
+        rebase_in_progress=stopped is not None,
+        rebase_path=stopped,
     )
 
 
 def run_gate(worktree: Path) -> None:
-    command = shlex.split(os.environ.get("LAND_GATE_CMD", DEFAULT_GATE))
+    command = shlex.split(os.environ["LAND_TEST_GATE_CMD"]) if os.environ.get("LAND_TEST_HOOKS") == "1" else GATE_COMMAND
     print(f"land: gating: {' '.join(command)}")
     if subprocess.run(command, cwd=worktree, check=False).returncode != 0:
         raise LandError(f"the gate failed in {worktree}; main is untouched")
@@ -206,11 +239,11 @@ def land(main: Path, branch: str, force_gate: bool, keep: bool, dry_run: bool) -
     assert state.branch_worktree is not None
     worktree = state.branch_worktree
     contains_main = is_ancestor(main, MAIN, branch)
-    gate = needs_gate(contains_main, force_gate)
+    reason = gate_reason(contains_main, git_out(main, "rev-parse", f"{branch}^{{tree}}"), recorded_tree(worktree.path), force_gate)
 
     plan = [
         "already contains main" if contains_main else f"rebase {branch} onto {MAIN} in {worktree.path}",
-        "run the gate and commit acceptance.md if it changed" if gate else "skip the gate (main has not moved since the branch was cut)",
+        f"run the gate and commit acceptance.md if it changed: {reason}" if reason else "skip the gate: the tip's tree is the one the last passing FINAL gate judged",
         f"fast-forward {MAIN}",
         "keep the worktree and branch" if keep else f"remove {worktree.path} and delete {branch}",
     ]
@@ -220,7 +253,7 @@ def land(main: Path, branch: str, force_gate: bool, keep: bool, dry_run: bool) -
 
     if not contains_main:
         rebase_onto_main(worktree.path, branch)
-    if gate:
+    if reason:
         run_gate(worktree.path)
         commit_regenerated_acceptance(worktree.path, branch)
 
@@ -231,9 +264,16 @@ def land(main: Path, branch: str, force_gate: bool, keep: bool, dry_run: bool) -
     if result.returncode != 0:
         raise LandError(f"main could not fast-forward to {branch}; run land again: {result.stderr.strip()}")
 
-    if not keep:
+    landed = f"land: {branch} is on {MAIN} at {git_out(main, 'rev-parse', '--short', MAIN)}"
+    if keep:
+        print(landed)
+        return
+
+    try:
         remove_worktree(main, worktree)
-    print(f"land: {branch} is on {MAIN} at {git_out(main, 'rev-parse', '--short', MAIN)}" + ("" if keep else "; worktree and branch removed"))
+    except LandError as failure:
+        raise LandError(f"{branch} landed on {MAIN}, but cleanup failed: {failure}. Left behind: the worktree {worktree.path} and/or branch {branch}; run land.py --prune --yes later") from failure
+    print(f"{landed}; worktree and branch removed")
 
 
 def prune(main: Path, act: bool) -> None:
