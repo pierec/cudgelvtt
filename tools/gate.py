@@ -49,7 +49,7 @@ SUITE_FREE_FILES = frozenset({
     "tools/readme_shots.py",
     "tools/readme_shots_img_00.png",
 })
-CHEAP_TARGETS = ("check", "check-arch", "test", "client-check", "lockfile-check", "client-signatures", "step-lint")
+CHEAP_TARGETS = ("check", "vet", "check-arch", "test", "client-check", "lockfile-check", "client-signatures", "step-lint")
 
 
 class GateFailure(Exception):
