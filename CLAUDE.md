@@ -48,24 +48,15 @@ Step definitions in `tests/steps/` are ordinary code that may change, but a `The
 
 ## Development loop
 
-v1's milestones are done. Work now arrives as small, independent changes, with no tracked backlog.
+v1's milestones are done. Work arrives as small, independent changes, with no tracked backlog.
 
-Every change, chores and docs included, is made in a linked worktree on its own branch off `main`: `git worktree add -b <type>/<slug> ../cudgelvtt-<slug> main`, where `<type>` is a commit type (`feat`, `fix`, `chore`, `doc`, `test`, `ci`). The main checkout stays on `main` and only receives merges. A guard (`tools/worktree_guard.py` for Claude, `.pi/extensions/agent-guard.ts` for pi) refuses agent edits to tracked files and commits in the main checkout or any worktree on `main`; git-ignored paths such as `out/` stay writable.
+Every change, chores and docs included, is made in a linked worktree on its own branch off `main`: `git worktree add -b <type>/<slug> ../cudgelvtt-<slug> main`, where `<type>` is a commit type. The main checkout stays on `main` and only receives merges; a guard (`tools/worktree_guard.py`, `.pi/extensions/agent-guard.ts`) refuses agent edits to tracked files and commits there.
 
-When the outcome is uncertain, especially for look and feel, `/experiment` runs first: throwaway worktrees, no spec or gate, ending in a handover prompt for `/change`. A prototype is evidence, never a contract; the proper change still defines behavior with scenarios.
-
-1. Shape the contract with the user: ask, weigh the options, and agree on the spec statements and scenario titles before writing them.
-2. Write the spec lines, the scenarios, and their step definitions. Confirm the new scenarios fail for the right reason: missing behavior, not harness noise. Once the user approves the proposal, the orchestrator checks the diff and commits the protected files with `uv run tools/contract_commit.py`.
-3. Implement the smallest change that makes them pass. Use Odin unit tests and Vitest as inner loops for pure logic.
-4. Run the scenarios, then their feature file. A scenario that passed earlier must still pass.
-5. Have an independent reviewer check the diff: behavior really implemented, steps really asserting, no protected files touched, no architecture violations.
-6. Run `make gate`, then commit. Before the branch merges, `make gate FINAL=1` must pass. The branch's last commit needs no separate `make gate`: commit it with the hook, run `FINAL=1` as its gate, then commit the `acceptance.md` that run regenerated. Land it with `uv run tools/land.py <branch>`, which re-gates if needed, fast-forwards `main`, and removes the worktree and branch.
-
-Use subagents for shaping the contract, implementation, and independent review; the parent session orchestrates and integrates. `/change` is the operational form of this loop. Chores with no behavior change skip steps 1 and 2.
+Behavior changes go through `/change`: the contract agreed with the user and committed first, then the implementation, an independent review, the gate, and landing with `tools/land.py`. Subagents shape, implement and review; the parent session orchestrates. When the outcome is uncertain, especially for look and feel, `/experiment` runs first; a prototype is evidence, never a contract. Chores skip the contract: `make gate` before each commit but the last, `make gate FINAL=1` after it, then land.
 
 ### The gate
 
-`make gate` always runs the cheap tier: type checks, the Odin vet check, the architecture check, unit and tool tests, lockfile and signature checks, and step lint. It builds, runs the transport checks and runs the acceptance suite only when a path changed since `HEAD` can reach them; with `FINAL=1`, the paths changed since the merge-base with `main`. These cannot reach the suite: top-level docs other than `acceptance.md`, `.claude/`, `.pi/`, `.githooks/`, `doc/`, `spec/adr/`, `spec/vtt-testing.md`, `spec/vtt-defects.md`, and the tools named in `SUITE_FREE_FILES` in `tools/gate.py`. Every other path can, including `acceptance.md`, Makefiles, `VERSION` and the lockfiles. A path the list doesn't know counts as reaching the suite. A skipped suite leaves `acceptance.md` and `out/bdd-results.json` alone, and `FINAL=1` then requires the committed matrix to be all green. A new tool that neither the build, the suite nor the gate uses belongs in `SUITE_FREE_FILES`. Use `make gate FULL=1` to force a full run, for example after a toolchain or browser update.
+`make gate` always runs the cheap tier: type checks, vet, the architecture check, unit and tool tests, lockfile and signature checks, and step lint. It builds and runs the transport checks and the acceptance suite only when a changed path can reach them: since `HEAD`, or with `FINAL=1` since the merge-base with `main`, where it also requires every scenario green and nothing open in `spec/vtt-defects.md`. `SUITE_FREE_DIRS` and `SUITE_FREE_FILES` in `tools/gate.py` list the paths that cannot; any other path counts as reaching the suite. A new tool that neither the build, the suite nor the gate uses belongs in that list. `FULL=1` forces a full run.
 
 ## Architectural decisions
 
@@ -88,7 +79,7 @@ Every user-visible change adds one line under `## [Unreleased]` in `CHANGELOG.md
 - Good: `- A note no longer loses its last word when you close it mid-sentence.`
 - Bad: `- fix: flush note-editor state on dialog close`
 
-To release, use `/release`, which follows these steps: on a `chore/release-X.Y.Z` branch, set `VERSION`; rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD`, open a fresh empty `[Unreleased]` above it, and update the link references; commit as `chore: release X.Y.Z`. Once it is merged, run `make tag` in the main checkout; then push the tag yourself with `git push origin vX.Y.Z`.
+To release, use `/release`.
 
 ## Client dependencies
 
