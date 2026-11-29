@@ -1844,6 +1844,14 @@ def _(vtt: Vtt, who: str, nick: str, ax: float, ay: float, tx: float, ty: float)
     page_of(vtt, who).drag_vertex(vtt.objects.id_of(nick), (ax, ay), (tx, ty), intermediate=DRAG_INTERMEDIATE)
 
 
+@given(rx("{who} dragged the vertex of {nick} at {at} to {to}", who=WHO(), nick=QUOTED("nick"), at=POINT("ax", "ay"), to=POINT("tx", "ty")))
+def _(vtt: Vtt, who: str, nick: str, ax: float, ay: float, tx: float, ty: float):
+    page = page_of(vtt, who)
+    before = page.undo_depth()
+    page.drag_vertex(vtt.objects.id_of(nick), (ax, ay), (tx, ty), intermediate=DRAG_INTERMEDIATE)
+    expect_eventually(lambda: page.undo_depth() == before + 1, RECEIVE_SECONDS, f"{who}'s vertex drag of {nick!r} landing as an undo step")
+
+
 @when(rx("{who} drags the edge handle of {nick} at {at} to {to}", who=WHO(), nick=QUOTED("nick"), at=POINT("ax", "ay"), to=POINT("tx", "ty")))
 def _(vtt: Vtt, who: str, nick: str, ax: float, ay: float, tx: float, ty: float):
     page_of(vtt, who).drag_edge_handle(vtt.objects.id_of(nick), (ax, ay), (tx, ty), intermediate=DRAG_INTERMEDIATE)
