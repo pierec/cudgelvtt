@@ -21,6 +21,10 @@ Feature: User interface
       | line       |
       | beckon     |
 
+  @UI-1 @ui
+  Scenario: The tool bar orders the tools
+    Then Alice's tool bar shows the tools pan, select, room, POI, note, line, frame, beckon in that order
+
   @UI-1b @ui
   Scenario: The wheel zooms the view
     When Alice scrolls the wheel over the canvas
@@ -517,6 +521,53 @@ Feature: User interface
   Scenario: The snap toggle shows snapping off
     Given Alice turned snapping off
     Then Alice's snap to grid toggle is unpressed
+
+  @UI-62b @ui
+  Scenario: The X key turns snapping off
+    When Alice presses the X key
+    Then snapping is off
+
+  @UI-62b @ui
+  Scenario: The X key turns snapping back on
+    Given Alice turned snapping off
+    When Alice presses the X key
+    Then snapping is on
+
+  @UI-62b @ui
+  Scenario: X typed into a note leaves snapping on
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice opened "A" for editing
+    When Alice presses the X key
+    Then snapping is on
+
+  @UI-62b @ui
+  Scenario: Ctrl+X leaves snapping on
+    When Alice presses Ctrl+X
+    Then snapping is on
+
+  @UI-62b @ui
+  Scenario: Holding X toggles snapping once
+    When Alice holds the X key down until it repeats
+    Then snapping is off
+
+  @UI-1e @UI-62b @ui
+  Scenario: The snap to grid toggle shows its key
+    Then Alice's snap to grid toggle shows the key X
+
+  @UI-62c @ui
+  Scenario: A drag keeps the snapping it started with
+    When Alice drags a box with the room tool from (103, 104) to (198, 156), pressing the X key midway
+    Then Alice's model contains a room at (100, 100) sized 100 by 60
+
+  @UI-62c @mapping @ui
+  Scenario: A polygon's next vertex follows toggled snapping
+    Given Alice selected the room tool
+    And Alice picked shape "poly" in the popover
+    And Alice clicked points (43, 44) and (138, 42) with the room tool
+    When Alice presses the X key
+    And Alice clicks points (92, 137) with the room tool
+    And Alice presses Enter
+    Then Alice's render list outlines the new room through (40, 40) (140, 40) (92, 137)
 
   @UI-8b @ui
   Scenario: A created room snaps to the grid
@@ -3605,6 +3656,7 @@ Feature: User interface
       | W                | note tool                |
       | E                | line tool                |
       | A                | beckon tool              |
+      | X                | snap to grid             |
       | Space-drag       | pan the view             |
       | middle-drag      | pan the view             |
       | right-drag       | pan the view             |
