@@ -25,6 +25,7 @@ WIDTHS: dict[str, dict[str, int]] = {
     "desktop": {"width": 1440, "height": 900},
     "narrow": {"width": 390, "height": 844},
     "min": {"width": 640, "height": 900},
+    "compact": {"width": 800, "height": 900},
 }
 CHAMBER_NAME = "The Iron Vault"
 LONG_CHAMBER_NAME = "The Drowned Hall of the Seventh Sealed Ossuary beneath the Ashen Abbey where the Iron Choir keeps its vigils until dawn."

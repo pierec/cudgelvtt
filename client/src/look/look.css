@@ -471,6 +471,7 @@
 }
 
 .board [role="toolbar"] {
+  --bar-control: 5.1rem;
   gap: 3px;
   row-gap: 5px;
   border-bottom: 3px double var(--hairline);
@@ -529,7 +530,21 @@
 }
 
 .board [role="toolbar"] button {
+  box-sizing: border-box;
+  justify-content: space-between;
+  width: var(--bar-control);
+  padding: 0 6px;
   color: var(--ash);
+}
+
+.board [role="toolbar"] #snap {
+  justify-content: center;
+}
+
+.board [role="toolbar"] #snap[aria-pressed="true"] {
+  border-color: var(--flame);
+  background: rgb(217 164 65 / 0.16);
+  color: var(--flame);
 }
 
 .board [role="toolbar"] button[data-tool][aria-pressed="true"] {
@@ -544,8 +559,7 @@
 }
 
 .board [role="toolbar"] kbd {
-  margin-left: 6px;
-  padding: 1px 4px;
+  padding: 1px 3px;
   border: 1px solid var(--hairline);
   color: var(--ash);
   font: 0.7rem/1 var(--obol-face);
@@ -601,17 +615,6 @@
   border-color: var(--hairline);
 }
 
-.board [role="toolbar"] .snap-toggle {
-  margin-left: 16px;
-  padding: 0 9px;
-  font: 0.9rem/1 var(--body-face);
-  white-space: nowrap;
-}
-
-.board [role="toolbar"] .snap-toggle:hover {
-  color: var(--flame);
-}
-
 .board select {
   height: 28px;
   padding: 0 24px 0 6px;
@@ -661,14 +664,6 @@
 
 .board label {
   color: var(--ash);
-}
-
-.board .toggle {
-  display: inline-flex;
-  align-items: center;
-  height: 28px;
-  gap: 5px;
-  cursor: pointer;
 }
 
 .board #skull {

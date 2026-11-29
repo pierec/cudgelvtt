@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The tool bar lines up in tidy ranks when it wraps, and snap to grid is a button like the rest.
 - Help climbs up beside your name, zoom huddles in the lower-left corner with a percentage to read, and every notice queues in one corner, oldest on top.
 
 ## [1.2.0] - 2026-11-29
