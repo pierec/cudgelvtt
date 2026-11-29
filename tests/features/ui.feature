@@ -703,9 +703,33 @@ Feature: User interface
   Scenario: The top bar holds no grid or zoom controls
     Then Alice's top bar has no grid or zoom controls
 
-  @UI-52 @ui
-  Scenario: The reset zoom control sits left of help
-    Then Alice's reset zoom control is beside the help button
+  @UI-88 @ui
+  Scenario: Help sits left of rename
+    Then Alice's help button is beside the rename button
+
+  @UI-88b @ui
+  Scenario: The zoom group sits over the lower-left corner of the canvas
+    Then Alice's zoom group lies in the lower-left corner of the canvas
+
+  @UI-88c @ui
+  Scenario: The zoom group stacks its controls
+    Then Alice's zoom group reads from top to bottom "zoom +", "100%", "zoom -", "reset zoom"
+
+  @UI-88d @ui
+  Scenario: The zoom readout rounds the zoom
+    When Alice clicks the "zoom +" button 3 times
+    Then Alice's zoom readout reads "195%"
+
+  @UI-88d @ui
+  Scenario: The zoom readout follows the wheel
+    When Alice scrolls the wheel over the canvas
+    Then Alice's zoom readout shows her zoom as a whole percentage
+
+  @UI-88d @ui
+  Scenario: The zoom readout returns to 100% on reset
+    Given Alice zoomed the view
+    When Alice clicks the zoom reset control
+    Then Alice's zoom readout reads "100%"
 
   @UI-63 @ui
   Scenario: Every bar control is reachable in a 640-pixel window
@@ -717,6 +741,14 @@ Feature: User interface
     Given Alice's window is 640 pixels wide
     And another member renamed the chamber to a 120-character name
     Then every control of Alice's top bar and tool bar is fully visible
+
+  @UI-63b @ui
+  Scenario: The zoom group stays reachable in a 640 by 480 window
+    Given Alice's window is 640 by 480 pixels
+    When Carol joins the chamber
+    And Carol connects
+    Then Alice sees a join notice naming "Carol"
+    And every control of Alice's zoom group is fully visible
 
   @UI-64 @ui
   Scenario: The canvas starts below a wrapped tool bar
@@ -1357,6 +1389,18 @@ Feature: User interface
     Given the server will reject Alice's next op
     When Alice places a note "Scrap"
     Then Alice has 1 notice
+
+  @UI-89 @ui
+  Scenario: Refusals and playful notices stack in arrival order
+    Given the server will reject Alice's next op
+    When Carol joins the chamber
+    And Carol connects
+    Then Alice sees a join notice naming "Carol"
+    When Alice places a note "Scrap"
+    Then Alice has 1 notice
+    When Dave joins the chamber
+    And Dave connects
+    Then Alice's notices read from top to bottom a join notice, a refusal and a join notice
 
   @UI-12 @ui
   Scenario: The client renders user text literally
@@ -3420,10 +3464,10 @@ Feature: User interface
     Then Alice sent no op during the gesture
     And Alice has 1 notice
 
-  @UI-35 @ui
-  Scenario: The toolbar offers help instead of undo and redo
-    Then the toolbar has a help button
-    And the toolbar has no undo or redo button
+  @UI-35 @UI-51 @ui
+  Scenario: The top bar holds the help button
+    Then Alice's top bar has a help button
+    And the toolbar has no help, undo or redo button
 
   @UI-35 @ui
   Scenario: The help button opens the help
@@ -3828,10 +3872,6 @@ Feature: User interface
     And a note "A" at (10, 10) sized 40 by 40
     When Alice touch-drags from (0, 0) to (60, 60)
     Then the selection is "A"
-
-  @UI-77 @ui
-  Scenario: The zoom buttons sit left of reset zoom
-    Then the tool bar's right-end group reads "zoom +", "zoom -", "reset zoom", "help"
 
   @UI-77b @ui
   Scenario: The zoom buttons multiply and undo the zoom at the canvas centre
