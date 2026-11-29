@@ -305,6 +305,72 @@ Feature: Chamber lifecycle and sessions
     When Alice connects
     Then no server log line contains a session cookie issued to Alice
 
+  @CHAM-4n @http
+  Scenario Outline: A request without a session sets no cookie
+    Given a chamber joined by Alice
+    And an image "Map" on the board
+    When a visitor without a session requests <what>
+    Then the response sets no cookie
+
+    Examples:
+      | what                       |
+      | the landing page           |
+      | a static asset             |
+      | the chamber's login form   |
+      | the chamber's image        |
+      | the chamber's event stream |
+
+  @CHAM-4n @http
+  Scenario: Creating a chamber sets no cookie
+    When a visitor creates a chamber named "Keep"
+    Then the response status is 201
+    And the response sets no cookie
+
+  @CHAM-4n @http
+  Scenario: A refused join sets no cookie
+    Given a visitor created a chamber named "Keep"
+    When Alice joins with that chamber's id and the secret "WRNGWRNGW"
+    Then the request is rejected with status 403 and code "invalid_obol"
+    And the response sets no cookie
+
+  @CHAM-4n @http
+  Scenario: A tampered session sets no cookie on the chamber page
+    Given a chamber joined by Alice
+    And Alice's session cookie is tampered
+    When Alice loads the chamber page
+    Then the response sets no cookie
+
+  @CHAM-4o @http
+  Scenario: A rejoin sets only the session cookie
+    Given a chamber joined by Alice
+    When Alice joins that chamber
+    Then the response sets only Alice's session cookie
+
+  @CHAM-4o @http
+  Scenario: A join through the chamber's path sets only the session cookie
+    Given a chamber joined by Alice
+    When Alice joins that chamber through its path
+    Then the response sets only Alice's session cookie
+
+  @CHAM-4o @http
+  Scenario: Loading the chamber page sets only the session cookie
+    Given a chamber joined by Alice
+    When Alice loads the chamber page
+    Then the response sets only Alice's session cookie
+
+  @CHAM-4o @http
+  Scenario: A rename sets only the session cookie
+    Given a chamber joined by Alice
+    When Alice changes the display name to "Alicia"
+    Then the response sets only Alice's session cookie
+
+  @CHAM-4o @http
+  Scenario: A name redrawn on connecting sets only the session cookie
+    Given a chamber with Bob connected and Alice away
+    And Bob took the name "Alice"
+    When Alice connects
+    Then the response sets only Alice's session cookie
+
   @CHAM-4b @http
   Scenario Outline: The session cookie carries its protective attributes
     When Alice joins a new chamber

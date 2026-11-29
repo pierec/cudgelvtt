@@ -2927,6 +2927,90 @@ Feature: User interface
     Then "https://github.com/pierec/cudgelvtt" opens in a new tab
     And the visitor's obol field still holds the typed obol
 
+  @UI-90 @ui
+  Scenario: The landing page folds its privacy guarantees away
+    When a visitor opens the landing page
+    Then the visitor's page shows the privacy disclosure folded
+
+  @UI-90 @ui
+  Scenario: The revealed-obol page folds its privacy guarantees away
+    Given a visitor on the landing page
+    When the visitor creates a chamber
+    Then the obol is displayed
+    And the visitor's page shows the privacy disclosure folded
+
+  @UI-90 @ui
+  Scenario: The chamber login form folds its privacy guarantees away
+    When a visitor opens the join form of a chamber
+    Then the visitor's page shows the privacy disclosure folded
+
+  @UI-90b @UI-90c @ui
+  Scenario: Unfolding the privacy disclosure shows the guarantees
+    Given a visitor on the landing page
+    When the visitor unfolds the privacy disclosure
+    Then the privacy disclosure shows these guarantees:
+      | guarantee |
+      | No accounts, no emails, no passwords. The obol is the only key, and this server keeps only a salted hash of it. |
+      | Looking around sets no cookie. Joining a chamber sets one that scripts cannot read and only that chamber receives. It holds a random id for your visit, the name you go by, and when it expires. |
+      | Your browser remembers the last name you chose, so the next chamber can greet you by it. |
+      | No tracking, no analytics, no advertising. Every font, picture and script comes from this server, and nothing is fetched from anywhere else. |
+      | The server's log notes members coming, going and renaming, by chamber and by name, but never your address, your obol or your cookie. Its tallies, if the operator turns them on, count only totals and name no chamber, member or address. |
+      | Anyone holding the obol sees what is on the board. This server keeps what you put there until its operator removes the chamber, and pictures stay even after they are deleted from the board. |
+      | This server is self-hosted: whoever runs it, and any proxy in front of it, may keep their own records, addresses included. Ask your host. |
+    And the visitor is still on the same page
+
+  @UI-90b @ui
+  Scenario: Folding the privacy disclosure again hides the guarantees
+    Given a visitor on the landing page
+    And the visitor unfolded the privacy disclosure
+    When the visitor folds the privacy disclosure
+    Then the visitor's page shows the privacy disclosure folded
+
+  @UI-90b @ui
+  Scenario: Unfolding the privacy disclosure keeps the revealed obol on screen
+    Given a visitor on the landing page
+    And the visitor created a chamber there
+    When the visitor unfolds the privacy disclosure
+    Then the visitor is still on the same page
+    And the obol is displayed
+
+  @UI-90b @ui
+  Scenario: Unfolding the login form's privacy disclosure keeps the typed obol
+    Given a visitor on the join form of a chamber
+    And the visitor typed an obol without entering it
+    When the visitor unfolds the privacy disclosure
+    Then the visitor is still on the same page
+    And the visitor's obol field still holds the typed obol
+
+  @UI-90d @UI-90c @ui
+  Scenario: The chamber login form shows the landing page's privacy guarantees
+    Given a visitor on the join form of a chamber
+    When the visitor unfolds the privacy disclosure
+    Then the privacy disclosure shows the same guarantees as the landing page's
+
+  @UI-91 @ui
+  Scenario: The landing page loads only from the server
+    When a visitor opens the landing page
+    Then the visitor's page requested nothing from another origin
+
+  @UI-91 @ui
+  Scenario: The revealed-obol page loads only from the server
+    Given a visitor on the landing page
+    When the visitor creates a chamber
+    Then the obol is displayed
+    And the visitor's page requested nothing from another origin
+
+  @UI-91 @ui
+  Scenario: The chamber login form loads only from the server
+    When a visitor opens the join form of a chamber
+    Then the visitor's page requested nothing from another origin
+
+  @UI-91 @ui
+  Scenario: The board loads only from the server
+    Given an image "Map" on the board
+    When Bob opens the board
+    Then Bob's page requested nothing from another origin
+
   @UI-33 @UI-33b @decorations @curves @mapping @ui
   Scenario Outline: A placing tool shows its options
     When Alice selects the <tool> tool

@@ -218,6 +218,14 @@ Feature: Server configuration
     And the chamber has been flushed
     Then the line logged for the chamber's storage write carries no request id
 
+  @CONF-4h @http
+  Scenario: A client's address stays out of the server log
+    Given Alice's requests come from the address "127.0.0.77"
+    When Alice joins a new chamber
+    And Alice connects
+    And Alice changes the display name to "Alicia"
+    Then no server log line contains "127.0.0.77"
+
   @CONF-5 @http
   Scenario: The metrics listener is off by default
     When the server is started in an empty directory on a free port
@@ -448,3 +456,15 @@ Feature: Server configuration
     Given a server with an empty landing source
     When a visitor opens the join form of a chamber
     Then the visitor's page shows no source link
+
+  @UI-90e @ui
+  Scenario: An empty landing source keeps the privacy disclosure
+    Given a server with an empty landing source
+    When a visitor opens the landing page
+    Then the visitor's page shows the privacy disclosure folded
+
+  @UI-90e @ui
+  Scenario: An empty landing source keeps the login form's privacy disclosure
+    Given a server with an empty landing source
+    When a visitor opens the join form of a chamber
+    Then the visitor's page shows the privacy disclosure folded
