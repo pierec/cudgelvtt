@@ -102,6 +102,21 @@ def join_initial(page: Page, server: ServerProcess) -> None:
     open_page(page, f"{server.base}/c/{chamber['id']}")
 
 
+def unfold_privacy(page: Page) -> None:
+    page.locator("details.privacy summary").click()
+    settle(page)
+
+
+def landing_privacy(page: Page, server: ServerProcess) -> None:
+    open_page(page, f"{server.base}/")
+    unfold_privacy(page)
+
+
+def join_privacy(page: Page, server: ServerProcess) -> None:
+    join_initial(page, server)
+    unfold_privacy(page)
+
+
 def join_error(page: Page, server: ServerProcess) -> None:
     join_initial(page, server)
     page.locator("input[name=obol]").fill(WRONG_OBOL)
@@ -539,8 +554,10 @@ SURFACES: dict[str, Capture] = {
     "landing-error": landing_error,
     "landing-reveal": landing_reveal,
     "landing-pay": landing_pay,
+    "landing-privacy": landing_privacy,
     "join-initial": join_initial,
     "join-error": join_error,
+    "join-privacy": join_privacy,
     "board": board,
     "board-notes": board_notes,
     "board-help": board_help,

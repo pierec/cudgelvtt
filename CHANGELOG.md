@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The threshold pages now fold out a short, plain promise of what this server keeps about you, and what it never writes down.
+
 ### Changed
 
 - Help climbs up beside your name, zoom huddles in the lower-left corner with a percentage to read, and every notice queues in one corner, oldest on top.

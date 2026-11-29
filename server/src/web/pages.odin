@@ -22,6 +22,7 @@ Static_Asset :: struct {
 
 LANDING_PAGE :: #load("pages/landing.html", string)
 JOIN_PAGE :: #load("pages/join.html", string)
+PRIVACY_DISCLOSURE :: #load("pages/privacy.html", string)
 BOARD_SHELL_PAGE :: #load("pages/board_shell.html", string)
 
 client_asset :: proc($file: string) -> Static_Asset {
@@ -34,6 +35,7 @@ ID_PLACEHOLDER :: "{{id}}"
 VERSION_PLACEHOLDER :: "{{version}}"
 CREATION_PLACEHOLDER :: "{{creation}}"
 SOURCE_PLACEHOLDER :: "{{source}}"
+PRIVACY_PLACEHOLDER :: "{{privacy}}"
 
 handle_chamber_page :: proc(state: ^Web_State, id: string, request: ^httpd.Request, response: ^httpd.Response) {
 	chamber, found := resolve_chamber(state, id, response)
@@ -221,6 +223,10 @@ render_page :: proc(template: string, chamber: core.Stored_Chamber, allocator: r
 		case strings.has_prefix(rest, SOURCE_PLACEHOLDER):
 			write_source_link(&page, source_url)
 			rest = rest[len(SOURCE_PLACEHOLDER):]
+
+		case strings.has_prefix(rest, PRIVACY_PLACEHOLDER):
+			strings.write_string(&page, PRIVACY_DISCLOSURE)
+			rest = rest[len(PRIVACY_PLACEHOLDER):]
 
 		case:
 			strings.write_string(&page, PLACEHOLDER_OPEN)

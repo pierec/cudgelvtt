@@ -342,6 +342,47 @@
   color: inherit;
 }
 
+.threshold .privacy {
+  margin: 0 auto;
+  padding-top: 0.75rem;
+  width: 100%;
+  max-width: 22rem;
+  color: var(--ash);
+  font: 0.75rem/1.5 var(--obol-face);
+  text-align: center;
+}
+
+.threshold .privacy summary {
+  display: inline-block;
+  cursor: pointer;
+  list-style: none;
+}
+
+.threshold .privacy summary::-webkit-details-marker {
+  display: none;
+}
+
+.threshold .privacy summary::after {
+  content: " +" / "";
+}
+
+.threshold .privacy[open] summary::after {
+  content: " \2212" / "";
+}
+
+.threshold .privacy summary:hover {
+  color: var(--bone);
+}
+
+.threshold .privacy p {
+  margin: 0.75rem 0 0;
+  text-wrap: balance;
+}
+
+.threshold .privacy summary + p {
+  margin-top: 1rem;
+}
+
 .threshold .reveal p {
   margin: 0 0 1rem;
 }
