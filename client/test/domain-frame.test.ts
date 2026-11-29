@@ -121,7 +121,7 @@ describe("a resize that moves a container's anchor", () => {
   it("offsets each direct child against the move", () => {
     const objects = objectsOf(frame("f", 40, 40, 160, 100), room("r", 20, 20, 50, 50, { parent: "f" }), note("n", 5, 5, { parent: "r" }));
 
-    expect([...anchorKeepingPatches(objects.get("f")!, { x: 20, y: 30, w: 180, h: 110 }, objects)]).toEqual([["r", { x: 40, y: 30 }]]);
+    expect([...anchorKeepingPatches(objects.get("f")!, { x: 20, y: 30, w: 180, h: 110 }, objects)]).toEqual([["r", { parent: "f", x: 40, y: 30 }]]);
   });
 
   it("offsets nothing when the anchor stays", () => {

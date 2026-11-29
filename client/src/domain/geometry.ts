@@ -555,8 +555,9 @@ export function adoptedBy(frame: NewObject, objects: Objects): BoardObject[] {
   );
 }
 
-// The `x, y` updates that keep a room's or a frame's direct children where they are in the world once `patch` moves
-// its anchor, each offset against the anchor's move; none when the anchor stays or for any other kind ([ROOM-7b]).
+// The `{parent, x, y}` updates that keep a room's or a frame's direct children where they are in the world once `patch`
+// moves its anchor, each offset against the anchor's move and naming the container, so it lands where it was shown even
+// if someone else reparents the child first ([ROOM-4]); none when the anchor stays or for any other kind ([ROOM-7b]).
 export function anchorKeepingPatches(container: BoardObject, patch: ObjectPatch, objects: Objects): Map<string, ObjectPatch> {
   const patches = new Map<string, ObjectPatch>();
   if (container.kind !== "room" && container.kind !== "frame") {
@@ -573,7 +574,7 @@ export function anchorKeepingPatches(container: BoardObject, patch: ObjectPatch,
 
   for (const child of objects.values()) {
     if (child.parent === container.id) {
-      patches.set(child.id, { x: child.x - moved.x, y: child.y - moved.y });
+      patches.set(child.id, { parent: container.id, x: child.x - moved.x, y: child.y - moved.y });
     }
   }
 
