@@ -279,7 +279,7 @@ def _(vtt: Vtt, who: str):
     page = vtt.chamber_page(who)
     confirmations = expect_eventually(lambda: beckon_notices(page, own=True), RECEIVE_SECONDS, f"{who} seeing a beckon confirmation")
     text = str(confirmations[0].get("text"))
-    shown = page.loc("presence_notices").get_by_text(text, exact=True)
+    shown = page.loc("notice_list").get_by_text(text, exact=True)
     expect_eventually(lambda: shown.count() >= 1, RECEIVE_SECONDS, f"{who}'s notice list showing {text!r}")
     buttons = page.beckon_notice_button(text).count()
     assert buttons == 0, f"{who}'s beckon confirmation {text!r} is shown as {buttons} button(s)"

@@ -5,12 +5,12 @@
   import NamePrompt from "./NamePrompt.svelte";
   import NotePage from "./NotePage.svelte";
   import Notices from "./Notices.svelte";
-  import PresenceNotices from "./PresenceNotices.svelte";
   import Popover from "./Popover.svelte";
   import RejoinDialog from "./RejoinDialog.svelte";
   import Toolbar from "./Toolbar.svelte";
   import TopBar from "./TopBar.svelte";
   import type { ViewportSlot } from "./viewport";
+  import ZoomControls from "./ZoomControls.svelte";
 
   let { chamber }: { chamber: Chamber } = $props();
 
@@ -18,12 +18,12 @@
 </script>
 
 <TopBar {chamber} />
-<Toolbar {chamber} {viewport} />
+<Toolbar {chamber} />
 <Popover {chamber} />
 <NamePrompt {chamber} />
 <RejoinDialog {chamber} />
 <ConnectionStatus connection={chamber.sync.connection} />
-<Notices notices={chamber.notices.items} />
-<PresenceNotices {chamber} {viewport} />
+<Notices {chamber} {viewport} />
 <Canvas {chamber} {viewport} />
+<ZoomControls {chamber} {viewport} />
 <NotePage {chamber} {viewport} />

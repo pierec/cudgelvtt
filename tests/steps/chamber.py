@@ -108,7 +108,6 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "roster": _name("list", "roster"),
     "roster_item": lambda page: page.get_by_role("list", name="roster", exact=True).get_by_role("listitem"),
     "skull": _name("button", "skull"),
-    "presence_notices": _name("list", "presence notices"),
     "notice_list": _name("list", "notices"),
     "zoom_group": _name("group", "zoom"),
     "popover": _name("form", "properties"),
@@ -910,7 +909,7 @@ class Chamber:
         return lights
 
     def beckon_notice_button(self, text: str) -> Locator:
-        return self.loc("presence_notices").get_by_role("button", name=text, exact=True)
+        return self.loc("notice_list").get_by_role("button", name=text, exact=True)
 
     def op_requests(self, since_mark: bool = True) -> list[JSON]:
         """The op requests this tab made, answered or not, each with its `body`, `start`, `end`, `status` and `synthetic`."""

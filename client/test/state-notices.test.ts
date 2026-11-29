@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { NOTICE_MS, Notices } from "../src/state/notices.svelte";
+import { NOTICE_MS, NoticeArrivals, Notices } from "../src/state/notices.svelte";
 
 function fakeTimer() {
   const pending: { run: () => void; at: number }[] = [];
@@ -88,5 +88,35 @@ describe("notices", () => {
 
     expect(clock.pending()).toBe(0);
     expect(notices.items).toEqual([{ text: "a" }, { text: "b" }]);
+  });
+
+  it("numbers notices by arrival across lists that share a sequence", () => {
+    const clock = fakeTimer();
+    const arrivals = new NoticeArrivals();
+    const refusals = new Notices<{ text: string }>(clock.timer, arrivals);
+    const playful = new Notices<{ text: string }>(clock.timer, arrivals);
+    const first = { text: "refused" };
+    const second = { text: "joined" };
+    const third = { text: "refused again" };
+
+    refusals.add(first);
+    playful.add(second);
+    refusals.add(third);
+
+    expect(refusals.arrivalOf(first)).toBeLessThan(playful.arrivalOf(second));
+    expect(playful.arrivalOf(second)).toBeLessThan(refusals.arrivalOf(third));
+  });
+
+  it("keeps its own sequence unless given one", () => {
+    const clock = fakeTimer();
+    const one = new Notices<{ text: string }>(clock.timer);
+    const other = new Notices<{ text: string }>(clock.timer);
+    const a = { text: "a" };
+    const b = { text: "b" };
+
+    one.add(a);
+    other.add(b);
+
+    expect(one.arrivalOf(a)).toBe(other.arrivalOf(b));
   });
 });

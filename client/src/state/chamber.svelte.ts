@@ -18,7 +18,7 @@ import { HeldNotes } from "./held-notes";
 import { Interaction } from "./interaction.svelte";
 import { Naming } from "./naming.svelte";
 import { NoteEditor } from "./note-editor.svelte";
-import { Notices } from "./notices.svelte";
+import { NoticeArrivals, Notices } from "./notices.svelte";
 import { PendingImages } from "./pending-images.svelte";
 import type { Notice } from "./notices.svelte";
 import type { ChamberPorts, Storage } from "./ports";
@@ -82,9 +82,10 @@ export class Chamber {
       beckon: (target) => this.beckon(target),
     });
     this.unconfirmedOps = new UnconfirmedOps(this.sync, ports.timer);
-    this.notices = new Notices<Notice>(ports.timer);
+    const arrivals = new NoticeArrivals();
+    this.notices = new Notices<Notice>(ports.timer, arrivals);
     this.sound = createSkullSound(ports.clip);
-    this.playful = new Notices<PlayfulNotice>(ports.timer);
+    this.playful = new Notices<PlayfulNotice>(ports.timer, arrivals);
     this.beckons = new Beckons(ports.timer, ports.clock);
 
     this.unwire = installWiring({

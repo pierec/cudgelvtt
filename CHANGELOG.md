@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Help climbs up beside your name, zoom huddles in the lower-left corner with a percentage to read, and every notice queues in one corner, oldest on top.
+
 ## [1.2.0] - 2026-11-29
 
 The map grows wings: frames gather whole quarters under one banner, and nothing inside a room wanders off when its walls move.

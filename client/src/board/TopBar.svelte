@@ -2,7 +2,8 @@
   import { tick } from "svelte";
   import { ownName } from "../domain/model";
   import type { Chamber } from "../state/chamber.svelte";
-  import { typedValueKept } from "./fields";
+  import { keepsKeyboard, typedValueKept } from "./fields";
+  import HelpDialog from "./HelpDialog.svelte";
   import Roster from "./Roster.svelte";
   import UnconfirmedChip from "./UnconfirmedChip.svelte";
 
@@ -10,6 +11,7 @@
 
   const MAX_CHAMBER_NAME_LENGTH = 120;
 
+  let helping = $state(false);
   let field: HTMLInputElement;
   let sizer: HTMLSpanElement;
 
@@ -122,6 +124,7 @@
   />
   <span class="member-controls">
     <UnconfirmedChip count={chamber.unconfirmedOps.count + chamber.pendingImages.count} />
+    <button type="button" data-part="help" aria-haspopup="dialog" use:keepsKeyboard onclick={() => (helping = true)}>help</button>
     <button type="button" id="rename" onclick={() => chamber.naming.renameSelf(ownName(chamber.sync.model))}>rename</button>
     <Roster peers={chamber.sync.peers} />
     <button
@@ -140,3 +143,4 @@
     </button>
   </span>
 </header>
+<HelpDialog bind:open={helping} />

@@ -510,12 +510,6 @@
   font: 0.7rem/1 var(--obol-face);
 }
 
-.board [role="toolbar"] .view-controls {
-  display: flex;
-  gap: 3px;
-  margin-left: auto;
-}
-
 .board [role="toolbar"] button[data-tool][aria-pressed="true"] kbd {
   border-color: currentcolor;
   color: var(--bone);
@@ -998,8 +992,7 @@
 }
 
 .board #resyncing,
-.board #notices li,
-.board #presence-notices li {
+.board #notices li {
   padding: 4px 10px;
   border: 1px solid var(--hairline);
   font-size: 0.85rem;
@@ -1010,24 +1003,22 @@
   color: var(--ash);
 }
 
-.board #notices li {
-  margin-top: 4px;
+.board #notices li.refusal {
   background: var(--ink);
   color: var(--flame);
 }
 
-.board #presence-notices li {
-  margin-top: 4px;
+.board #notices li.playful {
   background: var(--panel);
   color: var(--bone);
 }
 
-.board #presence-notices li.beckon {
+.board #notices li.beckon {
   padding: 0;
   border: 0;
 }
 
-.board #presence-notices li.beckon button {
+.board #notices li.beckon button {
   display: block;
   width: 100%;
   height: auto;
@@ -1041,9 +1032,35 @@
   text-align: right;
 }
 
-.board #presence-notices li.beckon button:hover {
+.board #notices li.beckon button:hover {
   border-color: var(--flame);
   color: var(--flame);
+}
+
+.board .zoom-controls button {
+  justify-content: center;
+  height: 30px;
+  padding: 0;
+  background: var(--panel);
+  color: var(--ash);
+  font: 1.35rem/1 var(--body-face);
+}
+
+.board .zoom-controls .zoom-readout {
+  padding: 4px 0;
+  border-inline: 1px solid var(--hairline);
+  background: var(--ink);
+  color: var(--bone);
+  font: 0.75rem/1 var(--obol-face);
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: center;
+  user-select: none;
+}
+
+.board .zoom-controls #reset-zoom {
+  height: 22px;
+  margin-top: 4px;
+  font: 0.75rem/1 var(--body-face);
 }
 
 @media (max-width: 40rem) {

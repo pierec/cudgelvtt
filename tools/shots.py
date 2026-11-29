@@ -212,6 +212,43 @@ def board_notice(page: Page, server: ServerProcess) -> None:
     settle(page)
 
 
+def board_notice_mixed(page: Page, server: ServerProcess) -> None:
+    """Another member enters, this seat's change is refused, then the other member beckons: every notice in one stack."""
+    chamber = create_chamber(page, server.base)
+    canvas = open_board(page, server.base, chamber=chamber)
+    name_field(page).fill(MEMBER_NAME)
+    name_field(page).press("Enter")
+    settle(page)
+    notices = page.get_by_role("list", name="notices", exact=True).get_by_role("listitem")
+
+    assert page.context.browser is not None
+    other = page.context.browser.new_context(viewport=page.viewport_size, device_scale_factor=1, locale="en-US")
+    try:
+        caller = other.new_page()
+        open_board(caller, server.base, objects=[], chamber=chamber)
+        name_field(caller).fill(CALLER_NAME)
+        name_field(caller).press("Enter")
+        settle(caller)
+        notices.first.wait_for()
+
+        page.get_by_role("button", name="room", exact=True).click()
+        canvas.click(position={"x": 160, "y": 150})
+        page.route(OPS_PATH, refuse_ops)
+        label = page.get_by_label("label", exact=True)
+        label.fill(REFUSED_LABEL)
+        label.press("Enter")
+        notices.nth(1).wait_for()
+        page.unroute(OPS_PATH)
+        page.keyboard.press("Escape")
+
+        beckon_at(caller, caller.locator("canvas").first, (300, 300))
+        notices.nth(2).wait_for()
+    finally:
+        other.close()
+
+    settle(page)
+
+
 def board_disconnected(page: Page, server: ServerProcess) -> None:
     board_entered(page, server.base)
     server.stop()
@@ -273,7 +310,7 @@ def board_beckon(page: Page, server: ServerProcess) -> None:
         other.close()
 
     beckon_at(page, canvas, (labelled_point(page, "Crypt")[0], labelled_point(page, "Idol")[1] + 60))
-    page.get_by_role("list", name="presence notices", exact=True).get_by_role("listitem").nth(3).wait_for()
+    page.get_by_role("list", name="notices", exact=True).get_by_role("listitem").nth(3).wait_for()
     settle(page)
 
 
@@ -510,6 +547,7 @@ SURFACES: dict[str, Capture] = {
     "board-name": board_name,
     "board-long-name": board_long_name,
     "board-notice": board_notice,
+    "board-notice-mixed": board_notice_mixed,
     "board-disconnected": board_disconnected,
     "board-rejoin": board_rejoin,
     "board-beckon": board_beckon,
