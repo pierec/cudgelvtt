@@ -1,5 +1,6 @@
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -395,47 +396,71 @@ def test_an_old_one_line_record_has_no_suite_tree(tmp_path: Path, monkeypatch: p
     assert gate.recorded_suite_tree() is None
 
 
-def test_a_matching_suite_tree_skips_the_suite_before_merging(recorder: Recorder, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_holding_recorded_pass_skips_the_suite_before_merging(recorder: Recorder, capsys: pytest.CaptureFixture[str]) -> None:
     recorder.relevant = ["server/src/main.odin"]
-    monkeypatch.setattr(gate, "recorded_suite_tree", lambda: "suite-tree")
 
-    gate.full_gate(final=True, suite_tree="suite-tree")
+    gate.full_gate(final=True, recorded_pass_holds=True)
 
     assert recorder.made == [*gate.CHEAP_TARGETS, "client-audit"]
     assert recorder.calls == ["all green"]
     assert "since the last passing FINAL run" in capsys.readouterr().out
 
 
-def test_a_different_suite_tree_runs_the_suite(recorder: Recorder, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_without_a_holding_recorded_pass_the_suite_runs(recorder: Recorder) -> None:
     recorder.relevant = ["server/src/main.odin"]
-    monkeypatch.setattr(gate, "recorded_suite_tree", lambda: "older-suite-tree")
 
-    gate.full_gate(final=True, suite_tree="suite-tree")
+    gate.full_gate(final=True, recorded_pass_holds=False)
 
     assert recorder.calls == ["suite", "regressions", "all green"]
 
 
-def test_without_a_suite_tree_record_the_suite_runs(recorder: Recorder, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_plain_gate_ignores_the_recorded_pass(recorder: Recorder) -> None:
     recorder.relevant = ["server/src/main.odin"]
-    monkeypatch.setattr(gate, "recorded_suite_tree", lambda: None)
 
-    gate.full_gate(final=True, suite_tree="suite-tree")
-
-    assert recorder.calls == ["suite", "regressions", "all green"]
-
-
-def test_a_plain_gate_ignores_the_recorded_pass(recorder: Recorder, monkeypatch: pytest.MonkeyPatch) -> None:
-    recorder.relevant = ["server/src/main.odin"]
-    monkeypatch.setattr(gate, "recorded_suite_tree", lambda: "suite-tree")
-
-    gate.full_gate(final=False, suite_tree="suite-tree")
+    gate.full_gate(final=False, recorded_pass_holds=True)
 
     assert recorder.calls == ["suite", "regressions"]
 
 
-def test_full_ignores_the_recorded_pass(recorder: Recorder, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(gate, "recorded_suite_tree", lambda: "suite-tree")
-
-    gate.full_gate(final=True, force=True, suite_tree="suite-tree")
+def test_full_ignores_the_recorded_pass(recorder: Recorder) -> None:
+    gate.full_gate(final=True, force=True, recorded_pass_holds=True)
 
     assert recorder.calls == ["suite", "regressions", "all green"]
+
+
+def run_final(monkeypatch: pytest.MonkeyPatch, judged: list[bool], outcome: BaseException | None) -> int:
+    def fake_full_gate(final: bool, force: bool, recorded_pass_holds: bool) -> None:
+        judged.append(recorded_pass_holds)
+        assert not gate.FINAL_RECORD.exists()
+        if outcome is not None:
+            raise outcome
+
+    monkeypatch.setattr(gate, "full_gate", fake_full_gate)
+    monkeypatch.setattr(sys, "argv", ["gate.py", "--final"])
+    return gate.main()
+
+
+def test_a_passing_final_run_judges_by_the_record_and_writes_it_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    final_pass_repo(tmp_path, monkeypatch)
+    assert gate.record_final_pass(gate.working_tree_ids())
+    judged: list[bool] = []
+
+    assert run_final(monkeypatch, judged, None) == 0
+    assert judged == [True]
+    assert gate.recorded_suite_tree() == gate.working_tree_ids().suite
+
+
+@pytest.mark.parametrize("outcome", [gate.GateFailure("make build failed"), KeyboardInterrupt(), RuntimeError("crash")])
+def test_a_final_run_that_does_not_pass_forgets_the_recorded_pass(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: BaseException) -> None:
+    final_pass_repo(tmp_path, monkeypatch)
+    assert gate.record_final_pass(gate.working_tree_ids())
+    judged: list[bool] = []
+
+    if isinstance(outcome, gate.GateFailure):
+        assert run_final(monkeypatch, judged, outcome) == 1
+    else:
+        with pytest.raises(type(outcome)):
+            run_final(monkeypatch, judged, outcome)
+
+    assert judged == [True]
+    assert not gate.FINAL_RECORD.exists()

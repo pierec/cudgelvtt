@@ -320,7 +320,7 @@ def build_and_run_suite() -> None:
     require_no_regressions(built)
 
 
-def full_gate(final: bool, force: bool = False, suite_tree: str | None = None) -> None:
+def full_gate(final: bool, force: bool = False, recorded_pass_holds: bool = False) -> None:
     require_hooks_installed()
     require_contract_intact(changed_protected_paths())
 
@@ -339,7 +339,7 @@ def full_gate(final: bool, force: bool = False, suite_tree: str | None = None) -
             require_all_green()
         return
 
-    if not force and final and suite_tree is not None and suite_tree == recorded_suite_tree():
+    if not force and final and recorded_pass_holds:
         print("gate: suite skipped: nothing that reaches the suite changed since the last passing FINAL run; acceptance.md left as it is")
         require_all_green()
         return
@@ -382,6 +382,12 @@ def recorded_suite_tree() -> str | None:
     return ids[1] if len(ids) == 2 else None
 
 
+def take_recorded_suite_tree() -> str | None:
+    recorded = recorded_suite_tree()
+    FINAL_RECORD.unlink(missing_ok=True)
+    return recorded
+
+
 def changed_between(start: str, end: str) -> set[str]:
     return set(git("diff-tree", "-r", "--name-only", start, end).split())
 
@@ -411,9 +417,10 @@ def main() -> int:
 
     recording = args.final and not args.fast
     start = working_tree_ids() if recording else None
+    recorded_pass_holds = start is not None and start.suite == take_recorded_suite_tree()
 
     try:
-        fast_gate(args.contract) if args.fast else full_gate(args.final, args.full, start.suite if start else None)
+        fast_gate(args.contract) if args.fast else full_gate(args.final, args.full, recorded_pass_holds)
     except GateFailure as failure:
         print(f"gate: FAIL: {failure}", file=sys.stderr)
         return 1
