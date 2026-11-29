@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 651/651. Scenarios passing: 1223/1223.
+IDs green: 653/653. Scenarios passing: 1232/1232.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -388,11 +388,11 @@ IDs green: 651/651. Scenarios passing: 1223/1223.
 | API-10h | GREEN | 1 | http |
 | API-10i | GREEN | 1 | ui |
 | API-11 | GREEN | 1 | http |
-| UI-1 | GREEN | 2 | ui |
+| UI-1 | GREEN | 3 | ui |
 | UI-1b | GREEN | 3 | ui |
 | UI-1c | GREEN | 2 | ui |
 | UI-1d | GREEN | 3 | ui |
-| UI-1e | GREEN | 1 | ui |
+| UI-1e | GREEN | 2 | ui |
 | UI-2 | GREEN | 1 | ui |
 | UI-2b | GREEN | 3 | ui |
 | UI-2c | GREEN | 3 | ui |
@@ -597,6 +597,8 @@ IDs green: 651/651. Scenarios passing: 1223/1223.
 | UI-85b | GREEN | 1 | ui |
 | UI-85c | GREEN | 1 | ui |
 | UI-62 | GREEN | 2 | ui |
+| UI-62b | GREEN | 6 | ui |
+| UI-62c | GREEN | 2 | ui |
 | UI-63 | GREEN | 2 | ui |
 | UI-63b | GREEN | 1 | ui |
 | UI-64 | GREEN | 1 | ui |
@@ -1318,6 +1320,7 @@ IDs green: 651/651. Scenarios passing: 1223/1223.
 | sync.feature | Two unposted group moves send two batches | PASS |
 | sync.feature | A merged undo keeps its redo step | PASS |
 | ui.feature | Each tool can be selected | PASS |
+| ui.feature | The tool bar orders the tools | PASS |
 | ui.feature | The wheel zooms the view | PASS |
 | ui.feature | The reset control restores the zoom | PASS |
 | ui.feature | A square spans 40 pixels at 100% | PASS |
@@ -1384,6 +1387,14 @@ IDs green: 651/651. Scenarios passing: 1223/1223.
 | ui.feature | Toggling snapping stays local to one client | PASS |
 | ui.feature | The snap toggle follows the tool buttons | PASS |
 | ui.feature | The snap toggle shows snapping off | PASS |
+| ui.feature | The X key turns snapping off | PASS |
+| ui.feature | The X key turns snapping back on | PASS |
+| ui.feature | X typed into a note leaves snapping on | PASS |
+| ui.feature | Ctrl+X leaves snapping on | PASS |
+| ui.feature | Holding X toggles snapping once | PASS |
+| ui.feature | The snap to grid toggle shows its key | PASS |
+| ui.feature | A drag keeps the snapping it started with | PASS |
+| ui.feature | A polygon's next vertex follows toggled snapping | PASS |
 | ui.feature | A created room snaps to the grid | PASS |
 | ui.feature | A moved room snaps to the grid | PASS |
 | ui.feature | A room resize snaps to the grid | PASS |
