@@ -3,7 +3,7 @@
 import fcntl
 import os
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -12,7 +12,7 @@ WAITING = "waiting for another acceptance run in this worktree to finish"
 
 
 @contextmanager
-def bdd_lock(path: Path, announce=lambda: print(WAITING, file=sys.stderr, flush=True)) -> Iterator[None]:
+def bdd_lock(path: Path, announce: Callable[[], None] = lambda: print(WAITING, file=sys.stderr, flush=True)) -> Iterator[None]:
     """Hold the lock at path; children see HELD_ENV and skip taking it again."""
     if os.environ.get(HELD_ENV):
         yield

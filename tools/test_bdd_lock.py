@@ -3,7 +3,14 @@ import os
 import threading
 from pathlib import Path
 
+import pytest
+
 from bdd_lock import HELD_ENV, bdd_lock
+
+
+@pytest.fixture(autouse=True)
+def unheld(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(HELD_ENV, raising=False)
 
 
 def test_second_acquirer_waits_for_release(tmp_path: Path) -> None:
