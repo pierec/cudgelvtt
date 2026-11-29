@@ -518,3 +518,17 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     the stack. This supersedes 40's clause that reset zoom and help wrap
     together at the right; the rest of 40 stands. It is reviewed through
     `tools/shots.py` screenshots, not scenarios.
+
+## Decisions taken (2026-11-29, tool bar columns)
+
+47. **The tool bar keeps ranks.** Every control of the tool bar, the eight
+    tools and snap to grid, has one common width, so when the bar wraps the
+    controls line up in columns and the last row stays ragged on the left.
+    Inside a tool button the name sits at the left and its key at the right,
+    so the keys form a column too. Snap to grid is a toggle button, no longer
+    a checkbox, and loses the gap that set it apart; its pressed state is
+    quiet, never the blood fill of the active tool nor the flame fill of the
+    lit skull, so the bar shows one loud fill. Spacing is tightened so the
+    whole bar still fits on one row at 800 px. The top bar is unchanged. It is
+    reviewed through `tools/shots.py` screenshots, at 800 px as well as the
+    existing widths, not scenarios.
