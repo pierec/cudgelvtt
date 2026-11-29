@@ -504,3 +504,17 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     label halo and a small paper patch behind it, so the border never shows
     through, even between words; the border is always drawn whole. It is
     reviewed through `tools/shots.py` screenshots, not scenarios.
+
+## Decisions taken (2026-11-29, board chrome)
+
+46. **Zoom in the corner, notices in one stack.** The tool bar holds only the
+    tools and snap to grid, and at 640 px it wraps to two rows with nothing
+    pinned to the right. Help joins the header's member controls, before
+    rename. Zoom is a 44 px-wide vertical group over the canvas's lower-left
+    corner: "+", the percentage readout in the obol face on ink, "−", then a
+    smaller "reset". Every notice shares one right-aligned column at the
+    lower right, kept clear of the zoom group's width; refusals keep their
+    flame-on-ink look and playful notices theirs. The popover stays above
+    the stack. This supersedes 40's clause that reset zoom and help wrap
+    together at the right; the rest of 40 stands. It is reviewed through
+    `tools/shots.py` screenshots, not scenarios.
