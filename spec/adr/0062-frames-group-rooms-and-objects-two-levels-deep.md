@@ -24,7 +24,7 @@ Lines do not attach to frames ([LINE-2], [OPS-10y]); a frame only groups.
 
 Storage keeps the kind as its text name and the props as JSON, as for every kind, so no table changes and no `user_version` bump. The client embeds with the binary, and it shows any code it does not know as written, so renaming the codes needs no client mapping.
 
-The same change makes a resize that moves a container's anchor keep its children in the world ([ROOM-7b]). This is a client batch of ordinary updates, not a format change; it applies to rooms as much as to frames, since a frame made the old shift visible.
+The same change makes a resize that moves a container's anchor keep its children in the world ([ROOM-7b]). This is a client batch of ordinary updates, not a format change. Each child's update names its parent with its offset coordinates ([ROOM-4]), so a child another seat reparents before the batch applies keeps the position it was given rather than taking the offset against its new parent; a child another seat adds in that window is not offset, and shifts with the anchor as before. It applies to rooms as much as to frames, since a frame made the old shift visible.
 
 ## Alternatives
 
