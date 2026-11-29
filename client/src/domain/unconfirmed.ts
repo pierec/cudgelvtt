@@ -5,7 +5,7 @@
 import { sentOps } from "./batch";
 import type { Objects } from "./geometry";
 import type { Preview } from "./model";
-import type { SubmittedOp } from "./wire";
+import type { BoardObject, SubmittedOp } from "./wire";
 
 export interface UnconfirmedMarks {
   changed: ReadonlySet<string>;
@@ -50,7 +50,8 @@ export function unconfirmedMarks({ objects, previews, unconfirmed, held, imageAd
     }
   }
 
-  const deleting = new Set([...objects.values()].filter((object) => deleted.has(object.id) || deleted.has(object.parent)).map((object) => object.id));
+  const goesWithParent = (object: BoardObject): boolean => deleted.has(object.parent) && objects.get(object.parent)?.kind === "room";
+  const deleting = new Set([...objects.values()].filter((object) => deleted.has(object.id) || goesWithParent(object)).map((object) => object.id));
   const marked = [...changed].filter((id) => objects.has(id) && !deleting.has(id));
 
   if (marked.length === 0 && deleting.size === 0) {

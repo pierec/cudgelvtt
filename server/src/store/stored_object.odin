@@ -68,6 +68,9 @@ props_from_stored :: proc(kind: core.Object_Kind, text: string, allocator: runti
 
 	case .note:
 		return note_props_from_stored(text, allocator)
+
+	case .frame:
+		return unmarshal_props(core.Frame_Props, text, allocator)
 	}
 
 	return nil, false

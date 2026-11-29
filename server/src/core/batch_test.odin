@@ -66,7 +66,7 @@ a_rejected_op_puts_the_whole_batch_back :: proc(t: ^testing.T) {
 	seq, rejection := submit_op(&chambers, chamber, client, batch)
 
 	testing.expect(t, seq == nil)
-	testing.expect_value(t, rejection, Op_Rejection.parent_not_room)
+	testing.expect_value(t, rejection, Op_Rejection.parent_not_container)
 	testing.expect_value(t, chamber.seq, i64(4))
 	testing.expect_value(t, len(double.appended), 4)
 	testing.expect_value(t, len(chamber.objects), 4)
@@ -88,7 +88,7 @@ a_rejected_batch_is_not_remembered :: proc(t: ^testing.T) {
 	orphan := test_note("orphan")
 	orphan.parent = "nowhere"
 	_, rejection := submit_op(&chambers, chamber, client, batch_op("b-1", add_op("", test_note("a")), add_op("", orphan)))
-	testing.expect_value(t, rejection, Op_Rejection.parent_not_room)
+	testing.expect_value(t, rejection, Op_Rejection.parent_not_container)
 
 	seq, retried := submit_op(&chambers, chamber, client, batch_op("b-1", add_op("", test_note("a"))))
 	testing.expect_value(t, retried, Op_Rejection.none)

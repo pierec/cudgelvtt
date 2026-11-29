@@ -102,10 +102,11 @@ export function linePath(line: Line, objects: Objects, dot = 0): Point[] {
   return lineShape(line, objects, dot).path;
 }
 
-// Every object but lines, topmost first: non-rooms in reverse draw order, then rooms.
+// Every object but lines and frames, which nothing attaches to ([LINE-2]), topmost first: non-rooms in reverse draw
+// order, then rooms.
 function attachableTopmostFirst(objects: Objects): BoardObject[] {
   return drawOrder(objects)
-    .filter((object) => object.kind !== "line")
+    .filter((object) => object.kind !== "line" && object.kind !== "frame")
     .reverse();
 }
 
@@ -196,14 +197,17 @@ export const LINE_PROPS = { weight: "fine", dash: "solid", color: "#4a4036", lab
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 
-// The weight, dash and color a line tool set to `style` draws with, the defaults standing in for what it does not know.
-export function lineStyle(style: Style): Pick<LineProps, "weight" | "dash" | "color"> {
+export type LineStroke = Pick<LineProps, "weight" | "dash" | "color">;
+
+// The weight, dash and color a line tool set to `style` draws with, `defaults` standing in for what it does not know; a
+// frame's border takes the same three with a frame's defaults.
+export function lineStyle(style: Style, defaults: LineStroke = LINE_PROPS): LineStroke {
   const pick = <T>(known: readonly T[], value: unknown, fallback: T): T => (known.includes(value as T) ? (value as T) : fallback);
 
   return {
-    weight: pick(LINE_WEIGHTS, style.weight, LINE_PROPS.weight),
-    dash: pick(LINE_DASHES, style.dash, LINE_PROPS.dash),
-    color: typeof style.color === "string" && HEX_COLOR.test(style.color) ? style.color : LINE_PROPS.color,
+    weight: pick(LINE_WEIGHTS, style.weight, defaults.weight),
+    dash: pick(LINE_DASHES, style.dash, defaults.dash),
+    color: typeof style.color === "string" && HEX_COLOR.test(style.color) ? style.color : defaults.color,
   };
 }
 

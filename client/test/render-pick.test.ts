@@ -4,11 +4,23 @@ import { layout } from "../src/render/layout";
 import type { Point } from "../src/domain/wire";
 import type { LineItem } from "../src/render/layout";
 import { HANDLE_REACH, LINE_REACH, entryAt, handleAt } from "../src/render/pick";
-import { line, objectsOf, poi, point, room } from "./domain-fixtures";
+import { frame, line, objectsOf, poi, point, room } from "./domain-fixtures";
 
 const textMeasure = (text: string): number => text.length;
 
 describe("entryAt", () => {
+  it("hits a frame on its border and its label, never inside", () => {
+    const list = layout(objectsOf(frame("f", 0, 0, 200, 100, {}, { label: "Keep" }), room("r", 20, 20, 40, 40)), textMeasure);
+    const item = list.find((entry) => entry.id === "f");
+    const label = item?.kind === "frame" ? item.label : undefined;
+
+    expect(entryAt(list, { x: 100, y: 100 })?.id).toBe("f");
+    expect(entryAt(list, { x: 40, y: 40 })?.id).toBe("r");
+    expect(entryAt(list, { x: 150, y: 50 })).toBeUndefined();
+    expect(label).toBeDefined();
+    expect(entryAt(list, { x: label?.x ?? NaN, y: (label?.y ?? NaN) + (label?.size ?? NaN) / 4 })?.id).toBe("f");
+  });
+
   it("hits the topmost entry", () => {
     const list = layout(objectsOf(room("under", 0, 0, 100, 100, { z: 1 }), poi("over", 50, 50, { w: 100, h: 100, z: 2 })), textMeasure);
 

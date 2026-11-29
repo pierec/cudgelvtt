@@ -376,10 +376,19 @@ function uprightGridResize(object: Box, corner: Corner, to: Point, smallest: Siz
   return patch;
 }
 
+// A child's anchor is against its parent's, and an object in a framed room sits two levels deep, adding the room's
+// and the frame's ([OBJ-2b]); the hierarchy goes no deeper ([ROOM-1]).
 export function worldAnchor(object: Placement, objects: Objects): Point {
-  const room = object.parent ? objects.get(object.parent) : undefined;
+  const anchor = { x: object.x, y: object.y };
+  let parent = object.parent ? objects.get(object.parent) : undefined;
 
-  return room ? { x: room.x + object.x, y: room.y + object.y } : { x: object.x, y: object.y };
+  for (let depth = 0; parent && depth < 2; depth += 1) {
+    anchor.x += parent.x;
+    anchor.y += parent.y;
+    parent = parent.parent ? objects.get(parent.parent) : undefined;
+  }
+
+  return anchor;
 }
 
 // Where an object's box is centered in the world; a line end Attached to it resolves there ([UI-17]).

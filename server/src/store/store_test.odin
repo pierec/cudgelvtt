@@ -1224,6 +1224,7 @@ projected_objects_load_back_with_their_props :: proc(t: ^testing.T) {
 		{id = "altar", kind = .poi, x = 5, y = 6, w = 7, h = 8, z = 5, props = core.Poi_Props{.poly, "", "#9fc5e8", vertices, nil}},
 		{id = "gate", kind = .poi, parent = "hall", x = 5, y = 5, w = 10, h = 10, z = 6, props = core.Poi_Props{.rect, "Gate", "#c9a66b", nil, core.Label_Offset{0, 8}}},
 		{id = "statue", kind = .poi, x = 15, y = 5, z = 7, props = core.Poi_Props{.point, "Statue", "#c9a66b", nil, nil}},
+		{id = "keep", kind = .frame, x = 0, y = 0, w = 200, h = 150, z = 9, props = core.Frame_Props{.hair, .dotted, "#4a4036", "Keep", core.Label_Offset{4, 2}}},
 	}
 	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(1, {upserted = written}))
 
@@ -1283,6 +1284,14 @@ expect_same_object :: proc(t: ^testing.T, loaded: core.Object, expected: core.Ob
 
 	case core.Note_Props:
 		testing.expect_value(t, loaded.props.(core.Note_Props), props)
+
+	case core.Frame_Props:
+		frame := loaded.props.(core.Frame_Props)
+		testing.expect_value(t, frame.weight, props.weight)
+		testing.expect_value(t, frame.dash, props.dash)
+		testing.expect_value(t, frame.color, props.color)
+		testing.expect_value(t, frame.label, props.label)
+		testing.expect_value(t, frame.label_at, props.label_at)
 	}
 }
 

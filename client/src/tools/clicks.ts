@@ -155,6 +155,7 @@ export function clickWithTool(ctx: ToolContext, tool: Tool, clicked: Point, shif
     case "room":
       return clickRoomTool(ctx, clicked, shift);
     case "line":
+    case "frame":
       selectWithTool(ctx, clicked, shift);
       return null;
     case "note":

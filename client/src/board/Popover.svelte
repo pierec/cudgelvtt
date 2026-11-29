@@ -13,10 +13,10 @@
   // whatever is selected, with the placed size while the tool's shape has a box ([UI-33], [UI-33b], [UI-33g]);
   // otherwise it is the popover of the selection: sizes, shape, fill color and label for a lone room or POI, a `point`
   // POI having no size ([UI-2b]), the label for a lone image ([UI-29]), weight, dash, decorations, color and label for a
-  // lone line ([UI-56], [UI-57], [UI-79], [UI-58]), and the reordering and delete buttons for any selection. A note's
-  // text and wrap live on its own page ([UI-42], [UI-46g]); a swatch row under the color input shows the committed
-  // colors of its group followed by its presets: pastels for rooms and POIs, inks for lines ([UI-22b], [UI-22e],
-  // [UI-47], [UI-47e]). Under the title, the layer it draws on: rooms beneath, everything else atop ([UI-85]).
+  // lone line ([UI-56], [UI-57], [UI-79], [UI-58]), weight, dash, color and label for a lone frame ([FRAME-14]), and the
+  // reordering and delete buttons for any selection. A note's text and wrap live on its own page ([UI-42], [UI-46g]); a
+  // swatch row under the color input shows the committed colors of its group followed by its presets: pastels for rooms
+  // and POIs, inks for lines and frames ([UI-22b], [UI-22e], [UI-47], [UI-47e]). Under the title, the layer it draws on: rooms beneath, everything else atop ([UI-85]).
 
   let { chamber }: { chamber: Chamber } = $props();
 
@@ -33,14 +33,14 @@
     dashed: { dash: "7 5", cap: "butt", width: 1.5 },
     dotted: { dash: "0 6", cap: "round", width: 2 },
   };
-  const TOOL_KINDS = ["room", "poi", "line"] as const;
+  const TOOL_KINDS = ["room", "frame", "poi", "line"] as const;
   const PLACED_SHAPES: Record<string, readonly string[]> = { room: ["rect", "ellipse"], poi: ["rect"] };
 
   let colorField: HTMLInputElement;
 
   const selected = $derived(selectedObjects(chamber.board.shown, chamber.selection.ids));
   const only = $derived(selected.length === 1 ? selected[0] : undefined);
-  const current = $derived(only && (BOXED_KINDS.includes(only.kind) || only.kind === "line" || only.kind === "image") ? only : undefined);
+  const current = $derived(only && (BOXED_KINDS.includes(only.kind) || only.kind === "line" || only.kind === "frame" || only.kind === "image") ? only : undefined);
   const toolKind = $derived(TOOL_KINDS.find((kind) => kind === chamber.interaction.tool));
   const shownKind = $derived(toolKind ?? current?.kind);
   const fields = $derived(
@@ -62,7 +62,7 @@
   const size = $derived(
     toolKind === "room" || toolKind === "poi" ? placedSizeOf(toolKind, fields) : { w: current?.w ?? "", h: current?.h ?? "" },
   );
-  const colorName = $derived(shownKind === "line" ? "ink" : "fill");
+  const colorName = $derived(shownKind === "line" || shownKind === "frame" ? "ink" : "fill");
   const title = $derived(inspectorTitle(toolKind, selected.map((object) => object.kind)));
 
   function shownFor(kinds: string, objectOnly = false): boolean {
@@ -168,7 +168,7 @@
       <input id="popover-h" data-part="h" type="text" inputmode="decimal" size="6" use:typedValue={String(size.h)} onchange={(event) => commitSize("h", event.currentTarget)} /></span
     >{/key}
   </div>
-  <div class="inspector-row" hidden={!shownFor("room poi line")}>
+  <div class="inspector-row" hidden={!shownFor("room poi line frame")}>
     <span class="inspector-label">{colorName}</span>
     <div class="inspector-color">
       <span class="inspector-pick">
@@ -193,7 +193,7 @@
       </ul>
     </div>
   </div>
-  <div class="inspector-row" hidden={!shownFor("line")}>
+  <div class="inspector-row" hidden={!shownFor("line frame")}>
     <span class="inspector-label">weight</span>
     <div class="line-style" role="group" aria-label="weight" data-part="weight">
       {#each LINE_WEIGHTS as weight (weight)}
@@ -203,7 +203,7 @@
       {/each}
     </div>
   </div>
-  <div class="inspector-row" hidden={!shownFor("line")}>
+  <div class="inspector-row" hidden={!shownFor("line frame")}>
     <span class="inspector-label">dash</span>
     <div class="line-style" role="group" aria-label="dash" data-part="dash">
       {#each LINE_DASHES as dash (dash)}
@@ -228,7 +228,7 @@
       />
     </div>
   {/each}
-  <div class="inspector-row" hidden={!shownFor("room poi line image", true)}>
+  <div class="inspector-row" hidden={!shownFor("room poi line image frame", true)}>
     <label class="inspector-label" for="popover-label">label</label>
     <input id="popover-label" data-part="label" type="text" use:typedValue={propText("label")} onchange={(event) => commitProp("label", event.currentTarget.value)} />
   </div>

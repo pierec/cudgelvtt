@@ -5,7 +5,7 @@ import type { Objects, Size } from "../domain/geometry";
 import { groupDragPatches, groupDropPatches, groupMovers, groupOffset } from "../domain/group";
 import { ATTACH_REACH, bendAt, lineEndAt, lineParentPatch, lineStyle, newLine, sameLineEnd, withBends } from "../domain/lines";
 import { objectsInside } from "../domain/marquee";
-import { createPreview, gesturePatch, hasArea, newBox, pendingPlacement, poiShapeOf, reframed } from "../domain/model";
+import { createPreview, gesturePatch, hasArea, newBox, newFrame, pendingPlacement, poiShapeOf, reframed } from "../domain/model";
 import type { BoxKind, Preview } from "../domain/model";
 import { panBy } from "../domain/view";
 import { newId } from "../domain/sync";
@@ -368,7 +368,7 @@ function resizeGesture(ctx: ToolContext, pressed: Point): Gesture | null {
   return { ...gesture, overlay: () => sizeShown(ctx, object.id, gesture.preview) };
 }
 
-// The size of the room or POI being drawn, or of any object being resized, as `<w> × <h>` in whole world units just
+// The size of the room, POI or frame being drawn, or of any object being resized, as `<w> × <h>` in whole world units just
 // below it ([UI-25], [UI-25b], [UI-25c]), once the gesture's preview holds it; none before ([UI-25d]).
 function sizeShown(ctx: ToolContext, id: string, preview: Preview): GestureOverlay | null {
   const object = ctx.shown.get(id);
@@ -413,6 +413,35 @@ function boxGesture(ctx: ToolContext, kind: BoxKind, pressed: Point): Gesture {
       preview.adds.set(id, placed);
 
       return [{ type: "add", object: placed }];
+    },
+  };
+}
+
+// Dragging with the frame tool draws a frame with the dragged box, snapped to the grid, world-parented on release
+// ([FRAME-15], [FRAME-3c]); a click without a drag adds nothing ([UI-24e]).
+function frameGesture(ctx: ToolContext, pressed: Point): Gesture {
+  const id = newId();
+  const grid = ctx.grid();
+  const corner = gridPoint(pressed, grid);
+  const preview = createPreview();
+  let frame: NewObject = newFrame(id, corner, corner, ctx.toolStyle());
+
+  return {
+    preview,
+    overlay: () => sizeShown(ctx, id, preview),
+
+    move(moved) {
+      frame = newFrame(id, corner, gridPoint(moved.world, grid), ctx.toolStyle());
+
+      if (hasArea(frame)) {
+        preview.adds.set(id, frame);
+      } else {
+        preview.adds.delete(id);
+      }
+    },
+
+    release() {
+      return hasArea(frame) ? [{ type: "add", object: frame }] : [];
     },
   };
 }
@@ -473,6 +502,8 @@ export function toolGesture(ctx: ToolContext, tool: Tool, at: PointerAt): Gestur
       return lineGesture(ctx, pressed);
     case "room":
       return boxGesture(ctx, "room", pressed);
+    case "frame":
+      return frameGesture(ctx, pressed);
     case "poi":
       return poiShapeOf(ctx.toolStyle()) === "point" ? null : boxGesture(ctx, "poi", pressed);
     default:

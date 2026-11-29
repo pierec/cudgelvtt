@@ -90,7 +90,8 @@ Object_Patch_Wire :: struct {
 	props:  core.Props `json:",omitempty"`,
 }
 
-// A server-computed change to another object, carried on a delete event ([ROOM-6b], [LINE-4b]).
+// A server-computed change to another object, carried on a delete event: a line end freed ([LINE-4b]) or a frame's child
+// released to the world ([FRAME-7b]).
 Effect_Wire :: struct {
 	id:    string,
 	patch: Object_Patch_Wire,

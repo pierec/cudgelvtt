@@ -9,6 +9,7 @@ Object_Kind :: enum {
 	image,
 	note,
 	poi,
+	frame,
 }
 
 Room_Shape :: enum {
@@ -143,6 +144,15 @@ ordered_decorations :: proc(set: Line_Decorations, allocator: runtime.Allocator)
 	return ordered
 }
 
+// A frame groups rooms and objects under one border; it has a line's border styling and no fill.
+Frame_Props :: struct {
+	weight:   Line_Weight,
+	dash:     Line_Dash,
+	color:    string,
+	label:    string,
+	label_at: Maybe(Label_Offset) `json:",omitempty"`,
+}
+
 Image_Props :: struct {
 	file:      string,
 	natural_w: int,
@@ -164,6 +174,7 @@ Props :: union {
 	Line_Props,
 	Image_Props,
 	Note_Props,
+	Frame_Props,
 }
 
 Object :: struct {
@@ -214,6 +225,9 @@ props_fit_kind :: proc(props: Props, kind: Object_Kind) -> bool {
 
 	case Note_Props:
 		return kind == .note
+
+	case Frame_Props:
+		return kind == .frame
 	}
 
 	return false
@@ -329,6 +343,12 @@ clone_props :: proc(props: Props, allocator: runtime.Allocator) -> Props {
 		cloned.text = strings.clone(typed.text, allocator)
 		cloned.color = strings.clone(typed.color, allocator)
 		return cloned
+
+	case Frame_Props:
+		cloned := typed
+		cloned.color = strings.clone(typed.color, allocator)
+		cloned.label = strings.clone(typed.label, allocator)
+		return cloned
 	}
 
 	return nil
@@ -366,6 +386,10 @@ free_props :: proc(props: Props, allocator: runtime.Allocator) {
 	case Note_Props:
 		delete(typed.text, allocator)
 		delete(typed.color, allocator)
+
+	case Frame_Props:
+		delete(typed.color, allocator)
+		delete(typed.label, allocator)
 	}
 }
 

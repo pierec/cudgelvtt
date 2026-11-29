@@ -5,7 +5,7 @@ export interface Point {
   y: number;
 }
 
-export type ObjectKind = "room" | "line" | "image" | "note" | "poi";
+export type ObjectKind = "room" | "line" | "image" | "note" | "poi" | "frame";
 
 export type RoomShape = "rect" | "ellipse" | "poly";
 
@@ -97,7 +97,16 @@ export interface NoteProps {
   wrap: boolean;
 }
 
-export type Props = RoomProps | PoiProps | LineProps | ImageProps | NoteProps;
+// A frame groups rooms and objects under a border styled like a line's, with no fill.
+export interface FrameProps {
+  weight: LineWeight;
+  dash: LineDash;
+  color: string;
+  label: string;
+  label_at?: LabelOffset;
+}
+
+export type Props = RoomProps | PoiProps | LineProps | ImageProps | NoteProps | FrameProps;
 
 interface ObjectOf<K extends ObjectKind, P> {
   id: string;
@@ -117,8 +126,12 @@ export type LineObject = ObjectOf<"line", LineProps>;
 export type ImageObject = ObjectOf<"image", ImageProps>;
 export type NoteObject = ObjectOf<"note", NoteProps>;
 export type PoiObject = ObjectOf<"poi", PoiProps>;
+export type FrameObject = ObjectOf<"frame", FrameProps>;
 
-export type BoardObject = RoomObject | LineObject | ImageObject | NoteObject | PoiObject;
+export type BoardObject = RoomObject | LineObject | ImageObject | NoteObject | PoiObject | FrameObject;
+
+// The objects that hold children: a room, and a frame, which may also hold rooms.
+export type ContainerObject = RoomObject | FrameObject;
 
 export type OutlinedObject = RoomObject | PoiObject;
 

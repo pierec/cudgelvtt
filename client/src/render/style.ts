@@ -19,6 +19,10 @@ export const LINE_LABEL_SIZE = fontSize(13);
 export const POI_LABEL_SIZE = fontSize(12);
 export const POI_LABEL_GAP_RATIO = 0.8;
 export const IMAGE_LABEL_SIZE = fontSize(13);
+// A frame's legend names a group of rooms, so it reads a size above their labels; it starts this many label heights in
+// from the frame's left edge.
+export const FRAME_LABEL_SIZE = ROOM_LABEL_SIZE * 1.2;
+export const FRAME_LABEL_INSET_RATIO = 2;
 export const IMAGE_LABEL_GAP_RATIO = 0.8;
 // The size readout's text height in CSS pixels, the same at every zoom ([UI-25]).
 export const SIZE_READOUT_PIXELS = 16;

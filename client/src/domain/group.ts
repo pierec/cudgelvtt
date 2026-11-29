@@ -4,13 +4,18 @@ import { dropParent, isFullyAttached, snappedCorner, worldAnchor } from "./geome
 import type { Objects } from "./geometry";
 import type { BoardObject, ObjectPatch, Point } from "./wire";
 
-// The selected objects a group move patches. A child whose room is selected follows its room ([ROOM-5]) and a line
-// with no Free end and no bends follows the objects its ends are attached to ([LINE-3b]), so neither is patched
-// ([UI-37e]); a line with bends is patched to carry them ([UI-37g]).
+// The selected objects a group move patches. A child whose room or frame, or whose room's frame, is selected follows
+// it ([ROOM-5], [FRAME-5]) and a line with no Free end and no bends follows the objects its ends are attached to
+// ([LINE-3b]), so none is patched ([UI-37e]); a line with bends is patched to carry them ([UI-37g]).
 export function groupMovers(selection: readonly string[], objects: Objects): BoardObject[] {
   const selected = new Set(selection);
+  const parentSelected = (object: BoardObject): boolean => {
+    const parent = objects.get(object.parent);
+
+    return parent !== undefined && (selected.has(parent.id) || selected.has(parent.parent));
+  };
   const follows = (object: BoardObject): boolean =>
-    (object.parent !== "" && selected.has(object.parent)) || (object.kind === "line" && isFullyAttached(object) && (object.props.bends ?? []).length === 0);
+    parentSelected(object) || (object.kind === "line" && isFullyAttached(object) && (object.props.bends ?? []).length === 0);
 
   return selection.map((id) => objects.get(id)).filter((object): object is BoardObject => object !== undefined && !follows(object));
 }

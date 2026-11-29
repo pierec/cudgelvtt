@@ -407,7 +407,7 @@ export function createOutbox(
 
   function discardAdd(add: Extract<SubmittedOp, { type: "add" }>): void {
     discardUnposted(add);
-    if (add.object.kind === "room") {
+    if (add.object.kind === "room" || add.object.kind === "frame") {
       discardChildren(add.object.id);
     }
   }

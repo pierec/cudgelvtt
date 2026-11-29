@@ -16,7 +16,7 @@ export interface BeckonNotice {
   target: BeckonTarget;
 }
 
-const KIND_NAMES: Record<ObjectKind, string> = { room: "room", poi: "POI", line: "line", note: "note", image: "image" };
+const KIND_NAMES: Record<ObjectKind, string> = { room: "room", poi: "POI", line: "line", note: "note", image: "image", frame: "frame" };
 
 const ARTICLE = /^the /i;
 

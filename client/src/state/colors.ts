@@ -45,11 +45,11 @@ export const LINE_INKS: readonly string[] = [
   "#5e4a6e",
 ];
 
-// Lines keep their committed colors apart from rooms and POIs, whose colors are fills ([UI-22e]).
+// Lines and frames keep their committed colors apart from rooms and POIs, whose colors are fills ([UI-22e]).
 export type ColorGroup = "fill" | "line";
 
 export function colorGroupOf(kind: string): ColorGroup {
-  return kind === "line" ? "line" : "fill";
+  return kind === "line" || kind === "frame" ? "line" : "fill";
 }
 
 export function presetsOf(group: ColorGroup): readonly string[] {

@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import { inspectorTitle } from "../src/board/inspector";
 
 describe("inspector title", () => {
+  it("names a placing frame tool and puts it atop", () => {
+    expect(inspectorTitle("frame", [])).toEqual({ mode: "placing", subject: "frame", layer: "atop" });
+  });
+
   it("names the placing tool's kind whatever is selected", () => {
     expect(inspectorTitle("poi", ["room", "room"])).toEqual({ mode: "placing", subject: "POI", layer: "atop" });
   });

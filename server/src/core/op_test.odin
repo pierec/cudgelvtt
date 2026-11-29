@@ -271,7 +271,7 @@ rejected_and_no_op_submissions_are_not_remembered :: proc(t: ^testing.T) {
 	orphan := test_note("a")
 	orphan.parent = "hall"
 	_, rejection := submit_op(&chambers, chamber, client, add_op("op-1", orphan))
-	testing.expect_value(t, rejection, Op_Rejection.parent_not_room)
+	testing.expect_value(t, rejection, Op_Rejection.parent_not_container)
 
 	no_op, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .delete, id = "hall"})
 	testing.expect(t, no_op == nil)
@@ -287,7 +287,7 @@ rejected_and_no_op_submissions_are_not_remembered :: proc(t: ^testing.T) {
 }
 
 @(test)
-a_parent_must_name_a_live_room :: proc(t: ^testing.T) {
+a_parent_must_name_a_live_container :: proc(t: ^testing.T) {
 	double: Storage_Double
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
@@ -297,11 +297,11 @@ a_parent_must_name_a_live_room :: proc(t: ^testing.T) {
 	child := test_note("a")
 	child.parent = "scrap"
 	_, rejection := submit_op(&chambers, chamber, client, add_op("op-2", child))
-	testing.expect_value(t, rejection, Op_Rejection.parent_not_room)
+	testing.expect_value(t, rejection, Op_Rejection.parent_not_container)
 
 	submit_op(&chambers, chamber, client, add_op("op-3", test_note("a")))
 	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "op-4", type = .update, id = "a", kind = .note, patch = Object_Patch{parent = "nowhere", x = 0.0, y = 0.0}})
-	testing.expect_value(t, rejection, Op_Rejection.parent_not_room)
+	testing.expect_value(t, rejection, Op_Rejection.parent_not_container)
 	testing.expect_value(t, chamber.objects["a"].parent, "")
 }
 
@@ -598,7 +598,7 @@ an_image_needs_a_stored_upload_and_storage_to_answer :: proc(t: ^testing.T) {
 }
 
 @(test)
-rooms_take_no_parent_and_structural_kinds_no_rotation :: proc(t: ^testing.T) {
+rooms_take_no_room_parent_and_structural_kinds_no_rotation :: proc(t: ^testing.T) {
 	double: Storage_Double
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
@@ -609,7 +609,7 @@ rooms_take_no_parent_and_structural_kinds_no_rotation :: proc(t: ^testing.T) {
 
 	hut := Object{id = "hut", kind = .room, parent = "hall", w = 4, h = 4, props = Room_Props{color = "#d9d2c3", shape = .rect}}
 	_, rejection := submit_op(&chambers, chamber, client, add_op("op-2", hut))
-	testing.expect_value(t, rejection, Op_Rejection.room_cannot_have_parent)
+	testing.expect_value(t, rejection, Op_Rejection.invalid_parent)
 
 	rope := test_line("rope", 0, 0, Free_End{0, 0}, Free_End{1, 1})
 	rope.parent = "hall"

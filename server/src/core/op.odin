@@ -20,8 +20,8 @@ Meta_Patch :: struct {
 // Only the fields of the op's type are set; `kind` is set on an `update`, naming the kind of the
 // object it patches ([OPS-3c]). `assign_z` marks an `add` whose object came without a `z` ([OBJ-4]).
 // A `batch` holds its ops in `ops` ([OPS-12]), which carry no `op_id`. `effects` and `deleted` are
-// set only on an applied delete: the line conversions it made and the children it removed
-// ([SYNC-11b], [ROOM-6d], [LINE-4b]).
+// set only on an applied delete: the line conversions and frame releases it made and the children
+// it removed ([SYNC-11b], [ROOM-6d], [LINE-4b], [FRAME-7b]).
 Op :: struct {
 	op_id:    string,
 	type:     Op_Type,
@@ -36,7 +36,8 @@ Op :: struct {
 	deleted:  []string,
 }
 
-// Effects are the line conversions a delete makes to other objects ([LINE-4b]).
+// Effects are the changes a delete makes to other objects: line conversions ([LINE-4b]), then a
+// deleted frame's releases ([FRAME-7b]).
 Op_Applied :: struct {
 	seq:       i64,
 	client_id: string,
@@ -65,11 +66,11 @@ Op_Rejection :: enum {
 	immutable_field,
 	kind_mismatch,
 	invalid_size,
-	parent_not_room,
+	parent_not_container,
 	invalid_attachment,
 	invalid_line,
 	invalid_polygon,
-	room_cannot_have_parent,
+	invalid_parent,
 	rotation_not_allowed,
 	parent_without_coordinates,
 	unknown_image,
@@ -292,8 +293,8 @@ validate_placed_object :: proc(chambers: ^Chambers, chamber: ^Chamber, object: O
 		return rejection
 	}
 
-	if object.parent != "" && !is_live_room(chamber, object.parent) {
-		return .parent_not_room
+	if rejection := validate_parent(chamber, object); rejection != .none {
+		return rejection
 	}
 
 	switch props in object.props {
@@ -331,10 +332,42 @@ validate_placed_object :: proc(chambers: ^Chambers, chamber: ^Chamber, object: O
 		if props_replaced && !valid_color(props.color) {
 			return .invalid_payload
 		}
+
+	case Frame_Props:
+		if props_replaced && !valid_color(props.color) {
+			return .invalid_payload
+		}
 	}
 
 	return .none
 }
+
+// The hierarchy is at most frame, room, object ([ROOM-1], [FRAME-1]): a frame has no parent, a
+// room's parent is a frame, and any other object's parent is a room or a frame ([OPS-14], [OPS-15]).
+@(private = "file")
+validate_parent :: proc(chamber: ^Chamber, object: Object) -> Op_Rejection {
+	if object.parent == "" {
+		return .none
+	}
+
+	if object.kind == .frame {
+		return .invalid_parent
+	}
+
+	parent, live := chamber.objects[object.parent]
+	if !live || parent.kind not_in CONTAINER_KINDS {
+		return .parent_not_container
+	}
+
+	if object.kind == .room && parent.kind == .room {
+		return .invalid_parent
+	}
+
+	return .none
+}
+
+@(private = "file")
+CONTAINER_KINDS :: bit_set[Object_Kind]{.room, .frame}
 
 // [OBJ-13]: `#` and six ASCII hex digits, in either case.
 valid_color :: proc(color: string) -> bool {
@@ -355,10 +388,6 @@ valid_color :: proc(color: string) -> bool {
 
 @(private = "file")
 validate_structural_placement :: proc(object: Object) -> Op_Rejection {
-	if object.parent != "" && object.kind == .room {
-		return .room_cannot_have_parent
-	}
-
 	if object.kind in STRUCTURAL_KINDS && object.rot != 0 {
 		return .rotation_not_allowed
 	}
@@ -368,7 +397,7 @@ validate_structural_placement :: proc(object: Object) -> Op_Rejection {
 
 // The kinds that never rotate ([OBJ-5b]).
 @(private = "file")
-STRUCTURAL_KINDS :: bit_set[Object_Kind]{.room, .line, .poi}
+STRUCTURAL_KINDS :: bit_set[Object_Kind]{.room, .frame, .line, .poi}
 
 // [OBJ-16]: 3 to 64 vertices within the box, and only on a polygon.
 @(private = "file")
@@ -408,7 +437,7 @@ validate_line :: proc(chamber: ^Chamber, line: Line_Props) -> Op_Rejection {
 		}
 
 		object, live := chamber.objects[attached.object]
-		if !live || object.kind == .line {
+		if !live || object.kind == .line || object.kind == .frame {
 			return .invalid_attachment
 		}
 	}
@@ -438,13 +467,6 @@ validate_image_file :: proc(chambers: ^Chambers, chamber_id: string, file: strin
 	}
 
 	return .storage_failed
-}
-
-@(private = "file")
-is_live_room :: proc(chamber: ^Chamber, id: string) -> bool {
-	object, live := chamber.objects[id]
-
-	return live && object.kind == .room
 }
 
 @(private = "file")
@@ -544,6 +566,9 @@ delete_object :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^
 	touch(touched, chamber, op.id)
 	children := deleted_children(chamber, current)
 	effects = release_object(chambers, chamber, current, children, touched)
+	if current.kind == .frame {
+		effects = release_frame_children(chambers, chamber, current, effects, touched)
+	}
 
 	for id in children {
 		child := chamber.objects[id]
@@ -559,7 +584,7 @@ delete_object :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^
 	return applied, effects, false, .none
 }
 
-// A room's children go with it ([ROOM-6c]); rooms themselves can never be children ([ROOM-6e]),
+// A room's children go with it ([ROOM-6c]); a room is never a room's child ([ROOM-6e]),
 // so there is no deeper chain to follow.
 @(private = "file")
 deleted_children :: proc(chamber: ^Chamber, deleted: Object) -> []string {
@@ -606,6 +631,28 @@ release_object :: proc(chambers: ^Chambers, chamber: ^Chamber, deleted: Object, 
 	}
 
 	return apply_effects(chambers, chamber, effects[:], touched)
+}
+
+// A deleted frame's direct children become world-parented where they stand, after the line
+// conversions, in id order ([FRAME-7], [FRAME-7b]). No line attaches to a frame ([LINE-2]), so no
+// release names an object a conversion already patched.
+@(private = "file")
+release_frame_children :: proc(chambers: ^Chambers, chamber: ^Chamber, frame: Object, conversions: []Effect, touched: ^Touched) -> []Effect {
+	releases := make([dynamic]Effect, context.temp_allocator)
+	for id, object in chamber.objects {
+		if object.parent == frame.id {
+			anchor := world_anchor(chamber, object)
+			append(&releases, Effect{strings.clone(id, context.temp_allocator), Object_Patch{parent = "", x = anchor.x, y = anchor.y}})
+		}
+	}
+
+	released := apply_effects(chambers, chamber, releases[:], touched)
+
+	effects := make([dynamic]Effect, 0, len(conversions) + len(released), context.temp_allocator)
+	append(&effects, ..conversions)
+	append(&effects, ..released)
+
+	return effects[:]
 }
 
 // An object going away in this delete, with the center its attached line ends last saw.
@@ -682,13 +729,25 @@ world_center :: proc(chamber: ^Chamber, object: Object) -> [2]f64 {
 	return world_anchor(chamber, object) + {object.w / 2, object.h / 2}
 }
 
-// A child's anchor is relative to its room's ([OBJ-2b]).
+// A child's anchor is relative to its parent's, and an object in a framed room is two levels deep
+// ([OBJ-2b]); the hierarchy goes no deeper ([ROOM-1]).
 @(private = "file")
 world_anchor :: proc(chamber: ^Chamber, object: Object) -> [2]f64 {
 	anchor := [2]f64{object.x, object.y}
 
-	if room, parented := chamber.objects[object.parent]; parented && object.parent != "" {
-		anchor += {room.x, room.y}
+	parent_id := object.parent
+	for _ in 0 ..< 2 {
+		if parent_id == "" {
+			break
+		}
+
+		parent, parented := chamber.objects[parent_id]
+		if !parented {
+			break
+		}
+
+		anchor += {parent.x, parent.y}
+		parent_id = parent.parent
 	}
 
 	return anchor

@@ -1,4 +1,4 @@
-import type { BoardObject, LineBend, PoiObject, PoiProps, LineEnd, LineObject, NoteObject, OpEvent, RoomObject, RoomProps } from "../src/domain/wire";
+import type { BoardObject, FrameObject, FrameProps, LineBend, PoiObject, PoiProps, LineEnd, LineObject, NoteObject, OpEvent, RoomObject, RoomProps } from "../src/domain/wire";
 
 export function room(id: string, x: number, y: number, w: number, h: number, extra: Partial<RoomObject> = {}, props: Partial<RoomProps> = {}): RoomObject {
   return { id, kind: "room", parent: "", x, y, w, h, rot: 0, z: 1, props: { shape: "rect", label: "", color: "#d9d2c3", ...props }, ...extra };
@@ -18,6 +18,10 @@ export function point(id: string, x: number, y: number, extra: Partial<PoiObject
 
 export function line(id: string, x: number, y: number, ends: LineEnd[], extra: Partial<LineObject> = {}, bends: LineBend[] = []): LineObject {
   return { id, kind: "line", parent: "", x, y, w: 0, h: 0, rot: 0, z: 1, props: { weight: "fine", dash: "solid", color: "#6b5b45", label: "", points: ends, ...(bends.length > 0 ? { bends } : {}) }, ...extra };
+}
+
+export function frame(id: string, x: number, y: number, w: number, h: number, extra: Partial<FrameObject> = {}, props: Partial<FrameProps> = {}): FrameObject {
+  return { id, kind: "frame", parent: "", x, y, w, h, rot: 0, z: 1, props: { weight: "fine", dash: "dashed", color: "#4a4036", label: "", ...props }, ...extra };
 }
 
 export function objectsOf(...objects: BoardObject[]): Map<string, BoardObject> {

@@ -70,7 +70,7 @@ handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.
 	case .storage_failed:
 		respond_failure(response)
 
-	case .invalid_name, .immutable_field, .kind_mismatch, .invalid_size, .parent_not_room, .invalid_attachment, .invalid_line, .invalid_polygon, .room_cannot_have_parent, .rotation_not_allowed, .parent_without_coordinates, .unknown_image, .object_quota_exceeded:
+	case .invalid_name, .immutable_field, .kind_mismatch, .invalid_size, .parent_not_container, .invalid_attachment, .invalid_line, .invalid_polygon, .invalid_parent, .rotation_not_allowed, .parent_without_coordinates, .unknown_image, .object_quota_exceeded:
 		code, _ := reflect.enum_name_from_value(rejection)
 		respond_error(response, code, .Unprocessable_Content)
 	}
@@ -358,6 +358,16 @@ parse_props :: proc(fields: json.Object, kind: core.Object_Kind) -> (props: core
 			natural_h = required_integer(fields, "natural_h", &ok),
 			label     = required_string(fields, "label", &ok),
 			label_at  = parse_label_offset(fields, &ok),
+		}
+
+	case .frame:
+		ok = has_names(fields, {"weight", "dash", "color", "label"}, {"label_at"})
+		props = core.Frame_Props {
+			weight   = required_enum(core.Line_Weight, fields, "weight", &ok),
+			dash     = required_enum(core.Line_Dash, fields, "dash", &ok),
+			color    = required_string(fields, "color", &ok),
+			label    = required_string(fields, "label", &ok),
+			label_at = parse_label_offset(fields, &ok),
 		}
 
 	case .line:

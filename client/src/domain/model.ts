@@ -4,12 +4,13 @@ import { appliedOps } from "./batch";
 import type { AppliedOp } from "./batch";
 import { GRID_PERIOD, MIN_POLYGON_POINTS, fittedPolygon, gridPoint, presetPoints, worldAnchor } from "./geometry";
 import type { Objects } from "./geometry";
-import { LINE_PROPS } from "./lines";
+import { LINE_PROPS, lineStyle } from "./lines";
 import { PX_PER_UNIT } from "./view";
 import type {
   BoardObject,
   ChamberMeta,
   Effect,
+  FrameProps,
   NewObject,
   ObjectPatch,
   OpEvent,
@@ -59,8 +60,13 @@ const SHAPES_OF: Record<BoxKind, readonly string[]> = {
 
 const IMAGE_LONGER_SIDE = 10 * GRID_PERIOD;
 
-export function defaultColorOf(kind: "room" | "note" | "line" | "poi"): string {
+// A new frame's border and label ([FRAME-10]).
+const FRAME_PROPS = { weight: "fine", dash: "dashed", color: "#4a4036", label: "" } as const satisfies FrameProps;
+
+export function defaultColorOf(kind: "room" | "note" | "line" | "poi" | "frame"): string {
   switch (kind) {
+    case "frame":
+      return FRAME_PROPS.color;
     case "room":
     case "poi":
       return BOX_PROPS[kind]().color;
@@ -72,7 +78,7 @@ export function defaultColorOf(kind: "room" | "note" | "line" | "poi"): string {
 }
 
 // The options a placing tool starts with, the fields its popover shows ([UI-33]).
-export function defaultStyleOf(kind: "room" | "poi" | "line"): Style {
+export function defaultStyleOf(kind: "room" | "poi" | "line" | "frame"): Style {
   switch (kind) {
     case "room":
     case "poi": {
@@ -82,6 +88,8 @@ export function defaultStyleOf(kind: "room" | "poi" | "line"): Style {
     }
     case "line":
       return { weight: LINE_PROPS.weight, dash: LINE_PROPS.dash, color: LINE_PROPS.color };
+    case "frame":
+      return { weight: FRAME_PROPS.weight, dash: FRAME_PROPS.dash, color: FRAME_PROPS.color };
   }
 }
 
@@ -214,6 +222,22 @@ export function newBox<K extends BoxKind>(kind: K, id: string, from: Point, to: 
     rot: 0,
     props: styled.shape === "poly" ? { ...styled, points: presetPoints("rect") } : styled,
   } as NewOf<K>;
+}
+
+// The frame a drag from `from` to `to` with the frame tool set to `style` draws, always world-parented ([FRAME-3c]),
+// with the border the tool names and an empty label ([FRAME-10]).
+export function newFrame(id: string, from: Point, to: Point, style: Style = {}): Extract<NewObject, { kind: "frame" }> {
+  return {
+    id,
+    kind: "frame",
+    parent: "",
+    x: Math.min(from.x, to.x),
+    y: Math.min(from.y, to.y),
+    w: Math.abs(to.x - from.x),
+    h: Math.abs(to.y - from.y),
+    rot: 0,
+    props: { ...lineStyle(style, FRAME_PROPS), label: FRAME_PROPS.label },
+  };
 }
 
 // In world units, the size a click places when the tool options name none: a room four by three squares, a POI half

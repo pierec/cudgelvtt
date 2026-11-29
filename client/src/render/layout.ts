@@ -6,11 +6,11 @@ import type { Objects, Outline } from "../domain/geometry";
 import { lineShape, orderedDecorations } from "../domain/lines";
 import { drawOrder } from "../domain/order";
 import { PX_PER_UNIT } from "../domain/view";
-import type { BoardObject, PoiObject, ImageObject, LabelOffset, LineDash, LineObject, NoteObject, Point, RoomObject } from "../domain/wire";
+import type { BoardObject, FrameObject, PoiObject, ImageObject, LabelOffset, LineDash, LineObject, NoteObject, Point, RoomObject } from "../domain/wire";
 import { headingSize, layoutNoteText } from "./note-text";
 import type { HeadingLevel } from "./note-text";
 import type { NoteLine } from "./note-text";
-import { DEFAULT_NOTE_SIZE, fontSize, IMAGE_LABEL_GAP_RATIO, IMAGE_LABEL_SIZE, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_DECORATION_PIXELS, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, LINE_TICK_ALONG, LINE_WEIGHT_PIXELS, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
+import { DEFAULT_NOTE_SIZE, FRAME_LABEL_INSET_RATIO, FRAME_LABEL_SIZE, fontSize, IMAGE_LABEL_GAP_RATIO, IMAGE_LABEL_SIZE, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_DECORATION_PIXELS, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, LINE_TICK_ALONG, LINE_WEIGHT_PIXELS, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
 
 // `mono` measures in the note font ([OBJ-9e]); otherwise in the label font.
 export type TextMeasure = (text: string, size: number, face?: "mono") => number;
@@ -73,7 +73,14 @@ export interface LineItem extends ItemBase, Labelled {
   ticks?: [Point, Point][];
 }
 
-export type RenderItem = OutlinedItem | ImageItem | NoteItem | LineItem;
+// A frame is drawn as its border alone, `width` wide and dashed like a line, its label set into the top edge.
+export interface FrameItem extends ItemBase, Labelled {
+  kind: "frame";
+  width: number;
+  dash: LineDash;
+}
+
+export type RenderItem = OutlinedItem | ImageItem | NoteItem | LineItem | FrameItem;
 
 export type BoxItem = Exclude<RenderItem, LineItem>;
 
@@ -130,7 +137,7 @@ export function createLayout(textMeasure: TextMeasure): Layout {
 
 // A line's width and a POI's dot are sized for the scale they are laid out at ([UI-31]).
 function scaleDependent(object: BoardObject): boolean {
-  return object.kind === "line" || object.kind === "poi";
+  return object.kind === "line" || object.kind === "poi" || object.kind === "frame";
 }
 
 function stillLaidOut(cached: LaidOut, object: BoardObject, objects: Objects, scale: number): boolean {
@@ -233,7 +240,20 @@ function renderItem(object: BoardObject, objects: Objects, textMeasure: TextMeas
       return noteItem(base, object, textMeasure);
     case "image":
       return imageItem(base, object, textMeasure);
+    case "frame":
+      return frameItem(base, object, textMeasure, scale);
   }
+}
+
+// A frame's label sits on its top edge near the left corner, like a fieldset's legend.
+function frameItem(base: ItemBase, object: FrameObject, textMeasure: TextMeasure, scale: number): FrameItem {
+  const width = (LINE_WEIGHT_PIXELS[object.props?.weight] as number | undefined ?? LINE_WEIGHT_PIXELS.fine) / scale;
+  const [topLeft] = base.corners;
+  const text = String(object.props?.label ?? "");
+  const textWidth = text ? textMeasure(text, FRAME_LABEL_SIZE) : 0;
+  const legend = { x: topLeft.x + FRAME_LABEL_SIZE * FRAME_LABEL_INSET_RATIO + textWidth / 2, y: topLeft.y };
+
+  return { ...base, kind: "frame", width, dash: object.props?.dash ?? "dashed", ...labelOf(object.props, legend, FRAME_LABEL_SIZE, textMeasure) };
 }
 
 // An image's label is centered just below the upright box bounding its rotated corners, and is never rotated ([UI-39]).

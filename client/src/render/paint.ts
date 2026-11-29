@@ -12,7 +12,7 @@ import type { BeckonGlow } from "./beckon";
 import { gridLines } from "./grid";
 import type { Handle } from "./handles";
 import { noteLineAdvance, outlinePoints } from "./layout";
-import type { ItemLabel, LineItem, NoteItem, OutlinedItem, RenderItem, TextMeasure } from "./layout";
+import type { FrameItem, ItemLabel, LineItem, NoteItem, OutlinedItem, RenderItem, TextMeasure } from "./layout";
 import { lineSize, weightRuns } from "./note-text";
 import type { LabelText, Overlay, StrokeShown } from "./overlay";
 import type { Palette } from "./palette";
@@ -153,6 +153,9 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: 
 
   for (const item of renderList.filter((candidate) => selection.includes(candidate.id))) {
     drawSelectionMark(context, item, zoom);
+    if (item.kind === "frame") {
+      drawFrameLabel(context, item, objects.get(item.id), palette);
+    }
   }
 
   drawHandlesOf(context, handles, zoom);
@@ -533,6 +536,12 @@ function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: B
     return;
   }
 
+  if (item.kind === "frame") {
+    drawFrameBorder(context, item, object, palette, 1 / zoom);
+    drawFrameLabel(context, item, object, palette);
+    return;
+  }
+
   context.beginPath();
   traceOutline(context, item);
 
@@ -584,8 +593,9 @@ function tracePolygon(context: CanvasRenderingContext2D, vertices: readonly Poin
   context.closePath();
 }
 
-// Ink with a paper halo, legible on an object's fill and on the bare board alike.
-function drawLabel(context: CanvasRenderingContext2D, label: Pick<ItemLabel, "text" | "x" | "y" | "size">, palette: Palette): void {
+// Ink with a paper halo, legible on an object's fill, the bare board and a frame's border alike; a frame's label takes the
+// frame's ink.
+function drawLabel(context: CanvasRenderingContext2D, label: Pick<ItemLabel, "text" | "x" | "y" | "size">, palette: Palette, ink = palette.text): void {
   const size = label.size;
 
   context.save();
@@ -598,14 +608,14 @@ function drawLabel(context: CanvasRenderingContext2D, label: Pick<ItemLabel, "te
   context.strokeStyle = palette.background;
   context.strokeText(label.text, 0, 0);
 
-  context.fillStyle = palette.text;
+  context.fillStyle = ink;
   context.fillText(label.text, 0, 0);
   context.restore();
 }
 
 // A dotted line's dots are round and never thinner than DOT_MIN_PIXELS, so a hairline's still show. `pixel` is the
 // world size of a CSS pixel.
-function strokeDash(context: CanvasRenderingContext2D, item: LineItem, pixel: number): void {
+function strokeDash(context: CanvasRenderingContext2D, item: Pick<LineItem, "width" | "dash">, pixel: number): void {
   context.lineJoin = "round";
   context.lineWidth = item.width;
 
@@ -621,6 +631,35 @@ function strokeDash(context: CanvasRenderingContext2D, item: LineItem, pixel: nu
   }
 
   context.stroke();
+}
+
+// A frame is its border alone, with no fill. `pixel` is the world size of a CSS pixel.
+function drawFrameBorder(context: CanvasRenderingContext2D, item: FrameItem, object: BoardObject | undefined, palette: Palette, pixel: number): void {
+  context.save();
+  context.beginPath();
+  tracePolygon(context, item.corners);
+  context.strokeStyle = colorOf(object) || palette.outline;
+  strokeDash(context, item, pixel);
+  context.restore();
+}
+
+// A frame's label is drawn as every label is, in the frame's ink, over a patch of paper reaching a halo past its box: a border may
+// run through the label wherever it is dragged, and a halo traced around the glyphs alone leaves it showing between
+// letters and words. A selected frame's label is drawn again over its selection mark, which runs along the border too.
+function drawFrameLabel(context: CanvasRenderingContext2D, item: FrameItem, object: BoardObject | undefined, palette: Palette): void {
+  const label = item.label;
+  if (!label) {
+    return;
+  }
+
+  const halo = label.size * LABEL_HALO_RATIO;
+
+  context.save();
+  context.fillStyle = palette.background;
+  context.fillRect(label.x - label.width / 2 - halo, label.y - label.size / 2 - halo, label.width + 2 * halo, label.size + 2 * halo);
+  context.restore();
+
+  drawLabel(context, label, palette, colorOf(object) || palette.text);
 }
 
 // A line's stroke, or its two rails in place of it ([LINE-8]).

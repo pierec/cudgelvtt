@@ -1,7 +1,7 @@
 // Hit-testing against the render list, in world coordinates.
 
 import { distanceToPath } from "../domain/curve";
-import { outlineContains } from "../domain/geometry";
+import { labelContains, outlineContains } from "../domain/geometry";
 import type { Outline } from "../domain/geometry";
 import type { Point } from "../domain/wire";
 import { outlinePoints } from "./layout";
@@ -59,9 +59,17 @@ function nearestEnd(path: readonly Point[], point: Point): "first" | "last" | un
   return end;
 }
 
+// A frame is hit on its drawn border, within reach as a line is, and on its drawn label, never in its interior
+// ([FRAME-11]).
 function itemHit(item: RenderItem, point: Point, lineReach: number): boolean {
   if (item.kind === "line") {
     return distanceToPath(item.path, point) <= item.width / 2 + lineReach;
+  }
+
+  if (item.kind === "frame") {
+    const border = [...item.corners, item.corners[0] as Point];
+
+    return distanceToPath(border, point) <= item.width / 2 + lineReach || (item.label !== undefined && labelContains(item.label, point));
   }
 
   const outline: Outline =

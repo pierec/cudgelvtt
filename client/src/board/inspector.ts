@@ -1,6 +1,6 @@
 // What the popover is titled with: the placing tool's kind, or what is selected ([UI-61]).
 
-const KIND_NAMES: Record<string, string> = { room: "room", poi: "POI", line: "line", note: "note", image: "image" };
+const KIND_NAMES: Record<string, string> = { room: "room", poi: "POI", line: "line", note: "note", image: "image", frame: "frame" };
 
 export type Layer = "beneath" | "atop";
 
@@ -16,7 +16,7 @@ export function layerOf(kind: string): Layer {
 }
 
 export const LAYER_TOOLTIPS: Record<Layer, string> = {
-  beneath: "drawn beneath every POI, note, line and image",
+  beneath: "drawn beneath every POI, note, line, image and frame",
   atop: "drawn atop every room",
 };
 
