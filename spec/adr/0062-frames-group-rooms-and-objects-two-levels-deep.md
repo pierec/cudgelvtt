@@ -1,6 +1,6 @@
 # 0062. Frames group rooms and objects two levels deep
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
 
 ## Context

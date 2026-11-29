@@ -1,6 +1,6 @@
 # 0063. A frame delete releases its children through effects
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
 
 ## Context
