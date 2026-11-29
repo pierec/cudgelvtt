@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 612/612. Scenarios passing: 1117/1117.
+IDs green: 618/638. Scenarios passing: 1164/1188.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -72,7 +72,7 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | SKULL-19 | GREEN | 1 | ui |
 | SKULL-20 | GREEN | 2 | ui |
 | SKULL-21 | GREEN | 2 | ui |
-| BECKON-1 | GREEN | 3 | ui |
+| BECKON-1 | RED | 4 | ui |
 | BECKON-1b | GREEN | 1 | ui |
 | BECKON-2 | GREEN | 3 | http, ui |
 | BECKON-3 | GREEN | 1 | ui |
@@ -103,12 +103,12 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | OBJ-1c | GREEN | 1 | http |
 | OBJ-1b | GREEN | 1 | ui |
 | OBJ-2 | GREEN | 1 | http |
-| OBJ-2b | GREEN | 4 | http, ui |
+| OBJ-2b | GREEN | 6 | http, ui |
 | OBJ-3 | GREEN | 1 | http |
 | OBJ-4 | GREEN | 2 | http |
 | OBJ-4b | GREEN | 1 | http |
 | OBJ-4c | GREEN | 1 | ui |
-| OBJ-4d | GREEN | 3 | ui |
+| OBJ-4d | GREEN | 4 | ui |
 | OBJ-5 | GREEN | 2 | http, ui |
 | OBJ-5b | GREEN | 1 | http |
 | OBJ-6 | GREEN | 1 | http |
@@ -140,35 +140,60 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | OBJ-15 | GREEN | 4 | http |
 | OBJ-15b | GREEN | 3 | http, ui |
 | OBJ-16 | GREEN | 3 | http, ui |
-| OBJ-17 | GREEN | 1 | http |
+| OBJ-17 | GREEN | 2 | http, ui |
+| OBJ-18 | GREEN | 2 | http |
 | ROOM-1 | GREEN | 3 | http, ui |
 | ROOM-1b | GREEN | 2 | http, ui |
 | ROOM-2 | GREEN | 3 | ui |
-| ROOM-2b | GREEN | 6 | ui |
+| ROOM-2b | RED | 7 | ui |
 | ROOM-3 | GREEN | 7 | ui |
-| ROOM-3b | GREEN | 1 | ui |
+| ROOM-3b | GREEN | 2 | ui |
 | ROOM-3c | GREEN | 1 | ui |
-| ROOM-3d | GREEN | 2 | ui |
-| ROOM-3e | GREEN | 2 | http, ui |
+| ROOM-3d | GREEN | 3 | ui |
+| ROOM-3e | RED | 3 | http, ui |
 | ROOM-4 | GREEN | 5 | http, ui |
 | ROOM-5 | GREEN | 5 | http, ui |
 | ROOM-6c | GREEN | 10 | http, ui |
 | ROOM-6d | GREEN | 3 | http, ui |
 | ROOM-6e | GREEN | 1 | http |
 | ROOM-7 | GREEN | 1 | http |
+| ROOM-7b | RED | 4 | ui |
 | ROOM-8 | GREEN | 2 | ui |
-| ROOM-8b | GREEN | 1 | ui |
+| ROOM-8b | GREEN | 2 | ui |
 | ROOM-10b | GREEN | 1 | ui |
 | ROOM-10f | GREEN | 4 | ui |
-| LINE-2 | GREEN | 2 | http |
+| FRAME-1 | GREEN | 2 | http |
+| FRAME-2 | RED | 2 | ui |
+| FRAME-3 | RED | 3 | ui |
+| FRAME-3b | RED | 3 | ui |
+| FRAME-3c | GREEN | 1 | ui |
+| FRAME-4 | RED | 4 | ui |
+| FRAME-4b | GREEN | 2 | ui |
+| FRAME-4c | GREEN | 1 | ui |
+| FRAME-5 | GREEN | 2 | ui |
+| FRAME-6 | RED | 2 | http, ui |
+| FRAME-7 | GREEN | 4 | http, ui |
+| FRAME-7b | GREEN | 2 | http |
+| FRAME-8 | GREEN | 2 | ui |
+| FRAME-9 | GREEN | 1 | ui |
+| FRAME-10 | GREEN | 1 | ui |
+| FRAME-11 | GREEN | 3 | ui |
+| FRAME-11b | RED | 6 | ui |
+| FRAME-12 | RED | 1 | ui |
+| FRAME-13 | RED | 2 | ui |
+| FRAME-14 | GREEN | 1 | ui |
+| FRAME-14b | GREEN | 1 | ui |
+| FRAME-15 | GREEN | 3 | ui |
+| FRAME-16 | GREEN | 1 | ui |
+| LINE-2 | GREEN | 3 | http |
 | LINE-3 | GREEN | 2 | http |
 | LINE-3b | GREEN | 7 | http, ui |
-| LINE-4 | GREEN | 4 | http |
+| LINE-4 | GREEN | 5 | http |
 | LINE-4b | GREEN | 3 | http, ui |
 | LINE-4c | GREEN | 2 | http, ui |
 | LINE-4d | GREEN | 1 | http |
 | LINE-4e | GREEN | 1 | http |
-| LINE-5 | GREEN | 10 | ui |
+| LINE-5 | GREEN | 11 | ui |
 | LINE-5b | GREEN | 3 | ui |
 | LINE-5c | GREEN | 4 | ui |
 | LINE-6 | GREEN | 2 | ui |
@@ -192,8 +217,6 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | OPS-9 | GREEN | 2 | http |
 | OPS-9b | GREEN | 2 | http |
 | OPS-10 | GREEN | 1 | http |
-| OPS-10a | GREEN | 3 | http |
-| OPS-10b | GREEN | 1 | http |
 | OPS-10f | GREEN | 1 | http |
 | OPS-10g | GREEN | 1 | http |
 | OPS-10h | GREEN | 1 | http |
@@ -206,21 +229,23 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | OPS-10s | GREEN | 2 | http |
 | OPS-10t | GREEN | 3 | http |
 | OPS-10x | GREEN | 3 | http |
-| OPS-10y | GREEN | 3 | http |
+| OPS-10y | GREEN | 4 | http |
 | OPS-10z | GREEN | 5 | http |
 | OPS-11 | GREEN | 1 | http |
-| OPS-12 | GREEN | 2 | http |
+| OPS-12 | GREEN | 3 | http |
 | OPS-12b | GREEN | 1 | http |
 | OPS-12c | GREEN | 3 | http |
 | OPS-12d | GREEN | 2 | http |
 | OPS-12e | GREEN | 1 | http |
 | OPS-12f | GREEN | 1 | http |
 | OPS-13 | GREEN | 1 | http |
+| OPS-14 | GREEN | 4 | http |
+| OPS-15 | GREEN | 2 | http |
 | SYNC-1 | GREEN | 2 | http |
 | SYNC-2 | GREEN | 5 | http |
 | SYNC-2b | GREEN | 1 | http |
 | SYNC-3b | GREEN | 2 | http |
-| SYNC-3 | GREEN | 6 | http |
+| SYNC-3 | GREEN | 7 | http |
 | SYNC-4 | GREEN | 3 | http |
 | SYNC-5 | GREEN | 1 | http |
 | SYNC-6 | GREEN | 2 | http |
@@ -233,8 +258,8 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | SYNC-9b | GREEN | 1 | http |
 | SYNC-10 | GREEN | 1 | ui |
 | SYNC-11 | GREEN | 2 | http |
-| SYNC-11b | GREEN | 1 | http |
-| SYNC-12 | GREEN | 8 | ui |
+| SYNC-11b | GREEN | 2 | http |
+| SYNC-12 | RED | 9 | ui |
 | SYNC-13 | GREEN | 2 | ui |
 | SYNC-13b | GREEN | 2 | ui |
 | SYNC-13c | GREEN | 1 | ui |
@@ -257,14 +282,14 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | SYNC-16 | GREEN | 1 | ui |
 | SYNC-16b | GREEN | 2 | ui |
 | SYNC-16c | GREEN | 2 | ui |
-| SYNC-16d | GREEN | 2 | ui |
+| SYNC-16d | RED | 3 | ui |
 | SYNC-16e | GREEN | 2 | ui |
 | SYNC-16f | GREEN | 1 | ui |
 | SYNC-16g | GREEN | 2 | ui |
 | SYNC-16h | GREEN | 1 | ui |
 | UNDO-1 | GREEN | 3 | ui |
 | UNDO-2 | GREEN | 2 | ui |
-| UNDO-3 | GREEN | 2 | ui |
+| UNDO-3 | RED | 4 | ui |
 | UNDO-3b | GREEN | 1 | ui |
 | UNDO-4 | GREEN | 1 | ui |
 | UNDO-5 | GREEN | 1 | ui |
@@ -272,6 +297,7 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | UNDO-7 | GREEN | 2 | ui |
 | UNDO-7d | GREEN | 4 | ui |
 | UNDO-7c | GREEN | 3 | ui |
+| UNDO-7e | GREEN | 1 | ui |
 | UNDO-8 | GREEN | 3 | ui |
 | UNDO-8b | GREEN | 1 | ui |
 | UNDO-9 | GREEN | 1 | ui |
@@ -279,10 +305,10 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | UNDO-12 | GREEN | 2 | ui |
 | UNDO-13 | GREEN | 3 | ui |
 | UNDO-13b | GREEN | 1 | ui |
-| UNDO-14 | GREEN | 5 | ui |
+| UNDO-14 | RED | 6 | ui |
 | UNDO-14b | GREEN | 1 | ui |
 | UNDO-14c | GREEN | 1 | ui |
-| UNDO-15 | GREEN | 4 | ui |
+| UNDO-15 | GREEN | 5 | ui |
 | UNDO-16 | GREEN | 1 | ui |
 | UNDO-16b | GREEN | 2 | ui |
 | PER-1 | GREEN | 2 | http |
@@ -291,7 +317,7 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | PER-2c | GREEN | 1 | http |
 | PER-2e | GREEN | 1 | http |
 | PER-2f | GREEN | 1 | http |
-| PER-3 | GREEN | 10 | http |
+| PER-3 | GREEN | 11 | http |
 | PER-3b | GREEN | 2 | http |
 | PER-4 | GREEN | 2 | http |
 | PER-4b | GREEN | 2 | http |
@@ -380,12 +406,12 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | UI-5f | GREEN | 1 | ui |
 | UI-5g | GREEN | 2 | ui |
 | UI-7 | GREEN | 2 | ui |
-| UI-7d | GREEN | 1 | ui |
-| UI-7c | GREEN | 4 | ui |
+| UI-7d | RED | 2 | ui |
+| UI-7c | GREEN | 5 | ui |
 | UI-68 | GREEN | 5 | ui |
 | UI-68b | GREEN | 1 | ui |
 | UI-68c | GREEN | 1 | ui |
-| UI-7b | GREEN | 6 | ui |
+| UI-7b | GREEN | 7 | ui |
 | UI-8 | GREEN | 2 | ui |
 | UI-8b | GREEN | 13 | ui |
 | UI-8c | GREEN | 7 | ui |
@@ -425,14 +451,14 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | UI-22 | GREEN | 3 | ui |
 | UI-22b | GREEN | 3 | ui |
 | UI-22c | GREEN | 2 | ui |
-| UI-22e | GREEN | 2 | ui |
+| UI-22e | GREEN | 3 | ui |
 | UI-22d | GREEN | 3 | ui |
 | UI-24b | GREEN | 5 | ui |
 | UI-24c | GREEN | 3 | ui |
 | UI-24d | GREEN | 1 | ui |
-| UI-24e | GREEN | 3 | ui |
+| UI-24e | GREEN | 4 | ui |
 | UI-24f | GREEN | 3 | ui |
-| UI-24g | GREEN | 7 | ui |
+| UI-24g | GREEN | 8 | ui |
 | UI-24h | GREEN | 2 | ui |
 | UI-24j | GREEN | 6 | ui |
 | UI-24k | GREEN | 7 | ui |
@@ -443,7 +469,7 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | UI-24p | GREEN | 1 | ui |
 | UI-24q | GREEN | 1 | ui |
 | UI-24r | GREEN | 1 | ui |
-| UI-25 | GREEN | 2 | ui |
+| UI-25 | GREEN | 3 | ui |
 | UI-25b | GREEN | 3 | ui |
 | UI-25c | GREEN | 2 | ui |
 | UI-25d | GREEN | 1 | ui |
@@ -464,7 +490,7 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | UI-28c | GREEN | 4 | ui |
 | UI-28d | GREEN | 2 | ui |
 | UI-29 | GREEN | 2 | ui |
-| UI-30 | GREEN | 3 | ui |
+| UI-30 | GREEN | 4 | ui |
 | UI-30b | GREEN | 1 | ui |
 | UI-30c | GREEN | 1 | ui |
 | UI-31 | GREEN | 7 | ui |
@@ -476,7 +502,7 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | UI-32b | GREEN | 3 | ui |
 | UI-33 | GREEN | 8 | ui |
 | UI-33b | GREEN | 2 | ui |
-| UI-33c | GREEN | 8 | ui |
+| UI-33c | GREEN | 9 | ui |
 | UI-33d | GREEN | 8 | ui |
 | UI-33e | GREEN | 1 | ui |
 | UI-33f | GREEN | 2 | ui |
@@ -489,23 +515,23 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | UI-34f | GREEN | 1 | ui |
 | UI-34g | GREEN | 1 | ui |
 | UI-34h | GREEN | 4 | ui |
-| UI-34i | GREEN | 3 | ui |
+| UI-34i | RED | 4 | ui |
 | UI-34j | GREEN | 1 | ui |
 | UI-34k | GREEN | 2 | ui |
 | UI-34l | GREEN | 2 | ui |
 | UI-34m | GREEN | 3 | ui |
 | UI-34n | GREEN | 3 | ui |
 | UI-34o | GREEN | 1 | ui |
-| UI-34p | GREEN | 1 | ui |
+| UI-34p | RED | 2 | ui |
 | UI-35 | GREEN | 6 | ui |
 | UI-35b | GREEN | 2 | ui |
-| UI-36 | GREEN | 5 | ui |
+| UI-36 | GREEN | 6 | ui |
 | UI-36b | GREEN | 1 | ui |
 | UI-37 | GREEN | 1 | ui |
-| UI-37b | GREEN | 1 | ui |
+| UI-37b | GREEN | 2 | ui |
 | UI-37c | GREEN | 2 | ui |
 | UI-37d | GREEN | 1 | ui |
-| UI-37e | GREEN | 4 | ui |
+| UI-37e | GREEN | 5 | ui |
 | UI-37f | GREEN | 1 | ui |
 | UI-37g | GREEN | 3 | ui |
 | UI-38 | GREEN | 1 | ui |
@@ -544,8 +570,8 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | UI-47b | GREEN | 3 | ui |
 | UI-47c | GREEN | 3 | ui |
 | UI-47d | GREEN | 2 | ui |
-| UI-47e | GREEN | 2 | ui |
-| UI-48 | GREEN | 7 | ui |
+| UI-47e | GREEN | 3 | ui |
+| UI-48 | RED | 8 | ui |
 | UI-48b | GREEN | 1 | ui |
 | UI-48c | GREEN | 1 | ui |
 | UI-48d | GREEN | 3 | ui |
@@ -564,8 +590,8 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | UI-59 | GREEN | 2 | ui |
 | UI-79 | GREEN | 3 | ui |
 | UI-60 | GREEN | 7 | ui |
-| UI-61 | GREEN | 3 | ui |
-| UI-85 | GREEN | 3 | ui |
+| UI-61 | GREEN | 4 | ui |
+| UI-85 | GREEN | 4 | ui |
 | UI-85b | GREEN | 1 | ui |
 | UI-85c | GREEN | 1 | ui |
 | UI-62 | GREEN | 1 | ui |
@@ -663,6 +689,7 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | beckon.feature | A member who connects later receives no beckon | PASS |
 | beckon.feature | Another member sees a beckon on an object | PASS |
 | beckon.feature | A click on empty board beckons a spot | PASS |
+| beckon.feature | Beckoning a frame's empty interior beckons the frame | FAIL |
 | beckon.feature | A click inside a room beckons the room | PASS |
 | beckon.feature | A click on a line beckons the line | PASS |
 | beckon.feature | A beckon at an object in a room sends its world box | PASS |
@@ -810,11 +837,73 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | conf.feature | An operator's landing source replaces the default | PASS |
 | conf.feature | An empty landing source hides the link | PASS |
 | conf.feature | An empty landing source hides the login form's link | PASS |
+| frame.feature | A frame carries its border style and label | PASS |
+| frame.feature | Each kind but a frame can stand in a frame | PASS |
+| frame.feature | A frame cannot have a parent | PASS |
+| frame.feature | A deleted frame cannot take a child | PASS |
+| frame.feature | Deleting a frame releases its children where they stand | PASS |
+| frame.feature | A room keeps its children when its frame is deleted | PASS |
+| frame.feature | A frame delete carries each release as an effect | PASS |
+| frame.feature | A frame deleted in a batch carries its releases on that delete | PASS |
+| frame.feature | A frame deleted with one of its children releases the others | PASS |
+| frame.feature | A freed line end lands at an object's world center two levels deep | PASS |
+| frame.feature | Shrinking a frame keeps its children | PASS |
+| frame.feature | A note in a framed room is drawn two levels deep | PASS |
+| frame.feature | A frame is drawn above every room | PASS |
+| frame.feature | A frame brought to the front draws above a note | PASS |
+| frame.feature | A frame's label sits on its top edge near its left end | PASS |
+| frame.feature | Dragging a selected frame's label moves only the label | PASS |
+| frame.feature | A frame's border wins a click over the room beneath it | PASS |
+| frame.feature | A click on a frame's label selects the frame | PASS |
+| frame.feature | Dragging an unselected frame by its border moves it | PASS |
+| frame.feature | Moving a frame carries its rooms' children | PASS |
+| frame.feature | A selected frame's popover offers its border style and label | PASS |
+| frame.feature | Picking a dash for a frame sends one update | PASS |
+| frame.feature | A frame's swatch row holds the line inks | PASS |
+| frame.feature | The popover names a selected frame | PASS |
+| frame.feature | The popover names a frame's layer as atop | PASS |
+| frame.feature | An unconfirmed frame delete marks only the frame as deleting | PASS |
+| frame.feature | Deleting a selected frame leaves its children on the board | PASS |
+| frame.feature | A room dropped in a frame becomes its child | FAIL |
+| frame.feature | A room dragged out of every frame becomes world-parented | PASS |
+| frame.feature | A room straddling a frame's edge belongs where its center lies | FAIL |
+| frame.feature | A note dropped in a frame outside every room joins the frame | FAIL |
+| frame.feature | A note dropped in a framed room joins the room | PASS |
+| frame.feature | The smaller of two overlapping frames takes a dropped note | FAIL |
+| frame.feature | A room dropped in a larger framed room joins the frame | FAIL |
+| frame.feature | A line drawn inside a frame becomes its child | FAIL |
+| frame.feature | A frame dropped inside a larger frame stays world-parented | PASS |
+| frame.feature | Resizing a frame from its top-left corner leaves its children in place | FAIL |
+| frame.feature | Undoing a frame resize restores its children's coordinates | FAIL |
+| frame.feature | A moved frame's grandchild gets no patch of its own | PASS |
+| frame.feature | A pasted frame brings its rooms and their children | FAIL |
+| frame.feature | A frame's room selected with the frame is pasted once | FAIL |
+| frame.feature | A pasted frame adopts nothing | PASS |
+| frame.feature | A duplicated frame carries its children | FAIL |
+| frame.feature | Dragging with the frame tool draws a frame | PASS |
+| frame.feature | A drawn frame takes the default border | PASS |
+| frame.feature | A click with the frame tool adds nothing | PASS |
+| frame.feature | A frame drawn after picking a weight takes that weight | PASS |
+| frame.feature | Drawing a frame adopts the rooms and objects inside it | FAIL |
+| frame.feature | Drawing a frame sends its add and adoptions as one batch | FAIL |
+| frame.feature | Drawing a frame leaves a room's children in their room | PASS |
+| frame.feature | Drawing a frame leaves another frame's children | PASS |
+| frame.feature | Undoing a drawn frame returns its adopted objects to the world | PASS |
+| frame.feature | A drawn frame cannot be undone once another member moves an adopted object | FAIL |
+| frame.feature | A click in a frame's empty interior selects the frame | FAIL |
+| frame.feature | A room inside a frame wins a click over the frame | PASS |
+| frame.feature | The smallest frame holding a point takes the click | FAIL |
+| frame.feature | Shift-click in a selected frame's interior removes it from the selection | FAIL |
+| frame.feature | A drag in an unselected frame's interior selects by box | PASS |
+| frame.feature | A drag in a selected frame's interior moves the selection | FAIL |
+| frame.feature | A drag in a small frame within a selected frame moves the selected one | FAIL |
+| frame.feature | The note tool places a note in a frame's interior | FAIL |
 | line.feature | A line can be added inside a room | PASS |
 | line.feature | A line can be moved into a room | PASS |
 | line.feature | A line naming a note as its parent is refused | PASS |
 | line.feature | A line end can attach to any other kind of object | PASS |
 | line.feature | A line end cannot attach to another line | PASS |
+| line.feature | A line end cannot attach to a frame | PASS |
 | line.feature | The snapshot keeps the attachment reference | PASS |
 | line.feature | A room move leaves the attachment reference untouched | PASS |
 | line.feature | A room move sends no line op | PASS |
@@ -835,6 +924,7 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | line.feature | Releasing an end over an object attaches it | PASS |
 | line.feature | A freshly drawn line attaches its last end | PASS |
 | line.feature | A freshly drawn line attaches its first end | PASS |
+| line.feature | A line end released on a frame's border stays free | PASS |
 | line.feature | The topmost object under the end wins | PASS |
 | line.feature | An object under the end wins over a nearer one | PASS |
 | line.feature | The nearest outline wins near several objects | PASS |
@@ -1025,6 +1115,7 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | per.feature | A crash under load leaves consistent state | PASS |
 | per.feature | A restart preserves objects | PASS |
 | per.feature | A restart keeps a line's decorations | PASS |
+| per.feature | A restart keeps a frame and its children | PASS |
 | per.feature | A restart keeps a cascaded delete | PASS |
 | per.feature | A restart preserves chamber meta | PASS |
 | per.feature | A restart continues the seq sequence | PASS |
@@ -1083,7 +1174,7 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | room.feature | A low-z child draws above a high-z room | PASS |
 | room.feature | A high-z room draws below a POI | PASS |
 | room.feature | A note cannot be the parent of an object | PASS |
-| room.feature | A room cannot have a parent | PASS |
+| room.feature | A room cannot stand in a room | PASS |
 | room.feature | A POI can stand in a room | PASS |
 | room.feature | A reparent patch needs both coordinates | PASS |
 | room.feature | A complete reparent patch applies | PASS |
@@ -1096,6 +1187,8 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | room.feature | Deleting a room clears its children from the deleter's board | PASS |
 | room.feature | Deleting a room removes the lines inside it | PASS |
 | room.feature | Deleting a room clears its lines from the deleter's board | PASS |
+| room.feature | Resizing a room from its top-left corner leaves its children in place | FAIL |
+| room.feature | Undoing a room resize restores its children's coordinates | FAIL |
 | room.feature | Shrinking a room strands children without changing them | PASS |
 | room.feature | A rect POI is drawn by its outline | PASS |
 | room.feature | A polygon room is drawn through its points | PASS |
@@ -1191,6 +1284,7 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | sync.feature | Two unposted edits send one patch | PASS |
 | sync.feature | An unposted add and delete send nothing | PASS |
 | sync.feature | A cancelled room add drops its children | PASS |
+| sync.feature | A cancelled frame add drops its children | FAIL |
 | sync.feature | A peer's edit leaves an unposted move intact | PASS |
 | sync.feature | Two unposted group moves send two batches | PASS |
 | sync.feature | A merged undo keeps its redo step | PASS |
@@ -1473,6 +1567,7 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | ui.feature | Another chamber keeps its own recent colors | PASS |
 | ui.feature | The default swatch restores a kind's default color | PASS |
 | ui.feature | Placing a room returns to the select tool | PASS |
+| ui.feature | Drawing a frame returns to the select tool | PASS |
 | ui.feature | Placing a POI returns to the select tool | PASS |
 | ui.feature | Finishing a polygon returns to the select tool | PASS |
 | ui.feature | Abandoning a polygon keeps the room tool | PASS |
@@ -1497,6 +1592,7 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | ui.feature | Shift-click with the line tool extends the selection | PASS |
 | ui.feature | Shift-click with the POI tool extends the selection | PASS |
 | ui.feature | Drawing a room shows its size | PASS |
+| ui.feature | Drawing a frame shows its size | PASS |
 | ui.feature | Resizing a POI shows its size | PASS |
 | ui.feature | Resizing an image shows its size | PASS |
 | ui.feature | Resizing a note shows its size | PASS |
@@ -1714,6 +1810,7 @@ IDs green: 612/612. Scenarios passing: 1117/1117.
 | undo.feature | Undoing a room delete sends one batch, room first | PASS |
 | undo.feature | Undoing a room delete restores its lines after their objects | PASS |
 | undo.feature | Undoing a room delete restores a child's freed line | PASS |
+| undo.feature | Undoing a frame delete returns its children to it | PASS |
 | undo.feature | A re-added child blocks the room delete undo | PASS |
 | undo.feature | Undoing a room delete re-attaches lines | PASS |
 | undo.feature | Undoing a POI delete re-attaches lines | PASS |
