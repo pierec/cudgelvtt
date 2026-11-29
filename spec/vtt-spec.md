@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.101.
+Status: v0.102.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -780,11 +780,11 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 
 ### Behaviors
 
-- [UI-1] Tools, in toolbar order, are pan, select/move, room, frame, POI, note, line, beckon.
+- [UI-1] Tools, in toolbar order, are pan, select/move, room, POI, note, line, frame, beckon.
 - [UI-1b] The wheel zooms and a control resets the zoom to 100%, where one world unit is 4 CSS pixels, so a square ([OBJ-3]) is 40; a new view starts at 100% with integer screen offsets.
 - [UI-1c] Space-drag, middle-drag and right-drag pan the view; a right press on the canvas opens no context menu.
-- [UI-1d] Outside a text field and without Ctrl, Cmd or Alt, the keys `1`, `2`, `3`, `R`, `Q`, `W`, `E` and `A` choose the pan, select, room, frame, POI, note, line and beckon tool, by key position rather than the character typed.
-- [UI-1e] Each tool button with a key shows that key.
+- [UI-1d] Outside a text field and without Ctrl, Cmd or Alt, the keys `1`, `2`, `3`, `Q`, `W`, `E`, `R` and `A` choose the pan, select, room, POI, note, line, frame and beckon tool, by key position rather than the character typed.
+- [UI-1e] Each tool button with a key, and the `snap to grid` toggle ([UI-62b]), shows its key.
 - [UI-2] Dragging a rectangle with the room tool, or with the POI tool set to `rect` or `polygon`, emits one `add` on release.
 - [UI-2b] The selected room, or `rect` or `poly` POI, exposes typed `w/h` inputs, a shape picker and a fill color in its popover; a selected `point` POI exposes a shape picker and a fill color.
 - [UI-2c] The shape picker offers `rect`, `ellipse` and `polygon` (`poly`) for rooms, and `point`, `rect` and `polygon` for POIs; picking another shape for a `poly` room or POI drops its `points`.
@@ -941,7 +941,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-34o] A pasted line end that was Attached, when copied, to an object in the copy, a room's children included, is attached to that object's pasted copy.
 - [UI-34p] A selected object whose room or frame, or whose room's frame, is also selected is copied only as that container's descendant.
 - [UI-35] A help button in the top bar opens a dialog that lists the keyboard shortcuts and explains that dropping an image file on the canvas or pasting an image adds it to the board ([UI-5], [UI-5b]); Esc or its close button dismisses it.
-- [UI-35b] The help lists the tool keys ([UI-1d]), Space-, middle- and right-drag to pan and the wheel to zoom ([UI-1b], [UI-1c]), Delete or Backspace to delete, Shift held to keep the tool ([UI-24j]), Enter and Esc to finish and abandon a polygon, Enter to open the selected note's page ([UI-42c]) and Esc to finish editing it ([UI-42d]), Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo ([UNDO-13]), Ctrl/Cmd+C and Ctrl/Cmd+V to copy and paste ([UI-34], [UI-34d]), and Ctrl/Cmd+D to duplicate ([UI-48]).
+- [UI-35b] The help lists the tool keys ([UI-1d]), `X` to toggle snap to grid ([UI-62b]), Space-, middle- and right-drag to pan and the wheel to zoom ([UI-1b], [UI-1c]), Delete or Backspace to delete, Shift held to keep the tool ([UI-24j]), Enter and Esc to finish and abandon a polygon, Enter to open the selected note's page ([UI-42c]) and Esc to finish editing it ([UI-42d]), Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo ([UNDO-13]), Ctrl/Cmd+C and Ctrl/Cmd+V to copy and paste ([UI-34], [UI-34d]), and Ctrl/Cmd+D to duplicate ([UI-48]).
 - [UI-36] With the select tool, a drag that starts where a click would hit no object ([UI-7c]), or would hit an unselected frame only through its interior ([FRAME-11b]), selects exactly the objects whose drawn outline, or a line's drawn path, lies wholly inside the dragged rectangle.
 - [UI-36b] Such a drag with Shift held adds those objects to the selection.
 - [UI-37] Dragging a selected object moves every selected object by the offset the dragged object moves.
@@ -1022,6 +1022,8 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-85b] A selection of rooms and other objects together shows no such line under the popover's title.
 - [UI-85c] The line's tooltip is `drawn beneath every POI, note, line, image and frame` under `beneath`, and `drawn atop every room` under `atop`.
 - [UI-62] Right after the tool buttons, the tool bar shows a toggle button with the visible label and accessible name `snap to grid`; it is pressed while snapping is on, and activating it toggles the snapping preference ([UI-8]).
+- [UI-62b] Outside a text field and without Ctrl, Cmd or Alt, the `X` key toggles the snapping preference ([UI-8]), by key position rather than the character typed; holding it down toggles once.
+- [UI-62c] Toggling snapping while a drag is under way leaves that drag snapping as it did at its press; the next press follows the new preference, and so does the next vertex of a polygon being drawn, which stays under way.
 - [UI-63] In a window at least 640 CSS pixels wide, with no dropdown or dialog open, every control of the top bar and the tool bar lies fully inside the window and is covered by no other element; a bar whose controls do not fit on one row continues them on further rows.
 - [UI-63b] In a window at least 640 CSS pixels wide and 480 high, with no dropdown or dialog open, every control of the zoom group lies fully inside the window and is covered by no other element.
 - [UI-64] The board's canvas begins below the last row of the tool bar.
@@ -1124,6 +1126,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.102: the tool bar runs pan, select, room, POI, note, line, frame, beckon, so the tool keys read `1 2 3 Q W E R A` from left to right; each tool keeps its key. The `X` key toggles snap to grid, by key position and outside text fields, like the tool keys; holding it toggles once, and Ctrl/Cmd+X does nothing. The toggle shows `X` as its key chip, and the help lists it. A toggle during a drag leaves that drag as it started; the next press, or the next vertex of a polygon being drawn, follows the new setting. No notice is shown, and snapping stays a per-client preference. No op, wire or storage change. Reworded [UI-1], [UI-1d], [UI-1e], [UI-35b]; added [UI-62b], [UI-62c].
 - v0.101: snap to grid becomes a toggle button in the tool bar, pressed while snapping is on, instead of a checkbox; snapping stays a per-client preference, on by default. Every tool bar control shares one width so wrapped rows line up, which is look reviewed through screenshots. No op, wire or storage change. Reworded [UI-62].
 - v0.100: the threshold pages tell members plainly what this server keeps about them. Below the source link, or below the version line when there is none, the landing page, before and after the obol reveal, and a chamber's login form show a `privacy` disclosure, folded at first; unfolding it stays on the page, so a revealed or half-typed obol stays on screen. It states seven built-in guarantees that operators cannot configure, each naming the statements behind it, so a change to cookies, logging, metrics or storage shows which line needs re-reading. Four guarantees had no statement behind them and now have one: neither visiting nor creating a chamber sets a cookie, only a join does; the session cookie is the only cookie the server ever sets; no log line holds a client's address; and the threshold pages and the board fetch nothing from any other origin. The disclosure admits what is kept, including that the log names members by chamber and name as they come, go and rename, and that pictures outlive their deletion. The help dialog and the board's rejoin overlay show no disclosure. No op, wire or storage change. Added [CHAM-4n], [CHAM-4o], [CONF-4h], [UI-90] to [UI-90e], [UI-91].
 - v0.99: the board chrome is rearranged. The tool bar holds only the tools and `snap to grid`. Help moves to the top bar, immediately left of rename. Zoom leaves the bar for a small vertical group over the canvas's lower-left corner: `zoom +`, a readout of the current zoom as a rounded whole percentage, `zoom -`, then `reset zoom`. From 640 by 480 pixels every control of the group is on screen and uncovered. Refusals and playful notices share one column at the lower right, in arrival order, oldest at the top. Zoom step, limits and reset are unchanged, and the buttons do not disable at the limits. Corners, sizes and the look are reviewed through screenshots. No op, wire or storage change. Reworded [UI-35], [UI-51] and the touch non-goal; tombstoned [UI-52], [UI-77]; added [UI-63b], [UI-88], [UI-88b], [UI-88c], [UI-88d], [UI-89].
