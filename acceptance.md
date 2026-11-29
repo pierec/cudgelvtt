@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 651/651. Scenarios passing: 1222/1222.
+IDs green: 651/651. Scenarios passing: 1223/1223.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -596,7 +596,7 @@ IDs green: 651/651. Scenarios passing: 1222/1222.
 | UI-85 | GREEN | 4 | ui |
 | UI-85b | GREEN | 1 | ui |
 | UI-85c | GREEN | 1 | ui |
-| UI-62 | GREEN | 1 | ui |
+| UI-62 | GREEN | 2 | ui |
 | UI-63 | GREEN | 2 | ui |
 | UI-63b | GREEN | 1 | ui |
 | UI-64 | GREEN | 1 | ui |
@@ -1382,7 +1382,8 @@ IDs green: 651/651. Scenarios passing: 1222/1222.
 | ui.feature | The popover deletes the selection | PASS |
 | ui.feature | Snapping starts on | PASS |
 | ui.feature | Toggling snapping stays local to one client | PASS |
-| ui.feature | The snap checkbox follows the tool buttons | PASS |
+| ui.feature | The snap toggle follows the tool buttons | PASS |
+| ui.feature | The snap toggle shows snapping off | PASS |
 | ui.feature | A created room snaps to the grid | PASS |
 | ui.feature | A moved room snaps to the grid | PASS |
 | ui.feature | A room resize snaps to the grid | PASS |
