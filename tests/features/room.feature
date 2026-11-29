@@ -301,6 +301,45 @@ Feature: Room semantics
       And "Scrap" is at (20, 20) in Alice's model
       And "Hall" is at (40, 40) in Alice's model
 
+    @ROOM-7b @UI-28 @ui
+    Scenario: Dragging a polygon room's vertex past its corner leaves its children in place
+      Given a board open for Alice in a new chamber
+      And a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0) (0.5, 1)
+      And a note "Scrap" at (40, 40) sized 10 by 10 inside "Hall"
+      And Alice selected "Hall"
+      When Alice drags the vertex of "Hall" at (100, 100) to (60, 100)
+      Then Alice's render list has the center of "Scrap" at (145, 145)
+
+    @ROOM-7b @UNDO-3 @ui
+    Scenario: Undoing a polygon vertex drag restores its children's coordinates
+      Given a board open for Alice in a new chamber
+      And a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0) (0.5, 1)
+      And a note "Scrap" at (40, 40) sized 10 by 10 inside "Hall"
+      And Alice selected "Hall"
+      And Alice dragged the vertex of "Hall" at (100, 100) to (60, 100)
+      When Alice presses undo
+      Then Alice's last op sent is a batch of 2 updates
+      And "Scrap" is at (40, 40) in Alice's model
+      And "Hall" is at (100, 100) in Alice's model
+
+    @ROOM-7b @UI-28b @ui
+    Scenario: Dragging a polygon room's edge handle above its top leaves its children in place
+      Given a board open for Alice in a new chamber
+      And a poly room "Hall" at (100, 100) sized 100 by 100 with points (0, 0) (1, 0) (0.5, 1)
+      And a note "Scrap" at (40, 40) sized 10 by 10 inside "Hall"
+      And Alice selected "Hall"
+      When Alice drags the edge handle of "Hall" at (150, 100) to (150, 60)
+      Then Alice's render list has the center of "Scrap" at (145, 145)
+
+    @ROOM-7b @UI-28c @ui
+    Scenario: Removing a polygon room's leftmost vertex leaves its children in place
+      Given a board open for Alice in a new chamber
+      And a poly room "Hall" at (40, 40) sized 100 by 100 with points (0, 0.5) (0.2, 0) (1, 0) (1, 1) (0.2, 1)
+      And a note "Scrap" at (40, 40) sized 10 by 10 inside "Hall"
+      And Alice selected "Hall"
+      When Alice double-clicks the vertex of "Hall" at (40, 90)
+      Then Alice's render list has the center of "Scrap" at (85, 85)
+
     @ROOM-7 @http
     Scenario: Shrinking a room strands children without changing them
       Given a rect room "Hall" at (100, 100) sized 100 by 100
