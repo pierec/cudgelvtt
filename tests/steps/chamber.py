@@ -104,7 +104,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "zoom_out": _name("button", "zoom -"),
     "wordmark": _name("link", "Cudgel VTT"),
     "chamber_name": lambda page: page.get_by_label("chamber name", exact=True),
-    "snap": _name("checkbox", "snap to grid"),
+    "snap": lambda page: page.get_by_role("toolbar", name="tools", exact=True).get_by_role("button", name="snap to grid", exact=True),
     "roster_count": lambda page: page.get_by_role("button", name=re.compile(r"^\d+ connected$")),
     "roster": _name("list", "roster"),
     "roster_item": lambda page: page.get_by_role("list", name="roster", exact=True).get_by_role("listitem"),
@@ -1697,8 +1697,18 @@ class Chamber:
     def tab_title(self) -> str:
         return self.page.title()
 
+    def snap_pressed(self) -> bool | None:
+        """The tool bar's snap to grid toggle's aria-pressed value; None when the toggle is absent."""
+        toggle = self.loc("snap")
+        if toggle.count() != 1:
+            return None
+        return toggle.get_attribute("aria-pressed") == "true"
+
     def set_snapping(self, on: bool) -> None:
-        self.loc("snap").set_checked(on)
+        """Click the snap to grid toggle when its pressed state differs from `on`."""
+        expect_eventually(lambda: self.snap_pressed() is not None, ECHO_SECONDS, f"{self.name}'s tool bar showing a snap to grid toggle")
+        if self.snap_pressed() != on:
+            self.loc("snap").click()
 
     def roster(self) -> list[str]:
         """The names in the roster, opening it first when it is closed and the count can open it."""
@@ -1728,9 +1738,9 @@ class Chamber:
         expect_eventually(self.roster_open, ECHO_SECONDS, f"{self.name}'s roster opening")
 
     def snap_follows_tools(self) -> bool:
-        """Whether the tool bar's one `snap to grid` checkbox shows that text and is the next control after the last tool button."""
+        """Whether the tool bar's one `snap to grid` toggle shows that text and is the next control after the last tool button."""
         toolbar = self.page.get_by_role("toolbar", name="tools", exact=True)
-        snap = toolbar.get_by_role("checkbox", name="snap to grid", exact=True)
+        snap = toolbar.get_by_role("button", name="snap to grid", exact=True)
         last_tool = toolbar.get_by_role("button", name="beckon", exact=True)
         if toolbar.count() != 1 or snap.count() != 1 or last_tool.count() != 1:
             return False
@@ -1751,7 +1761,7 @@ class Chamber:
         header = self.page.locator("header").first
         return (
             header.count() == 1
-            and header.get_by_role("checkbox", name="snap to grid", exact=True).count() == 0
+            and header.get_by_role("button", name="snap to grid", exact=True).count() == 0
             and header.get_by_role("button", name="reset zoom", exact=True).count() == 0
             and header.get_by_role("button", name="zoom +", exact=True).count() == 0
             and header.get_by_role("button", name="zoom -", exact=True).count() == 0

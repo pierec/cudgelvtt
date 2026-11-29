@@ -40,6 +40,7 @@ TOOL_KEY_CODES = ("1", "2", "3", "R", "Q", "W", "E", "A")
 TOOL = OBJECT_WORD("tool", *TOOLS)
 KIND = OBJECT_WORD("kind", "room", "poi", "note")
 ARTICLE = ENUM("article", "a", "an")
+SNAP_PRESSED = ENUM("pressed", "pressed", "unpressed")
 NULLABLE_SEAM_MEMBERS = ("drawing", "sizeReadout")
 SEAM_MEMBER = ENUM("member", "model", "renderList", "worldToScreen", "notices", "undoDepth", "redoDepth", "selection", "tool", "view", "snapping", "beckons", *NULLABLE_SEAM_MEMBERS)
 PAN_METHODS = {"space-drag": "space-drag", "a middle-drag": "middle-drag", "a right-drag": "right-drag"}
@@ -760,10 +761,17 @@ def _(vtt: Vtt, who: str, title: str):
     expect_eventually(lambda: page.tab_title() == title, RECEIVE_SECONDS, f"{who}'s tab title reading {title!r}")
 
 
-@then(rx("{who}'s snap to grid checkbox comes right after the tool buttons", who=WHO()))
+@then(rx("{who}'s snap to grid toggle comes right after the tool buttons", who=WHO()))
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
-    expect_eventually(page.snap_follows_tools, RECEIVE_SECONDS, f"{who}'s snap to grid checkbox right after the tool buttons")
+    expect_eventually(page.snap_follows_tools, RECEIVE_SECONDS, f"{who}'s snap to grid toggle right after the tool buttons")
+
+
+@then(rx("{who}'s snap to grid toggle is {pressed}", who=WHO(), pressed=SNAP_PRESSED))
+def _(vtt: Vtt, who: str, pressed: str):
+    page = page_of(vtt, who)
+    expected = pressed == "pressed"
+    expect_eventually(lambda: page.snap_pressed() is expected, RECEIVE_SECONDS, f"{who}'s snap to grid toggle being {pressed}")
 
 
 @then(rx("one square spans {pixels} screen pixels on {who}'s board", pixels=NUM("pixels"), who=WHO()))
