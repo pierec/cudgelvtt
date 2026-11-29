@@ -29,6 +29,8 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 | `make gate FINAL=1` | Decide whether a branch may merge: also every scenario green and nothing open in `spec/vtt-defects.md`, judged on the branch's diff from `main` |
 | `make readme-shots` | Build, then retake the README screenshots in `doc/screenshots/`; one shot with `ARGS=board` |
 | `make tag` | Tag the release named by `VERSION` with its `CHANGELOG.md` section; never pushes |
+| `make land BRANCH=<branch>` | Land a branch on main: rebase and `FINAL=1` gate if main moved, fast-forward, remove its worktree and branch; `ARGS='--dry-run'`, `--keep`, `--gate` |
+| `make prune-worktrees` | List worktrees whose branch is merged into main; `ARGS=--yes` removes them and their branches |
 | `make hooks` | Install the pre-commit guard (once per clone) |
 | `/change <description>` | Take one change from an idea to a branch ready to merge, through the agents and the gate |
 | `/experiment <idea>` | Explore an uncertain idea in throwaway worktrees and produce a handover prompt for `/change` |

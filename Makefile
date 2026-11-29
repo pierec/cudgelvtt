@@ -5,7 +5,7 @@ CUDGEL_VERSION := $(shell tools/build_version.sh)
 endif
 export CUDGEL_VERSION
 
-.PHONY: all build release run test client client-check client-test client-audit client-signatures lockfile-check browser test-bdd test-transport perf readme-shots step-lint spec-coverage check check-arch gate tag hooks vet clean deps
+.PHONY: all build release run test client client-check client-test client-audit client-signatures lockfile-check browser test-bdd test-transport perf readme-shots step-lint spec-coverage check check-arch gate land prune-worktrees tag hooks vet clean deps
 
 all: build
 
@@ -24,7 +24,7 @@ run: build
 test: client
 	$(MAKE) -C server test
 	$(MAKE) -C client test
-	uv run pytest tools/test_build_version.py tools/test_release_tag.py tools/test_gate.py
+	uv run pytest tools/test_build_version.py tools/test_release_tag.py tools/test_gate.py tools/test_land.py
 
 check: client
 	$(MAKE) -C server check
@@ -74,6 +74,12 @@ spec-coverage:
 
 gate:
 	uv run tools/gate.py $(if $(FINAL),--final) $(if $(FULL),--full)
+
+land:
+	uv run tools/land.py $(BRANCH) $(ARGS)
+
+prune-worktrees:
+	uv run tools/land.py --prune $(ARGS)
 
 tag:
 	uv run tools/release_tag.py
