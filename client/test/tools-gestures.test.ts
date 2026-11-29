@@ -78,6 +78,30 @@ describe("the select tool's gestures", () => {
     ]);
   });
 
+  const SQUARE = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+
+  it("keeps a room's children in place when a polygon vertex drag moves its anchor", () => {
+    const fake = fakeContext([room("r", 40, 40, 100, 100, {}, { shape: "poly", points: SQUARE }), note("n", 20, 20, { parent: "r", w: 10, h: 10 })], { selection: ["r"] });
+    const vertex = handleAt(fake, "vertex", 0);
+
+    const gesture = drag(fake, "select", vertex, { x: vertex.x - 20, y: vertex.y - 10 });
+
+    expect(fake.ctx.shown.get("n")).toMatchObject({ x: 40, y: 30 });
+    expect(gesture.release(NO_MODIFIERS)).toMatchObject([
+      { type: "update", id: "r", patch: { x: 20, y: 30 } },
+      { type: "update", id: "n", patch: { x: 40, y: 30 } },
+    ]);
+  });
+
+  it("sends only the room's update for a polygon vertex drag that keeps its anchor", () => {
+    const fake = fakeContext([room("r", 40, 40, 100, 100, {}, { shape: "poly", points: SQUARE }), note("n", 20, 20, { parent: "r", w: 10, h: 10 })], { selection: ["r"] });
+    const vertex = handleAt(fake, "vertex", 2);
+
+    const gesture = drag(fake, "select", vertex, { x: vertex.x + 20, y: vertex.y + 10 });
+
+    expect(gesture.release(NO_MODIFIERS)).toHaveLength(1);
+  });
+
   it("moves the selection from a selected frame's empty interior", () => {
     const fake = fakeContext([frame("f", 0, 0, 200, 200)], { selection: ["f"] });
 

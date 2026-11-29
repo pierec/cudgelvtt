@@ -170,7 +170,8 @@ function lineBendGesture(ctx: ToolContext, pressed: Point): Gesture | null {
 }
 
 // Dragging a vertex handle of the selected polygon moves that vertex, and dragging an edge handle inserts one
-// there and moves it, snapped as its kind snaps; the box is refitted to the vertices ([UI-28], [UI-28b], [UI-8c]).
+// there and moves it, snapped as its kind snaps; the box is refitted to the vertices, and children stay put in the world
+// ([UI-28], [UI-28b], [UI-8c], [ROOM-7b]).
 function polygonGesture(ctx: ToolContext, pressed: Point): Gesture | null {
   const handle = polygonHandleUnder(ctx, pressed);
   if (!handle) {
@@ -195,7 +196,7 @@ function polygonGesture(ctx: ToolContext, pressed: Point): Gesture | null {
     return reshapedPolygon(basis, moved, ctx.shown) ?? unchanged;
   }
 
-  return editGesture(ctx, pressed, handle.object, handle.at, ["x", "y", "w", "h", "props"], reshaped);
+  return anchorKeeping(ctx, handle.object.id, editGesture(ctx, pressed, handle.object, handle.at, ["x", "y", "w", "h", "props"], reshaped));
 }
 
 // Dragging the label of the one selected object moves only the label, adding to its offset and never snapped

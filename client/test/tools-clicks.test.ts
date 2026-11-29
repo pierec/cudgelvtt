@@ -152,6 +152,15 @@ describe("a double click with the select tool", () => {
     expect(fake.commands).toMatchObject([{ name: "requestNote", id: "n" }]);
   });
 
+  it("removes a polygon vertex, offsetting the children so they stay put when the anchor moves", () => {
+    const points = [{ x: 0, y: 0 }, { x: 1, y: 0.5 }, { x: 0.5, y: 1 }, { x: 0, y: 0.5 }];
+    const fake = fakeContext([room("r", 40, 40, 100, 100, {}, { shape: "poly", points }), note("n", 20, 20, { parent: "r", w: 10, h: 10 })], { selection: ["r"] });
+
+    doubleClickToSelect(fake.ctx, { x: 40, y: 40 });
+
+    expect(fake.submitted()).toMatchObject([[{ type: "update", id: "r", patch: { x: 40, y: 90 } }, { type: "update", id: "n", patch: { x: 20, y: -30 } }]]);
+  });
+
   it("does nothing on empty board", () => {
     const fake = fakeContext([]);
 
