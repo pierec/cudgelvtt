@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The threshold pages now fold out a short, plain promise of what this server keeps about you, and what it never writes down.
+- The landing page and a chamber's login form now fold out a short, plain promise of what this server keeps about you, and what it never writes down.
 
 ### Changed
 
