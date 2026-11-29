@@ -510,8 +510,13 @@ Feature: User interface
     Then snapping is on for Bob
 
   @UI-62 @ui
-  Scenario: The snap checkbox follows the tool buttons
-    Then Alice's snap to grid checkbox comes right after the tool buttons
+  Scenario: The snap toggle follows the tool buttons
+    Then Alice's snap to grid toggle comes right after the tool buttons
+
+  @UI-62 @ui
+  Scenario: The snap toggle shows snapping off
+    Given Alice turned snapping off
+    Then Alice's snap to grid toggle is unpressed
 
   @UI-8b @ui
   Scenario: A created room snaps to the grid
