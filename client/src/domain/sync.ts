@@ -385,9 +385,10 @@ export function createOutbox(
     queueMicrotask(() => onSettled(op, { refusal: null, unsent: false, ignored: false }, true));
   }
 
-  // A cancelled room add takes the adds parented to it with it, and a cancelled child room takes its own children.
-  function discardChildren(roomId: string): void {
-    const rooms = [roomId];
+  // A cancelled room or frame add takes the adds parented to it with it, and a cancelled child room takes its own
+  // children.
+  function discardChildren(containerId: string): void {
+    const rooms = [containerId];
 
     while (rooms.length > 0) {
       const parent = rooms.shift()!;

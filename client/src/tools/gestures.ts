@@ -1,6 +1,6 @@
 // The gestures a press on the board starts, from the press to the release.
 
-import { adoptedBy, anchorKeepingPatches, aspectResizePatch, dragPosition, dropPatch, gridPoint, gridResizePatch, polygonVertices, reshapedPolygon, resizePatch, snapPeriod, worldAnchor } from "../domain/geometry";
+import { adoptedBy, anchorKeepingUpdates, aspectResizePatch, dragPosition, dropPatch, gridPoint, gridResizePatch, polygonVertices, reshapedPolygon, resizePatch, snapPeriod, worldAnchor } from "../domain/geometry";
 import type { Objects, Size } from "../domain/geometry";
 import { groupDragPatches, groupDropPatches, groupMovers, groupOffset } from "../domain/group";
 import { ATTACH_REACH, bendAt, lineEndAt, lineParentPatch, lineStyle, newLine, sameLineEnd, withBends } from "../domain/lines";
@@ -374,27 +374,23 @@ function resizeGesture(ctx: ToolContext, pressed: Point): Gesture | null {
 // the world: the children's updates follow the container's in the release's batch, one undo step ([ROOM-7b]).
 function anchorKeeping(ctx: ToolContext, id: string, gesture: Gesture & { preview: Preview }): Gesture & { preview: Preview } {
   const { preview } = gesture;
+  let shownChildren: readonly string[] = [];
 
-  function childPatches(): Map<string, ObjectPatch> {
+  function showChildren(): UpdateOpDraft[] {
     const board = ctx.boardWithout(preview);
     const container = board.get(id);
     const patch = preview.patches.get(id);
+    const children = container && patch ? anchorKeepingUpdates(container, patch, board) : [];
 
-    return container && patch ? anchorKeepingPatches(container, patch, board) : new Map();
-  }
-
-  function showChildren(): Map<string, ObjectPatch> {
-    const children = childPatches();
-
-    for (const childId of [...preview.patches.keys()]) {
-      if (childId !== id) {
-        preview.patches.delete(childId);
-      }
+    for (const childId of shownChildren) {
+      preview.patches.delete(childId);
     }
 
-    for (const [childId, patch] of children) {
-      preview.patches.set(childId, patch);
+    for (const child of children) {
+      preview.patches.set(child.id, child.patch);
     }
+
+    shownChildren = children.map((child) => child.id);
 
     return children;
   }
@@ -414,18 +410,8 @@ function anchorKeeping(ctx: ToolContext, id: string, gesture: Gesture & { previe
 
     release(mods) {
       const issued = gesture.release(mods);
-      if (issued.length === 0) {
-        return issued;
-      }
 
-      const board = ctx.boardWithout(preview);
-      const children = [...showChildren()].flatMap(([childId, patch]) => {
-        const child = board.get(childId);
-
-        return child ? [updateOf(child, patch)] : [];
-      });
-
-      return [...issued, ...children];
+      return issued.length === 0 ? issued : [...issued, ...showChildren()];
     },
   };
 }

@@ -1,7 +1,7 @@
 // What a click, a double click or a dropped file does with each tool.
 
 import { pointTarget } from "../domain/beckon";
-import { MIN_POLYGON_POINTS, anchorKeepingPatches, dropPatch, gridPoint, polygonVertices, reshapedPolygon, snapPeriod, wallSnap } from "../domain/geometry";
+import { MIN_POLYGON_POINTS, anchorKeepingUpdates, dropPatch, gridPoint, polygonVertices, reshapedPolygon, snapPeriod, wallSnap } from "../domain/geometry";
 import { droppedImageAdd, issuedImageAdd, pastedImageAdd } from "../domain/image-add";
 import { withBends } from "../domain/lines";
 import { newClickedRoom, newPoi, newNote, poiShapeOf, roomShapeOf } from "../domain/model";
@@ -183,12 +183,7 @@ function removePolygonVertex(ctx: ToolContext, point: Point): boolean {
   const values = vertices.length > MIN_POLYGON_POINTS ? reshapedPolygon(handle.object, vertices.filter((_, index) => index !== handle.index), ctx.shown) : null;
 
   if (values) {
-    const children = [...anchorKeepingPatches(handle.object, values, ctx.shown)].flatMap(([id, childPatch]) => {
-      const child = ctx.shown.get(id);
-
-      return child ? [updateOf(child, childPatch)] : [];
-    });
-    ctx.submit([updateOf(handle.object, values), ...children]);
+    ctx.submit([updateOf(handle.object, values), ...anchorKeepingUpdates(handle.object, values, ctx.shown)]);
   }
 
   return true;

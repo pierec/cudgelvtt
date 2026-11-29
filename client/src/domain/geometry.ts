@@ -1,7 +1,8 @@
 // World geometry of objects: anchors, outlines, grid snapping, resizing, dropping into rooms, and paths.
 
 import { byZThenId } from "./order";
-import type { BoardObject, ContainerObject, LabelOffset, LineEnd, NewObject, ObjectPatch, OutlineProps, Point, Props, RoomObject, Shape, Vertex } from "./wire";
+import type { BoardObject, ContainerObject, LabelOffset, LineEnd, NewObject, ObjectPatch, OutlineProps, Point, Props, RoomObject, Shape, UpdateOpDraft, Vertex } from "./wire";
+import { updateOf } from "./wire";
 
 export type Objects = ReadonlyMap<string, BoardObject>;
 
@@ -577,6 +578,15 @@ export function anchorKeepingPatches(container: BoardObject, patch: ObjectPatch,
   }
 
   return patches;
+}
+
+// The updates of [anchorKeepingPatches], to follow the container's own in one batch ([ROOM-7b]).
+export function anchorKeepingUpdates(container: BoardObject, patch: ObjectPatch, objects: Objects): UpdateOpDraft[] {
+  return [...anchorKeepingPatches(container, patch, objects)].flatMap(([id, childPatch]) => {
+    const child = objects.get(id);
+
+    return child ? [updateOf(child, childPatch)] : [];
+  });
 }
 
 // The coordinates of an object, under the parent it has, once its anchor is at `anchor` in the world:

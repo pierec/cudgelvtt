@@ -16,7 +16,8 @@
   // lone line ([UI-56], [UI-57], [UI-79], [UI-58]), weight, dash, color and label for a lone frame ([FRAME-14]), and the
   // reordering and delete buttons for any selection. A note's text and wrap live on its own page ([UI-42], [UI-46g]); a
   // swatch row under the color input shows the committed colors of its group followed by its presets: pastels for rooms
-  // and POIs, inks for lines and frames ([UI-22b], [UI-22e], [UI-47], [UI-47e]). Under the title, the layer it draws on: rooms beneath, everything else atop ([UI-85]).
+  // and POIs, inks for lines and frames ([UI-22b], [UI-22e], [UI-47], [UI-47e]). Under the title, the layer it draws
+  // on: rooms beneath, everything else atop ([UI-85]).
 
   let { chamber }: { chamber: Chamber } = $props();
 
