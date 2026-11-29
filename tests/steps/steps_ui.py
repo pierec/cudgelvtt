@@ -53,6 +53,12 @@ BOX_TOOL = OBJECT_WORD("tool", "room", "poi", "frame")
 BOX_TOOL_KIND = OBJECT_WORD("kind", "room", "poi")
 COLOR = ENUM("color", *images.COLORS)
 PIXEL_TOLERANCE = 8
+QUOTED_LIST = Fragment(r'(?P<names>"[^"]*"(?:, "[^"]*")*)', {"names": lambda text: re.findall(r'"([^"]*)"', text)})
+NOTICE_KIND = r"a (?:refusal|join notice|leave notice|rename notice|beckon notice|playful notice)"
+NOTICE_KINDS = Fragment(
+    rf"(?P<kinds>{NOTICE_KIND}(?:, {NOTICE_KIND})*(?:,? and {NOTICE_KIND})?)",
+    {"kinds": lambda text: re.findall(r"a (refusal|\w+ notice)", text)},
+)
 
 
 @pytest.fixture
@@ -171,14 +177,58 @@ def _(vtt: Vtt, ui_memo: JSON, who: str):
     expect_eventually(held, RECEIVE_SECONDS, f"the world point at {who}'s canvas centre staying at {before}")
 
 
-@then("the tool bar's right-end group reads \"zoom +\", \"zoom -\", \"reset zoom\", \"help\"")
-def _(vtt: Vtt):
-    page = sole_page(vtt)
-    expect_eventually(
-        lambda: page.zoom_group_names() == ["zoom +", "zoom -", "reset zoom", "help"],
-        RECEIVE_SECONDS,
-        "the tool bar's right-end group reading zoom +, zoom -, reset zoom, help",
-    )
+@then(rx("{who}'s zoom group lies in the lower-left corner of the canvas", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    expect_eventually(page.zoom_group_in_lower_left, RECEIVE_SECONDS, f"{who}'s zoom group lying over the lower-left corner of the canvas")
+
+
+@then(rx("{who}'s zoom group reads from top to bottom {names}", who=WHO(), names=QUOTED_LIST))
+def _(vtt: Vtt, who: str, names: list[str]):
+    page = page_of(vtt, who)
+
+    def stacked() -> bool:
+        parts = page.zoom_group_parts()
+        shown = [part["name"] for part in parts]
+        assert shown == names, f"{who}'s zoom group reads {shown} from top to bottom, expected {names}"
+        overlaps = [(a["name"], b["name"]) for a, b in zip(parts, parts[1:]) if b["top"] < a["bottom"] - 0.5]
+        assert overlaps == [], f"{who}'s zoom group parts are not stacked vertically: {overlaps}"
+        return True
+
+    expect_eventually(stacked, RECEIVE_SECONDS, f"{who}'s zoom group reading {names} from top to bottom")
+
+
+@then(rx("{who}'s zoom readout reads {text}", who=WHO(), text=QUOTED("text")))
+def _(vtt: Vtt, who: str, text: str):
+    page = page_of(vtt, who)
+    expect_eventually(lambda: page.zoom_readout() == text, RECEIVE_SECONDS, f"{who}'s zoom readout reading {text!r}")
+
+
+@then(rx("{who}'s zoom readout shows her zoom as a whole percentage", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+
+    def follows() -> bool:
+        zoom = float(page.view()["zoom"])
+        expected = f"{math.floor(zoom * 100 + 0.5)}%"
+        shown = page.zoom_readout()
+        assert not approx(zoom, FULL_ZOOM, ZOOM_TOLERANCE), f"{who}'s zoom is still 100%"
+        assert shown == expected, f"{who}'s zoom readout reads {shown!r} at zoom {zoom}, expected {expected!r}"
+        return True
+
+    expect_eventually(follows, RECEIVE_SECONDS, f"{who}'s zoom readout showing her zoom")
+
+
+@then(rx("every control of {who}'s zoom group is fully visible", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+
+    def all_visible() -> bool:
+        hidden = page.zoom_group_controls_not_fully_visible()
+        assert hidden == [], f"{who}'s zoom group controls clipped or covered: {hidden}"
+        return True
+
+    expect_eventually(all_visible, RECEIVE_SECONDS, f"every control of {who}'s zoom group fully visible")
 
 
 @when(rx("{who} pans the view using {method}", who=WHO(), method=ENUM("method", *PAN_METHODS)))
@@ -743,10 +793,10 @@ def _(vtt: Vtt, who: str):
     assert page.top_bar_has_no_grid_or_zoom(), f"{who}'s top bar still holds the grid group or reset zoom"
 
 
-@then(rx("{who}'s reset zoom control is beside the help button", who=WHO()))
+@then(rx("{who}'s help button is beside the rename button", who=WHO()))
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
-    expect_eventually(page.reset_zoom_beside_help, RECEIVE_SECONDS, f"{who}'s reset zoom control beside the help button")
+    expect_eventually(page.help_beside_rename, RECEIVE_SECONDS, f"{who}'s help button immediately left of the rename button")
 
 
 @given(rx("{who}'s window is {width} pixels wide", who=WHO(), width=INT("width")))
@@ -2279,15 +2329,17 @@ def _(vtt: Vtt, who: str):
     page_of(vtt, who).close_help()
 
 
-@then("the toolbar has a help button")
-def _(vtt: Vtt):
-    assert sole_page(vtt).toolbar_has_button("help"), "the toolbar has no help button"
+@then(rx("{who}'s top bar has a help button", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    expect_eventually(lambda: page.top_bar_has_button("help"), RECEIVE_SECONDS, f"{who}'s top bar holding a help button")
 
 
-@then("the toolbar has no undo or redo button")
+@then("the toolbar has no help, undo or redo button")
 def _(vtt: Vtt):
     page = sole_page(vtt)
-    for name in ("undo", "redo"):
+    page.barrier()
+    for name in ("help", "undo", "redo"):
         assert not page.toolbar_has_button(name), f"the toolbar still has a {name} button"
 
 
@@ -3078,3 +3130,25 @@ def _(vtt: Vtt, who: str, tool: str, sx: float, sy: float, ex: float, ey: float)
 @when(rx("{who} touch-drags from {start} to {end}", who=WHO(), start=POINT("sx", "sy"), end=POINT("ex", "ey")))
 def _(vtt: Vtt, who: str, sx: float, sy: float, ex: float, ey: float):
     page_of(vtt, who).touch_drag((sx, sy), (ex, ey))
+
+
+@then(rx("{who}'s notices read from top to bottom {kinds}", who=WHO(), kinds=NOTICE_KINDS))
+def _(vtt: Vtt, who: str, kinds: list[str]):
+    page = page_of(vtt, who)
+
+    def kind_of(text: str) -> str:
+        refusals = [str(notice.get("message", "")) if isinstance(notice, dict) else str(notice) for notice in page.notices()]
+        playful = {str(notice.get("text")): str(notice.get("status", "playful")) for notice in page.presence_notices() or []}
+        if text in refusals:
+            return "refusal"
+        if text in playful:
+            return f"{playful[text]} notice"
+        return f"unknown {text!r}"
+
+    def in_order() -> bool:
+        shown = [kind_of(text) for text in page.notice_texts_top_to_bottom()]
+        assert shown == kinds, f"{who}'s notices read {shown} from top to bottom, expected {kinds}"
+        return True
+
+    expect_eventually(in_order, RECEIVE_SECONDS, f"{who}'s notices reading {kinds} from top to bottom")
+

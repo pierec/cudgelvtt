@@ -66,6 +66,25 @@ FRAME_BORDER_REACH = 0.5
 LINE_BODY_CLEARANCE = 12
 NOTE_LATTICE: list[Point] = [(15.0 + 50.0 * column, 15.0 + 35.0 * row) for row in range(5) for column in range(6)]
 NOTE_FOOTPRINT = (-15.0, -10.0, 35.0, 25.0)
+ZOOM_GROUP_CORNER_MARGIN = 24
+NOT_FULLY_VISIBLE_JS = r"""() => {
+  const owns = (control, hit) => hit !== null && (hit === control || control.contains(hit) || (hit instanceof HTMLLabelElement && hit.control === control));
+  const name = (control) => control.getAttribute("aria-label") || control.textContent.trim() || control.id || control.tagName;
+  const notFullyVisible = (controls) => controls.filter((control) => {
+    const r = control.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return true;
+    if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) return true;
+    const inset = Math.min(2, r.width / 4, r.height / 4);
+    const points = [
+      [(r.left + r.right) / 2, (r.top + r.bottom) / 2],
+      [r.left + inset, r.top + inset],
+      [r.right - inset, r.top + inset],
+      [r.left + inset, r.bottom - inset],
+      [r.right - inset, r.bottom - inset],
+    ];
+    return !points.every(([x, y]) => owns(control, document.elementFromPoint(x, y)));
+  }).map(name);
+"""
 
 
 def _name(role: Any, name: str) -> Callable[[Page], Locator]:
@@ -90,6 +109,8 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "roster_item": lambda page: page.get_by_role("list", name="roster", exact=True).get_by_role("listitem"),
     "skull": _name("button", "skull"),
     "presence_notices": _name("list", "presence notices"),
+    "notice_list": _name("list", "notices"),
+    "zoom_group": _name("group", "zoom"),
     "popover": _name("form", "properties"),
     "popover.title": lambda page: page.get_by_role("form", name="properties", exact=True).get_by_role("heading"),
     "popover.layer": lambda page: page.get_by_role("form", name="properties", exact=True).get_by_role("paragraph"),
@@ -1590,18 +1611,6 @@ class Chamber:
         finally:
             session.detach()
 
-    def zoom_group_names(self) -> list[str]:
-        """The exact accessible names of the tool bar's right-end control group, in order."""
-        return self._eval(
-            r"""() => {
-              const toolbar = document.querySelector('[role="toolbar"][aria-label="tools"]');
-              if (!toolbar) return [];
-              const group = [...toolbar.querySelectorAll("button")].slice(-4);
-              if (group.length !== 4 || group.some((button) => button.parentElement !== group[0].parentElement)) return [];
-              return group.map((button) => button.textContent.trim());
-            }"""
-        )
-
     def undo(self) -> None:
         self.press_key("Control+Z")
 
@@ -1610,6 +1619,9 @@ class Chamber:
 
     def toolbar_has_button(self, name: str) -> bool:
         return self.page.get_by_role("toolbar", name="tools").get_by_role("button", name=name, exact=True).count() > 0
+
+    def top_bar_has_button(self, name: str) -> bool:
+        return self.page.locator("header").first.get_by_role("button", name=name, exact=True).count() > 0
 
     def open_help(self) -> None:
         self.loc("help").click()
@@ -1741,37 +1753,6 @@ class Chamber:
             and header.get_by_role("button", name="zoom -", exact=True).count() == 0
         )
 
-    def reset_zoom_beside_help(self) -> bool:
-        """Whether reset zoom sits visually beside help at the tool bar's right end."""
-        return bool(
-            self._eval(
-                r"""() => {
-                  const toolbar = document.querySelector('[role="toolbar"][aria-label="tools"]');
-                  if (!toolbar) return false;
-                  const buttons = [...toolbar.querySelectorAll("button")];
-                  const reset = buttons.find((button) => button.textContent.trim() === "reset zoom");
-                  const help = buttons.find((button) => button.textContent.trim() === "help");
-                  if (!reset || !help) return false;
-                  const a = reset.getBoundingClientRect();
-                  const b = help.getBoundingClientRect();
-                  const gap = b.left - a.right;
-                  if (gap < 0 || gap > 16) return false;
-                  if (Math.max(a.top, b.top) >= Math.min(a.bottom, b.bottom)) return false;
-                  const controls = [...toolbar.querySelectorAll("button, input, a, [role=group]")]
-                    .filter((el) => {
-                      const r = el.getBoundingClientRect();
-                      return r.width > 0 && r.height > 0;
-                    });
-                  const between = controls.filter((el) => {
-                    if (el === reset || el === help || reset.contains(el) || help.contains(el)) return false;
-                    const center = (el.getBoundingClientRect().left + el.getBoundingClientRect().right) / 2;
-                    return center > a.right && center < b.left;
-                  });
-                  return between.length === 0 && controls.every((el) => el === help || el.getBoundingClientRect().right <= b.right + 1);
-                }"""
-            )
-        )
-
     def resize_window(self, width: int, height: int) -> None:
         """Resize the tab's viewport and wait two frames so the board lays itself out again."""
         self.page.set_viewport_size({"width": width, "height": height})
@@ -1792,28 +1773,86 @@ class Chamber:
         """The top-bar controls of [UI-51] and the tool-bar controls that are not wholly inside the window or are covered at their centre or an inset corner; the wordmark link is not a bar control."""
         return list(
             self._eval(
-                r"""() => {
+                NOT_FULLY_VISIBLE_JS
+                + r"""
                   const toolbar = document.querySelector('[role="toolbar"][aria-label="tools"]');
                   const header = document.getElementById("roster-count")?.closest("header");
                   if (!toolbar || !header) return ["the top bar or the tool bar"];
-                  const controls = [...header.querySelectorAll("button, input, select"), ...toolbar.querySelectorAll("button, input, select")];
-                  const owns = (control, hit) => hit !== null && (hit === control || control.contains(hit) || (hit instanceof HTMLLabelElement && hit.control === control));
-                  const name = (control) => control.getAttribute("aria-label") || control.textContent.trim() || control.id || control.tagName;
-                  return controls.filter((control) => {
-                    const r = control.getBoundingClientRect();
-                    if (r.width <= 0 || r.height <= 0) return true;
-                    if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) return true;
-                    const inset = Math.min(2, r.width / 4, r.height / 4);
-                    const points = [
-                      [(r.left + r.right) / 2, (r.top + r.bottom) / 2],
-                      [r.left + inset, r.top + inset],
-                      [r.right - inset, r.top + inset],
-                      [r.left + inset, r.bottom - inset],
-                      [r.right - inset, r.bottom - inset],
-                    ];
-                    return !points.every(([x, y]) => owns(control, document.elementFromPoint(x, y)));
-                  }).map(name);
+                  return notFullyVisible([...header.querySelectorAll("button, input, select"), ...toolbar.querySelectorAll("button, input, select")]);
                 }"""
+            )
+        )
+
+    def zoom_group_controls_not_fully_visible(self) -> list[str]:
+        """The zoom group's controls that are not wholly inside the window or are covered at their centre or an inset corner; the whole group when it or one of its buttons is missing."""
+        return list(
+            self._eval(
+                NOT_FULLY_VISIBLE_JS
+                + r"""
+                  const group = document.querySelector('[role="group"][aria-label="zoom"]');
+                  if (!group) return ["the zoom group"];
+                  const controls = [...group.querySelectorAll("button, input, select")];
+                  const names = controls.map(name);
+                  if (!["zoom +", "zoom -", "reset zoom"].every((wanted) => names.includes(wanted))) return ["the zoom group's buttons"];
+                  return notFullyVisible(controls);
+                }"""
+            )
+        )
+
+    def zoom_group_in_lower_left(self) -> bool:
+        """Whether the zoom group lies over the canvas, within a corner margin of its left and bottom edges."""
+        return bool(
+            self._eval(
+                r"""(margin) => {
+                  const group = document.querySelector('[role="group"][aria-label="zoom"]');
+                  const canvas = document.querySelector("canvas");
+                  if (!group || !canvas) return false;
+                  const g = group.getBoundingClientRect();
+                  const c = canvas.getBoundingClientRect();
+                  if (g.width <= 0 || g.height <= 0) return false;
+                  const inside = g.left >= c.left - 0.5 && g.right <= c.right + 0.5 && g.top >= c.top - 0.5 && g.bottom <= c.bottom + 0.5;
+                  return inside && g.left - c.left <= margin && c.bottom - g.bottom <= margin;
+                }""",
+                ZOOM_GROUP_CORNER_MARGIN,
+            )
+        )
+
+    def zoom_group_parts(self) -> list[JSON]:
+        """The zoom group's buttons and the text it shows outside them, each `{name, button, top, bottom}`, ordered by their top edge."""
+        return list(
+            self._eval(
+                r"""() => {
+                  const group = document.querySelector('[role="group"][aria-label="zoom"]');
+                  if (!group) return [];
+                  const parts = [...group.querySelectorAll("*")].filter((el) => {
+                    if (el.closest("button") && el.tagName !== "BUTTON") return false;
+                    if (el.tagName === "BUTTON") return true;
+                    return el.children.length === 0 && el.textContent.trim() !== "";
+                  });
+                  return parts
+                    .map((el) => {
+                      const r = el.getBoundingClientRect();
+                      const button = el.tagName === "BUTTON";
+                      return { name: button ? (el.getAttribute("aria-label") || el.textContent.trim()) : el.textContent.trim(), button, top: r.top, bottom: r.bottom };
+                    })
+                    .sort((a, b) => a.top - b.top);
+                }"""
+            )
+        )
+
+    def zoom_readout(self) -> str | None:
+        """The text the zoom group shows outside its buttons; None unless exactly one such text shows."""
+        texts = [str(part["name"]) for part in self.zoom_group_parts() if not part["button"]]
+        return texts[0] if len(texts) == 1 else None
+
+    def notice_texts_top_to_bottom(self) -> list[str]:
+        """The texts of the items of the list named `notices`, ordered by their top edge."""
+        return list(
+            self.loc("notice_list").evaluate(
+                r"""(list) => [...list.querySelectorAll("li")]
+                  .map((item) => ({ text: item.textContent.trim(), top: item.getBoundingClientRect().top }))
+                  .sort((a, b) => a.top - b.top)
+                  .map((item) => item.text)"""
             )
         )
 
@@ -1842,23 +1881,31 @@ class Chamber:
 
     def rename_beside_roster_count(self) -> bool:
         """Whether rename sits visually beside the roster count with no other top-bar control between them."""
+        return self._header_buttons_beside("^rename$", r"^\d+ connected$")
+
+    def help_beside_rename(self) -> bool:
+        """Whether help sits visually immediately left of rename with no other top-bar control between them."""
+        return self._header_buttons_beside("^help$", "^rename$")
+
+    def _header_buttons_beside(self, left: str, right: str) -> bool:
+        """Whether the top-bar buttons whose text matches `left` and `right` share a row, the first just left of the second with no other control between."""
         return bool(
             self._eval(
-                r"""() => {
+                r"""([left, right]) => {
                   const header = document.querySelector("header");
                   if (!header) return false;
                   const buttons = [...header.querySelectorAll("button")];
                   const text = (button) => button.textContent.trim();
-                  const rename = buttons.find((button) => text(button) === "rename");
-                  const count = buttons.find((button) => /^\d+ connected$/.test(text(button)));
-                  if (!rename || !count) return false;
-                  const a = rename.getBoundingClientRect();
-                  const b = count.getBoundingClientRect();
+                  const a_button = buttons.find((button) => new RegExp(left).test(text(button)));
+                  const b_button = buttons.find((button) => new RegExp(right).test(text(button)));
+                  if (!a_button || !b_button) return false;
+                  const a = a_button.getBoundingClientRect();
+                  const b = b_button.getBoundingClientRect();
                   const gap = b.left - a.right;
                   if (gap < 0 || gap > 16) return false;
                   if (Math.max(a.top, b.top) >= Math.min(a.bottom, b.bottom)) return false;
                   const others = [...header.querySelectorAll("button, input, a, [role=group]")]
-                    .filter((el) => el !== rename && el !== count)
+                    .filter((el) => el !== a_button && el !== b_button)
                     .filter((el) => {
                       const r = el.getBoundingClientRect();
                       if (!r.width && !r.height) return false;
@@ -1866,7 +1913,8 @@ class Chamber:
                       return center > a.right && center < b.left;
                     });
                   return others.length === 0;
-                }"""
+                }""",
+                [left, right],
             )
         )
 
