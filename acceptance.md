@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 642/642. Scenarios passing: 1198/1198.
+IDs green: 651/651. Scenarios passing: 1222/1222.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -30,6 +30,8 @@ IDs green: 642/642. Scenarios passing: 1198/1198.
 | CHAM-4g | GREEN | 4 | http |
 | CHAM-4h | GREEN | 3 | http, ui |
 | CHAM-4l | GREEN | 1 | http |
+| CHAM-4n | GREEN | 4 | http |
+| CHAM-4o | GREEN | 5 | http |
 | CHAM-5b | GREEN | 2 | http |
 | CHAM-5c | GREEN | 3 | http |
 | CHAM-5d | GREEN | 2 | http |
@@ -352,6 +354,7 @@ IDs green: 642/642. Scenarios passing: 1198/1198.
 | CONF-4e | GREEN | 2 | http |
 | CONF-4f | GREEN | 3 | http |
 | CONF-4g | GREEN | 1 | http |
+| CONF-4h | GREEN | 1 | http |
 | CONF-5 | GREEN | 1 | http |
 | CONF-5b | GREEN | 2 | http |
 | CONF-5c | GREEN | 1 | http |
@@ -646,6 +649,12 @@ IDs green: 642/642. Scenarios passing: 1198/1198.
 | UI-88c | GREEN | 1 | ui |
 | UI-88d | GREEN | 3 | ui |
 | UI-89 | GREEN | 1 | ui |
+| UI-90 | GREEN | 3 | ui |
+| UI-90b | GREEN | 4 | ui |
+| UI-90c | GREEN | 2 | ui |
+| UI-90d | GREEN | 1 | ui |
+| UI-90e | GREEN | 2 | ui |
+| UI-91 | GREEN | 4 | ui |
 
 ## Scenarios
 
@@ -757,6 +766,15 @@ IDs green: 642/642. Scenarios passing: 1198/1198.
 | cham.feature | Joining through a chamber's path with its obol succeeds | PASS |
 | cham.feature | Joining through a chamber's path with another chamber's obol is refused | PASS |
 | cham.feature | The session cookie stays out of the server log | PASS |
+| cham.feature | A request without a session sets no cookie | PASS |
+| cham.feature | Creating a chamber sets no cookie | PASS |
+| cham.feature | A refused join sets no cookie | PASS |
+| cham.feature | A tampered session sets no cookie on the chamber page | PASS |
+| cham.feature | A rejoin sets only the session cookie | PASS |
+| cham.feature | A join through the chamber's path sets only the session cookie | PASS |
+| cham.feature | Loading the chamber page sets only the session cookie | PASS |
+| cham.feature | A rename sets only the session cookie | PASS |
+| cham.feature | A name redrawn on connecting sets only the session cookie | PASS |
 | cham.feature | The session cookie carries its protective attributes | PASS |
 | cham.feature | The session cookie is scoped to its chamber | PASS |
 | cham.feature | An HTTPS deployment marks the cookie Secure | PASS |
@@ -812,6 +830,7 @@ IDs green: 642/642. Scenarios passing: 1198/1198.
 | conf.feature | A member's last disconnection is logged under its stream's request id | PASS |
 | conf.feature | A reset stream's absence is logged under its request id | PASS |
 | conf.feature | A storage write is logged without a request id | PASS |
+| conf.feature | A client's address stays out of the server log | PASS |
 | conf.feature | The metrics listener is off by default | PASS |
 | conf.feature | An enabled server serves metrics on its own port | PASS |
 | conf.feature | The metrics listener binds to loopback by default | PASS |
@@ -841,6 +860,8 @@ IDs green: 642/642. Scenarios passing: 1198/1198.
 | conf.feature | An operator's landing source replaces the default | PASS |
 | conf.feature | An empty landing source hides the link | PASS |
 | conf.feature | An empty landing source hides the login form's link | PASS |
+| conf.feature | An empty landing source keeps the privacy disclosure | PASS |
+| conf.feature | An empty landing source keeps the login form's privacy disclosure | PASS |
 | frame.feature | A frame carries its border style and label | PASS |
 | frame.feature | Each kind but a frame can stand in a frame | PASS |
 | frame.feature | A frame cannot have a parent | PASS |
@@ -1697,6 +1718,18 @@ IDs green: 642/642. Scenarios passing: 1198/1198.
 | ui.feature | Following the source link keeps the revealed obol on screen | PASS |
 | ui.feature | The chamber login form links to the source repository | PASS |
 | ui.feature | Following the login form's source link keeps the typed obol | PASS |
+| ui.feature | The landing page folds its privacy guarantees away | PASS |
+| ui.feature | The revealed-obol page folds its privacy guarantees away | PASS |
+| ui.feature | The chamber login form folds its privacy guarantees away | PASS |
+| ui.feature | Unfolding the privacy disclosure shows the guarantees | PASS |
+| ui.feature | Folding the privacy disclosure again hides the guarantees | PASS |
+| ui.feature | Unfolding the privacy disclosure keeps the revealed obol on screen | PASS |
+| ui.feature | Unfolding the login form's privacy disclosure keeps the typed obol | PASS |
+| ui.feature | The chamber login form shows the landing page's privacy guarantees | PASS |
+| ui.feature | The landing page loads only from the server | PASS |
+| ui.feature | The revealed-obol page loads only from the server | PASS |
+| ui.feature | The chamber login form loads only from the server | PASS |
+| ui.feature | The board loads only from the server | PASS |
 | ui.feature | A placing tool shows its options | PASS |
 | ui.feature | A tool without options shows no popover | PASS |
 | ui.feature | The popover names the placing tool | PASS |
