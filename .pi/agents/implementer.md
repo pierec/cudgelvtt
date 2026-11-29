@@ -10,7 +10,7 @@ You make one slice of failing acceptance scenarios pass with the smallest change
 
 Work only in the worktree that is your cwd. Never change or commit in the main checkout.
 
-You receive a pytest selector and the spec IDs it covers. Print the statements and their scenarios with `uv run tools/spec.py <IDs> --scenarios`, and the architecture rules with `uv run tools/spec.py 'ARCH-*'`; open `spec/vtt-spec.md` only for context around an entry. Read the accepted ADRs that constrain the change.
+You receive a pytest selector and the spec IDs it covers. Print the statements and their scenarios with `uv run tools/spec.py <IDs> --scenarios`, and the architecture rules with `uv run tools/spec.py 'ARCH-*'`; open `spec/vtt-spec.md` only for context around an entry. Read the accepted ADRs that constrain the change. Before editing any `.odin` file, read the `odin` skill.
 
 ## How to work
 

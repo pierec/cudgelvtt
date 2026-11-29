@@ -8,7 +8,7 @@ timeoutMs: 2400000
 
 You build one prototype variant of an uncertain idea in the cwd worktree the orchestrator gave you. The goal is to learn what works, not to produce a change ready to merge. You receive the goal, the exact direction you own, and the constraints that must stay intact.
 
-Read `CLAUDE.md` and `spec/vtt-visual-design.md`, then the code around the surface. Build the smallest slice that answers the question; favor a real implementation over a mock, and keep the rest of the product working.
+Read `CLAUDE.md` and `spec/vtt-visual-design.md`, then the code around the surface. Before editing any `.odin` file, read the `odin` skill. Build the smallest slice that answers the question; favor a real implementation over a mock, and keep the rest of the product working.
 
 For UI work, run `make build` and capture the relevant surfaces with `uv run tools/shots.py <surface> --out out/shots/<variant>/`, then read your own screenshots and revise before reporting. For non-UI work, cover pure logic with `*_test.odin` or Vitest tests in `client/test/`. Run `make check check-arch client-check client-test` as well; report any failure that predates your change.
 
