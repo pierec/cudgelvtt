@@ -17,6 +17,7 @@ FEATURES = ROOT / "tests" / "features"
 RESULTS = ROOT / "out" / "bdd-results.json"
 
 ID_DEF_RE = re.compile(r"^\s*(?:- |\| )\[([A-Z]+-\d+[a-z]?)\](?! \(tombstone\))", re.M)
+ENTRY_RE = re.compile(r"^\s*(?:- |\| )\[([A-Z]+-\d+[a-z]?)\]", re.M)
 ID_TAG_RE = re.compile(r"[A-Z]+-\d+[a-z]?")
 RFC_RE = re.compile(r"\b(MUST|SHOULD|MAY)\b")
 LAYERS = {"http", "ui"}
@@ -28,6 +29,7 @@ class Scenario:
     file: str
     name: str
     tags: list[str]
+    line: int = 0
 
     @property
     def ids(self) -> list[str]:
@@ -36,6 +38,32 @@ class Scenario:
     @property
     def layers(self) -> list[str]:
         return [t for t in self.tags if t in LAYERS]
+
+
+@dataclass
+class SpecEntry:
+    id: str
+    line: int
+    text: str
+
+    @property
+    def tombstone(self) -> bool:
+        return self.text.split("]", 1)[1].startswith(" (tombstone)")
+
+
+def parse_entries(text: str) -> list[SpecEntry]:
+    entries: list[SpecEntry] = []
+    current: SpecEntry | None = None
+    for number, line in enumerate(text.splitlines(), 1):
+        match = ENTRY_RE.match(line)
+        if match:
+            current = SpecEntry(match.group(1), number, line.strip())
+            entries.append(current)
+        elif current and line.strip() and not line.startswith("#"):
+            current.text += "\n" + line.rstrip()
+        else:
+            current = None
+    return entries
 
 
 def spec_ids() -> list[str]:
@@ -51,7 +79,7 @@ def _walk(children: list[dict], file: str, inherited: list[str]) -> Iterator[Sce
         elif "scenario" in child:
             scenario = child["scenario"]
             tags = inherited + [t["name"][1:] for t in scenario["tags"]]
-            yield Scenario(file, scenario["name"], tags)
+            yield Scenario(file, scenario["name"], tags, scenario["location"]["line"])
 
 
 def load_scenarios() -> list[Scenario]:
