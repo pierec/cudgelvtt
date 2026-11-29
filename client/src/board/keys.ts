@@ -20,12 +20,14 @@ export const TOOL_KEYS: readonly { tool: Tool; code: string; label: string }[] =
   { tool: "pan", code: "Digit1", label: "1" },
   { tool: "select", code: "Digit2", label: "2" },
   { tool: "room", code: "Digit3", label: "3" },
-  { tool: "frame", code: "KeyR", label: "R" },
   { tool: "poi", code: "KeyQ", label: "Q" },
   { tool: "note", code: "KeyW", label: "W" },
   { tool: "line", code: "KeyE", label: "E" },
+  { tool: "frame", code: "KeyR", label: "R" },
   { tool: "beckon", code: "KeyA", label: "A" },
 ];
+
+export const SNAP_KEY = { code: "KeyX", label: "X" } as const;
 
 export function toolLabel(tool: Tool): string {
   return tool === "poi" ? "POI" : tool;
@@ -33,6 +35,7 @@ export function toolLabel(tool: Tool): string {
 
 // The shortcuts the help lists ([UI-35b]) besides the tool keys, each with the keys that do it.
 export const BOARD_SHORTCUTS: readonly { keys: readonly string[]; action: string }[] = [
+  { keys: [SNAP_KEY.label], action: "snap to grid" },
   { keys: ["Space-drag", "middle-drag", "right-drag"], action: "pan the view" },
   { keys: ["wheel"], action: "zoom" },
   { keys: ["Delete", "Backspace"], action: "delete the selection" },
@@ -57,7 +60,7 @@ export interface BoardKeyState {
   noteFocusPending: boolean;
 }
 
-export type KeyCommand = "hold-space" | "finish-polygon" | "abandon-polygon" | "edit-note" | "skip-note-edit" | "choose-tool" | "delete" | "undo" | "redo" | "duplicate";
+export type KeyCommand = "hold-space" | "finish-polygon" | "abandon-polygon" | "edit-note" | "skip-note-edit" | "choose-tool" | "toggle-snapping" | "delete" | "undo" | "redo" | "duplicate";
 
 export interface KeyAction {
   command: KeyCommand | null;
@@ -91,6 +94,10 @@ export function keyDown(press: KeyPress, state: BoardKeyState): KeyAction {
   const chosen = TOOL_KEYS.find((entry) => entry.code === press.code);
   if (chosen && !press.ctrlKey && !press.metaKey && !press.altKey && !press.repeat && !press.inTextEntry) {
     return { command: "choose-tool", tool: chosen.tool, preventDefault: true };
+  }
+
+  if (press.code === SNAP_KEY.code && !press.ctrlKey && !press.metaKey && !press.altKey && !press.repeat && !press.inTextEntry) {
+    return { command: "toggle-snapping", preventDefault: true };
   }
 
   if (isHistoryShortcut(press) && !press.inTextEntry) {

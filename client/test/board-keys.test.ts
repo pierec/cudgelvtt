@@ -52,6 +52,13 @@ describe("keyDown", () => {
     expect(keyDown(press({ key: "Backspace", inTextEntry: true }), idle).command).toBeNull();
   });
 
+  it("toggles snapping with X, unless typed, held or modified", () => {
+    expect(keyDown(press({ code: "KeyX", key: "x" }), idle)).toEqual({ command: "toggle-snapping", preventDefault: true });
+    expect(keyDown(press({ code: "KeyX", key: "x", ctrlKey: true }), idle).command).toBeNull();
+    expect(keyDown(press({ code: "KeyX", key: "x", repeat: true }), idle).command).toBeNull();
+    expect(keyDown(press({ code: "KeyX", key: "x", inTextEntry: true }), idle).command).toBeNull();
+  });
+
   it("chooses a tool with its key, with or without Shift", () => {
     expect(keyDown(press({ code: "KeyQ", key: "q" }), idle)).toEqual({ command: "choose-tool", tool: "poi", preventDefault: true });
     expect(keyDown(press({ code: "Digit1", key: "1", shiftKey: true }), idle).tool).toBe("pan");
