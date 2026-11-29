@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 638/638. Scenarios passing: 1192/1192.
+IDs green: 642/642. Scenarios passing: 1198/1198.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -579,8 +579,7 @@ IDs green: 638/638. Scenarios passing: 1192/1192.
 | UI-48f | GREEN | 2 | ui |
 | UI-48g | GREEN | 1 | ui |
 | UI-50 | GREEN | 2 | ui |
-| UI-51 | GREEN | 1 | ui |
-| UI-52 | GREEN | 1 | ui |
+| UI-51 | GREEN | 2 | ui |
 | UI-53 | GREEN | 3 | ui |
 | UI-54 | GREEN | 3 | ui |
 | UI-55 | GREEN | 1 | ui |
@@ -596,6 +595,7 @@ IDs green: 638/638. Scenarios passing: 1192/1192.
 | UI-85c | GREEN | 1 | ui |
 | UI-62 | GREEN | 1 | ui |
 | UI-63 | GREEN | 2 | ui |
+| UI-63b | GREEN | 1 | ui |
 | UI-64 | GREEN | 1 | ui |
 | UI-65 | GREEN | 3 | ui |
 | UI-66 | GREEN | 1 | ui |
@@ -627,7 +627,6 @@ IDs green: 638/638. Scenarios passing: 1192/1192.
 | UI-74d | GREEN | 1 | ui |
 | UI-74e | GREEN | 1 | ui |
 | UI-76 | GREEN | 6 | ui |
-| UI-77 | GREEN | 1 | ui |
 | UI-77b | GREEN | 2 | ui |
 | UI-77c | GREEN | 1 | ui |
 | UI-78 | GREEN | 1 | ui |
@@ -642,6 +641,11 @@ IDs green: 638/638. Scenarios passing: 1192/1192.
 | UI-87c | GREEN | 2 | ui |
 | UI-87d | GREEN | 2 | ui |
 | UI-87e | GREEN | 1 | ui |
+| UI-88 | GREEN | 1 | ui |
+| UI-88b | GREEN | 1 | ui |
+| UI-88c | GREEN | 1 | ui |
+| UI-88d | GREEN | 3 | ui |
+| UI-89 | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -1389,9 +1393,15 @@ IDs green: 638/638. Scenarios passing: 1192/1192.
 | ui.feature | The tab title follows a rename | PASS |
 | ui.feature | The rename button sits beside the roster count | PASS |
 | ui.feature | The top bar holds no grid or zoom controls | PASS |
-| ui.feature | The reset zoom control sits left of help | PASS |
+| ui.feature | Help sits left of rename | PASS |
+| ui.feature | The zoom group sits over the lower-left corner of the canvas | PASS |
+| ui.feature | The zoom group stacks its controls | PASS |
+| ui.feature | The zoom readout rounds the zoom | PASS |
+| ui.feature | The zoom readout follows the wheel | PASS |
+| ui.feature | The zoom readout returns to 100% on reset | PASS |
 | ui.feature | Every bar control is reachable in a 640-pixel window | PASS |
 | ui.feature | Every bar control is reachable in a 640-pixel window under a very long chamber name | PASS |
+| ui.feature | The zoom group stays reachable in a 640 by 480 window | PASS |
 | ui.feature | The canvas starts below a wrapped tool bar | PASS |
 | ui.feature | The popover opens below a wrapped tool bar | PASS |
 | ui.feature | The disconnected banner shows below a wrapped tool bar | PASS |
@@ -1474,6 +1484,7 @@ IDs green: 638/638. Scenarios passing: 1192/1192.
 | ui.feature | Redo leaves the selection alone | PASS |
 | ui.feature | Deleting a just-placed object restores the earlier selection | PASS |
 | ui.feature | A rejected op shows a transient notice | PASS |
+| ui.feature | Refusals and playful notices stack in arrival order | PASS |
 | ui.feature | The client renders user text literally | PASS |
 | ui.feature | The test seam is available | PASS |
 | ui.feature | A presence notice is kept apart from other notices | PASS |
@@ -1745,7 +1756,7 @@ IDs green: 638/638. Scenarios passing: 1192/1192.
 | ui.feature | A copied note pastes into another chamber | PASS |
 | ui.feature | A copied image is refused in another chamber | PASS |
 | ui.feature | A copied room holding an image is refused in another chamber | PASS |
-| ui.feature | The toolbar offers help instead of undo and redo | PASS |
+| ui.feature | The top bar holds the help button | PASS |
 | ui.feature | The help button opens the help | PASS |
 | ui.feature | The help explains dropping an image | PASS |
 | ui.feature | The help explains pasting an image | PASS |
@@ -1793,7 +1804,6 @@ IDs green: 638/638. Scenarios passing: 1192/1192.
 | ui.feature | A touch drag moves an object | PASS |
 | ui.feature | A touch drag draws a room | PASS |
 | ui.feature | A touch drag selects an object by marquee | PASS |
-| ui.feature | The zoom buttons sit left of reset zoom | PASS |
 | ui.feature | The zoom buttons multiply and undo the zoom at the canvas centre | PASS |
 | ui.feature | A touch tap on zoom + zooms the view | PASS |
 | ui.feature | Repeated taps clamp the zoom at both limits | PASS |
