@@ -56,7 +56,7 @@ Behavior changes go through `/change`: the contract agreed with the user and com
 
 ### The gate
 
-`make gate` always runs the cheap tier: type checks, vet, the architecture check, unit and tool tests, lockfile and signature checks, and step lint. It builds and runs the transport checks and the acceptance suite only when a changed path can reach them: since `HEAD`, or with `FINAL=1` since the merge-base with `main`, where it also requires every scenario green and nothing open in `spec/vtt-defects.md`. `SUITE_FREE_DIRS` and `SUITE_FREE_FILES` in `tools/gate.py` list the paths that cannot; any other path counts as reaching the suite. A new tool that neither the build, the suite nor the gate uses belongs in that list. `FULL=1` forces a full run.
+`make gate` always runs the cheap tier: type checks, vet, the architecture check, unit and tool tests, lockfile and signature checks, and step lint. It builds and runs the transport checks and the acceptance suite only when a changed path can reach them: since `HEAD`, or with `FINAL=1` since the merge-base with `main`, where it also requires every scenario green and nothing open in `spec/vtt-defects.md`. `SUITE_FREE_DIRS` and `SUITE_FREE_FILES` in `tools/gate.py` list the paths that cannot; any other path counts as reaching the suite. A new tool that neither the build, the suite nor the gate uses belongs in that list. When the only such path is `tools/spec_coverage.py`, the gate instead checks that it regenerates the committed `acceptance.md` byte for byte. `FINAL=1` also skips the suite when nothing that reaches it changed since the last passing `FINAL=1` run in the worktree. `FULL=1` forces a full run.
 
 ## Architectural decisions
 
