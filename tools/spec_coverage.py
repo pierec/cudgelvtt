@@ -59,7 +59,7 @@ def parse_entries(text: str) -> list[SpecEntry]:
         if match:
             current = SpecEntry(match.group(1), number, line.strip())
             entries.append(current)
-        elif current and line.strip() and not line.startswith("#"):
+        elif current and line.strip() and not line.startswith(("#", "- ")):
             current.text += "\n" + line.rstrip()
         else:
             current = None

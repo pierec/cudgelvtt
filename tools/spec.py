@@ -37,7 +37,9 @@ def conventions(text: str) -> str:
 def scenario_lines(
     id_: str, scenarios: list[sc.Scenario], results: dict[tuple[str, str], str]
 ) -> list[str]:
-    status = lambda s: results.get((s.file, s.name), "NOT RUN")
+    def status(s: sc.Scenario) -> str:
+        return results.get((s.file, s.name), "NOT RUN")
+
     return [
         f"  {status(s)} tests/features/{s.file}:{s.line} {s.name}"
         for s in scenarios

@@ -12,6 +12,9 @@ SPEC_TEXT = """## ROOM
 
 - [FRAME-1] Frame.
   | [MEM-1a] | quota |
+
+- [SYNC-1] Entry.
+- *(informative)* a note right after.
 """
 
 TESTING_TEXT = """# T
@@ -40,6 +43,12 @@ def test_parse_entries_joins_continuation_lines_and_stops_at_blank() -> None:
     assert parsed["ROOM-1b"].text == "- [ROOM-1b] Second\n  continues here."
     assert parsed["ROOM-1b"].line == 4
     assert "table" not in parsed["ROOM-6"].text
+
+
+def test_parse_entries_ends_an_entry_at_the_next_list_item() -> None:
+    parsed = {e.id: e for e in entries()}
+
+    assert parsed["SYNC-1"].text == "- [SYNC-1] Entry."
 
 
 def test_parse_entries_flags_tombstones() -> None:
