@@ -37,6 +37,7 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 | `/experiment <idea>` | Explore an uncertain idea in throwaway worktrees and produce a handover prompt for `/change` |
 | `/tidy-branch [branch]` | Fold bug fixes and iterations into the commits that introduced them before merging |
 | `/release [X.Y.Z]` | Cut a release from `main`: the release commit on its own branch, the gate, and `make tag` after the merge; never pushes |
+| `/retro [N \| since:YYYY-MM-DD]` | Review recent Claude Code and pi sessions and propose ranked changes to the agent factory; reports in the terminal only |
 
 ## Sources of truth
 
