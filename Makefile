@@ -24,7 +24,7 @@ run: build
 test: client
 	$(MAKE) -C server test
 	$(MAKE) -C client test
-	uv run pytest tools/test_build_version.py tools/test_release_tag.py tools/test_gate.py tools/test_land.py tools/test_bdd_lock.py
+	uv run pytest tools/test_build_version.py tools/test_release_tag.py tools/test_gate.py tools/test_land.py tools/test_bdd_lock.py tools/test_spec.py
 
 check: client
 	$(MAKE) -C server check
