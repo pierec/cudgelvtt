@@ -39,6 +39,7 @@ JSON = dict[str, Any]
 Point = tuple[float, float]
 
 VIEWPORT = {"width": 1280, "height": 800}
+PRIVACY_LABEL = "privacy"
 ACTION_TIMEOUT_MS = 5000
 ECHO_SECONDS = 5.0
 QUIET_SECONDS = 0.15
@@ -157,6 +158,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "landing.open": _name("button", "Open the Chamber"),
     "landing.back": _name("button", "Back"),
     "links": lambda page: page.locator("a[href]"),
+    "privacy": lambda page: page.locator("details").filter(has=page.get_by_text(PRIVACY_LABEL, exact=True)),
     "landing.alert": lambda page: page.get_by_role("alert").filter(has_text=re.compile(r"\S")).first,
 }
 
@@ -332,6 +334,7 @@ class Chamber:
         self._page_errors: list[str] = []
         self._archive: list[JSON] = []
         self._network_ops: list[str] = []
+        self.requested_urls: list[str] = []
         self._mark = 0
         self._network_mark = 0
         self._sound_mark = 0
@@ -480,6 +483,8 @@ class Chamber:
 
     def _on_request(self, request: Request) -> None:
         try:
+            if request.frame.page is self.page:
+                self.requested_urls.append(request.url)
             if request.method == "POST" and OPS_PATH.search(urlsplit(request.url).path) and request.frame.page is self.page:
                 self._network_ops.append(request.url)
         except PlaywrightError:
@@ -2231,6 +2236,33 @@ class Chamber:
         tab = opened.value
         tab.wait_for_load_state()
         return tab
+
+    def privacy_label_shown(self) -> bool:
+        disclosure = self.loc("privacy")
+        return disclosure.count() == 1 and disclosure.get_by_text(PRIVACY_LABEL, exact=True).is_visible()
+
+    def privacy_guarantees(self) -> list[str]:
+        """The lines of text the privacy disclosure shows besides its label: none while it is folded ([UI-90])."""
+        disclosure = self.loc("privacy")
+        assert disclosure.count() == 1, f"the page shows {disclosure.count()} privacy disclosures, not one"
+        return disclosure.evaluate(
+            """(disclosure, label) => [...disclosure.children]
+                .filter((child) => child.textContent.trim() !== label && child.checkVisibility())
+                .flatMap((child) => child.innerText.split("\\n"))
+                .map((line) => line.replace(/\\s+/g, " ").trim())
+                .filter((line) => line !== "")""",
+            PRIVACY_LABEL,
+        )
+
+    def toggle_privacy(self) -> None:
+        self.loc("privacy").get_by_text(PRIVACY_LABEL, exact=True).click()
+
+    def mark_document(self) -> None:
+        """Mark the document, so `document_marked` can tell whether the page was replaced since."""
+        self.page.evaluate("() => { window.__documentMark = true; }")
+
+    def document_marked(self) -> bool:
+        return bool(self.page.evaluate("() => window.__documentMark === true"))
 
     def copy_obol(self) -> None:
         self.loc("landing.copy_obol").click()

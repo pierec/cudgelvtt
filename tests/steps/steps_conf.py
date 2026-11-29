@@ -1,6 +1,7 @@
 """Step definitions: conf."""
 
 import shlex
+import socket
 from html.parser import HTMLParser
 from http.client import HTTPConnection
 
@@ -347,3 +348,22 @@ def _(vtt: Vtt, url: str):
     links = LinkTargets()
     links.feed(reply.text)
     assert url in links.hrefs, f"the landing page links to {links.hrefs}, not {url!r}"
+
+
+def peer_seen_from(address: str) -> str:
+    """The address a listener on HOST sees for a connection made from the local `address`."""
+    with socket.socket() as listener, socket.socket() as client:
+        listener.bind((HOST, 0))
+        listener.listen(1)
+        client.bind((address, 0))
+        client.connect(listener.getsockname())
+        accepted, peer = listener.accept()
+        accepted.close()
+        return peer[0]
+
+
+@given(rx("{who}'s requests come from the address {address}", who=WHO(), address=QUOTED("address")))
+def _(vtt: Vtt, who: str, address: str):
+    seen = peer_seen_from(address)
+    assert seen == address, f"a connection from {address} arrives from {seen}"
+    vtt.member(who).send_from(address)

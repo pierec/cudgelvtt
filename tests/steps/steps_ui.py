@@ -6,7 +6,7 @@ import re
 import time
 from collections.abc import Callable
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import pytest
 from pytest_bdd import given, then, when
@@ -17,7 +17,7 @@ from steps import objects as objs
 from steps.chamber import VIEWPORT, Chamber
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, binary_version, expect_eventually
 from steps.members import ChamberAccess
-from steps.rx import CLICKED, ENUM, INT, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, S, Fragment, parse_points, rx
+from steps.rx import CAST, CLICKED, ENUM, INT, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, S, Fragment, parse_points, rx
 from steps.steps_common import DRAG_INTERMEDIATE, END_WORD, LOST_SOUL, RECEIVE_SECONDS, decorations_of, expect_line_end, is_attached_to, is_free, label_offset_of, object_fields, points_match, post_by_another_member, sole_page
 from steps.vtt import VISITOR, Vtt
 
@@ -2426,6 +2426,76 @@ def _(vtt: Vtt, ui_memo: JSON, url: str):
 def _(vtt: Vtt, ui_memo: JSON):
     held = vtt.chamber_page(VISITOR).loc("join.obol").input_value()
     assert held == ui_memo["typed_obol"], f"the obol field holds {held!r}, not {ui_memo['typed_obol']!r}"
+
+
+def unfold_privacy(vtt: Vtt) -> None:
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(page.privacy_label_shown, RECEIVE_SECONDS, "the visitor's page showing the privacy label")
+    page.mark_document()
+    page.toggle_privacy()
+
+
+@given("the visitor unfolded the privacy disclosure")
+def _(vtt: Vtt):
+    unfold_privacy(vtt)
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(lambda: page.privacy_guarantees() != [], RECEIVE_SECONDS, "the privacy disclosure unfolding")
+
+
+@when("the visitor unfolds the privacy disclosure")
+def _(vtt: Vtt, ui_memo: JSON):
+    ui_memo["privacy_from"] = vtt.chamber_page(VISITOR).page.url
+    unfold_privacy(vtt)
+
+
+@when("the visitor folds the privacy disclosure")
+def _(vtt: Vtt):
+    vtt.chamber_page(VISITOR).toggle_privacy()
+
+
+@then("the privacy disclosure shows these guarantees:")
+def _(vtt: Vtt, datatable: list[list[str]]):
+    expected = [row[0] for row in datatable[1:]]
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(lambda: page.privacy_guarantees() == expected, RECEIVE_SECONDS, f"the privacy disclosure showing {expected}, not {page.privacy_guarantees()}")
+
+
+@then("the privacy disclosure shows the same guarantees as the landing page's")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    landing = Chamber.open_landing(vtt, "landing")
+    try:
+        expect_eventually(landing.privacy_label_shown, RECEIVE_SECONDS, "the landing page showing the privacy label")
+        landing.toggle_privacy()
+        expect_eventually(lambda: landing.privacy_guarantees() != [], RECEIVE_SECONDS, "the landing page's privacy disclosure unfolding")
+        expected = landing.privacy_guarantees()
+    finally:
+        landing.close()
+    expect_eventually(lambda: page.privacy_guarantees() == expected, RECEIVE_SECONDS, f"the login form's privacy disclosure showing {expected}, not {page.privacy_guarantees()}")
+
+
+@then("the visitor is still on the same page")
+def _(vtt: Vtt, ui_memo: JSON):
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(lambda: page.privacy_guarantees() != [], RECEIVE_SECONDS, "the privacy disclosure unfolding")
+    assert page.page.url == ui_memo["privacy_from"], f"the visitor's tab moved from {ui_memo['privacy_from']} to {page.page.url}"
+    assert page.document_marked(), "the visitor's page was reloaded or replaced"
+    assert len(page.context.pages) == 1, f"the visitor has {len(page.context.pages)} tabs open"
+
+
+PAGE_OWNER = Fragment(rf"(?P<who>the visitor|{'|'.join(CAST)})")
+LOCAL_SCHEMES = ("blob:", "data:")
+
+
+@then(rx("{who}'s page requested nothing from another origin", who=PAGE_OWNER))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(VISITOR if who == "the visitor" else who)
+    time.sleep(QUIET_SECONDS)
+    origin = vtt.server.base
+    requested = list(page.requested_urls)
+    assert requested, f"{who}'s page made no request"
+    elsewhere = [url for url in requested if not url.startswith(LOCAL_SCHEMES) and urlsplit(url)._replace(path="", query="", fragment="").geturl() != origin]
+    assert not elsewhere, f"{who}'s page requested from another origin: {elsewhere}"
 
 
 @then("the help is closed")

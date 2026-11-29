@@ -22,7 +22,7 @@ from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_close, expec
 from steps.members import Reply, StreamEvent
 from steps.rx import COMPOSITE, END, ENUM, INT, NAMES, NUM, OBJECT_WORD, OPT, POINT, QUOTED, S, SIZE, VERTICES, WHO, Fragment, parse_points, rx, split_names
 from steps.metrics import CHAMBER_UNLOADS, OPS_APPLIED, OPS_LOST, OPS_WRITTEN, Exposition, expect_metrics_reach
-from steps.vtt import Vtt
+from steps.vtt import VISITOR, Vtt
 
 JSON = dict[str, Any]
 
@@ -1331,3 +1331,11 @@ def _(vtt: Vtt, who: str, decoration: str):
     page = vtt.chamber_page(who)
     page.set_popover_decoration(decoration, False)
     page.settle()
+
+
+@then("the visitor's page shows the privacy disclosure folded")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(page.privacy_label_shown, RECEIVE_SECONDS, "the visitor's page showing the privacy label")
+    shown = page.privacy_guarantees()
+    assert shown == [], f"the folded privacy disclosure shows {shown}"

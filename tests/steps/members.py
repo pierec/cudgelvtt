@@ -142,6 +142,7 @@ class StreamConnection:
         cookie_header: str,
         headers: dict[str, str] | None = None,
         rcvbuf: int | None = None,
+        source_address: str | None = None,
     ) -> None:
         self.path = path
         self.status: int | None = None
@@ -165,6 +166,8 @@ class StreamConnection:
         try:
             if rcvbuf is not None:
                 self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, rcvbuf)
+            if source_address is not None:
+                self._sock.bind((source_address, 0))
             self._sock.connect((parts.hostname or HOST, parts.port or 80))
 
             request_headers = {"Host": f"{parts.hostname}:{parts.port}", "Accept": "text/event-stream"}
@@ -354,12 +357,24 @@ class Member:
     joined_as: str | None = None
     connections: list[StreamConnection] = field(default_factory=list)
     last_reply: Reply | None = None
+    source_address: str | None = None
     client: httpx2.Client = field(init=False)
     cookies: CookieStore = field(default_factory=CookieStore)
 
     def __post_init__(self) -> None:
-        self.client = httpx2.Client(timeout=10, trust_env=False)
-        self.client.cookies.jar.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+        self.client = self._new_client()
+
+    def _new_client(self) -> httpx2.Client:
+        transport = httpx2.HTTPTransport(trust_env=False, local_address=self.source_address)
+        client = httpx2.Client(timeout=10, trust_env=False, transport=transport)
+        client.cookies.jar.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+        return client
+
+    def send_from(self, address: str) -> None:
+        """Connect every later request and event stream from the local `address`, such as another loopback address."""
+        self.client.close()
+        self.source_address = address
+        self.client = self._new_client()
 
     def url(self, path: str) -> str:
         return self.base() + path
@@ -450,7 +465,7 @@ class Member:
         target = chamber or self.chamber
         assert target is not None, f"{self.name} has not joined a chamber"
         path = f"{target.path}/events"
-        connection = StreamConnection(self.base(), path, self.cookies.header(path), headers, rcvbuf)
+        connection = StreamConnection(self.base(), path, self.cookies.header(path), headers, rcvbuf, self.source_address)
         self.connections.append(connection)
         if connection.wait_for_head() != 200:
             connection.wait_until(lambda c: c.closed, 2.0, "refused stream closing")

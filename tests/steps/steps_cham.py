@@ -20,6 +20,7 @@ from steps.chamber import Chamber
 from steps.steps_common import LOST_SOUL, RECEIVE_SECONDS, STATIC_SCRIPT, canonical_danake, expect_presence, forms_of, has_obol_input, sole_page
 from steps.vtt import VISITOR, Vtt
 
+STATIC_ASSET = "/static/look.css"
 NONEXISTENT_CHAMBER = ChamberAccess("23456789", "23456789-23456789A", "/c/23456789")
 OTHER_BROWSER = "Alice's other browser"
 NEWCOMER = "Newcomer"
@@ -192,6 +193,32 @@ def _(vtt: Vtt, who: str, name: str):
     assert reply.status == 200, f"{who} could not take the name {name!r}: {reply.status} {reply.text}"
 
 
+UNSESSIONED_STATUS = {"the landing page": 200, "a static asset": 200, "the chamber's login form": 200, "the chamber's image": 401, "the chamber's event stream": 401}
+UNSESSIONED_REQUEST = ENUM("what", *UNSESSIONED_STATUS)
+
+
+@when(rx("a visitor without a session requests {what}", what=UNSESSIONED_REQUEST))
+def _(vtt: Vtt, what: str):
+    visitor = vtt.visitor
+    assert not visitor.cookies.cookies, f"the visitor holds cookies: {visitor.cookies.cookies}"
+    chamber = vtt.current_chamber
+
+    if what == "the landing page":
+        visitor.get("/")
+    elif what == "a static asset":
+        visitor.get(STATIC_ASSET)
+    elif what == "the chamber's login form":
+        visitor.get(chamber.path)
+    elif what == "the chamber's image":
+        assert vtt.last_upload is not None, "no image has been uploaded"
+        visitor.fetch_image(vtt.last_upload["reply"].json["file"], chamber)
+    else:
+        visitor.connect(chamber=chamber)
+
+    answered = vtt.reply.status
+    assert answered == UNSESSIONED_STATUS[what], f"{what} answered {answered}, not {UNSESSIONED_STATUS[what]}"
+
+
 @when("a visitor requests the chamber page using the lowercase id")
 def _(vtt: Vtt):
     vtt.visitor.get(f"/c/{vtt.current_chamber.id.lower()}")
@@ -311,8 +338,25 @@ def _(vtt: Vtt, attribute: str):
 
 
 @then("the response issues no session cookie")
+@then("the response sets no cookie")
 def _(vtt: Vtt):
     assert not vtt.reply.set_cookies, f"the response sets cookies: {vtt.reply.set_cookies}"
+
+
+@then(rx("the response sets only {who}'s session cookie", who=WHO()))
+def _(vtt: Vtt, who: str):
+    reply = vtt.reply
+    assert reply.status == 200, f"the response failed: {reply.status} {reply.text}"
+    assert len(reply.set_cookies) == 1, f"the response sets {len(reply.set_cookies)} cookies, not one: {reply.set_cookies}"
+
+    cookie = parse_set_cookie(reply.set_cookies[0], "/")
+    chamber = vtt.member(who).chamber
+    assert chamber is not None, f"{who} has not joined a chamber"
+    assert cookie.path == chamber.path, f"the cookie's path is {cookie.path!r}, not {who}'s chamber {chamber.path!r}"
+    assert "httponly" in cookie.attributes, f"the cookie is not HttpOnly: {reply.set_cookies[0]}"
+
+    held = [c.name for c in vtt.member(who).cookies.for_path(chamber.path)]
+    assert held == [cookie.name], f"the response's cookie {cookie.name!r} is not the session cookie {who} holds for the chamber, {held}"
 
 
 @then(rx("all {n} obols are distinct", n=INT("n")))
