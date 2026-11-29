@@ -256,7 +256,7 @@ def _(vtt: Vtt, sent_ops: dict, who: str, op_id: str, parent: str):
     obj = objs.note(x=0, y=0, parent=vtt.objects.id_of(parent))
     obj["id"] = vtt.objects.id_of("Orphan")
     reply = post_remembered(vtt, sent_ops, who, objs.add_op(obj, op_id))
-    expect_rejected(reply, 422, "parent_not_room")
+    expect_rejected(reply, 422, "parent_not_container")
 
 
 @then(rx("the responses carry seqs {seqs}", seqs=QUOTED("seqs")))

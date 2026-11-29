@@ -2056,7 +2056,7 @@ def _(vtt: Vtt, who: str, nick: str):
 
 @when(rx("{who} drags {nick} by {delta}", who=WHO(), nick=QUOTED("nick"), delta=POINT("dx", "dy")))
 def _(vtt: Vtt, who: str, nick: str, dx: float, dy: float):
-    page_of(vtt, who).drag_line_body(vtt.objects.id_of(nick), (dx, dy), intermediate=DRAG_INTERMEDIATE)
+    page_of(vtt, who).drag_by(vtt.objects.id_of(nick), (dx, dy), intermediate=DRAG_INTERMEDIATE)
 
 
 @then(rx("the new line's ends are at {first} and {last}", first=POINT("fx", "fy"), last=POINT("lx", "ly")))

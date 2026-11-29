@@ -1292,6 +1292,15 @@ class Chamber:
         grab = self.line_body_point(object_id)
         self.drag(grab, (grab[0] + delta[0], grab[1] + delta[1]), intermediate=intermediate, settle=settle)
 
+    def drag_by(self, object_id: str, delta: Point, intermediate: int = 0, settle: bool = True) -> None:
+        """Grab a line by its body, and any other object at a pickable point, and drag it by a world offset."""
+        if self.render_entry(object_id).get("kind") == "line":
+            self.drag_line_body(object_id, delta, intermediate=intermediate, settle=settle)
+            return
+        self.use_tool("select")
+        grab = self.pick_point(object_id)
+        self.drag(grab, (grab[0] + delta[0], grab[1] + delta[1]), intermediate=intermediate, settle=settle)
+
     def drag_line_end(self, object_id: str, which: Literal["first", "last"], to: Point, intermediate: int = 0, settle: bool = True) -> None:
         """Once the line is selected, an end is draggable at its resolved position in the render list."""
         self.select([object_id])
