@@ -301,9 +301,19 @@ def working_tree_id() -> str:
         return subprocess.run(["git", "write-tree"], cwd=ROOT, env=env, capture_output=True, text=True, check=True).stdout.strip()
 
 
-def record_final_pass() -> None:
+def changed_between(start: str, end: str) -> set[str]:
+    return set(git("diff-tree", "-r", "--name-only", start, end).split())
+
+
+def record_final_pass(start: str) -> bool:
+    end = working_tree_id()
+    if not changed_between(start, end) <= {"acceptance.md"}:
+        print("gate: files changed during the run; no final pass recorded")
+        return False
+
     FINAL_RECORD.parent.mkdir(parents=True, exist_ok=True)
-    FINAL_RECORD.write_text(working_tree_id() + "\n")
+    FINAL_RECORD.write_text(end + "\n")
+    return True
 
 
 def main() -> int:
@@ -318,14 +328,17 @@ def main() -> int:
     if args.full and args.fast:
         parser.error("--full cannot be combined with --fast")
 
+    recording = args.final and not args.fast
+    start = working_tree_id() if recording else ""
+
     try:
         fast_gate(args.contract) if args.fast else full_gate(args.final, args.full)
     except GateFailure as failure:
         print(f"gate: FAIL: {failure}", file=sys.stderr)
         return 1
 
-    if args.final and not args.fast:
-        record_final_pass()
+    if recording:
+        record_final_pass(start)
 
     print("gate: PASS")
     return 0

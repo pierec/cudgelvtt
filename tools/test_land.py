@@ -253,3 +253,16 @@ def test_a_failed_cleanup_says_the_branch_landed(repo: Path, monkeypatch: pytest
         land.land(repo, "feat/one", force_gate=False, keep=False, dry_run=False)
 
     assert (repo / "one.txt").exists()
+
+
+def test_only_a_rebase_of_this_branch_counts_as_in_progress(repo: Path) -> None:
+    mine = add_branch(repo, "one", "clash.txt")
+    other = add_branch(repo, "two", "clash.txt")
+    (repo / "clash.txt").write_text("main\n")
+    sh(repo, "git", "add", ".")
+    sh(repo, "git", "commit", "-q", "-m", "main moves")
+    subprocess.run(["git", "rebase", "main"], cwd=other, capture_output=True, check=False)
+
+    assert land.rebase_stopped_in(land.list_worktrees(repo), "feat/two") == other
+    assert land.rebase_stopped_in(land.list_worktrees(repo), "feat/one") is None
+    assert mine.exists()

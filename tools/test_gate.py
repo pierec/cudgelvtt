@@ -179,20 +179,36 @@ def test_full_runs_the_suite_with_nothing_relevant_changed(recorder: Recorder) -
     assert recorder.calls == ["suite", "regressions"]
 
 
-def test_a_final_pass_records_the_tree_it_judged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def final_pass_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     repo = tmp_path / "repo"
     repo.mkdir()
     for args in (["init", "-q"], ["config", "user.email", "t@e.x"], ["config", "user.name", "t"]):
         subprocess.run(["git", *args], cwd=repo, check=True)
     (repo / "a.txt").write_text("a\n")
+    (repo / "acceptance.md").write_text("v0\n")
     subprocess.run(["git", "add", "."], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-q", "-m", "a"], cwd=repo, check=True)
-    (repo / "a.txt").write_text("changed\n")
     monkeypatch.setattr(gate, "ROOT", repo)
     monkeypatch.setattr(gate, "FINAL_RECORD", repo / "out" / "gate-final-tree")
+    return repo
 
-    gate.record_final_pass()
+
+def test_a_final_pass_records_the_tree_it_judged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = final_pass_repo(tmp_path, monkeypatch)
+    start = gate.working_tree_id()
+    (repo / "acceptance.md").write_text("v1\n")
+
+    assert gate.record_final_pass(start)
     subprocess.run(["git", "commit", "-q", "-am", "b"], cwd=repo, check=True)
     committed = subprocess.run(["git", "rev-parse", "HEAD^{tree}"], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
 
     assert (repo / "out" / "gate-final-tree").read_text().strip() == committed
+
+
+def test_edits_during_the_run_leave_no_final_pass_recorded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = final_pass_repo(tmp_path, monkeypatch)
+    start = gate.working_tree_id()
+    (repo / "a.txt").write_text("edited mid-run\n")
+
+    assert not gate.record_final_pass(start)
+    assert not (repo / "out" / "gate-final-tree").exists()

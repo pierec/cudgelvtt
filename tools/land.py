@@ -164,13 +164,14 @@ def is_ancestor(directory: Path, ancestor: str, descendant: str) -> bool:
     return git(directory, "merge-base", "--is-ancestor", ancestor, descendant).returncode == 0
 
 
-def rebase_stopped_in(worktrees: list[Worktree]) -> Path | None:
+def rebase_stopped_in(worktrees: list[Worktree], branch: str) -> Path | None:
     for worktree in worktrees:
         if worktree.branch is not None:
             continue
         for name in ("rebase-merge", "rebase-apply"):
-            marker = git(worktree.path, "rev-parse", "--git-path", name).stdout.strip()
-            if marker and (worktree.path / marker).is_dir():
+            marker = git(worktree.path, "rev-parse", "--git-path", f"{name}/head-name").stdout.strip()
+            head_name = worktree.path / marker
+            if marker and head_name.is_file() and head_name.read_text().strip() == f"refs/heads/{branch}":
                 return worktree.path
     return None
 
@@ -183,7 +184,7 @@ def recorded_tree(worktree: Path) -> str | None:
 def gather_state(main: Path, worktrees: list[Worktree], branch: str) -> LandState:
     exists = branch_exists(main, branch)
     checkout = next((w for w in worktrees if w.branch == branch), None)
-    stopped = rebase_stopped_in(worktrees) if checkout is None else None
+    stopped = rebase_stopped_in(worktrees, branch) if checkout is None else None
     main_branch = git(main, "symbolic-ref", "--quiet", "--short", "HEAD").stdout.strip() or None
     incoming = set(git_out(main, "diff", "--name-only", f"{MAIN}...{branch}").splitlines()) if exists else set()
     return LandState(
