@@ -230,6 +230,11 @@ def shutdown_browser() -> None:
     host.shutdown()
 
 
+_CANVAS_BOX = """() => {
+  const box = document.querySelector("canvas")?.getBoundingClientRect();
+  return box && box.width > 0 && box.height > 0 ? { x: box.x, y: box.y, width: box.width, height: box.height } : null;
+}"""
+
 _CANVAS_PIXEL = """(canvas, [x, y]) => {
   const screen = window.__vtt.worldToScreen(x, y);
   const ratio = window.devicePixelRatio || 1;
@@ -541,7 +546,7 @@ class Chamber:
 
     def _check_geometry(self) -> None:
         if not self._canvas_checked:
-            box = self.loc("canvas").bounding_box()
+            box = self._eval(_CANVAS_BOX)
             assert box is not None, "UI contract: the board page must show a <canvas>"
             assert all(box[key] == round(box[key]) for key in ("x", "y")), (
                 f"UI contract: the canvas must sit at integer CSS-pixel offsets (found {box['x']}, {box['y']}), or mouse input is truncated"
@@ -677,7 +682,7 @@ class Chamber:
         return abs(unit[0] - origin[0]) or 1.0
 
     def _canvas_box(self) -> JSON:
-        box = self.loc("canvas").bounding_box()
+        box = self._eval(_CANVAS_BOX)
         assert box is not None, "the canvas is not visible"
         return box
 
