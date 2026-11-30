@@ -252,6 +252,35 @@ _PROBE_REQUESTS_AFTER = """([instance, count]) => {
   return { instance: probe.instance, tail: probe.requests.slice(probe.instance === instance ? count : 0) };
 }"""
 
+# `settle`'s common case in one call: the live sends all answered, none unanswered, no more queued, and the stream delivering
+# the latest seq. Anything else, or running out of time, returns false and `settle` waits from Python instead.
+_SETTLE_IN_PAGE = """async ([unanswered, timeoutMs]) => {
+  const probe = window.__probe;
+  const deadline = performance.now() + timeoutMs;
+  const tick = () => new Promise((done) => setTimeout(done, 5));
+  const flush = () => new Promise((done) => { requestAnimationFrame(() => setTimeout(done, 0)); setTimeout(done, 100); });
+  const sends = () => probe.requests.filter((r) => r.kind === "op" || r.kind === "upload");
+  let quiet = false;
+  while (!quiet) {
+    if (performance.now() > deadline) return false;
+    const before = sends();
+    if (before.some((r) => r.end === null)) { await tick(); continue; }
+    if (!before.length || unanswered.includes(before.at(-1).status)) return false;
+    await flush();
+    const after = sends();
+    quiet = after.length === before.length && after.every((r) => r.end !== null);
+  }
+  const seqs = sends().filter((r) => r.kind === "op" && r.seq !== null).map((r) => r.seq);
+  if (!seqs.length || probe.gated || probe.lost) return false;
+  const seq = Math.max(...seqs);
+  while (probe.deliveredSeq < seq) {
+    if (performance.now() > deadline) return false;
+    await tick();
+  }
+  await new Promise((done) => { requestAnimationFrame(() => setTimeout(done, 20)); setTimeout(done, 200); });
+  return true;
+}"""
+
 # Lets the handlers a step's input queued run, and anything they send reach the probe, before `settle` reads it again.
 _FLUSH = """() => new Promise((done) => { requestAnimationFrame(() => setTimeout(done, 0)); setTimeout(done, 100); })"""
 
@@ -838,6 +867,8 @@ class Chamber:
 
     def settle(self, timeout: float = ECHO_SECONDS) -> None:
         """Wait until every op and upload sent so far is answered and, unless the stream is held, echoed."""
+        if self._eval(_SETTLE_IN_PAGE, [list(UNANSWERED_STATUSES), timeout * 1000]):
+            return
 
         def sends() -> list[JSON]:
             return [r for r in self._requests() if r["kind"] in ("op", "upload")]
