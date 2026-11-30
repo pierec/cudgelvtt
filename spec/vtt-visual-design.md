@@ -566,3 +566,26 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     focus ring are unchanged. It is reviewed through the `tools/shots.py`
     surfaces `board-toolbar`, `board-toolbar-snap-hover` and
     `board-header-skull-lit`, not scenarios.
+
+## Decisions taken (2026-11-30, POI icons)
+
+50. **POI icons are quiet marks.** A POI may carry one of six icons: circle,
+    square, triangle, diamond, star and cross, the cross being an X. On a rect
+    or polygon POI the icon is a filled silhouette in ink over the fill, with
+    a paper halo, centered as a room's label is. It spans 75% of the box's
+    shorter side, but at most 12 world units (48 px at 100%), so a large POI
+    keeps a modest mark; the cap is in world units, so the icon zooms with
+    its box and labels. The halo grows with the icon but stays between 1×
+    and 2× a POI label's halo. On a point POI the icon replaces the dot: about
+    16 px at every zoom, filled with the POI's colour and outlined in ink as
+    the dot is, with the star and triangle optically enlarged so they do not
+    read smaller than the circle and square. In the popover, an icon picker
+    sits right after the shape picker: `none`, then the six symbols, as
+    buttons with the pressed look of 49. Rejected after prototyping: a halo a
+    quarter of the icon's size, which turned large POIs into stickers
+    louder than room labels when zoomed out; a halo only as wide as a label's,
+    which let a black icon vanish on a dark fill; 60% of the box with no cap;
+    and a black point icon. The numbers are starting values, tuned in the
+    screenshot review of the change that builds them. It is reviewed through
+    `tools/shots.py` surfaces of iconed POIs at 100%, zoomed out and zoomed
+    in, and of the popover's icon picker, not scenarios.
