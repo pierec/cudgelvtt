@@ -537,10 +537,6 @@
   color: var(--ash);
 }
 
-.board [role="toolbar"] #snap {
-  justify-content: center;
-}
-
 .board [role="toolbar"] #snap[aria-pressed="true"] {
   border-color: var(--flame);
   background: rgb(217 164 65 / 0.16);

@@ -532,3 +532,11 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     whole bar still fits on one row at 800 px. The top bar is unchanged. It is
     reviewed through `tools/shots.py` screenshots, at 800 px as well as the
     existing widths, not scenarios.
+
+## Decisions taken (2026-11-30, snap label)
+
+48. **The snap toggle says `snap`.** Its visible label reads `snap`, so that
+    with its `X` chip it fits the common width of decision 47; its accessible
+    name stays `snap to grid`. It is laid out like a tool, name at the left
+    and key at the right. The bar still fits on one row at 800 px. It is
+    reviewed through `tools/shots.py` screenshots, not scenarios.

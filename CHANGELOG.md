@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The snap toggle now just says "snap", so it stays inside its button instead of spilling past it.
+
 ## [1.3.0] - 2026-11-30
 
 The tools fall into line, the corners tidy themselves, and the chamber says plainly what it keeps.

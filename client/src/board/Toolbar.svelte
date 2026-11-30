@@ -13,5 +13,5 @@
   {#each TOOLS as tool (tool)}
     <button type="button" data-tool={tool} aria-pressed={chamber.interaction.tool === tool} aria-keyshortcuts={KEYS.get(tool)?.code.replace(/^(Digit|Key)/, "")} use:keepsKeyboard onclick={() => chamber.interaction.selectTool(tool)}>{toolLabel(tool)}{#if KEYS.get(tool)}<kbd aria-hidden="true">{KEYS.get(tool)?.label}</kbd>{/if}</button>
   {/each}
-  <button type="button" id="snap" aria-pressed={chamber.interaction.snapping} aria-keyshortcuts={SNAP_KEY.label} use:keepsKeyboard onclick={() => (chamber.interaction.snapping = !chamber.interaction.snapping)}>snap to grid<kbd aria-hidden="true">{SNAP_KEY.label}</kbd></button>
+  <button type="button" id="snap" aria-pressed={chamber.interaction.snapping} aria-keyshortcuts={SNAP_KEY.label} use:keepsKeyboard onclick={() => (chamber.interaction.snapping = !chamber.interaction.snapping)} aria-label="snap to grid">snap<kbd aria-hidden="true">{SNAP_KEY.label}</kbd></button>
 </div>
