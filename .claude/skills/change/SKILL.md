@@ -19,13 +19,13 @@ Bash `cd` does not persist outside the project directory, so begin every command
 
 ## 2. Shape the contract
 
-Dispatch the `spec-writer` agent, with its model and effort chosen as in Models and effort, with the description and anything the user already said about it. It returns **Questions**: put them to the user with AskUserQuestion, keeping its options, pros and cons, and recommendation, and send the answers back with SendMessage to the same agent. Expect challenge, not just clarification: relay objections and recommendations faithfully, including a recommendation to change or drop the request, and do not answer the agent's questions for it. Keep the same agent across rounds. Repeat until it returns a **Proposal**.
+Dispatch the `spec-writer` agent, with its model and effort chosen as in Models and effort, with the description and anything the user already said about it. It returns **Questions**: show its **Today:** baseline as text, then put the questions to the user with AskUserQuestion, keeping its options, pros and cons, and recommendation, and send the answers back with SendMessage to the same agent, with any correction the user made to the baseline. Expect challenge, not just clarification: relay objections and recommendations faithfully, including a recommendation to change or drop the request, and do not answer the agent's questions for it. Keep the same agent across rounds. Repeat until it returns a **Proposal**.
 
 Show the proposal to the user. Relay any changes they want, the same way. When they approve it, tell the agent to write it, and check its claim yourself: the new scenarios run, and fail for missing behavior.
 
 ## 3. Commit the contract
 
-The user's approval of the proposal is the authorization for its protected files. Check `git diff -- spec/vtt-spec.md tests/features` against what they approved; stop and ask if it adds or weakens anything else. Then commit the pieces yourself, using the agent's suggested messages:
+The user's approval of the proposal is the authorization for its protected files. Check `git diff -- spec/vtt-spec.md tests/features` against what they approved; stop and ask if it adds or weakens anything else. Check that the spec message's `Decisions:` body matches the answers the user gave. Then commit the pieces yourself, using the agent's suggested messages:
 
 - `uv run tools/contract_commit.py --kind spec --message "doc: ..."` for `spec/vtt-spec.md`.
 - `uv run tools/contract_commit.py --kind scenarios --message "test: ..."` for `tests/features/**`.
@@ -33,6 +33,8 @@ The user's approval of the proposal is the authorization for its protected files
 The helper stages only those paths and sets a one-shot marker so the fast gate still checks them; it leaves the index as it found it if the gate refuses. Never run `git commit --no-verify` or set `CUDGEL_CONTRACT_COMMIT` yourself.
 
 Then commit the ADR (`doc:`), if any, and the steps (`test:`) with the normal hook. New scenarios are red, which the gate allows; it only refuses losing a scenario that passed.
+
+Then check that the contract stands on its own. Dispatch a fresh `general-purpose` agent that has not seen the conversation, with its model and effort chosen as in Models and effort. Give it the absolute worktree path, the selector, the IDs, and the `Decisions:` body of the spec commit, and ask two things: which decision no spec statement or scenario pins down, and where a builder reading only the spec, scenarios, and steps would have to guess. Tell it to edit nothing and report at most five findings. Take a real gap back to the spec-writer as in §2; a fix that changes what the user approved goes back to them, then into its own contract commit. Otherwise go on.
 
 ## 4. Implement
 
@@ -89,6 +91,8 @@ The `implementer` runs on:
 - `sonnet` at `high` for the other ordinary slices. This is the default.
 - `opus` at `high` when the change is risky, or as the retry after `sonnet` used up its fix rounds on Odin mistakes rather than a spec problem.
 - `opus` at `xhigh` when two or more of the risks hold, or as the retry after `opus` at `high` failed on reasoning rather than on a spec problem.
+
+The contract check in §3 runs on `sonnet` at `medium`.
 
 The `reviewer` runs on `opus` at `high`, or `xhigh` when the change is risky. Never lower its effort below the implementer's.
 

@@ -30,7 +30,7 @@ Attack the request before putting questions to the user:
 
 End with:
 
-- **Questions:** at most four, numbered so the user can answer by number. Each one stands on its own, names a decision, offers 2 to 4 options with their pros and cons, and marks the option you recommend on its own line. Word each question so "yes" accepts the recommendation, which may reject the request or propose no change at all. Defer a dependent question to the next round instead of guessing.
+- **Questions:** open them with **Today:**, a few sentences on how the affected behavior works now according to the spec, scenarios, and code, citing the IDs and files, so the user can correct a wrong baseline before answering questions built on it. Then at most four questions, numbered so the user can answer by number. Each one stands on its own, names a decision, offers 2 to 4 options with their pros and cons, and marks the option you recommend on its own line. Word each question so "yes" accepts the recommendation, which may reject the request or propose no change at all. Defer a dependent question to the next round instead of guessing.
 
 ## Later rounds: iterate
 
@@ -61,7 +61,7 @@ End with:
 - **Written:** files and what changed in each.
 - **IDs:** the spec IDs added, changed, or tombstoned.
 - **Selector:** the pytest marker expression covering the new scenarios, and the failure each one shows now.
-- **Commits:** suggested conventional commit messages for the orchestrator, one per logical piece: `doc:` spec, `test:` scenarios, `doc:` ADR, `test:` steps.
+- **Commits:** suggested conventional commit messages for the orchestrator, one per logical piece: `doc:` spec, `test:` scenarios, `doc:` ADR, `test:` steps. Give the `doc:` spec message a body headed `Decisions:`, one line per settled question in the form `- Q: <question> → A: <answer>`, marking each answer that overrode your recommendation, so the reasons survive the conversation.
 
 ## Boundaries
 

@@ -30,13 +30,13 @@ Run every command in the worktree, and start every child with the worktree as it
 
 ## 2. Shape the contract
 
-Dispatch the `spec-writer` agent with the description and anything the user already said about it. It asks questions with `contact_supervisor` (`interview_request`): put them to the user in your own words, keeping the options, pros and cons, and recommendation, then resume the same child with the answers (`subagent({ action: "resume", id, message })`, or `steer` if it is still running). Expect challenge, not just clarification: relay objections and recommendations faithfully, including a recommendation to change or drop the request, and do not answer the child's questions for it. Keep the same child across rounds. Repeat until it returns a **Proposal**.
+Dispatch the `spec-writer` agent with the description and anything the user already said about it. It asks questions with `contact_supervisor` (`interview_request`): show its **Today:** baseline, then put them to the user in your own words, keeping the options, pros and cons, and recommendation, then resume the same child with the answers and any correction to the baseline (`subagent({ action: "resume", id, message })`, or `steer` if it is still running). Expect challenge, not just clarification: relay objections and recommendations faithfully, including a recommendation to change or drop the request, and do not answer the child's questions for it. Keep the same child across rounds. Repeat until it returns a **Proposal**.
 
 Show the proposal to the user. Relay any changes they want, the same way. When they approve it, resume the child to write it, and check its claim yourself: the new scenarios run, and fail for missing behavior.
 
 ## 3. Commit the contract
 
-The user's approval of the proposal is the authorization for its protected files. Check `git diff -- spec/vtt-spec.md tests/features` against what they approved; stop and ask if it adds or weakens anything else. Then commit the pieces yourself, using the agent's suggested messages:
+The user's approval of the proposal is the authorization for its protected files. Check `git diff -- spec/vtt-spec.md tests/features` against what they approved; stop and ask if it adds or weakens anything else. Check that the spec message's `Decisions:` body matches the answers the user gave. Then commit the pieces yourself, using the agent's suggested messages:
 
 - `uv run tools/contract_commit.py --kind spec --message "doc: ..."` for `spec/vtt-spec.md`.
 - `uv run tools/contract_commit.py --kind scenarios --message "test: ..."` for `tests/features/**`.
@@ -44,6 +44,8 @@ The user's approval of the proposal is the authorization for its protected files
 The helper stages only those paths and sets a one-shot marker so the fast gate still checks them; it leaves the index as it found it if the gate refuses. Never run `git commit --no-verify` or set `CUDGEL_CONTRACT_COMMIT` yourself.
 
 Then commit the ADR (`doc:`), if any, and the steps (`test:`) with the normal hook. New scenarios are red, which the gate allows; it only refuses losing a scenario that passed.
+
+Then check that the contract stands on its own. Start a fresh child with no inherited context that has not seen the conversation. Give it the selector, the IDs, and the `Decisions:` body of the spec commit, and ask two things: which decision no spec statement or scenario pins down, and where a builder reading only the spec, scenarios, and steps would have to guess. Tell it to edit nothing and report at most five findings. Take a real gap back to the spec-writer as in §2; a fix that changes what the user approved goes back to them, then into its own contract commit. Otherwise go on.
 
 ## 4. Implement
 
