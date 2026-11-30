@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 653/653. Scenarios passing: 1232/1232.
+IDs green: 654/654. Scenarios passing: 1234/1234.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -596,9 +596,10 @@ IDs green: 653/653. Scenarios passing: 1232/1232.
 | UI-85 | GREEN | 4 | ui |
 | UI-85b | GREEN | 1 | ui |
 | UI-85c | GREEN | 1 | ui |
-| UI-62 | GREEN | 2 | ui |
+| UI-62 | GREEN | 3 | ui |
 | UI-62b | GREEN | 6 | ui |
 | UI-62c | GREEN | 2 | ui |
+| UI-62d | GREEN | 1 | ui |
 | UI-63 | GREEN | 2 | ui |
 | UI-63b | GREEN | 1 | ui |
 | UI-64 | GREEN | 1 | ui |
@@ -1386,6 +1387,8 @@ IDs green: 653/653. Scenarios passing: 1232/1232.
 | ui.feature | Snapping starts on | PASS |
 | ui.feature | Toggling snapping stays local to one client | PASS |
 | ui.feature | The snap toggle follows the tool buttons | PASS |
+| ui.feature | The snap toggle reads snap | PASS |
+| ui.feature | Each tool bar control holds its label and key | PASS |
 | ui.feature | The snap toggle shows snapping off | PASS |
 | ui.feature | The X key turns snapping off | PASS |
 | ui.feature | The X key turns snapping back on | PASS |
