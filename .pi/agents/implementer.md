@@ -31,7 +31,7 @@ The suite is the contract, and a green result only means something if the contra
 - Do not change `tests/features/**`, `spec/vtt-spec.md`, or `acceptance.md`, and do not add `@wip`, skips, or deselections.
 - The step definitions in `tests/steps/` are already complete, so a failing step almost always means the product is missing something. Change one only for a genuine harness bug, and justify it in your report.
 - Never run `npm install <pkg>` or change `client/package.json` or the lockfile; report a needed dependency instead.
-- A new tool under `tools/` that the build, the suite and the gate never use goes into `SUITE_FREE_FILES` in `tools/gate.py`, so changing it does not cost a full suite run. Never list a path they read: the gate would skip the suite for a change that reaches it.
+- A new tool under `tools/` that the build, the suite and the gate never use goes into `SUITE_FREE_FILES` in `tools/gate.py`, so changing it costs only the tool tests, not the full checks and suite. Never list a path they read: the gate would skip the suite for a change that reaches it.
 - Never branch on test conditions, hardcode replies to fixture values, or make the `window.__vtt` seam alter behavior.
 - Keep dependencies pointing inward: `web` and `store` depend on `core`, never the reverse. Use §TERM names and follow the code style in `CLAUDE.md`.
 

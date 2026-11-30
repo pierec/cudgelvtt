@@ -7,7 +7,7 @@ description: Take one cudgelvtt change from an idea to a branch ready to merge, 
 
 The argument is a free-text description of the change. You orchestrate and integrate; the subagents shape the contract, write the code, and judge it. Git, `acceptance.md`, and `spec/vtt-defects.md` hold the state, so a fresh session resumes by reading the branch's commits and picking up at the first step not done.
 
-Pure chores (a refactor with no behavior change, docs, tooling, a dependency bump the user approved) do not need this skill: commit them on a `chore/<slug>`, `doc/<slug>`, or `ci/<slug>` branch in its own worktree, as in §1. Run `make gate` before each commit but the last, and `make gate FINAL=1` after the last; land them as in §7. For docs, skills and the other paths the suite never reaches, the gate skips the suite and takes about a minute (CLAUDE.md, The gate).
+Pure chores (a refactor with no behavior change, docs, tooling, a dependency bump the user approved) do not need this skill: commit them on a `chore/<slug>`, `doc/<slug>`, or `ci/<slug>` branch in its own worktree, as in §1. Run `make gate` before each commit but the last, and `make gate FINAL=1` after the last; land them as in §7. For docs, skills and the other paths the suite never reaches, the gate skips the suite and the type checks and unit tests, and takes seconds (CLAUDE.md, The gate).
 
 An experiment handover from `/experiment` is an input to this loop, not a contract. Start on a fresh branch and use the named prototype worktrees as evidence.
 
