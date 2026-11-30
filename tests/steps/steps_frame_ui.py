@@ -5,7 +5,7 @@ from pytest_bdd import then, when
 from steps.harness import ECHO_TOLERANCE, approx, expect_eventually
 from steps.rx import OBJECT_WORD, POINT, QUOTED, SIZE, WHO, rx
 from steps.steps_common import RECEIVE_SECONDS
-from steps.steps_ui import expect_model, new_object_of_kind
+from steps.steps_ui import drawn_label_lines, expect_model, new_object_of_kind
 from steps.vtt import JSON, Vtt
 
 LABEL_EDGE_REACH = 2.0
@@ -64,13 +64,10 @@ def _(vtt: Vtt, who: str, nick: str):
 
 @when(rx("{who} clicks the later label line of {nick}", who=WHO(), nick=QUOTED("nick")))
 def _(vtt: Vtt, who: str, nick: str):
-    drawn = expect_drawn_label(vtt, who, nick)
-    lines = drawn.get("lines")
-    if isinstance(lines, list) and lines:
-        at = (float(lines[-1]["x"]), float(lines[-1]["y"]))
-    else:
-        at = (float(drawn["x"]), float(drawn["y"]) + 1.5 * float(drawn["size"]))
     page = vtt.chamber_page(who)
+    _, lines = drawn_label_lines(page, vtt.objects.id_of(nick))
+    assert len(lines) > 1, f"{nick!r} has no later label line to click: {lines!r}"
+    at = (float(lines[-1]["x"]), float(lines[-1]["y"]))
     page.use_tool("select")
     page.click(at)
     page.settle()

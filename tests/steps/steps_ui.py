@@ -216,12 +216,9 @@ def _(vtt: Vtt, who: str, nick: str):
 @when(rx("{who} drags the later label line of {nick} by {delta}", who=WHO(), nick=QUOTED("nick"), delta=POINT("dx", "dy")))
 def _(vtt: Vtt, who: str, nick: str, dx: float, dy: float):
     page = page_of(vtt, who)
-    label = drawn_label(page, vtt.objects.id_of(nick))
-    lines = label.get("lines")
-    if isinstance(lines, list) and lines:
-        start = (float(lines[-1]["x"]), float(lines[-1]["y"]))
-    else:
-        start = (float(label["x"]), float(label["y"]) + 1.5 * float(label["size"]))
+    _, lines = drawn_label_lines(page, vtt.objects.id_of(nick))
+    assert len(lines) > 1, f"{nick!r} has no later label line to drag: {lines!r}"
+    start = (float(lines[-1]["x"]), float(lines[-1]["y"]))
     page.drag(start, (start[0] + dx, start[1] + dy), intermediate=DRAG_INTERMEDIATE)
 
 
