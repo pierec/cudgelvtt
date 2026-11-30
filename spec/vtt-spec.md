@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.102.
+Status: v0.103.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -757,9 +757,12 @@ Chamber shell:
 +----------------------------------------------------------------------+
 | Cudgel VTT  The Sunken Vault ✎   3 connected                         |
 +----------------------------------------------------------------------+
-| [pan][select][room][poi][note][line] [✓ snap to grid]           100% |
+| [pan][select][room][POI][note][line][frame][beckon][snap]            |
 +----------------------------------------------------------------------+
 |                         (infinite canvas)                            |
+| [+]                                                                  |
+| 100%                                                                 |
+| [-]                                                                  |
 +----------------------------------------------------------------------+
 
 Selected-room popover (the inspector; a placing tool shows the same rows, titled `PLACING room`, without label and actions):
@@ -1021,9 +1024,10 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-85] Under its title, the popover names where its subject is drawn: `beneath` for a room, and `atop` for a POI, note, line, image or frame ([ROOM-8], [ROOM-8b]). It shows for one selected object, for several selected objects that are all rooms or all non-rooms, and for the active placing tool instead of the selection ([UI-33]).
 - [UI-85b] A selection of rooms and other objects together shows no such line under the popover's title.
 - [UI-85c] The line's tooltip is `drawn beneath every POI, note, line, image and frame` under `beneath`, and `drawn atop every room` under `atop`.
-- [UI-62] Right after the tool buttons, the tool bar shows a toggle button with the visible label and accessible name `snap to grid`; it is pressed while snapping is on, and activating it toggles the snapping preference ([UI-8]).
+- [UI-62] Right after the tool buttons, the tool bar shows a toggle button with the visible label `snap` and the accessible name `snap to grid`; it is pressed while snapping is on, and activating it toggles the snapping preference ([UI-8]).
 - [UI-62b] Outside a text field and without Ctrl, Cmd or Alt, the `X` key toggles the snapping preference ([UI-8]), by key position rather than the character typed; holding it down toggles once.
 - [UI-62c] Toggling snapping while a drag is under way leaves that drag snapping as it did at its press; the next press follows the new preference, and so does the next vertex of a polygon being drawn, which stays under way.
+- [UI-62d] Each tool bar control's visible label and key chip lie wholly within the control.
 - [UI-63] In a window at least 640 CSS pixels wide, with no dropdown or dialog open, every control of the top bar and the tool bar lies fully inside the window and is covered by no other element; a bar whose controls do not fit on one row continues them on further rows.
 - [UI-63b] In a window at least 640 CSS pixels wide and 480 high, with no dropdown or dialog open, every control of the zoom group lies fully inside the window and is covered by no other element.
 - [UI-64] The board's canvas begins below the last row of the tool bar.
@@ -1126,6 +1130,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.103: the snap toggle's visible label shortens to `snap` so it fits the tool bar's shared width with its `X` chip; its accessible name stays `snap to grid`, which still contains the visible word. Every tool bar control must hold its whole label and key chip ([UI-62d]), asserted by a scenario, while the bar's look stays screenshot-reviewed. The chamber shell sketch is redrawn to the current tool bar. No op, wire or storage change. Reworded [UI-62]; added [UI-62d].
 - v0.102: the tool bar runs pan, select, room, POI, note, line, frame, beckon, so the tool keys read `1 2 3 Q W E R A` from left to right; each tool keeps its key. The `X` key toggles snap to grid, by key position and outside text fields, like the tool keys; holding it toggles once, and Ctrl/Cmd+X does nothing. The toggle shows `X` as its key chip, and the help lists it. A toggle during a drag leaves that drag as it started; the next press, or the next vertex of a polygon being drawn, follows the new setting. No notice is shown, and snapping stays a per-client preference. No op, wire or storage change. Reworded [UI-1], [UI-1d], [UI-1e], [UI-35b]; added [UI-62b], [UI-62c].
 - v0.101: snap to grid becomes a toggle button in the tool bar, pressed while snapping is on, instead of a checkbox; snapping stays a per-client preference, on by default. Every tool bar control shares one width so wrapped rows line up, which is look reviewed through screenshots. No op, wire or storage change. Reworded [UI-62].
 - v0.100: the threshold pages tell members plainly what this server keeps about them. Below the source link, or below the version line when there is none, the landing page, before and after the obol reveal, and a chamber's login form show a `privacy` disclosure, folded at first; unfolding it stays on the page, so a revealed or half-typed obol stays on screen. It states seven built-in guarantees that operators cannot configure, each naming the statements behind it, so a change to cookies, logging, metrics or storage shows which line needs re-reading. Four guarantees had no statement behind them and now have one: neither visiting nor creating a chamber sets a cookie, only a join does; the session cookie is the only cookie the server ever sets; no log line holds a client's address; and the threshold pages and the board fetch nothing from any other origin. The disclosure admits what is kept, including that the log names members by chamber and name as they come, go and rename, and that pictures outlive their deletion. The help dialog and the board's rejoin overlay show no disclosure. No op, wire or storage change. Added [CHAM-4n], [CHAM-4o], [CONF-4h], [UI-90] to [UI-90e], [UI-91].
