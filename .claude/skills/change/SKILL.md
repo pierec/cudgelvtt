@@ -19,7 +19,7 @@ Bash `cd` does not persist outside the project directory, so begin every command
 
 ## 2. Shape the contract
 
-Dispatch the `spec-writer` agent on `opus` with the description and anything the user already said about it. It returns **Questions**: put them to the user with AskUserQuestion, keeping its options, pros and cons, and recommendation, and send the answers back with SendMessage to the same agent. Expect challenge, not just clarification: relay objections and recommendations faithfully, including a recommendation to change or drop the request, and do not answer the agent's questions for it. Keep the same agent across rounds. Repeat until it returns a **Proposal**.
+Dispatch the `spec-writer` agent, with its model and effort chosen as in Models and effort, with the description and anything the user already said about it. It returns **Questions**: put them to the user with AskUserQuestion, keeping its options, pros and cons, and recommendation, and send the answers back with SendMessage to the same agent. Expect challenge, not just clarification: relay objections and recommendations faithfully, including a recommendation to change or drop the request, and do not answer the agent's questions for it. Keep the same agent across rounds. Repeat until it returns a **Proposal**.
 
 Show the proposal to the user. Relay any changes they want, the same way. When they approve it, tell the agent to write it, and check its claim yourself: the new scenarios run, and fail for missing behavior.
 
@@ -36,13 +36,7 @@ Then commit the ADR (`doc:`), if any, and the steps (`test:`) with the normal ho
 
 ## 4. Implement
 
-Dispatch the `implementer` agent with the selector and the spec IDs. Name the model on every dispatch and state the choice to the user. `fable` is for this orchestrating session only. The default is `sonnet`, for changes that add more of an established pattern. Use `haiku` for mechanical chores that need no design judgment. Use `opus` when the change:
-
-- sets a pattern later changes will copy
-- crosses a package boundary or touches the persistence port
-- touches a storage or wire format, or anything else that needs an ADR
-- involves concurrency or ordering, such as SSE fan-out, the op sequence, or flushing
-- is a retry after `sonnet` used up its fix rounds on Odin mistakes rather than a spec problem
+Dispatch the `implementer` agent with the selector and the spec IDs, with its model and effort chosen as in Models and effort.
 
 Large changes may be split into slices by `Rule` or by layer, each implemented, reviewed, and committed in turn.
 
@@ -50,7 +44,7 @@ Large changes may be split into slices by `Rule` or by layer, each implemented, 
 
 Run the slice yourself with `make build && make test-bdd ARGS='-m "<selector>"'`. An agent's report is a claim until this confirms it.
 
-Write `git diff` (new files included, e.g. with `git add -N` first) to a file in the scratchpad and dispatch the `reviewer` agent on `opus` with its path, the scenario selector, and the IDs; do not paste the diff into the prompt. Leave out the implementer's report, because independence is the point. Tell it not to run the full suite, and to check that a change visible to members or operators has its `CHANGELOG.md` entry under `## [Unreleased]`, written for them rather than about internals.
+Write `git diff` (new files included, e.g. with `git add -N` first) to a file in the scratchpad and dispatch the `reviewer` agent, with its model and effort chosen as in Models and effort, with its path, the scenario selector, and the IDs; do not paste the diff into the prompt. Leave out the implementer's report, because independence is the point. Tell it not to run the full suite, and to check that a change visible to members or operators has its `CHANGELOG.md` entry under `## [Unreleased]`, written for them rather than about internals.
 
 On `VERDICT: CHANGES`, send the findings to the implementer and repeat this step, at most twice. If a finding is wrong, record why in the commit message and move on.
 
@@ -74,6 +68,31 @@ If `FINAL=1` passed and no ADR is still `Proposed`, ask the user whether to land
 ## Waiting
 
 Acceptance runs in one worktree hold a lock (`out/.bdd.lock`), and the gate holds it throughout, so a second run waits instead of clashing; you need not hunt for stray runs before gating. Start a long run such as `make gate` with `run_in_background` and wait for its notification; do not poll it with `sleep` or Monitor. When the user asks for status during a wait, first check that the wait still means something.
+
+## Models and effort
+
+Choose a model and a reasoning effort for every dispatch, pass both to the Agent tool, and tell the user the choice in one line with its reason. `fable` is for this orchestrating session only.
+
+A change is **risky** when it:
+
+- sets a pattern later changes will copy
+- crosses a package boundary or touches the persistence port
+- touches a storage or wire format, or anything else that needs an ADR
+- involves concurrency or ordering, such as SSE fan-out, the op sequence, or flushing
+
+The `spec-writer` runs on `opus` at `high`, or `xhigh` when the change is risky.
+
+The `implementer` runs on:
+
+- `haiku` at `low` for mechanical chores that need no design judgment, such as a rename.
+- `sonnet` at `medium` when the slice closely copies an established pattern, such as one more prop of an existing kind.
+- `sonnet` at `high` for the other ordinary slices. This is the default.
+- `opus` at `high` when the change is risky, or as the retry after `sonnet` used up its fix rounds on Odin mistakes rather than a spec problem.
+- `opus` at `xhigh` when two or more of the risks hold, or as the retry after `opus` at `high` failed on reasoning rather than on a spec problem.
+
+The `reviewer` runs on `opus` at `high`, or `xhigh` when the change is risky. Never lower its effort below the implementer's.
+
+Never use `max`. If `xhigh` is not enough, the slice is too large: split it.
 
 ## When the change cannot pass
 
