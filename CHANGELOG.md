@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-30
+
+The tools fall into line, the corners tidy themselves, and the chamber says plainly what it keeps.
+
 ### Added
 
 - The landing page and a chamber's login form now fold out a short, plain promise of what this server keeps about you, and what it never writes down.
@@ -76,7 +80,8 @@ The doors creak open. One small binary, one shared board, and nothing standing b
 - For the keeper of the server: one self-contained binary with embedded storage, a plain config file, a quiet log, and optional Prometheus metrics.
 - The landing page, a chamber's door and the help name the version that is running, and so does `cudgelvtt --version`.
 
-[unreleased]: https://github.com/pierec/cudgel-vtt/compare/v1.2.0...HEAD
+[unreleased]: https://github.com/pierec/cudgel-vtt/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.3.0
 [1.2.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.2.0
 [1.1.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.1.0
 [1.0.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.0.0
