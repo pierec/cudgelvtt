@@ -540,3 +540,29 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     name stays `snap to grid`. It is laid out like a tool, name at the left
     and key at the right. The bar still fits on one row at 800 px. It is
     reviewed through `tools/shots.py` screenshots, not scenarios.
+
+## Decisions taken (2026-11-30, pressed look)
+
+49. **One quiet pressed look.** Every pressed button on the board, the active
+    tool, snap when on, the lit skull and the pressed weight and dash buttons
+    of the popover, looks the same: a flame border and bone text, or a bone
+    icon, over the button's usual ink, with no fill and no tint. The pressed
+    tool bar buttons' key chips, snap's included, take a bone border and bone
+    text. Hover stays a flame border with flame text, so pressed is told from
+    hover by the text: clicking a button under the pointer turns its text from
+    flame to bone, and in the tool bar its chip from ash to bone. A pressed
+    button under the pointer keeps the pressed look exactly. The unlit
+    skull's icon turns flame on hover like every other button. No colour is
+    added. Flame marks affordance (hover, focus) and, through the border, the
+    pressed state too; blood no longer appears in the board chrome except as
+    the disconnected banner's rule. The costs are accepted: the active tool
+    no longer grabs the eye on a busy board, snap when on looks like the active
+    tool, so a fresh board shows two framed buttons, and a lit skull is a thin
+    frame, easier to miss than the old flame block. This supersedes 24's
+    solid blood on the active tool and the Tokens note that active-tool
+    treatments get blood accents, widens 37's bone chip from the pressed tool
+    to every pressed tool bar button, and supersedes 47's clause that the bar
+    shows one loud fill. Layout, widths, the one-row fit at 800 px and the
+    focus ring are unchanged. It is reviewed through the `tools/shots.py`
+    surfaces `board-toolbar`, `board-toolbar-snap-hover` and
+    `board-header-skull-lit`, not scenarios.
