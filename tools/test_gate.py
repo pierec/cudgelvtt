@@ -167,9 +167,10 @@ class Recorder:
 
 
 @pytest.fixture
-def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
+def recorder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Recorder:
     recorder = Recorder(set())
 
+    monkeypatch.setattr(gate, "LOCK", tmp_path / ".bdd.lock")
     monkeypatch.setattr(gate, "require_hooks_installed", lambda: None)
     monkeypatch.setattr(gate, "changed_protected_paths", lambda: [])
     monkeypatch.setattr(gate, "require_contract_intact", lambda protected: None)
