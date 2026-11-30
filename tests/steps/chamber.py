@@ -68,6 +68,13 @@ NOTE_LATTICE: list[Point] = [(15.0 + 50.0 * column, 15.0 + 35.0 * row) for row i
 NOTE_FOOTPRINT = (-15.0, -10.0, 35.0, 25.0)
 ZOOM_GROUP_CORNER_MARGIN = 24
 VISIBLE_LABEL_JS = """(button) => { const copy = button.cloneNode(true); copy.querySelectorAll("kbd").forEach((chip) => chip.remove()); return copy.textContent.trim(); }"""
+TOOLBAR_OVERFLOWS_JS = r"""(toolbar) => [...toolbar.querySelectorAll("button")].filter((button) => {
+  const box = button.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(button);
+  const content = range.getBoundingClientRect();
+  return content.left < box.left - 0.5 || content.right > box.right + 0.5 || content.top < box.top - 0.5 || content.bottom > box.bottom + 0.5;
+}).map((button) => { const copy = button.cloneNode(true); copy.querySelectorAll("kbd").forEach((chip) => chip.remove()); return copy.textContent.trim(); })"""
 NOT_FULLY_VISIBLE_JS = r"""() => {
   const owns = (control, hit) => hit !== null && (hit === control || control.contains(hit) || (hit instanceof HTMLLabelElement && hit.control === control));
   const name = (control) => control.getAttribute("aria-label") || control.textContent.trim() || control.id || control.tagName;
@@ -1794,6 +1801,18 @@ class Chamber:
             return None
         return toggle.get_attribute("aria-pressed") == "true"
 
+    def snap_visible_label(self) -> str | None:
+        """The snap to grid toggle's visible label without its key chip; None when the toggle is absent."""
+        toggle = self.loc("snap")
+        if toggle.count() != 1:
+            return None
+        return toggle.evaluate(VISIBLE_LABEL_JS)
+
+    def toolbar_overflows(self) -> list[str]:
+        """The visible labels of the tool bar's buttons whose content, key chip included, reaches past their border box by more than 0.5 px."""
+        self.page.evaluate("() => document.fonts.ready.then(() => true)")
+        return self.page.get_by_role("toolbar", name="tools", exact=True).evaluate(TOOLBAR_OVERFLOWS_JS)
+
     def set_snapping(self, on: bool) -> None:
         """Click the snap to grid toggle when its pressed state differs from `on`."""
         expect_eventually(lambda: self.snap_pressed() is not None, ECHO_SECONDS, f"{self.name}'s tool bar showing a snap to grid toggle")
@@ -1828,13 +1847,13 @@ class Chamber:
         expect_eventually(self.roster_open, ECHO_SECONDS, f"{self.name}'s roster opening")
 
     def snap_follows_tools(self) -> bool:
-        """Whether the tool bar's one `snap to grid` toggle shows that text and is the next control after the last tool button."""
+        """Whether the tool bar's one `snap to grid` toggle is visible and is the next control after the last tool button."""
         toolbar = self.page.get_by_role("toolbar", name="tools", exact=True)
         snap = toolbar.get_by_role("button", name="snap to grid", exact=True)
         last_tool = toolbar.get_by_role("button", name="beckon", exact=True)
         if toolbar.count() != 1 or snap.count() != 1 or last_tool.count() != 1:
             return False
-        if not snap.is_visible() or snap.evaluate(VISIBLE_LABEL_JS) != "snap to grid":
+        if not snap.is_visible():
             return False
         return bool(
             snap.evaluate(

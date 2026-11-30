@@ -791,6 +791,22 @@ def _(vtt: Vtt, who: str):
     expect_eventually(page.snap_follows_tools, RECEIVE_SECONDS, f"{who}'s snap to grid toggle right after the tool buttons")
 
 
+@then(rx("{who}'s snap to grid toggle reads {label}", who=WHO(), label=QUOTED("label")))
+def _(vtt: Vtt, who: str, label: str):
+    page = page_of(vtt, who)
+    expect_eventually(lambda: page.snap_visible_label() is not None, RECEIVE_SECONDS, f"{who}'s tool bar showing a snap to grid toggle")
+    shown = page.snap_visible_label()
+    assert shown == label, f"{who}'s snap to grid toggle reads {shown!r}, expected {label!r}"
+
+
+@then(rx("every control of {who}'s tool bar holds its label and key", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    expect_eventually(lambda: page.snap_pressed() is not None, RECEIVE_SECONDS, f"{who}'s tool bar showing a snap to grid toggle")
+    overflowing = page.toolbar_overflows()
+    assert overflowing == [], f"{who}'s tool bar controls {overflowing} spill past their own box"
+
+
 @then(rx("{who}'s snap to grid toggle shows the key {key}", who=WHO(), key=ENUM("key", SNAP_KEY)))
 def _(vtt: Vtt, who: str, key: str):
     page = page_of(vtt, who)
