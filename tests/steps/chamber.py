@@ -2153,6 +2153,32 @@ class Chamber:
         box.fill(label)
         box.press("Enter")
 
+    def fill_popover_label_uncommitted(self, label: str) -> None:
+        self.loc("popover.label").fill(label)
+
+    def type_popover_label(self, text: str) -> None:
+        self.loc("popover.label").press_sequentially(text)
+
+    def compose_enter_in_popover_label(self) -> None:
+        self.loc("popover.label").evaluate(
+            """(field) => {
+              field.dispatchEvent(new CompositionEvent('compositionstart', {bubbles: true}));
+              field.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', isComposing: true, bubbles: true, cancelable: true}));
+              field.dispatchEvent(new CompositionEvent('compositionend', {bubbles: true}));
+            }"""
+        )
+
+    def popover_label_value(self) -> str:
+        return self.loc("popover.label").input_value()
+
+    def popover_label_metrics(self) -> JSON:
+        return self.loc("popover.label").evaluate(
+            """(field) => {
+              const rect = field.getBoundingClientRect();
+              return {height: rect.height, scrollHeight: field.scrollHeight, clientHeight: field.clientHeight};
+            }"""
+        )
+
     def popover_options(self, key: str) -> list[str]:
         """The names a `select` or custom combobox of the popover offers, in order."""
         control = self.loc(key)

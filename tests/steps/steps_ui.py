@@ -114,6 +114,162 @@ def screen_width(page: Chamber, icon: JSON) -> float:
     left = page.world_to_screen((icon["x"] - icon["size"] / 2, icon["y"]))
     right = page.world_to_screen((icon["x"] + icon["size"] / 2, icon["y"]))
     return right[0] - left[0]
+def drawn_label_lines(page: Chamber, object_id: str) -> tuple[JSON, list[JSON]]:
+    label = drawn_label(page, object_id)
+    lines = label.get("lines")
+    assert isinstance(lines, list), f"UI-13: the drawn label lacks its per-line layout: {label!r}"
+    for field in ("size", "width", "height"):
+        assert isinstance(label.get(field), (int, float)), f"UI-13: the drawn label lacks numeric {field}: {label!r}"
+    for line in lines:
+        assert all(isinstance(line.get(field), (int, float)) for field in ("x", "y", "size", "width")), f"UI-13: malformed drawn label line: {line!r}"
+    return label, lines
+
+
+def expect_label_line(vtt: Vtt, nick: str, text: str) -> tuple[JSON, JSON]:
+    page = sole_page(vtt)
+    label, lines = drawn_label_lines(page, vtt.objects.id_of(nick))
+    matches = [line for line in lines if line.get("text") == text]
+    assert len(matches) == 1, f"{nick!r} draws label lines {[line.get('text') for line in lines]!r}, expected one {text!r}"
+    return label, matches[0]
+
+
+@then(rx("{nick} draws the level {level} label heading {text}", nick=QUOTED("nick"), level=INT("level"), text=QUOTED("text")))
+def _(vtt: Vtt, nick: str, level: int, text: str):
+    label, line = expect_label_line(vtt, nick, text)
+    assert line.get("heading") is True and line.get("level") == level, f"{nick!r} heading line is {line!r}, expected level {level}"
+    assert line.get("bold") == [[0, len(text)]], f"{nick!r} heading is not wholly bold: {line!r}"
+    assert line["size"] > label["size"], f"{nick!r} heading size {line['size']} is not larger than body size {label['size']}"
+
+
+@then(rx("{nick} keeps label heading sizes in note order", nick=QUOTED("nick")))
+def _(vtt: Vtt, nick: str):
+    page = sole_page(vtt)
+    label, lines = drawn_label_lines(page, vtt.objects.id_of(nick))
+    headings = {line.get("level"): line for line in lines if line.get("heading") is True}
+    body = next(line for line in lines if not line.get("heading"))
+    assert set(headings) == {1, 2}, f"{nick!r} lacks both heading levels: {lines!r}"
+    assert headings[1]["size"] > headings[2]["size"] > body["size"], f"{nick!r} heading sizes are out of order: {lines!r}"
+    assert body["size"] == label["size"], f"{nick!r} body size {body['size']} differs from label size {label['size']}"
+
+
+@then(rx("{nick} draws the label line {text}", nick=QUOTED("nick"), text=QUOTED("text")))
+def _(vtt: Vtt, nick: str, text: str):
+    expect_label_line(vtt, nick, text)
+
+
+@then(rx("{nick} draws the label line {text} with {bold} bold", nick=QUOTED("nick"), text=QUOTED("text"), bold=QUOTED("bold")))
+def _(vtt: Vtt, nick: str, text: str, bold: str):
+    _, line = expect_label_line(vtt, nick, text)
+    start = text.index(bold)
+    expected = [start, start + len(bold)]
+    assert expected in line.get("bold", []), f"{nick!r} has bold ranges {line.get('bold')!r}, expected {expected} in {line!r}"
+
+
+@then(rx("{nick} draws the label block:", nick=QUOTED("nick")))
+def _(vtt: Vtt, nick: str, docstring: str):
+    page = sole_page(vtt)
+    label, lines = drawn_label_lines(page, vtt.objects.id_of(nick))
+    expected = docstring.strip("\n")
+    assert label["text"] == expected, f"{nick!r} draws label text {label['text']!r}, expected {expected!r}"
+    assert [line.get("text") for line in lines] == expected.split("\n"), f"{nick!r} draws label lines {lines!r}, expected {expected!r}"
+    assert all(approx(line["x"], label["x"]) for line in lines), f"{nick!r} label lines are not centered in their block: {lines!r}"
+
+
+@then(rx("{nick} renders exactly {count} label line{s}", nick=QUOTED("nick"), count=INT("count"), s=S()))
+def _(vtt: Vtt, nick: str, count: int):
+    page = sole_page(vtt)
+    _, lines = drawn_label_lines(page, vtt.objects.id_of(nick))
+    assert len(lines) == count, f"{nick!r} renders {len(lines)} label lines, expected {count}: {lines!r}"
+
+
+@then(rx("the rule of {nick} spans its widest label line", nick=QUOTED("nick")))
+def _(vtt: Vtt, nick: str):
+    page = sole_page(vtt)
+    label, lines = drawn_label_lines(page, vtt.objects.id_of(nick))
+    rules = [line for line in lines if line.get("rule") is True]
+    assert len(rules) == 1, f"{nick!r} has {len(rules)} label rules, expected one: {lines!r}"
+    widest = max(line["width"] for line in lines if not line.get("rule"))
+    assert approx(rules[0]["width"], widest), f"{nick!r} rule width {rules[0]['width']} does not span widest text width {widest}"
+    assert approx(label["width"], widest), f"{nick!r} block width {label['width']} is not its widest text width {widest}"
+
+
+@then(rx("{who}'s render list centers the label block of {nick} at {at}", who=WHO(), nick=QUOTED("nick"), at=POINT()))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
+    page = page_of(vtt, who)
+    label, _ = drawn_label_lines(page, vtt.objects.id_of(nick))
+    assert approx(label["x"], x) and approx(label["y"], y), f"{nick!r} label block is at ({label['x']}, {label['y']}), expected ({x}, {y})"
+
+
+@then(rx("{who}'s render list hangs the label block of {nick} below its box", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+    label, _ = drawn_label_lines(page, object_id)
+    center_x, _ = page.render_center(object_id)
+    bottom = max(y for _, y in page.render_corners(object_id))
+    expected_top = bottom + label["size"] * 0.8 - label["size"] / 2
+    actual_top = label["y"] - label["height"] / 2
+    assert approx(label["x"], center_x), f"{nick!r} label block x {label['x']} is not centered on {center_x}"
+    assert approx(actual_top, expected_top), f"{nick!r} label block top {actual_top} is not the single-line top {expected_top}: {label!r}"
+
+
+@when(rx("{who} drags the later label line of {nick} by {delta}", who=WHO(), nick=QUOTED("nick"), delta=POINT("dx", "dy")))
+def _(vtt: Vtt, who: str, nick: str, dx: float, dy: float):
+    page = page_of(vtt, who)
+    label = drawn_label(page, vtt.objects.id_of(nick))
+    lines = label.get("lines")
+    if isinstance(lines, list) and lines:
+        start = (float(lines[-1]["x"]), float(lines[-1]["y"]))
+    else:
+        start = (float(label["x"]), float(label["y"]) + 1.5 * float(label["size"]))
+    page.drag(start, (start[0] + dx, start[1] + dy), intermediate=DRAG_INTERMEDIATE)
+
+
+@then(rx("{nick} has label source in {who}'s model:", nick=QUOTED("nick"), who=WHO()))
+def _(vtt: Vtt, nick: str, who: str, docstring: str):
+    expected = docstring.strip("\n")
+    expect_model(page_of(vtt, who), vtt.objects.id_of(nick), lambda obj: obj["props"].get("label") == expected, f"{nick!r} with raw label source {expected!r} in {who}'s model")
+
+
+@when(rx("{who} fills label {text} in the popover without committing", who=WHO(), text=QUOTED("text")))
+def _(vtt: Vtt, who: str, text: str):
+    page_of(vtt, who).fill_popover_label_uncommitted(text)
+
+
+@when(rx("{who} fills the label field with:", who=WHO()))
+def _(vtt: Vtt, who: str, docstring: str):
+    page_of(vtt, who).fill_popover_label_uncommitted(docstring.strip("\n"))
+
+
+@when(rx("{who} types {text} in the label field", who=WHO(), text=QUOTED("text")))
+def _(vtt: Vtt, who: str, text: str):
+    page_of(vtt, who).type_popover_label(text)
+
+
+@when(rx("{who} composes Enter in the label field", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).compose_enter_in_popover_label()
+    page_of(vtt, who).settle()
+
+
+@then(rx("the label field shows:"))
+def _(vtt: Vtt, docstring: str):
+    expected = docstring.strip("\n")
+    actual = sole_page(vtt).popover_label_value()
+    assert actual == expected, f"the label field shows {actual!r}, expected raw source {expected!r}"
+
+
+@given("the label field height is noted")
+def _(vtt: Vtt, ui_memo: JSON):
+    ui_memo["label_field_height"] = sole_page(vtt).popover_label_metrics()["height"]
+
+
+@then("the label field grows to fit its source")
+def _(vtt: Vtt, ui_memo: JSON):
+    before = ui_memo["label_field_height"]
+    metrics = sole_page(vtt).popover_label_metrics()
+    assert metrics["height"] > before + 1, f"the label field height stayed {metrics['height']}, was {before}"
+    assert metrics["scrollHeight"] <= metrics["clientHeight"] + 1, f"the grown label field still scrolls: {metrics!r}"
 
 
 @when(rx("{who} selects the {tool} tool", who=WHO(), tool=TOOL))

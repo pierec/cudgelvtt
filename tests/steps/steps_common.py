@@ -656,6 +656,23 @@ def _(vtt: Vtt, kind: str, nick: str):
     vtt.seed(nick, valid_object_of(vtt, vtt.helper.name, kind))
 
 
+@given(rx("a valid {kind} {nick} labelled {label}", kind=ENUM("kind", *VALID_KINDS), nick=QUOTED("nick"), label=QUOTED("label")))
+def _(vtt: Vtt, kind: str, nick: str, label: str):
+    vtt.seed(nick, valid_object_of(vtt, vtt.helper.name, kind, label=label))
+
+
+@given(rx("a valid {kind} {nick} labelled with:", kind=ENUM("kind", *VALID_KINDS), nick=QUOTED("nick")))
+def _(vtt: Vtt, kind: str, nick: str, docstring: str):
+    vtt.seed(nick, valid_object_of(vtt, vtt.helper.name, kind, label=docstring.strip("\n")))
+
+
+@given(rx("{nick} is labelled with:", nick=QUOTED("nick")))
+def _(vtt: Vtt, nick: str, docstring: str):
+    obj = vtt.objects.object(nick)
+    props = {**obj["props"], "label": docstring.strip("\n")}
+    post_by_another_member(vtt, vtt.objects.update_of(nick, {"props": props}))
+
+
 @given(rx("{who} added {n} notes", who=WHO(), n=INT("n")))
 @when(rx("{who} adds {n} notes", who=WHO(), n=INT("n")))
 def _(vtt: Vtt, who: str, n: int):

@@ -48,6 +48,34 @@ def _(vtt: Vtt, who: str, nick: str):
     page.settle()
 
 
+@then(rx("{who}'s render list hangs the later label lines of {nick} inside its top edge", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    drawn = expect_drawn_label(vtt, who, nick)
+    lines = drawn.get("lines")
+    assert isinstance(lines, list) and len(lines) > 1, f"{nick!r} lacks its multi-line label layout: {drawn!r}"
+    corners = vtt.chamber_page(who).render_corners(vtt.objects.id_of(nick))
+    top = min(y for _, y in corners)
+    bottom = max(y for _, y in corners)
+    assert approx(lines[0]["y"], top), f"{nick!r} first label line is at y {lines[0]['y']}, not the top edge {top}: {lines!r}"
+    later = lines[1:]
+    assert all(line["y"] > top and line["y"] < bottom for line in later), f"{nick!r} later label lines do not hang inside its box from {top} to {bottom}: {later!r}"
+    assert all(a["y"] < b["y"] for a, b in zip(lines, lines[1:])), f"{nick!r} label lines are not in source order: {lines!r}"
+
+
+@when(rx("{who} clicks the later label line of {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    drawn = expect_drawn_label(vtt, who, nick)
+    lines = drawn.get("lines")
+    if isinstance(lines, list) and lines:
+        at = (float(lines[-1]["x"]), float(lines[-1]["y"]))
+    else:
+        at = (float(drawn["x"]), float(drawn["y"]) + 1.5 * float(drawn["size"]))
+    page = vtt.chamber_page(who)
+    page.use_tool("select")
+    page.click(at)
+    page.settle()
+
+
 @then(rx("the new {kind} is a child of the new frame in {who}'s model", kind=OBJECT_WORD("kind", "room", "note"), who=WHO()))
 def _(vtt: Vtt, kind: str, who: str):
     child_id = new_object_of_kind(vtt.chamber_page(who), kind)
