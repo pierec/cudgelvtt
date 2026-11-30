@@ -1,11 +1,11 @@
 ---
 name: release
-description: Cut a cudgelvtt release from main - choose the version from the CHANGELOG's Unreleased section, commit it on a chore/release branch, gate it, and after the user merges, tag it with make tag. Never pushes. Use when asked to release, cut, ship or tag a version.
+description: Cut a cudgelvtt release from main - choose the version from the CHANGELOG's Unreleased section, retake the README screenshots, commit it on a chore/release branch, gate it, and after the user merges, tag it with make tag. Never pushes. Use when asked to release, cut, ship or tag a version.
 ---
 
 # Cut a release
 
-The optional argument is the version to release (`X.Y.Z`, no `v`). The release is one commit, `chore: release X.Y.Z`, on its own branch; the tag is made on `main` only after that commit is merged. `VERSION` is the only source of the release number (ADR 0060), and `make tag` refuses anything it cannot vouch for, so never work around its refusals. Never push a branch or a tag, never move or delete a tag, and never merge on your own: the user merges and pushes.
+The optional argument is the version to release (`X.Y.Z`, no `v`). The release is one commit, `chore: release X.Y.Z`, on its own branch, preceded there by a commit that retakes the README screenshots when they changed; the tag is made on `main` only after that commit is merged. `VERSION` is the only source of the release number (ADR 0060), and `make tag` refuses anything it cannot vouch for, so never work around its refusals. Never push a branch or a tag, never move or delete a tag, and never merge on your own: the user merges and pushes.
 
 ## 1. Preflight
 
@@ -31,6 +31,14 @@ The date is today, `YYYY-MM-DD`. Use AskUserQuestion to confirm the version and 
 
 Create the worktree: `git worktree add -b chore/release-X.Y.Z ../cudgelvtt-release-X.Y.Z main`, and `make hooks` there if it is a fresh clone. Begin every command with an absolute `cd` to it.
 
+Retake the README screenshots first, so they show what is being released:
+
+- Run `make readme-shots`. It builds, then rewrites the images in `doc/screenshots/`.
+- If `git status --porcelain` shows nothing, the shots are current: go on.
+- Otherwise look at each changed image with Read and compare it with the one on `main` (`git show main:doc/screenshots/<name>.png > <scratchpad>/<name>.png`). A shot that is broken, blank or caught mid-change is not committed: report it and stop. If they are right, commit them on their own: `git commit -am "doc: retake the README screenshots"`. They need no gate of their own: they are only README images.
+
+Then the release itself:
+
 - `VERSION` holds `X.Y.Z` and a newline.
 - In `CHANGELOG.md`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` and add a fresh, empty `## [Unreleased]` above it. Keep the entries exactly as they are, apart from any gap lines the user approved in §1. A one-line, playful summary under the heading is welcome for a minor or major release; offer one, do not insist.
 - Update the link references at the bottom: `[unreleased]` compares `vX.Y.Z...HEAD`, and a new `[X.Y.Z]` line points at `releases/tag/vX.Y.Z`, above the older ones, on the same repository URL as the existing lines.
@@ -44,7 +52,7 @@ Commit with the normal hook: `git commit -am "chore: release X.Y.Z"`. Then run `
 
 ## 4. Hand over the merge
 
-Stop and report: the branch, the commit, the new CHANGELOG section, and whether `FINAL=1` passed. Ask the user whether to land it. On yes, run `uv run tools/land.py chore/release-X.Y.Z`: it rebases onto a moved `main` and re-gates, fast-forwards `main`, and removes the worktree and branch. If it stops on a conflict or a failed gate, report that and do not land by hand.
+Stop and report: the branch, its commits (the screenshot commit too, if any), the new CHANGELOG section, and whether `FINAL=1` passed. Ask the user whether to land it. On yes, run `uv run tools/land.py chore/release-X.Y.Z`: it rebases onto a moved `main` and re-gates, fast-forwards `main`, and removes the worktree and branch. If it stops on a conflict or a failed gate, report that and do not land by hand.
 
 ## 5. Tag
 
