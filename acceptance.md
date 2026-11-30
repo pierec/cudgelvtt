@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 654/654. Scenarios passing: 1234/1234.
+IDs green: 666/666. Scenarios passing: 1262/1262.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -139,8 +139,9 @@ IDs green: 654/654. Scenarios passing: 1234/1234.
 | OBJ-14c | GREEN | 2 | http |
 | OBJ-14d | GREEN | 4 | http |
 | OBJ-14e | GREEN | 1 | http |
-| OBJ-15 | GREEN | 4 | http |
+| OBJ-15 | GREEN | 5 | http |
 | OBJ-15b | GREEN | 3 | http, ui |
+| OBJ-15c | GREEN | 6 | http |
 | OBJ-16 | GREEN | 3 | http, ui |
 | OBJ-17 | GREEN | 2 | http, ui |
 | OBJ-18 | GREEN | 2 | http |
@@ -225,7 +226,7 @@ IDs green: 654/654. Scenarios passing: 1234/1234.
 | OPS-10j | GREEN | 1 | http |
 | OPS-10l | GREEN | 1 | http |
 | OPS-10n | GREEN | 4 | http |
-| OPS-10o | GREEN | 13 | http |
+| OPS-10o | GREEN | 15 | http |
 | OPS-10q | GREEN | 1 | http |
 | OPS-10r | GREEN | 1 | http |
 | OPS-10s | GREEN | 2 | http |
@@ -319,7 +320,7 @@ IDs green: 654/654. Scenarios passing: 1234/1234.
 | PER-2c | GREEN | 1 | http |
 | PER-2e | GREEN | 1 | http |
 | PER-2f | GREEN | 1 | http |
-| PER-3 | GREEN | 11 | http |
+| PER-3 | GREEN | 12 | http |
 | PER-3b | GREEN | 2 | http |
 | PER-4 | GREEN | 2 | http |
 | PER-4b | GREEN | 2 | http |
@@ -397,6 +398,11 @@ IDs green: 654/654. Scenarios passing: 1234/1234.
 | UI-2b | GREEN | 3 | ui |
 | UI-2c | GREEN | 3 | ui |
 | UI-2d | GREEN | 2 | ui |
+| UI-2e | GREEN | 1 | ui |
+| UI-92 | GREEN | 3 | ui |
+| UI-92b | GREEN | 2 | ui |
+| UI-92c | GREEN | 1 | ui |
+| UI-92d | GREEN | 2 | ui |
 | UI-4 | GREEN | 2 | ui |
 | UI-4b | GREEN | 3 | ui |
 | UI-4d | GREEN | 1 | ui |
@@ -436,7 +442,7 @@ IDs green: 654/654. Scenarios passing: 1234/1234.
 | UI-86e | GREEN | 1 | ui |
 | UI-11 | GREEN | 4 | ui |
 | UI-12 | GREEN | 3 | http, ui |
-| UI-13 | GREEN | 6 | ui |
+| UI-13 | GREEN | 7 | ui |
 | UI-14 | GREEN | 3 | ui |
 | UI-14b | GREEN | 2 | ui |
 | UI-14d | GREEN | 1 | ui |
@@ -496,17 +502,23 @@ IDs green: 654/654. Scenarios passing: 1234/1234.
 | UI-30 | GREEN | 4 | ui |
 | UI-30b | GREEN | 1 | ui |
 | UI-30c | GREEN | 1 | ui |
-| UI-31 | GREEN | 7 | ui |
-| UI-31d | GREEN | 2 | ui |
+| UI-31 | GREEN | 8 | ui |
+| UI-31d | GREEN | 3 | ui |
 | UI-31e | GREEN | 2 | ui |
+| UI-31f | GREEN | 1 | ui |
+| UI-31g | GREEN | 3 | ui |
+| UI-31h | GREEN | 3 | ui |
+| UI-31i | GREEN | 1 | ui |
+| UI-31j | GREEN | 2 | ui |
+| UI-31k | GREEN | 1 | ui |
 | UI-31b | GREEN | 2 | ui |
 | UI-31c | GREEN | 3 | ui |
 | UI-32 | GREEN | 1 | ui |
 | UI-32b | GREEN | 3 | ui |
 | UI-33 | GREEN | 8 | ui |
 | UI-33b | GREEN | 2 | ui |
-| UI-33c | GREEN | 9 | ui |
-| UI-33d | GREEN | 8 | ui |
+| UI-33c | GREEN | 10 | ui |
+| UI-33d | GREEN | 9 | ui |
 | UI-33e | GREEN | 1 | ui |
 | UI-33f | GREEN | 2 | ui |
 | UI-33g | GREEN | 4 | ui |
@@ -1067,6 +1079,9 @@ IDs green: 654/654. Scenarios passing: 1234/1234.
 | obj.feature | A polygon POI carries its points | PASS |
 | obj.feature | A point POI has no size | PASS |
 | obj.feature | A point POI with a size is rejected | PASS |
+| obj.feature | A POI keeps its icon | PASS |
+| obj.feature | A point POI keeps its icon | PASS |
+| obj.feature | A snapshot keeps a POI's icon | PASS |
 | obj.feature | A labelled object keeps its label offset | PASS |
 | ops.feature | An add op applies | PASS |
 | ops.feature | A duplicate live id is rejected | PASS |
@@ -1106,6 +1121,8 @@ IDs green: 654/654. Scenarios passing: 1234/1234.
 | ops.feature | A malformed op is rejected | PASS |
 | ops.feature | A point room is rejected | PASS |
 | ops.feature | An ellipse POI is rejected | PASS |
+| ops.feature | A malformed POI icon is rejected | PASS |
+| ops.feature | Only a POI carries an icon | PASS |
 | ops.feature | An unknown line weight or dash is rejected | PASS |
 | ops.feature | A malformed line decoration is rejected | PASS |
 | ops.feature | A repeated line decoration is rejected | PASS |
@@ -1143,6 +1160,7 @@ IDs green: 654/654. Scenarios passing: 1234/1234.
 | per.feature | A crash under load leaves consistent state | PASS |
 | per.feature | A restart preserves objects | PASS |
 | per.feature | A restart keeps a line's decorations | PASS |
+| per.feature | A restart keeps a POI's icon | PASS |
 | per.feature | A restart keeps a frame and its children | PASS |
 | per.feature | A restart keeps a cascaded delete | PASS |
 | per.feature | A restart preserves chamber meta | PASS |
@@ -1340,6 +1358,13 @@ IDs green: 654/654. Scenarios passing: 1234/1234.
 | ui.feature | Picking a preset shape drops a polygon's points | PASS |
 | ui.feature | Picking polygon turns a rect into its corners | PASS |
 | ui.feature | Picking polygon traces an ellipse with 16 vertices | PASS |
+| ui.feature | Picking another shape keeps a POI's icon | PASS |
+| ui.feature | The icon picker offers none and six icons | PASS |
+| ui.feature | The popover of a selected point POI shows its icon | PASS |
+| ui.feature | The popover of a POI without an icon shows none | PASS |
+| ui.feature | Picking an icon marks a selected POI | PASS |
+| ui.feature | Picking none removes a POI's icon | PASS |
+| ui.feature | Picking a POI's own icon sends no op | PASS |
 | ui.feature | The note tool opens the new note's page | PASS |
 | ui.feature | A placed note uses the parchment default | PASS |
 | ui.feature | A placed note uses the default font size | PASS |
@@ -1716,6 +1741,19 @@ IDs green: 654/654. Scenarios passing: 1234/1234.
 | ui.feature | A line end released on a point POI's dot attaches to it | PASS |
 | ui.feature | Picking point collapses a POI to the center of its box | PASS |
 | ui.feature | Picking rect gives a point POI half a square | PASS |
+| ui.feature | A POI's icon is drawn in ink over its fill | PASS |
+| ui.feature | A rect POI's icon is centered on its box | PASS |
+| ui.feature | A polygon POI's icon sits on its centroid | PASS |
+| ui.feature | A polygon POI's icon falls back to its box center | PASS |
+| ui.feature | A POI's icon fits within its box's shorter side | PASS |
+| ui.feature | A larger POI draws a larger icon | PASS |
+| ui.feature | Large POIs share one icon size | PASS |
+| ui.feature | A POI's icon keeps its world size when zoomed | PASS |
+| ui.feature | A point POI with an icon draws it in place of its dot | PASS |
+| ui.feature | A point POI's icon is drawn in its color | PASS |
+| ui.feature | A point POI's icon keeps its screen size when zoomed | PASS |
+| ui.feature | A click on a point POI's icon selects it | PASS |
+| ui.feature | A point POI with an icon shows its label below its icon | PASS |
 | ui.feature | A line label sits at the middle of its path | PASS |
 | ui.feature | A line label sits at the middle of its drawn path | PASS |
 | ui.feature | A room label with an offset is drawn off its default position | PASS |
@@ -1759,10 +1797,12 @@ IDs green: 654/654. Scenarios passing: 1234/1234.
 | ui.feature | A shape chosen for the room tool shapes the drawn room | PASS |
 | ui.feature | A shape chosen for the POI tool shapes the placed POI | PASS |
 | ui.feature | A color chosen for the POI tool colors the placed POI | PASS |
+| ui.feature | An icon chosen for the POI tool marks the placed POI | PASS |
 | ui.feature | A dash chosen for the line tool styles the drawn line | PASS |
 | ui.feature | Decorations chosen for the line tool decorate the drawn line | PASS |
 | ui.feature | A polygon takes the room tool's color | PASS |
 | ui.feature | A placing tool's options start at its kind's defaults | PASS |
+| ui.feature | The POI tool starts without an icon | PASS |
 | ui.feature | The line tool's options start at the line defaults | PASS |
 | ui.feature | A tool option holds for later placements | PASS |
 | ui.feature | A tool option survives switching tools | PASS |
