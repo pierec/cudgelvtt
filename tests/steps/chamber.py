@@ -42,7 +42,6 @@ VIEWPORT = {"width": 1280, "height": 800}
 PRIVACY_LABEL = "privacy"
 ACTION_TIMEOUT_MS = 5000
 ECHO_SECONDS = 5.0
-QUIET_SECONDS = 0.15
 RESEND_QUIET_SECONDS = 0.4  # longer than the client's first resend delay of 250 ms
 UNANSWERED_STATUSES = (0, 502, 503, 504)
 AGREEMENT_SECONDS = 1.0
@@ -234,6 +233,9 @@ _CANVAS_BOX = """() => {
   const box = document.querySelector("canvas")?.getBoundingClientRect();
   return box && box.width > 0 && box.height > 0 ? { x: box.x, y: box.y, width: box.width, height: box.height } : null;
 }"""
+
+# Lets the handlers a step's input queued run, and anything they send reach the probe, before `settle` reads it again.
+_FLUSH = """() => new Promise((done) => { requestAnimationFrame(() => setTimeout(done, 0)); setTimeout(done, 100); })"""
 
 _CANVAS_PIXEL = """(canvas, [x, y]) => {
   const screen = window.__vtt.worldToScreen(x, y);
@@ -820,7 +822,10 @@ class Chamber:
             before = sends()
             if any(r["end"] is None for r in before):
                 return False
-            time.sleep(RESEND_QUIET_SECONDS if before and before[-1]["status"] in UNANSWERED_STATUSES else QUIET_SECONDS)
+            if before and before[-1]["status"] in UNANSWERED_STATUSES:
+                time.sleep(RESEND_QUIET_SECONDS)
+            else:
+                self._eval(_FLUSH)
             after = sends()
             return len(after) == len(before) and all(r["end"] is not None for r in after)
 
