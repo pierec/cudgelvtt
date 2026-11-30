@@ -571,24 +571,28 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
 
 50. **POI icons are quiet marks.** A POI may carry one of six icons: circle,
     square, triangle, diamond, star and cross, the cross being an X. On a rect
-    or polygon POI the icon is a filled silhouette in ink over the fill, with
-    a paper halo, centered as a room's label is. It spans 75% of the box's
-    shorter side, but at most 12 world units (48 px at 100%), so a large POI
-    keeps a modest mark; the cap is in world units, so the icon zooms with
-    its box and labels. The halo grows with the icon, an eighth of its size,
-    but stays between 1× and 2× a POI label's halo. On a point POI the icon
-    replaces the dot: about 16 px at every zoom, filled with the POI's colour
-    and outlined in ink as the dot is. Every icon is drawn inside one circle,
+    or polygon POI the icon is a filled silhouette in ink over the fill,
+    centered as a room's label is. It spans 75% of the box's shorter side, but
+    at most 16 world units (64 px at 100%), so a large POI keeps a modest
+    mark; the cap is in world units, so the icon zooms with its box and
+    labels. Only where the fill is too dark for the ink, its contrast with
+    the ink under the WCAG 3:1 minimum for graphics, does the icon get a paper
+    halo, and a thin one: three fifths of a POI label's halo at every icon size.
+    Fills with enough contrast get no halo at all. On a point POI the icon replaces
+    the dot: about 16 px at every zoom, filled with the POI's colour and
+    outlined in ink as the dot is. Every icon is drawn inside one circle,
     20 px across on a point, twice the dot's, which is also the point's
     outline for clicks and line ends; the star and triangle reach that circle
     and the circle, square and diamond sit inside it, so the pointed shapes
-    are optically enlarged and do not read smaller. In the popover, an icon picker
-    sits right after the shape picker: `none`, then the six symbols, as
+    are optically enlarged and do not read smaller. In the popover, an icon
+    picker sits right after the shape picker: `none`, then the six symbols, as
     buttons with the pressed look of 49. Rejected after prototyping: a halo a
-    quarter of the icon's size, which turned large POIs into stickers
-    louder than room labels when zoomed out; a halo only as wide as a label's,
-    which let a black icon vanish on a dark fill; 60% of the box with no cap;
+    quarter of the icon's size, which turned large POIs into stickers louder
+    than room labels when zoomed out; a halo only as wide as a label's on
+    every fill, which let a black icon vanish on a dark fill; a halo on every
+    fill growing with the icon, an eighth of its size between 1× and 2× a
+    label's halo, which the user found too heavy; two fifths of a label's halo on dark fills only, a tad too thin; 60% of the box with no cap;
     a black point icon; and a 16 px circle around a point's icon, which left
-    the square and the triangle barely larger than the dot. It is reviewed through
-    `tools/shots.py` surfaces of iconed POIs at 100%, zoomed out and zoomed
-    in, and of the popover's icon picker, not scenarios.
+    the square and the triangle barely larger than the dot. It is reviewed
+    through `tools/shots.py` surfaces of iconed POIs at 100%, zoomed out and
+    zoomed in, and of the popover's icon picker, not scenarios.

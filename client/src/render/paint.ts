@@ -9,6 +9,7 @@ import type { UnconfirmedMarks } from "../domain/unconfirmed";
 import type { BoardObject, Point } from "../domain/wire";
 import type { AnimationLooks, ObjectLook } from "./animation/frame";
 import type { BeckonGlow } from "./beckon";
+import { contrastRatio } from "./contrast";
 import { gridLines } from "./grid";
 import type { Handle } from "./handles";
 import { placedIconOutline } from "./icons";
@@ -22,10 +23,10 @@ import { FALLBACK_FILL, LINE_DASH_PIXELS, NOTE_FONT, NOTE_PADDING, POI_LABEL_SIZ
 const SELECTION_LINE_WIDTH = 3;
 const NOTE_TEXT_COLOR = "#1a1a1a";
 const LABEL_HALO_RATIO = 0.25;
-// A `rect` or `poly` POI's icon is haloed this much of its size, but never less than a POI label is, nor more than
-// ICON_HALO_MAX_LABELS times that.
-const ICON_HALO_RATIO = 0.125;
-const ICON_HALO_MAX_LABELS = 2;
+// A `rect` or `poly` POI's ink icon gets a paper halo only on a fill it contrasts with less than this, the WCAG
+// minimum for graphics; the halo is this share of a POI label's, the same world width at every icon size.
+const ICON_HALO_CONTRAST = 3;
+const ICON_HALO_LABEL_SHARE = 0.6;
 const GRID_ALPHA = 0.08;
 const CLIP_MARK_COLOR = "#c0392b";
 const LABEL_FONT = "sans-serif";
@@ -564,7 +565,7 @@ function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: B
   }
 
   if (icon && !point) {
-    drawInkIcon(context, icon, palette);
+    drawInkIcon(context, icon, colorOf(object) || FALLBACK_FILL, palette);
   }
 
   if (item.kind === "image" && object?.kind === "image") {
@@ -659,6 +660,11 @@ function drawFrameBorder(context: CanvasRenderingContext2D, item: FrameItem, obj
   context.restore();
 }
 
+// Whether ink on `fill` falls short of the contrast an icon needs; a color that cannot be judged gets the halo.
+export function needsIconHalo(fill: string, ink: string): boolean {
+  return (contrastRatio(fill, ink) ?? 0) < ICON_HALO_CONTRAST;
+}
+
 function traceIcon(context: CanvasRenderingContext2D, icon: ItemIcon): void {
   const outline = placedIconOutline(icon.shape, icon, icon.size / 2);
 
@@ -681,16 +687,18 @@ function drawPointIcon(context: CanvasRenderingContext2D, icon: ItemIcon, color:
   context.restore();
 }
 
-// A `rect` or `poly` POI's icon, a silhouette in the label ink over a paper halo that grows with it ([UI-31f]).
-function drawInkIcon(context: CanvasRenderingContext2D, icon: ItemIcon, palette: Palette): void {
-  const labelHalo = POI_LABEL_SIZE * LABEL_HALO_RATIO;
-
+// A `rect` or `poly` POI's icon, a silhouette in the label ink ([UI-31f]), over a thin paper halo where its `fill` is
+// too dark for the ink to read.
+function drawInkIcon(context: CanvasRenderingContext2D, icon: ItemIcon, fill: string, palette: Palette): void {
   context.save();
   traceIcon(context, icon);
-  context.lineJoin = "round";
-  context.lineWidth = Math.min(Math.max(icon.size * ICON_HALO_RATIO, labelHalo), labelHalo * ICON_HALO_MAX_LABELS);
-  context.strokeStyle = palette.background;
-  context.stroke();
+
+  if (needsIconHalo(fill, palette.text)) {
+    context.lineJoin = "round";
+    context.lineWidth = POI_LABEL_SIZE * LABEL_HALO_RATIO * ICON_HALO_LABEL_SHARE;
+    context.strokeStyle = palette.background;
+    context.stroke();
+  }
 
   context.fillStyle = palette.text;
   context.fill();

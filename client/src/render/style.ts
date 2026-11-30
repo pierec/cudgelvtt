@@ -21,7 +21,7 @@ export const POI_LABEL_GAP_RATIO = 0.8;
 // A `rect` or `poly` POI's icon spans this much of its box's shorter side, but never more than POI_ICON_MAX_SIZE world
 // units, so a large POI keeps a modest mark that zooms with the board ([UI-31h], [UI-31i]).
 export const POI_ICON_RATIO = 0.75;
-export const POI_ICON_MAX_SIZE = 12;
+export const POI_ICON_MAX_SIZE = 16;
 export const IMAGE_LABEL_SIZE = fontSize(13);
 // A frame's legend names a group of rooms, so it reads a size above their labels; it starts this many label heights in
 // from the frame's left edge.

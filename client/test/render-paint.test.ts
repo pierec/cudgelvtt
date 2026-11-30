@@ -5,7 +5,7 @@ import { STILL } from "../src/render/animation/frame";
 import { layout } from "../src/render/layout";
 import type { RenderItem } from "../src/render/layout";
 import { DEFAULT_PALETTE } from "../src/render/palette";
-import { CHANGED_ALPHA, DELETING_ALPHA, draw, markLook } from "../src/render/paint";
+import { CHANGED_ALPHA, DELETING_ALPHA, draw, markLook, needsIconHalo } from "../src/render/paint";
 import type { Overlays, Scene } from "../src/render/paint";
 import { PX_PER_UNIT } from "../src/domain/view";
 import { LINE_DASH_PIXELS, POI_LABEL_SIZE } from "../src/render/style";
@@ -260,21 +260,41 @@ describe("canvas paint of POI icons", () => {
     expect(strokes.at(-1)).toMatchObject({ color: DEFAULT_PALETTE.outline, width: 1 / PX_PER_UNIT });
   });
 
-  it("paints a box POI's icon in ink over a paper halo that grows with it, within twice a label's", () => {
-    const labelHalo = POI_LABEL_SIZE / 4;
-    const haloOf = (w: number): number | undefined => {
-      const objects = objectsOf(poi("p", 0, 0, { w, h: w }, { color: "#ff0000", icon: "square" }));
+  it("paints a box POI's icon in ink, haloed in paper only on a dark fill", () => {
+    const halosOn = (color: string, w: number): number[] => {
+      const objects = objectsOf(poi("p", 0, 0, { w, h: w }, { color, icon: "square" }));
       const { context, fills, strokes } = recorder();
 
       draw(context as unknown as CanvasRenderingContext2D, sceneOf(layout(objects, (text) => text.length * 5), objects), NO_OVERLAYS, STILL);
-      expect(fills.map((fill) => fill.color)).toEqual(["#ff0000", DEFAULT_PALETTE.text]);
+      expect(fills.map((fill) => fill.color)).toEqual([color, DEFAULT_PALETTE.text]);
+
+      return strokes.filter((stroke) => stroke.color === DEFAULT_PALETTE.background).map((stroke) => stroke.width);
+    };
+
+    expect(halosOn("#c9a66b", 20)).toEqual([]);
+    expect(halosOn("#d9d2c3", 20)).toEqual([]);
+    expect(halosOn("#2b2420", 20)).toHaveLength(1);
+  });
+
+  it("halos a dark POI's icon at three fifths of a label's halo, whatever its size", () => {
+    const halo = (w: number): number | undefined => {
+      const objects = objectsOf(poi("p", 0, 0, { w, h: w }, { color: "#2b2420", icon: "star" }));
+      const { context, strokes } = recorder();
+
+      draw(context as unknown as CanvasRenderingContext2D, sceneOf(layout(objects, (text) => text.length * 5), objects), NO_OVERLAYS, STILL);
 
       return strokes.find((stroke) => stroke.color === DEFAULT_PALETTE.background)?.width;
     };
 
-    expect(haloOf(2)).toBeCloseTo(labelHalo);
-    expect(haloOf(12)).toBeGreaterThan(labelHalo);
-    expect(haloOf(12)).toBeLessThan(2 * labelHalo);
-    expect(haloOf(100)).toBeCloseTo(2 * labelHalo);
+    expect(halo(4)).toBeCloseTo((POI_LABEL_SIZE / 4) * 0.6);
+    expect(halo(100)).toBeCloseTo((POI_LABEL_SIZE / 4) * 0.6);
+  });
+
+  it("asks a halo where ink falls short of 3:1 on the fill, or the fill cannot be judged", () => {
+    expect(needsIconHalo("#2b2420", DEFAULT_PALETTE.text)).toBe(true);
+    expect(needsIconHalo("#8c3a2e", DEFAULT_PALETTE.text)).toBe(true);
+    expect(needsIconHalo("#6f8fa6", DEFAULT_PALETTE.text)).toBe(false);
+    expect(needsIconHalo("#ffffff", DEFAULT_PALETTE.text)).toBe(false);
+    expect(needsIconHalo("tomato", DEFAULT_PALETTE.text)).toBe(true);
   });
 });
