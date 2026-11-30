@@ -71,7 +71,8 @@ def webp(width: int, height: int) -> bytes:
     return b"RIFF" + struct.pack("<I", 4 + len(chunk)) + b"WEBP" + chunk
 
 
-COLORS: dict[str, tuple[int, int, int]] = {"red": (255, 0, 0)}
+# `ink` is the board's label ink, `--ink` in the client's look.
+COLORS: dict[str, tuple[int, int, int]] = {"red": (255, 0, 0), "ink": (0x17, 0x13, 0x10)}
 FORMATS = {"PNG": png, "GIF": gif, "JPEG": jpeg, "WEBP": webp}
 CONTENT_TYPES = {"PNG": "image/png", "GIF": "image/gif", "JPEG": "image/jpeg", "WEBP": "image/webp"}
 

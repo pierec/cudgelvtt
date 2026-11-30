@@ -235,6 +235,7 @@ DECOR = COMPOSITE(
     color=OPT(" with color ", QUOTED("color")),
 )
 STRAIGHT_WORD = Fragment(r"(?: (?P<straight>straight))?")
+ICON = Fragment(r'(?: (?:with|and) icon "(?P<icon>[^"]*)")?')
 VALID_KINDS = ("room", "note", "image", "line", "poi", "frame")
 UPLOAD_SIZE = (300, 200)
 
@@ -324,6 +325,11 @@ def outlined_props(kind: str, shape: str, points: str | None, decor: Decor, poin
     if point_count is not None:
         props["points"] = objs.poly_points(ring(point_count))
     return props
+
+
+def with_icon(props: dict, icon: str | None) -> dict:
+    """A POI's props carrying `icon`, or as they are when the scenario names none ([OBJ-15c])."""
+    return props if icon is None else {**props, "icon": icon}
 
 
 def poi_size(shape: str, w: float | None, h: float | None) -> tuple[float | None, float | None]:
@@ -616,7 +622,7 @@ def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, z: int | None
 
 @given(
     rx(
-        "{article} {shape} POI {nick} at {at}{size}{z}{points}{decor}",
+        "{article} {shape} POI {nick} at {at}{size}{z}{points}{decor}{icon}",
         article=ENUM("article", "a", "an"),
         shape=SHAPE,
         nick=QUOTED("nick"),
@@ -625,16 +631,19 @@ def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, z: int | None
         z=OPT(" with z ", INT("z")),
         points=OPT(" with points ", VERTICES("points")),
         decor=DECOR,
+        icon=ICON,
     )
 )
-def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float | None = None, h: float | None = None, z: int | None = None, points: str | None = None, decor: Decor | None = None):
+def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float | None = None, h: float | None = None, z: int | None = None, points: str | None = None, decor: Decor | None = None, icon: str | None = None):
     w, h = poi_size(shape, w, h)
-    vtt.seed(nick, objs.poi(props=outlined_props("poi", shape, points, decor), **object_fields(vtt, x, y, w, h, z)))
+    props = with_icon(outlined_props("poi", shape, points, decor), icon)
+    vtt.seed(nick, objs.poi(props=props, **object_fields(vtt, x, y, w, h, z)))
 
 
-@given(rx("a POI {nick} at {at} sized {size}{z}{decor}", nick=QUOTED("nick"), at=POINT(), size=SIZE(), z=OPT(" with z ", INT("z")), decor=DECOR))
-def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, z: int | None = None, decor: Decor | None = None):
-    vtt.seed(nick, objs.poi(props=outlined_props("poi", "rect", None, decor), **object_fields(vtt, x, y, w, h, z)))
+@given(rx("a POI {nick} at {at} sized {size}{z}{decor}{icon}", nick=QUOTED("nick"), at=POINT(), size=SIZE(), z=OPT(" with z ", INT("z")), decor=DECOR, icon=ICON))
+def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, z: int | None = None, decor: Decor | None = None, icon: str | None = None):
+    props = with_icon(outlined_props("poi", "rect", None, decor), icon)
+    vtt.seed(nick, objs.poi(props=props, **object_fields(vtt, x, y, w, h, z)))
 
 
 @given(rx("a{straight} line {nick}{clauses}{inside}", straight=STRAIGHT_WORD, nick=QUOTED("nick"), clauses=LINE_CLAUSES, inside=OPT(" inside ", QUOTED("parent"))))
@@ -682,7 +691,7 @@ def _(vtt: Vtt, who: str, shape: str, nick: str, x: float | None, y: float | Non
 
 @when(
     rx(
-        "{who} adds {article} {shape} POI {nick} at {at}{size}{points}",
+        "{who} adds {article} {shape} POI {nick} at {at}{size}{points}{icon}",
         who=WHO(),
         article=ENUM("article", "a", "an"),
         shape=SHAPE,
@@ -690,11 +699,13 @@ def _(vtt: Vtt, who: str, shape: str, nick: str, x: float | None, y: float | Non
         at=POINT(),
         size=OPT(" sized ", SIZE()),
         points=OPT(" with points ", VERTICES("points")),
+        icon=ICON,
     )
 )
-def _(vtt: Vtt, who: str, shape: str, nick: str, x: float, y: float, w: float | None, h: float | None, points: str | None):
+def _(vtt: Vtt, who: str, shape: str, nick: str, x: float, y: float, w: float | None, h: float | None, points: str | None, icon: str | None):
     w, h = poi_size(shape, w, h)
-    vtt.add_object(who, nick, objs.poi(props=outlined_props("poi", shape, points, Decor()), **object_fields(vtt, x, y, w, h)))
+    props = with_icon(outlined_props("poi", shape, points, Decor()), icon)
+    vtt.add_object(who, nick, objs.poi(props=props, **object_fields(vtt, x, y, w, h)))
 
 
 @when(rx("{who} adds a frame {nick} at {at} sized {size}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE()))
@@ -702,9 +713,10 @@ def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float, h: float):
     vtt.add_object(who, nick, objs.frame(**object_fields(vtt, x, y, w, h)))
 
 
-@when(rx("{who} adds a POI {nick} at {at} sized {size}{parent}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE(), parent=OPT(" with parent ", QUOTED("parent"))))
-def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float, h: float, parent: str | None):
-    vtt.add_object(who, nick, objs.poi(**object_fields(vtt, x, y, w, h, parent=parent)))
+@when(rx("{who} adds a POI {nick} at {at} sized {size}{parent}{icon}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE(), parent=OPT(" with parent ", QUOTED("parent")), icon=ICON))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float, h: float, parent: str | None, icon: str | None):
+    props = with_icon(objs.default_props("poi"), icon)
+    vtt.add_object(who, nick, objs.poi(props=props, **object_fields(vtt, x, y, w, h, parent=parent)))
 
 
 @when(rx("{who} adds a poly {kind} with {n} points", who=WHO(), kind=ENUM("kind", "room", "poi"), n=INT("n")))
@@ -1313,6 +1325,12 @@ def _(vtt: Vtt, who: str, nick: str, decorations: str):
     found = expect_snapshot_object(vtt, who, nick).get("props", {}).get("decorations")
     expected = decorations_of(decorations)
     assert found == expected, f"{who}'s snapshot has {nick!r} with decorations {found!r}, expected {expected!r}"
+
+
+@then(rx("{who}'s snapshot has {nick} with icon {icon}", who=WHO(), nick=QUOTED("nick"), icon=QUOTED("icon")))
+def _(vtt: Vtt, who: str, nick: str, icon: str):
+    found = expect_snapshot_object(vtt, who, nick).get("props", {}).get("icon")
+    assert found == icon, f"{who}'s snapshot has {nick!r} with icon {found!r}, expected {icon!r}"
 
 
 QUOTED_DECORATION = Fragment(r'"(?P<decoration>double|crossed)"')

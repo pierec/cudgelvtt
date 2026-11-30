@@ -187,3 +187,8 @@ def _(vtt: Vtt, who: str, nick: str):
 def _(vtt: Vtt, who: str, nick: str, decorations: str):
     expected = decorations_of(decorations)
     vtt.expect_observed(who, nick, lambda line: line.get("props", {}).get("decorations") == expected)
+
+
+@then(rx("{who} receives {nick} with icon {icon}", who=WHO(), nick=QUOTED("nick"), icon=QUOTED("icon")))
+def _(vtt: Vtt, who: str, nick: str, icon: str):
+    vtt.expect_observed(who, nick, lambda poi: poi.get("props", {}).get("icon") == icon)

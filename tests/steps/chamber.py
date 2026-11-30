@@ -56,8 +56,8 @@ SOUND_PROBE_SCRIPT = Path(__file__).with_name("sound_probe.js").read_text()
 OPS_PATH = re.compile(r"/c/[^/]+/ops$")
 IMAGE_PATH = re.compile(r"/c/[^/]+/img/[^/]+$")
 
-POPOVER_PARTS = ("w", "h", "shape", "weight", "dash", "double", "crossed", "color", "label", "front", "back", "delete")
-CHOICE_PARTS = ("weight", "dash")
+POPOVER_PARTS = ("w", "h", "shape", "icon", "weight", "dash", "double", "crossed", "color", "label", "front", "back", "delete")
+CHOICE_PARTS = ("weight", "dash", "icon")
 CHECKBOX_PARTS = ("double", "crossed")
 SWATCH_BUTTON = re.compile(r'^\s*- button "([^"]*)"', re.M)
 HANDLE_CORNER: dict[str, int] = {"top-left": 0, "top-right": 1, "bottom-right": 2, "bottom-left": 3}
@@ -128,6 +128,7 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "popover.color": lambda page: page.get_by_label("color", exact=True),
     "popover.weight": _name("group", "weight"),
     "popover.dash": _name("group", "dash"),
+    "popover.icon": _name("group", "icon"),
     "popover.double": _name("checkbox", "double"),
     "popover.crossed": _name("checkbox", "crossed"),
     "recent_colors": _name("list", "recent colors"),
@@ -2125,15 +2126,15 @@ class Chamber:
         return color
 
     def pick_popover_choice(self, part: str, name: str) -> None:
-        """Presses the button `name` of the popover's `weight` or `dash` group."""
+        """Presses the button `name` of the popover's `weight`, `dash` or `icon` group."""
         self.loc(f"popover.{part}").get_by_role("button", name=name, exact=True).click()
 
     def popover_choices(self, part: str) -> list[str]:
-        """The names of the buttons a `weight` or `dash` group offers, in order."""
+        """The names of the buttons a `weight`, `dash` or `icon` group offers, in order."""
         return SWATCH_BUTTON.findall(self.loc(f"popover.{part}").aria_snapshot())
 
     def popover_choice(self, part: str) -> str:
-        """The name of the pressed button of a `weight` or `dash` group, or "" when none is pressed."""
+        """The name of the pressed button of a `weight`, `dash` or `icon` group, or "" when none is pressed."""
         pressed = self.loc(f"popover.{part}").get_by_role("button", pressed=True)
         return pressed.first.get_attribute("aria-label") or pressed.first.inner_text() if pressed.count() == 1 else ""
 

@@ -17,7 +17,7 @@ from steps import objects as objs
 from steps.chamber import VIEWPORT, Chamber
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, binary_version, expect_eventually
 from steps.members import ChamberAccess
-from steps.rx import CAST, CLICKED, ENUM, INT, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, S, Fragment, parse_points, rx
+from steps.rx import CAST, CLICKED, ENUM, INT, NAMES, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, S, Fragment, parse_points, rx, split_names
 from steps.steps_common import DRAG_INTERMEDIATE, END_WORD, LOST_SOUL, RECEIVE_SECONDS, decorations_of, expect_line_end, is_attached_to, is_free, label_offset_of, object_fields, points_match, post_by_another_member, sole_page
 from steps.vtt import VISITOR, Vtt
 
@@ -101,6 +101,19 @@ def drawn_label(page: Chamber, object_id: str) -> JSON:
     label = page.render_label(object_id)
     assert isinstance(label, dict) and "text" in label, f"UI contract: the render list entry of {object_id} must carry a label {{text, x, y}}, found {label!r}"
     return label
+
+
+def drawn_icon(page: Chamber, object_id: str) -> JSON:
+    """The drawn icon `{shape, x, y, size}` of a POI's render list entry ([UI-13])."""
+    icon = page.render_entry(object_id).get("icon")
+    assert isinstance(icon, dict) and {"shape", "x", "y", "size"} <= icon.keys(), f"UI contract: the render list entry of {object_id} must carry an icon {{shape, x, y, size}}, found {icon!r}"
+    return icon
+
+
+def screen_width(page: Chamber, icon: JSON) -> float:
+    left = page.world_to_screen((icon["x"] - icon["size"] / 2, icon["y"]))
+    right = page.world_to_screen((icon["x"] + icon["size"] / 2, icon["y"]))
+    return right[0] - left[0]
 
 
 @when(rx("{who} selects the {tool} tool", who=WHO(), tool=TOOL))
@@ -1417,6 +1430,93 @@ def _(vtt: Vtt, who: str, nick: str, label: str):
     expect_eventually(below, RECEIVE_SECONDS, f"{nick!r} labelled {label!r} centered below its dot in {who}'s render list")
 
 
+@then(rx("{who}'s render list labels {nick} with {label} centered below its icon", who=WHO(), nick=QUOTED("nick"), label=QUOTED("label")))
+def _(vtt: Vtt, who: str, nick: str, label: str):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+
+    def below() -> bool:
+        actual = drawn_label(page, object_id)
+        icon = drawn_icon(page, object_id)
+        bottom = icon["y"] + icon["size"] / 2
+        assert actual["text"] == label, f"{nick!r} is labelled {actual['text']!r} in {who}'s render list, expected {label!r}"
+        assert approx(actual["x"], icon["x"]), f"{nick!r} is labelled at x {actual['x']}, expected it centered on its icon at x {icon['x']}"
+        assert actual["y"] > bottom, f"{nick!r} is labelled at y {actual['y']}, expected it below its icon's bottom at y {bottom}"
+        return True
+
+    expect_eventually(below, RECEIVE_SECONDS, f"{nick!r} labelled {label!r} centered below its icon in {who}'s render list")
+
+
+@then(rx("{who}'s render list centers the {icon} icon of {nick} on {at}", who=WHO(), icon=QUOTED("icon"), nick=QUOTED("nick"), at=POINT()))
+def _(vtt: Vtt, who: str, icon: str, nick: str, x: float, y: float):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+
+    def centered() -> bool:
+        drawn = drawn_icon(page, object_id)
+        assert drawn["shape"] == icon, f"{nick!r} is drawn with icon {drawn['shape']!r} in {who}'s render list, expected {icon!r}"
+        assert approx(drawn["x"], x) and approx(drawn["y"], y), f"{nick!r}'s icon is centered on ({drawn['x']}, {drawn['y']}) in {who}'s render list, expected ({x}, {y})"
+        return True
+
+    expect_eventually(centered, RECEIVE_SECONDS, f"{nick!r}'s {icon!r} icon centered on ({x}, {y}) in {who}'s render list")
+
+
+@then(rx("{who}'s render list draws the icon of {nick} narrower than the shorter side of its box", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+
+    def narrower() -> bool:
+        (x0, y0), (x1, y1), _, (x3, y3) = page.render_corners(object_id)
+        shorter = min(math.hypot(x1 - x0, y1 - y0), math.hypot(x3 - x0, y3 - y0))
+        size = drawn_icon(page, object_id)["size"]
+        assert 0 < size < shorter, f"{nick!r}'s icon is {size} wide in {who}'s render list, expected it narrower than its box's shorter side {shorter}"
+        return True
+
+    expect_eventually(narrower, RECEIVE_SECONDS, f"{nick!r}'s icon narrower than its box's shorter side in {who}'s render list")
+
+
+@then(rx("{who}'s render list draws the icon of {nick} wider than the icon of {other}", who=WHO(), nick=QUOTED("nick"), other=QUOTED("other")))
+def _(vtt: Vtt, who: str, nick: str, other: str):
+    page = page_of(vtt, who)
+
+    def wider() -> bool:
+        size, other_size = drawn_icon(page, vtt.objects.id_of(nick))["size"], drawn_icon(page, vtt.objects.id_of(other))["size"]
+        assert size > other_size + TOLERANCE, f"{nick!r}'s icon is {size} wide in {who}'s render list, expected it wider than {other!r}'s {other_size}"
+        return True
+
+    expect_eventually(wider, RECEIVE_SECONDS, f"{nick!r}'s icon wider than {other!r}'s in {who}'s render list")
+
+
+@then(rx("{who}'s render list draws the icons of {nick} and {other} at one width", who=WHO(), nick=QUOTED("nick"), other=QUOTED("other")))
+def _(vtt: Vtt, who: str, nick: str, other: str):
+    page = page_of(vtt, who)
+
+    def same() -> bool:
+        size, other_size = drawn_icon(page, vtt.objects.id_of(nick))["size"], drawn_icon(page, vtt.objects.id_of(other))["size"]
+        assert approx(size, other_size), f"{nick!r}'s icon is {size} wide and {other!r}'s {other_size} in {who}'s render list, expected one width"
+        return True
+
+    expect_eventually(same, RECEIVE_SECONDS, f"the icons of {nick!r} and {other!r} at one width in {who}'s render list")
+
+
+@then(rx("{names} draw the icon of {nick} at one {measure} width", names=NAMES(), nick=QUOTED("nick"), measure=ENUM("measure", "world", "screen")))
+def _(vtt: Vtt, names: str, nick: str, measure: str):
+    object_id = vtt.objects.id_of(nick)
+    pages = {who: page_of(vtt, who) for who in split_names(names)}
+
+    def width(page: Chamber) -> float:
+        icon = drawn_icon(page, object_id)
+        return icon["size"] if measure == "world" else screen_width(page, icon)
+
+    def same() -> bool:
+        widths = {who: width(page) for who, page in pages.items()}
+        assert max(widths.values()) - min(widths.values()) <= TOLERANCE, f"{nick!r}'s icon has {measure} widths {widths}, expected one"
+        return True
+
+    expect_eventually(same, RECEIVE_SECONDS, f"{nick!r}'s icon at one {measure} width for {names}")
+
+
 @when(rx("{who} drops a {width} by {height} {color} image on the canvas", who=WHO(), width=INT("width"), height=INT("height"), color=COLOR))
 def _(vtt: Vtt, ui_memo: JSON, who: str, width: int, height: int, color: str):
     page = page_of(vtt, who)
@@ -1640,20 +1740,34 @@ def _(vtt: Vtt, who: str, nick: str, points: str):
 
 
 LINE_STYLE = ENUM("style", "weight", "dash")
+CHOICE = ENUM("style", "weight", "dash", "icon")
 
 
-@when(rx("{who} picks {style} {value} in the popover", who=WHO(), style=LINE_STYLE, value=QUOTED("value")))
-@given(rx("{who} picked {style} {value} in the popover", who=WHO(), style=LINE_STYLE, value=QUOTED("value")))
+@when(rx("{who} picks {style} {value} in the popover", who=WHO(), style=CHOICE, value=QUOTED("value")))
+@given(rx("{who} picked {style} {value} in the popover", who=WHO(), style=CHOICE, value=QUOTED("value")))
 def _(vtt: Vtt, who: str, style: str, value: str):
     page = page_of(vtt, who)
     page.pick_popover_choice(style, value)
     page.settle()
 
 
-@then(rx("{nick} has {style} {value} in {who}'s model", nick=QUOTED("nick"), style=LINE_STYLE, value=QUOTED("value"), who=WHO()))
+@then(rx("{nick} has {style} {value} in {who}'s model", nick=QUOTED("nick"), style=CHOICE, value=QUOTED("value"), who=WHO()))
 def _(vtt: Vtt, nick: str, style: str, value: str, who: str):
     page = page_of(vtt, who)
     expect_model(page, vtt.objects.id_of(nick), lambda obj: obj["props"].get(style) == value, f"{nick!r} with {style} {value!r} in {who}'s model")
+
+
+@then(rx("{nick} has no icon in {who}'s model", nick=QUOTED("nick"), who=WHO()))
+def _(vtt: Vtt, nick: str, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    expect_model(page, vtt.objects.id_of(nick), lambda obj: "icon" not in obj["props"], f"{nick!r} without an icon in {who}'s model")
+
+
+@then(rx("the new POI has icon {icon} in {who}'s model", icon=QUOTED("icon"), who=WHO()))
+def _(vtt: Vtt, icon: str, who: str):
+    page = page_of(vtt, who)
+    expect_model(page, new_object_of_kind(page, "poi"), lambda obj: obj["props"].get("icon") == icon, f"the new POI with icon {icon!r} in {who}'s model")
 
 
 @then(rx("the new line has {style} {value} in {who}'s model", style=LINE_STYLE, value=QUOTED("value"), who=WHO()))
@@ -1676,7 +1790,7 @@ def _(vtt: Vtt, decorations: str, who: str):
     expect_model(page, new_object_of_kind(page, "line"), lambda obj: obj["props"].get("decorations") == expected, f"the new line with decorations {expected} in {who}'s model")
 
 
-@then(rx("the {style} picker offers {names}", style=LINE_STYLE, names=QUOTED("names")))
+@then(rx("the {style} picker offers {names}", style=CHOICE, names=QUOTED("names")))
 def _(vtt: Vtt, style: str, names: str):
     page = sole_page(vtt)
     expected = names.split(", ")
@@ -2216,7 +2330,7 @@ def _(vtt: Vtt, picker: str, names: str):
     expect_eventually(lambda: page.popover_options(f"popover.{picker}") == expected, RECEIVE_SECONDS, f"the {picker} picker offering {expected}")
 
 
-POPOVER_OPTION = ENUM("option", "w", "h", "shape", "color", "weight", "dash", "double", "crossed")
+POPOVER_OPTION = ENUM("option", "w", "h", "shape", "icon", "color", "weight", "dash", "double", "crossed")
 
 
 @then(rx("the popover shows only {options}", options=QUOTED("options")))

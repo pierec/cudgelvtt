@@ -11,7 +11,7 @@ from steps import objects as objs
 from steps.harness import ECHO_TOLERANCE, expect_close, expect_eventually
 from steps.members import Reply
 from steps.rx import ENUM, INT, NUM, POINT, QUOTED, SIZE, WHO, Fragment, rx
-from steps.steps_common import batch_of_two_notes, expect_applied, expect_rejected, expect_snapshot_object, op_events_since_mark, post_applied
+from steps.steps_common import VALID_KINDS, batch_of_two_notes, expect_applied, expect_rejected, expect_snapshot_object, op_events_since_mark, post_applied, valid_object_of
 from steps.vtt import Vtt
 
 RECEIVE_SECONDS = 5.0
@@ -434,3 +434,16 @@ MALFORMED_DECORATIONS = {"an unknown value": ["wavy"], "not a list": True, "a li
 @when(rx("{who} adds a line {nick} whose decorations are {malformed}", who=WHO(), nick=QUOTED("nick"), malformed=ENUM("malformed", *MALFORMED_DECORATIONS)))
 def _(vtt: Vtt, who: str, nick: str, malformed: str):
     vtt.add_object(who, nick, objs.line(decorations=MALFORMED_DECORATIONS[malformed]))
+
+
+@when(rx("{who} adds a POI {nick} at {at} sized {size} whose icon is {icon}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE(), icon=Fragment(r"(?P<icon>.+)")))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float, h: float, icon: str):
+    """`icon` is the JSON value sent as the prop, as written: `"skull"`, `null`, `1`."""
+    vtt.add_object(who, nick, objs.poi(props={**objs.default_props("poi"), "icon": json.loads(icon)}, x=x, y=y, w=w, h=h))
+
+
+@when(rx("{who} adds a valid {kind} {nick} with icon {icon}", who=WHO(), kind=ENUM("kind", *VALID_KINDS), nick=QUOTED("nick"), icon=QUOTED("icon")))
+def _(vtt: Vtt, who: str, kind: str, nick: str, icon: str):
+    obj = valid_object_of(vtt, who, kind)
+    obj["props"]["icon"] = icon
+    vtt.add_object(who, nick, obj)
