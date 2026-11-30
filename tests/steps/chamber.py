@@ -234,6 +234,18 @@ _CANVAS_BOX = """() => {
   return box && box.width > 0 && box.height > 0 ? { x: box.x, y: box.y, width: box.width, height: box.height } : null;
 }"""
 
+# The index of the first world point that is on the canvas and where the canvas, not chrome, is the element pressed; -1 if none.
+_FIRST_CLICKABLE = """(points) => {
+  const canvas = document.querySelector("canvas");
+  const box = canvas?.getBoundingClientRect();
+  if (!box || box.width <= 0 || box.height <= 0) return -1;
+  return points.findIndex(([x, y]) => {
+    const s = window.__vtt.worldToScreen(x, y);
+    if (!(s.x >= 0 && s.x <= box.width && s.y >= 0 && s.y <= box.height)) return false;
+    return document.elementFromPoint(box.x + s.x, box.y + s.y)?.tagName === "CANVAS";
+  });
+}"""
+
 # Lets the handlers a step's input queued run, and anything they send reach the probe, before `settle` reads it again.
 _FLUSH = """() => new Promise((done) => { requestAnimationFrame(() => setTimeout(done, 0)); setTimeout(done, 100); })"""
 
@@ -680,8 +692,8 @@ class Chamber:
 
     def pixels_per_unit(self) -> float:
         """The screen pixels one world unit spans in the current view."""
-        origin, unit = self.world_to_screen((0.0, 0.0)), self.world_to_screen((1.0, 0.0))
-        return abs(unit[0] - origin[0]) or 1.0
+        span = self._eval("() => window.__vtt.worldToScreen(1, 0).x - window.__vtt.worldToScreen(0, 0).x")
+        return abs(span) or 1.0
 
     def _canvas_box(self) -> JSON:
         box = self._eval(_CANVAS_BOX)
@@ -692,11 +704,6 @@ class Chamber:
         box = self._canvas_box()
         sx, sy = self.world_to_screen(point)
         return 0 <= sx <= box["width"] and 0 <= sy <= box["height"]
-
-    def _canvas_on_top(self, point: Point) -> bool:
-        """Whether the canvas, not a popover, bar or notice, is the element a member would press at this world point."""
-        x, y = self.screen_point(point)
-        return bool(self._eval("([x, y]) => document.elementFromPoint(x, y)?.tagName === 'CANVAS'", [x, y]))
 
     def screen_point(self, point: Point) -> Point:
         """Viewport coordinates of a world point: `worldToScreen` is canvas-relative, the mouse is not."""
@@ -1182,12 +1189,14 @@ class Chamber:
         entry = entries[index]
         above = entries[index + 1 :]
 
-        for candidate, on_path in self._pick_candidates(entry):
-            if not (on_path or _hit(entry, candidate)):
-                continue
-            if any(_hit_near(other, candidate) for other in above) or not self._on_screen(candidate) or not self._canvas_on_top(candidate):
-                continue
-            return candidate
+        uncovered = [
+            candidate
+            for candidate, on_path in self._pick_candidates(entry)
+            if (on_path or _hit(entry, candidate)) and not any(_hit_near(other, candidate) for other in above)
+        ]
+        first = self._eval(_FIRST_CLICKABLE, [list(c) for c in uncovered]) if uncovered else -1
+        if first >= 0:
+            return uncovered[first]
         raise AssertionError(f"no point of {object_id} is clickable in {self.name}'s view (covered or off-screen)")
 
     def click_object(self, object_id: str, shift: bool = False) -> None:
