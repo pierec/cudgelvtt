@@ -518,6 +518,14 @@ Feature: User interface
     Then Alice's snap to grid toggle comes right after the tool buttons
 
   @UI-62 @ui
+  Scenario: The snap toggle reads snap
+    Then Alice's snap to grid toggle reads "snap"
+
+  @UI-62d @ui
+  Scenario: Each tool bar control holds its label and key
+    Then every control of Alice's tool bar holds its label and key
+
+  @UI-62 @ui
   Scenario: The snap toggle shows snapping off
     Given Alice turned snapping off
     Then Alice's snap to grid toggle is unpressed
