@@ -537,20 +537,8 @@
   color: var(--ash);
 }
 
-.board [role="toolbar"] #snap[aria-pressed="true"] {
+.board :is([role="toolbar"] button, #skull, #popover button)[aria-pressed="true"] {
   border-color: var(--flame);
-  background: rgb(217 164 65 / 0.16);
-  color: var(--flame);
-}
-
-.board [role="toolbar"] button[data-tool][aria-pressed="true"] {
-  border-color: var(--blood);
-  background: var(--blood);
-  color: var(--bone);
-}
-
-.board [role="toolbar"] button[data-tool][aria-pressed="true"]:hover {
-  background: var(--blood-deep);
   color: var(--bone);
 }
 
@@ -561,7 +549,7 @@
   font: 0.7rem/1 var(--obol-face);
 }
 
-.board [role="toolbar"] button[data-tool][aria-pressed="true"] kbd {
+.board [role="toolbar"] button[aria-pressed="true"] kbd {
   border-color: currentcolor;
   color: var(--bone);
 }
@@ -670,6 +658,10 @@
   color: var(--ash);
 }
 
+.board #skull:hover:not(:disabled, [aria-pressed="true"]) {
+  color: var(--flame);
+}
+
 .board #skull svg {
   width: 19px;
   height: 19px;
@@ -681,25 +673,6 @@
 
 .board #skull .hollow {
   fill: var(--void);
-}
-
-.board #skull[aria-pressed="true"] {
-  border-color: var(--flame);
-  background: var(--flame);
-  color: var(--void);
-}
-
-.board #skull[aria-pressed="true"] .hollow {
-  fill: var(--flame);
-}
-
-.board #skull[aria-pressed="true"]:hover {
-  background: var(--bone);
-  color: var(--void);
-}
-
-.board #skull[aria-pressed="true"]:hover .hollow {
-  fill: var(--bone);
 }
 
 .board #roster {
@@ -767,7 +740,7 @@
   width: 7px;
   height: 7px;
   margin-right: 6px;
-  background: var(--blood);
+  background: var(--flame);
   vertical-align: 0;
 }
 
@@ -853,6 +826,10 @@
   color: var(--bone);
 }
 
+.board #popover .line-style button:hover:not(:disabled, [aria-pressed="true"]) {
+  color: var(--flame);
+}
+
 .board #popover .line-style button + button {
   margin-left: -1px;
 }
@@ -863,11 +840,6 @@
 
 .board #popover .line-style svg line {
   stroke: currentColor;
-}
-
-.board #popover button[aria-pressed="true"] {
-  border-color: var(--flame);
-  color: var(--bone);
 }
 
 .board #popover .swatch:hover {

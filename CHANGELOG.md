@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A pressed button now wears a thin flame frame instead of a fill, and the skull glows under your pointer like its neighbours.
+
 ## [1.3.1] - 2026-11-30
 
 ### Fixed
