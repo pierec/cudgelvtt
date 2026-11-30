@@ -23,6 +23,7 @@ import spec_coverage
     "tools/gate.py",
     "tools/test_gate.py",
     "tools/release_tag.py",
+    "VERSION",
 ])
 def test_docs_skills_and_standalone_tools_do_not_reach_the_suite(path: str) -> None:
     assert not gate.reaches_suite(path)
@@ -41,7 +42,6 @@ def test_docs_skills_and_standalone_tools_do_not_reach_the_suite(path: str) -> N
     "tools/build_version.sh",
     "tools/spec_coverage.py",
     "tools/a_new_tool.py",
-    "VERSION",
     "pyproject.toml",
     "uv.lock",
     "server/README.md",
@@ -100,38 +100,82 @@ def test_a_branch_is_compared_with_its_merge_base(repo: Path) -> None:
 
     assert base is not None
     assert gate.changed_paths(base) == {"README.md"}
-    assert gate.suite_relevant_changes(base) == []
+    assert gate.suite_relevant(gate.changes_since(base)) == []
 
 
 def test_without_a_merge_base_everything_is_relevant(repo: Path) -> None:
     run(repo, "git", "branch", "-m", "main", "trunk")
 
     assert gate.merge_base() is None
-    assert gate.suite_relevant_changes(None)
+    assert gate.suite_relevant(gate.changes_since(None))
+    assert gate.cheap_targets(gate.changes_since(None)) == gate.CHEAP_TARGETS
+
+
+@pytest.mark.parametrize("changed", [
+    set(),
+    {"README.md"},
+    {"CLAUDE.md", ".claude/skills/change/SKILL.md", ".pi/skills/change/SKILL.md"},
+    {"spec/adr/0060-version-names-the-release-and-the-build-stamps-its-commit.md", "spec/vtt-defects.md"},
+    {".githooks/pre-commit", "doc/screenshots/board.png"},
+])
+def test_docs_and_harness_need_no_checks(changed: set[str]) -> None:
+    assert gate.cheap_targets(changed) == ()
+
+
+@pytest.mark.parametrize("changed", [
+    {"tools/gate.py"},
+    {"tools/land.py", "tools/test_land.py", "CLAUDE.md"},
+])
+def test_standalone_tools_need_only_their_tests_and_step_lint(changed: set[str]) -> None:
+    assert gate.cheap_targets(changed) == gate.TOOL_TARGETS
+
+
+def test_a_release_needs_only_the_release_check() -> None:
+    assert gate.cheap_targets({"VERSION", "CHANGELOG.md", "doc/screenshots/board.png"}) == gate.RELEASE_TARGETS
+
+
+def test_a_release_with_a_tool_change_needs_both() -> None:
+    assert gate.cheap_targets({"VERSION", "tools/land.py"}) == (*gate.TOOL_TARGETS, *gate.RELEASE_TARGETS)
+
+
+def test_a_release_with_a_product_change_needs_every_check_and_the_release_check() -> None:
+    assert gate.cheap_targets({"VERSION", "server/src/main.odin"}) == (*gate.CHEAP_TARGETS, *gate.RELEASE_TARGETS)
+
+
+@pytest.mark.parametrize("changed", [
+    {"server/src/main.odin"},
+    {"client/src/domain/board.ts", "README.md"},
+    {"tools/gate.py", "tests/steps/chamber.py"},
+    {"tools/spec_coverage.py"},
+    {"Makefile"},
+    {"a_new_file"},
+])
+def test_a_path_that_reaches_the_suite_needs_every_check(changed: set[str]) -> None:
+    assert gate.cheap_targets(changed) == gate.CHEAP_TARGETS
 
 
 class Recorder:
-    def __init__(self, relevant: list[str]) -> None:
+    def __init__(self, changed: set[str]) -> None:
         self.made: list[str] = []
         self.calls: list[str] = []
         self.bases: list[str | None] = []
-        self.relevant = relevant
+        self.changed = changed
 
-    def suite_relevant_changes(self, base: str | None) -> list[str]:
+    def changes_since(self, base: str | None) -> set[str]:
         self.bases.append(base)
-        return self.relevant
+        return self.changed
 
 
 @pytest.fixture
 def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
-    recorder = Recorder([])
+    recorder = Recorder(set())
 
     monkeypatch.setattr(gate, "require_hooks_installed", lambda: None)
     monkeypatch.setattr(gate, "changed_protected_paths", lambda: [])
     monkeypatch.setattr(gate, "require_contract_intact", lambda protected: None)
     monkeypatch.setattr(gate, "require_make", recorder.made.append)
     monkeypatch.setattr(gate, "merge_base", lambda: "base-commit")
-    monkeypatch.setattr(gate, "suite_relevant_changes", recorder.suite_relevant_changes)
+    monkeypatch.setattr(gate, "changes_since", recorder.changes_since)
     monkeypatch.setattr(gate, "binary_fingerprint", lambda: (1, 2, 3))
     monkeypatch.setattr(gate, "run_suite", lambda: recorder.calls.append("suite"))
     monkeypatch.setattr(gate, "require_binary_unchanged", lambda built: None)
@@ -141,25 +185,86 @@ def recorder(monkeypatch: pytest.MonkeyPatch) -> Recorder:
     return recorder
 
 
-def test_a_suite_free_commit_runs_only_the_cheap_tier(recorder: Recorder, capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_docs_commit_runs_no_checks(recorder: Recorder, capsys: pytest.CaptureFixture[str]) -> None:
+    recorder.changed = {".claude/skills/change/SKILL.md"}
+
     gate.full_gate(final=False)
 
-    assert recorder.made == list(gate.CHEAP_TARGETS)
+    assert recorder.made == []
     assert recorder.calls == []
     assert recorder.bases == ["HEAD"]
-    assert "suite skipped" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "checks skipped" in out
+    assert "suite skipped" in out
 
 
-def test_a_suite_free_branch_is_judged_by_its_committed_matrix(recorder: Recorder) -> None:
+def test_a_docs_branch_is_judged_by_its_committed_matrix(recorder: Recorder) -> None:
+    recorder.changed = {"CLAUDE.md"}
+
     gate.full_gate(final=True)
 
-    assert recorder.made == [*gate.CHEAP_TARGETS, "client-audit"]
+    assert recorder.made == []
     assert recorder.calls == ["all green"]
     assert recorder.bases == ["base-commit"]
 
 
+def test_a_standalone_tool_commit_runs_only_the_tool_checks(recorder: Recorder) -> None:
+    recorder.changed = {"tools/land.py"}
+
+    gate.full_gate(final=False)
+
+    assert recorder.made == list(gate.TOOL_TARGETS)
+    assert recorder.calls == []
+
+
+def test_a_standalone_tool_branch_skips_the_audit(recorder: Recorder) -> None:
+    recorder.changed = {"tools/land.py"}
+
+    gate.full_gate(final=True)
+
+    assert recorder.made == list(gate.TOOL_TARGETS)
+    assert recorder.calls == ["all green"]
+
+
+def test_a_release_branch_runs_the_release_check_without_the_suite(recorder: Recorder) -> None:
+    recorder.changed = {"VERSION", "CHANGELOG.md"}
+
+    gate.full_gate(final=True)
+
+    assert recorder.made == list(gate.RELEASE_TARGETS)
+    assert recorder.calls == ["all green"]
+
+
+def test_a_version_change_is_checked_even_when_a_recorded_pass_skips_the_suite(recorder: Recorder) -> None:
+    recorder.changed = {"VERSION", "server/src/main.odin"}
+
+    gate.full_gate(final=True, recorded_pass_holds=True)
+
+    assert recorder.made == [*gate.CHEAP_TARGETS, *gate.RELEASE_TARGETS, "client-audit"]
+    assert recorder.calls == ["all green"]
+
+
+def test_without_a_merge_base_every_check_runs(recorder: Recorder, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gate, "merge_base", lambda: None)
+    monkeypatch.setattr(gate, "changes_since", lambda base: None)
+
+    gate.full_gate(final=True)
+
+    assert recorder.made == [*gate.CHEAP_TARGETS, "client-audit", "build", "test-transport", "spec-coverage"]
+    assert recorder.calls == ["suite", "regressions", "all green"]
+
+
+def test_full_runs_every_check_and_the_audit_for_a_docs_branch(recorder: Recorder) -> None:
+    recorder.changed = {"CHANGELOG.md", "README.md"}
+
+    gate.full_gate(final=True, force=True)
+
+    assert recorder.made == [*gate.CHEAP_TARGETS, "client-audit", "build", "test-transport", "spec-coverage"]
+    assert recorder.calls == ["suite", "regressions", "all green"]
+
+
 def test_a_relevant_change_runs_the_build_and_the_suite(recorder: Recorder) -> None:
-    recorder.relevant = ["server/src/main.odin"]
+    recorder.changed = {"server/src/main.odin"}
 
     gate.full_gate(final=False)
 
@@ -168,7 +273,7 @@ def test_a_relevant_change_runs_the_build_and_the_suite(recorder: Recorder) -> N
 
 
 def test_a_relevant_branch_runs_everything_before_merging(recorder: Recorder) -> None:
-    recorder.relevant = ["client/src/domain/board.ts"]
+    recorder.changed = {"client/src/domain/board.ts"}
 
     gate.full_gate(final=True)
 
@@ -179,12 +284,13 @@ def test_a_relevant_branch_runs_everything_before_merging(recorder: Recorder) ->
 def test_full_runs_the_suite_with_nothing_relevant_changed(recorder: Recorder) -> None:
     gate.full_gate(final=False, force=True)
 
+    assert recorder.made[:len(gate.CHEAP_TARGETS)] == list(gate.CHEAP_TARGETS)
     assert "build" in recorder.made
     assert recorder.calls == ["suite", "regressions"]
 
 
 def test_a_matrix_tooling_change_is_checked_against_the_committed_matrix(recorder: Recorder, capsys: pytest.CaptureFixture[str]) -> None:
-    recorder.relevant = ["tools/spec_coverage.py"]
+    recorder.changed = {"tools/spec_coverage.py"}
 
     gate.full_gate(final=False)
 
@@ -194,7 +300,7 @@ def test_a_matrix_tooling_change_is_checked_against_the_committed_matrix(recorde
 
 
 def test_a_matrix_tooling_branch_is_checked_against_its_merge_base(recorder: Recorder) -> None:
-    recorder.relevant = ["tools/spec_coverage.py"]
+    recorder.changed = {"tools/spec_coverage.py"}
 
     gate.full_gate(final=True)
 
@@ -203,7 +309,7 @@ def test_a_matrix_tooling_branch_is_checked_against_its_merge_base(recorder: Rec
 
 
 def test_matrix_tooling_with_another_relevant_change_runs_the_suite(recorder: Recorder) -> None:
-    recorder.relevant = ["tools/spec_coverage.py", "tests/steps/chamber.py"]
+    recorder.changed = {"tools/spec_coverage.py", "tests/steps/chamber.py"}
 
     gate.full_gate(final=False)
 
@@ -212,7 +318,7 @@ def test_matrix_tooling_with_another_relevant_change_runs_the_suite(recorder: Re
 
 
 def test_full_runs_the_suite_for_a_matrix_tooling_change(recorder: Recorder) -> None:
-    recorder.relevant = ["tools/spec_coverage.py"]
+    recorder.changed = {"tools/spec_coverage.py"}
 
     gate.full_gate(final=False, force=True)
 
@@ -397,7 +503,7 @@ def test_an_old_one_line_record_has_no_suite_tree(tmp_path: Path, monkeypatch: p
 
 
 def test_a_holding_recorded_pass_skips_the_suite_before_merging(recorder: Recorder, capsys: pytest.CaptureFixture[str]) -> None:
-    recorder.relevant = ["server/src/main.odin"]
+    recorder.changed = {"server/src/main.odin"}
 
     gate.full_gate(final=True, recorded_pass_holds=True)
 
@@ -407,7 +513,7 @@ def test_a_holding_recorded_pass_skips_the_suite_before_merging(recorder: Record
 
 
 def test_without_a_holding_recorded_pass_the_suite_runs(recorder: Recorder) -> None:
-    recorder.relevant = ["server/src/main.odin"]
+    recorder.changed = {"server/src/main.odin"}
 
     gate.full_gate(final=True, recorded_pass_holds=False)
 
@@ -415,7 +521,7 @@ def test_without_a_holding_recorded_pass_the_suite_runs(recorder: Recorder) -> N
 
 
 def test_a_plain_gate_ignores_the_recorded_pass(recorder: Recorder) -> None:
-    recorder.relevant = ["server/src/main.odin"]
+    recorder.changed = {"server/src/main.odin"}
 
     gate.full_gate(final=False, recorded_pass_holds=True)
 

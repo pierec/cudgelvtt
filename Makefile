@@ -5,7 +5,7 @@ CUDGEL_VERSION := $(shell tools/build_version.sh)
 endif
 export CUDGEL_VERSION
 
-.PHONY: all build release run test client client-check client-test client-audit client-signatures lockfile-check browser test-bdd test-transport perf readme-shots step-lint spec-coverage check check-arch gate land prune-worktrees tag hooks vet clean deps
+.PHONY: all build release run test client client-check client-test client-audit client-signatures lockfile-check browser test-bdd test-transport perf readme-shots step-lint tool-test release-check spec-coverage check check-arch gate land prune-worktrees tag hooks vet clean deps
 
 all: build
 
@@ -24,6 +24,9 @@ run: build
 test: client
 	$(MAKE) -C server test
 	$(MAKE) -C client test
+	$(MAKE) tool-test
+
+tool-test:
 	uv run pytest tools
 
 check: client
@@ -94,6 +97,9 @@ prune-worktrees:
 
 tag:
 	uv run tools/release_tag.py
+
+release-check:
+	uv run tools/release_tag.py --check
 
 hooks:
 	git config core.hooksPath .githooks

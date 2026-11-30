@@ -58,9 +58,12 @@ SUITE_FREE_FILES = frozenset({
     "tools/shots.py",
     "tools/readme_shots.py",
     "tools/readme_shots_img_00.png",
+    "VERSION",
 })
 MATRIX_TOOLING = frozenset({"tools/spec_coverage.py"})
 CHEAP_TARGETS = ("check", "vet", "check-arch", "test", "client-check", "lockfile-check", "client-signatures", "step-lint")
+TOOL_TARGETS = ("tool-test", "step-lint", "lockfile-check")
+RELEASE_TARGETS = ("release-check",)
 
 
 class GateFailure(Exception):
@@ -109,10 +112,24 @@ def merge_base() -> str | None:
     return git("merge-base", "HEAD", "main").strip() or None
 
 
-def suite_relevant_changes(base: str | None) -> list[str]:
-    if base is None:
+def changes_since(base: str | None) -> set[str] | None:
+    return None if base is None else changed_paths(base)
+
+
+def suite_relevant(changed: set[str] | None) -> list[str]:
+    if changed is None:
         return ["(no merge-base with main)"]
-    return sorted(path for path in changed_paths(base) if reaches_suite(path))
+    return sorted(path for path in changed if reaches_suite(path))
+
+
+def cheap_targets(changed: set[str] | None) -> tuple[str, ...]:
+    release = RELEASE_TARGETS if changed is not None and "VERSION" in changed else ()
+
+    if changed is None or any(reaches_suite(path) for path in changed):
+        return CHEAP_TARGETS + release
+
+    tools = TOOL_TARGETS if any(path.startswith("tools/") for path in changed) else ()
+    return tools + release
 
 
 def changed_protected_paths() -> list[str]:
@@ -326,15 +343,19 @@ def full_gate(final: bool, force: bool = False, recorded_pass_holds: bool = Fals
     require_hooks_installed()
     require_contract_intact(changed_protected_paths())
 
-    for target in CHEAP_TARGETS:
-        require_make(target)
-
-    if final:
-        require_make("client-audit")
-
     base = merge_base() if final else "HEAD"
     since = "the merge-base with main" if final else "HEAD"
-    relevant = suite_relevant_changes(base)
+    changed = changes_since(base)
+    relevant = suite_relevant(changed)
+    targets = CHEAP_TARGETS if force else cheap_targets(changed)
+
+    if not targets:
+        print(f"gate: checks skipped: only docs and harness changed since {since}")
+    for target in targets:
+        require_make(target)
+
+    if final and set(CHEAP_TARGETS) <= set(targets):
+        require_make("client-audit")
     if not force and not relevant:
         print(f"gate: suite skipped: nothing changed since {since} reaches the build or the suite; acceptance.md left as it is")
         if final:
