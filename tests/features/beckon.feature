@@ -257,6 +257,36 @@ Feature: Beckon
     When Alice clicks "Target" with the beckon tool
     Then Bob sees a beckon notice reading "Alice beckons to the image"
 
+  @BECKON-10 @UI-93c @ui
+  Scenario: A beckon uses the first readable label line
+    Given a board open for Alice
+    And a board open for Bob in the same chamber
+    And a rect room "Target" at (100, 40) sized 60 by 60
+    And "Target" is labelled with:
+      """
+      ---
+
+      ## The Vestry
+      ---
+      locked
+      """
+    When Alice clicks "Target" with the beckon tool
+    Then Bob sees a beckon notice reading "Alice beckons to The Vestry"
+
+  @BECKON-10 @UI-93c @ui
+  Scenario: A beckon treats a label with no readable line as unlabelled
+    Given a board open for Alice
+    And a board open for Bob in the same chamber
+    And a rect room "Target" at (100, 40) sized 60 by 60
+    And "Target" is labelled with:
+      """
+      ---
+
+      ----
+      """
+    When Alice clicks "Target" with the beckon tool
+    Then Bob sees a beckon notice reading "Alice beckons to the room"
+
   @BECKON-10c @ui
   Scenario: A beckon at an object missing from the board is a spot
     Given a chamber with Alice connected

@@ -137,6 +137,30 @@ Feature: Frames
       Given a frame "Keep" at (20, 20) sized 200 by 140 labelled "Lower Abbey"
       Then Alice's render list labels "Keep" with "Lower Abbey" on its top edge near its left end
 
+    @FRAME-9 @UI-93b @ui
+    Scenario: A frame's later label lines hang inside its top edge
+      Given a frame "Keep" at (20, 20) sized 200 by 140
+      And "Keep" is labelled with:
+        """
+        ## Act II
+        ---
+        the descent
+        """
+      Then Alice's render list hangs the later label lines of "Keep" inside its top edge
+
+    @FRAME-11 @UI-93e @ui
+    Scenario: A click on a later frame label line selects the frame
+      Given a rect room "Hall" at (20, 20) sized 200 by 140 with z 1
+      And a frame "Keep" at (20, 20) sized 200 by 140 with z 10
+      And "Keep" is labelled with:
+        """
+        ## Act II
+        ---
+        the descent
+        """
+      When Alice clicks the later label line of "Keep"
+      Then the selection is "Keep"
+
     @UI-30 @OBJ-17 @ui
     Scenario: Dragging a selected frame's label moves only the label
       Given a frame "Keep" at (20, 20) sized 200 by 140 labelled "Lower Abbey"

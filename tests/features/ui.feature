@@ -2847,6 +2847,245 @@ Feature: User interface
     When Alice types label "Great Hall" in the popover
     Then Alice sent no op during the gesture
 
+  @UI-93 @UI-13 @ui
+  Scenario Outline: Label headings follow note levels
+    Given a valid room "Sheet" labelled with:
+      """
+      # Stats
+      ## Gear
+      HP 12
+      """
+    Then "Sheet" draws the level <level> label heading "<text>"
+    And "Sheet" keeps label heading sizes in note order
+
+    Examples:
+      | level | text  |
+      | 1     | Stats |
+      | 2     | Gear  |
+
+  @UI-93 @UI-13 @ui
+  Scenario: Text between double asterisks in a label is drawn bold
+    Given a valid room "Sheet" labelled "HP **12** of 20"
+    Then "Sheet" draws the label line "HP 12 of 20" with "12" bold
+
+  @UI-93 @UI-13 @ui
+  Scenario Outline: A backslash keeps a label marker as written
+    Given a valid room "Sheet" labelled "<source>"
+    Then "Sheet" draws the label line "<drawn>"
+
+    Examples:
+      | source       | drawn      |
+      | \# Stats     | # Stats    |
+      | HP \**12**   | HP **12**  |
+      | \---         | ---        |
+      | \->Title<-   | ->Title<-  |
+      | C:\temp      | C:\temp    |
+
+  @UI-93 @UI-13 @ui
+  Scenario: Arrow markers in a label drop their markers and inner spaces
+    Given a valid room "Sheet" labelled "->  Title  <-"
+    Then "Sheet" draws the label line "Title"
+
+  @UI-93 @UI-12 @ui
+  Scenario: Other markup in a label is drawn as written
+    Given a valid room "Sheet" labelled "<img src=x onerror=window.pwned=1> *it* _it_ [a](b)"
+    Then "Sheet" draws the label line "<img src=x onerror=window.pwned=1> *it* _it_ [a](b)"
+    And the page has not run injected markup
+
+  @UI-93b @UI-13 @ui
+  Scenario Outline: Every labelled kind keeps its source lines
+    Given a valid <kind> "Thing" labelled with:
+      """
+      ## Name
+      ---
+      detail
+      """
+    Then "Thing" draws the label block:
+      """
+      Name
+
+      detail
+      """
+
+    Examples:
+      | kind  |
+      | room  |
+      | line  |
+      | poi   |
+      | image |
+      | frame |
+
+  @UI-93b @ui
+  Scenario: A long label line does not wrap
+    Given a valid room "Sheet" labelled "the quick brown fox jumps over the lazy dog"
+    Then "Sheet" renders exactly 1 label line
+    And "Sheet" draws the label line "the quick brown fox jumps over the lazy dog"
+
+  @UI-93b @UI-13 @ui
+  Scenario: Blank and rule-only label lines are kept
+    Given a valid room "Sheet" labelled with:
+      """
+      first
+
+      ---
+
+      last
+      """
+    Then "Sheet" draws the label block:
+      """
+      first
+
+
+
+      last
+      """
+
+  @UI-93b @ui
+  Scenario: Label lines remain at low zoom
+    Given a valid room "Sheet" labelled with:
+      """
+      ## Name
+      ---
+      detail
+      """
+    When Alice clicks the "zoom -" button 20 times
+    Then "Sheet" draws the label block:
+      """
+      Name
+
+      detail
+      """
+
+  @UI-93b @UI-13 @ui
+  Scenario: A label rule spans its widest drawn line
+    Given a valid room "Sheet" labelled with:
+      """
+      ## Road
+      ---
+      a much longer detail line
+      """
+    Then the rule of "Sheet" spans its widest label line
+
+  @UI-15b @UI-93b @ui
+  Scenario: A multi-line room label is centred on the room
+    Given a rect room "Hall" at (100, 100) sized 200 by 120
+    And "Hall" is labelled with:
+      """
+      ## Vestry
+      ---
+      locked
+      """
+    Then Alice's render list centers the label block of "Hall" at (200, 160)
+
+  @UI-31 @UI-93b @ui
+  Scenario: A multi-line POI label hangs from its single-line position
+    Given a POI "Gate" at (100, 100) sized 10 by 10
+    And "Gate" is labelled with:
+      """
+      ## Gate
+      ---
+      locked
+      """
+    Then Alice's render list hangs the label block of "Gate" below its box
+
+  @UI-31b @UI-93b @ui
+  Scenario: A multi-line line label is centred on the path midpoint
+    Given a straight line "Rope" from (100, 100) to (300, 160)
+    And "Rope" is labelled with:
+      """
+      ## Bridge
+      ---
+      3w
+      """
+    Then Alice's render list centers the label block of "Rope" at (200, 130)
+
+  @UI-39 @UI-93b @ui
+  Scenario: A multi-line image label hangs from its single-line position
+    Given Alice uploaded a 300 by 200 PNG
+    And an image "Map" referencing that upload at (100, 100) sized 300 by 200
+    And "Map" is labelled with:
+      """
+      ## Cellar
+      ---
+      flooded
+      """
+    Then Alice's render list hangs the label block of "Map" below its box
+
+  @UI-93e @UI-30 @ui
+  Scenario: Dragging from a later label line moves the whole label
+    Given a rect room "Hall" at (100, 100) sized 200 by 120
+    And "Hall" is labelled with:
+      """
+      ## Vestry
+      ---
+      locked from within
+      """
+    And Alice selected "Hall"
+    When Alice drags the later label line of "Hall" by (10, 5)
+    Then "Hall" has label offset (10, 5) in Alice's model
+    And "Hall" is at (100, 100) in Alice's model
+
+  @UI-93d @UI-29 @ui
+  Scenario: A multi-line popover label commits with Enter
+    Given a valid room "Thing"
+    And Alice selected "Thing"
+    When Alice fills label "Vestry" in the popover without committing
+    And Alice presses Shift+Enter
+    And Alice types "locked" in the label field
+    Then Alice sent no op during the gesture
+    When Alice presses Enter
+    Then Alice sent exactly 1 op during the gesture
+    And "Thing" has label source in Alice's model:
+      """
+      Vestry
+      locked
+      """
+
+  @UI-93d @ui
+  Scenario: Enter during IME composition does not commit a label
+    Given a valid room "Thing" labelled with:
+      """
+      Vestry
+      locked
+      """
+    And Alice selected "Thing"
+    When Alice fills the label field with:
+      """
+      Vestry
+      unlocked
+      """
+    And Alice composes Enter in the label field
+    Then Alice sent no op during the gesture
+    And "Thing" has label source in Alice's model:
+      """
+      Vestry
+      locked
+      """
+    And the label field shows:
+      """
+      Vestry
+      unlocked
+      """
+
+  @UI-93d @ui
+  Scenario: The label field grows to fit its source
+    Given a valid room "Thing" labelled "Vestry"
+    And Alice selected "Thing"
+    And the label field height is noted
+    When Alice fills the label field with:
+      """
+      Vestry
+      locked
+      two ghouls
+      """
+    Then the label field grows to fit its source
+    And the label field shows:
+      """
+      Vestry
+      locked
+      two ghouls
+      """
+
   @UI-30 @mapping @ui
   Scenario: Dragging a selected room's label moves only the label
     Given a rect room "Hall" at (100, 100) sized 200 by 120 labelled "Great Hall"
