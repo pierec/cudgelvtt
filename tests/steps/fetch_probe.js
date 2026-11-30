@@ -6,6 +6,7 @@
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   const probe = (window.__probe = {
+    instance: `${epoch()}-${Math.random()}`,
     requests: [],
     snapshots: 0,
     deliveredSeq: -1,

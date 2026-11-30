@@ -246,6 +246,12 @@ _FIRST_CLICKABLE = """(points) => {
   });
 }"""
 
+# The probe's requests after the first `count`, or all of them when the page holds a different probe than `instance`.
+_PROBE_REQUESTS_AFTER = """([instance, count]) => {
+  const probe = window.__probe;
+  return { instance: probe.instance, tail: probe.requests.slice(probe.instance === instance ? count : 0) };
+}"""
+
 # Lets the handlers a step's input queued run, and anything they send reach the probe, before `settle` reads it again.
 _FLUSH = """() => new Promise((done) => { requestAnimationFrame(() => setTimeout(done, 0)); setTimeout(done, 100); })"""
 
@@ -353,6 +359,7 @@ class Chamber:
         self.image_responses: list[JSON] = []
         self._page_errors: list[str] = []
         self._archive: list[JSON] = []
+        self._finished: tuple[str | None, list[JSON]] = (None, [])
         self._network_ops: list[str] = []
         self.requested_urls: list[str] = []
         self._mark = 0
@@ -580,6 +587,7 @@ class Chamber:
             if entry["end"] is None:
                 entry.update(end=entry["start"], status=0, aborted=True)
         self._archive += drained
+        self._finished = (None, [])
 
     def _seam(self, path: str) -> Any:
         return self._eval(f"() => {{ const v = window.__vtt.{path}; return v === undefined ? null : JSON.parse(JSON.stringify(v)); }}")
@@ -717,7 +725,16 @@ class Chamber:
         return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
 
     def _requests(self) -> list[JSON]:
-        return self._archive + self._eval("() => window.__probe.requests")
+        """The archive and the live probe log; entries with an `end` never change again, so only the ones after them are read."""
+        instance, finished = self._finished
+        live = self._eval(_PROBE_REQUESTS_AFTER, [instance, len(finished)])
+        if live["instance"] != instance:
+            finished = []
+        tail = live["tail"]
+        settled = next((i for i, entry in enumerate(tail) if entry["end"] is None), len(tail))
+        finished = finished + tail[:settled]
+        self._finished = (live["instance"], finished)
+        return self._archive + finished + tail[settled:]
 
     def _verified_requests(self, since_mark: bool) -> list[JSON]:
         """The probe's log, once it agrees with the network's count of op POSTs (a Worker would make them differ)."""
