@@ -37,7 +37,7 @@ REFUSED_LABEL = "Sealed crypt"
 REFUSAL = "invalid_size"
 SETTLE_MS = 300
 
-Capture = Callable[[Page, ServerProcess], None]
+Capture = Callable[[Page, ServerProcess], Locator | None]
 
 
 def settle(page: Page) -> None:
@@ -469,6 +469,38 @@ def inspected_board(page: Page, base: str, target: Callable[[objs.JSON], list[ob
     return canvas
 
 
+def park_pointer(page: Page) -> None:
+    """Move the pointer onto the canvas, clear of every bar, so no button shows its hover."""
+    viewport = page.viewport_size
+    assert viewport is not None
+    page.mouse.move(viewport["width"] / 2, viewport["height"] - 60)
+
+
+def board_toolbar(page: Page, server: ServerProcess) -> Locator:
+    """The tool bar with the select tool pressed and snap off."""
+    board_entered(page, server.base)
+    page.locator("#snap").click()
+    page.locator('#snap[aria-pressed="false"]').wait_for()
+    park_pointer(page)
+    return page.get_by_role("toolbar")
+
+
+def board_toolbar_snap_hover(page: Page, server: ServerProcess) -> Locator:
+    """The tool bar with snap on and under the pointer: pressed keeps its look on hover."""
+    board_entered(page, server.base)
+    page.locator('#snap[aria-pressed="true"]').hover()
+    return page.get_by_role("toolbar")
+
+
+def board_header_skull_lit(page: Page, server: ServerProcess) -> Locator:
+    """The top bar's member controls with the skull lit."""
+    board_entered(page, server.base)
+    page.locator("#skull").click()
+    page.locator('#skull[aria-pressed="true"]').wait_for()
+    park_pointer(page)
+    return page.locator("header .member-controls")
+
+
 INSPECTED_AT = {"x": 110, "y": 110}
 
 
@@ -575,6 +607,9 @@ SURFACES: dict[str, Capture] = {
     "board-lines-stroke": board_lines_stroke,
     "board-lines-drawn": board_lines_drawn,
     "board-lines-moved": board_lines_moved,
+    "board-toolbar": board_toolbar,
+    "board-toolbar-snap-hover": board_toolbar_snap_hover,
+    "board-header-skull-lit": board_header_skull_lit,
     **POPOVER_SURFACES,
 }
 
@@ -594,9 +629,13 @@ def capture_all(browser: Browser, server: ServerProcess, out: Path, only: list[s
             context = browser.new_context(viewport=viewport, device_scale_factor=1, locale="en-US")
             try:
                 page = context.new_page()
-                capture(page, server)
+                element = capture(page, server)
                 path = out / f"{surface}-{width_name}.png"
-                page.screenshot(path=str(path), full_page=True)
+                if element is None:
+                    page.screenshot(path=str(path), full_page=True)
+                else:
+                    settle(page)
+                    element.screenshot(path=str(path))
                 written.append(path)
             finally:
                 context.close()
