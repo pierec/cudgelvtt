@@ -11,16 +11,21 @@ import type { AnimationLooks, ObjectLook } from "./animation/frame";
 import type { BeckonGlow } from "./beckon";
 import { gridLines } from "./grid";
 import type { Handle } from "./handles";
+import { placedIconOutline } from "./icons";
 import { noteLineAdvance, outlinePoints } from "./layout";
-import type { FrameItem, ItemLabel, LineItem, NoteItem, OutlinedItem, RenderItem, TextMeasure } from "./layout";
+import type { FrameItem, ItemIcon, ItemLabel, LineItem, NoteItem, OutlinedItem, RenderItem, TextMeasure } from "./layout";
 import { lineSize, weightRuns } from "./note-text";
 import type { LabelText, Overlay, StrokeShown } from "./overlay";
 import type { Palette } from "./palette";
-import { FALLBACK_FILL, LINE_DASH_PIXELS, NOTE_FONT, NOTE_PADDING, SELECTION_COLOR, SIZE_READOUT_PIXELS } from "./style";
+import { FALLBACK_FILL, LINE_DASH_PIXELS, NOTE_FONT, NOTE_PADDING, POI_LABEL_SIZE, SELECTION_COLOR, SIZE_READOUT_PIXELS } from "./style";
 
 const SELECTION_LINE_WIDTH = 3;
 const NOTE_TEXT_COLOR = "#1a1a1a";
 const LABEL_HALO_RATIO = 0.25;
+// A `rect` or `poly` POI's icon is haloed this much of its size, but never less than a POI label is, nor more than
+// ICON_HALO_MAX_LABELS times that.
+const ICON_HALO_RATIO = 0.125;
+const ICON_HALO_MAX_LABELS = 2;
 const GRID_ALPHA = 0.08;
 const CLIP_MARK_COLOR = "#c0392b";
 const LABEL_FONT = "sans-serif";
@@ -502,7 +507,7 @@ function traceOutline(context: CanvasRenderingContext2D, item: RenderItem): void
   }
 }
 
-// A line is marked along its path, a `point` POI around its dot, and anything else around its box.
+// A line is marked along its path, a `point` POI around its dot or icon circle, and anything else around its box.
 function drawSelectionMark(context: CanvasRenderingContext2D, item: RenderItem, zoom: number): void {
   context.beginPath();
   if (item.kind === "line") {
@@ -542,14 +547,25 @@ function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: B
     return;
   }
 
-  context.beginPath();
-  traceOutline(context, item);
+  const icon = item.kind === "poi" ? item.icon : undefined;
+  const point = item.kind === "poi" && item.radii !== undefined;
 
-  if (item.kind !== "room") {
-    context.fillStyle = colorOf(object) || FALLBACK_FILL;
-    context.fill();
+  if (icon && point) {
+    drawPointIcon(context, icon, colorOf(object) || FALLBACK_FILL);
+  } else {
+    context.beginPath();
+    traceOutline(context, item);
+
+    if (item.kind !== "room") {
+      context.fillStyle = colorOf(object) || FALLBACK_FILL;
+      context.fill();
+    }
+    context.stroke();
   }
-  context.stroke();
+
+  if (icon && !point) {
+    drawInkIcon(context, icon, palette);
+  }
 
   if (item.kind === "image" && object?.kind === "image") {
     drawImage(context, item.center, object, images.get(object.props?.file));
@@ -640,6 +656,44 @@ function drawFrameBorder(context: CanvasRenderingContext2D, item: FrameItem, obj
   tracePolygon(context, item.corners);
   context.strokeStyle = colorOf(object) || palette.outline;
   strokeDash(context, item, pixel);
+  context.restore();
+}
+
+function traceIcon(context: CanvasRenderingContext2D, icon: ItemIcon): void {
+  const outline = placedIconOutline(icon.shape, icon, icon.size / 2);
+
+  context.beginPath();
+  if ("radius" in outline) {
+    context.arc(icon.x, icon.y, outline.radius, 0, 2 * Math.PI);
+  } else {
+    tracePolygon(context, outline.polygon);
+  }
+}
+
+// A `point` POI's icon, in place of its dot and drawn as it: filled with the POI's color and outlined in ink ([UI-31j]).
+function drawPointIcon(context: CanvasRenderingContext2D, icon: ItemIcon, color: string): void {
+  context.save();
+  traceIcon(context, icon);
+  context.lineJoin = "round";
+  context.fillStyle = color;
+  context.fill();
+  context.stroke();
+  context.restore();
+}
+
+// A `rect` or `poly` POI's icon, a silhouette in the label ink over a paper halo that grows with it ([UI-31f]).
+function drawInkIcon(context: CanvasRenderingContext2D, icon: ItemIcon, palette: Palette): void {
+  const labelHalo = POI_LABEL_SIZE * LABEL_HALO_RATIO;
+
+  context.save();
+  traceIcon(context, icon);
+  context.lineJoin = "round";
+  context.lineWidth = Math.min(Math.max(icon.size * ICON_HALO_RATIO, labelHalo), labelHalo * ICON_HALO_MAX_LABELS);
+  context.strokeStyle = palette.background;
+  context.stroke();
+
+  context.fillStyle = palette.text;
+  context.fill();
   context.restore();
 }
 

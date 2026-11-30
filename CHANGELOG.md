@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- POIs can wear a mark — circle, square, triangle, diamond, star or cross — so the trap and the treasure tell themselves apart at a glance.
+
 ## [1.3.2] - 2026-11-30
 
 ### Changed

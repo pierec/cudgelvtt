@@ -29,6 +29,7 @@ import {
   wallSnap,
   worldAnchor,
   worldOutline,
+  POINT_ICON_DOT_RATIO,
 } from "../src/domain/geometry";
 import { newPoi, newImage } from "../src/domain/model";
 import { PX_PER_UNIT, createView, panBy, resetZoom, screenToWorld, worldToScreen, zoomAt, zoomByFactor } from "../src/domain/view";
@@ -131,6 +132,14 @@ describe("anchors and outlines", () => {
   it("gives an ellipse room radii and a box-shaped kind its box", () => {
     expect(worldOutline(room("r", 0, 0, 40, 20, {}, { shape: "ellipse" }), new Map())).toEqual({ center: { x: 20, y: 10 }, rot: 0, radii: { x: 20, y: 10 } });
     expect(worldOutline(note("n", 0, 0), new Map())).toMatchObject({ polygon: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 60 }, { x: 0, y: 60 }] });
+  });
+
+  it("outlines a point POI by its dot, or by the larger circle around its icon", () => {
+    const well = point("w", 10, 20);
+
+    expect(worldOutline(well, new Map(), 2)).toEqual({ center: { x: 10, y: 20 }, rot: 0, radii: { x: 2, y: 2 } });
+    expect(worldOutline({ ...well, props: { ...well.props, icon: "star" } }, new Map(), 2)).toEqual({ center: { x: 10, y: 20 }, rot: 0, radii: { x: 2 * POINT_ICON_DOT_RATIO, y: 2 * POINT_ICON_DOT_RATIO } });
+    expect(POINT_ICON_DOT_RATIO).toBeGreaterThan(1);
   });
 
   it("contains its boundary and its inside, not its outside", () => {

@@ -16,6 +16,7 @@ import {
   newPoi,
   placedSizeOf,
   shapePatch,
+  withIcon,
   newImage,
   newNote,
   newPolygon,
@@ -229,6 +230,13 @@ describe("new objects", () => {
     expect(newPolygon("poi", "p", triangle, { ...style, shape: "point" })?.props).toMatchObject({ shape: "poly", color: "#123456" });
   });
 
+  it("gives a new POI the tool's icon, and none for none", () => {
+    expect(newPoi("f", { x: 5, y: 5 }, { icon: "star" }).props).toMatchObject({ icon: "star" });
+    expect(newPoi("f", { x: 5, y: 5 }, { shape: "point", icon: "cross" }).props).toMatchObject({ shape: "point", icon: "cross" });
+    expect(newPoi("f", { x: 5, y: 5 }, { icon: "none" }).props).not.toHaveProperty("icon");
+    expect(newBox("room", "r", { x: 0, y: 0 }, { x: 1, y: 1 }, { icon: "star" }).props).not.toHaveProperty("icon");
+  });
+
   it("fits a polygon's box to its vertices", () => {
     const polygon = newPolygon("room", "p", [{ x: 10, y: 10 }, { x: 30, y: 10 }, { x: 20, y: 50 }]);
 
@@ -379,6 +387,15 @@ describe("props", () => {
   });
 });
 
+describe("withIcon", () => {
+  it("sets an icon, and drops the key for none", () => {
+    const props = { shape: "rect" as const, label: "", color: "#c9a66b" };
+
+    expect(withIcon(props, "diamond")).toEqual({ ...props, icon: "diamond" });
+    expect(withIcon({ ...props, icon: "star" }, "none")).toEqual(props);
+  });
+});
+
 describe("shapePatch", () => {
   it("collapses a POI picked as a point to the center of its box", () => {
     expect(shapePatch(poi("a", 100, 100, { w: 20, h: 20 }), "point")).toEqual({ x: 110, y: 110, w: 0, h: 0, props: { shape: "point", label: "", color: "#c9a66b" } });
@@ -387,6 +404,14 @@ describe("shapePatch", () => {
   it("gives a point picked as a rect or polygon a box half a grid period square around it", () => {
     expect(shapePatch(point("w", 150, 150), "rect")).toMatchObject({ x: 147.5, y: 147.5, w: 5, h: 5, props: { shape: "rect" } });
     expect(shapePatch(point("w", 150, 150), "poly")).toMatchObject({ x: 147.5, y: 147.5, w: 5, h: 5, props: { shape: "poly", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] } });
+  });
+
+  it("keeps a POI's icon through a change of shape", () => {
+    const gate = poi("g", 100, 100, { w: 20, h: 20 }, { icon: "star" });
+
+    for (const shape of ["point", "poly"]) {
+      expect(shapePatch(gate, shape).props).toMatchObject({ shape, icon: "star" });
+    }
   });
 
   it("traces a room's or rect POI's outline when picked as a polygon, and changes only props otherwise", () => {

@@ -4,7 +4,7 @@ import { layout, noteText } from "../src/render/layout";
 import type { ImageItem, LineItem, NoteItem, OutlinedItem, RenderItem } from "../src/render/layout";
 import type { ImageObject, Point } from "../src/domain/wire";
 import { PX_PER_UNIT } from "../src/domain/view";
-import { fontSize, LINE_DECORATION_PIXELS, NOTE_PADDING, POI_LABEL_SIZE, ROOM_LABEL_SIZE } from "../src/render/style";
+import { fontSize, LINE_DECORATION_PIXELS, NOTE_PADDING, POI_ICON_MAX_SIZE, POI_LABEL_SIZE, ROOM_LABEL_SIZE } from "../src/render/style";
 import { poi, line, note, objectsOf, point, room } from "./domain-fixtures";
 
 const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
@@ -112,6 +112,46 @@ describe("layout of labels", () => {
 
   it("omits an empty label", () => {
     expect(only<RenderItem>(layout(objectsOf(poi("f", 0, 0)), textMeasure))).not.toHaveProperty("label");
+  });
+});
+
+describe("layout of POI icons", () => {
+  it("leaves a POI without an icon without one", () => {
+    expect(only<OutlinedItem>(layout(objectsOf(poi("f", 0, 0)), textMeasure))).not.toHaveProperty("icon");
+  });
+
+  it("centers a rect POI's icon on its box at three quarters of its shorter side", () => {
+    const item = only<OutlinedItem>(layout(objectsOf(poi("f", 10, 20, { w: 40, h: 8 }, { icon: "star" })), textMeasure));
+
+    expect(item.icon).toEqual({ shape: "star", x: 30, y: 24, size: 6 });
+  });
+
+  it("caps a large POI's icon at one world size, whatever the zoom", () => {
+    const hall = poi("h", 0, 0, { w: 60, h: 80 }, { icon: "cross" });
+
+    expect(only<OutlinedItem>(layout(objectsOf(hall), textMeasure, 1)).icon?.size).toBe(POI_ICON_MAX_SIZE);
+    expect(only<OutlinedItem>(layout(objectsOf(hall), textMeasure, 8)).icon?.size).toBe(POI_ICON_MAX_SIZE);
+  });
+
+  it("centers a polygon POI's icon on its centroid, or on its box when the centroid falls outside", () => {
+    const triangle = only<OutlinedItem>(layout(objectsOf(poi("t", 0, 0, { w: 90, h: 90 }, { shape: "poly", icon: "circle", points: [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] })), textMeasure));
+    const notch = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 0.2 }, { x: 0.2, y: 0.2 }, { x: 0.2, y: 0.8 }, { x: 1, y: 0.8 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+    const hook = only<OutlinedItem>(layout(objectsOf(poi("c", 0, 0, { w: 100, h: 100 }, { shape: "poly", icon: "circle", points: notch })), textMeasure));
+
+    expect(triangle.icon?.x).toBeCloseTo(30);
+    expect(triangle.icon?.y).toBeCloseTo(60);
+    expect(hook.icon).toMatchObject({ x: 50, y: 50 });
+  });
+
+  it("draws a point POI's icon in place of its dot at one screen size, the label below it", () => {
+    const well = { ...point("w", 150, 120), props: { shape: "point" as const, label: "Well", color: "#fff", icon: "star" as const } };
+    const near = only<OutlinedItem>(layout(objectsOf(well), textMeasure, 1));
+    const zoomed = only<OutlinedItem>(layout(objectsOf(well), textMeasure, 2));
+
+    expect(near.radii).toEqual({ x: 10, y: 10 });
+    expect(near.icon).toEqual({ shape: "star", x: 150, y: 120, size: 20 });
+    expect(zoomed.icon?.size).toBe(10);
+    expect(near.label?.y).toBeCloseTo(130 + POI_LABEL_SIZE * 0.8);
   });
 });
 

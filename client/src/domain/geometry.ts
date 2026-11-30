@@ -717,14 +717,21 @@ function outlineProps(object: BoardObject | NewObject): OutlineProps | undefined
   return object.kind === "room" || object.kind === "poi" ? object.props : undefined;
 }
 
-// A `point` POI's drawn outline: its dot, of world radius `dot`, around the point ([UI-31d]); the point alone for no radius.
-function dotOutline(center: Point, dot: number): Outline {
-  return dot > 0 ? { center, rot: 0, radii: { x: dot, y: dot } } : { polygon: [center] };
+// A `point` POI with an icon draws the icon in place of its dot, inside a circle this many times the dot's radius
+// ([UI-31j]).
+export const POINT_ICON_DOT_RATIO = 2;
+
+// A `point` POI's drawn outline: its dot, of world radius `dot`, or the larger circle around its icon, around the point
+// ([UI-31d]); the point alone for no radius.
+function dotOutline(center: Point, dot: number, iconed: boolean): Outline {
+  const radius = iconed ? dot * POINT_ICON_DOT_RATIO : dot;
+
+  return radius > 0 ? { center, rot: 0, radii: { x: radius, y: radius } } : { polygon: [center] };
 }
 
 // An object's drawn outline in the world, turned with it: `polygon` vertices for rooms and POIs by their `shape`
 // ([ROOM-10b], [ROOM-10f]) and for every other kind by its box, or `radii` and `rot` around `center` for an ellipse.
-// A `point` POI is outlined by its dot, whose world radius `dot` is ([UI-31d]).
+// A `point` POI is outlined by its dot, whose world radius `dot` is, or by the circle around its icon ([UI-31d]).
 export function worldOutline(object: BoardObject | NewObject, objects: Objects, dot = 0): Outline {
   const anchor = worldAnchor(object, objects);
   const center = objectCenter(object, objects);
@@ -732,7 +739,7 @@ export function worldOutline(object: BoardObject | NewObject, objects: Objects, 
   const props = outlineProps(object);
 
   if (props?.shape === "point") {
-    return dotOutline(center, dot);
+    return dotOutline(center, dot, "icon" in props && props.icon !== undefined);
   }
 
   const polygon = props ? outlinePolygon(props.shape, object.w, object.h, props.points) : outlinePolygon("rect", object.w, object.h);

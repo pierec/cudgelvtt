@@ -842,6 +842,19 @@
   stroke: currentColor;
 }
 
+.board #popover .poi-icons button {
+  padding: 0 5px;
+}
+
+.board #popover .poi-icons svg line {
+  stroke-width: 0.16;
+  stroke-linecap: round;
+}
+
+.board #popover .poi-icons svg path {
+  fill: currentColor;
+}
+
 .board #popover .swatch:hover {
   border-color: var(--flame);
 }

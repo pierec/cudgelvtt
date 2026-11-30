@@ -448,6 +448,59 @@ def board_lines_far(page: Page, server: ServerProcess) -> None:
     settle(page)
 
 
+POINT_ICONS = (("Well", "circle", "#6f8fa6"), ("Shrine", "square", "#c9a66b"), ("Camp", "triangle", "#7d9a6a"), ("Ruin", "diamond", "#b9b1a3"), ("Tower", "star", "#d9a441"), ("Grave", "cross", "#8c3a2e"))
+
+
+def icon_objects() -> list[objs.JSON]:
+    """POIs marked with icons (visual decision 50): rect and polygon POIs from a chest to a pit, on light and dark fills,
+    and a row of point POIs, one per icon, beside a plain point and joined by a trail."""
+    crypt = objs.room(x=15, y=15, w=85, h=55, label="Crypt")
+    hall = objs.room(x=115, y=15, w=125, h=85, label="Hall")
+    chest = objs.poi(x=25, y=25, w=5, h=5, label="Chest", icon="square")
+    trap = objs.poi(x=40, y=25, w=10, h=10, color="#8c3a2e", label="Trap", icon="cross")
+    altar = objs.poi(x=60, y=22.5, w=25, h=20, shape="poly", points=objs.poly_points([(0.5, 0), (1, 0.4), (0.8, 1), (0.2, 1), (0, 0.4)]), label="Altar", icon="star")
+    idol = objs.poi(x=25, y=45, w=15, h=15, color="#2b2420", label="Idol", icon="triangle")
+    pit = objs.poi(x=125, y=35, w=45, h=35, color="#2b2420", label="Pit", icon="circle")
+    statue = objs.poi(x=185, y=40, w=20, h=20, label="Statue", icon="diamond")
+    hoard = objs.poi(x=215, y=30, w=20, h=55, color="#d9a441", label="Hoard", icon="star")
+    points = [objs.poi(x=25 + 30 * index, y=130, w=0, h=0, shape="point", color=color, label=name, icon=icon) for index, (name, icon, color) in enumerate(POINT_ICONS)]
+    ford = place("Ford", 205, 130)
+    road = trail(points[0], points[4], bends=[(85, 150)], label="Road")
+    return [crypt, hall, chest, trap, altar, idol, pit, statue, hoard, *points, ford, road]
+
+
+def icons_board(page: Page, server: ServerProcess) -> Locator:
+    canvas = open_board(page, server.base, icon_objects())
+    name_field(page).fill(MEMBER_NAME)
+    name_field(page).press("Enter")
+    settle(page)
+    return canvas
+
+
+def board_icons(page: Page, server: ServerProcess) -> None:
+    icons_board(page, server)
+    park_pointer(page)
+
+
+def wheel_at(page: Page, canvas: Locator, at: tuple[float, float], notches: int) -> None:
+    """Turns the wheel over `at` on the canvas, `notches` toward the board to zoom in, away to zoom out."""
+    box = canvas.bounding_box()
+    assert box is not None
+    page.mouse.move(box["x"] + at[0], box["y"] + at[1])
+    for _ in range(abs(notches)):
+        page.mouse.wheel(0, -120 if notches > 0 else 120)
+        page.wait_for_timeout(50)
+    settle(page)
+
+
+def board_icons_far(page: Page, server: ServerProcess) -> None:
+    wheel_at(page, icons_board(page, server), (40, 40), -8)
+
+
+def board_icons_near(page: Page, server: ServerProcess) -> None:
+    wheel_at(page, icons_board(page, server), (500, 295), 6)
+
+
 def inspected_board(page: Page, base: str, target: Callable[[objs.JSON], list[objs.JSON]]) -> Locator:
     """A board holding what `target` builds from an uploaded picture, entered under a name."""
     chamber = create_chamber(page, base)
@@ -568,6 +621,8 @@ POPOVER_SURFACES: dict[str, Capture] = {
     "board-popover-room-poly": inspected(poly_room),
     "board-popover-poi-point": inspected(lambda _: [objs.poi(x=27.5, y=27.5, w=0, h=0, shape="point", label="Altar")]),
     "board-popover-poi-rect": inspected(lambda _: [objs.poi(x=25, y=25, w=5, h=5, label="Chest")]),
+    "board-popover-poi-icon": inspected(lambda _: [objs.poi(x=22.5, y=22.5, w=10, h=10, label="Chest", icon="star")]),
+    "board-popover-poi-icon-point": inspected(lambda _: [objs.poi(x=27.5, y=27.5, w=0, h=0, shape="point", label="Altar", icon="star")]),
     "board-popover-line": inspected(inspected_line),
     "board-popover-image": inspected(inspected_image),
     "board-popover-note": inspected(lambda _: [objs.note(x=10, y=15, w=45, h=22.5, text="The vault door is barred from within.")]),
@@ -607,6 +662,9 @@ SURFACES: dict[str, Capture] = {
     "board-lines-stroke": board_lines_stroke,
     "board-lines-drawn": board_lines_drawn,
     "board-lines-moved": board_lines_moved,
+    "board-icons": board_icons,
+    "board-icons-far": board_icons_far,
+    "board-icons-near": board_icons_near,
     "board-toolbar": board_toolbar,
     "board-toolbar-snap-hover": board_toolbar_snap_hover,
     "board-header-skull-lit": board_header_skull_lit,

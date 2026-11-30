@@ -6,11 +6,11 @@ import type { Objects, Outline } from "../domain/geometry";
 import { lineShape, orderedDecorations } from "../domain/lines";
 import { drawOrder } from "../domain/order";
 import { PX_PER_UNIT } from "../domain/view";
-import type { BoardObject, FrameObject, PoiObject, ImageObject, LabelOffset, LineDash, LineObject, NoteObject, Point, RoomObject } from "../domain/wire";
+import type { BoardObject, FrameObject, PoiIcon, PoiObject, ImageObject, LabelOffset, LineDash, LineObject, NoteObject, Point, RoomObject } from "../domain/wire";
 import { headingSize, layoutNoteText } from "./note-text";
 import type { HeadingLevel } from "./note-text";
 import type { NoteLine } from "./note-text";
-import { DEFAULT_NOTE_SIZE, FRAME_LABEL_INSET_RATIO, FRAME_LABEL_SIZE, fontSize, IMAGE_LABEL_GAP_RATIO, IMAGE_LABEL_SIZE, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_DECORATION_PIXELS, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, LINE_TICK_ALONG, LINE_WEIGHT_PIXELS, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
+import { DEFAULT_NOTE_SIZE, FRAME_LABEL_INSET_RATIO, FRAME_LABEL_SIZE, fontSize, IMAGE_LABEL_GAP_RATIO, IMAGE_LABEL_SIZE, POI_ICON_MAX_SIZE, POI_ICON_RATIO, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_DECORATION_PIXELS, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, LINE_TICK_ALONG, LINE_WEIGHT_PIXELS, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
 
 // `mono` measures in the note font ([OBJ-9e]); otherwise in the label font.
 export type TextMeasure = (text: string, size: number, face?: "mono") => number;
@@ -37,12 +37,20 @@ interface ItemBase {
   corners: Corners;
 }
 
+// A POI's icon, upright and centered on (`x`, `y`), drawn inside the circle `size` wide around that point.
+export interface ItemIcon extends Point {
+  shape: PoiIcon;
+  size: number;
+}
+
 // A room or POI, drawn by its outline: vertices, or `radii` around `center` for an ellipse room or a `point` POI's dot.
+// A `point` POI with an icon draws the icon in place of its dot, and its `radii` are the circle around the icon.
 export interface OutlinedItem extends ItemBase, Labelled {
   kind: "room" | "poi";
   rot: number;
   outline: Point[];
   radii?: Point;
+  icon?: ItemIcon;
 }
 
 export interface ImageItem extends ItemBase, Labelled {
@@ -278,13 +286,31 @@ function roomItem(base: ItemBase, object: RoomObject, objects: Objects, textMeas
   return outlinedItem(base, object, outline, labelOf(object.props, labelAnchor(outline, base.center), ROOM_LABEL_SIZE, textMeasure));
 }
 
-// A POI's label is centered just below its box, or below its dot for a `point` ([UI-31]).
+// A POI's label is centered just below its box, or below its dot or icon for a `point` ([UI-31]).
 function poiItem(base: ItemBase, object: PoiObject, objects: Objects, textMeasure: TextMeasure, dot: number): OutlinedItem {
   const outline = worldOutline(object, objects, dot);
-  const bottom = object.props.shape === "point" ? base.center.y + dot : Math.max(...base.corners.map((corner) => corner.y));
+  const point = "radii" in outline && object.props.shape === "point" ? outline.radii.y : undefined;
+  const bottom = point !== undefined ? base.center.y + point : Math.max(...base.corners.map((corner) => corner.y));
   const below = { x: base.center.x, y: bottom + POI_LABEL_SIZE * POI_LABEL_GAP_RATIO };
+  const item = outlinedItem(base, object, outline, labelOf(object.props, below, POI_LABEL_SIZE, textMeasure));
+  const icon = poiIcon(object, outline, base.center, point);
 
-  return outlinedItem(base, object, outline, labelOf(object.props, below, POI_LABEL_SIZE, textMeasure));
+  return icon ? { ...item, icon } : item;
+}
+
+// A `point` POI's icon fills the circle of its outline, `point` its radius ([UI-31j]); a `rect` or `poly` POI's spans
+// POI_ICON_RATIO of its box's shorter side up to a cap, centered as a room's label is ([UI-31g], [UI-31h]).
+function poiIcon(object: PoiObject, outline: Outline, center: Point, point: number | undefined): ItemIcon | undefined {
+  const shape = object.props.icon;
+  if (!shape) {
+    return undefined;
+  }
+
+  if (point !== undefined) {
+    return { shape, ...center, size: 2 * point };
+  }
+
+  return { shape, ...labelAnchor(outline, center), size: Math.min(Math.min(object.w, object.h) * POI_ICON_RATIO, POI_ICON_MAX_SIZE) };
 }
 
 function labelOf(props: { label?: string; label_at?: LabelOffset } | undefined, at: Point, size: number, textMeasure: TextMeasure): Labelled {

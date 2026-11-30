@@ -8,8 +8,8 @@ import { DEFAULT_PALETTE } from "../src/render/palette";
 import { CHANGED_ALPHA, DELETING_ALPHA, draw, markLook } from "../src/render/paint";
 import type { Overlays, Scene } from "../src/render/paint";
 import { PX_PER_UNIT } from "../src/domain/view";
-import { LINE_DASH_PIXELS } from "../src/render/style";
-import { line, objectsOf, poi, room } from "./domain-fixtures";
+import { LINE_DASH_PIXELS, POI_LABEL_SIZE } from "../src/render/style";
+import { line, objectsOf, poi, point, room } from "./domain-fixtures";
 
 const NO_OVERLAYS: Overlays = { selection: [], handles: [], drawing: null, sizeReadout: null, marquee: null, stroke: null };
 
@@ -246,5 +246,35 @@ describe("canvas paint of a beckon", () => {
 
     const flame = strokes.filter((stroke) => stroke.color === DEFAULT_PALETTE.highlight);
     expect(flame.map((stroke) => stroke.alpha)).toEqual([0.3, 1]);
+  });
+});
+
+describe("canvas paint of POI icons", () => {
+  it("paints a point POI's icon in its color in place of its dot, outlined in ink", () => {
+    const objects = objectsOf({ ...point("w", 10, 10), props: { shape: "point", label: "", color: "#ff0000", icon: "star" } });
+    const { context, fills, strokes } = recorder();
+
+    draw(context as unknown as CanvasRenderingContext2D, sceneOf(layout(objects, (text) => text.length * 5), objects), NO_OVERLAYS, STILL);
+
+    expect(fills.map((fill) => fill.color)).toEqual(["#ff0000"]);
+    expect(strokes.at(-1)).toMatchObject({ color: DEFAULT_PALETTE.outline, width: 1 / PX_PER_UNIT });
+  });
+
+  it("paints a box POI's icon in ink over a paper halo that grows with it, within twice a label's", () => {
+    const labelHalo = POI_LABEL_SIZE / 4;
+    const haloOf = (w: number): number | undefined => {
+      const objects = objectsOf(poi("p", 0, 0, { w, h: w }, { color: "#ff0000", icon: "square" }));
+      const { context, fills, strokes } = recorder();
+
+      draw(context as unknown as CanvasRenderingContext2D, sceneOf(layout(objects, (text) => text.length * 5), objects), NO_OVERLAYS, STILL);
+      expect(fills.map((fill) => fill.color)).toEqual(["#ff0000", DEFAULT_PALETTE.text]);
+
+      return strokes.find((stroke) => stroke.color === DEFAULT_PALETTE.background)?.width;
+    };
+
+    expect(haloOf(2)).toBeCloseTo(labelHalo);
+    expect(haloOf(12)).toBeGreaterThan(labelHalo);
+    expect(haloOf(12)).toBeLessThan(2 * labelHalo);
+    expect(haloOf(100)).toBeCloseTo(2 * labelHalo);
   });
 });

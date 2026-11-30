@@ -52,7 +52,12 @@ interface ShapedProps<S extends Shape> {
 
 export type RoomProps = ShapedProps<RoomShape>;
 
-export type PoiProps = ShapedProps<PoiShape>;
+// The symbol drawn on a POI; a POI without one carries no `icon` ([OBJ-15c]).
+export type PoiIcon = "circle" | "square" | "triangle" | "diamond" | "star" | "cross";
+
+export interface PoiProps extends ShapedProps<PoiShape> {
+  icon?: PoiIcon;
+}
 
 export type OutlineProps = RoomProps | PoiProps;
 

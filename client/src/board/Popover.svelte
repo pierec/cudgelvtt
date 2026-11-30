@@ -1,8 +1,9 @@
 <script lang="ts">
   import { decorationsWith, LINE_DASHES, LINE_DECORATIONS, LINE_WEIGHTS, orderedDecorations, withDecorations } from "../domain/lines";
-  import type { LineDecoration } from "../domain/wire";
+  import type { LineDecoration, PoiIcon } from "../domain/wire";
   import { LINE_WEIGHT_PIXELS } from "../render/style";
-  import { defaultColorOf, defaultStyleOf, placedSizeOf, shapePatch } from "../domain/model";
+  import { defaultColorOf, defaultStyleOf, placedSizeOf, POI_ICONS, shapePatch, withIcon } from "../domain/model";
+  import { iconOutline } from "../render/icons";
   import type { Chamber } from "../state/chamber.svelte";
   import { selectedObjects } from "../state/selected";
   import { colorGroupOf, colorsKey, isHexColor, loadColors, presetsOf, rememberColor, swatchColors } from "../state/colors";
@@ -12,9 +13,9 @@
   // An inspector titled with what it edits ([UI-61]). While a placing tool is active it shows that tool's options,
   // whatever is selected, with the placed size while the tool's shape has a box ([UI-33], [UI-33b], [UI-33g]);
   // otherwise it is the popover of the selection: sizes, shape, fill color and label for a lone room or POI, a `point`
-  // POI having no size ([UI-2b]), the label for a lone image ([UI-29]), weight, dash, decorations, color and label for a
-  // lone line ([UI-56], [UI-57], [UI-79], [UI-58]), weight, dash, color and label for a lone frame ([FRAME-14]), and the
-  // reordering and delete buttons for any selection. A note's text and wrap live on its own page ([UI-42], [UI-46g]); a
+  // POI having no size ([UI-2b]) and any POI an icon ([UI-92]), the label for a lone image ([UI-29]), weight, dash,
+  // decorations, color and label for a lone line ([UI-56], [UI-57], [UI-79], [UI-58]), weight, dash, color and label for
+  // a lone frame ([FRAME-14]), and the reordering and delete buttons for any selection. A note's text and wrap live on its own page ([UI-42], [UI-46g]); a
   // swatch row under the color input shows the committed colors of its group followed by its presets: pastels for rooms
   // and POIs, inks for lines and frames ([UI-22b], [UI-22e], [UI-47], [UI-47e]). Under the title, the layer it draws
   // on: rooms beneath, everything else atop ([UI-85]).
@@ -35,6 +36,8 @@
     dotted: { dash: "0 6", cap: "round", width: 2 },
   };
   const TOOL_KINDS = ["room", "frame", "poi", "line"] as const;
+  const NO_ICON = "none";
+  const ICON_CHOICES = [NO_ICON, ...POI_ICONS] as const;
   const PLACED_SHAPES: Record<string, readonly string[]> = { room: ["rect", "ellipse"], poi: ["rect"] };
 
   let colorField: HTMLInputElement;
@@ -125,6 +128,33 @@
     }
   }
 
+  function shownIcon(): string {
+    return propText("icon") || NO_ICON;
+  }
+
+  function commitIcon(icon: string): void {
+    const object = current;
+
+    if (toolKind) {
+      chamber.interaction.setToolStyle(toolKind, { icon });
+    } else if (object?.kind === "poi" && icon !== shownIcon()) {
+      chamber.edits.patch(object, { props: withIcon(object.props, icon) });
+    }
+  }
+
+  // An icon's sample as an SVG path in the unit circle around its centre.
+  function iconPath(icon: PoiIcon): string {
+    const outline = iconOutline(icon);
+
+    if ("radius" in outline) {
+      const r = outline.radius;
+
+      return `M ${-r} 0 A ${r} ${r} 0 1 0 ${r} 0 A ${r} ${r} 0 1 0 ${-r} 0 Z`;
+    }
+
+    return `M ${outline.polygon.map((point) => `${point.x.toFixed(3)} ${point.y.toFixed(3)}`).join(" L ")} Z`;
+  }
+
   function commitColor(color: string): void {
     const object = current;
     const stored = propText("color").toLowerCase();
@@ -159,6 +189,18 @@
           <option value={shape.value}>{shape.text}</option>
         {/each}
       </select>{/key}
+  </div>
+  <div class="inspector-row" hidden={!shownFor("poi")}>
+    <span class="inspector-label">icon</span>
+    <div class="line-style poi-icons" role="group" aria-label="icon" data-part="icon">
+      {#each ICON_CHOICES as icon (icon)}
+        <button type="button" class="sample" aria-label={icon} title={icon} aria-pressed={shownIcon() === icon ? "true" : "false"} use:keepsKeyboard onclick={() => commitIcon(icon)}>
+          <svg viewBox="-1.1 -1.1 2.2 2.2" width="14" height="14" aria-hidden="true"
+            >{#if icon === NO_ICON}<line x1="-0.7" y1="0.7" x2="0.7" y2="-0.7" />{:else}<path d={iconPath(icon)} />{/if}</svg
+          >
+        </button>
+      {/each}
+    </div>
   </div>
   <div class="inspector-row" hidden={!sized}>
     <span class="inspector-label">size</span>

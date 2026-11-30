@@ -16,6 +16,7 @@ import type {
   OpEvent,
   PatchField,
   Peer,
+  PoiIcon,
   PoiProps,
   PoiShape,
   Point,
@@ -57,6 +58,20 @@ const SHAPES_OF: Record<BoxKind, readonly string[]> = {
   room: ["rect", "ellipse", "poly"],
   poi: ["point", "rect", "poly"],
 };
+
+// The icons a POI may carry, in the order the icon picker offers them ([OBJ-15c], [UI-92]).
+export const POI_ICONS: readonly PoiIcon[] = ["circle", "square", "triangle", "diamond", "star", "cross"];
+
+export function isPoiIcon(value: unknown): value is PoiIcon {
+  return POI_ICONS.includes(value as PoiIcon);
+}
+
+// A POI's props carrying `icon`, or no `icon` for anything that is not one, such as `none` ([UI-92b]).
+export function withIcon(props: PoiProps, icon: unknown): PoiProps {
+  const { icon: _, ...rest } = props;
+
+  return isPoiIcon(icon) ? { ...rest, icon } : rest;
+}
 
 const IMAGE_LONGER_SIDE = 10 * GRID_PERIOD;
 
@@ -198,14 +213,15 @@ export function newImage(id: string, x: number, y: number, uploaded: UploadedIma
   return { id, kind: "image", parent: "", x, y, w: uploaded.natural_w * scale, h: uploaded.natural_h * scale, rot: 0, props };
 }
 
-// The props of a `kind` placed with the tool options `style`, its color and shape ([UI-33c]); for a POI the shape is
-// an option, though not part of its style ([UI-23b]).
+// The props of a `kind` placed with the tool options `style`: its color and shape, and a POI's icon ([UI-33c],
+// [UI-92d]).
 function optionedProps<K extends BoxKind>(kind: K, style: Style): BoxPropsOf[K] {
   const props = BOX_PROPS[kind]();
   const color = typeof style.color === "string" ? { color: style.color } : {};
   const shape = SHAPES_OF[kind].includes(style.shape as string) ? { shape: style.shape } : {};
+  const icon = kind === "poi" && isPoiIcon(style.icon) ? { icon: style.icon } : {};
 
-  return { ...props, ...color, ...shape } as BoxPropsOf[K];
+  return { ...props, ...color, ...shape, ...icon } as BoxPropsOf[K];
 }
 
 export function newBox<K extends BoxKind>(kind: K, id: string, from: Point, to: Point, style: Style = {}): NewOf<K> {
