@@ -30,6 +30,18 @@ Stored_Line_Props :: struct {
 	decorations: []string,
 }
 
+// POIs stored before [OBJ-15c] lack an `icon` and load without one, and an icon this build does not
+// know is left out, so one unknown name cannot fail the chamber's load (ADR 0064).
+@(private = "file")
+Stored_Poi_Props :: struct {
+	shape:    core.Poi_Shape,
+	label:    string,
+	color:    string,
+	points:   Maybe([]core.Vertex),
+	label_at: Maybe(core.Label_Offset),
+	icon:     string,
+}
+
 // Notes stored before [OBJ-9] gained `wrap` lack it and were drawn wrapped (ADR 0046).
 @(private = "file")
 Stored_Note_Props :: struct {
@@ -58,7 +70,7 @@ props_from_stored :: proc(kind: core.Object_Kind, text: string, allocator: runti
 		return unmarshal_props(core.Room_Props, text, allocator)
 
 	case .poi:
-		return unmarshal_props(core.Poi_Props, text, allocator)
+		return poi_props_from_stored(text, allocator)
 
 	case .line:
 		return line_props_from_stored(text, allocator)
@@ -126,6 +138,28 @@ decorations_from_stored :: proc(names: []string, allocator: runtime.Allocator) -
 	}
 
 	return core.ordered_decorations(set, allocator)
+}
+
+@(private = "file")
+poi_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (props: core.Props, ok: bool) {
+	stored: Stored_Poi_Props
+	if json.unmarshal_string(text, &stored, allocator = allocator) != nil {
+		return nil, false
+	}
+
+	poi := core.Poi_Props {
+		shape    = stored.shape,
+		label    = stored.label,
+		color    = stored.color,
+		points   = stored.points,
+		label_at = stored.label_at,
+	}
+
+	if icon, known := reflect.enum_from_name(core.Poi_Icon, stored.icon); known {
+		poi.icon = icon
+	}
+
+	return poi, true
 }
 
 @(private = "file")

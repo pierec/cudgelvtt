@@ -536,7 +536,7 @@ a_polygon_needs_3_to_64_points_within_its_box :: proc(t: ^testing.T) {
 		if kind == .room {
 			props = Room_Props{reflect.enum_from_name(Room_Shape, shape) or_else .rect, "", "#d9d2c3", points, nil}
 		} else {
-			props = Poi_Props{reflect.enum_from_name(Poi_Shape, shape) or_else .rect, "", "#d9d2c3", points, nil}
+			props = Poi_Props{shape = reflect.enum_from_name(Poi_Shape, shape) or_else .rect, color = "#d9d2c3", points = points}
 		}
 		return Object{id = "p", kind = kind, w = 40, h = 20, props = props}
 	}

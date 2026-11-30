@@ -25,6 +25,17 @@ Poi_Shape :: enum {
 	poly,
 }
 
+// A POI's optional symbol ([OBJ-15c]). No value means "none": a POI without an icon carries no
+// `icon`, and `omitempty` never omits an enum's zero value (ADR 0064).
+Poi_Icon :: enum {
+	circle,
+	square,
+	triangle,
+	diamond,
+	star,
+	cross,
+}
+
 MIN_POLYGON_POINTS :: 3
 MAX_POLYGON_POINTS :: 64
 
@@ -48,13 +59,14 @@ Room_Props :: struct {
 	label_at: Maybe(Label_Offset) `json:",omitempty"`,
 }
 
-// Named like a room's props today, but a separate type so the two kinds may diverge (ADR 0035).
+// A room's props plus an optional `icon` ([OBJ-15c]); a separate type since the kinds diverge (ADR 0035).
 Poi_Props :: struct {
 	shape:    Poi_Shape,
 	label:    string,
 	color:    string,
 	points:   Maybe([]Vertex) `json:",omitempty"`,
 	label_at: Maybe(Label_Offset) `json:",omitempty"`,
+	icon:     Maybe(Poi_Icon) `json:",omitempty"`,
 }
 
 // A Free end, relative to the line's anchor ([OBJ-14]).

@@ -53,6 +53,23 @@ a_poi_carries_its_shape :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, failure, Op_Parse_Failure.none)
 	testing.expect_value(t, op.object.?.props.(core.Poi_Props).shape, core.Poi_Shape.point)
+	testing.expect_value(t, op.object.?.props.(core.Poi_Props).icon, nil)
+}
+
+@(test)
+a_poi_carries_its_icon :: proc(t: ^testing.T) {
+	op, failure := parsed_op(t, `{"op_id":"o","type":"add","object":{"id":"a","kind":"poi","x":1,"y":2,"w":0,"h":0,"props":{"shape":"point","label":"","color":"#000000","icon":"star"}}}`)
+
+	testing.expect_value(t, failure, Op_Parse_Failure.none)
+	testing.expect_value(t, op.object.?.props.(core.Poi_Props).icon, core.Poi_Icon.star)
+	testing.expect(t, strings.contains(marshalled_op(op), `"icon":"star"`))
+}
+
+@(test)
+a_poi_without_an_icon_sends_none :: proc(t: ^testing.T) {
+	op, _ := parsed_op(t, `{"op_id":"o","type":"add","object":{"id":"a","kind":"poi","x":1,"y":2,"w":10,"h":10,"props":{"shape":"rect","label":"","color":"#000000"}}}`)
+
+	testing.expect(t, !strings.contains(marshalled_op(op), `"icon"`))
 }
 
 @(test)
@@ -81,6 +98,12 @@ malformed_ops_are_invalid_payloads :: proc(t: ^testing.T) {
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"weight":"fine","dash":"solid","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"object":"b","side":"N"}]}}}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"poi","x":0,"y":0,"w":10,"h":10,"props":{"label":"","color":"#000000","points":[]}}}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"poi","x":0,"y":0,"w":10,"h":10,"props":{"shape":"star","label":"","color":"#000000"}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"poi","x":0,"y":0,"w":10,"h":10,"props":{"shape":"rect","label":"","color":"#000000","icon":"skull"}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"poi","x":0,"y":0,"w":10,"h":10,"props":{"shape":"rect","label":"","color":"#000000","icon":"none"}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"poi","x":0,"y":0,"w":10,"h":10,"props":{"shape":"rect","label":"","color":"#000000","icon":null}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"poi","x":0,"y":0,"w":10,"h":10,"props":{"shape":"rect","label":"","color":"#000000","icon":4}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"line","x":0,"y":0,"w":0,"h":0,"props":{"weight":"fine","dash":"solid","color":"#000000","label":"","points":[{"dx":0,"dy":0},{"dx":1,"dy":1}],"icon":"star"}}}`,
+		`{"op_id":"o","type":"add","object":{"id":"a","kind":"room","x":0,"y":0,"w":10,"h":10,"props":{"shape":"rect","label":"","color":"#000000","icon":"star"}}}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"note","x":1,"y":2,"w":30,"props":{"text":"t","color":"red","size":12}}}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"note","x":1,"y":2,"w":30,"h":40,"props":{"text":"t","color":"red","size":12}}}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"note","x":1,"y":2,"w":30,"h":40,"props":{"text":"t","color":"red","size":12,"wrap":"yes"}}}`,

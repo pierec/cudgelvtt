@@ -1221,9 +1221,9 @@ projected_objects_load_back_with_their_props :: proc(t: ^testing.T) {
 		{id = "trail", kind = .line, z = 8, props = core.Line_Props{weight = .fine, dash = .dashed, color = "#4a4036", label = "Trail", points = ends, decorations = {.double, .crossed}}},
 		{id = "map", kind = .image, parent = "hall", x = 1, y = 2, w = 300, h = 200, rot = 90, z = 3, props = core.Image_Props{"abc.png", 300, 200, "Cellar", core.Label_Offset{0, 12}}},
 		{id = "scrap", kind = .note, x = 1, y = 2, w = 30, h = 40, z = 4, props = core.Note_Props{"Scrap", "red", 12, false}},
-		{id = "altar", kind = .poi, x = 5, y = 6, w = 7, h = 8, z = 5, props = core.Poi_Props{.poly, "", "#9fc5e8", vertices, nil}},
-		{id = "gate", kind = .poi, parent = "hall", x = 5, y = 5, w = 10, h = 10, z = 6, props = core.Poi_Props{.rect, "Gate", "#c9a66b", nil, core.Label_Offset{0, 8}}},
-		{id = "statue", kind = .poi, x = 15, y = 5, z = 7, props = core.Poi_Props{.point, "Statue", "#c9a66b", nil, nil}},
+		{id = "altar", kind = .poi, x = 5, y = 6, w = 7, h = 8, z = 5, props = core.Poi_Props{shape = .poly, color = "#9fc5e8", points = vertices, icon = .star}},
+		{id = "gate", kind = .poi, parent = "hall", x = 5, y = 5, w = 10, h = 10, z = 6, props = core.Poi_Props{shape = .rect, label = "Gate", color = "#c9a66b", label_at = core.Label_Offset{0, 8}}},
+		{id = "statue", kind = .poi, x = 15, y = 5, z = 7, props = core.Poi_Props{shape = .point, label = "Statue", color = "#c9a66b", icon = .cross}},
 		{id = "keep", kind = .frame, x = 0, y = 0, w = 200, h = 150, z = 9, props = core.Frame_Props{.hair, .dotted, "#4a4036", "Keep", core.Label_Offset{4, 2}}},
 	}
 	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(1, {upserted = written}))
@@ -1258,7 +1258,9 @@ expect_same_object :: proc(t: ^testing.T, loaded: core.Object, expected: core.Ob
 		expect_same_outline(t, loaded.props.(core.Room_Props), props)
 
 	case core.Poi_Props:
-		expect_same_outline(t, loaded.props.(core.Poi_Props), props)
+		poi := loaded.props.(core.Poi_Props)
+		expect_same_outline(t, poi, props)
+		testing.expect_value(t, poi.icon, props.icon)
 
 	case core.Line_Props:
 		line := loaded.props.(core.Line_Props)
@@ -1314,6 +1316,27 @@ a_poi_stored_without_a_shape_loads_as_a_rect :: proc(t: ^testing.T) {
 
 	testing.expect(t, ok)
 	testing.expect_value(t, object.props.(core.Poi_Props).shape, core.Poi_Shape.rect)
+	testing.expect_value(t, object.props.(core.Poi_Props).label, "Gate")
+}
+
+@(test)
+a_poi_stored_without_an_icon_loads_without_one :: proc(t: ^testing.T) {
+	row := Object_Row{id = "gate", kind = .poi, w = 10, h = 10, props = `{"shape":"rect","label":"Gate","color":"#c9a66b"}`}
+
+	object, ok := object_from_row(row, context.temp_allocator)
+
+	testing.expect(t, ok)
+	testing.expect_value(t, object.props.(core.Poi_Props).icon, nil)
+}
+
+@(test)
+a_poi_stored_with_an_unknown_icon_loads_without_one :: proc(t: ^testing.T) {
+	row := Object_Row{id = "gate", kind = .poi, w = 10, h = 10, props = `{"shape":"rect","label":"Gate","color":"#c9a66b","icon":"skull"}`}
+
+	object, ok := object_from_row(row, context.temp_allocator)
+
+	testing.expect(t, ok)
+	testing.expect_value(t, object.props.(core.Poi_Props).icon, nil)
 	testing.expect_value(t, object.props.(core.Poi_Props).label, "Gate")
 }
 

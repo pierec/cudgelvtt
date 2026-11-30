@@ -11,6 +11,7 @@ import "../httpd"
 OBJECT_FIELDS :: []string{"id", "kind", "parent", "x", "y", "w", "h", "rot", "z", "props"}
 OUTLINE_PROPS :: []string{"shape", "label", "color"}
 OPTIONAL_OUTLINE_PROPS :: []string{"points", "label_at"}
+OPTIONAL_POI_PROPS :: []string{"points", "label_at", "icon"}
 
 Op_Reply :: struct {
 	seq: Maybe(i64),
@@ -315,7 +316,7 @@ parse_object_patch :: proc(fields: json.Object, kind: core.Object_Kind) -> (patc
 }
 
 // Props are read as the props of `kind`, named by the object an `add` carries or by an `update`
-// ([OPS-3c]); a POI's props are named like a room's, but each kind has its own shapes.
+// ([OPS-3c]); a POI's props are named like a room's plus an optional `icon`, and each kind has its own shapes.
 @(private = "file")
 parse_props :: proc(fields: json.Object, kind: core.Object_Kind) -> (props: core.Props, ok: bool) {
 	ok = true
@@ -341,13 +342,14 @@ parse_props :: proc(fields: json.Object, kind: core.Object_Kind) -> (props: core
 		}
 
 	case .poi:
-		ok = has_names(fields, OUTLINE_PROPS, OPTIONAL_OUTLINE_PROPS)
+		ok = has_names(fields, OUTLINE_PROPS, OPTIONAL_POI_PROPS)
 		props = core.Poi_Props {
 			shape    = required_enum(core.Poi_Shape, fields, "shape", &ok),
 			label    = required_string(fields, "label", &ok),
 			color    = required_string(fields, "color", &ok),
 			points   = parse_vertices(fields, &ok),
 			label_at = parse_label_offset(fields, &ok),
+			icon     = optional_enum(core.Poi_Icon, fields, "icon", &ok),
 		}
 
 	case .image:
@@ -649,6 +651,15 @@ optional_integer :: proc(fields: json.Object, name: string, ok: ^bool) -> Maybe(
 	}
 
 	return required_integer(fields, name, ok)
+}
+
+@(private = "file")
+optional_enum :: proc($Enum: typeid, fields: json.Object, name: string, ok: ^bool) -> Maybe(Enum) {
+	if name not_in fields {
+		return nil
+	}
+
+	return required_enum(Enum, fields, name, ok)
 }
 
 @(private = "file")
