@@ -596,3 +596,17 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     the square and the triangle barely larger than the dot. It is reviewed
     through `tools/shots.py` surfaces of iconed POIs at 100%, zoomed out and
     zoomed in, and of the popover's icon picker, not scenarios.
+## Decisions taken (2026-11-30, label markup)
+
+51. **Labels use note markup in their own face.** Room, frame, POI, line and
+    image labels keep their sans-serif body type, proportional measuring and
+    paper halo. Heading levels use the notes' 1.5 and 1.2 size proportions and
+    the 1.25 line height; a rule occupies one body line and spans the block's
+    widest line. Every line is centred as one block. A multi-line line label
+    sits on a paper patch that hides the path beneath it; a single-line label
+    keeps its bare halo. A frame's later lines hang inside over its paper
+    patch. Unmarked, tab-free single-line labels keep their previous pixels.
+    The label editor grows with its source and shows no markup legend for now.
+    Rule weight, halos, patches, the editor and the plain-label comparison are
+    reviewed through `tools/shots.py` screenshots, not scenarios. This amends
+    35 and 45.
