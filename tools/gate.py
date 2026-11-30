@@ -49,6 +49,7 @@ SUITE_FREE_FILES = frozenset({
     "tools/release_tag.py",
     "tools/test_release_tag.py",
     "tools/contract_commit.py",
+    "tools/test_contract_commit.py",
     "tools/land.py",
     "tools/test_land.py",
     "tools/worktree_guard.py",

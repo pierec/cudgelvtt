@@ -63,6 +63,14 @@ def stage(kind: str) -> list[str]:
     return paths
 
 
+def check_message(kind: str, message: str) -> None:
+    subject = message.splitlines()[0] if message else ""
+    if not re.fullmatch(rf"{MESSAGE_TYPE[kind]}(\([a-z-]+\))?: .+", subject):
+        raise ContractError(f"{kind} commits need a {MESSAGE_TYPE[kind]}: message")
+    if "co-authored-by" in message.lower():
+        raise ContractError("do not add a Co-Authored-By line")
+
+
 def commit(message: str, paths: list[str]) -> None:
     env = {**os.environ, CONTRACT_ENV: "1"}
     result = subprocess.run(["git", "commit", "-m", message], cwd=ROOT, env=env)
@@ -80,10 +88,7 @@ def main() -> int:
     message = args.message.strip()
     try:
         require_branch()
-        if not re.fullmatch(rf"{MESSAGE_TYPE[args.kind]}(\([a-z-]+\))?: .+", message):
-            raise ContractError(f"{args.kind} commits need a {MESSAGE_TYPE[args.kind]}: message")
-        if "co-authored-by" in message.lower():
-            raise ContractError("do not add a Co-Authored-By line")
+        check_message(args.kind, message)
 
         paths = stage(args.kind)
         commit(message, paths)
@@ -91,7 +96,7 @@ def main() -> int:
         print(f"contract-commit: FAIL: {error}", file=sys.stderr)
         return 1
 
-    print(f"contract-commit: {message}")
+    print(f"contract-commit: {message.splitlines()[0]}")
     return 0
 
 
