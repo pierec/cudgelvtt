@@ -1,6 +1,6 @@
 # 0064. POIs carry an icon
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-30
 
 ## Context
