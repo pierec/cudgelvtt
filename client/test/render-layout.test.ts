@@ -73,7 +73,7 @@ describe("layout of labels", () => {
   it("centers a rect room's label on its center with the measured width", () => {
     const item = only<OutlinedItem>(layout(objectsOf(room("r", 0, 0, 100, 100, {}, { label: "Hall" })), textMeasure));
 
-    expect(item.label).toEqual({ text: "Hall", x: 50, y: 50, size: ROOM_LABEL_SIZE, width: textMeasure("Hall", ROOM_LABEL_SIZE) });
+    expect(item.label).toMatchObject({ text: "Hall", x: 50, y: 50, size: ROOM_LABEL_SIZE, width: textMeasure("Hall", ROOM_LABEL_SIZE) });
   });
 
   it("moves a label by its offset", () => {
@@ -243,7 +243,7 @@ describe("layout of lines", () => {
   it("labels at the middle of the path", () => {
     const item = only<LineItem>(layout(objectsOf(line("l", 0, 0, [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }], { props: { weight: "fine", dash: "solid", color: "#000", label: "Rope", points: [{ dx: 0, dy: 0 }, { dx: 100, dy: 0 }] } })), textMeasure));
 
-    expect(item.label).toEqual({ text: "Rope", x: 50, y: 0, size: ROOM_LABEL_SIZE, width: textMeasure("Rope", ROOM_LABEL_SIZE) });
+    expect(item.label).toMatchObject({ text: "Rope", x: 50, y: 0, size: ROOM_LABEL_SIZE, width: textMeasure("Rope", ROOM_LABEL_SIZE) });
   });
 });
 

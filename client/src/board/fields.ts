@@ -109,3 +109,29 @@ export const keepsLabelKeyboard: Action<HTMLLabelElement, () => void> = (node, a
     },
   };
 };
+
+// A textarea grows to fit its lines as they are typed or shown from the board; while hidden it is left to size itself
+// by its content. This is the fallback for browsers without `field-sizing: content`.
+export const growsToFit: Action<HTMLTextAreaElement, string> = (node) => {
+  const fit = (): void => {
+    node.style.height = "";
+    if (!node.offsetParent) {
+      return;
+    }
+
+    node.style.height = "auto";
+    node.style.height = `${node.scrollHeight + node.offsetHeight - node.clientHeight}px`;
+  };
+
+  fit();
+  node.addEventListener("input", fit);
+
+  return {
+    update() {
+      queueMicrotask(fit);
+    },
+    destroy() {
+      node.removeEventListener("input", fit);
+    },
+  };
+};

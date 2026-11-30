@@ -751,6 +751,24 @@
   column-gap: 8px;
 }
 
+.board #popover .inspector-text {
+  display: block;
+  min-height: 28px;
+  padding: 4px 6px;
+  border: 1px solid var(--hairline);
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--bone);
+  font: 0.95rem/1.25 var(--obol-face);
+  field-sizing: content;
+  resize: none;
+  overflow: hidden;
+}
+
+.board #popover .inspector-row:has(.inspector-text) {
+  align-items: start;
+}
+
 .board #popover .inspector-label {
   color: var(--ash);
   font: 1.05rem/28px var(--body-face);

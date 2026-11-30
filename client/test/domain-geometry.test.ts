@@ -183,8 +183,8 @@ describe("anchors and outlines", () => {
   it("moves a label by its offset and hits it within its box", () => {
     expect(offsetLabel({ label_at: { dx: 3, dy: -4 } }, { x: 10, y: 10 })).toEqual({ x: 13, y: 6 });
     expect(offsetLabel({}, { x: 10, y: 10 })).toEqual({ x: 10, y: 10 });
-    expect(labelContains({ x: 0, y: 0, width: 20, size: 10 }, { x: 10, y: 5 })).toBe(true);
-    expect(labelContains({ x: 0, y: 0, width: 20, size: 10 }, { x: 10.1, y: 0 })).toBe(false);
+    expect(labelContains({ x: 0, y: 0, width: 20, height: 10 }, { x: 10, y: 5 })).toBe(true);
+    expect(labelContains({ x: 0, y: 0, width: 20, height: 10 }, { x: 10.1, y: 0 })).toBe(false);
   });
 });
 

@@ -7,23 +7,33 @@ import { lineShape, orderedDecorations } from "../domain/lines";
 import { drawOrder } from "../domain/order";
 import { PX_PER_UNIT } from "../domain/view";
 import type { BoardObject, FrameObject, PoiIcon, PoiObject, ImageObject, LabelOffset, LineDash, LineObject, NoteObject, Point, RoomObject } from "../domain/wire";
+import { layoutLabelText } from "./label-text";
+import type { LabelLine } from "./label-text";
 import { headingSize, layoutNoteText } from "./note-text";
 import type { HeadingLevel } from "./note-text";
 import type { NoteLine } from "./note-text";
 import { DEFAULT_NOTE_SIZE, FRAME_LABEL_INSET_RATIO, FRAME_LABEL_SIZE, fontSize, IMAGE_LABEL_GAP_RATIO, IMAGE_LABEL_SIZE, POI_ICON_MAX_SIZE, POI_ICON_RATIO, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_DECORATION_PIXELS, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, LINE_TICK_ALONG, LINE_WEIGHT_PIXELS, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
 
-// `mono` measures in the note font ([OBJ-9e]); otherwise in the label font.
-export type TextMeasure = (text: string, size: number, face?: "mono") => number;
+// `mono` measures in the note font ([OBJ-9e]); otherwise in the label font, `bold` in its bold weight.
+export type TextMeasure = (text: string, size: number, face?: "mono" | "bold") => number;
 
 const FIT_EPSILON = 1e-6;
 
 export type Corners = [Point, Point, Point, Point];
 
+// A label's lines as one block, `width` by `height` and centered on its position; `text` is what its lines draw, one
+// line each, and `size` the size of its plain lines.
 export interface ItemLabel extends Point {
   text: string;
   size: number;
   width: number;
+  height: number;
+  lines: LabelLine[];
 }
+
+// Where a label's anchor sits on its block: its middle; the middle of a plain first line, the rest hanging below; or
+// the left end of its first line, the rest below it.
+type LabelPlacement = "centered" | "hanging" | "legend";
 
 export type { NoteLine } from "./note-text";
 
@@ -257,11 +267,9 @@ function renderItem(object: BoardObject, objects: Objects, textMeasure: TextMeas
 function frameItem(base: ItemBase, object: FrameObject, textMeasure: TextMeasure, scale: number): FrameItem {
   const width = (LINE_WEIGHT_PIXELS[object.props?.weight] as number | undefined ?? LINE_WEIGHT_PIXELS.fine) / scale;
   const [topLeft] = base.corners;
-  const text = String(object.props?.label ?? "");
-  const textWidth = text ? textMeasure(text, FRAME_LABEL_SIZE) : 0;
-  const legend = { x: topLeft.x + FRAME_LABEL_SIZE * FRAME_LABEL_INSET_RATIO + textWidth / 2, y: topLeft.y };
+  const legend = { x: topLeft.x + FRAME_LABEL_SIZE * FRAME_LABEL_INSET_RATIO, y: topLeft.y };
 
-  return { ...base, kind: "frame", width, dash: object.props?.dash ?? "dashed", ...labelOf(object.props, legend, FRAME_LABEL_SIZE, textMeasure) };
+  return { ...base, kind: "frame", width, dash: object.props?.dash ?? "dashed", ...labelOf(object.props, legend, FRAME_LABEL_SIZE, textMeasure, "legend") };
 }
 
 // An image's label is centered just below the upright box bounding its rotated corners, and is never rotated ([UI-39]).
@@ -269,7 +277,7 @@ function imageItem(base: ItemBase, object: ImageObject, textMeasure: TextMeasure
   const bottom = Math.max(...base.corners.map((corner) => corner.y));
   const below = { x: base.center.x, y: bottom + IMAGE_LABEL_SIZE * IMAGE_LABEL_GAP_RATIO };
 
-  return { ...base, kind: object.kind, ...labelOf(object.props, below, IMAGE_LABEL_SIZE, textMeasure) };
+  return { ...base, kind: object.kind, ...labelOf(object.props, below, IMAGE_LABEL_SIZE, textMeasure, "hanging") };
 }
 
 function outlinedItem(base: ItemBase, object: RoomObject | PoiObject, outline: Outline, label: Labelled): OutlinedItem {
@@ -283,7 +291,7 @@ function outlinedItem(base: ItemBase, object: RoomObject | PoiObject, outline: O
 function roomItem(base: ItemBase, object: RoomObject, objects: Objects, textMeasure: TextMeasure): OutlinedItem {
   const outline = worldOutline(object, objects);
 
-  return outlinedItem(base, object, outline, labelOf(object.props, labelAnchor(outline, base.center), ROOM_LABEL_SIZE, textMeasure));
+  return outlinedItem(base, object, outline, labelOf(object.props, labelAnchor(outline, base.center), ROOM_LABEL_SIZE, textMeasure, "centered"));
 }
 
 // A POI's label is centered just below its box, or below its dot or icon for a `point` ([UI-31]).
@@ -292,7 +300,7 @@ function poiItem(base: ItemBase, object: PoiObject, objects: Objects, textMeasur
   const point = "radii" in outline && object.props.shape === "point" ? outline.radii.y : undefined;
   const bottom = point !== undefined ? base.center.y + point : Math.max(...base.corners.map((corner) => corner.y));
   const below = { x: base.center.x, y: bottom + POI_LABEL_SIZE * POI_LABEL_GAP_RATIO };
-  const item = outlinedItem(base, object, outline, labelOf(object.props, below, POI_LABEL_SIZE, textMeasure));
+  const item = outlinedItem(base, object, outline, labelOf(object.props, below, POI_LABEL_SIZE, textMeasure, "hanging"));
   const icon = poiIcon(object, outline, base.center, point);
 
   return icon ? { ...item, icon } : item;
@@ -313,10 +321,20 @@ function poiIcon(object: PoiObject, outline: Outline, center: Point, point: numb
   return { shape, ...labelAnchor(outline, center), size: Math.min(Math.min(object.w, object.h) * POI_ICON_RATIO, POI_ICON_MAX_SIZE) };
 }
 
-function labelOf(props: { label?: string; label_at?: LabelOffset } | undefined, at: Point, size: number, textMeasure: TextMeasure): Labelled {
-  const text = String(props?.label ?? "");
+function labelOf(props: { label?: string; label_at?: LabelOffset } | undefined, at: Point, size: number, textMeasure: TextMeasure, placement: LabelPlacement): Labelled {
+  const source = String(props?.label ?? "");
+  if (!source) {
+    return {};
+  }
 
-  return text ? { label: { text, ...offsetLabel(props, at), size, width: textMeasure(text, size) } } : {};
+  const block = layoutLabelText(source, size, (text, lineSize, bold) => textMeasure(text, lineSize, bold ? "bold" : undefined));
+  const anchor = offsetLabel(props, at);
+  const firstSize = block.lines[0]?.size ?? size;
+  const top = { centered: anchor.y - block.height / 2, hanging: anchor.y - size / 2, legend: anchor.y - firstSize / 2 }[placement];
+  const x = placement === "legend" ? anchor.x + block.width / 2 : anchor.x;
+  const lines = block.lines.map((line) => ({ ...line, x: x + line.x, y: top + line.y }));
+
+  return { label: { text: lines.map((line) => line.text).join("\n"), x, y: top + block.height / 2, size, width: block.width, height: block.height, lines } };
 }
 
 function attachedEnds(line: LineObject): LineItem["attached"] {
@@ -354,7 +372,7 @@ function lineItem(line: LineObject, objects: Objects, textMeasure: TextMeasure, 
     width,
     dash: line.props?.dash ?? "solid",
     ...decorationsOf(line, path, scale),
-    ...labelOf(line.props, middle, LINE_LABEL_SIZE, textMeasure),
+    ...labelOf(line.props, middle, LINE_LABEL_SIZE, textMeasure, "centered"),
   };
 }
 

@@ -20,6 +20,13 @@ describe("a beckon's subject", () => {
     expect(subjectOf("  Well  ")).toBe("the Well");
   });
 
+  it("names an object by the first readable line of its label", () => {
+    expect(subjectOf("## King's **Road**\n---\n3w")).toBe("the King's Road");
+    expect(subjectOf("---\n\n# Vestry")).toBe("the Vestry");
+    expect(subjectOf("\\# 1")).toBe("the # 1");
+    expect(subjectOf("---\n \n----")).toBe("the room");
+  });
+
   it("keeps a label that starts with the article, in any case", () => {
     expect(subjectOf("The Drowned Hall")).toBe("The Drowned Hall");
     expect(subjectOf("the cellar")).toBe("the cellar");

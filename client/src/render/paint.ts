@@ -14,6 +14,7 @@ import { gridLines } from "./grid";
 import type { Handle } from "./handles";
 import { placedIconOutline } from "./icons";
 import { noteLineAdvance, outlinePoints } from "./layout";
+import type { LabelLine } from "./label-text";
 import type { FrameItem, ItemIcon, ItemLabel, LineItem, NoteItem, OutlinedItem, RenderItem, TextMeasure } from "./layout";
 import { lineSize, weightRuns } from "./note-text";
 import type { LabelText, Overlay, StrokeShown } from "./overlay";
@@ -61,7 +62,7 @@ const TEXT_SCALE = PX_PER_UNIT;
 
 export function noteMeasurer(context: CanvasRenderingContext2D): TextMeasure {
   return (text, size, face) => {
-    context.font = `${size * TEXT_SCALE}px ${face === "mono" ? NOTE_FONT : LABEL_FONT}`;
+    context.font = `${face === "bold" ? "bold " : ""}${size * TEXT_SCALE}px ${face === "mono" ? NOTE_FONT : LABEL_FONT}`;
     return context.measureText(text).width / TEXT_SCALE;
   };
 }
@@ -160,7 +161,7 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: 
   for (const item of renderList.filter((candidate) => selection.includes(candidate.id))) {
     drawSelectionMark(context, item, zoom);
     if (item.kind === "frame") {
-      drawFrameLabel(context, item, objects.get(item.id), palette);
+      drawFrameLabel(context, item, objects.get(item.id), palette, 1 / zoom);
     }
   }
 
@@ -240,9 +241,9 @@ function itemBounds(item: RenderItem): Bounds {
   }
 
   if (item.kind !== "note" && item.label) {
-    const { x, y, size, width } = item.label;
-    include(x - width / 2 - size, y - size);
-    include(x + width / 2 + size, y + size);
+    const { x, y, size, width, height } = item.label;
+    include(x - width / 2 - size, y - height / 2 - size / 2);
+    include(x + width / 2 + size, y + height / 2 + size / 2);
   }
 
   return bounds;
@@ -544,7 +545,7 @@ function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: B
 
   if (item.kind === "frame") {
     drawFrameBorder(context, item, object, palette, 1 / zoom);
-    drawFrameLabel(context, item, object, palette);
+    drawFrameLabel(context, item, object, palette, 1 / zoom);
     return;
   }
 
@@ -577,7 +578,7 @@ function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: B
   }
 
   if (item.kind !== "note" && item.label) {
-    drawLabel(context, item.label, palette);
+    drawItemLabel(context, item.label, palette, 1 / zoom);
   }
 }
 
@@ -613,20 +614,71 @@ function tracePolygon(context: CanvasRenderingContext2D, vertices: readonly Poin
 // Ink with a paper halo, legible on an object's fill, the bare board and a frame's border alike; a frame's label takes the
 // frame's ink.
 function drawLabel(context: CanvasRenderingContext2D, label: Pick<ItemLabel, "text" | "x" | "y" | "size">, palette: Palette, ink = palette.text): void {
-  const size = label.size;
+  drawLabelLine(context, label, palette.background, "halo", 0);
+  drawLabelLine(context, label, ink, "ink", 0);
+}
+
+// Every halo goes first, so none cuts into another line's ink. A rule is a CSS pixel thick, `pixel` being the world
+// size of one, never heavier than a note's rule at its size, and haloed like the text.
+function drawItemLabel(context: CanvasRenderingContext2D, label: ItemLabel, palette: Palette, pixel: number, ink = palette.text): void {
+  for (const line of label.lines) {
+    drawLabelLine(context, line, palette.background, "halo", pixel);
+  }
+
+  for (const line of label.lines) {
+    drawLabelLine(context, line, ink, "ink", pixel);
+  }
+}
+
+function drawLabelLine(context: CanvasRenderingContext2D, line: Pick<LabelLine, "text" | "x" | "y" | "size"> & Partial<LabelLine>, color: string, pass: "halo" | "ink", pixel: number): void {
+  const size = line.size;
+  const halo = size * LABEL_HALO_RATIO;
+
+  if (line.rule) {
+    const thickness = Math.min(pixel, size * RULE_WIDTH_RATIO);
+    drawLabelRule(context, line, pass === "halo" ? thickness + halo : thickness, color, pass === "halo" ? "round" : "butt");
+    return;
+  }
+
+  const whollyBold = line.bold?.some(([from, to]) => from === 0 && to === line.text.length) ?? false;
+  const runs = line.runs ?? [{ text: line.text, x: 0, bold: whollyBold }];
+  const centered = line.runs === undefined;
 
   context.save();
-  setText(context, label, size, LABEL_FONT);
-  context.textAlign = "center";
+  setText(context, line, size, LABEL_FONT);
+  context.textAlign = centered ? "center" : "left";
   context.textBaseline = "middle";
-
   context.lineJoin = "round";
   context.lineWidth = size * TEXT_SCALE * LABEL_HALO_RATIO;
-  context.strokeStyle = palette.background;
-  context.strokeText(label.text, 0, 0);
+  context.strokeStyle = color;
+  context.fillStyle = color;
 
-  context.fillStyle = ink;
-  context.fillText(label.text, 0, 0);
+  const left = -((line.width ?? 0) / 2) * TEXT_SCALE;
+  for (const run of runs) {
+    context.font = `${run.bold ? "bold " : ""}${size * TEXT_SCALE}px ${LABEL_FONT}`;
+    const x = centered ? 0 : left + run.x * TEXT_SCALE;
+
+    if (pass === "halo") {
+      context.strokeText(run.text, x, 0);
+    } else {
+      context.fillText(run.text, x, 0);
+    }
+  }
+
+  context.restore();
+}
+
+function drawLabelRule(context: CanvasRenderingContext2D, line: Pick<LabelLine, "x" | "y"> & Partial<LabelLine>, thickness: number, color: string, cap: CanvasLineCap): void {
+  const half = (line.width ?? 0) / 2;
+
+  context.save();
+  context.beginPath();
+  context.moveTo(line.x - half, line.y);
+  context.lineTo(line.x + half, line.y);
+  context.lineWidth = thickness;
+  context.lineCap = cap;
+  context.strokeStyle = color;
+  context.stroke();
   context.restore();
 }
 
@@ -708,20 +760,23 @@ function drawInkIcon(context: CanvasRenderingContext2D, icon: ItemIcon, fill: st
 // A frame's label is drawn as every label is, in the frame's ink, over a patch of paper reaching a halo past its box: a border may
 // run through the label wherever it is dragged, and a halo traced around the glyphs alone leaves it showing between
 // letters and words. A selected frame's label is drawn again over its selection mark, which runs along the border too.
-function drawFrameLabel(context: CanvasRenderingContext2D, item: FrameItem, object: BoardObject | undefined, palette: Palette): void {
+function drawFrameLabel(context: CanvasRenderingContext2D, item: FrameItem, object: BoardObject | undefined, palette: Palette, pixel: number): void {
   const label = item.label;
   if (!label) {
     return;
   }
 
+  drawLabelPatch(context, label, palette);
+  drawItemLabel(context, label, palette, pixel, colorOf(object) || palette.text);
+}
+
+function drawLabelPatch(context: CanvasRenderingContext2D, label: ItemLabel, palette: Palette): void {
   const halo = label.size * LABEL_HALO_RATIO;
 
   context.save();
   context.fillStyle = palette.background;
-  context.fillRect(label.x - label.width / 2 - halo, label.y - label.size / 2 - halo, label.width + 2 * halo, label.size + 2 * halo);
+  context.fillRect(label.x - label.width / 2 - halo, label.y - label.height / 2 - halo, label.width + 2 * halo, label.height + 2 * halo);
   context.restore();
-
-  drawLabel(context, label, palette, colorOf(object) || palette.text);
 }
 
 // A line's stroke, or its two rails in place of it ([LINE-8]).
@@ -756,8 +811,12 @@ function drawLine(context: CanvasRenderingContext2D, item: LineItem, object: Boa
 
   context.restore();
 
+  if (item.label && item.label.lines.length > 1) {
+    drawLabelPatch(context, item.label, palette);
+  }
+
   if (item.label) {
-    drawLabel(context, item.label, palette);
+    drawItemLabel(context, item.label, palette, pixel);
   }
 }
 

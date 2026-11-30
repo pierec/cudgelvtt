@@ -2,6 +2,7 @@
 // ([BECKON-10], [BECKON-10b], [BECKON-10c], [BECKON-11]). No notice text travels on the wire.
 
 import type { Objects } from "./geometry";
+import { firstDrawnLine } from "./markup";
 import { viewScale } from "./view";
 import type { View } from "./view";
 import type { BeckonTarget, ObjectKind, Point } from "./wire";
@@ -44,7 +45,7 @@ export function beckonSubject(target: BeckonTarget, objects: Objects): string {
     return "a spot";
   }
 
-  const label = object.kind === "note" ? "" : (object.props.label?.trim() ?? "");
+  const label = object.kind === "note" ? "" : firstDrawnLine(object.props.label ?? "");
   if (!label) {
     return `the ${KIND_NAMES[object.kind]}`;
   }

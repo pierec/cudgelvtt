@@ -7,7 +7,7 @@
   import type { Chamber } from "../state/chamber.svelte";
   import { selectedObjects } from "../state/selected";
   import { colorGroupOf, colorsKey, isHexColor, loadColors, presetsOf, rememberColor, swatchColors } from "../state/colors";
-  import { keepsKeyboard, keepsLabelKeyboard, shownValue, typedValue } from "./fields";
+  import { growsToFit, keepsKeyboard, keepsLabelKeyboard, shownValue, typedValue } from "./fields";
   import { inspectorTitle, LAYER_TOOLTIPS } from "./inspector";
 
   // An inspector titled with what it edits ([UI-61]). While a placing tool is active it shows that tool's options,
@@ -100,6 +100,14 @@
       chamber.interaction.setToolStyle(toolKind, { [name]: value });
     } else if (object && value !== propText(name)) {
       chamber.edits.commitProps(object.id, { [name]: value });
+    }
+  }
+
+  // Enter commits a label as it does a one-line field; Shift+Enter breaks the line.
+  function commitLabelOnEnter(event: KeyboardEvent & { currentTarget: HTMLTextAreaElement }): void {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      commitProp("label", event.currentTarget.value);
     }
   }
 
@@ -273,7 +281,7 @@
   {/each}
   <div class="inspector-row" hidden={!shownFor("room poi line image frame", true)}>
     <label class="inspector-label" for="popover-label">label</label>
-    <input id="popover-label" data-part="label" type="text" use:typedValue={propText("label")} onchange={(event) => commitProp("label", event.currentTarget.value)} />
+    <textarea id="popover-label" class="inspector-text" data-part="label" rows="1" spellcheck="false" use:typedValue={propText("label")} use:growsToFit={propText("label")} onchange={(event) => commitProp("label", event.currentTarget.value)} onkeydown={commitLabelOnEnter}></textarea>
   </div>
   <div class="inspector-actions" data-part="actions" hidden={toolKind !== undefined}>
     <button type="button" data-part="front" use:keepsKeyboard onclick={() => chamber.edits.reorderSelection(true)}>front</button>

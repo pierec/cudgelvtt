@@ -851,14 +851,14 @@ export function offsetLabel(props: { label_at?: LabelOffset } | undefined, at: P
   return offset ? { x: at.x + offset.dx, y: at.y + offset.dy } : at;
 }
 
+// A drawn label's block, `width` by `height` and centered on its position.
 export interface DrawnLabel extends Point {
   width: number;
-  size: number;
+  height: number;
 }
 
-// Whether a world point lies on a drawn label `{x, y, width, size}`, centered on its position.
 export function labelContains(label: DrawnLabel, point: Point): boolean {
-  return Math.abs(point.x - label.x) <= label.width / 2 && Math.abs(point.y - label.y) <= label.size / 2;
+  return Math.abs(point.x - label.x) <= label.width / 2 && Math.abs(point.y - label.y) <= label.height / 2;
 }
 
 // The point of an ellipse's boundary nearest a world point: the nearest of evenly spaced boundary points,
