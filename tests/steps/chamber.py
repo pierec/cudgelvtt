@@ -281,6 +281,12 @@ _SETTLE_IN_PAGE = """async ([unanswered, timeoutMs]) => {
   return true;
 }"""
 
+_SCREEN_POINT = """([x, y]) => {
+  const box = document.querySelector("canvas")?.getBoundingClientRect();
+  if (!box || box.width <= 0 || box.height <= 0) return null;
+  return { box: { x: box.x, y: box.y, width: box.width, height: box.height }, screen: window.__vtt.worldToScreen(x, y) };
+}"""
+
 # Lets the handlers a step's input queued run, and anything they send reach the probe, before `settle` reads it again.
 _FLUSH = """() => new Promise((done) => { requestAnimationFrame(() => setTimeout(done, 0)); setTimeout(done, 100); })"""
 
@@ -744,8 +750,9 @@ class Chamber:
 
     def screen_point(self, point: Point) -> Point:
         """Viewport coordinates of a world point: `worldToScreen` is canvas-relative, the mouse is not."""
-        box = self._canvas_box()
-        sx, sy = self.world_to_screen(point)
+        placed = self._eval(_SCREEN_POINT, list(point))
+        assert placed is not None, "the canvas is not visible"
+        box, (sx, sy) = placed["box"], _point(placed["screen"])
         assert 0 <= sx <= box["width"] and 0 <= sy <= box["height"], f"world {point} is off-screen at ({sx}, {sy}); pan first"
         return box["x"] + sx, box["y"] + sy
 
