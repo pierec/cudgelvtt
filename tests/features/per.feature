@@ -109,6 +109,14 @@ Feature: Persistence
     And Alice reconnects
     Then Alice's snapshot has "Rope" with decorations "double, crossed"
 
+  @PER-3 @OBJ-15c @poiicons @http
+  Scenario: A restart keeps a POI's icon
+    Given a chamber with Alice connected
+    And a POI "Statue" at (0, 0) sized 10 by 10 with icon "triangle"
+    When the server restarts
+    And Alice reconnects
+    Then Alice's snapshot has "Statue" with icon "triangle"
+
   @PER-3 @OBJ-18 @http
   Scenario: A restart keeps a frame and its children
     Given a chamber with Alice connected

@@ -491,6 +491,32 @@ Feature: Object model
     When Alice adds a point POI "Well" at (40, 30) sized 10 by 10
     Then the op is rejected with status 422 and code "invalid_size"
 
+  @OBJ-15 @OBJ-15c @poiicons @mapping @http
+  Scenario Outline: A POI keeps its icon
+    When Alice adds a POI "Statue" at (0, 0) sized 10 by 10 with icon "<icon>"
+    Then Bob receives "Statue" with icon "<icon>"
+
+    Examples:
+      | icon     |
+      | circle   |
+      | square   |
+      | triangle |
+      | diamond  |
+      | star     |
+      | cross    |
+
+  @OBJ-15c @poiicons @poikinds @mapping @http
+  Scenario: A point POI keeps its icon
+    When Alice adds a point POI "Well" at (40, 30) with icon "star"
+    Then Bob receives "Well" with icon "star"
+
+  @OBJ-15c @poiicons @mapping @http
+  Scenario: A snapshot keeps a POI's icon
+    Given a POI "Statue" at (0, 0) sized 10 by 10 with icon "cross"
+    When Carol joins the chamber
+    And Carol connects
+    Then Carol's snapshot has "Statue" with icon "cross"
+
   @OBJ-17 @mapping @http
   Scenario Outline: A labelled object keeps its label offset
     When Alice adds a valid <kind> "Thing" with label offset (5, -3)

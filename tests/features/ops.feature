@@ -283,6 +283,31 @@ Feature: Operations
     When Alice adds an ellipse POI "Altar" at (0, 0) sized 20 by 20
     Then the op is rejected with status 400 and code "invalid_payload"
 
+  @OPS-10o @OBJ-15c @poiicons @mapping @http
+  Scenario Outline: A malformed POI icon is rejected
+    When Alice adds a POI "Statue" at (0, 0) sized 10 by 10 whose icon is <icon>
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+    Examples:
+      | icon    |
+      | "skull" |
+      | "none"  |
+      | null    |
+      | 1       |
+
+  @OPS-10o @OBJ-15c @poiicons @mapping @http
+  Scenario Outline: Only a POI carries an icon
+    When Alice adds a valid <kind> "Thing" with icon "star"
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+    Examples:
+      | kind  |
+      | room  |
+      | frame |
+      | line  |
+      | image |
+      | note  |
+
   @OPS-10o @curves @mapping @http
   Scenario Outline: An unknown line weight or dash is rejected
     When Alice adds a line "Rope" with <prop> "<value>"

@@ -171,6 +171,60 @@ Feature: User interface
     Then "Pool" has shape "poly" in Alice's model
     And "Pool" has 16 points in Alice's model
 
+  @UI-2e @poiicons @poikinds @mapping @ui
+  Scenario Outline: Picking another shape keeps a POI's icon
+    Given a POI "Gate" at (100, 100) sized 20 by 20 with icon "star"
+    And Alice selected "Gate"
+    When Alice picks shape "<shape>" in the popover
+    Then "Gate" has shape "<shape>" in Alice's model
+    And "Gate" has icon "star" in Alice's model
+
+    Examples:
+      | shape |
+      | point |
+      | poly  |
+
+  @UI-92 @poiicons @mapping @ui
+  Scenario: The icon picker offers none and six icons
+    Given a POI "Gate" at (100, 100) sized 10 by 10
+    And Alice selected "Gate"
+    Then the icon picker offers "none, circle, square, triangle, diamond, star, cross"
+
+  @UI-92 @poiicons @poikinds @mapping @ui
+  Scenario: The popover of a selected point POI shows its icon
+    Given a point POI "Well" at (150, 150) with icon "star"
+    When Alice selects "Well"
+    Then the popover shows icon "star"
+
+  @UI-92 @poiicons @mapping @ui
+  Scenario: The popover of a POI without an icon shows none
+    Given a POI "Gate" at (100, 100) sized 10 by 10
+    When Alice selects "Gate"
+    Then the popover shows icon "none"
+
+  @UI-92b @poiicons @mapping @ui
+  Scenario: Picking an icon marks a selected POI
+    Given a POI "Gate" at (100, 100) sized 10 by 10
+    And Alice selected "Gate"
+    When Alice picks icon "star" in the popover
+    Then Alice sent exactly 1 op during the gesture
+    And "Gate" has icon "star" in Alice's model
+
+  @UI-92b @poiicons @mapping @ui
+  Scenario: Picking none removes a POI's icon
+    Given a POI "Gate" at (100, 100) sized 10 by 10 with icon "star"
+    And Alice selected "Gate"
+    When Alice picks icon "none" in the popover
+    Then Alice sent exactly 1 op during the gesture
+    And "Gate" has no icon in Alice's model
+
+  @UI-92c @poiicons @mapping @ui
+  Scenario: Picking a POI's own icon sends no op
+    Given a POI "Gate" at (100, 100) sized 10 by 10 with icon "star"
+    And Alice selected "Gate"
+    When Alice picks icon "star" in the popover
+    Then Alice sent no op during the gesture
+
   @UI-4 @ui
   Scenario: The note tool opens the new note's page
     When Alice clicks (100, 100) with the note tool
@@ -2888,6 +2942,78 @@ Feature: User interface
     And "Well" is at (147.5, 147.5) in Alice's model
     And "Well" has size 5 by 5 in Alice's model
 
+  @UI-31f @poiicons @mapping @ui
+  Scenario: A POI's icon is drawn in ink over its fill
+    Given a POI "Statue" at (100, 100) sized 20 by 20 with color "#ff0000" and icon "circle"
+    Then Alice's canvas shows ink at the center of "Statue"
+
+  @UI-31g @UI-13 @poiicons @mapping @ui
+  Scenario: A rect POI's icon is centered on its box
+    Given a POI "Gate" at (100, 100) sized 40 by 20 with icon "star"
+    Then Alice's render list centers the "star" icon of "Gate" on (120, 110)
+
+  @UI-31g @poiicons @mapping @ui
+  Scenario: A polygon POI's icon sits on its centroid
+    Given a poly POI "Altar" at (100, 100) sized 200 by 120 with points (0.5, 0) (1, 1) (0, 1) with icon "circle"
+    Then Alice's render list centers the "circle" icon of "Altar" on (200, 180)
+
+  @UI-31g @poiicons @mapping @ui
+  Scenario: A polygon POI's icon falls back to its box center
+    Given a poly POI "Bend" at (100, 100) sized 100 by 100 with points (0, 0) (0.1, 0) (0.1, 0.9) (1, 0.9) (1, 1) (0, 1) with icon "circle"
+    Then Alice's render list centers the "circle" icon of "Bend" on (150, 150)
+
+  @UI-31h @poiicons @mapping @ui
+  Scenario: A POI's icon fits within its box's shorter side
+    Given a POI "Gate" at (100, 100) sized 8 by 4 with icon "square"
+    Then Alice's render list draws the icon of "Gate" narrower than the shorter side of its box
+
+  @UI-31h @poiicons @mapping @ui
+  Scenario: A larger POI draws a larger icon
+    Given a POI "Small" at (100, 100) sized 4 by 4 with icon "star"
+    And a POI "Large" at (200, 100) sized 8 by 8 with icon "star"
+    Then Alice's render list draws the icon of "Large" wider than the icon of "Small"
+
+  @UI-31h @poiicons @mapping @ui
+  Scenario: Large POIs share one icon size
+    Given a POI "Hall" at (100, 100) sized 60 by 60 with icon "star"
+    And a POI "Vault" at (200, 100) sized 100 by 100 with icon "star"
+    Then Alice's render list draws the icons of "Hall" and "Vault" at one width
+
+  @UI-31i @poiicons @mapping @ui
+  Scenario: A POI's icon keeps its world size when zoomed
+    Given a POI "Vault" at (100, 100) sized 100 by 100 with icon "star"
+    And a board open for Bob in the same chamber
+    When Bob zoomed the view
+    Then Alice and Bob draw the icon of "Vault" at one world width
+
+  @UI-31j @poiicons @poikinds @mapping @ui
+  Scenario: A point POI with an icon draws it in place of its dot
+    Given a point POI "Well" at (150, 150) with icon "star"
+    Then Alice's render list centers the "star" icon of "Well" on (150, 150)
+
+  @UI-31j @poiicons @poikinds @mapping @ui
+  Scenario: A point POI's icon is drawn in its color
+    Given a point POI "Well" at (150, 150) with color "#ff0000" and icon "star"
+    Then Alice's canvas shows red at the center of "Well"
+
+  @UI-31k @poiicons @poikinds @mapping @ui
+  Scenario: A point POI's icon keeps its screen size when zoomed
+    Given a point POI "Well" at (150, 150) with icon "star"
+    And a board open for Bob in the same chamber
+    When Bob zoomed the view
+    Then Alice and Bob draw the icon of "Well" at one screen width
+
+  @UI-31d @poiicons @poikinds @mapping @ui
+  Scenario: A click on a point POI's icon selects it
+    Given a point POI "Well" at (150, 150) with icon "star"
+    When Alice clicks (151.6, 150) with the select tool
+    Then the selection is "Well"
+
+  @UI-31 @poiicons @poikinds @mapping @ui
+  Scenario: A point POI with an icon shows its label below its icon
+    Given a point POI "Well" at (150, 150) labelled "Well" with icon "star"
+    Then Alice's render list labels "Well" with "Well" centered below its icon
+
   @UI-31b @curves @mapping @ui
   Scenario: A line label sits at the middle of its path
     Given a straight line "Rope" from (100, 100) to (300, 160) labelled "Bridge"
@@ -3075,7 +3201,7 @@ Feature: User interface
     When Bob opens the board
     Then Bob's page requested nothing from another origin
 
-  @UI-33 @UI-33b @decorations @curves @mapping @ui
+  @UI-33 @UI-33b @decorations @curves @poiicons @mapping @ui
   Scenario Outline: A placing tool shows its options
     When Alice selects the <tool> tool
     Then the popover shows only <options>
@@ -3084,7 +3210,7 @@ Feature: User interface
       | tool  | options                                |
       | room  | "w, h, shape, color"                   |
       | frame | "weight, dash, color"                  |
-      | POI   | "w, h, shape, color"                   |
+      | POI   | "w, h, shape, icon, color"             |
       | line  | "weight, dash, double, crossed, color" |
 
   @UI-33 @mapping @ui
@@ -3220,6 +3346,13 @@ Feature: User interface
     When Alice clicks (150, 150) with the POI tool
     Then the new POI has color "#aa0000" in Alice's model
 
+  @UI-33c @UI-92d @poiicons @mapping @ui
+  Scenario: An icon chosen for the POI tool marks the placed POI
+    Given Alice selected the POI tool
+    And Alice picked icon "star" in the popover
+    When Alice clicks (150, 150) with the POI tool
+    Then the new POI has icon "star" in Alice's model
+
   @UI-33c @curves @mapping @ui
   Scenario: A dash chosen for the line tool styles the drawn line
     Given Alice selected the line tool
@@ -3256,6 +3389,11 @@ Feature: User interface
       | room  | color  | "#d9d2c3" |
       | POI   | shape  | "rect"    |
       | POI   | color  | "#c9a66b" |
+
+  @UI-33d @UI-92d @poiicons @mapping @ui
+  Scenario: The POI tool starts without an icon
+    When Alice selects the POI tool
+    Then the popover shows icon "none"
 
   @UI-33d @UI-59 @decorations @curves @mapping @ui
   Scenario Outline: The line tool's options start at the line defaults
@@ -3374,17 +3512,17 @@ Feature: User interface
     When Alice selects the room tool
     Then the popover shows w "40"
 
-  @UI-33b @mapping @ui
+  @UI-33b @poiicons @mapping @ui
   Scenario Outline: A tool shape without a box hides the size
     Given Alice selected the <tool> tool
     When Alice picks shape "<shape>" in the popover
-    Then the popover shows only "shape, color"
+    Then the popover shows only <options>
 
     Examples:
-      | tool | shape |
-      | room | poly  |
-      | POI  | point |
-      | POI  | poly  |
+      | tool | shape | options              |
+      | room | poly  | "shape, color"       |
+      | POI  | point | "shape, icon, color" |
+      | POI  | poly  | "shape, icon, color" |
 
   @UI-22 @UI-33 @UI-47c @mapping @ui
   Scenario: A color chosen for a tool joins the recent colors
