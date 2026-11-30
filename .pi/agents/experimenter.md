@@ -29,5 +29,6 @@ Finish with exactly these sections:
 - **Look:** screenshot paths for the user to open, or "not a UI change".
 - **Validation:** commands run, with pass and fail counts; note pre-existing failures.
 - **Trade-offs:** what this direction buys, what it costs, and what surprised you.
+- **Against:** where it falls short of the verdict criteria, and the strongest case against carrying it forward. Do not leave this empty to sell the variant.
 - **Carry forward:** concrete behavior, edge cases, files, and constraints a proper change needs.
 - **Not done:** gaps and anything deliberately thrown away.
