@@ -256,29 +256,98 @@ are judged.
 
 ### Art corpus
 
-One piece, committed at full size in `spec/design/` as the source;
-optimized derivatives (small WebP) are produced at embed time. Its
-attribution gets confirmed and recorded with a source URL in a root-level
-`NOTICE` during implementation.
+Every work in use has a full-size source in `spec/design/` and optimized
+WebP derivatives embedded in the client. Attribution, source URLs and the
+public-domain record live in the root-level `NOTICE`.
 
-| File | Piece | Confidence |
+The landing and join hero remains Evert Collier's vanitas with crowned skull,
+globe and hourglass; its paper reads "HOMO EST SIMILIS BULLÆ". Its source is
+`605544slsdl.jpg` ([Artvee](https://artvee.com/dl/a-skull-atop-a-jewelled-crown-an-astrological-globe-an-hourglass-a-book-a-shell-with-soap-bubbles-and-an-engraved-portrait-of-the-emperor-augustus-on-a-draped-table)), confirmed and recorded in `NOTICE`.
+
+The threshold rivers use these twelve distinct John Dickson Batten works, in
+this order on both landing and join. The left and right sets are disjoint;
+repeating a set to make a loop does not add another work, and another crop of
+the same work would not count as a distinct plate. Labels marked descriptive
+are not invented official titles.
+
+| River plate | Piece | Source scan |
 |---|---|---|
-| `605544slsdl.jpg` | Evert Collier, vanitas with crowned skull, globe and hourglass; the paper reads "HOMO EST SIMILIS BULLÆ" ([Artvee](https://artvee.com/dl/a-skull-atop-a-jewelled-crown-an-astrological-globe-an-hourglass-a-book-a-shell-with-soap-bubbles-and-an-engraved-portrait-of-the-emperor-augustus-on-a-draped-table)) | confirmed — recorded in `NOTICE` |
+| Left 1 | Open book in a dark wood (descriptive), *English Fairy Tales*, p.74; metadata dated 1892, source edition credited 1895 | [Commons](https://commons.wikimedia.org/wiki/File:Page_74_illustration_in_English_Fairy_Tales.png) |
+| Left 2 | *A Warning to Children*, *More English Fairy Tales*, p.184 (1894) | [Commons](https://commons.wikimedia.org/wiki/File:Page_184_illustration_in_More_English_Fairy_Tales.png) |
+| Left 3 | *Princess Labam*, frontispiece of *Indian Fairy Tales* (1892) | [Commons](https://commons.wikimedia.org/wiki/File:Frontispiece_of_Indian_Fairy_Tales_(1892).png) |
+| Left 4 | Sea monster beneath the stars (descriptive), *More Celtic Fairy Tales*, p.198 (1895) | [Commons](https://commons.wikimedia.org/wiki/File:Page_198_illustration_in_More_Celtic_Fairy_Tales.png) |
+| Left 5 | *The Crop of the Dragon's Teeth*, *The Book of Wonder Voyages*, p.55 (1919) | [Commons](https://commons.wikimedia.org/wiki/File:The_book_of_wonder_voyages_-_page_55_inset.png) |
+| Left 6 | Lion, man and thorns (descriptive), *Europa's Fairy Book*, p.107 (1916) | [Commons](https://commons.wikimedia.org/wiki/File:Illustration_at_page_107_in_Europa%27s_Fairy_Book.png) |
+| Right 1 | Figure at a cauldron (descriptive), *Indian Fairy Tales*, p.218 (1892) | [Commons](https://commons.wikimedia.org/wiki/File:Illustration_inset_at_page_218_of_Indian_Fairy_Tales_(1892).png) |
+| Right 2 | The golden bird apparition (descriptive), frontispiece of *More Celtic Fairy Tales* (1894) | [Commons](https://commons.wikimedia.org/wiki/File:Frontispiece_in_More_Celtic_Fairy_Tales.png) |
+| Right 3 | *The Flight of the Swan Maidens*, *The Book of Wonder Voyages*, p.173 (1919) | [Commons](https://commons.wikimedia.org/wiki/File:The_book_of_wonder_voyages_-_page_173_inset.png) |
+| Right 4 | *Hasan Rejoins His Wife*, *The Book of Wonder Voyages*, p.175 (1919) | [Commons](https://commons.wikimedia.org/wiki/File:The_book_of_wonder_voyages_-_page_175_inset.png) |
+| Right 5 | Figure before a dark doorway (descriptive), *Fairy Tales from the Arabian Nights*, p.147 (c.1915) | [Commons](https://commons.wikimedia.org/wiki/File:Fairy_tales_from_the_Arabian_nights_-_Batten_illustration_at_page_147.png) |
+| Right 6 | The genie in Aladdin (descriptive), *Fairy Tales from the Arabian Nights*, p.410 (c.1915) | [Commons](https://commons.wikimedia.org/wiki/File:Fairy_tales_from_the_Arabian_nights_-_Batten_illustration_at_page_410.png) |
 
-The rest of the original corpus (other vanitas, the Daubigny pond, the Clarke
-plate, the Doodskop, the Romney mezzotint, the courtyard photograph, the
-eagle-crest engraving) was removed on 2026-11-12 as unused; it remains in
-git history if a later surface wants art.
+Commit the Batten source scans under `spec/design/threshold-rivers/`. Add
+explicit per-work crop, resize and WebP commands to `tools/derive_art.sh`, not
+a general asset pipeline. Each river derivative is 720×1200, a 3:5 plate with
+more than 2× pixels at the maximum 281.6 CSS-pixel river width, stripped
+of metadata and encoded in the existing WebP style. `NOTICE` maps every derivative to its
+tracked source and records the title or descriptive label, book, page,
+publication year and edition nuance, Batten's name and dates (1860–1932), the
+stable source-page URL and the public-domain basis. Original publication no
+later than 1919 puts the works in the US public domain, and life plus 70 years
+puts them in the public domain in the EU and Poland; do not claim worldwide
+status or treat the Collier notice as covering them.
+
+The historical river placeholders are prototype evidence only. None ships,
+even as a fallback. The rest of the original corpus (other vanitas, the
+Daubigny pond, the Clarke plate, the Doodskop, the Romney mezzotint, the
+courtyard photograph, the eagle-crest engraving) was removed on 2026-11-12 as
+unused; it remains in git history.
 
 ### Placement
 
 - **Landing and join hero:** the vanitas — the Latin caption is itself
   wordless mystery.
 - **Favicon:** skull crop from the vanitas.
+- **Threshold rivers:** the twelve Batten plates above, on landing and join
+  only, as specified below.
 - **Borders and dividers:** the CSS double rule only; no image ornaments.
 
 Art is seasoning, not the meal: pages must read fine with images disabled.
 Optimize and embed small WebP via `#load`.
+
+### Threshold rivers
+
+At `min-width: 64rem` (1024 px at the default root size) with
+`prefers-reduced-motion: no-preference`, the landing page before and after the
+obol reveal and the chamber login page show one fixed vertical river on each
+side of the existing central column. The left river descends and the right
+ascends, each through a seamless `240s linear infinite` CSS transform loop.
+River width is `clamp(9.6rem, 16vw, 17.6rem)` and the near-black outer gutter is
+`clamp(1rem, 1.75vw, 2rem)`. Subdued portrait plates have hairline separation;
+there are no masks or vignettes. The Collier hero remains brighter and sharper.
+
+Below 64rem or when reduced motion is preferred, both rivers disappear
+entirely rather than becoming stationary art, and fetch no river assets. They
+are `aria-hidden`, pointer-inert and contain no tabbables. They sit outside
+document flow and behind the central content; unfolded privacy scrolls
+normally beneath them. The central column, hero, existing DOM hooks, forms,
+errors, reveal, payment step, source link, privacy disclosure and their
+geometry and behavior stay unchanged. The board and rejoin overlay get no
+rivers.
+
+The loop travels exactly one set, however many copies coverage requires. Six
+plates are not assumed to exceed every viewport height: unusually tall windows
+must remain covered without gaps or a loop jump. A blocked image may leave a
+quiet empty near-black side frame and separators, but the central content and
+controls remain readable and usable; there is no placeholder or JavaScript
+fallback.
+
+River assets are local same-origin WebP, referenced from CSS so Vite emits
+them and listed explicitly in `server/src/web/pages.odin`. Animation uses
+transforms, not a JavaScript loop or continuous layout work. Keep full named
+animation shorthands: Vite reduced the prototype's incomplete shorthand to
+`animation: none`. There are no new dependencies, runtime art services or
+external requests.
 
 ## Testing stance
 
@@ -287,6 +356,32 @@ scenarios for aesthetics ([UI-10b], [UI-11] already cover the behavioral
 parts). Milestone gate is a **human screenshot review** of the three surfaces
 plus the full BDD suite green. If a prettification change ever alters
 behavior, that behavior gets a scenario first.
+
+The rivers add no specification IDs, scenarios or step definitions. Existing
+[UI-90c] copy and [UI-91] scenarios already cover same-origin requests on
+landing, reveal and login, and the existing threshold scenarios remain the
+interaction regression net. Review all `tools/shots.py` landing and join
+states at the six built-in widths: initial, errors, reveal, danake initial,
+pay, pay error and unfolded privacy. Add checks at 1920×1080, 1023/1024,
+reduced motion, blocked images, and 1024×2160 and 1920×2160. Recheck 320/390
+and horizontal overflow, and compare central crops with `main` at the same
+states and sizes, allowing only dirty-build version text.
+
+Check opposite motion, exact one-set loop boundaries, full tall-viewport
+coverage, no river tabbables or pointer interception, no river requests while
+hidden, no external requests and no continuous layout work in a quiet Chromium
+sample. Watch one complete real-time 240-second loop and sanity-check motion
+and reduced motion in Firefox and Chromium. Run the derivation script and
+confirm byte-for-byte reproduction, verify all twelve `NOTICE` mappings, and
+report actual final encoded weight rather than assuming the placeholder
+weight. The normal checks, full acceptance suite and `make gate FINAL=1`
+remain required.
+
+Human review of final crops, prominence and motion is a kill gate: if the
+rivers draw attention before the threshold forms, drop or rethink the
+direction rather than making it louder. No static variant was built, so no
+claim is made that motion beat static. Low-end GPU certification and broader
+browser performance claims stay out of scope.
 
 ## Milestone
 
@@ -633,3 +728,33 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     surface, the landing page in danake mode before creation begins, and a
     `landing-pay-error` surface, the pay step after a refused danake,
     alongside the existing `landing-initial` and `landing-pay` surfaces.
+
+## Decisions taken (2026-12-01, threshold rivers)
+
+53. **Batten art rivers.** Landing and chamber login gain two slow decorative
+    rivers on wide screens, using the twelve distinct Batten plates and the
+    left/right order in the art corpus. The spec-writer curated these twelve
+    fantasy, mystery and danger works, and the user approved this specific
+    selection; final crop, prominence and motion review remains a separate kill
+    gate. The same sets serve both pages. The
+    left descends and the right ascends; reduced motion and narrower windows
+    hide both entirely. Outer margins, fixed positioning and the untouched
+    central column and Collier hero follow the prototype, but its unattributed
+    placeholders do not ship. Final sources, explicit reproducible derivation
+    and independent per-work `NOTICE` records are required. This expands 19's
+    one-piece corpus for the threshold and leaves 31's no-vignette rule and
+    32's central geometry intact. The behavior, implementation constraints
+    and review gates are in *Threshold rivers* and *Testing stance*; no
+    specification statement, scenario, step or ADR is added.
+
+54. **Keyhole crops, narrower rivers and warm tapestry framing.** The user's
+    first visual review asked for a 20% narrower horizontal field of view, so
+    each plate hints at the rest of its work like a glimpse through a keyhole.
+    Every source crop keeps its previous height, y offset and centre, but only
+    80% of its width; the derivative is therefore 720×1200 at a 3:5 ratio. The
+    river width also reduces to 80% of its previous value, using
+    `clamp(9.6rem, 16vw, 17.6rem)`. Outer gutters, the central column, order
+    and animation are unchanged. The plates are warm, subdued and slightly
+    sepia-toned to sit with the Collier hero rather than compete with it, and
+    each river carries a vertical double-frame tapestry edge with no top or
+    bottom decoration. This amends 53.
