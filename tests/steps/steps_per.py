@@ -18,7 +18,7 @@ from steps.harness import ServerProcess, expect_eventually
 from steps.members import Member
 from steps.rx import ENUM, INT, NUM, QUOTED, WHO, rx
 from steps.server_log import CHAMBER_OPS_LOST, LOG_WAIT_SECONDS, OP_LOG_TRUNCATED, expect_logged, expect_logged_entry, expect_not_logged, wait_for_logged, with_fields
-from steps.steps_common import upload_recorded
+from steps.steps_common import expect_snapshot_object, upload_recorded
 from steps.vtt import Vtt
 
 KILL_AFTER_ACKNOWLEDGED = 5
@@ -233,3 +233,9 @@ def _(vtt: Vtt, who: str, nick: str, label: str):
     found = next((o for o in vtt.member(who).snapshot["objects"] if o["id"] == object_id), None)
     assert found is not None, f"{who}'s snapshot has no {nick!r}"
     assert found["props"].get("label") == label, f"{nick!r} is labelled {found['props'].get('label')!r}, expected {label!r}"
+
+
+@then(rx("{who}'s snapshot has {nick} with shape {shape}", who=WHO(), nick=QUOTED("nick"), shape=QUOTED("shape")))
+def _(vtt: Vtt, who: str, nick: str, shape: str):
+    found = expect_snapshot_object(vtt, who, nick).get("props", {}).get("shape")
+    assert found == shape, f"{who}'s snapshot has {nick!r} with shape {found!r}, expected {shape!r}"
