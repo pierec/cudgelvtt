@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 666/666. Scenarios passing: 1262/1262.
+IDs green: 671/671. Scenarios passing: 1284/1284.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -92,7 +92,7 @@ IDs green: 666/666. Scenarios passing: 1262/1262.
 | BECKON-9b | GREEN | 1 | ui |
 | BECKON-9c | GREEN | 1 | ui |
 | BECKON-9d | GREEN | 1 | ui |
-| BECKON-10 | GREEN | 3 | ui |
+| BECKON-10 | GREEN | 5 | ui |
 | BECKON-10b | GREEN | 1 | http |
 | BECKON-10c | GREEN | 1 | ui |
 | BECKON-11 | GREEN | 1 | ui |
@@ -178,9 +178,9 @@ IDs green: 666/666. Scenarios passing: 1262/1262.
 | FRAME-7 | GREEN | 4 | http, ui |
 | FRAME-7b | GREEN | 2 | http |
 | FRAME-8 | GREEN | 2 | ui |
-| FRAME-9 | GREEN | 1 | ui |
+| FRAME-9 | GREEN | 2 | ui |
 | FRAME-10 | GREEN | 1 | ui |
-| FRAME-11 | GREEN | 3 | ui |
+| FRAME-11 | GREEN | 4 | ui |
 | FRAME-11b | GREEN | 6 | ui |
 | FRAME-12 | GREEN | 1 | ui |
 | FRAME-13 | GREEN | 2 | ui |
@@ -441,14 +441,14 @@ IDs green: 666/666. Scenarios passing: 1262/1262.
 | UI-86d | GREEN | 1 | ui |
 | UI-86e | GREEN | 1 | ui |
 | UI-11 | GREEN | 4 | ui |
-| UI-12 | GREEN | 3 | http, ui |
-| UI-13 | GREEN | 7 | ui |
+| UI-12 | GREEN | 4 | http, ui |
+| UI-13 | GREEN | 14 | ui |
 | UI-14 | GREEN | 3 | ui |
 | UI-14b | GREEN | 2 | ui |
 | UI-14d | GREEN | 1 | ui |
 | UI-14c | GREEN | 1 | ui |
 | UI-15 | GREEN | 4 | ui |
-| UI-15b | GREEN | 4 | ui |
+| UI-15b | GREEN | 5 | ui |
 | UI-15c | GREEN | 3 | ui |
 | UI-16 | GREEN | 5 | ui |
 | UI-16c | GREEN | 1 | ui |
@@ -498,11 +498,11 @@ IDs green: 666/666. Scenarios passing: 1262/1262.
 | UI-28b | GREEN | 2 | ui |
 | UI-28c | GREEN | 5 | ui |
 | UI-28d | GREEN | 2 | ui |
-| UI-29 | GREEN | 2 | ui |
-| UI-30 | GREEN | 4 | ui |
+| UI-29 | GREEN | 3 | ui |
+| UI-30 | GREEN | 5 | ui |
 | UI-30b | GREEN | 1 | ui |
 | UI-30c | GREEN | 1 | ui |
-| UI-31 | GREEN | 8 | ui |
+| UI-31 | GREEN | 9 | ui |
 | UI-31d | GREEN | 3 | ui |
 | UI-31e | GREEN | 2 | ui |
 | UI-31f | GREEN | 1 | ui |
@@ -511,7 +511,7 @@ IDs green: 666/666. Scenarios passing: 1262/1262.
 | UI-31i | GREEN | 1 | ui |
 | UI-31j | GREEN | 2 | ui |
 | UI-31k | GREEN | 1 | ui |
-| UI-31b | GREEN | 2 | ui |
+| UI-31b | GREEN | 3 | ui |
 | UI-31c | GREEN | 3 | ui |
 | UI-32 | GREEN | 1 | ui |
 | UI-32b | GREEN | 3 | ui |
@@ -552,7 +552,7 @@ IDs green: 666/666. Scenarios passing: 1262/1262.
 | UI-38 | GREEN | 1 | ui |
 | UI-38b | GREEN | 1 | ui |
 | UI-38c | GREEN | 1 | ui |
-| UI-39 | GREEN | 2 | ui |
+| UI-39 | GREEN | 3 | ui |
 | UI-41 | GREEN | 2 | ui |
 | UI-41b | GREEN | 1 | ui |
 | UI-42 | GREEN | 2 | ui |
@@ -670,6 +670,11 @@ IDs green: 666/666. Scenarios passing: 1262/1262.
 | UI-90d | GREEN | 1 | ui |
 | UI-90e | GREEN | 2 | ui |
 | UI-91 | GREEN | 4 | ui |
+| UI-93 | GREEN | 5 | ui |
+| UI-93b | GREEN | 10 | ui |
+| UI-93c | GREEN | 2 | ui |
+| UI-93d | GREEN | 3 | ui |
+| UI-93e | GREEN | 2 | ui |
 
 ## Scenarios
 
@@ -732,6 +737,8 @@ IDs green: 666/666. Scenarios passing: 1262/1262.
 | beckon.feature | A refused beckon shows no confirmation | PASS |
 | beckon.feature | A beckon names its target | PASS |
 | beckon.feature | A beckon names an unlabelled image by its kind | PASS |
+| beckon.feature | A beckon uses the first readable label line | PASS |
+| beckon.feature | A beckon treats a label with no readable line as unlabelled | PASS |
 | beckon.feature | A beckon at an object missing from the board is a spot | PASS |
 | beckon.feature | Clicking a beckon notice pans to the target at the same zoom | PASS |
 | beckon.feature | Clicking a beckon notice dismisses only that notice | PASS |
@@ -892,6 +899,8 @@ IDs green: 666/666. Scenarios passing: 1262/1262.
 | frame.feature | A frame is drawn above every room | PASS |
 | frame.feature | A frame brought to the front draws above a note | PASS |
 | frame.feature | A frame's label sits on its top edge near its left end | PASS |
+| frame.feature | A frame's later label lines hang inside its top edge | PASS |
+| frame.feature | A click on a later frame label line selects the frame | PASS |
 | frame.feature | Dragging a selected frame's label moves only the label | PASS |
 | frame.feature | A frame's border wins a click over the room beneath it | PASS |
 | frame.feature | A click on a frame's label selects the frame | PASS |
@@ -1727,6 +1736,24 @@ IDs green: 666/666. Scenarios passing: 1262/1262.
 | ui.feature | Dragging the middle of an edge of a polygon with 64 vertices inserts no vertex | PASS |
 | ui.feature | The popover edits a label | PASS |
 | ui.feature | An unchanged label sends nothing | PASS |
+| ui.feature | Label headings follow note levels | PASS |
+| ui.feature | Text between double asterisks in a label is drawn bold | PASS |
+| ui.feature | A backslash keeps a label marker as written | PASS |
+| ui.feature | Arrow markers in a label drop their markers and inner spaces | PASS |
+| ui.feature | Other markup in a label is drawn as written | PASS |
+| ui.feature | Every labelled kind keeps its source lines | PASS |
+| ui.feature | A long label line does not wrap | PASS |
+| ui.feature | Blank and rule-only label lines are kept | PASS |
+| ui.feature | Label lines remain at low zoom | PASS |
+| ui.feature | A label rule spans its widest drawn line | PASS |
+| ui.feature | A multi-line room label is centred on the room | PASS |
+| ui.feature | A multi-line POI label hangs from its single-line position | PASS |
+| ui.feature | A multi-line line label is centred on the path midpoint | PASS |
+| ui.feature | A multi-line image label hangs from its single-line position | PASS |
+| ui.feature | Dragging from a later label line moves the whole label | PASS |
+| ui.feature | A multi-line popover label commits with Enter | PASS |
+| ui.feature | Enter during IME composition does not commit a label | PASS |
+| ui.feature | The label field grows to fit its source | PASS |
 | ui.feature | Dragging a selected room's label moves only the label | PASS |
 | ui.feature | Dragging a selected image's label moves only the label | PASS |
 | ui.feature | A second label drag adds to the offset | PASS |
