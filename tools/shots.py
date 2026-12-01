@@ -7,7 +7,8 @@ import math
 import re
 import sys
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from playwright.sync_api import Browser, Locator, Page, Route, sync_playwright
@@ -23,14 +24,17 @@ SHOTS = ROOT / "out" / "shots"
 OPS_PATH = re.compile(r"/c/[^/]+/ops$")
 WIDTHS: dict[str, dict[str, int]] = {
     "desktop": {"width": 1440, "height": 900},
-    "narrow": {"width": 390, "height": 844},
-    "min": {"width": 640, "height": 900},
+    "reported": {"width": 1280, "height": 900},
     "compact": {"width": 800, "height": 900},
+    "min": {"width": 640, "height": 900},
+    "narrow": {"width": 390, "height": 844},
+    "tiny": {"width": 320, "height": 800},
 }
 CHAMBER_NAME = "The Iron Vault"
 LONG_CHAMBER_NAME = "The Drowned Hall of the Seventh Sealed Ossuary beneath the Ashen Abbey where the Iron Choir keeps its vigils until dawn."
 WRONG_OBOL = "not-an-obol"
 DANAKE = "obol-of-the-dead"
+WRONG_DANAKE = "not-a-danake"
 MEMBER_NAME = "Brother Anselm"
 TOO_LONG_MEMBER_NAME = "Brother Anselm of the Seventh Sealed Ossuary"
 REFUSED_LABEL = "Sealed crypt"
@@ -76,7 +80,9 @@ def landing_reveal(page: Page, server: ServerProcess) -> None:
     settle(page)
 
 
-def landing_pay(page: Page, server: ServerProcess) -> None:
+@contextmanager
+def danake_server(server: ServerProcess) -> Iterator[ServerProcess]:
+    """A second server, in its own directory, that gates creation behind the danake."""
     with tempfile.TemporaryDirectory(prefix="cudgelvtt-shots-danake-") as workdir:
         gated = ServerProcess(server.binary, Path(workdir))
         gated.configure("creation.mode", "danake")
@@ -84,12 +90,35 @@ def landing_pay(page: Page, server: ServerProcess) -> None:
         gated.start()
 
         try:
-            open_page(page, f"{gated.base}/")
-            page.locator("#create button").click()
-            page.locator("#pay").wait_for()
-            settle(page)
+            yield gated
         finally:
             gated.stop()
+
+
+def open_pay_step(page: Page, gated: ServerProcess) -> None:
+    open_page(page, f"{gated.base}/")
+    page.locator("#create button").click()
+    page.locator("#pay").wait_for()
+    settle(page)
+
+
+def landing_danake_initial(page: Page, server: ServerProcess) -> None:
+    with danake_server(server) as gated:
+        open_page(page, f"{gated.base}/")
+
+
+def landing_pay(page: Page, server: ServerProcess) -> None:
+    with danake_server(server) as gated:
+        open_pay_step(page, gated)
+
+
+def landing_pay_error(page: Page, server: ServerProcess) -> None:
+    with danake_server(server) as gated:
+        open_pay_step(page, gated)
+        page.locator('#pay input[name="danake"]').fill(WRONG_DANAKE)
+        page.get_by_role("button", name="Open the Chamber").click()
+        page.locator('#pay [role="alert"]').wait_for()
+        settle(page)
 
 
 def create_chamber(page: Page, base: str, name: str = CHAMBER_NAME) -> dict[str, str]:
@@ -641,7 +670,9 @@ SURFACES: dict[str, Capture] = {
     "landing-initial": landing_initial,
     "landing-error": landing_error,
     "landing-reveal": landing_reveal,
+    "landing-danake-initial": landing_danake_initial,
     "landing-pay": landing_pay,
+    "landing-pay-error": landing_pay_error,
     "landing-privacy": landing_privacy,
     "join-initial": join_initial,
     "join-error": join_error,

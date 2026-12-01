@@ -238,8 +238,13 @@
   visibility: hidden;
 }
 
+/* The inert pay step holds no space: the choice sets the panel's height, so the swap never moves it. */
+.threshold .entry.stepped > .step[inert] {
+  display: none;
+}
+
 .threshold .step-title {
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.25rem;
   font-family: var(--display-face);
   font-size: 1.9rem;
   font-weight: 400;
@@ -249,7 +254,7 @@
 }
 
 .threshold .step-lede {
-  margin: 0 0 1rem;
+  margin: 0 0 0.5rem;
   color: var(--ash);
   font-style: italic;
   text-align: center;
@@ -260,8 +265,8 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.5rem 1rem;
-  margin: 1.25rem 0 0;
-  padding-top: 0.9rem;
+  margin: 0.75rem 0 0;
+  padding-top: 0.5rem;
   border-top: 1px solid rgb(154 143 128 / 0.35);
 }
 

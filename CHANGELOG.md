@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - POIs can wear a mark — circle, square, triangle, diamond, star or cross — so the trap and the treasure tell themselves apart at a glance.
 - Labels can now span several lines and use note-style headings, bold words and rules.
 
+### Fixed
+
+- The landing page no longer grows taller just because the ferryman guards new chambers.
+
 ## [1.3.2] - 2026-11-30
 
 ### Changed
