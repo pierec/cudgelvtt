@@ -1,4 +1,4 @@
-export {};
+import "./pause-rivers-on-hide";
 
 const form = document.querySelector<HTMLFormElement>("form");
 const failure = document.querySelector<HTMLElement>('[role="alert"]');

@@ -1,5 +1,6 @@
 import { generateChamberName } from "../domain/chamber-names";
 import { createFailure, creationMode, creationRequest, GENERIC_CREATE_FAILURE } from "../domain/creation";
+import "./pause-rivers-on-hide";
 
 function required<T extends Element>(root: ParentNode, selector: string): T {
   const found = root.querySelector<T>(selector);

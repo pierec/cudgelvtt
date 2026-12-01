@@ -18,6 +18,84 @@ The work is in the public domain. The full-size source is kept at
 spec/design/605544slsdl.jpg; tools/derive_art.sh derives the embedded
 images from it.
 
+Threshold river artwork
+-----------------------
+
+The twelve threshold river derivatives are by John Dickson Batten
+(1860–1932). Each full-size source scan and its derivative is listed below;
+tools/derive_art.sh records the crop, resize and WebP encoding for each one.
+Original publication no later than 1919 places these works in the US public
+domain. Batten's death in 1932 places them in the public domain under life
+plus 70 years in the EU and Poland. No claim is made about their status in
+every jurisdiction. Labels identified as descriptive are not official titles.
+
+  client/src/look/art/river-left-01-open-book.webp
+  Source: spec/design/threshold-rivers/left-01-open-book.png
+  Open book in a dark wood (descriptive label), English Fairy Tales, p.74.
+  Commons metadata is dated 1892; the source edition is credited 1895.
+  Source page: https://commons.wikimedia.org/wiki/File:Page_74_illustration_in_English_Fairy_Tales.png
+
+  client/src/look/art/river-left-02-warning-to-children.webp
+  Source: spec/design/threshold-rivers/left-02-warning-to-children.png
+  A Warning to Children, More English Fairy Tales, p.184 (1894).
+  Source page: https://commons.wikimedia.org/wiki/File:Page_184_illustration_in_More_English_Fairy_Tales.png
+
+  client/src/look/art/river-left-03-princess-labam.webp
+  Source: spec/design/threshold-rivers/left-03-princess-labam.png
+  Princess Labam, frontispiece of Indian Fairy Tales (1892).
+  Source page: https://commons.wikimedia.org/wiki/File:Frontispiece_of_Indian_Fairy_Tales_(1892).png
+
+  client/src/look/art/river-left-04-sea-monster.webp
+  Source: spec/design/threshold-rivers/left-04-sea-monster.png
+  Sea monster beneath the stars (descriptive label), More Celtic Fairy
+  Tales, p.198 (1895).
+  Source page: https://commons.wikimedia.org/wiki/File:Page_198_illustration_in_More_Celtic_Fairy_Tales.png
+
+  client/src/look/art/river-left-05-dragons-teeth.webp
+  Source: spec/design/threshold-rivers/left-05-dragons-teeth.png
+  The Crop of the Dragon's Teeth, The Book of Wonder Voyages, p.55 (1919).
+  Source page: https://commons.wikimedia.org/wiki/File:The_book_of_wonder_voyages_-_page_55_inset.png
+
+  client/src/look/art/river-left-06-lion-man-thorns.webp
+  Source: spec/design/threshold-rivers/left-06-lion-man-thorns.png
+  Lion, man and thorns (descriptive label), Europa's Fairy Book, p.107
+  (1916).
+  Source page: https://commons.wikimedia.org/wiki/File:Illustration_at_page_107_in_Europa%27s_Fairy_Book.png
+
+  client/src/look/art/river-right-01-cauldron.webp
+  Source: spec/design/threshold-rivers/right-01-cauldron.png
+  Figure at a cauldron (descriptive label), Indian Fairy Tales, p.218
+  (1892).
+  Source page: https://commons.wikimedia.org/wiki/File:Illustration_inset_at_page_218_of_Indian_Fairy_Tales_(1892).png
+
+  client/src/look/art/river-right-02-golden-bird.webp
+  Source: spec/design/threshold-rivers/right-02-golden-bird.png
+  The golden bird apparition (descriptive label), frontispiece of More
+  Celtic Fairy Tales (1894).
+  Source page: https://commons.wikimedia.org/wiki/File:Frontispiece_in_More_Celtic_Fairy_Tales.png
+
+  client/src/look/art/river-right-03-swan-maidens.webp
+  Source: spec/design/threshold-rivers/right-03-swan-maidens.png
+  The Flight of the Swan Maidens, The Book of Wonder Voyages, p.173 (1919).
+  Source page: https://commons.wikimedia.org/wiki/File:The_book_of_wonder_voyages_-_page_173_inset.png
+
+  client/src/look/art/river-right-04-hasan-rejoins-wife.webp
+  Source: spec/design/threshold-rivers/right-04-hasan-rejoins-wife.png
+  Hasan Rejoins His Wife, The Book of Wonder Voyages, p.175 (1919).
+  Source page: https://commons.wikimedia.org/wiki/File:The_book_of_wonder_voyages_-_page_175_inset.png
+
+  client/src/look/art/river-right-05-dark-doorway.webp
+  Source: spec/design/threshold-rivers/right-05-dark-doorway.png
+  Figure before a dark doorway (descriptive label), Fairy Tales from the
+  Arabian Nights, p.147 (c.1915).
+  Source page: https://commons.wikimedia.org/wiki/File:Fairy_tales_from_the_Arabian_nights_-_Batten_illustration_at_page_147.png
+
+  client/src/look/art/river-right-06-aladdin-genie.webp
+  Source: spec/design/threshold-rivers/right-06-aladdin-genie.png
+  The genie in Aladdin (descriptive label), Fairy Tales from the Arabian
+  Nights, p.410 (c.1915).
+  Source page: https://commons.wikimedia.org/wiki/File:Fairy_tales_from_the_Arabian_nights_-_Batten_illustration_at_page_410.png
+
 Fonts
 -----
 

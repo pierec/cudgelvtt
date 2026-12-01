@@ -147,6 +147,9 @@ static_asset :: proc(name: string) -> (asset: Static_Asset, known: bool) {
 	case "board.js":
 		return client_asset("board.js"), true
 
+	case "shared.js":
+		return client_asset("shared.js"), true
+
 	case "board.css":
 		return client_asset("board.css"), true
 
@@ -167,6 +170,42 @@ static_asset :: proc(name: string) -> (asset: Static_Asset, known: bool) {
 
 	case "vanitas-hero.webp":
 		return client_asset("vanitas-hero.webp"), true
+
+	case "river-left-01-open-book.webp":
+		return client_asset("river-left-01-open-book.webp"), true
+
+	case "river-left-02-warning-to-children.webp":
+		return client_asset("river-left-02-warning-to-children.webp"), true
+
+	case "river-left-03-princess-labam.webp":
+		return client_asset("river-left-03-princess-labam.webp"), true
+
+	case "river-left-04-sea-monster.webp":
+		return client_asset("river-left-04-sea-monster.webp"), true
+
+	case "river-left-05-dragons-teeth.webp":
+		return client_asset("river-left-05-dragons-teeth.webp"), true
+
+	case "river-left-06-lion-man-thorns.webp":
+		return client_asset("river-left-06-lion-man-thorns.webp"), true
+
+	case "river-right-01-cauldron.webp":
+		return client_asset("river-right-01-cauldron.webp"), true
+
+	case "river-right-02-golden-bird.webp":
+		return client_asset("river-right-02-golden-bird.webp"), true
+
+	case "river-right-03-swan-maidens.webp":
+		return client_asset("river-right-03-swan-maidens.webp"), true
+
+	case "river-right-04-hasan-rejoins-wife.webp":
+		return client_asset("river-right-04-hasan-rejoins-wife.webp"), true
+
+	case "river-right-05-dark-doorway.webp":
+		return client_asset("river-right-05-dark-doorway.webp"), true
+
+	case "river-right-06-aladdin-genie.webp":
+		return client_asset("river-right-06-aladdin-genie.webp"), true
 
 	case "favicon.png":
 		return client_asset("favicon.png"), true

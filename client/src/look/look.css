@@ -92,6 +92,147 @@
   max-width: 26rem;
 }
 
+.threshold .river {
+  display: none;
+}
+
+@media (min-width: 64rem) and (prefers-reduced-motion: no-preference) {
+  .threshold .river {
+    position: fixed;
+    z-index: 0;
+    top: 0;
+    bottom: 0;
+    display: block;
+    width: clamp(9.6rem, 16vw, 17.6rem);
+    overflow: hidden;
+    background: var(--void);
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .threshold .river-left,
+  .threshold .river-right {
+    border-right: 1px solid rgb(154 143 128 / 0.38);
+    border-left: 1px solid rgb(154 143 128 / 0.38);
+  }
+
+  .threshold .river-left::before,
+  .threshold .river-right::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 6px;
+    right: 6px;
+    border-right: 2px solid rgb(154 143 128 / 0.22);
+    border-left: 2px solid rgb(154 143 128 / 0.22);
+    pointer-events: none;
+  }
+
+  .threshold .river-left {
+    left: clamp(1rem, 1.75vw, 2rem);
+  }
+
+  .threshold .river-right {
+    right: clamp(1rem, 1.75vw, 2rem);
+  }
+
+  .threshold .river-track {
+    will-change: transform;
+  }
+
+  .threshold .river-left .river-track {
+    animation: river-descend 240s linear 0s infinite normal both running;
+  }
+
+  .threshold .river-right .river-track {
+    animation: river-ascend 240s linear 0s infinite normal both running;
+  }
+
+  .threshold .river-set {
+    padding-bottom: 1px;
+  }
+
+  .threshold .river-art {
+    width: 100%;
+    aspect-ratio: 3 / 5;
+    border-bottom: 1px solid rgb(154 143 128 / 0.2);
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    opacity: 0.28;
+    filter: sepia(0.8) saturate(0.35) brightness(0.58) contrast(0.86);
+  }
+
+  .threshold .river-left-01-open-book {
+    background-image: url("./art/river-left-01-open-book.webp");
+  }
+
+  .threshold .river-left-02-warning-to-children {
+    background-image: url("./art/river-left-02-warning-to-children.webp");
+  }
+
+  .threshold .river-left-03-princess-labam {
+    background-image: url("./art/river-left-03-princess-labam.webp");
+  }
+
+  .threshold .river-left-04-sea-monster {
+    background-image: url("./art/river-left-04-sea-monster.webp");
+  }
+
+  .threshold .river-left-05-dragons-teeth {
+    background-image: url("./art/river-left-05-dragons-teeth.webp");
+  }
+
+  .threshold .river-left-06-lion-man-thorns {
+    background-image: url("./art/river-left-06-lion-man-thorns.webp");
+  }
+
+  .threshold .river-right-01-cauldron {
+    background-image: url("./art/river-right-01-cauldron.webp");
+  }
+
+  .threshold .river-right-02-golden-bird {
+    background-image: url("./art/river-right-02-golden-bird.webp");
+  }
+
+  .threshold .river-right-03-swan-maidens {
+    background-image: url("./art/river-right-03-swan-maidens.webp");
+  }
+
+  .threshold .river-right-04-hasan-rejoins-wife {
+    background-image: url("./art/river-right-04-hasan-rejoins-wife.webp");
+  }
+
+  .threshold .river-right-05-dark-doorway {
+    background-image: url("./art/river-right-05-dark-doorway.webp");
+  }
+
+  .threshold .river-right-06-aladdin-genie {
+    background-image: url("./art/river-right-06-aladdin-genie.webp");
+  }
+}
+
+@keyframes river-descend {
+  from {
+    transform: translate3d(0, calc(-100% / 3), 0);
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes river-ascend {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+
+  to {
+    transform: translate3d(0, calc(-100% / 3), 0);
+  }
+}
+
 .threshold .hero {
   aspect-ratio: 4 / 3;
   width: min(24rem, 100%);
