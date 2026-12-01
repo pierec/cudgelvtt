@@ -142,10 +142,10 @@ Feature: User interface
     Then the shape picker offers "rect, ellipse, poly"
 
   @UI-2c @poikinds @mapping @ui
-  Scenario: The POI shape picker offers point, rect and polygon
+  Scenario: The POI shape picker offers point, rect, ellipse and polygon
     Given a POI "Gate" at (100, 100) sized 10 by 10
     And Alice selected "Gate"
-    Then the shape picker offers "point, rect, poly"
+    Then the shape picker offers "point, rect, ellipse, poly"
 
   @UI-2c @mapping @ui
   Scenario: Picking a preset shape drops a polygon's points
@@ -171,6 +171,14 @@ Feature: User interface
     Then "Pool" has shape "poly" in Alice's model
     And "Pool" has 16 points in Alice's model
 
+  @UI-2d @poikinds @mapping @ui
+  Scenario: Picking polygon traces a POI ellipse with 16 vertices
+    Given an ellipse POI "Pool" at (100, 100) sized 40 by 20
+    And Alice selected "Pool"
+    When Alice picks shape "poly" in the popover
+    Then "Pool" has shape "poly" in Alice's model
+    And "Pool" has 16 points in Alice's model
+
   @UI-2e @poiicons @poikinds @mapping @ui
   Scenario Outline: Picking another shape keeps a POI's icon
     Given a POI "Gate" at (100, 100) sized 20 by 20 with icon "star"
@@ -180,9 +188,10 @@ Feature: User interface
     And "Gate" has icon "star" in Alice's model
 
     Examples:
-      | shape |
-      | point |
-      | poly  |
+      | shape   |
+      | point   |
+      | ellipse |
+      | poly    |
 
   @UI-92 @poiicons @mapping @ui
   Scenario: The icon picker offers none and six icons
@@ -463,6 +472,12 @@ Feature: User interface
     When Alice clicks (105, 105) with the select tool
     Then nothing is selected
 
+  @UI-7c @poikinds @mapping @ui
+  Scenario: A click in an ellipse POI's box corner selects nothing
+    Given an ellipse POI "Pool" at (100, 100) sized 100 by 100
+    When Alice clicks (105, 105) with the select tool
+    Then nothing is selected
+
   @UI-7c @mapping @ui
   Scenario: A click outside a POI's outline hits the object below
     Given a rect room "Hall" at (100, 100) sized 100 by 100
@@ -727,10 +742,15 @@ Feature: User interface
     Then the new image is at (105, 75) in Alice's model
 
   @UI-8e @poikinds @mapping @ui
-  Scenario: A moved POI smaller than the grid centers in its cell
-    Given a POI "Gate" at (100, 100) sized 5 by 5
+  Scenario Outline: A moved POI smaller than the grid centers in its cell
+    Given <article> <shape> POI "Gate" at (100, 100) sized 5 by 5
     When Alice drags "Gate" so its center lands at (133, 127)
     Then Alice's render list has the center of "Gate" at (135, 125)
+
+    Examples:
+      | article | shape   |
+      | a       | rect    |
+      | an      | ellipse |
 
   @UI-8e @poikinds @mapping @ui
   Scenario: A POI narrower than the grid centers across its column
@@ -1623,6 +1643,11 @@ Feature: User interface
     Given an ellipse room "Hall" at (100, 100) sized 200 by 120
     Then Alice's render list outlines "Hall" as an ellipse with radii 100 by 60 around (200, 160)
 
+  @UI-13b @UI-31 @poikinds @mapping @ui
+  Scenario: An ellipse POI is inscribed in its box
+    Given an ellipse POI "Altar" at (100, 100) sized 200 by 120
+    Then Alice's render list outlines "Altar" as an ellipse with radii 100 by 60 around (200, 160)
+
   @UI-15 @ui
   Scenario: A changed shape is redrawn
     Given a rect room "Hall" at (100, 100) sized 200 by 120
@@ -1956,6 +1981,12 @@ Feature: User interface
   @UI-17e @mapping @ui
   Scenario: A line stops at an ellipse's drawn outline
     Given an ellipse room "Pool" at (100, 100) sized 40 by 40
+    And a straight line "Rope" from (300, 300) to "Pool"
+    Then Alice's render list draws "Rope" through (300, 300) (134.142, 134.142)
+
+  @UI-17e @poikinds @mapping @ui
+  Scenario: A line stops at an ellipse POI's drawn outline
+    Given an ellipse POI "Pool" at (100, 100) sized 40 by 40
     And a straight line "Rope" from (300, 300) to "Pool"
     Then Alice's render list draws "Rope" through (300, 300) (134.142, 134.142)
 
@@ -2522,12 +2553,19 @@ Feature: User interface
     When Alice clicks (150, 150) with the POI tool
     Then the selection is the new POI
 
-  @UI-26c @UI-26d @mapping @ui
-  Scenario: A POI placed near a wall lands on the wall
+  @UI-26c @UI-26d @poikinds @mapping @ui
+  Scenario Outline: A POI placed near a wall lands on the wall
     Given a rect room "Hall" at (103, 100) sized 100 by 100
+    And Alice selected the POI tool
+    And Alice picked shape "<shape>" in the popover
     When Alice clicks (106, 147) with the POI tool
     Then Alice's render list has the center of the new POI at (103, 145)
     And the new POI is a child of "Hall" in Alice's model
+
+    Examples:
+      | shape   |
+      | rect    |
+      | ellipse |
 
   @UI-26c @UI-26d @mapping @ui
   Scenario: A POI placed just outside a room lands on its wall
@@ -3173,18 +3211,28 @@ Feature: User interface
     And "Altar" has size 0 by 0 in Alice's model
 
   @UI-31e @poikinds @mapping @ui
-  Scenario: Picking rect gives a point POI half a square
+  Scenario Outline: Picking a sized shape gives a point POI half a square
     Given a point POI "Well" at (150, 150)
     And Alice selected "Well"
-    When Alice picks shape "rect" in the popover
-    Then "Well" has shape "rect" in Alice's model
+    When Alice picks shape "<shape>" in the popover
+    Then "Well" has shape "<shape>" in Alice's model
     And "Well" is at (147.5, 147.5) in Alice's model
     And "Well" has size 5 by 5 in Alice's model
 
-  @UI-31f @poiicons @mapping @ui
-  Scenario: A POI's icon is drawn in ink over its fill
-    Given a POI "Statue" at (100, 100) sized 20 by 20 with color "#ff0000" and icon "circle"
+    Examples:
+      | shape   |
+      | rect    |
+      | ellipse |
+
+  @UI-31f @poiicons @poikinds @mapping @ui
+  Scenario Outline: A POI's icon is drawn in ink over its fill
+    Given <article> <shape> POI "Statue" at (100, 100) sized 20 by 20 with color "#ff0000" and icon "circle"
     Then Alice's canvas shows ink at the center of "Statue"
+
+    Examples:
+      | article | shape   |
+      | a       | rect    |
+      | an      | ellipse |
 
   @UI-31g @UI-13 @poiicons @mapping @ui
   Scenario: A rect POI's icon is centered on its box
@@ -3578,6 +3626,13 @@ Feature: User interface
     When Alice clicks (150, 150) with the POI tool
     Then the new POI has shape "point" in Alice's model
 
+  @UI-2 @UI-33c @poikinds @mapping @ui
+  Scenario: A dragged ellipse POI keeps its shape
+    Given Alice selected the POI tool
+    And Alice picked shape "ellipse" in the popover
+    When Alice drags a box with the POI tool from (100, 100) to (200, 160)
+    Then the new POI has shape "ellipse" in Alice's model
+
   @UI-33c @mapping @ui
   Scenario: A color chosen for the POI tool colors the placed POI
     Given Alice selected the POI tool
@@ -3728,6 +3783,17 @@ Feature: User interface
     And Alice typed height 10 in the popover
     When Alice clicks (133, 147) with the POI tool
     Then Alice's model contains a POI at (123, 142) sized 20 by 10
+
+  @UI-26 @UI-33b @UI-33c @poikinds @mapping @ui
+  Scenario: The POI tool places an ellipse of its typed size
+    Given Alice turned snapping off
+    And Alice selected the POI tool
+    And Alice picked shape "ellipse" in the popover
+    And Alice typed width 20 in the popover
+    And Alice typed height 10 in the popover
+    When Alice clicks (133, 147) with the POI tool
+    Then the new POI has shape "ellipse" in Alice's model
+    And Alice's model contains a POI at (123, 142) sized 20 by 10
 
   @UI-33c @mapping @ui
   Scenario: A dragged room ignores the room tool's size

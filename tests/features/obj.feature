@@ -474,6 +474,12 @@ Feature: Object model
     Then Bob receives "Statue" with props "shape, label, color"
     And "Statue" has shape "rect"
 
+  @OBJ-15 @poikinds @mapping @http
+  Scenario: An ellipse POI carries its shape
+    When Alice adds an ellipse POI "Altar" at (0, 0) sized 20 by 20
+    Then Bob receives "Altar" with props "shape, label, color"
+    And "Altar" has shape "ellipse"
+
   @OBJ-15 @OBJ-16 @poikinds @mapping @http
   Scenario: A polygon POI carries its points
     When Alice adds a poly POI "Altar" at (0, 0) sized 20 by 20 with points (0, 0) (1, 0.5) (0, 1)

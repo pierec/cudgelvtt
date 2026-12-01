@@ -254,9 +254,14 @@ Feature: Operations
       | -1 | 10 |
 
   @OPS-10n @poikinds @mapping @http
-  Scenario: A rect POI without a size is rejected
-    When Alice adds a rect POI "Gate" at (40, 30) sized 0 by 0
+  Scenario Outline: A sized POI without a size is rejected
+    When Alice adds <article> <shape> POI "Gate" at (40, 30) sized 0 by 0
     Then the op is rejected with status 422 and code "invalid_size"
+
+    Examples:
+      | article | shape   |
+      | a       | rect    |
+      | an      | ellipse |
 
   @OPS-10o @http
   Scenario Outline: A malformed op is rejected
@@ -276,11 +281,6 @@ Feature: Operations
   @OPS-10o @poikinds @mapping @http
   Scenario: A point room is rejected
     When Alice adds a point room "Hall" at (0, 0) sized 40 by 20
-    Then the op is rejected with status 400 and code "invalid_payload"
-
-  @OPS-10o @poikinds @mapping @http
-  Scenario: An ellipse POI is rejected
-    When Alice adds an ellipse POI "Altar" at (0, 0) sized 20 by 20
     Then the op is rejected with status 400 and code "invalid_payload"
 
   @OPS-10o @OBJ-15c @poiicons @mapping @http
@@ -410,6 +410,11 @@ Feature: Operations
   @OPS-10z @mapping @http
   Scenario: Only a polygon carries points
     When Alice adds a rect room "Hall" at (0, 0) sized 40 by 20 with points (0, 0) (1, 0) (0.5, 1)
+    Then the op is rejected with status 422 and code "invalid_polygon"
+
+  @OPS-10z @poikinds @mapping @http
+  Scenario: An ellipse POI carrying points is rejected
+    When Alice adds an ellipse POI "Altar" at (0, 0) sized 20 by 20 with points (0, 0) (1, 0) (0.5, 1)
     Then the op is rejected with status 422 and code "invalid_polygon"
 
   @OPS-10z @mapping @http

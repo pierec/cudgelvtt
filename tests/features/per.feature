@@ -117,6 +117,14 @@ Feature: Persistence
     And Alice reconnects
     Then Alice's snapshot has "Statue" with icon "triangle"
 
+  @PER-3 @OBJ-15 @poikinds @http
+  Scenario: A restart keeps an ellipse POI's shape
+    Given a chamber with Alice connected
+    And an ellipse POI "Altar" at (0, 0) sized 20 by 20
+    When the server restarts
+    And Alice reconnects
+    Then Alice's snapshot has "Altar" with shape "ellipse"
+
   @PER-3 @OBJ-18 @http
   Scenario: A restart keeps a frame and its children
     Given a chamber with Alice connected
