@@ -1,6 +1,6 @@
 # 0065. POIs share the ellipse shape
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-01
 
 ## Context
