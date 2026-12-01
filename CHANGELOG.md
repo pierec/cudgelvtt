@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-01
+
 ### Added
 
 - POIs can wear a mark — circle, square, triangle, diamond, star or cross — so the trap and the treasure tell themselves apart at a glance.
@@ -101,7 +103,8 @@ The doors creak open. One small binary, one shared board, and nothing standing b
 - For the keeper of the server: one self-contained binary with embedded storage, a plain config file, a quiet log, and optional Prometheus metrics.
 - The landing page, a chamber's door and the help name the version that is running, and so does `cudgelvtt --version`.
 
-[unreleased]: https://github.com/pierec/cudgel-vtt/compare/v1.3.2...HEAD
+[unreleased]: https://github.com/pierec/cudgel-vtt/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.4.0
 [1.3.2]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.3.2
 [1.3.1]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.3.1
 [1.3.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.3.0
