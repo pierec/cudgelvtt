@@ -157,18 +157,6 @@ Run every Python script and pytest through `uv run` (for example `uv run tools/c
 
 ### The development loop
 
-Each change gets its own `feat/` or `fix/` branch off `main`.
+Behavior changes are spec-first: agree on the change, express it in the spec and acceptance scenarios, implement it, have the result reviewed, and run `make gate FINAL=1` before merging. Each change lives on its own branch off `main`.
 
-With `Claude Code`, `/change <description>` runs the loop below and stops when the branch is ready to merge. With `pi`, use `/skill:change <description>`. Start uncertain UI work with `/experiment <idea>` (or `/skill:experiment` in `pi`) to explore variants in isolated worktrees; it hands a prompt to the change loop rather than a mergeable branch. By hand:
-
-1. Agree on the change, then write its spec statements, scenarios, and step definitions.
-2. Confirm the new scenarios fail for the right reason: missing behavior, not harness noise.
-3. Implement the smallest change that makes them pass.
-4. Run the scenarios, then their feature file.
-5. Have someone independent review the diff.
-6. Run `make gate`, then commit the change and the regenerated `acceptance.md`. The branch's last change can skip this step, because step 7 gates it.
-7. Before merging, run `make gate FINAL=1`, which also requires every scenario green and nothing parked, then commit the `acceptance.md` it regenerated.
-
-Run `make gate` rather than `make spec-coverage` before committing. A narrow test run covers only part of the suite, and the pre-commit hook rejects a matrix that drops earlier passes.
-
-The gate always runs the type checks, unit and tool tests, lockfile checks and step lint. It builds and runs the acceptance suite only when a changed path can reach them. Docs, agent skills, ADRs and standalone tools cannot; product code, tests, build files, `VERSION`, the lockfiles and any unlisted path can. When it skips the suite, it says so and leaves `acceptance.md` as it is. `make gate FULL=1` forces a full run.
+`Claude Code` and `pi` automate this workflow with `/change` (or `/skill:change` in `pi`). Use `/experiment` for uncertain ideas, `/tidy-branch` to clean up branch history, and `/release` to cut a release. See **Agent harnesses** above for the harness-specific commands.
