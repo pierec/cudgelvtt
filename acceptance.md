@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 671/671. Scenarios passing: 1284/1284.
+IDs green: 672/672. Scenarios passing: 1292/1292.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -139,7 +139,7 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | OBJ-14c | GREEN | 2 | http |
 | OBJ-14d | GREEN | 4 | http |
 | OBJ-14e | GREEN | 1 | http |
-| OBJ-15 | GREEN | 5 | http |
+| OBJ-15 | GREEN | 7 | http |
 | OBJ-15b | GREEN | 3 | http, ui |
 | OBJ-15c | GREEN | 6 | http |
 | OBJ-16 | GREEN | 3 | http, ui |
@@ -226,14 +226,14 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | OPS-10j | GREEN | 1 | http |
 | OPS-10l | GREEN | 1 | http |
 | OPS-10n | GREEN | 4 | http |
-| OPS-10o | GREEN | 15 | http |
+| OPS-10o | GREEN | 14 | http |
 | OPS-10q | GREEN | 1 | http |
 | OPS-10r | GREEN | 1 | http |
 | OPS-10s | GREEN | 2 | http |
 | OPS-10t | GREEN | 3 | http |
 | OPS-10x | GREEN | 3 | http |
 | OPS-10y | GREEN | 4 | http |
-| OPS-10z | GREEN | 5 | http |
+| OPS-10z | GREEN | 6 | http |
 | OPS-11 | GREEN | 1 | http |
 | OPS-12 | GREEN | 3 | http |
 | OPS-12b | GREEN | 1 | http |
@@ -320,7 +320,7 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | PER-2c | GREEN | 1 | http |
 | PER-2e | GREEN | 1 | http |
 | PER-2f | GREEN | 1 | http |
-| PER-3 | GREEN | 12 | http |
+| PER-3 | GREEN | 13 | http |
 | PER-3b | GREEN | 2 | http |
 | PER-4 | GREEN | 2 | http |
 | PER-4b | GREEN | 2 | http |
@@ -394,10 +394,10 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | UI-1c | GREEN | 2 | ui |
 | UI-1d | GREEN | 3 | ui |
 | UI-1e | GREEN | 2 | ui |
-| UI-2 | GREEN | 1 | ui |
+| UI-2 | GREEN | 2 | ui |
 | UI-2b | GREEN | 3 | ui |
 | UI-2c | GREEN | 3 | ui |
-| UI-2d | GREEN | 2 | ui |
+| UI-2d | GREEN | 3 | ui |
 | UI-2e | GREEN | 1 | ui |
 | UI-92 | GREEN | 3 | ui |
 | UI-92b | GREEN | 2 | ui |
@@ -416,7 +416,7 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | UI-5g | GREEN | 2 | ui |
 | UI-7 | GREEN | 2 | ui |
 | UI-7d | GREEN | 2 | ui |
-| UI-7c | GREEN | 5 | ui |
+| UI-7c | GREEN | 6 | ui |
 | UI-68 | GREEN | 5 | ui |
 | UI-68b | GREEN | 1 | ui |
 | UI-68c | GREEN | 1 | ui |
@@ -443,6 +443,7 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | UI-11 | GREEN | 4 | ui |
 | UI-12 | GREEN | 4 | http, ui |
 | UI-13 | GREEN | 14 | ui |
+| UI-13b | GREEN | 1 | ui |
 | UI-14 | GREEN | 3 | ui |
 | UI-14b | GREEN | 2 | ui |
 | UI-14d | GREEN | 1 | ui |
@@ -456,7 +457,7 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | UI-16e | GREEN | 1 | ui |
 | UI-17 | GREEN | 5 | ui |
 | UI-17d | GREEN | 3 | ui |
-| UI-17e | GREEN | 5 | ui |
+| UI-17e | GREEN | 6 | ui |
 | UI-22 | GREEN | 3 | ui |
 | UI-22b | GREEN | 3 | ui |
 | UI-22c | GREEN | 2 | ui |
@@ -482,7 +483,7 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | UI-25b | GREEN | 3 | ui |
 | UI-25c | GREEN | 2 | ui |
 | UI-25d | GREEN | 1 | ui |
-| UI-26 | GREEN | 6 | ui |
+| UI-26 | GREEN | 7 | ui |
 | UI-26h | GREEN | 3 | ui |
 | UI-26b | GREEN | 3 | ui |
 | UI-26c | GREEN | 11 | ui |
@@ -502,7 +503,7 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | UI-30 | GREEN | 5 | ui |
 | UI-30b | GREEN | 1 | ui |
 | UI-30c | GREEN | 1 | ui |
-| UI-31 | GREEN | 9 | ui |
+| UI-31 | GREEN | 10 | ui |
 | UI-31d | GREEN | 3 | ui |
 | UI-31e | GREEN | 2 | ui |
 | UI-31f | GREEN | 1 | ui |
@@ -516,8 +517,8 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | UI-32 | GREEN | 1 | ui |
 | UI-32b | GREEN | 3 | ui |
 | UI-33 | GREEN | 8 | ui |
-| UI-33b | GREEN | 2 | ui |
-| UI-33c | GREEN | 10 | ui |
+| UI-33b | GREEN | 3 | ui |
+| UI-33c | GREEN | 12 | ui |
 | UI-33d | GREEN | 9 | ui |
 | UI-33e | GREEN | 1 | ui |
 | UI-33f | GREEN | 2 | ui |
@@ -1085,6 +1086,7 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | obj.feature | A line without bends carries no bends | PASS |
 | obj.feature | A line with a size is rejected | PASS |
 | obj.feature | A POI carries its props | PASS |
+| obj.feature | An ellipse POI carries its shape | PASS |
 | obj.feature | A polygon POI carries its points | PASS |
 | obj.feature | A point POI has no size | PASS |
 | obj.feature | A point POI with a size is rejected | PASS |
@@ -1126,10 +1128,9 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | ops.feature | An unknown kind is rejected | PASS |
 | ops.feature | A meta patch naming a grid period is rejected | PASS |
 | ops.feature | A non-positive size is rejected | PASS |
-| ops.feature | A rect POI without a size is rejected | PASS |
+| ops.feature | A sized POI without a size is rejected | PASS |
 | ops.feature | A malformed op is rejected | PASS |
 | ops.feature | A point room is rejected | PASS |
-| ops.feature | An ellipse POI is rejected | PASS |
 | ops.feature | A malformed POI icon is rejected | PASS |
 | ops.feature | Only a POI carries an icon | PASS |
 | ops.feature | An unknown line weight or dash is rejected | PASS |
@@ -1145,6 +1146,7 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | ops.feature | A polygon may have 3 to 64 points | PASS |
 | ops.feature | A polygon point lies within the box | PASS |
 | ops.feature | Only a polygon carries points | PASS |
+| ops.feature | An ellipse POI carrying points is rejected | PASS |
 | ops.feature | A shape changed away from a polygon must drop its points | PASS |
 | ops.feature | An image must reference a stored upload | PASS |
 | ops.feature | An image without a label is rejected | PASS |
@@ -1170,6 +1172,7 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | per.feature | A restart preserves objects | PASS |
 | per.feature | A restart keeps a line's decorations | PASS |
 | per.feature | A restart keeps a POI's icon | PASS |
+| per.feature | A restart keeps an ellipse POI's shape | PASS |
 | per.feature | A restart keeps a frame and its children | PASS |
 | per.feature | A restart keeps a cascaded delete | PASS |
 | per.feature | A restart preserves chamber meta | PASS |
@@ -1363,10 +1366,11 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | ui.feature | The popover changes a room shape | PASS |
 | ui.feature | The popover changes a fill color | PASS |
 | ui.feature | The shape picker offers rect, ellipse and polygon | PASS |
-| ui.feature | The POI shape picker offers point, rect and polygon | PASS |
+| ui.feature | The POI shape picker offers point, rect, ellipse and polygon | PASS |
 | ui.feature | Picking a preset shape drops a polygon's points | PASS |
 | ui.feature | Picking polygon turns a rect into its corners | PASS |
 | ui.feature | Picking polygon traces an ellipse with 16 vertices | PASS |
+| ui.feature | Picking polygon traces a POI ellipse with 16 vertices | PASS |
 | ui.feature | Picking another shape keeps a POI's icon | PASS |
 | ui.feature | The icon picker offers none and six icons | PASS |
 | ui.feature | The popover of a selected point POI shows its icon | PASS |
@@ -1405,6 +1409,7 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | ui.feature | Shift-click extends the selection | PASS |
 | ui.feature | Shift-click on a selected object deselects it | PASS |
 | ui.feature | A click in an ellipse's box corner selects nothing | PASS |
+| ui.feature | A click in an ellipse POI's box corner selects nothing | PASS |
 | ui.feature | A click outside a POI's outline hits the object below | PASS |
 | ui.feature | A click inside a polygon's outline selects it | PASS |
 | ui.feature | A click inside a polygon's box but outside its outline selects nothing | PASS |
@@ -1569,6 +1574,7 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | ui.feature | Grid lines show over a room fill | PASS |
 | ui.feature | A POI covers grid lines inside a room | PASS |
 | ui.feature | An ellipse room is inscribed in its box | PASS |
+| ui.feature | An ellipse POI is inscribed in its box | PASS |
 | ui.feature | A changed shape is redrawn | PASS |
 | ui.feature | A room shows its label | PASS |
 | ui.feature | A relabelled room shows its new label | PASS |
@@ -1615,6 +1621,7 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | ui.feature | A line without bends is one segment | PASS |
 | ui.feature | A line without bends stops at its room's outline | PASS |
 | ui.feature | A line stops at an ellipse's drawn outline | PASS |
+| ui.feature | A line stops at an ellipse POI's drawn outline | PASS |
 | ui.feature | Dragging a bend handle moves the bend | PASS |
 | ui.feature | A dragged bend keeps its exact position | PASS |
 | ui.feature | Undoing a bend drag restores the bend | PASS |
@@ -1767,7 +1774,7 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | ui.feature | A click on a point POI's dot selects it | PASS |
 | ui.feature | A line end released on a point POI's dot attaches to it | PASS |
 | ui.feature | Picking point collapses a POI to the center of its box | PASS |
-| ui.feature | Picking rect gives a point POI half a square | PASS |
+| ui.feature | Picking a sized shape gives a point POI half a square | PASS |
 | ui.feature | A POI's icon is drawn in ink over its fill | PASS |
 | ui.feature | A rect POI's icon is centered on its box | PASS |
 | ui.feature | A polygon POI's icon sits on its centroid | PASS |
@@ -1823,6 +1830,7 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | ui.feature | A placing tool's options replace the selection's properties | PASS |
 | ui.feature | A shape chosen for the room tool shapes the drawn room | PASS |
 | ui.feature | A shape chosen for the POI tool shapes the placed POI | PASS |
+| ui.feature | A dragged ellipse POI keeps its shape | PASS |
 | ui.feature | A color chosen for the POI tool colors the placed POI | PASS |
 | ui.feature | An icon chosen for the POI tool marks the placed POI | PASS |
 | ui.feature | A dash chosen for the line tool styles the drawn line | PASS |
@@ -1842,6 +1850,7 @@ IDs green: 671/671. Scenarios passing: 1284/1284.
 | ui.feature | The room tool's size starts at 40 by 30 | PASS |
 | ui.feature | The POI tool's size starts at 5 by 5 | PASS |
 | ui.feature | A placed POI takes the POI tool's typed size | PASS |
+| ui.feature | The POI tool places an ellipse of its typed size | PASS |
 | ui.feature | A dragged room ignores the room tool's size | PASS |
 | ui.feature | A non-positive tool size is refused | PASS |
 | ui.feature | Resizing a selected room leaves the room tool's size | PASS |
