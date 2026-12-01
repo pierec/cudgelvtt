@@ -283,16 +283,14 @@ if_none_match_accepts_lists_weak_tags_and_any :: proc(t: ^testing.T) {
 }
 
 @(test)
-every_page_preloads_the_fonts_above_its_fold :: proc(t: ^testing.T) {
-	fonts := []string{"pirata-one.woff2", "im-fell-english.woff2", "courier-prime.woff2"}
+every_page_preloads_the_fonts :: proc(t: ^testing.T) {
+	fonts := []string{"pirata-one.woff2", "im-fell-english.woff2", "im-fell-english-italic.woff2", "courier-prime.woff2"}
 
 	for page in ([]string{LANDING_PAGE, JOIN_PAGE, BOARD_SHELL_PAGE}) {
 		for name in fonts {
 			preload := strings.concatenate({`<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/`, name, `">`}, context.temp_allocator)
 			testing.expectf(t, strings.contains(page, preload), "a page does not preload %s", name)
 		}
-
-		testing.expect(t, !strings.contains(page, "im-fell-english-italic.woff2"))
 	}
 }
 

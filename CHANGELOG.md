@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The landing page's welcome no longer jumps before settling in.
+
 ## [1.6.0] - 2026-12-01
 
 ### Added
