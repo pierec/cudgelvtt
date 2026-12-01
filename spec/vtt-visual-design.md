@@ -610,3 +610,18 @@ during Phase A — Playwright's `exact=True` is case-sensitive. The current
     Rule weight, halos, patches, the editor and the plain-label comparison are
     reviewed through `tools/shots.py` screenshots, not scenarios. This amends
     35 and 45.
+
+## Decisions taken (2026-12-01, landing mode parity)
+
+52. **One threshold in either creation mode.** Before creation begins, the
+    landing page's entry panel and everything below it have the same size and
+    position in free and danake modes at every viewport width; the inactive
+    payment step contributes nothing to layout. The panel keeps its size and
+    position through the choice/payment swap at desktop and the standard narrow
+    width, using comfortable, content-driven spacing rather than a fixed height
+    or clipping. At extreme widths where wrapped payment content cannot fit
+    comfortably, it may grow to fit. A refused-danake alert may likewise grow
+    the panel; decision 42's stability guarantee covers the swap, not alert
+    appearance. The existing focus, creation, refusal, Back and Escape behavior
+    is unchanged. This amends 42. The parity, swap, narrow layout and error
+    state are reviewed through `tools/shots.py` screenshots, not scenarios.
