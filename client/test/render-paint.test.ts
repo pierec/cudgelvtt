@@ -8,7 +8,7 @@ import { DEFAULT_PALETTE } from "../src/render/palette";
 import { CHANGED_ALPHA, DELETING_ALPHA, draw, markLook, needsIconHalo } from "../src/render/paint";
 import type { Overlays, Scene } from "../src/render/paint";
 import { PX_PER_UNIT } from "../src/domain/view";
-import { LINE_DASH_PIXELS, POI_LABEL_SIZE } from "../src/render/style";
+import { LINE_DASH_PIXELS, POI_LABEL_SIZE, SELECTION_COLOR } from "../src/render/style";
 import { line, objectsOf, poi, point, room } from "./domain-fixtures";
 
 const NO_OVERLAYS: Overlays = { selection: [], handles: [], drawing: null, sizeReadout: null, marquee: null, stroke: null };
@@ -249,6 +249,17 @@ describe("canvas paint of a beckon", () => {
   });
 });
 
+describe("canvas paint of selection", () => {
+  it("marks an ellipse POI by its box", () => {
+    const objects = objectsOf(poi("p", 0, 0, { w: 20, h: 20 }, { shape: "ellipse" }));
+    const { context, strokes } = recorder();
+
+    draw(context as unknown as CanvasRenderingContext2D, sceneOf(layout(objects, (text) => text.length * 5), objects), { ...NO_OVERLAYS, selection: ["p"] }, STILL);
+
+    expect(strokes.find((stroke) => stroke.color === SELECTION_COLOR)?.paths).toBe(1);
+  });
+});
+
 describe("canvas paint of POI icons", () => {
   it("paints a point POI's icon in its color in place of its dot, outlined in ink", () => {
     const objects = objectsOf({ ...point("w", 10, 10), props: { shape: "point", label: "", color: "#ff0000", icon: "star" } });
@@ -258,6 +269,15 @@ describe("canvas paint of POI icons", () => {
 
     expect(fills.map((fill) => fill.color)).toEqual(["#ff0000"]);
     expect(strokes.at(-1)).toMatchObject({ color: DEFAULT_PALETTE.outline, width: 1 / PX_PER_UNIT });
+  });
+
+  it("paints an ellipse POI's icon in ink over its fill", () => {
+    const objects = objectsOf(poi("p", 0, 0, { w: 20, h: 20 }, { color: "#ff0000", shape: "ellipse", icon: "circle" }));
+    const { context, fills } = recorder();
+
+    draw(context as unknown as CanvasRenderingContext2D, sceneOf(layout(objects, (text) => text.length * 5), objects), NO_OVERLAYS, STILL);
+
+    expect(fills.map((fill) => fill.color)).toEqual(["#ff0000", DEFAULT_PALETTE.text]);
   });
 
   it("paints a box POI's icon in ink, haloed in paper only on a dark fill", () => {

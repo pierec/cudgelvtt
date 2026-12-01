@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- POIs can now be circles or ellipses, with independent width and height.
+
 ## [1.4.0] - 2026-12-01
 
 ### Added

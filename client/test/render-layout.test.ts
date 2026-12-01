@@ -34,11 +34,14 @@ describe("layout of rooms and POIs", () => {
     expect(item.outline[0]?.x).toBeCloseTo(60);
   });
 
-  it("gives an ellipse radii and an empty outline", () => {
-    const item = only<OutlinedItem>(layout(objectsOf(room("s", 0, 0, 80, 40, {}, { shape: "ellipse" })), textMeasure));
+  it("gives an ellipse room or POI radii and an empty outline", () => {
+    const roomItem = only<OutlinedItem>(layout(objectsOf(room("s", 0, 0, 80, 40, {}, { shape: "ellipse" })), textMeasure));
+    const poiItem = only<OutlinedItem>(layout(objectsOf(poi("p", 0, 0, { w: 80, h: 40 }, { shape: "ellipse" })), textMeasure));
 
-    expect(item.radii).toEqual({ x: 40, y: 20 });
-    expect(item.outline).toEqual([]);
+    expect(roomItem.radii).toEqual({ x: 40, y: 20 });
+    expect(roomItem.outline).toEqual([]);
+    expect(poiItem.radii).toEqual({ x: 40, y: 20 });
+    expect(poiItem.outline).toEqual([]);
   });
 
   it("gives a polygon its vertices", () => {

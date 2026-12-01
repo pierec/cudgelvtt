@@ -1224,6 +1224,7 @@ projected_objects_load_back_with_their_props :: proc(t: ^testing.T) {
 		{id = "altar", kind = .poi, x = 5, y = 6, w = 7, h = 8, z = 5, props = core.Poi_Props{shape = .poly, color = "#9fc5e8", points = vertices, icon = .star}},
 		{id = "gate", kind = .poi, parent = "hall", x = 5, y = 5, w = 10, h = 10, z = 6, props = core.Poi_Props{shape = .rect, label = "Gate", color = "#c9a66b", label_at = core.Label_Offset{0, 8}}},
 		{id = "statue", kind = .poi, x = 15, y = 5, z = 7, props = core.Poi_Props{shape = .point, label = "Statue", color = "#c9a66b", icon = .cross}},
+		{id = "pool", kind = .poi, x = 20, y = 10, w = 30, h = 20, z = 8, props = core.Poi_Props{shape = .ellipse, label = "Pool", color = "#9fc5e8"}},
 		{id = "keep", kind = .frame, x = 0, y = 0, w = 200, h = 150, z = 9, props = core.Frame_Props{.hair, .dotted, "#4a4036", "Keep", core.Label_Offset{4, 2}}},
 	}
 	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(1, {upserted = written}))

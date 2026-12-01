@@ -54,6 +54,12 @@ a_poi_carries_its_shape :: proc(t: ^testing.T) {
 	testing.expect_value(t, failure, Op_Parse_Failure.none)
 	testing.expect_value(t, op.object.?.props.(core.Poi_Props).shape, core.Poi_Shape.point)
 	testing.expect_value(t, op.object.?.props.(core.Poi_Props).icon, nil)
+
+	ellipse, ellipse_failure := parsed_op(t, `{"op_id":"e","type":"add","object":{"id":"e","kind":"poi","x":1,"y":2,"w":20,"h":10,"props":{"shape":"ellipse","label":"Pool","color":"#000000"}}}`)
+
+	testing.expect_value(t, ellipse_failure, Op_Parse_Failure.none)
+	testing.expect_value(t, ellipse.object.?.props.(core.Poi_Props).shape, core.Poi_Shape.ellipse)
+	testing.expect(t, strings.contains(marshalled_op(ellipse), `"shape":"ellipse"`))
 }
 
 @(test)
@@ -81,9 +87,7 @@ malformed_ops_are_invalid_payloads :: proc(t: ^testing.T) {
 		`{"op_id":"o","type":"update","id":"a","patch":{"x":1}}`,
 		`{"op_id":"o","type":"update","id":"a","kind":3,"patch":{"x":1}}`,
 		`{"op_id":"o","type":"update","id":"a","kind":"note","patch":{"props":{"shape":"rect","label":"","color":"#000000"}}}`,
-		`{"op_id":"o","type":"update","id":"a","kind":"poi","patch":{"props":{"shape":"ellipse","label":"","color":"#000000"}}}`,
 		`{"op_id":"o","type":"update","id":"a","kind":"room","patch":{"props":{"shape":"point","label":"","color":"#000000"}}}`,
-		`{"op_id":"o","type":"add","object":{"id":"a","kind":"poi","x":0,"y":0,"w":10,"h":10,"props":{"shape":"ellipse","label":"","color":"#000000"}}}`,
 		`{"op_id":"o","type":"add","object":{"id":"a","kind":"room","x":0,"y":0,"w":10,"h":10,"props":{"shape":"point","label":"","color":"#000000"}}}`,
 		`{"op_id":"o","type":"delete","id":"a","extra":1}`,
 		`{"op_id":"o","type":"explode"}`,

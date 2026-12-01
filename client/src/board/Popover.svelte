@@ -27,7 +27,7 @@
   const POLYGON = { value: "poly", text: "polygon" };
   const SHAPES: Record<string, readonly { value: string; text: string }[]> = {
     room: [{ value: "rect", text: "rect" }, { value: "ellipse", text: "ellipse" }, POLYGON],
-    poi: [{ value: "point", text: "point" }, { value: "rect", text: "rect" }, POLYGON],
+    poi: [{ value: "point", text: "point" }, { value: "rect", text: "rect" }, { value: "ellipse", text: "ellipse" }, POLYGON],
   };
   // Each weight's and dash's sample, drawn as the board draws it, in a 28 × 10 box.
   const DASH_SAMPLE: Record<string, { dash: string; cap: "butt" | "round"; width: number }> = {
@@ -38,7 +38,7 @@
   const TOOL_KINDS = ["room", "frame", "poi", "line"] as const;
   const NO_ICON = "none";
   const ICON_CHOICES = [NO_ICON, ...POI_ICONS] as const;
-  const PLACED_SHAPES: Record<string, readonly string[]> = { room: ["rect", "ellipse"], poi: ["rect"] };
+  const PLACED_SHAPES: Record<string, readonly string[]> = { room: ["rect", "ellipse"], poi: ["rect", "ellipse"] };
 
   let colorField: HTMLInputElement;
 

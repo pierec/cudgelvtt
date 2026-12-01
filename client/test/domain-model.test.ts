@@ -4,6 +4,7 @@ import {
   applyOpEvent,
   applyPresence,
   applySnapshot,
+  applyToObjects,
   changedProps,
   createModel,
   createPreview,
@@ -221,7 +222,7 @@ describe("new objects", () => {
     const style = { shape: "ellipse", color: "#123456" };
 
     expect(newBox("room", "r", { x: 0, y: 0 }, { x: 1, y: 1 }, style).props).toMatchObject(style);
-    expect(newPoi("f", { x: 5, y: 5 }, { color: "#123456", shape: "ellipse" }).props).toEqual({ shape: "rect", label: "", color: "#123456" });
+    expect(newPoi("f", { x: 5, y: 5 }, { color: "#123456", shape: "ellipse" }).props).toEqual({ shape: "ellipse", label: "", color: "#123456" });
 
     expect(newBox("room", "r", { x: 0, y: 0 }, { x: 4, y: 2 }, { shape: "poly" }).props).toMatchObject({ shape: "poly", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] });
 
@@ -398,18 +399,36 @@ describe("withIcon", () => {
 
 describe("shapePatch", () => {
   it("collapses a POI picked as a point to the center of its box", () => {
-    expect(shapePatch(poi("a", 100, 100, { w: 20, h: 20 }), "point")).toEqual({ x: 110, y: 110, w: 0, h: 0, props: { shape: "point", label: "", color: "#c9a66b" } });
+    expect(shapePatch(poi("a", 100, 100, { w: 20, h: 20 }), "point")).toEqual({ parent: "", x: 110, y: 110, w: 0, h: 0, props: { shape: "point", label: "", color: "#c9a66b" } });
   });
 
-  it("gives a point picked as a rect or polygon a box half a grid period square around it", () => {
+  it("keeps shape conversions in their parent's coordinates when a reparent lands first", () => {
+    const conversions = [
+      { object: poi("sized", 10, 20, { parent: "old", w: 20, h: 20 }, { shape: "ellipse" }), shape: "point", expected: { x: 20, y: 30, w: 0, h: 0 } },
+      { object: point("point", 20, 30, { parent: "old" }), shape: "ellipse", expected: { x: 17.5, y: 27.5, w: 5, h: 5 } },
+    ];
+
+    for (const { object, shape, expected } of conversions) {
+      const objects = objectsOf(object);
+      const patch = shapePatch(object, shape);
+
+      applyToObjects(objects, { type: "update", id: object.id, kind: "poi", patch: { parent: "new", x: 100, y: 100 } }, []);
+      applyToObjects(objects, { type: "update", id: object.id, kind: "poi", patch }, []);
+
+      expect(objects.get(object.id)).toMatchObject({ parent: "old", ...expected });
+    }
+  });
+
+  it("gives a point picked as a sized shape a box half a grid period square around it", () => {
     expect(shapePatch(point("w", 150, 150), "rect")).toMatchObject({ x: 147.5, y: 147.5, w: 5, h: 5, props: { shape: "rect" } });
+    expect(shapePatch(point("w", 150, 150), "ellipse")).toMatchObject({ x: 147.5, y: 147.5, w: 5, h: 5, props: { shape: "ellipse" } });
     expect(shapePatch(point("w", 150, 150), "poly")).toMatchObject({ x: 147.5, y: 147.5, w: 5, h: 5, props: { shape: "poly", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] } });
   });
 
   it("keeps a POI's icon through a change of shape", () => {
     const gate = poi("g", 100, 100, { w: 20, h: 20 }, { icon: "star" });
 
-    for (const shape of ["point", "poly"]) {
+    for (const shape of ["point", "ellipse", "poly"]) {
       expect(shapePatch(gate, shape).props).toMatchObject({ shape, icon: "star" });
     }
   });
@@ -417,6 +436,8 @@ describe("shapePatch", () => {
   it("traces a room's or rect POI's outline when picked as a polygon, and changes only props otherwise", () => {
     expect(shapePatch(poi("a", 0, 0), "poly")).toEqual({ props: { shape: "poly", label: "", color: "#c9a66b", points: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] } });
     expect(shapePatch(room("r", 0, 0, 10, 10, {}, { shape: "ellipse" }), "poly").props).toMatchObject({ shape: "poly" });
+    expect(shapePatch(poi("p", 0, 0, { w: 20, h: 10 }, { shape: "ellipse" }), "poly").props).toMatchObject({ shape: "poly", points: expect.arrayContaining([{ x: 0.5, y: 0 }]) });
+    expect(shapePatch(poi("p", 0, 0, { w: 20, h: 10 }, { shape: "ellipse" }), "poly").props).toHaveProperty("points.length", 16);
     expect(shapePatch(room("r", 0, 0, 10, 10, {}, { shape: "poly", points: [] }), "rect")).toEqual({ props: { shape: "rect", label: "", color: "#d9d2c3" } });
   });
 });

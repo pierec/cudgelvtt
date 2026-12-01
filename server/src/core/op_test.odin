@@ -177,6 +177,14 @@ a_point_poi_has_no_size :: proc(t: ^testing.T) {
 	rect := Object{id = "gate", kind = .poi, props = Poi_Props{shape = .rect, color = "#c9a66b"}}
 	_, rejection = submit_op(&chambers, chamber, client, add_op("op-3", rect))
 	testing.expect_value(t, rejection, Op_Rejection.invalid_size)
+
+	ellipse := Object{id = "pool", kind = .poi, props = Poi_Props{shape = .ellipse, color = "#c9a66b"}}
+	_, rejection = submit_op(&chambers, chamber, client, add_op("op-4", ellipse))
+	testing.expect_value(t, rejection, Op_Rejection.invalid_size)
+
+	ellipse.w, ellipse.h = 20, 10
+	_, rejection = submit_op(&chambers, chamber, client, add_op("op-5", ellipse))
+	testing.expect_value(t, rejection, Op_Rejection.none)
 }
 
 @(test)
@@ -558,9 +566,11 @@ a_polygon_needs_3_to_64_points_within_its_box :: proc(t: ^testing.T) {
 		{outline(.room, "rect", ..triangle), .invalid_polygon},
 		{outline(.room, "ellipse"), .invalid_polygon},
 		{outline(.poi, "rect"), .invalid_polygon},
+		{outline(.poi, "ellipse", ..triangle), .invalid_polygon},
 		{outline(.room, "rect"), .invalid_polygon},
 		{outline(.room, "poly"), .invalid_polygon},
 		{preset(.room, "ellipse"), .none},
+		{preset(.poi, "ellipse"), .none},
 		{preset(.room, "poly"), .invalid_polygon},
 		{preset(.poi, "poly"), .invalid_polygon},
 	}

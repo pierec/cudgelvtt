@@ -53,7 +53,7 @@ export interface ItemIcon extends Point {
   size: number;
 }
 
-// A room or POI, drawn by its outline: vertices, or `radii` around `center` for an ellipse room or a `point` POI's dot.
+// A room or POI, drawn by its outline: vertices, or `radii` around `center` for an ellipse or a `point` POI's dot.
 // A `point` POI with an icon draws the icon in place of its dot, and its `radii` are the circle around the icon.
 export interface OutlinedItem extends ItemBase, Labelled {
   kind: "room" | "poi";
@@ -306,7 +306,7 @@ function poiItem(base: ItemBase, object: PoiObject, objects: Objects, textMeasur
   return icon ? { ...item, icon } : item;
 }
 
-// A `point` POI's icon fills the circle of its outline, `point` its radius ([UI-31j]); a `rect` or `poly` POI's spans
+// A `point` POI's icon fills the circle of its outline, `point` its radius ([UI-31j]); a sized POI's spans
 // POI_ICON_RATIO of its box's shorter side up to a cap, centered as a room's label is ([UI-31g], [UI-31h]).
 function poiIcon(object: PoiObject, outline: Outline, center: Point, point: number | undefined): ItemIcon | undefined {
   const shape = object.props.icon;

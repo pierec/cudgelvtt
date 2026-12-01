@@ -24,7 +24,7 @@ import { FALLBACK_FILL, LINE_DASH_PIXELS, NOTE_FONT, NOTE_PADDING, POI_LABEL_SIZ
 const SELECTION_LINE_WIDTH = 3;
 const NOTE_TEXT_COLOR = "#1a1a1a";
 const LABEL_HALO_RATIO = 0.25;
-// A `rect` or `poly` POI's ink icon gets a paper halo only on a fill it contrasts with less than this, the WCAG
+// A sized POI's ink icon gets a paper halo only on a fill it contrasts with less than this, the WCAG
 // minimum for graphics; the halo is this share of a POI label's, the same world width at every icon size.
 const ICON_HALO_CONTRAST = 3;
 const ICON_HALO_LABEL_SHARE = 0.6;
@@ -159,7 +159,7 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: 
   }
 
   for (const item of renderList.filter((candidate) => selection.includes(candidate.id))) {
-    drawSelectionMark(context, item, zoom);
+    drawSelectionMark(context, item, objects.get(item.id), zoom);
     if (item.kind === "frame") {
       drawFrameLabel(context, item, objects.get(item.id), palette, 1 / zoom);
     }
@@ -510,11 +510,11 @@ function traceOutline(context: CanvasRenderingContext2D, item: RenderItem): void
 }
 
 // A line is marked along its path, a `point` POI around its dot or icon circle, and anything else around its box.
-function drawSelectionMark(context: CanvasRenderingContext2D, item: RenderItem, zoom: number): void {
+function drawSelectionMark(context: CanvasRenderingContext2D, item: RenderItem, object: BoardObject | undefined, zoom: number): void {
   context.beginPath();
   if (item.kind === "line") {
     tracePath(context, item.path);
-  } else if (item.kind === "poi" && item.radii) {
+  } else if (object?.kind === "poi" && object.props.shape === "point") {
     traceOutline(context, item);
   } else {
     tracePolygon(context, item.corners);
@@ -550,7 +550,7 @@ function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: B
   }
 
   const icon = item.kind === "poi" ? item.icon : undefined;
-  const point = item.kind === "poi" && item.radii !== undefined;
+  const point = object?.kind === "poi" && object.props.shape === "point";
 
   if (icon && point) {
     drawPointIcon(context, icon, colorOf(object) || FALLBACK_FILL);
@@ -739,7 +739,7 @@ function drawPointIcon(context: CanvasRenderingContext2D, icon: ItemIcon, color:
   context.restore();
 }
 
-// A `rect` or `poly` POI's icon, a silhouette in the label ink ([UI-31f]), over a thin paper halo where its `fill` is
+// A sized POI's icon, a silhouette in the label ink ([UI-31f]), over a thin paper halo where its `fill` is
 // too dark for the ink to read.
 function drawInkIcon(context: CanvasRenderingContext2D, icon: ItemIcon, fill: string, palette: Palette): void {
   context.save();

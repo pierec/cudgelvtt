@@ -39,11 +39,14 @@ describe("entryAt", () => {
     expect(entryAt(list, { x: 50, y: 60 })?.id).toBe("t");
   });
 
-  it("hits an ellipse by its radii, not its box", () => {
-    const list = layout(objectsOf(room("e", 0, 0, 100, 100, {}, { shape: "ellipse" })), textMeasure);
+  it("hits an ellipse room or POI by its radii, not its box", () => {
+    const roomList = layout(objectsOf(room("e", 0, 0, 100, 100, {}, { shape: "ellipse" })), textMeasure);
+    const poiList = layout(objectsOf(poi("p", 0, 0, { w: 100, h: 100 }, { shape: "ellipse" })), textMeasure);
 
-    expect(entryAt(list, { x: 3, y: 3 })).toBeUndefined();
-    expect(entryAt(list, { x: 50, y: 50 })?.id).toBe("e");
+    expect(entryAt(roomList, { x: 3, y: 3 })).toBeUndefined();
+    expect(entryAt(roomList, { x: 50, y: 50 })?.id).toBe("e");
+    expect(entryAt(poiList, { x: 3, y: 3 })).toBeUndefined();
+    expect(entryAt(poiList, { x: 50, y: 50 })?.id).toBe("p");
   });
 
   it("hits a point POI by its dot", () => {

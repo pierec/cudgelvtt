@@ -101,7 +101,7 @@ function clickPoiTool(ctx: ToolContext, clicked: Point, shift: boolean): Drawing
   return null;
 }
 
-// A `point` or `rect` POI lands on a room's wall within reach, or else on the half-grid ([UI-26], [UI-26c], [UI-26h]).
+// A `point`, `rect` or `ellipse` POI lands on a room's wall within reach, or else on the half-grid ([UI-26], [UI-26c], [UI-26h]).
 function placePoiOrSelect(ctx: ToolContext, clicked: Point, shift: boolean): void {
   const hit = entryUnder(ctx, clicked);
   if (hit && isPoi(hit)) {

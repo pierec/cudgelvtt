@@ -9,8 +9,8 @@ export type ObjectKind = "room" | "line" | "image" | "note" | "poi" | "frame";
 
 export type RoomShape = "rect" | "ellipse" | "poly";
 
-// A POI's shape is its own enum: `point` is a POI-only shape and `ellipse` a room-only one ([OBJ-15]).
-export type PoiShape = "point" | "rect" | "poly";
+// A POI's shape is its own enum: `point` is a POI-only shape ([OBJ-15]).
+export type PoiShape = "point" | "rect" | "ellipse" | "poly";
 
 export type Shape = RoomShape | PoiShape;
 

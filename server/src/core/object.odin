@@ -23,6 +23,7 @@ Poi_Shape :: enum {
 	rect,
 	point,
 	poly,
+	ellipse,
 }
 
 // A POI's optional symbol ([OBJ-15c]). No value means "none": a POI without an icon carries no

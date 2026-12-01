@@ -78,7 +78,7 @@ export function gridPoint(point: Point, period: number): Point {
   return { x: Math.round(point.x / period) * period, y: Math.round(point.y / period) * period };
 }
 
-// Where an object whose top-left corner is at `corner` lands on a grid of `grid` ([UI-8b] to [UI-8e]): a `rect` POI or
+// Where an object whose top-left corner is at `corner` lands on a grid of `grid` ([UI-8b] to [UI-8e]): a `rect` or `ellipse` POI or
 // an image snaps its center to the half-grid along each axis on which it is smaller than one grid period, and any
 // other object, or axis, snaps its top-left corner to its kind's period. Without a grid the corner stays.
 // Whether a line has no Free end, so that moving it shifts only its anchor and bends ([UI-37g]).
@@ -635,7 +635,7 @@ export function dropPatch(object: BoardObject | NewObject, anchor: Point, object
   return { parent: parentId, x: landed.x - origin.x, y: landed.y - origin.y };
 }
 
-// The anchor an object lands at, and the intersection it snaps to if it is not already exact: a `point` or `rect` POI
+// The anchor an object lands at, and the intersection it snaps to if it is not already exact: a `point`, `rect` or `ellipse` POI
 // within reach of a room's wall lands centered on it, with no further snapping ([UI-26c], [UI-26e]); anything else
 // snaps as `snappedCorner` says ([UI-8b] to [UI-8e]).
 function snappedAnchor(object: BoardObject | NewObject, anchor: Point, objects: Objects, grid: number): { target: Point; snapped: Point | null; room: RoomObject | null } {

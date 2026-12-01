@@ -53,10 +53,10 @@ const BOX_PROPS: { [K in BoxKind]: () => BoxPropsOf[K] } = {
   poi: () => ({ shape: "rect", label: "", color: "#c9a66b" }),
 };
 
-// The shapes each kind takes: `ellipse` is a room's alone and `point` a POI's ([OBJ-7], [OBJ-15]).
+// The shapes each kind takes: `point` is a POI's alone ([OBJ-7], [OBJ-15]).
 const SHAPES_OF: Record<BoxKind, readonly string[]> = {
   room: ["rect", "ellipse", "poly"],
-  poi: ["point", "rect", "poly"],
+  poi: ["point", "rect", "ellipse", "poly"],
 };
 
 // The icons a POI may carry, in the order the icon picker offers them ([OBJ-15c], [UI-92]).
@@ -283,7 +283,7 @@ export function newClickedRoom(id: string, center: Point, grid: number, style: S
   return newBox("room", id, corner, { x: corner.x + w, y: corner.y + h }, style);
 }
 
-// A POI placed by a click centered on `center` ([UI-26], [UI-26h]): a `point` there, or a `rect` of the placed size.
+// A POI placed by a click centered on `center` ([UI-26], [UI-26h]): a `point` there, or a `rect` or `ellipse` of the placed size.
 export function newPoi(id: string, center: Point, style: Style = {}): NewOf<"poi"> {
   const props = optionedProps("poi", style);
 
@@ -293,7 +293,7 @@ export function newPoi(id: string, center: Point, style: Style = {}): NewOf<"poi
 
   const { w, h } = placedSizeOf("poi", style);
 
-  return { id, kind: "poi", parent: "", x: center.x - w / 2, y: center.y - h / 2, w, h, rot: 0, props: { ...props, shape: "rect" } };
+  return { id, kind: "poi", parent: "", x: center.x - w / 2, y: center.y - h / 2, w, h, rot: 0, props };
 }
 
 // The `poly` room or POI whose box fits world `vertices` ([UI-27b]); null for fewer than three or no area. It takes the
@@ -322,13 +322,13 @@ export function shapePatch(object: BoardObject, shape: string): ObjectPatch {
   const props = changedProps<Props>(object.props, shape === "poly" ? { shape, points: presetPoints(traced) } : { shape });
 
   if (object.kind === "poi" && shape === "point") {
-    return { x: object.x + object.w / 2, y: object.y + object.h / 2, w: 0, h: 0, props };
+    return { parent: object.parent, x: object.x + object.w / 2, y: object.y + object.h / 2, w: 0, h: 0, props };
   }
 
   if (object.kind === "poi" && current === "point") {
     const side = GRID_PERIOD / 2;
 
-    return { x: object.x - side / 2, y: object.y - side / 2, w: side, h: side, props };
+    return { parent: object.parent, x: object.x - side / 2, y: object.y - side / 2, w: side, h: side, props };
   }
 
   return { props };

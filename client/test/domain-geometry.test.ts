@@ -129,8 +129,9 @@ describe("anchors and outlines", () => {
     close(ellipse[12]!, { x: 0, y: 0.5 });
   });
 
-  it("gives an ellipse room radii and a box-shaped kind its box", () => {
+  it("gives an ellipse radii and a box-shaped kind its box", () => {
     expect(worldOutline(room("r", 0, 0, 40, 20, {}, { shape: "ellipse" }), new Map())).toEqual({ center: { x: 20, y: 10 }, rot: 0, radii: { x: 20, y: 10 } });
+    expect(worldOutline(poi("p", 0, 0, { w: 40, h: 20 }, { shape: "ellipse" }), new Map())).toEqual({ center: { x: 20, y: 10 }, rot: 0, radii: { x: 20, y: 10 } });
     expect(worldOutline(note("n", 0, 0), new Map())).toMatchObject({ polygon: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 60 }, { x: 0, y: 60 }] });
   });
 
@@ -246,12 +247,14 @@ describe("dropping into rooms", () => {
     expect(positionAt(child, { x: 12, y: 23 }, objects, 10)).toEqual({ x: 9.5, y: 20 });
   });
 
-  it("snaps the center of a rect POI or image smaller than a grid period, per axis", () => {
+  it("snaps the center of a rect or ellipse POI or image smaller than a grid period, per axis", () => {
     const gate = poi("p", 0, 0, { w: 10, h: 10 });
+    const pool = poi("p", 0, 0, { w: 10, h: 10 }, { shape: "ellipse" });
     const bench = poi("p", 0, 0, { w: 10, h: 30 });
     const token = newImage("i", 0, 0, { file: "f", natural_w: 10, natural_h: 10 });
 
     expect(snappedCorner(gate, { x: 128, y: 122 }, 20)).toEqual({ x: 125, y: 125 });
+    expect(snappedCorner(pool, { x: 128, y: 122 }, 20)).toEqual({ x: 125, y: 125 });
     expect(snappedCorner(bench, { x: 128, y: 132 }, 20)).toEqual({ x: 125, y: 130 });
     expect(snappedCorner({ ...token, w: 10, h: 10 }, { x: 103, y: 104 }, 20)).toEqual({ x: 105, y: 105 });
   });
