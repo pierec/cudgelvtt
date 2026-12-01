@@ -116,14 +116,6 @@ Run every Python script and pytest through `uv run` (for example `uv run tools/c
 
 `make hooks` installs the pre-commit guard, and needs running once per clone.
 
-### Agent harnesses
-
-`/change` is `Claude Code`'s loop; `pi` has its own `/skill:change <description>` under `.pi/skills/change/`. For an uncertain idea, `/experiment <idea>` (or `/skill:experiment` in `pi`) builds throwaway variants and ends with a handover prompt for the change loop. Before merging a branch whose history has meandered, `/tidy-branch [branch]` (or `/skill:tidy-branch` in `pi`) folds its fixes and iterations into the commits that introduced them. `/release [X.Y.Z]` (or `/skill:release` in `pi`) cuts a release from `main`: it proposes the version from the changelog, commits it on a `chore/release-X.Y.Z` branch, and tags it with `make tag` once merged, leaving the push to you. The harnesses keep separate definitions: `Claude Code` reads `.claude/skills/` and `.claude/agents/`, while `pi` reads `.pi/skills/` and `.pi/agents/`. When the workflow changes, update both.
-
-`pi` needs the `pi-subagents` package and `/trust` once in this directory so project resources load. Subagent models come from `subagents.agentOverrides` in `.pi/settings.json`; without an override a child inherits the orchestrator's model.
-
-`.pi/extensions/agent-guard.ts` enforces the protected-file, `--no-verify`, and contract-marker rules for `pi`. `Claude Code` keeps its rules in `.claude/settings.json` and the git pre-commit hook.
-
 ### Project layout
 
 | Path | Contents |
@@ -159,4 +151,12 @@ Run every Python script and pytest through `uv run` (for example `uv run tools/c
 
 Behavior changes are spec-first: agree on the change, express it in the spec and acceptance scenarios, implement it, have the result reviewed, and run `make gate FINAL=1` before merging. Each change lives on its own branch off `main`.
 
-`Claude Code` and `pi` automate this workflow with `/change` (or `/skill:change` in `pi`). Use `/experiment` for uncertain ideas, `/tidy-branch` to clean up branch history, and `/release` to cut a release. See **Agent harnesses** above for the harness-specific commands.
+`Claude Code` and `pi` automate this workflow with `/change` (or `/skill:change` in `pi`). Use `/experiment` for uncertain ideas, `/tidy-branch` to clean up branch history, and `/release` to cut a release. See **Agent harnesses** below for the harness-specific commands.
+
+### Agent harnesses
+
+`/change` is `Claude Code`'s loop; `pi` has its own `/skill:change <description>` under `.pi/skills/change/`. For an uncertain idea, `/experiment <idea>` (or `/skill:experiment` in `pi`) builds throwaway variants and ends with a handover prompt for the change loop. Before merging a branch whose history has meandered, `/tidy-branch [branch]` (or `/skill:tidy-branch` in `pi`) folds its fixes and iterations into the commits that introduced them. `/release [X.Y.Z]` (or `/skill:release` in `pi`) cuts a release from `main`: it proposes the version from the changelog, commits it on a `chore/release-X.Y.Z` branch, and tags it with `make tag` once merged, leaving the push to you. The harnesses keep separate definitions: `Claude Code` reads `.claude/skills/` and `.claude/agents/`, while `pi` reads `.pi/skills/` and `.pi/agents/`. When the workflow changes, update both.
+
+`pi` needs the `pi-subagents` package and `/trust` once in this directory so project resources load. Subagent models come from `subagents.agentOverrides` in `.pi/settings.json`; without an override a child inherits the orchestrator's model.
+
+`.pi/extensions/agent-guard.ts` enforces the protected-file, `--no-verify`, and contract-marker rules for `pi`. `Claude Code` keeps its rules in `.claude/settings.json` and the git pre-commit hook.
