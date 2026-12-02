@@ -160,3 +160,11 @@ Behavior changes are spec-first: agree on the change, express it in the spec and
 `pi` needs the `pi-subagents` package and `/trust` once in this directory so project resources load. Subagent models come from `subagents.agentOverrides` in `.pi/settings.json`; without an override a child inherits the orchestrator's model.
 
 `.pi/extensions/agent-guard.ts` enforces the protected-file, `--no-verify`, and contract-marker rules for `pi`. `Claude Code` keeps its rules in `.claude/settings.json` and the git pre-commit hook.
+
+## Art attribution
+
+The landing and join hero image, and the favicon derived from it, come from *A Skull atop a Jewelled Crown, an Astrological Globe, an Hourglass, a Book, a Shell with Soap Bubbles and an Engraved Portrait of the Emperor Augustus on a Draped Table* by Evert Collier (also Edwaert Collier). The work is in the public domain.
+
+The twelve threshold river illustrations are derivatives of works by John Dickson Batten (1860–1932). Their original publication no later than 1919 places them in the US public domain, and Batten's life plus 70 years places them in the public domain in the EU and Poland.
+
+Full per-work sources, titles, publication details, and the derivation record are in [`NOTICE`](NOTICE) and [`tools/derive_art.sh`](tools/derive_art.sh).
