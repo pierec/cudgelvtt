@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 672/672. Scenarios passing: 1292/1292.
+IDs green: 674/674. Scenarios passing: 1305/1305.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -14,7 +14,7 @@ IDs green: 672/672. Scenarios passing: 1292/1292.
 | CHAM-1i | GREEN | 2 | http |
 | CHAM-1j | GREEN | 2 | http |
 | CHAM-2 | GREEN | 2 | http |
-| CHAM-2b | GREEN | 1 | http |
+| CHAM-2b | GREEN | 3 | http |
 | CHAM-3 | GREEN | 3 | http |
 | CHAM-3b | GREEN | 1 | http |
 | CHAM-3c | GREEN | 1 | http |
@@ -368,7 +368,7 @@ IDs green: 672/672. Scenarios passing: 1292/1292.
 | CONF-8 | GREEN | 6 | http, ui |
 | CONF-8b | GREEN | 4 | http |
 | CONF-9 | GREEN | 2 | http |
-| API-1 | GREEN | 8 | http |
+| API-1 | GREEN | 12 | http |
 | API-2 | GREEN | 4 | http |
 | API-3 | GREEN | 2 | http |
 | API-4 | GREEN | 4 | http |
@@ -435,6 +435,8 @@ IDs green: 672/672. Scenarios passing: 1292/1292.
 | UI-10g | GREEN | 1 | ui |
 | UI-10h | GREEN | 1 | ui |
 | UI-10i | GREEN | 1 | ui |
+| UI-10j | GREEN | 4 | ui |
+| UI-10k | GREEN | 3 | ui |
 | UI-86 | GREEN | 1 | ui |
 | UI-86b | GREEN | 1 | ui |
 | UI-86c | GREEN | 1 | ui |
@@ -772,6 +774,8 @@ IDs green: 672/672. Scenarios passing: 1292/1292.
 | cham.feature | Chamber ids use the unambiguous alphabet | PASS |
 | cham.feature | The share URL contains the chamber id | PASS |
 | cham.feature | A lowercase chamber link redirects to the canonical id | PASS |
+| cham.feature | A lowercase chamber join link redirects to the canonical join page | PASS |
+| cham.feature | A lowercase obol reveal link redirects to the canonical obol reveal route | PASS |
 | cham.feature | Joining with a lowercase obol scopes the cookie to the canonical path | PASS |
 | cham.feature | An obol begins with its chamber id | PASS |
 | cham.feature | Obol secrets use the unambiguous alphabet | PASS |
@@ -820,8 +824,12 @@ IDs green: 672/672. Scenarios passing: 1292/1292.
 | cham.feature | A returning member's lost-soul name is kept in the session | PASS |
 | cham.feature | A session-only route refuses a bad cookie | PASS |
 | cham.feature | An expired session is refused | PASS |
-| cham.feature | An unauthenticated visitor gets the join form | PASS |
+| cham.feature | An unauthenticated visitor is sent to the chamber join page | PASS |
+| cham.feature | An unauthenticated visitor is sent to the chamber join page from the obol reveal route | PASS |
+| cham.feature | The chamber join page shows the join form | PASS |
 | cham.feature | A joined member gets the board shell | PASS |
+| cham.feature | A joined member is sent to the board from the chamber join page | PASS |
+| cham.feature | A joined member is sent to the board from the obol reveal route | PASS |
 | cham.feature | The server-rendered page escapes the chamber name | PASS |
 | cham.feature | An expired session opens the rejoin overlay over the board | PASS |
 | cham.feature | A chamber that does not exist responds not found | PASS |
@@ -882,9 +890,9 @@ IDs green: 672/672. Scenarios passing: 1292/1292.
 | conf.feature | The landing source can be set through the environment | PASS |
 | conf.feature | An operator's landing source replaces the default | PASS |
 | conf.feature | An empty landing source hides the link | PASS |
-| conf.feature | An empty landing source hides the login form's link | PASS |
+| conf.feature | An empty landing source hides the chamber join page's link | PASS |
 | conf.feature | An empty landing source keeps the privacy disclosure | PASS |
-| conf.feature | An empty landing source keeps the login form's privacy disclosure | PASS |
+| conf.feature | An empty landing source keeps the chamber join page's privacy disclosure | PASS |
 | frame.feature | A frame carries its border style and label | PASS |
 | frame.feature | Each kind but a frame can stand in a frame | PASS |
 | frame.feature | A frame cannot have a parent | PASS |
@@ -1796,26 +1804,33 @@ IDs green: 672/672. Scenarios passing: 1292/1292.
 | ui.feature | The wordmark leads to the landing page | PASS |
 | ui.feature | The landing wordmark leads to the landing page | PASS |
 | ui.feature | The revealed-obol wordmark leads to the landing page | PASS |
-| ui.feature | The chamber login wordmark leads to the landing page | PASS |
+| ui.feature | Activating the revealed chamber link opens the chamber join page in the landing app | PASS |
+| ui.feature | Browser back from the chamber join page restores the obol reveal | PASS |
+| ui.feature | The revealed chamber link points to the canonical chamber URL | PASS |
+| ui.feature | A modified click on the revealed chamber link follows normal routing | PASS |
+| ui.feature | Creating a chamber pushes the obol reveal route | PASS |
+| ui.feature | Browser back from the obol reveal route shows the landing entry | PASS |
+| ui.feature | Browser forward to the obol reveal route restores the obol reveal | PASS |
+| ui.feature | The chamber join page wordmark leads to the landing page | PASS |
 | ui.feature | The landing page shows the server's version | PASS |
 | ui.feature | The revealed-obol page shows the server's version | PASS |
-| ui.feature | The chamber login form shows the server's version | PASS |
+| ui.feature | The chamber join page shows the server's version | PASS |
 | ui.feature | The landing page links to the source repository | PASS |
 | ui.feature | The revealed-obol page links to the source repository | PASS |
 | ui.feature | Following the source link keeps the revealed obol on screen | PASS |
-| ui.feature | The chamber login form links to the source repository | PASS |
-| ui.feature | Following the login form's source link keeps the typed obol | PASS |
+| ui.feature | The chamber join page links to the source repository | PASS |
+| ui.feature | Following the chamber join page's source link keeps the typed obol | PASS |
 | ui.feature | The landing page folds its privacy guarantees away | PASS |
 | ui.feature | The revealed-obol page folds its privacy guarantees away | PASS |
-| ui.feature | The chamber login form folds its privacy guarantees away | PASS |
+| ui.feature | The chamber join page folds its privacy guarantees away | PASS |
 | ui.feature | Unfolding the privacy disclosure shows the guarantees | PASS |
 | ui.feature | Folding the privacy disclosure again hides the guarantees | PASS |
 | ui.feature | Unfolding the privacy disclosure keeps the revealed obol on screen | PASS |
-| ui.feature | Unfolding the login form's privacy disclosure keeps the typed obol | PASS |
-| ui.feature | The chamber login form shows the landing page's privacy guarantees | PASS |
+| ui.feature | Unfolding the chamber join page's privacy disclosure keeps the typed obol | PASS |
+| ui.feature | The chamber join page shows the landing page's privacy guarantees | PASS |
 | ui.feature | The landing page loads only from the server | PASS |
 | ui.feature | The revealed-obol page loads only from the server | PASS |
-| ui.feature | The chamber login form loads only from the server | PASS |
+| ui.feature | The chamber join page loads only from the server | PASS |
 | ui.feature | The board loads only from the server | PASS |
 | ui.feature | A placing tool shows its options | PASS |
 | ui.feature | A tool without options shows no popover | PASS |
