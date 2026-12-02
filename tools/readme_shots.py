@@ -34,8 +34,8 @@ PICTURE_TYPES = {
     ".gif": "image/gif",
 }
 
-THRESHOLD_VIEWPORT = {"width": 820, "height": 920}
-BOARD_VIEWPORT = {"width": 1332, "height": 1332}
+THRESHOLD_VIEWPORT = {"width": 1024, "height": 1024}
+BOARD_VIEWPORT = {"width": 1300, "height": 1300}
 MEMBER_NAME = "Brother Anselm"
 CALLER_NAME = "Sister Agnes"
 
