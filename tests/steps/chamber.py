@@ -487,8 +487,8 @@ class Chamber:
 
     @classmethod
     def open_join_form(cls, vtt: Any, who: str, path: str | None = None) -> "Chamber":
-        """A tab with no session, showing the join form of the chamber at `path`, by default the current one."""
-        return cls._open_unjoined(vtt, who, path or vtt.current_chamber.path)
+        """A tab with no session, showing the chamber join page at `path`, by default the current one's."""
+        return cls._open_unjoined(vtt, who, path or vtt.current_chamber.path + "/join")
 
     def visit(self, path: str) -> None:
         """Navigate this tab to another page of the server, keeping its context and so its cookies and storage."""
@@ -2320,8 +2320,8 @@ class Chamber:
         return self.loc("join.failure").is_visible()
 
     def create_chamber_from_landing(self) -> None:
-        """Press "Open a New Chamber", first marking the document so `stayed_on_landing` can tell whether the page was replaced."""
-        self.page.evaluate("() => { window.__landingMark = true; }")
+        """Press "Open a New Chamber", first marking the document so landing and reload checks can tell whether the page was replaced."""
+        self.page.evaluate("() => { window.__landingMark = true; window.__documentMark = true; }")
         self.loc("landing.create").click()
 
     def stayed_on_landing(self) -> bool:

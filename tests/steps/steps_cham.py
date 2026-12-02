@@ -28,7 +28,7 @@ OBOL_GROUP = 3
 
 NAME_SPEC = Fragment(r"(?P<spec>an empty name|a whitespace name|a (?P<length>\d+)-character name)", {"length": int})
 ROUTE = ENUM("route", "events", "ops", "signals", "img", "name")
-GUARDED_ROUTE = ENUM("route", "page", "name", "events", "ops", "img")
+GUARDED_ROUTE = ENUM("route", "page", "name", "events", "ops", "img", "reveal")
 OBOL_WRITING = ENUM("written", "in lowercase", "without its hyphen", "in groups split by spaces")
 
 
@@ -94,6 +94,8 @@ def written_obol(obol: str, written: str) -> str:
 def request_route(member: Member, route: str, chamber: ChamberAccess) -> Reply:
     if route == "page":
         return member.get(chamber.path)
+    if route == "reveal":
+        return member.get(chamber.path + "/reveal")
     if route == "name":
         return member.post(f"{chamber.path}/name", json={"name": member.name})
     if route == "events":
@@ -193,7 +195,14 @@ def _(vtt: Vtt, who: str, name: str):
     assert reply.status == 200, f"{who} could not take the name {name!r}: {reply.status} {reply.text}"
 
 
-UNSESSIONED_STATUS = {"the landing page": 200, "a static asset": 200, "the chamber's login form": 200, "the chamber's image": 401, "the chamber's event stream": 401}
+UNSESSIONED_STATUS = {
+    "the landing page": 200,
+    "a static asset": 200,
+    "the chamber page": 303,
+    "the chamber's join page": 200,
+    "the chamber's image": 401,
+    "the chamber's event stream": 401,
+}
 UNSESSIONED_REQUEST = ENUM("what", *UNSESSIONED_STATUS)
 
 
@@ -207,8 +216,10 @@ def _(vtt: Vtt, what: str):
         visitor.get("/")
     elif what == "a static asset":
         visitor.get(STATIC_ASSET)
-    elif what == "the chamber's login form":
+    elif what == "the chamber page":
         visitor.get(chamber.path)
+    elif what == "the chamber's join page":
+        visitor.get(chamber.path + "/join")
     elif what == "the chamber's image":
         assert vtt.last_upload is not None, "no image has been uploaded"
         visitor.fetch_image(vtt.last_upload["reply"].json["file"], chamber)
@@ -222,6 +233,36 @@ def _(vtt: Vtt, what: str):
 @when("a visitor requests the chamber page using the lowercase id")
 def _(vtt: Vtt):
     vtt.visitor.get(f"/c/{vtt.current_chamber.id.lower()}")
+
+
+@when("a visitor requests the chamber join page")
+def _(vtt: Vtt):
+    vtt.visitor.get(vtt.current_chamber.path + "/join")
+
+
+@when("a visitor requests the chamber join page using the lowercase id")
+def _(vtt: Vtt):
+    vtt.visitor.get(f"/c/{vtt.current_chamber.id.lower()}/join")
+
+
+@when(rx("{who} requests the chamber join page", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.member(who).get(vtt.current_chamber.path + "/join")
+
+
+@when("a visitor requests the obol reveal page")
+def _(vtt: Vtt):
+    vtt.visitor.get(vtt.current_chamber.path + "/reveal")
+
+
+@when("a visitor requests the obol reveal page using the lowercase id")
+def _(vtt: Vtt):
+    vtt.visitor.get(f"/c/{vtt.current_chamber.id.lower()}/reveal")
+
+
+@when(rx("{who} requests the obol reveal page", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.member(who).get(vtt.current_chamber.path + "/reveal")
 
 
 @when(rx("a visitor requests the {route} route of a nonexistent chamber", route=GUARDED_ROUTE))
@@ -311,6 +352,30 @@ def _(vtt: Vtt):
     location = vtt.reply.headers.get("location")
     assert location, f"no Location header (status {vtt.reply.status})"
     assert urlsplit(location).path == vtt.current_chamber.path, f"redirects to {location!r}, expected {vtt.current_chamber.path}"
+
+
+@then("the response redirects to the chamber join page")
+def _(vtt: Vtt):
+    location = vtt.reply.headers.get("location")
+    assert location, f"no Location header (status {vtt.reply.status})"
+    expected = vtt.current_chamber.path + "/join"
+    assert urlsplit(location).path == expected, f"redirects to {location!r}, expected {expected}"
+
+
+@then("the response redirects to the canonical chamber join page")
+def _(vtt: Vtt):
+    location = vtt.reply.headers.get("location")
+    assert location, f"no Location header (status {vtt.reply.status})"
+    expected = vtt.current_chamber.path + "/join"
+    assert urlsplit(location).path == expected, f"redirects to {location!r}, expected {expected}"
+
+
+@then("the response redirects to the canonical obol reveal route")
+def _(vtt: Vtt):
+    location = vtt.reply.headers.get("location")
+    assert location, f"no Location header (status {vtt.reply.status})"
+    expected = vtt.current_chamber.path + "/reveal"
+    assert urlsplit(location).path == expected, f"redirects to {location!r}, expected {expected}"
 
 
 @then("the session cookie path is the canonical chamber path")
@@ -504,7 +569,7 @@ def _(vtt: Vtt, name: str, value: str):
 
 @when("a visitor requests the join form of that chamber")
 def _(vtt: Vtt):
-    vtt.visitor.get(vtt.current_chamber.path)
+    vtt.visitor.get(vtt.current_chamber.path + "/join")
 
 
 @then(rx("no server log line contains the danake {danake}", danake=QUOTED("danake")))

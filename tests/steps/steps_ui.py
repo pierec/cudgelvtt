@@ -1145,7 +1145,7 @@ def _(vtt: Vtt):
     page = vtt.chamber_page(VISITOR)
     expect_eventually(lambda: OBOL.search(page.obol_text()), RECEIVE_SECONDS, "an obol appearing in the obol region")
 
-    reply = vtt.visitor.get(f"/c/{page.created_chamber_id()}")
+    reply = vtt.visitor.get(f"/c/{page.created_chamber_id()}/join")
     assert reply.status == 200, f"join page answered {reply.status}"
 
     title = CHAMBER_TITLE.search(reply.text)
@@ -1237,8 +1237,8 @@ def _(vtt: Vtt):
     expect_eventually(lambda: page.clipboard_text() == shown.group(0), RECEIVE_SECONDS, f"the clipboard holding exactly {shown.group(0)}")
 
 
-@given("a visitor on the join form of a chamber")
-@when("a visitor opens the join form of a chamber")
+@given("a visitor on the chamber join page")
+@when("a visitor opens the chamber join page")
 def _(vtt: Vtt):
     vtt.ensure_chamber()
     vtt.chamber_pages[VISITOR] = Chamber.open_join_form(vtt, VISITOR)
@@ -1267,7 +1267,8 @@ def _(vtt: Vtt):
     assert len(others) == 1, f"expected one other chamber, found {len(others)}"
     other_path = others[0].path
     page.page.wait_for_timeout(QUIET_SECONDS * 1000)
-    assert page.path == vtt.current_chamber.path, f"the visitor's tab moved to {page.path}"
+    expected = vtt.current_chamber.path + "/join"
+    assert page.path == expected, f"the visitor's tab moved to {page.path}"
     held = [c for c in page.context.cookies() if c["path"] == other_path]
     assert not held, f"the visitor holds a session cookie for {other_path}: {held}"
 
@@ -1332,19 +1333,95 @@ def _(vtt: Vtt, name: str):
     created = vtt.visitor.create_chamber(OTHER_CHAMBER_NAME)
     assert created.status == 201, f"chamber creation failed: {created.status} {created.text}"
     other = created.json
-    page = Chamber.open_join_form(vtt, VISITOR, f"/c/{other['id']}")
+    page = Chamber.open_join_form(vtt, VISITOR, f"/c/{other['id']}/join")
     vtt.chamber_pages[VISITOR] = page
     page.submit_join(other["obol"])
     page.answer_name_prompt(name)
     expect_eventually(lambda: not page.name_prompt_visible(), RECEIVE_SECONDS, "the name prompt closing")
 
 
-@given("the visitor is on the join form of Alice's chamber")
+@given("the visitor is on the chamber join page of Alice's chamber")
 def _(vtt: Vtt):
     assert "Alice" in vtt.chamber_pages, "Alice has no chamber"
     page = vtt.chamber_page(VISITOR)
-    page.visit(vtt.current_chamber.path)
-    expect_eventually(lambda: page.loc("join.obol").is_visible(), RECEIVE_SECONDS, "the join form of Alice's chamber showing")
+    page.visit(vtt.current_chamber.path + "/join")
+    expect_eventually(lambda: page.loc("join.obol").is_visible(), RECEIVE_SECONDS, "the chamber join page of Alice's chamber showing")
+
+
+@when("the visitor activates the revealed chamber link")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    page.mark_document()
+    page.loc("landing.chamber_link").click()
+
+
+def _revealed_chamber_path(vtt: Vtt) -> str:
+    page = vtt.chamber_page(VISITOR)
+    href = page.page.evaluate("() => document.querySelector('[data-chamber-link]')?.getAttribute('href') || ''")
+    chamber_id = href.rsplit("/", 1)[-1] if href else ""
+    if chamber_id:
+        return f"/c/{chamber_id}"
+    return vtt.current_chamber.path
+
+
+@then("the visitor is on the chamber join page")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    expected = _revealed_chamber_path(vtt) + "/join"
+    expect_eventually(lambda: page.path == expected, RECEIVE_SECONDS, f"the visitor reaching {expected}")
+    expect_eventually(lambda: page.loc("join.obol").is_visible(), RECEIVE_SECONDS, "the chamber join page showing the join form")
+
+
+@then("the landing app did not reload")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    assert page.document_marked(), "the landing app reloaded"
+
+
+@then("the browser address is the chamber join route")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    expected = _revealed_chamber_path(vtt) + "/join"
+    expect_eventually(lambda: page.path == expected, RECEIVE_SECONDS, f"the browser address reaching {expected}")
+
+
+@then("the browser address is the obol reveal route")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    expected = _revealed_chamber_path(vtt) + "/reveal"
+    expect_eventually(lambda: page.path == expected, RECEIVE_SECONDS, f"the browser address reaching {expected}")
+
+
+@when("the visitor goes back")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    page.page.go_back()
+
+
+@when("the visitor goes forward")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    page.page.go_forward()
+
+
+@then("the browser address is the landing page")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(lambda: page.path == "/", RECEIVE_SECONDS, f"the browser address reaching /, got {page.path}")
+
+
+@then("the revealed chamber link points to the canonical chamber URL")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    expected = _revealed_chamber_path(vtt)
+    href = page.loc("landing.chamber_link").get_attribute("href")
+    assert href == expected, f"revealed chamber link href is {href!r}, expected {expected!r}"
+
+
+@when("the visitor activates the revealed chamber link with a modified click")
+def _(vtt: Vtt):
+    page = vtt.chamber_page(VISITOR)
+    page.loc("landing.chamber_link").click(modifiers=["Control"])
 
 
 @then("the visitor sees no name prompt")
@@ -2713,13 +2790,16 @@ def _(vtt: Vtt):
     expect_eventually(lambda: OBOL.search(page.obol_text()), RECEIVE_SECONDS, "an obol appearing in the obol region")
 
 
-@then(rx("the {where} links to {url} reading {text}", where=ENUM("where", "landing page", "login form"), url=QUOTED("url"), text=QUOTED("text")))
+@then(rx("the {where} links to {url} reading {text}", where=ENUM("where", "landing page", "obol reveal page", "chamber join page"), url=QUOTED("url"), text=QUOTED("text")))
 def _(vtt: Vtt, where: str, url: str, text: str):
     page = vtt.chamber_page(VISITOR)
     if where == "landing page":
         assert page.path == "/", f"the visitor is at {page.path}, not the landing page"
+    elif where == "obol reveal page":
+        assert page.path == _revealed_chamber_path(vtt) + "/reveal", f"the visitor is at {page.path}, not the obol reveal page"
+        assert page.loc("landing.obol").is_visible(), "the visitor's page shows no obol"
     else:
-        assert page.path == vtt.current_chamber.path, f"the visitor is at {page.path}, not the chamber's login form"
+        assert page.path == vtt.current_chamber.path + "/join", f"the visitor is at {page.path}, not the chamber join page"
         assert page.loc("join.obol").is_visible(), "the visitor's page shows no Obol field"
     expect_eventually(lambda: page.source_links() == [(url, text)], RECEIVE_SECONDS, f"one source link to {url!r} reading {text!r}, not {page.source_links()}")
 
@@ -2804,7 +2884,7 @@ def _(vtt: Vtt):
         expected = landing.privacy_guarantees()
     finally:
         landing.close()
-    expect_eventually(lambda: page.privacy_guarantees() == expected, RECEIVE_SECONDS, f"the login form's privacy disclosure showing {expected}, not {page.privacy_guarantees()}")
+    expect_eventually(lambda: page.privacy_guarantees() == expected, RECEIVE_SECONDS, f"the chamber join page's privacy disclosure showing {expected}, not {page.privacy_guarantees()}")
 
 
 @then("the visitor is still on the same page")
