@@ -452,9 +452,9 @@ Feature: Server configuration
     Then the visitor's page shows no source link
 
   @UI-87d @ui
-  Scenario: An empty landing source hides the login form's link
+  Scenario: An empty landing source hides the chamber join page's link
     Given a server with an empty landing source
-    When a visitor opens the join form of a chamber
+    When a visitor opens the chamber join page
     Then the visitor's page shows no source link
 
   @UI-90e @ui
@@ -464,7 +464,7 @@ Feature: Server configuration
     Then the visitor's page shows the privacy disclosure folded
 
   @UI-90e @ui
-  Scenario: An empty landing source keeps the login form's privacy disclosure
+  Scenario: An empty landing source keeps the chamber join page's privacy disclosure
     Given a server with an empty landing source
-    When a visitor opens the join form of a chamber
+    When a visitor opens the chamber join page
     Then the visitor's page shows the privacy disclosure folded

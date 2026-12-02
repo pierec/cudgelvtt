@@ -125,7 +125,7 @@ Feature: Chamber lifecycle and sessions
     And a visitor created a chamber named "Keep" with the danake "BONE-COIN-7"
     And a visitor tried to create a chamber named "Lost" with the danake "TIN-COIN-7"
     When a visitor requests the path "/"
-    And a visitor requests the join form of that chamber
+    And a visitor requests the chamber join page
     Then no response so far contains the danake "BONE-COIN-7"
 
   @UI-86 @ui
@@ -195,6 +195,20 @@ Feature: Chamber lifecycle and sessions
     When a visitor requests the chamber page using the lowercase id
     Then the response status is 308
     And the response redirects to the canonical chamber page
+
+  @CHAM-2b @http
+  Scenario: A lowercase chamber join link redirects to the canonical join page
+    Given a visitor created a chamber named "Keep"
+    When a visitor requests the chamber join page using the lowercase id
+    Then the response status is 308
+    And the response redirects to the canonical chamber join page
+
+  @CHAM-2b @http
+  Scenario: A lowercase obol reveal link redirects to the canonical obol reveal route
+    Given a visitor created a chamber named "Keep"
+    When a visitor requests the obol reveal page using the lowercase id
+    Then the response status is 308
+    And the response redirects to the canonical obol reveal route
 
   @CHAM-3e @CHAM-4b @http
   Scenario: Joining with a lowercase obol scopes the cookie to the canonical path
@@ -316,7 +330,8 @@ Feature: Chamber lifecycle and sessions
       | what                       |
       | the landing page           |
       | a static asset             |
-      | the chamber's login form   |
+      | the chamber page           |
+      | the chamber's join page    |
       | the chamber's image        |
       | the chamber's event stream |
 
@@ -542,9 +557,23 @@ Feature: Chamber lifecycle and sessions
     Then the request is rejected with status 401 and code "invalid_session"
 
   @API-1 @http
-  Scenario: An unauthenticated visitor gets the join form
+  Scenario: An unauthenticated visitor is sent to the chamber join page
     Given a visitor created a chamber named "Keep"
     When a visitor requests the chamber page
+    Then the response status is 303
+    And the response redirects to the chamber join page
+
+  @API-1 @http
+  Scenario: An unauthenticated visitor is sent to the chamber join page from the obol reveal route
+    Given a visitor created a chamber named "Keep"
+    When a visitor requests the obol reveal page
+    Then the response status is 303
+    And the response redirects to the chamber join page
+
+  @API-1 @http
+  Scenario: The chamber join page shows the join form
+    Given a visitor created a chamber named "Keep"
+    When a visitor requests the chamber join page
     Then the response status is 200
     And the page shows the join form
 
@@ -554,6 +583,20 @@ Feature: Chamber lifecycle and sessions
     When Alice loads the chamber page
     Then the response status is 200
     And the page shows the board shell
+
+  @API-1 @http
+  Scenario: A joined member is sent to the board from the chamber join page
+    Given a chamber joined by Alice
+    When Alice requests the chamber join page
+    Then the response status is 303
+    And the response redirects to the canonical chamber page
+
+  @API-1 @http
+  Scenario: A joined member is sent to the board from the obol reveal route
+    Given a chamber joined by Alice
+    When Alice requests the obol reveal page
+    Then the response status is 303
+    And the response redirects to the canonical chamber page
 
   @UI-12 @http
   Scenario: The server-rendered page escapes the chamber name
@@ -581,6 +624,7 @@ Feature: Chamber lifecycle and sessions
       | events |
       | ops    |
       | img    |
+      | reveal |
 
   @CHAM-7 @http
   Scenario: Any member can rename the chamber

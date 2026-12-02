@@ -1075,13 +1075,13 @@ Feature: User interface
 
   @UI-11 @ui
   Scenario: A failed join shows a message
-    Given a visitor on the join form of a chamber
+    Given a visitor on the chamber join page
     When the visitor enters a wrong obol
     Then a join failure message is visible
 
   @CHAM-4h @ui
   Scenario: The join form refuses an obol for another chamber
-    Given a visitor on the join form of a chamber
+    Given a visitor on the chamber join page
     When the visitor enters the obol of another chamber
     Then a join failure message is visible
     And the visitor has not joined the other chamber
@@ -1572,20 +1572,20 @@ Feature: User interface
 
   @UI-14 @ui
   Scenario: A lost soul is asked for a name
-    Given a visitor on the join form of a chamber
+    Given a visitor on the chamber join page
     When the visitor enters the obol
     Then the name prompt is visible
 
   @UI-14 @ui
   Scenario: A name given in the prompt reaches the roster
-    Given a visitor on the join form of a chamber
+    Given a visitor on the chamber join page
     And the visitor entered the obol
     When the visitor answers the name prompt with "Ann"
     Then Alice's roster shows "Alice, Ann"
 
   @UI-14 @ui
   Scenario: A dismissed prompt keeps the lost-soul name
-    Given a visitor on the join form of a chamber
+    Given a visitor on the chamber join page
     And the visitor entered the obol
     When the visitor dismisses the name prompt
     Then Alice's roster shows "Alice" and the visitor's lost-soul name
@@ -1593,7 +1593,7 @@ Feature: User interface
   @UI-14b @ui
   Scenario: A remembered name is applied without a prompt
     Given a visitor who took the name "Ann" in another chamber
-    And the visitor is on the join form of Alice's chamber
+    And the visitor is on the chamber join page of Alice's chamber
     When the visitor enters the obol
     Then Alice's roster shows "Alice, Ann"
     And the visitor sees no name prompt
@@ -1601,13 +1601,13 @@ Feature: User interface
   @UI-14b @ui
   Scenario: A taken remembered name falls back to the prompt
     Given a visitor who took the name "Alice" in another chamber
-    And the visitor is on the join form of Alice's chamber
+    And the visitor is on the chamber join page of Alice's chamber
     When the visitor enters the obol
     Then the name prompt is visible
 
   @UI-14d @ui
   Scenario: The name prompt refuses a taken name
-    Given a visitor on the join form of a chamber
+    Given a visitor on the chamber join page
     And the visitor entered the obol
     When the visitor answers the name prompt with "Alice"
     Then the name prompt shows a refusal
@@ -3347,9 +3347,63 @@ Feature: User interface
     Then the visitor is on the landing page
     And the wordmark links to the landing page
 
+  @UI-10j @ui
+  Scenario: Activating the revealed chamber link opens the chamber join page in the landing app
+    Given a visitor shown the obol of a new chamber
+    When the visitor activates the revealed chamber link
+    Then the visitor is on the chamber join page
+    And the landing app did not reload
+    And the browser address is the chamber join route
+
+  @UI-10j @ui
+  Scenario: Browser back from the chamber join page restores the obol reveal
+    Given a visitor shown the obol of a new chamber
+    When the visitor activates the revealed chamber link
+    And the visitor goes back
+    Then the obol is displayed
+    And the browser address is the obol reveal route
+    And the landing app did not reload
+
+  @UI-10j @ui
+  Scenario: The revealed chamber link points to the canonical chamber URL
+    Given a visitor shown the obol of a new chamber
+    Then the revealed chamber link points to the canonical chamber URL
+
+  @UI-10j @ui
+  Scenario: A modified click on the revealed chamber link follows normal routing
+    Given a visitor shown the obol of a new chamber
+    When the visitor activates the revealed chamber link with a modified click
+    Then the obol is displayed
+    And the browser address is the obol reveal route
+
+  @UI-10k @ui
+  Scenario: Creating a chamber pushes the obol reveal route
+    Given a visitor on the landing page
+    When the visitor creates a chamber
+    Then the obol is displayed
+    And the browser address is the obol reveal route
+    And the landing app did not reload
+
+  @UI-10k @ui
+  Scenario: Browser back from the obol reveal route shows the landing entry
+    Given a visitor shown the obol of a new chamber
+    When the visitor goes back
+    Then the visitor is on the landing page
+    And the browser address is the landing page
+    And the landing app did not reload
+
+  @UI-10k @ui
+  Scenario: Browser forward to the obol reveal route restores the obol reveal
+    Given a visitor shown the obol of a new chamber
+    When the visitor goes back
+    And the visitor goes forward
+    Then the obol is displayed
+    And the browser address is the obol reveal route
+    And the landing app did not reload
+
   @UI-32b @ui
-  Scenario: The chamber login wordmark leads to the landing page
-    Given a visitor on the join form of a chamber
+  Scenario: The chamber join page wordmark leads to the landing page
+    Given a visitor on the chamber join page
     When the visitor clicks the wordmark
     Then the visitor is on the landing page
     And the wordmark links to the landing page
@@ -3367,8 +3421,8 @@ Feature: User interface
     And the visitor sees the server's version
 
   @UI-83 @ui
-  Scenario: The chamber login form shows the server's version
-    When a visitor opens the join form of a chamber
+  Scenario: The chamber join page shows the server's version
+    When a visitor opens the chamber join page
     Then the visitor sees the server's version
 
   @UI-87 @UI-87b @ui
@@ -3381,7 +3435,7 @@ Feature: User interface
     Given a visitor on the landing page
     When the visitor creates a chamber
     Then the obol is displayed
-    And the landing page links to "https://github.com/pierec/cudgelvtt" reading "github.com/pierec/cudgelvtt"
+    And the obol reveal page links to "https://github.com/pierec/cudgelvtt" reading "github.com/pierec/cudgelvtt"
 
   @UI-87c @ui
   Scenario: Following the source link keeps the revealed obol on screen
@@ -3392,13 +3446,13 @@ Feature: User interface
     And the obol is displayed
 
   @UI-87e @UI-87b @ui
-  Scenario: The chamber login form links to the source repository
-    When a visitor opens the join form of a chamber
-    Then the login form links to "https://github.com/pierec/cudgelvtt" reading "github.com/pierec/cudgelvtt"
+  Scenario: The chamber join page links to the source repository
+    When a visitor opens the chamber join page
+    Then the chamber join page links to "https://github.com/pierec/cudgelvtt" reading "github.com/pierec/cudgelvtt"
 
   @UI-87c @ui
-  Scenario: Following the login form's source link keeps the typed obol
-    Given a visitor on the join form of a chamber
+  Scenario: Following the chamber join page's source link keeps the typed obol
+    Given a visitor on the chamber join page
     And the visitor typed an obol without entering it
     When the visitor follows the source link
     Then "https://github.com/pierec/cudgelvtt" opens in a new tab
@@ -3417,8 +3471,8 @@ Feature: User interface
     And the visitor's page shows the privacy disclosure folded
 
   @UI-90 @ui
-  Scenario: The chamber login form folds its privacy guarantees away
-    When a visitor opens the join form of a chamber
+  Scenario: The chamber join page folds its privacy guarantees away
+    When a visitor opens the chamber join page
     Then the visitor's page shows the privacy disclosure folded
 
   @UI-90b @UI-90c @ui
@@ -3452,16 +3506,16 @@ Feature: User interface
     And the obol is displayed
 
   @UI-90b @ui
-  Scenario: Unfolding the login form's privacy disclosure keeps the typed obol
-    Given a visitor on the join form of a chamber
+  Scenario: Unfolding the chamber join page's privacy disclosure keeps the typed obol
+    Given a visitor on the chamber join page
     And the visitor typed an obol without entering it
     When the visitor unfolds the privacy disclosure
     Then the visitor is still on the same page
     And the visitor's obol field still holds the typed obol
 
   @UI-90d @UI-90c @ui
-  Scenario: The chamber login form shows the landing page's privacy guarantees
-    Given a visitor on the join form of a chamber
+  Scenario: The chamber join page shows the landing page's privacy guarantees
+    Given a visitor on the chamber join page
     When the visitor unfolds the privacy disclosure
     Then the privacy disclosure shows the same guarantees as the landing page's
 
@@ -3478,8 +3532,8 @@ Feature: User interface
     And the visitor's page requested nothing from another origin
 
   @UI-91 @ui
-  Scenario: The chamber login form loads only from the server
-    When a visitor opens the join form of a chamber
+  Scenario: The chamber join page loads only from the server
+    When a visitor opens the chamber join page
     Then the visitor's page requested nothing from another origin
 
   @UI-91 @ui
