@@ -2,7 +2,7 @@
 <html lang="en" class="threshold">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cudgel VTT</title>
+<title>{{title}}</title>
 <link rel="icon" type="image/png" href="/static/favicon.png">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/pirata-one.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/im-fell-english.woff2">
@@ -65,37 +65,47 @@
     </div>
   </div>
 </div>
-<main class="landing" data-creation="{{creation}}">
+<main class="landing" data-threshold="{{threshold}}" data-creation="{{creation}}" data-chamber-id="{{id}}">
   <div class="hero dr"></div>
-  <h1 class="wordmark"><a href="/">Cudgel <span class="vtt">VTT</span></a></h1>
-  <div class="entry panel dr">
-    <form id="join" action="/join" method="post">
+  {{wordmark_open}}<a href="/">Cudgel <span class="vtt">VTT</span></a>{{wordmark_close}}
+  <div data-threshold-landing{{landing_hidden}}>
+    <div class="entry panel dr">
+      <form id="join" action="/join" method="post">
+        <input name="obol" aria-label="Obol" placeholder="OBOL" required autocomplete="off" spellcheck="false">
+        <button>Enter the Chamber</button>
+        <p role="alert" hidden></p>
+      </form>
+      <p class="or">or</p>
+      <form id="create" action="/chambers" method="post">
+        <button>Open a New Chamber</button>
+        <p role="alert" hidden></p>
+      </form>
+    </div>
+    <template id="creation-steps">
+      <form id="pay" class="step" action="/chambers" method="post" aria-labelledby="pay-title">
+        <h2 id="pay-title" class="step-title">Pay the Ferryman</h2>
+        <p class="step-lede">No new chamber opens without the ferryman's coin.</p>
+        <input name="danake" aria-label="Danake" placeholder="DANAKE" required autocomplete="off" spellcheck="false">
+        <button>Open the Chamber</button>
+        <p role="alert" hidden></p>
+        <p class="step-ways"><button type="button" data-back>Back</button></p>
+      </form>
+    </template>
+    <section role="region" aria-label="obol" class="reveal panel dr" hidden>
+      <p>Your chamber is <a data-chamber-link></a></p>
+      <p class="warning">This obol opens the chamber. Share it with anyone you'd let in. It cannot be shown again.</p>
+      <p class="obol-line"><span class="obol-box dr"><code data-obol></code></span> <button type="button" data-copy>Copy</button></p>
+    </section>
+  </div>
+  <div data-threshold-join{{join_hidden}}>
+    <h1 class="chamber-title">{{name}}</h1>
+    <form class="entry panel dr" id="chamber-join" action="/c/{{id}}/join" method="post">
       <input name="obol" aria-label="Obol" placeholder="OBOL" required autocomplete="off" spellcheck="false">
       <button>Enter the Chamber</button>
       <p role="alert" hidden></p>
     </form>
-    <p class="or">or</p>
-    <form id="create" action="/chambers" method="post">
-      <button>Open a New Chamber</button>
-      <p role="alert" hidden></p>
-    </form>
   </div>
-  <template id="creation-steps">
-    <form id="pay" class="step" action="/chambers" method="post" aria-labelledby="pay-title">
-      <h2 id="pay-title" class="step-title">Pay the Ferryman</h2>
-      <p class="step-lede">No new chamber opens without the ferryman's coin.</p>
-      <input name="danake" aria-label="Danake" placeholder="DANAKE" required autocomplete="off" spellcheck="false">
-      <button>Open the Chamber</button>
-      <p role="alert" hidden></p>
-      <p class="step-ways"><button type="button" data-back>Back</button></p>
-    </form>
-  </template>
-  <section role="region" aria-label="obol" class="reveal panel dr" hidden>
-    <p>Your chamber is <a data-chamber-link></a></p>
-    <p class="warning">This obol opens the chamber. Share it with anyone you'd let in. It cannot be shown again.</p>
-    <p class="obol-line"><span class="obol-box dr"><code data-obol></code></span> <button type="button" data-copy>Copy</button></p>
-  </section>
-  <p class="epigraph">A shared tabletop for the theatre of the mind. Bring the obol and take a seat: no ledger of names, no master over the table.</p>
+  <p class="epigraph" data-threshold-landing{{landing_hidden}}>A shared tabletop for the theatre of the mind. Bring the obol and take a seat: no ledger of names, no master over the table.</p>
   <footer class="version">cudgelvtt {{version}}</footer>
   {{source}}
   {{privacy}}

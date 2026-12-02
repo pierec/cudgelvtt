@@ -149,9 +149,9 @@ def join_privacy(page: Page, server: ServerProcess) -> None:
 
 def join_error(page: Page, server: ServerProcess) -> None:
     join_initial(page, server)
-    page.locator("input[name=obol]").fill(WRONG_OBOL)
-    page.locator("form button").click()
-    page.locator('[role="alert"]').wait_for()
+    page.locator("#chamber-join input[name=obol]").fill(WRONG_OBOL)
+    page.locator("#chamber-join button").click()
+    page.locator('#chamber-join [role="alert"]').wait_for()
     settle(page)
 
 

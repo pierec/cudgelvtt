@@ -149,6 +149,9 @@ handle_chamber_route :: proc(state: ^Web_State, id: string, route: []string, req
 	case reads && len(route) == 0:
 		handle_chamber_page(state, id, request, response)
 
+	case reads && len(route) == 1 && route[0] == "join":
+		handle_chamber_join_page(state, id, request, response)
+
 	case posts && len(route) == 1 && route[0] == "join":
 		handle_join(state, id, request, response)
 

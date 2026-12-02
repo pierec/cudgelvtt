@@ -41,12 +41,14 @@ non_ascii_names_pass_through :: proc(t: ^testing.T) {
 }
 
 @(test)
-the_join_page_asks_for_the_obol_alone :: proc(t: ^testing.T) {
-	page := render_page(JOIN_PAGE, chamber_named("Keep"), context.temp_allocator)
+the_chamber_join_page_asks_for_the_obol_alone :: proc(t: ^testing.T) {
+	page := render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator)
+	join_form := page[strings.index(page, `id="chamber-join"`):]
+	join_form = join_form[:strings.index(join_form, "</form>")]
 
-	testing.expect(t, strings.contains(page, `action="/c/ABCDEFGH/join"`))
-	testing.expect(t, strings.contains(page, `name="obol"`))
-	testing.expect_value(t, strings.count(page, "<input"), 1)
+	testing.expect(t, strings.contains(join_form, `action="/c/ABCDEFGH/join"`))
+	testing.expect(t, strings.contains(join_form, `name="obol"`))
+	testing.expect_value(t, strings.count(join_form, "<input"), 1)
 }
 
 @(test)
@@ -130,14 +132,14 @@ the_hero_art_and_favicon_are_served_images :: proc(t: ^testing.T) {
 
 @(test)
 every_page_links_the_favicon :: proc(t: ^testing.T) {
-	for page in ([]string{LANDING_PAGE, JOIN_PAGE, BOARD_SHELL_PAGE}) {
+	for page in ([]string{render_page(LANDING_PAGE, {}, context.temp_allocator), render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator), BOARD_SHELL_PAGE}) {
 		testing.expect(t, strings.contains(page, `<link rel="icon" type="image/png" href="/static/favicon.png">`))
 	}
 }
 
 @(test)
 every_page_loads_the_look_stylesheet :: proc(t: ^testing.T) {
-	for page in ([]string{LANDING_PAGE, JOIN_PAGE, BOARD_SHELL_PAGE}) {
+	for page in ([]string{render_page(LANDING_PAGE, {}, context.temp_allocator), render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator), BOARD_SHELL_PAGE}) {
 		testing.expect(t, strings.contains(page, `<link rel="stylesheet" href="/static/look.css">`))
 	}
 }
@@ -286,7 +288,7 @@ if_none_match_accepts_lists_weak_tags_and_any :: proc(t: ^testing.T) {
 every_page_preloads_the_fonts :: proc(t: ^testing.T) {
 	fonts := []string{"pirata-one.woff2", "im-fell-english.woff2", "im-fell-english-italic.woff2", "courier-prime.woff2"}
 
-	for page in ([]string{LANDING_PAGE, JOIN_PAGE, BOARD_SHELL_PAGE}) {
+	for page in ([]string{render_page(LANDING_PAGE, {}, context.temp_allocator), render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator), BOARD_SHELL_PAGE}) {
 		for name in fonts {
 			preload := strings.concatenate({`<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/`, name, `">`}, context.temp_allocator)
 			testing.expectf(t, strings.contains(page, preload), "a page does not preload %s", name)
@@ -305,9 +307,7 @@ the_version_placeholder_names_the_build :: proc(t: ^testing.T) {
 the_threshold_pages_close_with_the_version :: proc(t: ^testing.T) {
 	footer := strings.concatenate({`<footer class="version">cudgelvtt `, VERSION, `</footer>`}, context.temp_allocator)
 
-	for template in ([]string{LANDING_PAGE, JOIN_PAGE}) {
-		page := render_page(template, chamber_named("Keep"), context.temp_allocator)
-
+	for page in ([]string{render_page(LANDING_PAGE, {}, context.temp_allocator), render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator)}) {
 		testing.expect(t, strings.contains(page, footer))
 	}
 }
@@ -355,9 +355,7 @@ an_empty_source_url_renders_no_link :: proc(t: ^testing.T) {
 
 @(test)
 only_the_threshold_pages_hold_the_source_link :: proc(t: ^testing.T) {
-	for template in ([]string{LANDING_PAGE, JOIN_PAGE}) {
-		page := render_page(template, chamber_named("Keep"), context.temp_allocator, source_url = "https://example.org/src")
-
+	for page in ([]string{render_page(LANDING_PAGE, {}, context.temp_allocator, source_url = "https://example.org/src"), render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator, source_url = "https://example.org/src")}) {
 		testing.expect(t, strings.contains(page, `href="https://example.org/src"`))
 	}
 

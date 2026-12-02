@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The revealed obol now leads to the chamber door without leaving the page, and stepping back brings it into view again.
+
 ## [1.6.1] - 2026-12-02
 
 ### Fixed

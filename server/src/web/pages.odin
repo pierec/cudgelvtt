@@ -21,7 +21,6 @@ Static_Asset :: struct {
 }
 
 LANDING_PAGE :: #load("pages/landing.html", string)
-JOIN_PAGE :: #load("pages/join.html", string)
 PRIVACY_DISCLOSURE :: #load("pages/privacy.html", string)
 BOARD_SHELL_PAGE :: #load("pages/board_shell.html", string)
 
@@ -36,6 +35,12 @@ VERSION_PLACEHOLDER :: "{{version}}"
 CREATION_PLACEHOLDER :: "{{creation}}"
 SOURCE_PLACEHOLDER :: "{{source}}"
 PRIVACY_PLACEHOLDER :: "{{privacy}}"
+TITLE_PLACEHOLDER :: "{{title}}"
+THRESHOLD_PLACEHOLDER :: "{{threshold}}"
+LANDING_HIDDEN_PLACEHOLDER :: "{{landing_hidden}}"
+JOIN_HIDDEN_PLACEHOLDER :: "{{join_hidden}}"
+WORDMARK_OPEN_PLACEHOLDER :: "{{wordmark_open}}"
+WORDMARK_CLOSE_PLACEHOLDER :: "{{wordmark_close}}"
 
 handle_chamber_page :: proc(state: ^Web_State, id: string, request: ^httpd.Request, response: ^httpd.Response) {
 	chamber, found := resolve_chamber(state, id, response)
@@ -52,12 +57,35 @@ handle_chamber_page :: proc(state: ^Web_State, id: string, request: ^httpd.Reque
 
 	client, is_member := member_session(state.config, request, chamber.id, now, context.temp_allocator)
 	if !is_member {
-		respond_html(response, render_page(JOIN_PAGE, chamber, context.temp_allocator, source_url = state.config.source_url))
+		respond_see_other(response, strings.concatenate({"/c/", chamber.id, "/join"}, context.temp_allocator))
 		return
 	}
 
 	issue_session_cookie(state.config, response, client, now)
 	respond_html(response, render_page(BOARD_SHELL_PAGE, chamber, context.temp_allocator))
+}
+
+handle_chamber_join_page :: proc(state: ^Web_State, id: string, request: ^httpd.Request, response: ^httpd.Response) {
+	chamber, found := resolve_chamber(state, id, response)
+	if !found {
+		return
+	}
+
+	if id != chamber.id {
+		respond_canonical_redirect(response, chamber.id, "/join")
+		return
+	}
+
+	now := time.now()
+
+	client, is_member := member_session(state.config, request, chamber.id, now, context.temp_allocator)
+	if is_member {
+		issue_session_cookie(state.config, response, client, now)
+		respond_see_other(response, strings.concatenate({"/c/", chamber.id}, context.temp_allocator))
+		return
+	}
+
+	respond_html(response, render_page(LANDING_PAGE, chamber, context.temp_allocator, source_url = state.config.source_url))
 }
 
 content_type_of :: proc(name: string) -> string {
@@ -141,14 +169,8 @@ static_asset :: proc(name: string) -> (asset: Static_Asset, known: bool) {
 	case "landing.js":
 		return client_asset("landing.js"), true
 
-	case "join.js":
-		return client_asset("join.js"), true
-
 	case "board.js":
 		return client_asset("board.js"), true
-
-	case "shared.js":
-		return client_asset("shared.js"), true
 
 	case "board.css":
 		return client_asset("board.css"), true
@@ -232,6 +254,7 @@ static_asset :: proc(name: string) -> (asset: Static_Asset, known: bool) {
 render_page :: proc(template: string, chamber: core.Stored_Chamber, allocator: runtime.Allocator, creation_mode := core.Creation_Mode.free, source_url := "") -> string {
 	page := strings.builder_make(allocator)
 	rest := template
+	is_chamber_join := chamber.id != ""
 
 	for {
 		start := strings.index(rest, PLACEHOLDER_OPEN)
@@ -266,6 +289,38 @@ render_page :: proc(template: string, chamber: core.Stored_Chamber, allocator: r
 		case strings.has_prefix(rest, PRIVACY_PLACEHOLDER):
 			strings.write_string(&page, PRIVACY_DISCLOSURE)
 			rest = rest[len(PRIVACY_PLACEHOLDER):]
+
+		case strings.has_prefix(rest, TITLE_PLACEHOLDER):
+			if is_chamber_join {
+				write_html_escaped(&page, chamber.meta.name)
+			} else {
+				strings.write_string(&page, "Cudgel VTT")
+			}
+			rest = rest[len(TITLE_PLACEHOLDER):]
+
+		case strings.has_prefix(rest, THRESHOLD_PLACEHOLDER):
+			strings.write_string(&page, "chamber-join" if is_chamber_join else "landing")
+			rest = rest[len(THRESHOLD_PLACEHOLDER):]
+
+		case strings.has_prefix(rest, LANDING_HIDDEN_PLACEHOLDER):
+			strings.write_string(&page, " hidden" if is_chamber_join else "")
+			rest = rest[len(LANDING_HIDDEN_PLACEHOLDER):]
+
+		case strings.has_prefix(rest, JOIN_HIDDEN_PLACEHOLDER):
+			strings.write_string(&page, "" if is_chamber_join else " hidden")
+			rest = rest[len(JOIN_HIDDEN_PLACEHOLDER):]
+
+		case strings.has_prefix(rest, WORDMARK_OPEN_PLACEHOLDER):
+			if is_chamber_join {
+				strings.write_string(&page, `<p class="wordmark small" data-wordmark>`)
+			} else {
+				strings.write_string(&page, `<h1 class="wordmark" data-wordmark>`)
+			}
+			rest = rest[len(WORDMARK_OPEN_PLACEHOLDER):]
+
+		case strings.has_prefix(rest, WORDMARK_CLOSE_PLACEHOLDER):
+			strings.write_string(&page, "</p>" if is_chamber_join else "</h1>")
+			rest = rest[len(WORDMARK_CLOSE_PLACEHOLDER):]
 
 		case:
 			strings.write_string(&page, PLACEHOLDER_OPEN)
@@ -355,7 +410,13 @@ write_html_escaped :: proc(page: ^strings.Builder, text: string) {
 }
 
 @(private = "file")
-respond_canonical_redirect :: proc(response: ^httpd.Response, chamber_id: string) {
+respond_canonical_redirect :: proc(response: ^httpd.Response, chamber_id: string, suffix: string = "") {
 	response.status = .Permanent_Redirect
-	httpd.set_header(response, "location", strings.concatenate({"/c/", chamber_id}, context.temp_allocator))
+	httpd.set_header(response, "location", strings.concatenate({"/c/", chamber_id, suffix}, context.temp_allocator))
+}
+
+@(private = "file")
+respond_see_other :: proc(response: ^httpd.Response, location: string) {
+	response.status = .See_Other
+	httpd.set_header(response, "location", location)
 }

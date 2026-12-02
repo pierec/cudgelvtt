@@ -35,6 +35,7 @@ Connection :: struct {
 Status :: enum int {
 	OK                              = 200,
 	Created                         = 201,
+	See_Other                       = 303,
 	Not_Modified                    = 304,
 	Permanent_Redirect              = 308,
 	Bad_Request                     = 400,

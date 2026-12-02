@@ -15,7 +15,6 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       input: {
         landing: "src/entries/landing.ts",
-        join: "src/entries/join.ts",
         board: "src/entries/board.ts",
         look: "src/look/look.css",
       },
