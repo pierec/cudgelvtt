@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.106.
+Status: v0.108.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -131,7 +131,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [CHAM-1i] Neither `creation.danake` nor a submitted danake MUST appear in the server log at any level.
 - [CHAM-1j] `creation.danake` MUST NOT appear in the data directory or in any response.
 - [CHAM-2] Chamber ids are server-generated 8-character codes from the alphabet `23456789ABCDEFGHJKMNPQRSTUVWXYZ`. The share URL is `/c/{id}`.
-- [CHAM-2b] `GET /c/{id}` with a non-canonical case MUST respond 308 redirecting to the canonical uppercase id, so a code read aloud and typed in lowercase works.
+- [CHAM-2b] `GET /c/{id}`, `GET /c/{id}/join`, or `GET /c/{id}/reveal` with a non-canonical case MUST respond 308 redirecting to the same route with the canonical uppercase id, so a code read aloud and typed in lowercase works.
 - [CHAM-2c] (tombstone) withdrawn: joining no longer names the chamber in its path; the obol carries the id ([CHAM-3]) and the cookie path is canonical per [CHAM-4b].
 - [CHAM-3] The obol is the chamber id, a hyphen, and a secret generated at chamber creation from a cryptographic random source as 9 characters of the same alphabet (`7K3Q9Z2W-QF4M8XR2T`).
 - [CHAM-3b] The obol's secret is persisted only as a salted hash; its readable form MUST NOT appear anywhere in the data directory.
@@ -146,7 +146,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [CHAM-4e] A display name MUST be 1 to 40 characters after trimming; otherwise the rename is rejected with `invalid_display_name`.
 - [CHAM-4f] A join gives the member a lost-soul display name: `Lost soul #` followed by 4 random characters from the [CHAM-2] alphabet (`Lost soul #K7QM`), drawn again while a connected member of the chamber holds it.
 - [CHAM-4g] A member changes their display name via `POST /c/{id}/name`; the server re-issues the session cookie, with the same `client_id` and attributes, carrying the new name.
-- [CHAM-4h] `POST /c/{id}/join` joins like `POST /join` ([CHAM-4]), but only into the chamber named in its path: an obol for any other chamber is rejected with `invalid_obol`, and no session is issued. The join form at `GET /c/{id}` uses it.
+- [CHAM-4h] `POST /c/{id}/join` joins like `POST /join` ([CHAM-4]), but only into the chamber named in its path: an obol for any other chamber is rejected with `invalid_obol`, and no session is issued. The join form on the chamber join page (`GET /c/{id}/join`) uses it.
 - [CHAM-4i] (tombstone) withdrawn: which events the server logs, and their names, levels and fields, live in the code and its unit tests, not in the spec (ADR 0043).
 - [CHAM-4j] (tombstone) withdrawn: which events the server logs, and their names, levels and fields, live in the code and its unit tests, not in the spec (ADR 0043).
 - [CHAM-4k] (tombstone) withdrawn: which events the server logs, and their names, levels and fields, live in the code and its unit tests, not in the spec (ADR 0043).
@@ -635,7 +635,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | `metrics.port`              | `9464`      | [CONF-5b]; metrics bind port                    | `metrics.enable` is `true`  |
   | `creation.mode`             | `free`      | [CONF-8]; `free` or `danake`                    | always                      |
   | `creation.danake`           | `""`        | [CONF-8b]; the operator's danake                | `creation.mode` is `danake` |
-  | `landing.source_url`        | `https://github.com/pierec/cudgelvtt` | [CONF-9], [UI-87]; the source link on the landing page and a chamber's login form, empty hides it | always |
+  | `landing.source_url`        | `https://github.com/pierec/cudgelvtt` | [CONF-9], [UI-87]; the source link on the landing page and a chamber's join page, empty hides it | always |
 
 - [CONF-4] Each server log line, startup errors included, is a sequence of space-separated `key=value` fields that begins with `ts=<UTC timestamp in RFC 3339 form with millisecond precision and a Z suffix>`, `level=<debug|info|warn|error>`, and `event=<event name>`.
 - [CONF-4b] A field value that is empty, or holds whitespace, a double quote, an equals sign, a backslash, a control character, a line or paragraph separator, or bytes that are not UTF-8, is written double-quoted with backslash escapes, so each logged event is exactly one line.
@@ -682,7 +682,9 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 | `GET /static/{path}`     | no      | 200 embedded asset; 304 when revalidated ([API-10b])         |
 | `POST /chambers`         | no      | 201 `{id, obol, url}`                                        |
 | `POST /join`             | no      | 200 `{id, client_id, name, url}` + session cookie            |
-| `GET /c/{id}`            | no      | 200 board shell with a valid session, else 200 join form     |
+| `GET /c/{id}`            | no      | 200 board shell with a valid session, else 303 to `/c/{id}/join` |
+| `GET /c/{id}/join`       | no      | 200 chamber join page; 303 to `/c/{id}` with a valid session |
+| `GET /c/{id}/reveal`     | no      | 303 to `/c/{id}/join`; 303 to `/c/{id}` with a valid session |
 | `POST /c/{id}/join`      | no      | 200 `{id, client_id, name, url}` + session cookie            |
 | `POST /c/{id}/name`      | yes     | 200 `{client_id, name}` + session cookie                     |
 | `GET /c/{id}/events`     | yes     | 200 SSE stream                                               |
@@ -830,7 +832,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-8e] With snapping on, a `rect` or `ellipse` POI or an image that is moved, pasted, duplicated or dropped as a file snaps its center to the half-grid, instead of its top-left corner, along each axis on which its size is less than one square. Along any other axis, and for a `poly` POI, its top-left corner snaps. Drawing, resizing and polygon vertices are unaffected.
 - [UI-9] The chamber name is editable in the top bar, emitting a `meta` op.
 - [UI-10] (tombstone) withdrawn: the board has no share panel; the chamber URL in the browser's address bar is the link to share ([CHAM-2]).
-- [UI-10b] After creating a chamber, the obol is shown once, with a warning that it cannot be shown again.
+- [UI-10b] After creating a chamber, the obol is shown once, with a warning that it cannot be shown again. It cannot be retrieved from the system after this reveal ([CHAM-3c]); browser back or forward navigation within the same landing app visit may restore the already-revealed page state ([UI-10j], [UI-10k]).
 - [UI-10c] A Copy button beside the shown obol puts exactly the obol on the clipboard.
 - [UI-10d] A chamber created from the landing page, in either creation mode, is named `The {adjective} {place}` from built-in word lists, and any member can rename it later ([CHAM-7]).
 - [UI-10e] After the Copy button puts the obol on the clipboard, its label reads `Copied!`.
@@ -838,6 +840,8 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-10g] The Copy button stays enabled while its label reads `Copied!`, and pressing it then copies the obol again ([UI-10c]).
 - [UI-10h] A press of the Copy button whose clipboard write fails leaves its label reading `Copy`.
 - [UI-10i] In the `free` creation mode, "Open a New Chamber" on the landing page creates the chamber at once, asking for nothing.
+- [UI-10j] On the obol reveal in the landing app, a plain left click on the revealed chamber link transitions in place to that chamber's join page and pushes `GET /c/{id}/join` to the browser history, with no full page navigation. If the obol reveal was the previous history entry, browser back navigation restores that reveal in place ([UI-10b]). The revealed chamber link is an anchor whose `href` is the canonical `/c/{id}` URL; a modified click, opening in a new tab, or any other external navigation follows that URL through normal routing.
+- [UI-10k] After creating a chamber, the landing app shows the obol reveal and pushes `GET /c/{id}/reveal` to browser history, with no full page navigation. Browser back from `/c/{id}/reveal` returns to `/` and shows the landing page before the obol reveal; browser forward to `/c/{id}/reveal` restores the obol reveal in place within the same landing app visit ([UI-10b]). A direct `GET /c/{id}/reveal` serves no obol ([CHAM-3c]) and follows [API-1].
 - [UI-86] In the `danake` creation mode, "Open a New Chamber" replaces the join-or-open choice in the landing page's entry panel with a step headed "Pay the Ferryman", which holds a danake field and an "Open the Chamber" button, without leaving the page.
 - [UI-86b] Opening the "Pay the Ferryman" step moves focus to its danake field.
 - [UI-86c] "Open the Chamber" with the operator's danake shows the obol reveal of [UI-10b].
@@ -933,7 +937,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-31b] The client draws a line's `label` block centered on the middle of its drawn path, by length. A multi-line block sits over a paper patch that hides the path behind it; a single-line label has no such patch.
 - [UI-31c] A label with `label_at` is drawn offset by `(dx, dy)` world units from its default position.
 - [UI-32] The board's top bar shows the product's wordmark, which links to the landing page.
-- [UI-32b] The product's wordmark on the landing page, before and after the obol reveal, and on a chamber's login form links to the landing page.
+- [UI-32b] The product's wordmark on the landing page, before and after the obol reveal, and on a chamber's join page links to the landing page.
 - [UI-33] While the room, frame, POI or line tool is active, the popover shows that tool's options in place of the selection's properties, whether or not anything is selected.
 - [UI-33b] The tool options are a shape picker and a fill color for the room tool, and a shape picker, an icon picker ([UI-92]) and a fill color for the POI tool, each with a size (`w`, `h`) while the room tool is set to `rect` or `ellipse` or the POI tool to `rect` or `ellipse`; a weight picker, a dash picker, the `double` and `crossed` checkboxes ([UI-79]) and a color for the line tool; and a color, a weight picker and a dash picker for the frame tool; they offer no label, reordering or delete.
 - [UI-33c] Each object a tool places takes the options chosen for that tool, except that a dragged room or POI takes the dragged size ([UI-2]) and a polygon the box that fits its vertices ([UI-27b]).
@@ -1093,21 +1097,21 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - *(informative)* While the chamber name field is not focused, a name too long for it ends in an ellipsis; the field is never narrower than its 20-character width, and a focused field scrolls its text. Their look is reviewed through screenshots.
 - [UI-81] The chamber name field's accessible description, which is also its tooltip, is the chamber's whole current name.
 - [UI-82] The board's document title is the chamber's current name, and it follows every rename by any member.
-- [UI-83] The landing page, before and after the obol reveal, and a chamber's login form show `cudgelvtt <version>`, with the version of [CONF-7].
+- [UI-83] The landing page, before and after the obol reveal, and a chamber's join page show `cudgelvtt <version>`, with the version of [CONF-7].
 - [UI-84] The help dialog ([UI-35]) shows `cudgelvtt <version>`, the version the client was built with, which in a build of the whole product is the version of [CONF-7].
-- [UI-87] The landing page, before and after the obol reveal, and a chamber's login form show a link to the URL in `landing.source_url` ([CONF-3]).
+- [UI-87] The landing page, before and after the obol reveal, and a chamber's join page show a link to the URL in `landing.source_url` ([CONF-3]).
 - [UI-87b] The link's text is that URL without its scheme, the `://` after it, and one trailing `/`. So `https://github.com/pierec/cudgelvtt` reads `github.com/pierec/cudgelvtt`.
-- [UI-87c] Following the link on either page opens it in a new tab, and the page stays as it was, a revealed obol ([UI-10b]) or an obol typed into the login form included.
-- [UI-87d] With `landing.source_url` empty, neither the landing page nor a chamber's login form shows a source link.
-- [UI-87e] A chamber's login form shows the same source link as the landing page, with the same text ([UI-87b]).
+- [UI-87c] Following the link on either page opens it in a new tab, and the page stays as it was, a revealed obol ([UI-10b]) or an obol typed into the join form included.
+- [UI-87d] With `landing.source_url` empty, neither the landing page nor a chamber's join page shows a source link.
+- [UI-87e] A chamber's join page shows the same source link as the landing page, with the same text ([UI-87b]).
 - *(informative)* The link sits beneath `cudgelvtt <version>` ([UI-83]) on both pages, in the same quiet style, and the referring page is not passed on. Its look is reviewed through the `landing-initial`, `landing-reveal` and join-form screenshots of `tools/shots.py`.
 - [UI-88] The top bar places the help button immediately left of the rename button.
 - [UI-88b] The board shows a group of zoom controls over the lower-left corner of the canvas.
 - [UI-88c] The zoom group holds, from top to bottom, `zoom +`, the zoom readout, `zoom -` and `reset zoom`.
 - [UI-88d] The zoom readout shows the view's current zoom as a whole percentage, rounded to the nearest, followed by `%`.
 - [UI-89] Every transient notice, playful or not, shows in one column, below every notice that arrived before it.
-- [UI-90] The landing page, before and after the obol reveal, and a chamber's login form show a disclosure labelled `privacy`, folded at first so that only its label shows.
-- [UI-90b] Activating the label unfolds the disclosure in place, without leaving the page, and the page stays as it was, a revealed obol ([UI-10b]) or an obol typed into the login form included; activating it again folds it.
+- [UI-90] The landing page, before and after the obol reveal, and a chamber's join page show a disclosure labelled `privacy`, folded at first so that only its label shows.
+- [UI-90b] Activating the label unfolds the disclosure in place, without leaving the page, and the page stays as it was, a revealed obol ([UI-10b]) or an obol typed into the join form included; activating it again folds it.
 - [UI-90c] The unfolded disclosure states these guarantees, in this order, and nothing else (umbrella ID over the table):
 
   | # | Guarantee | Backed by |
@@ -1120,10 +1124,10 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
   | 6 | Anyone holding the obol sees what is on the board. This server keeps what you put there until its operator removes the chamber, and pictures stay even after they are deleted from the board. | [CHAM-4], [PER-1], [PER-5b] |
   | 7 | This server is self-hosted: whoever runs it, and any proxy in front of it, may keep their own records, addresses included. Ask your host. | §GOAL non-goals |
 
-- [UI-90d] A chamber's login form shows the same disclosure as the landing page, with the same guarantees ([UI-90c]).
+- [UI-90d] A chamber's join page shows the same disclosure as the landing page, with the same guarantees ([UI-90c]).
 - [UI-90e] The disclosure shows whether or not `landing.source_url` is empty ([UI-87d]).
 - *(informative)* The disclosure sits beneath the source link ([UI-87]), or directly beneath `cudgelvtt <version>` ([UI-83]) when there is none, centred and quiet like them. It is built in: no setting changes it, and every guarantee holds under every configuration. It does not scroll into view when unfolded, and the page does not remember that it was unfolded. Its look is reviewed through the `landing-privacy` and `join-privacy` screenshots of `tools/shots.py`. A change to a statement in the table's "Backed by" column calls for re-reading the guarantee it backs.
-- [UI-91] The landing page, before and after the obol reveal, a chamber's login form, and the board request nothing from any origin other than the server's own; following the source link ([UI-87c]) is a navigation the member chooses, not a request the page makes.
+- [UI-91] The landing page, before and after the obol reveal, a chamber's join page, and the board request nothing from any origin other than the server's own; following the source link ([UI-87c]) is a navigation the member chooses, not a request the page makes.
 - [UI-93] A room, frame, POI, line or image `label` is source text interpreted with the note markup of [OBJ-9f] to [OBJ-9j], [OBJ-9n] and [OBJ-9o]. Its tabs expand to the same spaces as in note text: enough spaces to reach the next multiple of four characters after markers are removed. It is drawn in the existing sans-serif label face, measured proportionally, including those spaces, at the kind's existing body size with its paper halo; headings are bold and keep [OBJ-9f]'s size order relative to that body size. Nothing else is interpreted.
 - [UI-93b] A non-empty label is drawn as one block with one line per source line, including blank and rule-only lines. Lines break nowhere else, never wrap or clip, and no lines are capped or hidden at any zoom. Each line is centered horizontally within the block; a rule takes one body-text line and spans the widest drawn line.
 - [UI-93c] A reader that needs one plain line from a label uses the first source line that is not a rule and whose marker-free drawn text trims to non-empty, with its outer spaces trimmed. If no such line exists, the label is treated as empty.
@@ -1150,6 +1154,8 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.108: the obol reveal gets a dedicated threshold route, `GET /c/{id}/reveal`. Creating a chamber in the landing app shows the obol reveal and pushes `/c/{id}/reveal` to browser history, with no full page navigation; browser back from `/c/{id}/reveal` returns to `/` and shows the landing page before the obol reveal, and browser forward to `/c/{id}/reveal` restores the obol reveal in place within the same landing app visit. A direct `GET /c/{id}/reveal` serves no obol ([CHAM-3c]): it redirects 303 to `/c/{id}/join`, or 303 to `/c/{id}` when the visitor already has a valid session for that chamber. Non-canonical case gets a 308 to the canonical obol reveal route ([CHAM-2b]). The route is part of the existing threshold app; the revealed chamber link keeps its canonical `/c/{id}` href and [UI-10j] modified-click behavior. No op, wire or storage change. Reworded [API-1], [CHAM-2b], [UI-10b]; added [UI-10k].
+- v0.107: chamber entry is split from board delivery. `GET /c/{id}` is board-only: with a valid session it serves the board shell, else it redirects 303 to the chamber join page at `GET /c/{id}/join`. `GET /c/{id}/join` serves the chamber-scoped threshold join UI; with a valid session for that chamber it redirects 303 to `/c/{id}`. Canonical-id case normalization keeps its 308 redirect on both routes. The chamber join page is part of the threshold app, not a separate page app, so the landing page, obol reveal and chamber join share one threshold shell and one client bundle. Activating the revealed chamber link in the landing app transitions client-side to the chamber join page and pushes its route, with no full page navigation; browser back from that history entry restores the obol reveal in place within the same landing app visit. The revealed chamber link keeps its canonical `/c/{id}` href, so new-tab, modified-click and external navigation follow normal routing. The chamber-scoped `POST /c/{id}/join` and its [CHAM-4h] obol check are unchanged. No op, wire or storage change. Reworded [API-1], [CHAM-2b], [CHAM-4h], [CONF-3], [UI-32b], [UI-83], [UI-87], [UI-87c], [UI-87d], [UI-87e], [UI-90], [UI-90b], [UI-90d], [UI-91]; added [UI-10j].
 - v0.106: POIs gain the rooms' `ellipse` shape: a square box draws a circle, and independent `w` and `h` allow ellipses. An ellipse POI follows a rect POI for placement, resizing, labels, icons, clipboard operations, undo, sync, persistence, wall snapping and small-object center snapping; only its drawn, hit-test and line-clipping outline differs. The selected and tool shape pickers offer it between `rect` and `polygon`, converting it to a polygon traces 16 vertices, and a point made an ellipse gains the existing half-square box. `rect` remains the tool default, the `circle` icon is unchanged, existing objects need no migration, and `MODEL_VERSION` stays at 9 (ADR 0065). Reworded [OBJ-15], [UI-2], [UI-2b], [UI-2c], [UI-2d], [UI-8e], [UI-26], [UI-26c], [UI-31], [UI-31e], [UI-31f], [UI-31g], [UI-31h], [UI-31i], [UI-33b]; added [UI-13b], removed the ellipse-POI non-goal, and updated §TERM.
 - v0.104: a POI can carry an icon, a simple symbol that marks what it is: `circle`, `square`, `triangle`, `diamond`, `star` or `cross`. On a rect or polygon POI the icon is a filled silhouette in the label ink over the fill, centered where a room's label would sit, spanning most of the box's shorter side up to a cap; it is sized in world units, so it zooms with the board as labels do. On a point POI the icon replaces the dot, filled with the POI's color at one on-screen size, and the circle around it becomes the point's outline for clicks, line ends and clipping. A POI without an icon is drawn as before. The popover of one selected POI and the POI tool offer an icon picker, `none` first; picking sends one `update`, picking the shown icon sends nothing, and changing a POI's shape keeps its icon. On the wire and in storage `icon` is an optional POI prop, omitted for none; an unknown name, `none`, `null` or a non-string is refused, as is an icon on any other kind ([OPS-10o]), and a stored icon this build does not know loads as none, with no migration (ADR 0064). Sizes, the halo and the optical balance of the symbols are look, reviewed through screenshots. Reworded [OBJ-15], [UI-2b], [UI-13], [UI-31], [UI-31d], [UI-33b]; added [OBJ-15c], [UI-2e], [UI-31f] to [UI-31k], [UI-92] to [UI-92d], and `icon` to §TERM.
 - v0.105: labels on rooms, frames, POIs, lines and images use notes' light markup and hold several centered lines, with kind-specific block placement, whole-block hits and a multi-line popover field; readers needing one plain line use its first readable line. Labels remain strings and the change is client-only: no op, wire or storage change. Reworded [BECKON-10], [FRAME-9], [UI-12], [UI-13], [UI-15b], [UI-30], [UI-31], [UI-31b], [UI-39]; added [ARCH-12], [UI-93] to [UI-93e].
