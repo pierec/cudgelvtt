@@ -38,6 +38,7 @@ SUITE_FREE_DIRS = (".claude/", ".pi/", ".githooks/", "doc/", "spec/adr/")
 SUITE_FREE_FILES = frozenset({
     "spec/vtt-testing.md",
     "spec/vtt-defects.md",
+    "spec/vtt-visual-design.md",
     "tools/gate.py",
     "tools/bdd_lock.py",
     "tools/test_bdd_lock.py",
