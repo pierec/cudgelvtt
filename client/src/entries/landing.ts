@@ -92,6 +92,7 @@ function initLanding(): void {
     createdChamberId = created.id;
     entry.hidden = true;
     reveal.hidden = false;
+    history.pushState({ threshold: "obol-reveal", chamberId: created.id }, "", `/c/${encodeURIComponent(created.id)}/reveal`);
   }
 
   const copyButton = required<HTMLButtonElement>(reveal, "[data-copy]");
@@ -172,6 +173,16 @@ function initLanding(): void {
     if (push) history.pushState({ threshold: "chamber-join", chamberId, name }, "", joinPath);
   }
 
+  function showLandingEntry(): void {
+    joinView.hidden = true;
+    landingView.hidden = false;
+    reveal.hidden = true;
+    entry.hidden = false;
+    if (epigraph) epigraph.hidden = false;
+    document.title = "Cudgel VTT";
+    swapWordmark("landing");
+  }
+
   function showReveal(): void {
     joinView.hidden = true;
     landingView.hidden = false;
@@ -193,8 +204,16 @@ function initLanding(): void {
 
   window.addEventListener("popstate", (event) => {
     if (location.pathname === "/") {
-      if (createdChamberId && required<HTMLElement>(reveal, "[data-obol]").textContent) {
+      showLandingEntry();
+      return;
+    }
+    const revealMatch = location.pathname.match(/^\/c\/([^/]+)\/reveal$/);
+    if (revealMatch) {
+      const revealId = revealMatch[1] ?? "";
+      if (createdChamberId && decodeURIComponent(revealId) === createdChamberId) {
         showReveal();
+      } else {
+        location.assign(location.pathname);
       }
       return;
     }

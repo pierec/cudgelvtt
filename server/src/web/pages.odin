@@ -88,6 +88,29 @@ handle_chamber_join_page :: proc(state: ^Web_State, id: string, request: ^httpd.
 	respond_html(response, render_page(LANDING_PAGE, chamber, context.temp_allocator, source_url = state.config.source_url))
 }
 
+handle_chamber_reveal_page :: proc(state: ^Web_State, id: string, request: ^httpd.Request, response: ^httpd.Response) {
+	chamber, found := resolve_chamber(state, id, response)
+	if !found {
+		return
+	}
+
+	if id != chamber.id {
+		respond_canonical_redirect(response, chamber.id, "/reveal")
+		return
+	}
+
+	now := time.now()
+
+	client, is_member := member_session(state.config, request, chamber.id, now, context.temp_allocator)
+	if is_member {
+		issue_session_cookie(state.config, response, client, now)
+		respond_see_other(response, strings.concatenate({"/c/", chamber.id}, context.temp_allocator))
+		return
+	}
+
+	respond_see_other(response, strings.concatenate({"/c/", chamber.id, "/join"}, context.temp_allocator))
+}
+
 content_type_of :: proc(name: string) -> string {
 	switch {
 	case strings.has_suffix(name, ".css"):

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The revealed obol now leads to the chamber door without leaving the page, and stepping back brings it into view again.
+- The revealed obol now leads to the chamber door without leaving the page, and the way back and forward remembers where it was shown.
 
 ## [1.6.1] - 2026-12-02
 
