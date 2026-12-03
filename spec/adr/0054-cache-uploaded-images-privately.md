@@ -1,6 +1,6 @@
 # 0054. Cache skull clips and uploaded images in the browser
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-25
 
 ## Context
