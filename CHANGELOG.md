@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-03
+
 ### Changed
 
 - The revealed obol now leads to the chamber door without leaving the page, and the way back and forward remembers where it was shown.
@@ -125,7 +127,8 @@ The doors creak open. One small binary, one shared board, and nothing standing b
 - For the keeper of the server: one self-contained binary with embedded storage, a plain config file, a quiet log, and optional Prometheus metrics.
 - The landing page, a chamber's door and the help name the version that is running, and so does `cudgelvtt --version`.
 
-[unreleased]: https://github.com/pierec/cudgel-vtt/compare/v1.6.1...HEAD
+[unreleased]: https://github.com/pierec/cudgel-vtt/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.7.0
 [1.6.1]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.6.1
 [1.6.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.6.0
 [1.5.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.5.0
