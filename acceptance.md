@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 678/678. Scenarios passing: 1315/1315.
+IDs green: 684/684. Scenarios passing: 1324/1324.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -343,6 +343,12 @@ IDs green: 678/678. Scenarios passing: 1315/1315.
 | MEM-3b | GREEN | 1 | http |
 | MEM-4 | GREEN | 2 | http |
 | MEM-4b | GREEN | 1 | http |
+| MEM-5 | GREEN | 3 | http |
+| MEM-5b | GREEN | 2 | http |
+| MEM-5c | GREEN | 2 | http |
+| MEM-5d | GREEN | 1 | http |
+| MEM-5e | GREEN | 1 | http |
+| MEM-5f | GREEN | 1 | http |
 | CONF-1 | GREEN | 2 | http |
 | CONF-2 | GREEN | 2 | http |
 | CONF-2b | GREEN | 5 | http |
@@ -1034,6 +1040,15 @@ IDs green: 678/678. Scenarios passing: 1315/1315.
 | mem.feature | The least recently used idle chamber is evicted | PASS |
 | mem.feature | The byte limit also triggers eviction | PASS |
 | mem.feature | A chamber with subscribers is never evicted | PASS |
+| mem.feature | A silent connection is closed after the read timeout | PASS |
+| mem.feature | A request body that stops arriving is closed after the read timeout | PASS |
+| mem.feature | A request head arriving in pieces is served | PASS |
+| mem.feature | A request head trickled past the head timeout is closed | PASS |
+| mem.feature | A request body trickled past the body timeout is closed | PASS |
+| mem.feature | An image uploaded slowly within the body timeout is stored | PASS |
+| mem.feature | A refused request that keeps trickling is closed | PASS |
+| mem.feature | A download read too slowly is cut off | PASS |
+| mem.feature | An event stream outlives the connection timeouts | PASS |
 | obj.feature | An added object is broadcast with every field | PASS |
 | obj.feature | The anchor is the top-left corner | PASS |
 | obj.feature | Fractional coordinates survive a round trip | PASS |
