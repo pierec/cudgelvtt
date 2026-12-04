@@ -5,12 +5,20 @@ from pytest_bdd import given, then, when
 from steps import images
 from steps import objects as objs
 from steps.members import ChamberAccess
+from steps.raw_connection import RawConnection
 from steps.rx import INT, NUM, QUOTED, WHO, rx
 from steps.metrics import CHAMBER_EVICTIONS, CHAMBER_LOADS, CHAMBER_UNLOADS, CHAMBERS_LOADED, expect_metric_rises, expect_metric_stays
 from steps.steps_common import upload_recorded
 from steps.vtt import Vtt
 
 SECOND_CHAMBER = "Second"
+SLOW_CHAMBER_BODY = b'{"name": "Slow"}'
+TRICKLED_BODY_BYTES = 1000
+TRICKLED_HEADER = b"X-Trickle: " + b"t" * 10000
+UNPARSEABLE_REQUEST = b"NOT-A-REQUEST\r\n\r\n"
+LEFTOVER_BYTES = b"x" * 10000
+ANSWER_SECONDS = 5.0
+SLOW_READER_RCVBUF = 4096
 
 
 def chamber_named(vtt: Vtt, name: str) -> ChamberAccess:
@@ -98,3 +106,119 @@ def _(vtt: Vtt):
     reply = vtt.create_chamber(SECOND_CHAMBER)
     assert reply.status == 201, f"chamber creation failed: {reply.status} {reply.text}"
     vtt.connected("Alice")
+
+
+def open_raw(vtt: Vtt, rcvbuf: int | None = None, read_rate: float | None = None) -> RawConnection:
+    vtt.server.ensure_started()
+    connection = RawConnection(vtt.server.base, rcvbuf, read_rate)
+    vtt.raw_connections.append(connection)
+    return connection
+
+
+def raw_connection(vtt: Vtt) -> RawConnection:
+    assert vtt.raw_connections, "no connection has been opened by hand"
+    return vtt.raw_connections[-1]
+
+
+def request_head(connection: RawConnection, method: str, path: str, headers: dict[str, str] | None = None) -> bytes:
+    fields = {"Host": connection.host} | (headers or {})
+    return f"{method} {path} HTTP/1.1\r\n".encode() + b"".join(f"{name}: {value}\r\n".encode() for name, value in fields.items()) + b"\r\n"
+
+
+def chamber_creation_head(connection: RawConnection, body_length: int) -> bytes:
+    return request_head(connection, "POST", "/chambers", {"Content-Type": "application/json", "Content-Length": str(body_length)})
+
+
+@when("a visitor opens a connection and sends nothing")
+def _(vtt: Vtt):
+    open_raw(vtt)
+
+
+@when("a visitor sends a chamber creation that stops halfway through its body")
+def _(vtt: Vtt):
+    connection = open_raw(vtt)
+    half = len(SLOW_CHAMBER_BODY) // 2
+    assert connection.send(chamber_creation_head(connection, len(SLOW_CHAMBER_BODY)) + SLOW_CHAMBER_BODY[:half])
+
+
+@when(rx("a visitor requests the landing page in {pieces} pieces, {gap} seconds apart", pieces=INT("pieces"), gap=NUM("gap")))
+def _(vtt: Vtt, pieces: int, gap: float):
+    connection = open_raw(vtt)
+    connection.send_in_pieces(request_head(connection, "GET", "/"), pieces, gap)
+    vtt.note_reply(connection.wait_response(ANSWER_SECONDS))
+
+
+@when(rx("a visitor trickles a request head, one byte every {interval} seconds", interval=NUM("interval")))
+def _(vtt: Vtt, interval: float):
+    connection = open_raw(vtt)
+    connection.trickle(f"GET / HTTP/1.1\r\nHost: {connection.host}\r\n".encode() + TRICKLED_HEADER, interval)
+
+
+@when(rx("a visitor trickles a chamber creation body, one byte every {interval} seconds", interval=NUM("interval")))
+def _(vtt: Vtt, interval: float):
+    connection = open_raw(vtt)
+    assert connection.send(chamber_creation_head(connection, TRICKLED_BODY_BYTES))
+    connection.trickle(b"x" * TRICKLED_BODY_BYTES, interval)
+
+
+@when(rx("{who} uploads a {n}-byte PNG in {pieces} pieces, {gap} seconds apart", who=WHO(), n=INT("n"), pieces=INT("pieces"), gap=NUM("gap")))
+def _(vtt: Vtt, who: str, n: int, pieces: int, gap: float):
+    """The head goes at once; the body follows in `pieces` pieces."""
+    member = vtt.member(who)
+    assert member.chamber is not None, f"{who} has not joined a chamber"
+    path = f"{member.chamber.path}/img"
+    content = images.png_of_size(n)
+    connection = open_raw(vtt)
+    headers = {"Cookie": member.cookies.header(path), "Content-Type": "image/png", "Content-Length": str(len(content))}
+    assert connection.send(request_head(connection, "POST", path, headers))
+    connection.send_in_pieces(content, pieces, gap)
+    vtt.note_reply(connection.wait_response(ANSWER_SECONDS))
+
+
+@given("a visitor's unparseable request was refused")
+def _(vtt: Vtt):
+    connection = open_raw(vtt)
+    assert connection.send(UNPARSEABLE_REQUEST)
+    connection.wait_answer(ANSWER_SECONDS)
+    assert connection.status == 400, f"the unparseable request was answered with {connection.status}, not 400"
+
+
+@when(rx("the visitor keeps sending, one byte every {interval} seconds", interval=NUM("interval")))
+def _(vtt: Vtt, interval: float):
+    raw_connection(vtt).trickle(LEFTOVER_BYTES, interval)
+
+
+@when(rx("{who} downloads that upload at {rate} KB a second", who=WHO(), rate=NUM("rate")))
+def _(vtt: Vtt, who: str, rate: float):
+    """Read through a small receive buffer, so the server cannot hand the whole image to the kernel at once."""
+    member = vtt.member(who)
+    assert member.chamber is not None, f"{who} has not joined a chamber"
+    assert vtt.last_upload is not None, "no upload has been made"
+    path = f"{member.chamber.path}/img/{vtt.last_upload['reply'].json['file']}"
+    connection = open_raw(vtt, rcvbuf=SLOW_READER_RCVBUF, read_rate=rate * 1000)
+    assert connection.send(request_head(connection, "GET", path, {"Cookie": member.cookies.header(path)}))
+
+
+@then(rx("the server closes the connection without a response within {seconds} seconds", seconds=NUM("seconds")))
+def _(vtt: Vtt, seconds: float):
+    connection = raw_connection(vtt)
+    assert connection.wait_closed(connection.opened_at + seconds), f"the connection still takes bytes {seconds} seconds after it opened"
+    assert not connection.received, f"the server answered before closing: {bytes(connection.received[:200])!r}"
+
+
+@then(rx("the server closes the connection within {seconds} seconds of its answer", seconds=NUM("seconds")))
+def _(vtt: Vtt, seconds: float):
+    connection = raw_connection(vtt)
+    assert connection.answered_at is not None, "the server never answered"
+    assert connection.wait_closed(connection.answered_at + seconds), f"the connection still takes bytes {seconds} seconds after the answer"
+
+
+@then(rx("the server cuts off the download within {seconds} seconds, before the whole image arrives", seconds=NUM("seconds")))
+def _(vtt: Vtt, seconds: float):
+    connection = raw_connection(vtt)
+    closed = connection.wait_closed(connection.opened_at + seconds)
+    length = connection.content_length
+    assert connection.status == 200, f"the download was answered with {connection.status}"
+    assert length is not None, "the download states no length"
+    assert closed, f"the download is still open {seconds} seconds after it began, {len(connection.body)} of {length} bytes read"
+    assert len(connection.body) < length, f"the whole image arrived ({length} bytes) before the connection closed"

@@ -8,6 +8,7 @@ from steps import objects as objs
 from steps.harness import ServerProcess, expect_eventually
 from steps.members import ChamberAccess, Member, Reply, StreamConnection
 from steps.metrics import Exposition, MetricsReply, snapshot
+from steps.raw_connection import RawConnection
 
 if TYPE_CHECKING:
     from steps.chamber import Chamber
@@ -97,6 +98,7 @@ class Vtt:
         self._metrics_mark: Exposition | None = None
         self._metrics_mark_problem = "the server was not running when the first When step began"
         self.metrics_reply: MetricsReply | None = None
+        self.raw_connections: list[RawConnection] = []
 
     @property
     def workdir(self) -> Path:
@@ -267,6 +269,7 @@ class Vtt:
         """Close everything; the server is closed whatever fails first, and the first failure is re-raised."""
         failures: list[Exception] = []
         closers = [page.close for page in self.chamber_pages.values()] + [member.close for member in self.members.values()]
+        closers += [connection.close for connection in self.raw_connections]
         for closer in closers:
             try:
                 closer()
