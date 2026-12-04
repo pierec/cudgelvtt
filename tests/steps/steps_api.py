@@ -117,6 +117,23 @@ def _(vtt: Vtt, path: str):
     vtt.visitor.get(path, headers={"Accept": BROWSER_NAVIGATION_ACCEPT})
 
 
+@when(rx("a visitor's browser requests the path {path} on the metrics listener", path=QUOTED("path")))
+def _(vtt: Vtt, path: str):
+    vtt.server.ensure_started()
+    port = vtt.server.metrics_port
+    assert port is not None, "the server was given no metrics port"
+
+    connection = HTTPConnection(HOST, port, timeout=10)
+    try:
+        connection.request("GET", path, headers={"Accept": BROWSER_NAVIGATION_ACCEPT})
+        response = connection.getresponse()
+        reply = Reply(response.status, {name.lower(): value for name, value in response.getheaders()}, response.read())
+    finally:
+        connection.close()
+
+    vtt.note_reply(reply)
+
+
 @when(rx("a visitor's browser requests the {page} of a nonexistent chamber", page=CHAMBER_PAGE))
 def _(vtt: Vtt, page: str):
     vtt.server.ensure_started()
