@@ -38,7 +38,7 @@ A feature that adds an object kind or prop touches the same set of files each ti
 
 1. `core/object.odin`: the props struct and the `Props` union, the patch, `clone_props`/`free_props` (every string and slice field), and validation of the field's range.
 2. `core/op.odin`: validation and applying the add, the update and the patch.
-3. `core/residency.odin`: `object_bytes`, so the residency estimate counts the new strings and slices.
+3. `core/quota.odin`: `object_bytes`, so the byte estimate that the state quota and eviction read counts the new strings and slices. A new field that names another object also goes into the indexes in `core/object_index.odin`.
 4. `store/stored_object.odin`: the stored form. Use `Maybe(T)` with `omitempty` for a field that old rows lack, and give it a default when loading.
 5. `web/ops.odin`: parsing, with `has_only`/`has_names` and the `required_*`/`optional_*` helpers (see below).
 6. `web/op_wire.odin`: the wire form sent over SSE.
