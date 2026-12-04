@@ -106,6 +106,65 @@ Feature: API surface
     Then the response content type is "application/json"
     And the response has fields "error"
 
+  @API-4 @API-12 @http
+  Scenario Outline: A request not listing HTML gets a JSON error
+    When a visitor requests the path "/nowhere" accepting "<accept>"
+    Then the request is rejected with status 404 and code "not_found"
+
+    Examples:
+      | accept                |
+      | */*                   |
+      | application/json      |
+      | text/css,*/*;q=0.1    |
+      | text/*                |
+      | application/xhtml+xml |
+      | text/html;q=0         |
+
+  @API-12 @http
+  Scenario Outline: A request listing HTML is shown the error page
+    When a visitor requests the path "/nowhere" accepting "<accept>"
+    Then the response status is 404
+    And the response content type is "text/html"
+
+    Examples:
+      | accept                            |
+      | text/html                         |
+      | TEXT/HTML;level=1;q=0.5           |
+      | application/json, text/html;q=0.1 |
+
+  @API-12 @UI-94 @http
+  Scenario Outline: A browser is shown the dead end for a missing path
+    When a visitor's browser requests the path "<path>"
+    Then the response status is 404
+    And the response content type is "text/html"
+    And the page's heading reads "A dead end. This path leads nowhere."
+
+    Examples:
+      | path                |
+      | /nowhere            |
+      | /static/nowhere.css |
+
+  @API-12 @UI-94 @http
+  Scenario Outline: A browser is shown the dead end for a nonexistent chamber
+    When a visitor's browser requests the <page> of a nonexistent chamber
+    Then the response status is 404
+    And the response content type is "text/html"
+    And the page's heading reads "A dead end. This path leads nowhere."
+
+    Examples:
+      | page              |
+      | chamber page      |
+      | chamber join page |
+      | obol reveal page  |
+
+  @API-12b @UI-94b @http
+  Scenario: A browser is shown the failure page for a chamber that cannot be read
+    Given a chamber whose storage cannot be read
+    When a visitor's browser requests that chamber's page
+    Then the response status is 500
+    And the response content type is "text/html"
+    And the page's heading reads "The chamber will not open. Try again in a moment."
+
   @API-1 @API-5 @http
   Scenario Outline: A supported image format uploads
     Given a chamber joined by Alice

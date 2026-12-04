@@ -3408,6 +3408,18 @@ Feature: User interface
     Then the visitor is on the landing page
     And the wordmark links to the landing page
 
+  @API-12 @UI-94 @ui
+  Scenario: A visitor's browser shows the dead end for a missing page
+    When a visitor opens a missing page
+    Then the visitor sees the heading "A dead end. This path leads nowhere."
+
+  @UI-32b @ui
+  Scenario: The error page wordmark leads to the landing page
+    Given a visitor on a missing page
+    When the visitor clicks the wordmark
+    Then the visitor is on the landing page
+    And the wordmark links to the landing page
+
   @UI-83 @ui
   Scenario: The landing page shows the server's version
     When a visitor opens the landing page
@@ -3423,6 +3435,11 @@ Feature: User interface
   @UI-83 @ui
   Scenario: The chamber join page shows the server's version
     When a visitor opens the chamber join page
+    Then the visitor sees the server's version
+
+  @UI-83 @ui
+  Scenario: The error page shows the server's version
+    When a visitor opens a missing page
     Then the visitor sees the server's version
 
   @UI-87 @UI-87b @ui
@@ -3535,6 +3552,12 @@ Feature: User interface
   Scenario: The chamber join page loads only from the server
     When a visitor opens the chamber join page
     Then the visitor's page requested nothing from another origin
+
+  @UI-91 @ui
+  Scenario: The error page loads only from the server
+    When a visitor opens a missing page
+    Then the visitor sees the heading "A dead end. This path leads nowhere."
+    And the visitor's page requested nothing from another origin
 
   @UI-91 @ui
   Scenario: The board loads only from the server
