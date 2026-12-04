@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 684/684. Scenarios passing: 1324/1324.
+IDs green: 688/688. Scenarios passing: 1332/1332.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -237,7 +237,7 @@ IDs green: 684/684. Scenarios passing: 1324/1324.
 | OPS-11 | GREEN | 1 | http |
 | OPS-12 | GREEN | 3 | http |
 | OPS-12b | GREEN | 1 | http |
-| OPS-12c | GREEN | 3 | http |
+| OPS-12c | GREEN | 4 | http |
 | OPS-12d | GREEN | 2 | http |
 | OPS-12e | GREEN | 1 | http |
 | OPS-12f | GREEN | 1 | http |
@@ -337,7 +337,11 @@ IDs green: 684/684. Scenarios passing: 1324/1324.
 | MEM-1d | GREEN | 1 | http |
 | MEM-1e | GREEN | 1 | http |
 | MEM-1f | GREEN | 1 | http |
+| MEM-1h | GREEN | 3 | http |
 | MEM-1g | GREEN | 1 | http |
+| MEM-1i | GREEN | 1 | http |
+| MEM-1j | GREEN | 4 | http |
+| MEM-1k | GREEN | 1 | http |
 | MEM-2 | GREEN | 2 | ui |
 | MEM-3 | GREEN | 2 | http |
 | MEM-3b | GREEN | 1 | http |
@@ -1025,6 +1029,14 @@ IDs green: 684/684. Scenarios passing: 1324/1324.
 | mem.feature | The object quota rejects further objects | PASS |
 | mem.feature | A batch over the object quota adds nothing | PASS |
 | mem.feature | Deleting an object frees quota | PASS |
+| mem.feature | The state quota rejects a further note | PASS |
+| mem.feature | The default state quota refuses a note past 16 MiB | PASS |
+| mem.feature | A text edit past the state quota is refused | PASS |
+| mem.feature | A batch past the state quota adds nothing | PASS |
+| mem.feature | A batch ending within the state quota applies | PASS |
+| mem.feature | A long label counts toward the state quota | PASS |
+| mem.feature | Deleting a note frees state quota | PASS |
+| mem.feature | A chamber over a lowered state quota takes a shrinking edit | PASS |
 | mem.feature | An op body over the limit is rejected | PASS |
 | mem.feature | An op within the size limit applies | PASS |
 | mem.feature | An op body under the default limit applies | PASS |
