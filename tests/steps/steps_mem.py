@@ -8,7 +8,7 @@ from steps.members import ChamberAccess
 from steps.raw_connection import RawConnection
 from steps.rx import INT, NUM, QUOTED, WHO, rx
 from steps.metrics import CHAMBER_EVICTIONS, CHAMBER_LOADS, CHAMBER_UNLOADS, CHAMBERS_LOADED, expect_metric_rises, expect_metric_stays
-from steps.steps_common import upload_recorded
+from steps.steps_common import post_applied, upload_recorded
 from steps.vtt import Vtt
 
 SECOND_CHAMBER = "Second"
@@ -34,6 +34,55 @@ def upload_png_of_size(vtt: Vtt, who: str, byte_count: int, seed: int) -> None:
 @when(rx("{who} adds a note with {n} characters of text", who=WHO(), n=INT("n")))
 def _(vtt: Vtt, who: str, n: int):
     vtt.post_op(who, objs.add_op(objs.note(text="x" * n)))
+
+
+@given(rx("{who} added a note with {n} characters of text", who=WHO(), n=INT("n")))
+def _(vtt: Vtt, who: str, n: int):
+    reply = post_applied(vtt, who, objs.add_op(objs.note(text="x" * n)))
+    vtt.await_echo(reply.seq)
+
+
+@given(rx("{who} added {count} notes with {n} characters of text each", who=WHO(), count=INT("count"), n=INT("n")))
+def _(vtt: Vtt, who: str, count: int, n: int):
+    reply = None
+    for index in range(count):
+        reply = post_applied(vtt, who, objs.add_op(objs.note(x=index * 10, text="x" * n)))
+    if reply is not None:
+        vtt.await_echo(reply.seq)
+
+
+@given(rx("a note {nick} with {n} characters of text", nick=QUOTED("nick"), n=INT("n")))
+def _(vtt: Vtt, nick: str, n: int):
+    vtt.seed(nick, objs.note(text="x" * n))
+
+
+@when(rx("{who} sets the text of {nick} to {n} characters", who=WHO(), nick=QUOTED("nick"), n=INT("n")))
+def _(vtt: Vtt, who: str, nick: str, n: int):
+    props = {**vtt.objects.object(nick)["props"], "text": "x" * n}
+    vtt.post_op(who, vtt.objects.update_of(nick, {"props": props}))
+
+
+@when(rx("{who} sends a batch adding {count} notes with {n} characters of text each", who=WHO(), count=INT("count"), n=INT("n")))
+def _(vtt: Vtt, who: str, count: int, n: int):
+    vtt.post_op(who, objs.batch_op([objs.add_op(objs.note(x=index * 10, text="x" * n)) for index in range(count)]))
+
+
+@when(rx("{who} sends a batch adding a note with {n} characters of text, then deleting {nick}", who=WHO(), n=INT("n"), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, n: int, nick: str):
+    vtt.post_op(who, objs.batch_op([objs.add_op(objs.note(text="x" * n)), objs.delete_op(vtt.objects.id_of(nick))]))
+
+
+@when(rx("{who} adds a room with a {n}-character label", who=WHO(), n=INT("n")))
+def _(vtt: Vtt, who: str, n: int):
+    vtt.post_op(who, objs.add_op(objs.room(label="x" * n)))
+
+
+@when("the server restarts configured with:")
+def _(vtt: Vtt, datatable: list[list[str]]):
+    assert vtt.server.stop() is not None, f"graceful shutdown hung and needed SIGKILL:\n{vtt.server.output}"
+    for key, value in datatable:
+        vtt.server.configure(key, value)
+    vtt.server.start()
 
 
 @when(rx("{who} uploads a {n}-byte PNG", who=WHO(), n=INT("n")))
