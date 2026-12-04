@@ -161,6 +161,18 @@ chamber name is the page's `h1` at about `3rem`. It has the same obol form and
 `Enter the Chamber` button as the landing join form, in the same ~`26rem`
 column. It has no epigraph.
 
+#### Error page
+
+The 404 and 500 error pages are threshold pages served as plain HTML, with no
+script. They use the landing page's hero and full-size `Cudgel VTT` wordmark,
+linking to the landing page, in the same ~`26rem` column, and have no rivers.
+Beneath the wordmark sits one double-rule panel, centred: the status number on
+a small, letterspaced line in `--ash` monospace, the message as the page's
+`h1`, and a way back to the landing page in `--flame`. The wordmark is not a
+heading here, and the panel is not an alert: the page is static from load. The
+version line sits beneath the panel. There is no source link, no privacy
+disclosure and no epigraph. The page never repeats the request's path.
+
 #### Board
 
 The board is a work surface. The canvas is a flat paper tone (`--paper`) with
@@ -210,6 +222,16 @@ markup legend for now.
 - Heading: the chamber name
 - Same obol input and `Enter the Chamber` button as the landing join form
 - Same join error wording
+
+**Error pages**
+
+- 404: status line `404`; heading `A dead end. This path leads nowhere.`;
+  document title `A dead end · Cudgel VTT`
+- 500: status line `500`; heading
+  `The chamber will not open. Try again in a moment.`; document title
+  `The chamber will not open · Cudgel VTT`
+- Both: link `Return to the threshold`, to the landing page
+- The same page and copy serve both 404 codes
 
 **Name prompt (board)**
 
