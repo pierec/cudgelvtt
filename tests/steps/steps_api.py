@@ -1,6 +1,7 @@
 """Step definitions: api."""
 
 import re
+from html.parser import HTMLParser
 from http.client import HTTPConnection
 from urllib.parse import urlsplit
 
@@ -11,7 +12,7 @@ from steps.harness import HOST
 from steps.members import Member, Reply
 from steps.rx import ENUM, INT, QUOTED, WHO, rx
 from steps.server_log import UPLOAD_SERVED, logged, with_fields
-from steps.steps_common import expect_forms, upload_recorded
+from steps.steps_common import NONEXISTENT_CHAMBER, expect_forms, upload_recorded
 from steps.vtt import Vtt
 
 STATIC_REFERENCE = re.compile(r"""(?:src|href)\s*=\s*["'](/static/[^"']+)["']""")
@@ -31,6 +32,36 @@ MALFORMED_REQUEST_IDS = {
     "holding a slash": "proxy/42",
     "that is empty": "",
 }
+# What a browser sends when it navigates to a page, so it accepts HTML ([API-12]).
+BROWSER_NAVIGATION_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+CHAMBER_PAGES = {"chamber page": "", "chamber join page": "/join", "obol reveal page": "/reveal"}
+CHAMBER_PAGE = ENUM("page", *CHAMBER_PAGES)
+UNREADABLE_CHAMBER_ID = "UNREADAB"
+
+
+class Headings(HTMLParser):
+    """The text of every `h1` in a page, whitespace collapsed."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.texts: list[str] = []
+        self._depth = 0
+        self._parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "h1":
+            self._depth += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "h1" and self._depth:
+            self._depth -= 1
+            if not self._depth:
+                self.texts.append(" ".join("".join(self._parts).split()))
+                self._parts = []
+
+    def handle_data(self, data: str) -> None:
+        if self._depth:
+            self._parts.append(data)
 
 
 def get_unnormalized(member: Member, path: str) -> Reply:
@@ -72,6 +103,38 @@ def board_shell_assets(vtt: Vtt) -> list[str]:
 def _(vtt: Vtt):
     vtt.server.ensure_started()
     vtt.visitor.get("/")
+
+
+@when(rx("a visitor requests the path {path} accepting {accept}", path=QUOTED("path"), accept=QUOTED("accept")))
+def _(vtt: Vtt, path: str, accept: str):
+    vtt.server.ensure_started()
+    vtt.visitor.get(path, headers={"Accept": accept})
+
+
+@when(rx("a visitor's browser requests the path {path}", path=QUOTED("path")))
+def _(vtt: Vtt, path: str):
+    vtt.server.ensure_started()
+    vtt.visitor.get(path, headers={"Accept": BROWSER_NAVIGATION_ACCEPT})
+
+
+@when(rx("a visitor's browser requests the {page} of a nonexistent chamber", page=CHAMBER_PAGE))
+def _(vtt: Vtt, page: str):
+    vtt.server.ensure_started()
+    vtt.visitor.get(NONEXISTENT_CHAMBER.path + CHAMBER_PAGES[page], headers={"Accept": BROWSER_NAVIGATION_ACCEPT})
+
+
+@given("a chamber whose storage cannot be read")
+def _(vtt: Vtt):
+    vtt.server.ensure_started()
+    directory = vtt.server.data_dir / "chambers" / UNREADABLE_CHAMBER_ID
+    assert not directory.exists(), f"{directory} already exists"
+    directory.mkdir(parents=True)
+    (directory / "chamber.db").write_bytes(b"This chamber's database is not a database at all.\n" * 8)
+
+
+@when("a visitor's browser requests that chamber's page")
+def _(vtt: Vtt):
+    vtt.visitor.get(f"/c/{UNREADABLE_CHAMBER_ID}", headers={"Accept": BROWSER_NAVIGATION_ACCEPT})
 
 
 @when("a visitor requests a static asset referenced by the board shell")
@@ -216,6 +279,13 @@ def _(vtt: Vtt):
 @then(rx("the response content type is {content_type}", content_type=QUOTED("content_type")))
 def _(vtt: Vtt, content_type: str):
     assert vtt.reply.content_type == content_type, f"content type is {vtt.reply.content_type!r} (status {vtt.reply.status})"
+
+
+@then(rx("the page's heading reads {text}", text=QUOTED("text")))
+def _(vtt: Vtt, text: str):
+    headings = Headings()
+    headings.feed(vtt.reply.text)
+    assert headings.texts == [text], f"the page (status {vtt.reply.status}) has main headings {headings.texts}, expected only {text!r}:\n{vtt.reply.text[:500]}"
 
 
 @then(rx("the response has header {name} of {value}", name=QUOTED("name"), value=QUOTED("value")))

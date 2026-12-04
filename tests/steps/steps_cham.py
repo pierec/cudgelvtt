@@ -17,11 +17,10 @@ from steps.members import ChamberAccess, Member, Reply
 from steps.rx import ENUM, INT, QUOTED, WHO, Fragment, rx
 from steps.server_log import ABSENCE_SECONDS, server_lines
 from steps.chamber import Chamber
-from steps.steps_common import LOST_SOUL, RECEIVE_SECONDS, STATIC_SCRIPT, canonical_danake, expect_presence, forms_of, has_obol_input, sole_page
+from steps.steps_common import LOST_SOUL, NONEXISTENT_CHAMBER, RECEIVE_SECONDS, STATIC_SCRIPT, canonical_danake, expect_presence, forms_of, has_obol_input, sole_page
 from steps.vtt import VISITOR, Vtt
 
 STATIC_ASSET = "/static/look.css"
-NONEXISTENT_CHAMBER = ChamberAccess("23456789", "23456789-23456789A", "/c/23456789")
 OTHER_BROWSER = "Alice's other browser"
 NEWCOMER = "Newcomer"
 OBOL_GROUP = 3

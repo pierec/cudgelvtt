@@ -19,7 +19,7 @@ from steps import curves
 from steps import images
 from steps import objects as objs
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_close, expect_eventually
-from steps.members import Reply, StreamEvent
+from steps.members import ChamberAccess, Reply, StreamEvent
 from steps.rx import COMPOSITE, END, ENUM, INT, NAMES, NUM, OBJECT_WORD, OPT, POINT, QUOTED, S, SIZE, VERTICES, WHO, Fragment, parse_points, rx, split_names
 from steps.metrics import CHAMBER_UNLOADS, OPS_APPLIED, OPS_LOST, OPS_WRITTEN, Exposition, expect_metrics_reach
 from steps.vtt import VISITOR, Vtt
@@ -39,6 +39,7 @@ OBOL_INPUT = re.compile(r"<input\b[^>]*obol", re.IGNORECASE | re.DOTALL)
 STATIC_SCRIPT = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["']/static/[^"']+["']""", re.IGNORECASE | re.DOTALL)
 SHAPE = ENUM("shape", "point", "rect", "ellipse", "poly")
 LOST_SOUL = re.compile(r"Lost soul #[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}")
+NONEXISTENT_CHAMBER = ChamberAccess("23456789", "23456789-23456789A", "/c/23456789")
 
 
 def object_fields(

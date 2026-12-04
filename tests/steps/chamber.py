@@ -501,6 +501,12 @@ class Chamber:
         return cls._open_unjoined(vtt, who, "/")
 
     @classmethod
+    def open_path(cls, vtt: Any, who: str, path: str) -> "Chamber":
+        """A tab with no session, showing whatever the server answers a browser at `path`."""
+        vtt.server.ensure_started()
+        return cls._open_unjoined(vtt, who, path)
+
+    @classmethod
     def _open_unjoined(cls, vtt: Any, who: str, path: str) -> "Chamber":
         context = host.new_context()
         try:
@@ -1743,6 +1749,10 @@ class Chamber:
 
     def shows_text(self, text: str) -> bool:
         shown = self.page.get_by_text(text, exact=True)
+        return shown.count() > 0 and shown.first.is_visible()
+
+    def shows_main_heading(self, text: str) -> bool:
+        shown = self.page.get_by_role("heading", level=1, name=text, exact=True)
         return shown.count() > 0 and shown.first.is_visible()
 
     def help_shortcuts(self) -> list[tuple[list[str], str]]:

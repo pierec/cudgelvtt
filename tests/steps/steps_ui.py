@@ -35,6 +35,8 @@ SQUARE = 10.0
 OBOL = re.compile(r"\b[2-9A-HJKMNP-Z]{8}-[2-9A-HJKMNP-Z]{9}\b")
 GENERATED_CHAMBER_NAME = re.compile(r"The \S+( \S+)+")
 CHAMBER_TITLE = re.compile(r'<h1 class="chamber-title">(.*?)</h1>', re.DOTALL)
+# A path the server serves nothing at, so a browser there is shown the 404 error page ([UI-94]).
+MISSING_PAGE = "/nowhere"
 TOOLS = ("pan", "select", "room", "frame", "poi", "note", "line", "beckon")
 TOOL_KEY_CODES = ("1", "2", "3", "Q", "W", "E", "R", "A")
 SNAP_KEY = "X"
@@ -1114,6 +1116,18 @@ def _(vtt: Vtt, ui_memo: JSON):
 @when("a visitor opens the landing page")
 def _(vtt: Vtt):
     vtt.chamber_pages[VISITOR] = Chamber.open_landing(vtt, VISITOR)
+
+
+@given("a visitor on a missing page")
+@when("a visitor opens a missing page")
+def _(vtt: Vtt):
+    vtt.chamber_pages[VISITOR] = Chamber.open_path(vtt, VISITOR, MISSING_PAGE)
+
+
+@then(rx("the visitor sees the heading {text}", text=QUOTED("text")))
+def _(vtt: Vtt, text: str):
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(lambda: page.shows_main_heading(text), RECEIVE_SECONDS, f"the visitor's page showing the main heading {text!r}")
 
 
 @when("the visitor creates a chamber")
