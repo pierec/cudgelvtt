@@ -32,6 +32,79 @@ Feature: Resource limits and eviction
     When Alice adds a note "Next" at (3, 4)
     Then the op is applied
 
+  @MEM-1h @MEM-1j @http
+  Scenario: The state quota rejects a further note
+    Given a server configured with:
+      | quotas.chamber_state_bytes | 10000 |
+    And a chamber with Alice connected
+    And Alice added a note with 6000 characters of text
+    When Alice adds a note with 6000 characters of text
+    Then the op is rejected with status 422 and code "state_quota_exceeded"
+
+  @MEM-1h @http @slow
+  Scenario: The default state quota refuses a note past 16 MiB
+    Given a chamber with Alice connected
+    And Alice added 66 notes with 253000 characters of text each
+    When Alice adds a note with 100000 characters of text
+    Then the op is rejected with status 422 and code "state_quota_exceeded"
+
+  @MEM-1j @http
+  Scenario: A text edit past the state quota is refused
+    Given a server configured with:
+      | quotas.chamber_state_bytes | 10000 |
+    And a chamber with Alice connected
+    And a note "Scrap" at (1, 2)
+    When Alice sets the text of "Scrap" to 12000 characters
+    Then the op is rejected with status 422 and code "state_quota_exceeded"
+
+  @OPS-12c @MEM-1j @http
+  Scenario: A batch past the state quota adds nothing
+    Given a server configured with:
+      | quotas.chamber_state_bytes | 10000 |
+    And a chamber with Alice connected
+    When Alice sends a batch adding 2 notes with 6000 characters of text each
+    And Carol joins the chamber
+    And Carol connects
+    Then Carol's snapshot has 0 objects
+
+  @MEM-1j @http
+  Scenario: A batch ending within the state quota applies
+    Given a server configured with:
+      | quotas.chamber_state_bytes | 10000 |
+    And a chamber with Alice connected
+    And a note "Old" with 6000 characters of text
+    When Alice sends a batch adding a note with 6000 characters of text, then deleting "Old"
+    Then the op is applied
+
+  @MEM-1i @http
+  Scenario: A long label counts toward the state quota
+    Given a server configured with:
+      | quotas.chamber_state_bytes | 10000 |
+    And a chamber with Alice connected
+    When Alice adds a room with a 12000-character label
+    Then the op is rejected with status 422 and code "state_quota_exceeded"
+
+  @MEM-1h @http
+  Scenario: Deleting a note frees state quota
+    Given a server configured with:
+      | quotas.chamber_state_bytes | 10000 |
+    And a chamber with Alice connected
+    And a note "Old" with 6000 characters of text
+    And Alice deleted "Old"
+    When Alice adds a note with 6000 characters of text
+    Then the op is applied
+
+  @MEM-1k @http
+  Scenario: A chamber over a lowered state quota takes a shrinking edit
+    Given a server configured with:
+      | quotas.chamber_state_bytes | 20000 |
+    And a chamber with Alice connected
+    And a note "Big" with 12000 characters of text
+    When the server restarts configured with:
+      | quotas.chamber_state_bytes | 10000 |
+    And Alice sets the text of "Big" to 11000 characters
+    Then the op is applied
+
   @OPS-10f @MEM-1b @http
   Scenario: An op body over the limit is rejected
     Given a server configured with:

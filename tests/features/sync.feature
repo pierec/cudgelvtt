@@ -163,7 +163,8 @@ Feature: Synchronization
   @SYNC-9 @http @slow
   Scenario: A stalled subscriber is disconnected
     Given a server configured with:
-      | sse_write_timeout_seconds | 0.5 |
+      | sse_write_timeout_seconds  | 0.5      |
+      | quotas.chamber_state_bytes | 33554432 |
     And a chamber with Alice and Bob connected
     When Bob stops reading the stream
     And Alice adds 400 large notes
@@ -172,7 +173,8 @@ Feature: Synchronization
   @SYNC-9 @http @slow
   Scenario: A stalled subscriber does not delay the others
     Given a server configured with:
-      | sse_write_timeout_seconds | 0.5 |
+      | sse_write_timeout_seconds  | 0.5      |
+      | quotas.chamber_state_bytes | 33554432 |
     And a chamber with Alice, Bob, and Carol connected
     When Bob stops reading the stream
     And Alice adds 400 large notes
@@ -181,7 +183,8 @@ Feature: Synchronization
   @SYNC-9b @http @slow
   Scenario: A dropped subscriber catches up on reconnect
     Given a server configured with:
-      | sse_write_timeout_seconds | 0.5 |
+      | sse_write_timeout_seconds  | 0.5      |
+      | quotas.chamber_state_bytes | 33554432 |
     And a chamber with Alice and Bob connected
     And Bob was dropped for stalling
     When Bob reconnects
