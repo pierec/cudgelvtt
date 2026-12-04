@@ -149,7 +149,7 @@ roll_back :: proc(chambers: ^Chambers, chamber: ^Chamber, touched: Touched) {
 		}
 
 		if prior, existed := touched.prior[id].?; existed {
-			place_object(chamber, clone_object(prior, chambers.allocator))
+			place_object(chambers, chamber, clone_object(prior, chambers.allocator))
 		}
 	}
 }
@@ -510,7 +510,7 @@ add_object :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^Tou
 
 	touch(touched, chamber, object.id)
 	stored := clone_object(object, chambers.allocator)
-	place_object(chamber, stored)
+	place_object(chambers, chamber, stored)
 
 	applied = op
 	applied.object = stored
@@ -551,7 +551,7 @@ update_object :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^
 	touch(touched, chamber, op.id)
 	stored := clone_object(candidate, chambers.allocator)
 	drop_object(chambers, chamber, current)
-	place_object(chamber, stored)
+	place_object(chambers, chamber, stored)
 
 	return applied_update(op, patch), nil, false, .none
 }
@@ -588,15 +588,14 @@ delete_object :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^
 // so there is no deeper chain to follow.
 @(private = "file")
 deleted_children :: proc(chamber: ^Chamber, deleted: Object) -> []string {
-	children := make([dynamic]string, context.temp_allocator)
 	if deleted.kind != .room {
-		return children[:]
+		return nil
 	}
 
-	for id, object in chamber.objects {
-		if object.parent == deleted.id {
-			append(&children, strings.clone(id, context.temp_allocator))
-		}
+	held := chamber.children[deleted.id]
+	children := make([dynamic]string, 0, len(held), context.temp_allocator)
+	for id in held {
+		append(&children, strings.clone(id, context.temp_allocator))
 	}
 
 	slice.sort(children[:])
@@ -609,24 +608,28 @@ deleted_children :: proc(chamber: ^Chamber, deleted: Object) -> []string {
 // conversions are ordered by id.
 @(private = "file")
 release_object :: proc(chambers: ^Chambers, chamber: ^Chamber, deleted: Object, children: []string, touched: ^Touched) -> []Effect {
-	targets := make([dynamic]Deleting_Object, 0, len(children) + 1, context.temp_allocator)
-	append(&targets, Deleting_Object{deleted.id, world_center(chamber, deleted)})
+	going := make(Going_Centers, len(children) + 1, context.temp_allocator)
+	going[deleted.id] = world_center(chamber, deleted)
 
 	for id in children {
-		child := chamber.objects[id]
-		append(&targets, Deleting_Object{id, world_center(chamber, child)})
+		going[id] = world_center(chamber, chamber.objects[id])
 	}
 
-	effects := make([dynamic]Effect, context.temp_allocator)
-	for _, object in chamber.objects {
-		if object.id == deleted.id || slice.contains(children, object.id) {
-			continue
-		}
-
-		if line, is_line := object.props.(Line_Props); is_line {
-			if freed, attached := freed_line(line, world_anchor(chamber, object), targets[:]); attached {
-				append(&effects, Effect{object.id, Object_Patch{props = freed}})
+	staying_lines := make(Id_Set, context.temp_allocator)
+	for id in going {
+		attached := chamber.attached_lines[id]
+		for line_id in attached {
+			if line_id not_in going {
+				staying_lines[line_id] = {}
 			}
+		}
+	}
+
+	effects := make([dynamic]Effect, 0, len(staying_lines), context.temp_allocator)
+	for line_id in staying_lines {
+		object := chamber.objects[line_id]
+		if freed, attached := freed_line(object.props.(Line_Props), world_anchor(chamber, object), going); attached {
+			append(&effects, Effect{object.id, Object_Patch{props = freed}})
 		}
 	}
 
@@ -638,12 +641,11 @@ release_object :: proc(chambers: ^Chambers, chamber: ^Chamber, deleted: Object, 
 // release names an object a conversion already patched.
 @(private = "file")
 release_frame_children :: proc(chambers: ^Chambers, chamber: ^Chamber, frame: Object, conversions: []Effect, touched: ^Touched) -> []Effect {
-	releases := make([dynamic]Effect, context.temp_allocator)
-	for id, object in chamber.objects {
-		if object.parent == frame.id {
-			anchor := world_anchor(chamber, object)
-			append(&releases, Effect{strings.clone(id, context.temp_allocator), Object_Patch{parent = "", x = anchor.x, y = anchor.y}})
-		}
+	held := chamber.children[frame.id]
+	releases := make([dynamic]Effect, 0, len(held), context.temp_allocator)
+	for id in held {
+		anchor := world_anchor(chamber, chamber.objects[id])
+		append(&releases, Effect{strings.clone(id, context.temp_allocator), Object_Patch{parent = "", x = anchor.x, y = anchor.y}})
 	}
 
 	released := apply_effects(chambers, chamber, releases[:], touched)
@@ -655,12 +657,9 @@ release_frame_children :: proc(chambers: ^Chambers, chamber: ^Chamber, frame: Ob
 	return effects[:]
 }
 
-// An object going away in this delete, with the center its attached line ends last saw.
+// The objects going away in this delete, each with the center its attached line ends last saw.
 @(private = "file")
-Deleting_Object :: struct {
-	id:     string,
-	center: [2]f64,
-}
+Going_Centers :: map[string][2]f64
 
 // Applies each effect to the object it names, in id order, so the effects carry the props as stored.
 @(private = "file")
@@ -674,7 +673,7 @@ apply_effects :: proc(chambers: ^Chambers, chamber: ^Chamber, effects: []Effect,
 		current := chamber.objects[effect.id]
 		stored := clone_object(patched_object(current, effect.patch), chambers.allocator)
 		drop_object(chambers, chamber, current)
-		place_object(chamber, stored)
+		place_object(chambers, chamber, stored)
 
 		effect.id = stored.id
 		if effect.patch.props != nil {
@@ -700,7 +699,7 @@ applied_update :: proc(op: Op, patch: Object_Patch) -> Op {
 }
 
 @(private = "file")
-freed_line :: proc(line: Line_Props, anchor: [2]f64, targets: []Deleting_Object) -> (freed: Line_Props, attached: bool) {
+freed_line :: proc(line: Line_Props, anchor: [2]f64, going: Going_Centers) -> (freed: Line_Props, attached: bool) {
 	freed = line
 	freed.points = slice.clone(line.points, context.temp_allocator)
 
@@ -710,14 +709,9 @@ freed_line :: proc(line: Line_Props, anchor: [2]f64, targets: []Deleting_Object)
 			continue
 		}
 
-		for target in targets {
-			if attachment.object != target.id {
-				continue
-			}
-
-			end = Free_End{target.center.x - anchor.x, target.center.y - anchor.y}
+		if center, leaving := going[attachment.object]; leaving {
+			end = Free_End{center.x - anchor.x, center.y - anchor.y}
 			attached = true
-			break
 		}
 	}
 

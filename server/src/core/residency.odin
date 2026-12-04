@@ -168,19 +168,6 @@ touch_chamber :: proc(chambers: ^Chambers, chamber: ^Chamber) {
 }
 
 @(private)
-place_object :: proc(chamber: ^Chamber, object: Object) {
-	chamber.objects[object.id] = object
-	chamber.object_bytes += object_bytes(object)
-}
-
-@(private)
-drop_object :: proc(chambers: ^Chambers, chamber: ^Chamber, object: Object) {
-	delete_key(&chamber.objects, object.id)
-	chamber.object_bytes -= object_bytes(object)
-	free_object(object, chambers.allocator)
-}
-
-@(private)
 object_bytes :: proc(object: Object) -> int {
 	bytes := OBJECT_BASE_BYTES + len(object.id) + len(object.parent)
 
@@ -291,6 +278,7 @@ destroy_chamber :: proc(chamber: ^Chamber, allocator: runtime.Allocator) {
 		free_object(object, allocator)
 	}
 	delete(chamber.objects)
+	object_indexes_destroy(chamber, allocator)
 
 	recent_ops_destroy(&chamber.recent_ops, allocator)
 

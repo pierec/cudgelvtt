@@ -71,12 +71,17 @@ Load_State :: enum {
 	failed,
 }
 
-// `mutex` guards the chamber's state. `pins` counts the holders, waiters and subscribers that
-// keep the chamber in memory; it only leaves zero under the registry lock. `resident_bytes` is
-// the estimate a sweep reads for a chamber it finds held, and `swept` belongs to the sweep.
+// `mutex` guards the chamber's state. `children` and `attached_lines` index `objects` by parent and
+// by the object a line end attaches to, so a delete finds what it touches without a scan;
+// place_object and drop_object keep the three in step. `pins` counts the holders, waiters and
+// subscribers that keep the chamber in memory; it only leaves zero under the registry lock.
+// `resident_bytes` is the estimate a sweep reads for a chamber it finds held, and `swept` belongs
+// to the sweep.
 Chamber :: struct {
 	using stored:   Stored_Chamber,
 	objects:        map[string]Object,
+	children:       map[string]Id_Set,
+	attached_lines: map[string]Id_Set,
 	recent_ops:     Recent_Ops,
 	subscribers:    [dynamic]^Subscriber,
 	connected:      [dynamic]Connected_Client,
@@ -209,8 +214,9 @@ load_stored_state :: proc(chambers: ^Chambers, chamber: ^Chamber) -> (ok: bool) 
 	chamber.id = registered_id
 	chamber.meta.name = strings.clone(stored.meta.name, chambers.allocator)
 	chamber.objects = make(map[string]Object, len(objects), chambers.allocator)
+	object_indexes_init(chamber, chambers.allocator)
 	for object in objects {
-		place_object(chamber, clone_object(object, chambers.allocator))
+		place_object(chambers, chamber, clone_object(object, chambers.allocator))
 	}
 
 	recent_ops_init(&chamber.recent_ops, chambers.allocator)
