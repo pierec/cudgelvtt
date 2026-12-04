@@ -86,6 +86,10 @@ Some keys only matter while another key allows it, such as `metrics.port` with m
 | `max_loaded_bytes` | `536870912` | Estimated bytes of chambers in memory before idle ones are evicted |
 | `keepalive_seconds` | `20` | Interval between keepalives on an open event stream |
 | `sse_write_timeout_seconds` | `10` | How long a client whose event stream has filled up stays connected |
+| `read_timeout_seconds` | `15` | Longest wait for the next byte from a client, its next request on an open connection included |
+| `head_timeout_seconds` | `10` | Longest time from a request's first byte to the end of its headers |
+| `body_timeout_seconds` | `120` | Longest time from the end of a request's headers to the end of its body, and for the server to keep reading after refusing a request it closes the connection on |
+| `response_timeout_seconds` | `120` | Longest time to send one reply, such as an image download; an open event stream is exempt from this and the three keys above |
 | `session_ttl_seconds` | `2592000` | How long a member stays signed in after joining; 30 days |
 | `log_level` | `info` | Lowest level logged to standard error: `debug`, `info`, `warn` or `error` |
 | `metrics.enable` | `false` | `true` serves Prometheus metrics at `GET /metrics` on a second listener, never the public one |
@@ -93,6 +97,10 @@ Some keys only matter while another key allows it, such as `metrics.port` with m
 | `metrics.port` | `9464` | Port of the metrics listener; in effect only with `metrics.enable` |
 
 Counts are whole numbers of 0 or more. Keys ending in `_seconds` take numbers above 0, fractions allowed, except `session_ttl_seconds`, which takes whole seconds. Addresses are IPv4 or IPv6 literals, not host names.
+
+### Behind a reverse proxy
+
+The server limits how long one request may take to arrive and one reply to leave, but it only ever sees the proxy's address. Limit connections and request rates per client address at the proxy. When strangers can reach the server, prefer `creation.mode = danake`, so only those who hold your danake can open chambers. Don't set Caddy's server-wide `write` timeout: it cuts open event streams, and the server already limits its own replies.
 
 ## How to develop
 

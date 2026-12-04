@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A wrong turn or a chamber that will not open now shows a proper threshold page with a way back, instead of a cryptic scrap of text.
 
+### Fixed
+
+- Visitors who mumble a request one byte at a time, or sip a reply just as slowly, are now shown the door instead of jamming it for everyone.
+
 ## [1.7.0] - 2026-12-03
 
 ### Changed

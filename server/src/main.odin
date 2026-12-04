@@ -9,6 +9,7 @@ import "core:slice"
 import "core:time"
 
 import "core"
+import "httpd"
 import "logfmt"
 import "metrics"
 import "store"
@@ -52,7 +53,7 @@ main :: proc() {
 	store.writer_start(&chamber_store, config.flush_interval_seconds, config.op_log_retain)
 
 	residency := core.Residency {
-		idle_unload         = time.Duration(config.idle_unload_seconds * f64(time.Second)),
+		idle_unload         = seconds_duration(config.idle_unload_seconds),
 		max_loaded_chambers = config.max_loaded_chambers,
 		max_loaded_bytes    = config.max_loaded_bytes,
 		clock               = time.now,
@@ -69,13 +70,23 @@ main :: proc() {
 		exit_with("server_secret_unreadable", {"data_dir", config.data_dir})
 	}
 
+	limits := connection_limits(config)
+
 	if config.metrics_enable {
 		collectors := []metrics.Collector{{web.collect_build_info, nil}, {web.collect_metrics, &chambers}, {store.collect_metrics, nil}}
-		serve_metrics(collectors, net.Endpoint{metrics_address, config.metrics_port})
+		serve_metrics(collectors, net.Endpoint{metrics_address, config.metrics_port}, limits)
 	}
 
 	gate := core.creation_gate(config.creation_mode, config.creation_danake)
-	web_config := web.Web_Config{config.public_base_url, session_secret, config.session_ttl_seconds, config.keepalive_seconds, config.sse_write_timeout_seconds, config.landing_source_url}
+	web_config := web.Web_Config {
+		public_base_url           = config.public_base_url,
+		session_secret            = session_secret,
+		session_ttl_seconds       = config.session_ttl_seconds,
+		keepalive_seconds         = config.keepalive_seconds,
+		sse_write_timeout_seconds = config.sse_write_timeout_seconds,
+		source_url                = config.landing_source_url,
+		limits                    = limits,
+	}
 	endpoint := net.Endpoint{address, config.listen_port}
 	if err := web.serve(&chambers, gate, web_config, endpoint, web.Stop_Handler{&chamber_store, stop_server}); err != nil {
 		exit_with("server_listen_failed", {"reason", fmt.tprintf("cannot listen on %s:%d: %v", config.listen_host, config.listen_port, err)})
@@ -83,10 +94,24 @@ main :: proc() {
 }
 
 // Bound before the public listener, so a server that cannot expose its metrics never serves.
-serve_metrics :: proc(collectors: []metrics.Collector, endpoint: net.Endpoint) {
-	if err := web.serve_metrics(collectors, endpoint); err != nil {
+serve_metrics :: proc(collectors: []metrics.Collector, endpoint: net.Endpoint, limits: httpd.Limits) {
+	if err := web.serve_metrics(collectors, endpoint, limits); err != nil {
 		exit_with("metrics_listen_failed", {"reason", fmt.tprintf("cannot listen on %s: %v", net.endpoint_to_string(endpoint, context.temp_allocator), err)})
 	}
+}
+
+// Both listeners hold their peers to the same limits.
+connection_limits :: proc(config: Config) -> httpd.Limits {
+	return httpd.Limits {
+		read     = seconds_duration(config.read_timeout_seconds),
+		head     = seconds_duration(config.head_timeout_seconds),
+		body     = seconds_duration(config.body_timeout_seconds),
+		response = seconds_duration(config.response_timeout_seconds),
+	}
+}
+
+seconds_duration :: proc(seconds: f64) -> time.Duration {
+	return time.Duration(seconds * f64(time.Second))
 }
 
 stop_server :: proc(user_data: rawptr) -> ! {

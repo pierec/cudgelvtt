@@ -4,11 +4,13 @@ package httpd
 
 import "base:runtime"
 import "core:fmt"
+import "core:math"
 import "core:net"
 import "core:strconv"
 import "core:strings"
 import "core:sync"
 import "core:sys/linux"
+import "core:sys/posix"
 import "core:thread"
 import "core:time"
 
@@ -17,7 +19,6 @@ import "../logfmt"
 MAX_HEAD_BYTES :: 16 * 1024
 MAX_CONNECTIONS :: 1024
 RECEIVE_BLOCK_BYTES :: 4096
-IDLE_TIMEOUT :: 60 * time.Second
 RESPONSE_SEND_TIMEOUT :: 10 * time.Second
 REFUSED_BODY_DRAIN_BYTES :: 16 << 20
 REFUSED_BODY_DRAIN_TIMEOUT :: 1 * time.Second
@@ -27,9 +28,27 @@ HEAD_END :: "\r\n\r\n"
 REQUEST_ID_HEADER :: "x-request-id"
 MAX_REQUEST_ID_LENGTH :: 64
 
+// How long a peer may take to deliver a request and to take its response ([MEM-5] to [MEM-5e]).
+// An event stream is bound by none of them once its head has arrived.
+Limits :: struct {
+	// The longest wait for a byte, before a request as within one.
+	read:     time.Duration,
+	// From a request's first byte to the end of its head.
+	head:     time.Duration,
+	// From the end of a request's head to the end of its body, and from an answer to the close after it.
+	body:     time.Duration,
+	// From a response's first byte to its last.
+	response: time.Duration,
+}
+
 Connection :: struct {
 	socket:   net.TCP_Socket,
 	received: [dynamic]byte,
+	limits:   Limits,
+	// While a head or a body is read, no receive waits past it.
+	deadline: Maybe(time.Tick),
+	// A receive ran out of time, so the request it was reading gets no response.
+	expired:  bool,
 }
 
 Status :: enum int {
@@ -66,6 +85,7 @@ Request :: struct {
 	content_length: int,
 	is_chunked:     bool,
 	body_was_read:  bool,
+	body_deadline:  time.Tick,
 	connection:     ^Connection,
 	// The request's id ([API-9]); `id_repeated` tells parsing found more than one X-Request-Id.
 	id:             string,
@@ -73,19 +93,23 @@ Request :: struct {
 }
 
 // Headers and body live in the request's temp allocator. A handler that streams calls
-// begin_stream and writes the body to the socket itself; `sent` then tells the server so.
+// begin_stream and writes the body to the socket itself by `deadline`; `sent` then tells the
+// server so, and `cut_off` that the peer did not take it in time.
 Response :: struct {
 	status:     Status,
 	headers:    [dynamic]Header,
 	body:       strings.Builder,
 	close:      bool,
 	sent:       bool,
+	cut_off:    bool,
+	deadline:   time.Tick,
 	request_id: string,
 }
 
 Send_End :: enum {
 	sent,
 	stalled,
+	expired,
 	closed,
 }
 
@@ -106,6 +130,7 @@ Server :: struct {
 	handler:        Handler,
 	user_data:      rawptr,
 	new_request_id: Request_Id_Source,
+	limits:         Limits,
 	connections:    int,
 }
 
@@ -152,7 +177,7 @@ serve :: proc(server: ^Server) {
 
 @(private = "file")
 serve_connection :: proc(server: ^Server, socket: net.TCP_Socket) {
-	connection := Connection{socket, make([dynamic]byte)}
+	connection := Connection{socket = socket, received = make([dynamic]byte), limits = server.limits}
 
 	defer {
 		net.close(socket)
@@ -162,7 +187,6 @@ serve_connection :: proc(server: ^Server, socket: net.TCP_Socket) {
 	}
 
 	net.set_option(socket, .TCP_Nodelay, true)
-	net.set_option(socket, .Receive_Timeout, IDLE_TIMEOUT)
 	net.set_option(socket, .Send_Timeout, RESPONSE_SEND_TIMEOUT)
 
 	for {
@@ -208,17 +232,20 @@ serve_request :: proc(server: ^Server, connection: ^Connection, request: ^Reques
 		response.status, response.close = .Not_Implemented, true
 	}
 
+	if connection.expired || response.cut_off {
+		return false
+	}
+
 	if must_close(request^) {
 		response.close = true
 	}
 
-	socket := connection.socket
-	if !response.sent && !write_response(socket, request^, &response) {
+	if !response.sent && !write_response(connection, request^, &response) {
 		return false
 	}
 
 	if response.close {
-		drain_refused_body(socket)
+		drain_refused_body(connection)
 		return false
 	}
 
@@ -271,10 +298,18 @@ must_close :: proc(request: Request) -> bool {
 	return body_left_unread || !request.is_http_1_1 || equal_ascii_fold(request.headers["connection"], "close")
 }
 
+// The head clock starts at the request's first byte, so the wait for a request is bound by the read
+// timeout alone ([MEM-5], [MEM-5b]). The body clock starts where the head ends ([MEM-5c]).
 @(private = "file")
 read_head :: proc(connection: ^Connection) -> (request: Request, read: Head_Read) {
+	defer connection.deadline = nil
+
 	head_length := -1
 	for head_length < 0 {
+		if connection.deadline == nil && len(connection.received) > 0 {
+			connection.deadline = time.tick_add(time.tick_now(), connection.limits.head)
+		}
+
 		head_length = strings.index(string(connection.received[:]), HEAD_END)
 		if head_length >= 0 {
 			break
@@ -294,6 +329,7 @@ read_head :: proc(connection: ^Connection) -> (request: Request, read: Head_Read
 
 	request, read = parse_head(head)
 	request.connection = connection
+	request.body_deadline = time.tick_add(time.tick_now(), connection.limits.body)
 
 	return request, read
 }
@@ -462,6 +498,8 @@ parse_content_length :: proc(text: string) -> (length: int, ok: bool) {
 // read up to the limit.
 read_body :: proc(request: ^Request, limit: int) -> (body: []byte, err: Body_Error) {
 	connection := request.connection
+	connection.deadline = request.body_deadline
+	defer connection.deadline = nil
 
 	if !request.is_chunked && request.content_length > limit {
 		return nil, .too_large
@@ -519,8 +557,19 @@ read_chunked_body :: proc(request: ^Request, limit: int) -> (body: []byte, err: 
 	}
 }
 
+// Waits for more bytes for the read timeout at most, and never past the connection's deadline.
 @(private = "file")
 receive_more :: proc(connection: ^Connection) -> bool {
+	until := time.tick_add(time.tick_now(), connection.limits.read)
+	if deadline, bounded := connection.deadline.?; bounded {
+		until = earlier(until, deadline)
+	}
+
+	if !wait_readable(connection.socket, until) {
+		connection.expired = true
+		return false
+	}
+
 	block: [RECEIVE_BLOCK_BYTES]byte
 
 	count, err := net.recv_tcp(connection.socket, block[:])
@@ -531,6 +580,37 @@ receive_more :: proc(connection: ^Connection) -> bool {
 	append(&connection.received, ..block[:count])
 
 	return true
+}
+
+// False once `until` passes with nothing to read.
+@(private = "file")
+wait_readable :: proc(socket: net.TCP_Socket, until: time.Tick) -> bool {
+	readable := [1]linux.Poll_Fd{{fd = linux.Fd(socket), events = {.IN}}}
+
+	for {
+		left := time.tick_diff(time.tick_now(), until)
+		if left <= 0 {
+			return false
+		}
+
+		ready, errno := linux.poll(readable[:], poll_milliseconds(left))
+		if errno == .EINTR || (errno == .NONE && ready == 0) {
+			continue
+		}
+
+		return errno == .NONE
+	}
+}
+
+@(private = "file")
+earlier :: proc(a, b: time.Tick) -> time.Tick {
+	return time.tick_diff(a, b) < 0 ? b : a
+}
+
+// Rounds up, so a wait that polls out has really passed.
+@(private = "file")
+poll_milliseconds :: proc(wait: time.Duration) -> i32 {
+	return i32(clamp(math.ceil(time.duration_milliseconds(wait)), 1, f64(max(i32))))
 }
 
 set_header :: proc(response: ^Response, name: string, value: string) {
@@ -549,10 +629,11 @@ request_cookie :: proc(request: ^Request, name: string) -> (value: string, found
 	return "", false
 }
 
-// Sends the response head so the handler can write the body itself. A body of unknown length
-// ends when the connection closes.
+// Sends the response head so the handler can write the body itself, by `response.deadline`
+// ([MEM-5e]) unless it is an event stream. A body of unknown length ends when the connection closes.
 begin_stream :: proc(request: ^Request, response: ^Response, content_length: Maybe(int) = nil) -> bool {
 	response.sent = true
+	response.deadline = time.tick_add(time.tick_now(), request.connection.limits.response)
 
 	if must_close(request^) || content_length == nil {
 		response.close = true
@@ -568,19 +649,33 @@ begin_stream :: proc(request: ^Request, response: ^Response, content_length: May
 }
 
 // Waits until the socket takes more, then sends what fits, so `stall_timeout` only expires on a
-// peer that accepted nothing for that long, however many bytes there are.
-send_within :: proc(socket: net.TCP_Socket, bytes: []byte, stall_timeout: time.Duration) -> Send_End {
+// peer that accepted nothing for that long, however many bytes there are. A `deadline` bounds the
+// whole send, however steadily the peer takes it.
+send_within :: proc(socket: net.TCP_Socket, bytes: []byte, stall_timeout: time.Duration, deadline: Maybe(time.Tick) = nil) -> Send_End {
 	descriptor := linux.Fd(socket)
-	timeout := i32(time.duration_milliseconds(stall_timeout))
 
 	for sent := 0; sent < len(bytes); {
+		wait := stall_timeout
+		if end, bounded := deadline.?; bounded {
+			left := time.tick_diff(time.tick_now(), end)
+			if left <= 0 {
+				return .expired
+			}
+
+			wait = min(wait, left)
+		}
+
 		writable := [1]linux.Poll_Fd{{fd = descriptor, events = {.OUT}}}
-		ready, poll_errno := linux.poll(writable[:], timeout)
+		ready, poll_errno := linux.poll(writable[:], poll_milliseconds(wait))
 		if poll_errno == .EINTR {
 			continue
 		}
 
 		if ready == 0 {
+			if wait < stall_timeout {
+				continue
+			}
+
 			return .stalled
 		}
 
@@ -599,17 +694,42 @@ send_within :: proc(socket: net.TCP_Socket, bytes: []byte, stall_timeout: time.D
 	return .sent
 }
 
-@(private = "file")
-write_response :: proc(socket: net.TCP_Socket, request: Request, response: ^Response) -> bool {
+// Ends a streamed response the peer did not take in time: the connection closes once the handler
+// returns, and what the kernel still holds for the peer is dropped.
+cut_off :: proc(request: ^Request, response: ^Response) {
+	discard_unsent_on_close(request.connection.socket)
+	response.close = true
+	response.cut_off = true
+}
+
+// A peer that stalls or stops reading resyncs or retries from scratch, so the bytes still queued in
+// the kernel are worthless: closing with a reset discards them instead of trickling them out first.
+discard_unsent_on_close :: proc(socket: net.TCP_Socket) {
+	discard_unsent := posix.linger{l_onoff = 1, l_linger = 0}
+	posix.setsockopt(posix.FD(socket), posix.SOL_SOCKET, .LINGER, &discard_unsent, size_of(discard_unsent))
+}
+
+@(private)
+write_response :: proc(connection: ^Connection, request: Request, response: ^Response) -> bool {
 	message := response_head(response^, strings.builder_len(response.body))
 
 	if !request.is_head {
 		message = append_bytes(message, response.body.buf[:])
 	}
 
-	_, err := net.send_tcp(socket, message)
+	deadline := time.tick_add(time.tick_now(), connection.limits.response)
 
-	return err == nil
+	switch send_within(connection.socket, message, RESPONSE_SEND_TIMEOUT, deadline) {
+	case .sent:
+		return true
+
+	case .stalled, .expired:
+		discard_unsent_on_close(connection.socket)
+
+	case .closed:
+	}
+
+	return false
 }
 
 @(private = "file")
@@ -648,14 +768,20 @@ response_head :: proc(response: Response, content_length: Maybe(int)) -> []byte 
 }
 
 // Closing with request bytes still unread resets the connection and can destroy the response on
-// its way out, so the write side closes first and the peer gets a moment to finish sending.
+// its way out, so the write side closes first and the peer gets a moment to finish sending, until
+// the body timeout after the answer at most ([MEM-5d]).
 @(private = "file")
-drain_refused_body :: proc(socket: net.TCP_Socket) {
+drain_refused_body :: proc(connection: ^Connection) {
+	socket := connection.socket
 	linux.shutdown(linux.Fd(socket), .WR)
-	net.set_option(socket, .Receive_Timeout, REFUSED_BODY_DRAIN_TIMEOUT)
+	drain_until := time.tick_add(time.tick_now(), connection.limits.body)
 
 	block: [RECEIVE_BLOCK_BYTES]byte
 	for drained := 0; drained < REFUSED_BODY_DRAIN_BYTES; {
+		if !wait_readable(socket, earlier(time.tick_add(time.tick_now(), REFUSED_BODY_DRAIN_TIMEOUT), drain_until)) {
+			return
+		}
+
 		count, err := net.recv_tcp(socket, block[:])
 		if err != nil || count == 0 {
 			return

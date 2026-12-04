@@ -31,6 +31,7 @@ Web_Config :: struct {
 	keepalive_seconds:         f64,
 	sse_write_timeout_seconds: f64,
 	source_url:                string,
+	limits:                    httpd.Limits,
 }
 
 Web_State :: struct {
@@ -70,7 +71,7 @@ Error_Body :: struct {
 serve :: proc(chambers: ^core.Chambers, gate: core.Creation_Gate, config: Web_Config, endpoint: net.Endpoint, on_stop: Stop_Handler) -> net.Network_Error {
 	state := Web_State{chambers, gate, config}
 
-	server := httpd.Server{handler = handle_request, user_data = &state, new_request_id = new_request_id}
+	server := httpd.Server{handler = handle_request, user_data = &state, new_request_id = new_request_id, limits = config.limits}
 	httpd.listen(&server, endpoint) or_return
 
 	watch_stop_signals()

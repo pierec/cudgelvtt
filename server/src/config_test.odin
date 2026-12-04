@@ -1,6 +1,7 @@
 package main
 
 import "core:testing"
+import "core:time"
 
 import "core"
 
@@ -12,6 +13,10 @@ defaults_match_the_key_table :: proc(t: ^testing.T) {
 	testing.expect_value(t, config.data_dir, "./data")
 	testing.expect_value(t, config.quotas.chambers, 1000)
 	testing.expect_value(t, config.flush_interval_seconds, 0.1)
+	testing.expect_value(t, config.read_timeout_seconds, 15)
+	testing.expect_value(t, config.head_timeout_seconds, 10)
+	testing.expect_value(t, config.body_timeout_seconds, 120)
+	testing.expect_value(t, config.response_timeout_seconds, 120)
 	testing.expect_value(t, config.log_level, Log_Level.info)
 	testing.expect_value(t, config.metrics_enable, false)
 	testing.expect_value(t, config.metrics_host, "127.0.0.1")
@@ -133,6 +138,23 @@ fractional_seconds_are_allowed :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, config_set(&config, "keepalive_seconds", "0.5").problem, Config_Problem.none)
 	testing.expect_value(t, config.keepalive_seconds, 0.5)
+}
+
+@(test)
+connection_limits_take_fractions_of_a_second :: proc(t: ^testing.T) {
+	config := config_default()
+
+	for key in ([]string{"read_timeout_seconds", "head_timeout_seconds", "body_timeout_seconds", "response_timeout_seconds"}) {
+		refused := config_default()
+		testing.expectf(t, config_set(&refused, key, "0").problem == .invalid_value, "%s accepted 0", key)
+		testing.expectf(t, config_set(&config, key, "0.25").problem == .none, "%s refused 0.25", key)
+	}
+
+	limits := connection_limits(config)
+	testing.expect_value(t, limits.read, 250 * time.Millisecond)
+	testing.expect_value(t, limits.head, 250 * time.Millisecond)
+	testing.expect_value(t, limits.body, 250 * time.Millisecond)
+	testing.expect_value(t, limits.response, 250 * time.Millisecond)
 }
 
 @(test)

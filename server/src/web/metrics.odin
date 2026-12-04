@@ -29,10 +29,10 @@ ops_applied: int
 
 // Opens the metrics listener ([CONF-5b]) and serves it on a thread of its own for the rest of
 // the process. It answers only `GET /metrics`, so it shares nothing with the public routes.
-serve_metrics :: proc(collectors: []metrics.Collector, endpoint: net.Endpoint) -> net.Network_Error {
+serve_metrics :: proc(collectors: []metrics.Collector, endpoint: net.Endpoint, limits: httpd.Limits) -> net.Network_Error {
 	server := new(httpd.Server)
 	kept := new_clone(slice.clone(collectors))
-	server^ = httpd.Server{handler = handle_metrics_request, user_data = kept, new_request_id = new_request_id}
+	server^ = httpd.Server{handler = handle_metrics_request, user_data = kept, new_request_id = new_request_id, limits = limits}
 	httpd.listen(server, endpoint) or_return
 
 	logfmt.info("metrics_listening", {"address", net.endpoint_to_string(endpoint, context.temp_allocator)})

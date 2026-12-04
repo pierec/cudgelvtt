@@ -128,13 +128,12 @@ send_image :: proc(state: ^Web_State, source: core.Image_Source, request: ^httpd
 			return
 		}
 
-		switch httpd.send_within(socket, chunk[:count], IMAGE_STALL_TIMEOUT) {
+		switch httpd.send_within(socket, chunk[:count], IMAGE_STALL_TIMEOUT, response.deadline) {
 		case .sent:
 			remaining -= count
 
-		case .stalled:
-			discard_unsent_on_close(socket)
-			response.close = true
+		case .stalled, .expired:
+			httpd.cut_off(request, response)
 			return
 
 		case .closed:

@@ -1,8 +1,11 @@
 package httpd
 
 import "base:runtime"
+import "core:net"
 import "core:strings"
+import "core:sys/posix"
 import "core:testing"
+import "core:time"
 
 @(test)
 a_request_line_gives_method_and_path :: proc(t: ^testing.T) {
@@ -365,6 +368,48 @@ a_single_well_formed_request_id_is_kept :: proc(t: ^testing.T) {
 	}
 
 	testing.expect(t, is_request_id(strings.repeat("a", 64, context.temp_allocator)))
+}
+
+// net.set_option passes a buffer size wrongly in this Odin release, so the size is set directly.
+shrink_buffer :: proc(socket: net.TCP_Socket, buffer: posix.Sock_Option) {
+	size: i32 = 4096
+	posix.setsockopt(posix.FD(socket), posix.SOL_SOCKET, buffer, &size, size_of(size))
+}
+
+// The peer never reads, so the cut-off comes from the deadline, well before the stall timeout.
+@(test)
+a_response_not_taken_by_its_deadline_is_cut_off :: proc(t: ^testing.T) {
+	listener, listen_err := net.listen_tcp(net.Endpoint{net.IP4_Loopback, 0})
+	if !testing.expect(t, listen_err == nil, "cannot listen on loopback") {
+		return
+	}
+	defer net.close(listener)
+	shrink_buffer(listener, .RCVBUF)
+
+	endpoint, _ := net.bound_endpoint(listener)
+	socket, dial_err := net.dial_tcp(endpoint)
+	if !testing.expect(t, dial_err == nil, "cannot connect to the listener") {
+		return
+	}
+	defer net.close(socket)
+	shrink_buffer(socket, .SNDBUF)
+
+	peer, _, accept_err := net.accept_tcp(listener)
+	if !testing.expect(t, accept_err == nil, "cannot accept the connection") {
+		return
+	}
+	defer net.close(peer)
+
+	connection := Connection{socket = socket, limits = Limits{response = 200 * time.Millisecond}}
+	response := Response{status = .OK, body = strings.builder_make(context.temp_allocator)}
+	strings.write_string(&response.body, strings.repeat("x", 4 << 20, context.temp_allocator))
+
+	started := time.tick_now()
+	sent := write_response(&connection, Request{}, &response)
+	took := time.tick_since(started)
+
+	testing.expect(t, !sent, "a response the peer never read was sent in full")
+	testing.expectf(t, took >= 200 * time.Millisecond && took < RESPONSE_SEND_TIMEOUT / 2, "the response was cut off after %v", took)
 }
 
 @(test)

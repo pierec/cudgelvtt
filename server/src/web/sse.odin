@@ -8,7 +8,6 @@ import "core:net"
 import "core:strings"
 import "core:sync"
 import "core:sys/linux"
-import "core:sys/posix"
 import "core:time"
 
 import "../core"
@@ -102,7 +101,7 @@ handle_events :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: co
 	}
 
 	if end != .disconnected {
-		discard_unsent_on_close(stream.socket)
+		httpd.discard_unsent_on_close(stream.socket)
 	}
 }
 
@@ -306,13 +305,6 @@ sse_stream_wait :: proc(stream: ^Sse_Stream, keepalive: time.Duration) -> (conne
 	}
 
 	return true
-}
-
-// A stalled peer resyncs or retries from scratch, so the bytes still queued in the kernel are
-// worthless: closing with a reset discards them instead of trickling them out first.
-discard_unsent_on_close :: proc(socket: net.TCP_Socket) {
-	discard_unsent := posix.linger{l_onoff = 1, l_linger = 0}
-	posix.setsockopt(posix.FD(socket), posix.SOL_SOCKET, .LINGER, &discard_unsent, size_of(discard_unsent))
 }
 
 @(private = "file")

@@ -123,6 +123,26 @@ keepalive_seconds = 20
 # the stream fills up (seconds); everybody else keeps receiving.
 sse_write_timeout_seconds = 10
 
+# The four limits below close the connection of a client too slow to send its
+# request or to take its reply, so a client that trickles bytes cannot hold a
+# connection open. A request cut short gets no answer. Open event streams are
+# exempt.
+
+# Longest wait for the next byte from a client, including the wait for its
+# next request on an open connection (seconds).
+read_timeout_seconds = 15
+
+# Longest time from a request's first byte to the end of its headers (seconds).
+head_timeout_seconds = 10
+
+# Longest time from the end of a request's headers to the end of its body, an
+# image upload included (seconds). It also bounds how long the server keeps
+# reading after refusing a request it closes the connection on.
+body_timeout_seconds = 120
+
+# Longest time to send one reply, such as an image download (seconds).
+response_timeout_seconds = 120
+
 # How long a member stays signed in to a chamber after joining (count of
 # seconds). 2592000 is 30 days.
 session_ttl_seconds = 2592000
