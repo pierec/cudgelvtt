@@ -119,6 +119,14 @@ Feature: API surface
       | text/*                |
       | application/xhtml+xml |
       | text/html;q=0         |
+      | text/html;q=0.0       |
+
+  @API-12 @CONF-5b @http
+  Scenario: A browser gets a JSON error from the metrics listener
+    Given a server configured with:
+      | metrics.enable | true |
+    When a visitor's browser requests the path "/nowhere" on the metrics listener
+    Then the request is rejected with status 404 and code "not_found"
 
   @API-12 @http
   Scenario Outline: A request listing HTML is shown the error page
