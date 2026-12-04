@@ -275,9 +275,40 @@ static_asset :: proc(name: string) -> (asset: Static_Asset, known: bool) {
 }
 
 render_page :: proc(template: string, chamber: core.Stored_Chamber, allocator: runtime.Allocator, creation_mode := core.Creation_Mode.free, source_url := "") -> string {
+	is_chamber_join := chamber.id != ""
+
+	substitutions := []Substitution {
+		{placeholder = NAME_PLACEHOLDER, value = chamber.meta.name},
+		{placeholder = ID_PLACEHOLDER, value = chamber.id},
+		{placeholder = VERSION_PLACEHOLDER, value = VERSION},
+		{placeholder = CREATION_PLACEHOLDER, value = fmt.tprint(creation_mode)},
+		{placeholder = SOURCE_PLACEHOLDER, value = source_link(source_url), markup = true},
+		{placeholder = PRIVACY_PLACEHOLDER, value = PRIVACY_DISCLOSURE, markup = true},
+		{placeholder = TITLE_PLACEHOLDER, value = chamber.meta.name if is_chamber_join else "Cudgel VTT"},
+		{placeholder = THRESHOLD_PLACEHOLDER, value = "chamber-join" if is_chamber_join else "landing", markup = true},
+		{placeholder = LANDING_HIDDEN_PLACEHOLDER, value = " hidden" if is_chamber_join else "", markup = true},
+		{placeholder = JOIN_HIDDEN_PLACEHOLDER, value = "" if is_chamber_join else " hidden", markup = true},
+		{placeholder = WORDMARK_OPEN_PLACEHOLDER, value = `<p class="wordmark small" data-wordmark>` if is_chamber_join else `<h1 class="wordmark" data-wordmark>`, markup = true},
+		{placeholder = WORDMARK_CLOSE_PLACEHOLDER, value = "</p>" if is_chamber_join else "</h1>", markup = true},
+	}
+
+	return expand_template(template, substitutions, allocator)
+}
+
+// One placeholder of a page template and what replaces it: text is HTML-escaped, markup is written as is.
+@(private)
+Substitution :: struct {
+	placeholder: string,
+	value:       string,
+	markup:      bool,
+}
+
+// Copies a page template with each placeholder replaced. A `{{` that opens no known placeholder
+// stays verbatim, and what a substitution writes is never scanned again.
+@(private)
+expand_template :: proc(template: string, substitutions: []Substitution, allocator: runtime.Allocator) -> string {
 	page := strings.builder_make(allocator)
 	rest := template
-	is_chamber_join := chamber.id != ""
 
 	for {
 		start := strings.index(rest, PLACEHOLDER_OPEN)
@@ -288,72 +319,35 @@ render_page :: proc(template: string, chamber: core.Stored_Chamber, allocator: r
 		strings.write_string(&page, rest[:start])
 		rest = rest[start:]
 
-		switch {
-		case strings.has_prefix(rest, NAME_PLACEHOLDER):
-			write_html_escaped(&page, chamber.meta.name)
-			rest = rest[len(NAME_PLACEHOLDER):]
-
-		case strings.has_prefix(rest, ID_PLACEHOLDER):
-			write_html_escaped(&page, chamber.id)
-			rest = rest[len(ID_PLACEHOLDER):]
-
-		case strings.has_prefix(rest, VERSION_PLACEHOLDER):
-			write_html_escaped(&page, VERSION)
-			rest = rest[len(VERSION_PLACEHOLDER):]
-
-		case strings.has_prefix(rest, CREATION_PLACEHOLDER):
-			write_html_escaped(&page, fmt.tprint(creation_mode))
-			rest = rest[len(CREATION_PLACEHOLDER):]
-
-		case strings.has_prefix(rest, SOURCE_PLACEHOLDER):
-			write_source_link(&page, source_url)
-			rest = rest[len(SOURCE_PLACEHOLDER):]
-
-		case strings.has_prefix(rest, PRIVACY_PLACEHOLDER):
-			strings.write_string(&page, PRIVACY_DISCLOSURE)
-			rest = rest[len(PRIVACY_PLACEHOLDER):]
-
-		case strings.has_prefix(rest, TITLE_PLACEHOLDER):
-			if is_chamber_join {
-				write_html_escaped(&page, chamber.meta.name)
-			} else {
-				strings.write_string(&page, "Cudgel VTT")
-			}
-			rest = rest[len(TITLE_PLACEHOLDER):]
-
-		case strings.has_prefix(rest, THRESHOLD_PLACEHOLDER):
-			strings.write_string(&page, "chamber-join" if is_chamber_join else "landing")
-			rest = rest[len(THRESHOLD_PLACEHOLDER):]
-
-		case strings.has_prefix(rest, LANDING_HIDDEN_PLACEHOLDER):
-			strings.write_string(&page, " hidden" if is_chamber_join else "")
-			rest = rest[len(LANDING_HIDDEN_PLACEHOLDER):]
-
-		case strings.has_prefix(rest, JOIN_HIDDEN_PLACEHOLDER):
-			strings.write_string(&page, "" if is_chamber_join else " hidden")
-			rest = rest[len(JOIN_HIDDEN_PLACEHOLDER):]
-
-		case strings.has_prefix(rest, WORDMARK_OPEN_PLACEHOLDER):
-			if is_chamber_join {
-				strings.write_string(&page, `<p class="wordmark small" data-wordmark>`)
-			} else {
-				strings.write_string(&page, `<h1 class="wordmark" data-wordmark>`)
-			}
-			rest = rest[len(WORDMARK_OPEN_PLACEHOLDER):]
-
-		case strings.has_prefix(rest, WORDMARK_CLOSE_PLACEHOLDER):
-			strings.write_string(&page, "</p>" if is_chamber_join else "</h1>")
-			rest = rest[len(WORDMARK_CLOSE_PLACEHOLDER):]
-
-		case:
+		substitution, known := substitution_at(rest, substitutions)
+		if !known {
 			strings.write_string(&page, PLACEHOLDER_OPEN)
 			rest = rest[len(PLACEHOLDER_OPEN):]
+			continue
 		}
+
+		if substitution.markup {
+			strings.write_string(&page, substitution.value)
+		} else {
+			write_html_escaped(&page, substitution.value)
+		}
+		rest = rest[len(substitution.placeholder):]
 	}
 
 	strings.write_string(&page, rest)
 
 	return strings.to_string(page)
+}
+
+@(private = "file")
+substitution_at :: proc(rest: string, substitutions: []Substitution) -> (substitution: Substitution, known: bool) {
+	for candidate in substitutions {
+		if strings.has_prefix(rest, candidate.placeholder) {
+			return candidate, true
+		}
+	}
+
+	return {}, false
 }
 
 // An absolute http(s) URL with a host and no whitespace or control character; empty is valid and means no link ([CONF-9]).
@@ -395,16 +389,19 @@ source_link_text :: proc(url: string) -> string {
 }
 
 @(private = "file")
-write_source_link :: proc(page: ^strings.Builder, url: string) {
+source_link :: proc(url: string) -> string {
 	if url == "" {
-		return
+		return ""
 	}
 
-	strings.write_string(page, `<footer class="version source"><a href="`)
-	write_html_escaped(page, url)
-	strings.write_string(page, `" target="_blank" rel="noopener noreferrer">`)
-	write_html_escaped(page, source_link_text(url))
-	strings.write_string(page, "</a></footer>")
+	link := strings.builder_make(context.temp_allocator)
+	strings.write_string(&link, `<footer class="version source"><a href="`)
+	write_html_escaped(&link, url)
+	strings.write_string(&link, `" target="_blank" rel="noopener noreferrer">`)
+	write_html_escaped(&link, source_link_text(url))
+	strings.write_string(&link, "</a></footer>")
+
+	return strings.to_string(link)
 }
 
 @(private = "file")

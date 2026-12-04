@@ -113,7 +113,12 @@ watch_stop_signals :: proc() {
 
 @(private = "file")
 handle_request :: proc(user_data: rawptr, request: ^httpd.Request, response: ^httpd.Response) {
-	state := (^Web_State)(user_data)
+	route_request((^Web_State)(user_data), request, response)
+	offer_error_page(request, response)
+}
+
+@(private = "file")
+route_request :: proc(state: ^Web_State, request: ^httpd.Request, response: ^httpd.Response) {
 	segments := strings.split(strings.trim_prefix(request.path, "/"), "/", context.temp_allocator)
 
 	reads := request.method == "GET" || request.is_head

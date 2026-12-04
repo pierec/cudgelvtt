@@ -384,7 +384,8 @@
   display: none;
 }
 
-.threshold .step-title {
+.threshold .step-title,
+.threshold .error-heading {
   margin: 0 0 0.25rem;
   font-family: var(--display-face);
   font-size: 1.9rem;
@@ -579,6 +580,27 @@
 
 .threshold .reveal .warning {
   color: var(--bone);
+}
+
+.threshold .error {
+  text-align: center;
+}
+
+.threshold .error-status {
+  margin: 0 0 0.75rem;
+  color: var(--ash);
+  font: 0.85rem/1 var(--obol-face);
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+}
+
+.threshold .error-heading {
+  margin-bottom: 1.25rem;
+  text-wrap: balance;
+}
+
+.threshold .error-way {
+  margin: 0;
 }
 
 

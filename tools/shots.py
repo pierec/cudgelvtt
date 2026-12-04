@@ -39,6 +39,8 @@ MEMBER_NAME = "Brother Anselm"
 TOO_LONG_MEMBER_NAME = "Brother Anselm of the Seventh Sealed Ossuary"
 REFUSED_LABEL = "Sealed crypt"
 REFUSAL = "invalid_size"
+MISSING_PATH = "/nowhere"
+UNREADABLE_CHAMBER_ID = "UNREADAB"
 SETTLE_MS = 300
 
 Capture = Callable[[Page, ServerProcess], Locator | None]
@@ -153,6 +155,22 @@ def join_error(page: Page, server: ServerProcess) -> None:
     page.locator("#chamber-join button").click()
     page.locator('#chamber-join [role="alert"]').wait_for()
     settle(page)
+
+
+def error_404(page: Page, server: ServerProcess) -> None:
+    open_page(page, f"{server.base}{MISSING_PATH}")
+
+
+def plant_unreadable_chamber(server: ServerProcess) -> str:
+    """A chamber whose database is not a database, so opening it fails."""
+    directory = server.data_dir / "chambers" / UNREADABLE_CHAMBER_ID
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "chamber.db").write_bytes(b"This chamber's database is not a database at all.\n" * 8)
+    return UNREADABLE_CHAMBER_ID
+
+
+def error_500(page: Page, server: ServerProcess) -> None:
+    open_page(page, f"{server.base}/c/{plant_unreadable_chamber(server)}")
 
 
 def sample_objects() -> list[objs.JSON]:
@@ -677,6 +695,8 @@ SURFACES: dict[str, Capture] = {
     "join-initial": join_initial,
     "join-error": join_error,
     "join-privacy": join_privacy,
+    "error-404": error_404,
+    "error-500": error_500,
     "board": board,
     "board-notes": board_notes,
     "board-help": board_help,
@@ -735,7 +755,7 @@ def capture_all(browser: Browser, server: ServerProcess, out: Path, only: list[s
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("surfaces", nargs="*", metavar="surface", help=f"a page (landing, join, board) or one of {', '.join(SURFACES)} (default: all)")
+    parser.add_argument("surfaces", nargs="*", metavar="surface", help=f"a page (landing, join, error, board) or one of {', '.join(SURFACES)} (default: all)")
     parser.add_argument("--binary", default=str(ROOT / "out" / "cudgelvtt"))
     parser.add_argument("--out", type=Path, default=SHOTS)
     options = parser.parse_args()

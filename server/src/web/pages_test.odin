@@ -34,6 +34,14 @@ an_unknown_placeholder_stays_verbatim :: proc(t: ^testing.T) {
 }
 
 @(test)
+a_template_escapes_text_and_keeps_markup :: proc(t: ^testing.T) {
+	substitutions := []Substitution{{placeholder = "{{text}}", value = "<b>{{markup}}"}, {placeholder = "{{markup}}", value = "<b>", markup = true}}
+	page := expand_template("{{text}}|{{markup}}|{{other}}|{{", substitutions, context.temp_allocator)
+
+	testing.expect_value(t, page, "&lt;b&gt;{{markup}}|<b>|{{other}}|{{")
+}
+
+@(test)
 non_ascii_names_pass_through :: proc(t: ^testing.T) {
 	page := render_page("{{name}}", chamber_named("Zoë"), context.temp_allocator)
 
@@ -132,14 +140,14 @@ the_hero_art_and_favicon_are_served_images :: proc(t: ^testing.T) {
 
 @(test)
 every_page_links_the_favicon :: proc(t: ^testing.T) {
-	for page in ([]string{render_page(LANDING_PAGE, {}, context.temp_allocator), render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator), BOARD_SHELL_PAGE}) {
+	for page in ([]string{render_page(LANDING_PAGE, {}, context.temp_allocator), render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator), BOARD_SHELL_PAGE, ERROR_PAGE}) {
 		testing.expect(t, strings.contains(page, `<link rel="icon" type="image/png" href="/static/favicon.png">`))
 	}
 }
 
 @(test)
 every_page_loads_the_look_stylesheet :: proc(t: ^testing.T) {
-	for page in ([]string{render_page(LANDING_PAGE, {}, context.temp_allocator), render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator), BOARD_SHELL_PAGE}) {
+	for page in ([]string{render_page(LANDING_PAGE, {}, context.temp_allocator), render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator), BOARD_SHELL_PAGE, ERROR_PAGE}) {
 		testing.expect(t, strings.contains(page, `<link rel="stylesheet" href="/static/look.css">`))
 	}
 }
@@ -307,7 +315,7 @@ the_version_placeholder_names_the_build :: proc(t: ^testing.T) {
 the_threshold_pages_close_with_the_version :: proc(t: ^testing.T) {
 	footer := strings.concatenate({`<footer class="version">cudgelvtt `, VERSION, `</footer>`}, context.temp_allocator)
 
-	for page in ([]string{render_page(LANDING_PAGE, {}, context.temp_allocator), render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator)}) {
+	for page in ([]string{render_page(LANDING_PAGE, {}, context.temp_allocator), render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator), render_error_page(NOT_FOUND_WORDING, context.temp_allocator), render_error_page(FAILURE_WORDING, context.temp_allocator)}) {
 		testing.expect(t, strings.contains(page, footer))
 	}
 }
