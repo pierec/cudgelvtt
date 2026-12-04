@@ -31,6 +31,8 @@ check-arch:
 	! grep -nE 'import .*"\.\./(core|web|store)"' $(SRC)/httpd/*.odin
 	! grep -nE 'import .*"\.\./' $(SRC)/logfmt/*.odin
 	! grep -nE 'import .*"\.\./' $(SRC)/metrics/*.odin
+	! grep -nE '\.quotas\b' $(filter-out $(SRC)/core/quota.odin %_test.odin,$(wildcard $(SRC)/core/*.odin))
+	! grep -noE '\.quotas\b(\.[a-z_]+)?' $(filter-out %_test.odin,$(wildcard $(SRC)/web/*.odin $(SRC)/store/*.odin)) | grep -vE ':\.quotas\.(op_payload_bytes|image_bytes)$$'
 	uv run ../tools/thread_context_check.py
 
 vet:

@@ -75,6 +75,7 @@ Op_Rejection :: enum {
 	parent_without_coordinates,
 	unknown_image,
 	object_quota_exceeded,
+	state_quota_exceeded,
 	storage_failed,
 }
 
@@ -174,8 +175,13 @@ touched_change :: proc(chamber: ^Chamber, touched: Touched) -> Projection_Change
 @(private = "file")
 submit_object_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: Maybe(i64), rejection: Op_Rejection) {
 	touched := make_touched()
+	bytes_before := chamber.object_bytes
 
 	applied, effects, skipped, rejected := apply_object_op(chambers, chamber, op, &touched)
+	if rejected == .none {
+		rejected = state_quota_rejection(chambers, chamber, bytes_before)
+	}
+
 	if rejected != .none {
 		roll_back(chambers, chamber, touched)
 		return nil, rejected
@@ -190,6 +196,7 @@ submit_object_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client,
 
 // Applies the ops in order, each against the state the ones before it left ([OPS-12b]); a rejected
 // op puts every touched object back ([OPS-12c]), and an op on an unknown id is left out ([OPS-12d]).
+// The state quota judges the batch once, after its last op ([MEM-1j]).
 @(private = "file")
 submit_batch :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: Maybe(i64), rejection: Op_Rejection) {
 	if len(op.ops) == 0 {
@@ -203,6 +210,7 @@ submit_batch :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op:
 	}
 
 	touched := make_touched()
+	bytes_before := chamber.object_bytes
 	applied_ops := make([dynamic]Op, 0, len(op.ops), context.temp_allocator)
 
 	for batched in op.ops {
@@ -215,6 +223,11 @@ submit_batch :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op:
 		if !skipped {
 			append(&applied_ops, batch_entry(applied, effects))
 		}
+	}
+
+	if rejected := state_quota_rejection(chambers, chamber, bytes_before); rejected != .none {
+		roll_back(chambers, chamber, touched)
+		return nil, rejected
 	}
 
 	if len(applied_ops) == 0 {
@@ -496,8 +509,8 @@ add_object :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^Tou
 		return {}, .duplicate_id
 	}
 
-	if len(chamber.objects) >= chambers.quotas.objects_per_chamber {
-		return {}, .object_quota_exceeded
+	if rejection = object_quota_rejection(chambers, chamber); rejection != .none {
+		return {}, rejection
 	}
 
 	if op.assign_z {

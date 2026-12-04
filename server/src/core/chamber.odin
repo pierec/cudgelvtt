@@ -22,15 +22,6 @@ CLIENT_ID_LENGTH :: 24
 LOST_SOUL_PREFIX :: "Lost soul #"
 LOST_SOUL_SUFFIX_LENGTH :: 4
 
-Quotas :: struct {
-	objects_per_chamber:     int,
-	op_payload_bytes:        int,
-	image_bytes:             int,
-	chamber_images_bytes:    int,
-	subscribers_per_chamber: int,
-	chambers:                int,
-}
-
 Random_Bytes :: #type proc(buffer: []byte)
 
 Activity :: enum {
@@ -210,7 +201,7 @@ reserve_chamber :: proc(chambers: ^Chambers) -> bool {
 	sync.lock(&chambers.mutex)
 	defer sync.unlock(&chambers.mutex)
 
-	if chambers.count >= chambers.quotas.chambers {
+	if chamber_quota_reached(chambers) {
 		return false
 	}
 

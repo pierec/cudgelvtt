@@ -176,7 +176,7 @@ chambers_keep_their_order_under_concurrent_members :: proc(t: ^testing.T) {
 	}
 
 	chambers: Chambers
-	chambers_init(&chambers, shared_storage_port(&storage), Quotas{chambers = 10, subscribers_per_chamber = 2, objects_per_chamber = TEST_OBJECT_QUOTA}, fixed_random, residency)
+	chambers_init(&chambers, shared_storage_port(&storage), Quotas{chambers = 10, subscribers_per_chamber = 2, objects_per_chamber = TEST_OBJECT_QUOTA, chamber_state_bytes = TEST_STATE_QUOTA}, fixed_random, residency)
 	defer delete(chambers.loaded)
 
 	finished: bool

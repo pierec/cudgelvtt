@@ -234,8 +234,8 @@ load_stored_state :: proc(chambers: ^Chambers, chamber: ^Chamber) -> (ok: bool) 
 // the chamber and render it at leisure; every event after the snapshot's seq reaches the sink
 // ([SYNC-2]). The subscriber pins the chamber until it unsubscribes.
 subscribe :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, sink: Event_Sink, allocator := context.allocator) -> (snapshot: Snapshot, subscriber: ^Subscriber, rejection: Subscribe_Rejection) {
-	if len(chamber.subscribers) >= chambers.quotas.subscribers_per_chamber {
-		return {}, nil, .subscriber_limit
+	if rejection = subscriber_quota_rejection(chambers, chamber); rejection != .none {
+		return {}, nil, rejection
 	}
 
 	touch_chamber(chambers, chamber)

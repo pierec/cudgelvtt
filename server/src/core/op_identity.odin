@@ -96,7 +96,7 @@ remember_applied :: proc(recent: ^Recent_Ops, id: Applied_Op_Id, now: time.Time,
 	if !listed {
 		key := strings.clone(id.client_id, allocator)
 		recent.clients[key] = {}
-		recent.bytes += client_bytes(key)
+		recent.bytes += remembered_client_bytes(key)
 		client = &recent.clients[key]
 	}
 
@@ -106,7 +106,7 @@ remember_applied :: proc(recent: ^Recent_Ops, id: Applied_Op_Id, now: time.Time,
 
 	client.ops[client.count] = Recent_Op{strings.clone(id.op_id, allocator), id.seq, id.applied_at}
 	client.count += 1
-	recent.bytes += recent_op_bytes(id.op_id)
+	recent.bytes += remembered_op_bytes(id.op_id)
 }
 
 // Drops expired ops, and clients left with none, so an idle chamber holds no op identities.
@@ -126,7 +126,7 @@ forget_expired :: proc(recent: ^Recent_Ops, now: time.Time, allocator: runtime.A
 
 	for client_id in emptied {
 		delete_key(&recent.clients, client_id)
-		recent.bytes -= client_bytes(client_id)
+		recent.bytes -= remembered_client_bytes(client_id)
 		delete(client_id, allocator)
 	}
 }
@@ -134,7 +134,7 @@ forget_expired :: proc(recent: ^Recent_Ops, now: time.Time, allocator: runtime.A
 @(private = "file")
 forget_oldest :: proc(recent: ^Recent_Ops, client: ^Client_Recent_Ops, allocator: runtime.Allocator) {
 	oldest := client.ops[0]
-	recent.bytes -= recent_op_bytes(oldest.op_id)
+	recent.bytes -= remembered_op_bytes(oldest.op_id)
 	delete(oldest.op_id, allocator)
 
 	copy(client.ops[:], client.ops[1:client.count])
@@ -145,14 +145,4 @@ forget_oldest :: proc(recent: ^Recent_Ops, client: ^Client_Recent_Ops, allocator
 @(private = "file")
 expired :: proc(op: Recent_Op, now: time.Time) -> bool {
 	return time.diff(op.applied_at, now) > RECENT_OP_LIFETIME
-}
-
-@(private = "file")
-client_bytes :: proc(client_id: string) -> int {
-	return size_of(Client_Recent_Ops) + len(client_id)
-}
-
-@(private = "file")
-recent_op_bytes :: proc(op_id: string) -> int {
-	return REMEMBERED_OP_BASE_BYTES + len(op_id)
 }

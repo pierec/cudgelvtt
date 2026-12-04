@@ -88,6 +88,7 @@ fixed_random :: proc(buffer: []byte) {
 }
 
 TEST_OBJECT_QUOTA :: 1000
+TEST_STATE_QUOTA :: 1 << 20
 TEST_IDLE_UNLOAD :: 10 * time.Second
 
 Residency_Record :: struct {
@@ -125,7 +126,7 @@ test_chambers :: proc(double: ^Storage_Double, limit: int) -> Chambers {
 	double.changes = make([dynamic]Projection_Change, context.temp_allocator)
 
 	chambers: Chambers
-	chambers_init(&chambers, Storage_Port{double, double_count, double_create, double_load, double_load_applied_ops, double_load_objects, double_append, double_flush, nil, double_open_image, nil, double_close_image, double_has_unwritten_ops}, Quotas{chambers = limit, subscribers_per_chamber = 2, objects_per_chamber = TEST_OBJECT_QUOTA}, fixed_random, test_residency(), context.temp_allocator)
+	chambers_init(&chambers, Storage_Port{double, double_count, double_create, double_load, double_load_applied_ops, double_load_objects, double_append, double_flush, nil, double_open_image, nil, double_close_image, double_has_unwritten_ops}, Quotas{chambers = limit, subscribers_per_chamber = 2, objects_per_chamber = TEST_OBJECT_QUOTA, chamber_state_bytes = TEST_STATE_QUOTA}, fixed_random, test_residency(), context.temp_allocator)
 
 	return chambers
 }

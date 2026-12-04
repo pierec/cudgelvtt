@@ -5,11 +5,6 @@ import "core:sync"
 import "core:thread"
 import "core:time"
 
-// Rough heap cost of an object or a remembered op beyond its strings: the map slot, the struct,
-// and allocator headers. The estimate only has to rank chambers and trip [MEM-4]'s byte limit.
-OBJECT_BASE_BYTES :: 256
-REMEMBERED_OP_BASE_BYTES :: 64
-
 Residency_Change :: enum {
 	loaded,
 	unloaded,
@@ -157,46 +152,10 @@ return_swept_chambers :: proc(chambers: ^Chambers) {
 	}
 }
 
-estimated_bytes :: proc(chamber: ^Chamber) -> int {
-	return chamber.object_bytes + chamber.recent_ops.bytes
-}
-
 @(private)
 touch_chamber :: proc(chambers: ^Chambers, chamber: ^Chamber) {
 	chamber.last_used = chambers.residency.clock()
 	chamber.departure = .none
-}
-
-@(private)
-object_bytes :: proc(object: Object) -> int {
-	bytes := OBJECT_BASE_BYTES + len(object.id) + len(object.parent)
-
-	switch props in object.props {
-	case Room_Props:
-		bytes += len(props.label) + len(props.color) + len(props.points.? or_else nil) * size_of(Vertex)
-
-	case Poi_Props:
-		bytes += len(props.label) + len(props.color) + len(props.points.? or_else nil) * size_of(Vertex)
-
-	case Line_Props:
-		bytes += len(props.color) + len(props.label) + len(props.points) * size_of(Line_End) + len(props.bends) * size_of(Line_Bend) + len(props.decorations) * size_of(Line_Decoration)
-		for end in props.points {
-			if attached, is_attached := end.(Attached_End); is_attached {
-				bytes += len(attached.object)
-			}
-		}
-
-	case Image_Props:
-		bytes += len(props.file) + len(props.label)
-
-	case Note_Props:
-		bytes += len(props.text) + len(props.color)
-
-	case Frame_Props:
-		bytes += len(props.color) + len(props.label)
-	}
-
-	return bytes
 }
 
 @(private = "file")

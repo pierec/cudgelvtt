@@ -7,6 +7,7 @@ const REFUSAL_MESSAGES: Record<string, string> = {
   [SESSION_REFUSAL]: "Your session has ended; rejoin to keep editing.",
   [EDITS_PAUSED]: "Edits are paused until the connection returns.",
   object_quota_exceeded: "The board holds as many objects as it may.",
+  state_quota_exceeded: "The board holds as much as it may; trim some text or clear something away first.",
   image_quota_exceeded: "The chamber holds as many images as it may.",
   image_from_another_chamber: "That image belongs to another chamber and cannot be pasted here.",
   image_too_large: "That image is too large.",

@@ -97,6 +97,11 @@ quotas.subscribers_per_chamber = 32
 # Chambers on this server (count).
 quotas.chambers = 1000
 
+# Estimated bytes of one chamber's board: its objects' text, labels and shapes,
+# plus a small allowance for each object (count). A change that would grow a
+# board past this is refused. 16777216 is 16 MiB.
+quotas.chamber_state_bytes = 16777216
+
 
 # --- Memory ----------------------------------------------------------------
 

@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Visitors who mumble a request one byte at a time, or sip a reply just as slowly, are now shown the door instead of jamming it for everyone.
+- A board can no longer be stuffed with so much writing that the whole server runs out of breath; once full, it politely refuses to grow.
 - Sweeping a great heap of things off the board at once no longer freezes it while they go.
 
 ## [1.7.0] - 2026-12-03

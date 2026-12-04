@@ -123,8 +123,8 @@ sniff_image :: proc(content: []byte) -> (info: Image_Info, ok: bool) {
 }
 
 store_image :: proc(chambers: ^Chambers, chamber_id: string, content: []byte, allocator: runtime.Allocator) -> (uploaded: Uploaded_Image, rejection: Image_Rejection) {
-	if len(content) > chambers.quotas.image_bytes {
-		return {}, .too_large
+	if rejection = image_size_rejection(chambers, content); rejection != .none {
+		return {}, rejection
 	}
 
 	info, recognised := sniff_image(content)
@@ -134,7 +134,7 @@ store_image :: proc(chambers: ^Chambers, chamber_id: string, content: []byte, al
 
 	file := image_file_name(content, info.format, allocator)
 
-	switch chambers.storage.write_image(chambers.storage.user_data, chamber_id, file, content, chambers.quotas.chamber_images_bytes) {
+	switch chambers.storage.write_image(chambers.storage.user_data, chamber_id, file, content, chamber_images_quota(chambers)) {
 	case .stored:
 		return Uploaded_Image{file, info.width, info.height}, .none
 

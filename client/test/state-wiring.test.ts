@@ -167,6 +167,16 @@ describe("wiring", () => {
     expect(notices.items).toEqual([{ code: "object_quota_exceeded", message: "The board holds as many objects as it may." }]);
   });
 
+  it("leaves a notice for a change that would grow a full board", () => {
+    const { refused, notices } = wired();
+
+    refused.emit({ code: "state_quota_exceeded" });
+
+    expect(notices.items).toEqual([
+      { code: "state_quota_exceeded", message: "The board holds as much as it may; trim some text or clear something away first." },
+    ]);
+  });
+
   it("leaves a generic notice for a refusal it has no words for", () => {
     const { refused, notices } = wired();
 
