@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.109.
+Status: v0.110.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -44,6 +44,7 @@ Non-goals for v1 (the explicit cut line):
 - Obol display after creation, obol recovery, obol rotation. A lost obol means no new member can join that chamber.
 - Chamber deletion in the app (the operator removes the chamber's data directory). Admin API (administration is config file + filesystem).
 - In-app TLS (a reverse proxy handles it). Op rate limiting (a reverse proxy handles it).
+- Per-address connection and request limits, and a cap on event streams across all chambers (a reverse proxy handles them). The server limits only how long one request may take to arrive and one response to leave ([MEM-5] to [MEM-5f]).
 - POI open/closed state. Room nesting, frames inside frames, frame fills. Room, line or POI rotation. Line arrowheads. Shape flip/variant fields.
 - Undo of `meta` ops. Undo history that survives a page reload.
 - A paintbrush tool or style-copy control in the board UI; members edit each object's properties individually.
@@ -605,6 +606,12 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 - [MEM-3c] (tombstone) withdrawn: which events the server logs, and their names, levels and fields, live in the code and its unit tests, not in the spec (ADR 0043).
 - [MEM-4] When loaded chambers exceed `max_loaded_chambers` or estimated loaded bytes exceed `max_loaded_bytes`, the server evicts least-recently-used idle chambers.
 - [MEM-4b] A chamber with live subscribers MUST NOT be evicted.
+- [MEM-5] A connection that receives no byte for `read_timeout_seconds`, while it waits for a request or while it reads one, is closed without a response.
+- [MEM-5b] A request whose head has not arrived in full `head_timeout_seconds` after its first byte gets no response: the server closes its connection, however steadily its bytes arrive.
+- [MEM-5c] A request whose body has not arrived in full `body_timeout_seconds` after its head gets no response: the server closes its connection, however steadily its bytes arrive.
+- [MEM-5d] When the server closes a connection after answering a request, such as one it refused before reading it in full, it closes it at most `body_timeout_seconds` after that answer, however steadily the client keeps sending.
+- [MEM-5e] A response other than an event stream that has not been sent in full `response_timeout_seconds` after it began is cut off by closing the connection, however steadily the client reads it.
+- [MEM-5f] None of [MEM-5] to [MEM-5e] closes an event stream: it stays open while its member reads it, whether or not the member sends anything ([SYNC-9]).
 
 ## CONF — Server configuration
 
@@ -626,6 +633,10 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | `max_loaded_bytes`          | `536870912` | [MEM-4]                                         | always                      |
   | `keepalive_seconds`         | `20`        | [SYNC-5]; fractions allowed                     | always                      |
   | `sse_write_timeout_seconds` | `10`        | [SYNC-9]; fractions allowed                     | always                      |
+  | `read_timeout_seconds`      | `15`        | [MEM-5]; fractions allowed                      | always                      |
+  | `head_timeout_seconds`      | `10`        | [MEM-5b]; fractions allowed                     | always                      |
+  | `body_timeout_seconds`      | `120`       | [MEM-5c], [MEM-5d]; fractions allowed           | always                      |
+  | `response_timeout_seconds`  | `120`       | [MEM-5e]; fractions allowed                     | always                      |
   | `session_ttl_seconds`       | `2592000`   | [CHAM-4b]; 30 days                              | always                      |
   | `op_log_retain`             | `100000`    | [PER-4]; ops kept after a truncation, 0 keeps none | always                      |
   | `flush_interval_seconds`    | `0.1`       | [PER-2b]; fractions allowed                     | always                      |
@@ -1159,6 +1170,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.110: the server limits how long a request may take to arrive and a response to leave, so a client that trickles bytes can no longer hold a connection slot indefinitely. Four keys set the limits: `read_timeout_seconds` (15 s without a byte, the wait for a request included, replacing a fixed 60 s per read), `head_timeout_seconds` (10 s for a whole head from its first byte), `body_timeout_seconds` (120 s for a whole body after its head, which also limits reading the rest of a request after a closing answer) and `response_timeout_seconds` (120 s for a whole response); event streams are exempt. A missed limit closes the connection without a response, so clients treat it as never answered ([SYNC-13b], [SYNC-14d]). Per-address connection limits and a cap on event streams across chambers stay with the reverse proxy (non-goals). Added [MEM-5] to [MEM-5f]; extended [CONF-3]. No op, wire or storage change.
 - v0.109: a browser that reaches a dead end is shown a page instead of JSON. On the public listener, a 404 or a 500 answering a request whose `Accept` lists `text/html` at a quality other than 0 is a threshold-style error page served as `text/html`: the hero, the wordmark linking to the landing page, one double-rule panel with the status number, a heading and a way back to the landing page, and the version line, with no rivers, source link, privacy disclosure or script. Both 404 codes, `not_found` and `unknown_chamber`, share one page headed `A dead end. This path leads nowhere.`; the 500 page is headed `The chamber will not open. Try again in a moment.` `*/*`, `text/*` and every other `Accept` keep the JSON error and status of [API-4], so the client's own requests and event stream are unchanged; a 500 that does not answer HTML keeps its empty body, and the metrics listener is untouched. Since the error body is no longer JSON for every request, [API-4] now gives each code its status and leaves the body to [API-12] (ADR 0066). No op or storage change. Reworded [API-4], [UI-32b], [UI-83], [UI-91]; added [API-12], [API-12b], [UI-94], [UI-94b].
 - v0.108: the obol reveal gets a dedicated threshold route, `GET /c/{id}/reveal`. Creating a chamber in the landing app shows the obol reveal and pushes `/c/{id}/reveal` to browser history, with no full page navigation; browser back from `/c/{id}/reveal` returns to `/` and shows the landing page before the obol reveal, and browser forward to `/c/{id}/reveal` restores the obol reveal in place within the same landing app visit. A direct `GET /c/{id}/reveal` serves no obol ([CHAM-3c]): it redirects 303 to `/c/{id}/join`, or 303 to `/c/{id}` when the visitor already has a valid session for that chamber. Non-canonical case gets a 308 to the canonical obol reveal route ([CHAM-2b]). The route is part of the existing threshold app; the revealed chamber link keeps its canonical `/c/{id}` href and [UI-10j] modified-click behavior. No op, wire or storage change. Reworded [API-1], [CHAM-2b], [UI-10b]; added [UI-10k].
 - v0.107: chamber entry is split from board delivery. `GET /c/{id}` is board-only: with a valid session it serves the board shell, else it redirects 303 to the chamber join page at `GET /c/{id}/join`. `GET /c/{id}/join` serves the chamber-scoped threshold join UI; with a valid session for that chamber it redirects 303 to `/c/{id}`. Canonical-id case normalization keeps its 308 redirect on both routes. The chamber join page is part of the threshold app, not a separate page app, so the landing page, obol reveal and chamber join share one threshold shell and one client bundle. Activating the revealed chamber link in the landing app transitions client-side to the chamber join page and pushes its route, with no full page navigation; browser back from that history entry restores the obol reveal in place within the same landing app visit. The revealed chamber link keeps its canonical `/c/{id}` href, so new-tab, modified-click and external navigation follow normal routing. The chamber-scoped `POST /c/{id}/join` and its [CHAM-4h] obol check are unchanged. No op, wire or storage change. Reworded [API-1], [CHAM-2b], [CHAM-4h], [CONF-3], [UI-32b], [UI-83], [UI-87], [UI-87c], [UI-87d], [UI-87e], [UI-90], [UI-90b], [UI-90d], [UI-91]; added [UI-10j].
