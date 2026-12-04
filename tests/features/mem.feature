@@ -156,3 +156,81 @@ Feature: Resource limits and eviction
     And a chamber "First" with Bob connected
     When Alice joins and connects to a new chamber
     Then chamber "First" is not evicted
+
+  @MEM-5 @http @slow
+  Scenario: A silent connection is closed after the read timeout
+    Given a server configured with:
+      | read_timeout_seconds | 0.5 |
+    When a visitor opens a connection and sends nothing
+    Then the server closes the connection without a response within 2 seconds
+
+  @MEM-5 @http @slow
+  Scenario: A request body that stops arriving is closed after the read timeout
+    Given a server configured with:
+      | read_timeout_seconds | 0.5 |
+      | body_timeout_seconds | 30  |
+    When a visitor sends a chamber creation that stops halfway through its body
+    Then the server closes the connection without a response within 2 seconds
+
+  @MEM-5 @MEM-5b @http @slow
+  Scenario: A request head arriving in pieces is served
+    Given a server configured with:
+      | read_timeout_seconds | 1 |
+      | head_timeout_seconds | 3 |
+    When a visitor requests the landing page in 5 pieces, 0.3 seconds apart
+    Then the response status is 200
+
+  @MEM-5b @http @slow
+  Scenario: A request head trickled past the head timeout is closed
+    Given a server configured with:
+      | head_timeout_seconds | 1 |
+      | read_timeout_seconds | 5 |
+    When a visitor trickles a request head, one byte every 0.1 seconds
+    Then the server closes the connection without a response within 3 seconds
+
+  @MEM-5c @http @slow
+  Scenario: A request body trickled past the body timeout is closed
+    Given a server configured with:
+      | body_timeout_seconds | 1 |
+      | read_timeout_seconds | 5 |
+    When a visitor trickles a chamber creation body, one byte every 0.1 seconds
+    Then the server closes the connection without a response within 3 seconds
+
+  @MEM-5c @http @slow
+  Scenario: An image uploaded slowly within the body timeout is stored
+    Given a server configured with:
+      | body_timeout_seconds | 5 |
+      | read_timeout_seconds | 1 |
+    And a chamber joined by Alice
+    When Alice uploads a 4096-byte PNG in 8 pieces, 0.25 seconds apart
+    Then the response status is 201
+
+  @MEM-5d @http @slow
+  Scenario: A refused request that keeps trickling is closed
+    Given a server configured with:
+      | body_timeout_seconds | 1 |
+      | read_timeout_seconds | 5 |
+    And a visitor's unparseable request was refused
+    When the visitor keeps sending, one byte every 0.1 seconds
+    Then the server closes the connection within 3 seconds of its answer
+
+  @MEM-5e @http @slow
+  Scenario: A download read too slowly is cut off
+    Given a server configured with:
+      | response_timeout_seconds | 1 |
+    And a chamber joined by Alice
+    And Alice uploaded a 4000000-byte PNG
+    When Alice downloads that upload at 10 KB a second
+    Then the server cuts off the download within 3 seconds, before the whole image arrives
+
+  @MEM-5f @http @slow
+  Scenario: An event stream outlives the connection timeouts
+    Given a server configured with:
+      | read_timeout_seconds     | 0.5 |
+      | head_timeout_seconds     | 0.5 |
+      | body_timeout_seconds     | 0.5 |
+      | response_timeout_seconds | 0.5 |
+    And a chamber with Alice and Bob connected
+    When 2 seconds pass
+    And Alice adds a note "Late" at (1, 2)
+    Then Bob receives "Late" at (1, 2)
