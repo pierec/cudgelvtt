@@ -1,6 +1,6 @@
 # 0066. Negotiate HTML error pages by Accept
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-04
 
 ## Context
