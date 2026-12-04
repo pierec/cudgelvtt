@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 674/674. Scenarios passing: 1305/1305.
+IDs green: 678/678. Scenarios passing: 1315/1315.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -357,7 +357,7 @@ IDs green: 674/674. Scenarios passing: 1305/1305.
 | CONF-4g | GREEN | 1 | http |
 | CONF-4h | GREEN | 1 | http |
 | CONF-5 | GREEN | 1 | http |
-| CONF-5b | GREEN | 2 | http |
+| CONF-5b | GREEN | 3 | http |
 | CONF-5c | GREEN | 1 | http |
 | CONF-5d | GREEN | 1 | http |
 | CONF-5e | GREEN | 3 | http |
@@ -371,7 +371,7 @@ IDs green: 674/674. Scenarios passing: 1305/1305.
 | API-1 | GREEN | 12 | http |
 | API-2 | GREEN | 4 | http |
 | API-3 | GREEN | 2 | http |
-| API-4 | GREEN | 4 | http |
+| API-4 | GREEN | 5 | http |
 | API-5 | GREEN | 3 | http |
 | API-6 | GREEN | 2 | http |
 | API-8 | GREEN | 5 | http |
@@ -389,6 +389,8 @@ IDs green: 674/674. Scenarios passing: 1305/1305.
 | API-10h | GREEN | 1 | http |
 | API-10i | GREEN | 1 | ui |
 | API-11 | GREEN | 1 | http |
+| API-12 | GREEN | 6 | http, ui |
+| API-12b | GREEN | 1 | http |
 | UI-1 | GREEN | 3 | ui |
 | UI-1b | GREEN | 3 | ui |
 | UI-1c | GREEN | 2 | ui |
@@ -517,7 +519,7 @@ IDs green: 674/674. Scenarios passing: 1305/1305.
 | UI-31b | GREEN | 3 | ui |
 | UI-31c | GREEN | 3 | ui |
 | UI-32 | GREEN | 1 | ui |
-| UI-32b | GREEN | 3 | ui |
+| UI-32b | GREEN | 4 | ui |
 | UI-33 | GREEN | 8 | ui |
 | UI-33b | GREEN | 3 | ui |
 | UI-33c | GREEN | 12 | ui |
@@ -655,7 +657,7 @@ IDs green: 674/674. Scenarios passing: 1305/1305.
 | UI-80b | GREEN | 1 | ui |
 | UI-81 | GREEN | 1 | ui |
 | UI-82 | GREEN | 1 | ui |
-| UI-83 | GREEN | 3 | ui |
+| UI-83 | GREEN | 4 | ui |
 | UI-84 | GREEN | 1 | ui |
 | UI-87 | GREEN | 3 | ui |
 | UI-87b | GREEN | 3 | ui |
@@ -672,7 +674,9 @@ IDs green: 674/674. Scenarios passing: 1305/1305.
 | UI-90c | GREEN | 2 | ui |
 | UI-90d | GREEN | 1 | ui |
 | UI-90e | GREEN | 2 | ui |
-| UI-91 | GREEN | 4 | ui |
+| UI-91 | GREEN | 5 | ui |
+| UI-94 | GREEN | 3 | http, ui |
+| UI-94b | GREEN | 1 | http |
 | UI-93 | GREEN | 5 | ui |
 | UI-93b | GREEN | 10 | ui |
 | UI-93c | GREEN | 2 | ui |
@@ -697,6 +701,12 @@ IDs green: 674/674. Scenarios passing: 1305/1305.
 | api.feature | An upload revalidation needs a session | PASS |
 | api.feature | A fresh upload is not requested again after reload | PASS |
 | api.feature | Errors are JSON with a code | PASS |
+| api.feature | A request not listing HTML gets a JSON error | PASS |
+| api.feature | A browser gets a JSON error from the metrics listener | PASS |
+| api.feature | A request listing HTML is shown the error page | PASS |
+| api.feature | A browser is shown the dead end for a missing path | PASS |
+| api.feature | A browser is shown the dead end for a nonexistent chamber | PASS |
+| api.feature | A browser is shown the failure page for a chamber that cannot be read | PASS |
 | api.feature | A supported image format uploads | PASS |
 | api.feature | A format is detected from content | PASS |
 | api.feature | An unsupported upload is refused | PASS |
@@ -1812,9 +1822,12 @@ IDs green: 674/674. Scenarios passing: 1305/1305.
 | ui.feature | Browser back from the obol reveal route shows the landing entry | PASS |
 | ui.feature | Browser forward to the obol reveal route restores the obol reveal | PASS |
 | ui.feature | The chamber join page wordmark leads to the landing page | PASS |
+| ui.feature | A visitor's browser shows the dead end for a missing page | PASS |
+| ui.feature | The error page wordmark leads to the landing page | PASS |
 | ui.feature | The landing page shows the server's version | PASS |
 | ui.feature | The revealed-obol page shows the server's version | PASS |
 | ui.feature | The chamber join page shows the server's version | PASS |
+| ui.feature | The error page shows the server's version | PASS |
 | ui.feature | The landing page links to the source repository | PASS |
 | ui.feature | The revealed-obol page links to the source repository | PASS |
 | ui.feature | Following the source link keeps the revealed obol on screen | PASS |
@@ -1831,6 +1844,7 @@ IDs green: 674/674. Scenarios passing: 1305/1305.
 | ui.feature | The landing page loads only from the server | PASS |
 | ui.feature | The revealed-obol page loads only from the server | PASS |
 | ui.feature | The chamber join page loads only from the server | PASS |
+| ui.feature | The error page loads only from the server | PASS |
 | ui.feature | The board loads only from the server | PASS |
 | ui.feature | A placing tool shows its options | PASS |
 | ui.feature | A tool without options shows no popover | PASS |
