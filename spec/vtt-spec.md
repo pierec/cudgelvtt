@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.110.
+Status: v0.111.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -116,6 +116,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [ARCH-9] Config values, the clock, and id/random generation are supplied to the core from outside.
 - [ARCH-11] The client names its seat's issued, unsettled ops and the rules that settle, resend and discard them after §TERM's *outbox*; the posted op is its in-flight part and the ops not yet posted are described as unposted.
 - [ARCH-12] The existing note light-markup parser moves unchanged into the client's framework-free domain, where note layout, label layout and plain-label readers share it ([UI-93], [UI-93c]); no label-specific parser is added. Font, measurement, wrapping and placement stay in note and label layout.
+- [ARCH-13] The quotas the core enforces ([MEM-1a], [MEM-1c], [MEM-1e], [MEM-1f], [MEM-1h]) and the byte estimate that [MEM-1i] and [MEM-4] read are decided in one core module; op handling, subscription, chamber creation, image storage and the adapters ask it and hold no such limit of their own. Two limits stay outside it: the web adapter stops reading a request body past [MEM-1b] or [MEM-1c], and storage checks [MEM-1d] where image sizes are kept.
 
 ---
 
@@ -598,14 +599,19 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | [MEM-1d] | image bytes per chamber | `quotas.chamber_images_bytes`  | 524288000 | `image_quota_exceeded` |
   | [MEM-1e] | SSE connections per chamber | `quotas.subscribers_per_chamber` | 32 | `subscriber_limit`      |
   | [MEM-1f] | chambers per server   | `quotas.chambers`                | 1000    | `chamber_limit`         |
+  | [MEM-1h] | chamber state bytes   | `quotas.chamber_state_bytes`     | 16777216 | `state_quota_exceeded` |
 
 - [MEM-1g] [MEM-1d] counts each distinct image once.
+- [MEM-1i] [MEM-1h] counts a chamber's estimated object bytes: the bytes of each live object's id, parent and prop strings (label, note text, color, an image's `file` name), its polygon points, line ends, bends and decorations, plus a fixed allowance per object. Chamber meta, members, remembered ops and uploaded image bytes do not count ([MEM-1d] covers those).
+- [MEM-1j] An `add`, `update` or `batch` that leaves the chamber's estimated object bytes over [MEM-1h] and larger than before it is rejected with `state_quota_exceeded`, persisting and broadcasting nothing; a batch is judged once, after its last op ([OPS-12c]).
+- [MEM-1k] A chamber already over [MEM-1h], such as after the operator lowered it, loads as before ([MEM-3b]) and still applies ops that leave it no larger, such as moves, deletes and shortened text.
 - [MEM-2] A quota violation is rejected with its machine-readable code, and the client surfaces a transient notice.
 - [MEM-3] A chamber with no subscribers for `idle_unload_seconds` is unloaded.
 - [MEM-3b] Unloading and reloading MUST be transparent: the next request reloads the chamber and returns identical state.
 - [MEM-3c] (tombstone) withdrawn: which events the server logs, and their names, levels and fields, live in the code and its unit tests, not in the spec (ADR 0043).
 - [MEM-4] When loaded chambers exceed `max_loaded_chambers` or estimated loaded bytes exceed `max_loaded_bytes`, the server evicts least-recently-used idle chambers.
 - [MEM-4b] A chamber with live subscribers MUST NOT be evicted.
+- *(informative)* `max_loaded_bytes` only picks idle chambers to evict ([MEM-4]) and refuses nothing. Each chamber's state is bounded by [MEM-1h], and each join briefly holds about twice its chamber's state while its snapshot is copied and rendered (ADR 0021), so memory across the server grows with the chambers that hold an event stream; an operator bounds those with `creation.mode = danake` ([CONF-8]), `quotas.chambers` ([MEM-1f]) and the reverse proxy's connection limits.
 - [MEM-5] A connection that receives no byte for `read_timeout_seconds`, while it waits for a request or while it reads one, is closed without a response.
 - [MEM-5b] A request whose head has not arrived in full `head_timeout_seconds` after its first byte gets no response: the server closes its connection, however steadily its bytes arrive.
 - [MEM-5c] A request whose body has not arrived in full `body_timeout_seconds` after its head gets no response: the server closes its connection, however steadily its bytes arrive.
@@ -627,7 +633,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | `listen.port`               | `8080`      | bind port                                       | always                      |
   | `data_dir`                  | `./data`    | chamber stores + images                         | always                      |
   | `public_base_url`           | `""`        | prefix for the `url` in `POST /chambers`; empty means a relative `/c/{id}` | always                      |
-  | `quotas.*`                  | per [MEM-1] | the six quota values                            | always                      |
+  | `quotas.*`                  | per [MEM-1] | the seven quota values                          | always                      |
   | `idle_unload_seconds`       | `900`       | [MEM-3]; fractions allowed                      | always                      |
   | `max_loaded_chambers`       | `64`        | [MEM-4]                                         | always                      |
   | `max_loaded_bytes`          | `536870912` | [MEM-4]                                         | always                      |
@@ -726,7 +732,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | 409 | `duplicate_id`, `stale_op`, `name_taken`, `not_connected` |
   | 413 | `payload_too_large`, `image_too_large` |
   | 415 | `unsupported_image` |
-  | 422 | `invalid_name`, `invalid_display_name`, `parent_not_container`, `invalid_parent`, `invalid_attachment`, `unknown_kind`, `kind_mismatch`, `immutable_field`, `rotation_not_allowed`, `parent_without_coordinates`, `invalid_size`, `invalid_line`, `invalid_polygon`, `unknown_image`, `object_quota_exceeded`, `image_quota_exceeded` |
+  | 422 | `invalid_name`, `invalid_display_name`, `parent_not_container`, `invalid_parent`, `invalid_attachment`, `unknown_kind`, `kind_mismatch`, `immutable_field`, `rotation_not_allowed`, `parent_without_coordinates`, `invalid_size`, `invalid_line`, `invalid_polygon`, `unknown_image`, `object_quota_exceeded`, `image_quota_exceeded`, `state_quota_exceeded` |
   | 429 | `subscriber_limit`, `chamber_limit` |
 
 - [API-5] Image uploads accept PNG, JPEG, WebP, and GIF identified by magic bytes, whatever the declared type; anything else is rejected with `unsupported_image`.
@@ -1170,6 +1176,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.111: a chamber's state has a byte quota, so one member can no longer fill the server's memory with text. `quotas.chamber_state_bytes` (16 MiB) bounds the estimated bytes of a chamber's objects, the same estimate [MEM-4] evicts by: an op that leaves a chamber over it and larger than before is rejected with `state_quota_exceeded`, a batch judged once after its last op, and a chamber already over it, such as after the quota was lowered, loads and keeps every op that does not grow it. The quotas the core enforces and that estimate are decided in one core module. Memory across chambers stays with the operator: `max_loaded_bytes` still only evicts. An op complexity budget, per-field length caps, a server-wide admission limit and a shared snapshot were considered and not adopted (ADR 0067). Added [MEM-1h] to [MEM-1k], [ARCH-13]; extended [MEM-1], [CONF-3], [API-4]. No storage change.
 - v0.110: the server limits how long a request may take to arrive and a response to leave, so a client that trickles bytes can no longer hold a connection slot indefinitely. Four keys set the limits: `read_timeout_seconds` (15 s without a byte, the wait for a request included, replacing a fixed 60 s per read), `head_timeout_seconds` (10 s for a whole head from its first byte), `body_timeout_seconds` (120 s for a whole body after its head, which also limits reading the rest of a request after a closing answer) and `response_timeout_seconds` (120 s for a whole response); event streams are exempt. A missed limit closes the connection without a response, so clients treat it as never answered ([SYNC-13b], [SYNC-14d]). Per-address connection limits and a cap on event streams across chambers stay with the reverse proxy (non-goals). Added [MEM-5] to [MEM-5f]; extended [CONF-3]. No op, wire or storage change.
 - v0.109: a browser that reaches a dead end is shown a page instead of JSON. On the public listener, a 404 or a 500 answering a request whose `Accept` lists `text/html` at a quality other than 0 is a threshold-style error page served as `text/html`: the hero, the wordmark linking to the landing page, one double-rule panel with the status number, a heading and a way back to the landing page, and the version line, with no rivers, source link, privacy disclosure or script. Both 404 codes, `not_found` and `unknown_chamber`, share one page headed `A dead end. This path leads nowhere.`; the 500 page is headed `The chamber will not open. Try again in a moment.` `*/*`, `text/*` and every other `Accept` keep the JSON error and status of [API-4], so the client's own requests and event stream are unchanged; a 500 that does not answer HTML keeps its empty body, and the metrics listener is untouched. Since the error body is no longer JSON for every request, [API-4] now gives each code its status and leaves the body to [API-12] (ADR 0066). No op or storage change. Reworded [API-4], [UI-32b], [UI-83], [UI-91]; added [API-12], [API-12b], [UI-94], [UI-94b].
 - v0.108: the obol reveal gets a dedicated threshold route, `GET /c/{id}/reveal`. Creating a chamber in the landing app shows the obol reveal and pushes `/c/{id}/reveal` to browser history, with no full page navigation; browser back from `/c/{id}/reveal` returns to `/` and shows the landing page before the obol reveal, and browser forward to `/c/{id}/reveal` restores the obol reveal in place within the same landing app visit. A direct `GET /c/{id}/reveal` serves no obol ([CHAM-3c]): it redirects 303 to `/c/{id}/join`, or 303 to `/c/{id}` when the visitor already has a valid session for that chamber. Non-canonical case gets a 308 to the canonical obol reveal route ([CHAM-2b]). The route is part of the existing threshold app; the revealed chamber link keeps its canonical `/c/{id}` href and [UI-10j] modified-click behavior. No op, wire or storage change. Reworded [API-1], [CHAM-2b], [UI-10b]; added [UI-10k].
