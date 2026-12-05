@@ -10,8 +10,8 @@ from pytest_bdd import given, then, when
 from steps import objects as objs
 from steps.harness import ECHO_TOLERANCE, expect_close, expect_eventually
 from steps.members import Reply
-from steps.rx import ENUM, INT, NUM, POINT, QUOTED, SIZE, WHO, Fragment, rx
-from steps.steps_common import VALID_KINDS, batch_of_two_notes, expect_applied, expect_rejected, expect_snapshot_object, op_events_since_mark, post_applied, valid_object_of
+from steps.rx import ENUM, INT, NUM, OWNER, POINT, QUOTED, SIZE, WHO, Fragment, owner_of, rx
+from steps.steps_common import VALID_KINDS, batch_of_two_notes, expect_applied, expect_rejected, expect_snapshot_object, object_fields, op_events_since_mark, post_applied, valid_object_of
 from steps.vtt import Vtt
 
 RECEIVE_SECONDS = 5.0
@@ -353,6 +353,7 @@ def malformed_batches() -> dict[str, dict]:
         "holding an op with an op id": {**objs.batch_op([]), "ops": [{**inner_note, "op_id": objs.new_id()}]},
         "holding an op with an age": {**objs.batch_op([]), "ops": [{**inner_note, "age_ms": 0}]},
         "holding an op with effects": {**objs.batch_op([]), "ops": [{**inner_note, "effects": []}]},
+        "holding a revert": objs.batch_op([objs.revert_op(1)]),
     }
 
 
@@ -447,3 +448,37 @@ def _(vtt: Vtt, who: str, kind: str, nick: str, icon: str):
     obj = valid_object_of(vtt, who, kind)
     obj["props"]["icon"] = icon
     vtt.add_object(who, nick, obj)
+
+
+def post_echoed(vtt: Vtt, who: str, op: dict) -> None:
+    reply = post_applied(vtt, who, op)
+    vtt.await_echo(reply.seq)
+
+
+@given(rx("{who} added a POI {nick} at {at} sized {size}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE()))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float, h: float):
+    gate = objs.poi(**object_fields(vtt, x, y, w, h))
+    gate["id"] = vtt.objects.id_of(nick)
+    post_echoed(vtt, who, objs.add_op(gate))
+
+
+@given(rx("{who} moved {nick} out of {room} to {to}", who=WHO(), nick=QUOTED("nick"), room=QUOTED("room"), to=POINT()))
+def _(vtt: Vtt, who: str, nick: str, room: str, x: float, y: float):
+    assert vtt.objects.object(nick)["parent"] == vtt.objects.id_of(room), f"{nick!r} is not inside {room!r}"
+    post_echoed(vtt, who, vtt.objects.update_of(nick, {"parent": "", "x": x, "y": y}))
+
+
+@given(rx("{who} sent a batch moving {nick} to {at} and {other} to {other_at}", who=WHO(), nick=QUOTED("nick"), at=POINT(), other=QUOTED("other"), other_at=POINT("ox", "oy")))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, other: str, ox: float, oy: float):
+    post_echoed(vtt, who, objs.batch_op([vtt.objects.update_of(nick, {"x": x, "y": y}), vtt.objects.update_of(other, {"x": ox, "y": oy})]))
+
+
+@given(rx("{who} reverted {owner} last op", who=WHO(), owner=OWNER()))
+def _(vtt: Vtt, who: str, owner: str):
+    (seq,) = vtt.last_applied_seqs(owner_of(who, owner))
+    post_echoed(vtt, who, objs.revert_op(seq))
+
+
+@when(rx("{who} reverts a seq not yet applied", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.post_op(who, objs.revert_op(vtt.latest_seq() + 1))

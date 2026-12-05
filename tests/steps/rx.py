@@ -56,6 +56,16 @@ def WHO(group: str = "who") -> Fragment:
     return Fragment(rf"(?P<{group}>{'|'.join(CAST)})")
 
 
+def OWNER(group: str = "owner") -> Fragment:
+    """Whose: `her`, `his`, or a cast member's possessive such as `Alice's`."""
+    return Fragment(rf"(?P<{group}>her|his|(?:{'|'.join(CAST)})'s)")
+
+
+def owner_of(who: str, owner: str) -> str:
+    """The cast member an OWNER names, `who` for a pronoun."""
+    return who if owner in ("her", "his") else owner.removesuffix("'s")
+
+
 def ENUM(group: str, *choices: str) -> Fragment:
     return Fragment(rf"(?P<{group}>{'|'.join(re.escape(c) for c in choices)})")
 

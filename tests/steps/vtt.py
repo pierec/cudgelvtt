@@ -1,6 +1,7 @@
 """The scenario context: one server, one current chamber, named members, nicknamed objects."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -76,6 +77,20 @@ class ObjectRegistry:
                 self.deleted.add(nick)
 
 
+@dataclass(frozen=True)
+class PostedOp:
+    """An op a member posted over HTTP and the server's answer."""
+
+    who: str
+    op: JSON
+    reply: Reply
+
+    @property
+    def seq(self) -> int | None:
+        """The seq it applied with, or None when it was refused or a no-op."""
+        return self.reply.seq if self.reply.status == 200 else None
+
+
 class Vtt:
     """Everything a scenario's steps share. Create it with a lazily started `ServerProcess`."""
 
@@ -88,6 +103,7 @@ class Vtt:
         self.last_reply: Reply | None = None
         self.replies: list[Reply] = []
         self.op_replies: list[Reply] = []
+        self.posted_ops: list[PostedOp] = []
         self.last_upload: JSON | None = None
         self.held_assets: dict[str, Reply] = {}
         self.last_page: Reply | None = None
@@ -184,9 +200,24 @@ class Vtt:
         reply = self.member(who).post_op(op)
         self.op_replies.append(reply)
         if isinstance(op, dict):
+            self.posted_ops.append(PostedOp(who, op, reply))
             if reply.status == 200 and reply.seq is not None:
                 self.objects.note_op(op)
         return reply
+
+    def applied_ops(self, who: str) -> list[PostedOp]:
+        """The ops `who` posted over HTTP that applied, oldest first."""
+        return [posted for posted in self.posted_ops if posted.who == who and posted.seq is not None]
+
+    def last_applied_seqs(self, who: str, count: int = 1) -> list[int]:
+        """The seqs of the last `count` ops `who` applied over HTTP, newest first."""
+        seqs = [posted.seq for posted in self.applied_ops(who) if posted.seq is not None]
+        assert len(seqs) >= count, f"{who} has applied {len(seqs)} op(s) over HTTP, expected at least {count}"
+        return seqs[::-1][:count]
+
+    def latest_seq(self) -> int:
+        """The highest seq any op posted over HTTP applied with, 0 before any."""
+        return max((posted.seq for posted in self.posted_ops if posted.seq is not None), default=0)
 
     def add_object(self, who: str, nick: str, obj: JSON, op_id: str | None = None) -> Reply:
         obj["id"] = self.objects.id_of(nick)
@@ -289,7 +320,12 @@ def _replay(state: JSON | None, name: str, data: JSON, object_id: str) -> JSON |
         return state
 
     op = data["op"]
-    applied = [(inner, inner.get("effects", [])) for inner in op["ops"]] if op["type"] == "batch" else [(op, data.get("effects", []))]
+    if op["type"] == "batch":
+        applied = [(inner, inner.get("effects", [])) for inner in op["ops"]]
+    elif op["type"] == "revert":
+        applied = [(inner, inner.get("effects", [])) for inner in op["ops"]] + [(op, data.get("effects", []))]
+    else:
+        applied = [(op, data.get("effects", []))]
     for inner, effects in applied:
         state = _replay_op(state, inner, effects, object_id)
 
@@ -297,6 +333,7 @@ def _replay(state: JSON | None, name: str, data: JSON, object_id: str) -> JSON |
 
 
 def _replay_op(state: JSON | None, op: JSON, effects: list[JSON], object_id: str) -> JSON | None:
+    """`state` after one op and its effects; a revert's own effects follow the ops it holds ([SYNC-3c])."""
     if op["type"] == "add" and op["object"]["id"] == object_id:
         state = dict(op["object"])
     elif op["type"] == "update" and op["id"] == object_id and state is not None:

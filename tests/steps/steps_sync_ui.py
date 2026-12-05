@@ -315,11 +315,6 @@ def _(vtt: Vtt, name: str):
     assert shown == name, f"the chamber name field shows {shown!r}, expected {name!r}"
 
 
-@when(rx("{who} requests redo", who=WHO()))
-def _(vtt: Vtt, who: str):
-    vtt.chamber_page(who).redo()
-
-
 @then(rx("{who}'s board draws {text} on {nick}", who=WHO(), text=QUOTED("text"), nick=QUOTED("nick")))
 def _(vtt: Vtt, who: str, text: str, nick: str):
     page = vtt.chamber_page(who)

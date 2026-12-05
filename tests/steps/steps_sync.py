@@ -1,5 +1,6 @@
 """Step definitions: sync."""
 
+import math
 import threading
 import time
 from collections.abc import Callable
@@ -11,18 +12,20 @@ from pytest_bdd import given, then, when
 from steps import objects as objs
 from steps.harness import TOLERANCE, expect_close, expect_eventually
 from steps.members import Member
-from steps.rx import INT, POINT, QUOTED, WHO, rx
-from steps.steps_common import RECEIVE_SECONDS, SETTLE_SECONDS, expect_applied, expect_fields, expect_op_event
+from steps.rx import INT, OWNER, POINT, QUOTED, WHO, Fragment, owner_of, rx
+from steps.steps_common import RECEIVE_SECONDS, SETTLE_SECONDS, SeededNotes, end_of, expect_applied, expect_fields, expect_op_event, is_attached_to, post_applied
 from steps.vtt import Vtt
 
 LARGE_NOTE_CHARACTERS = 60_000
 STALLED_RECEIVE_BUFFER = 2048
+PAUSED_RECEIVE_BUFFER = 65536
 RACING_NOTES = 200
 STALL_OBSERVATION_SECONDS = 5.0
 DELIVERY_SECONDS = 20.0
 BULK_NOTES_SECONDS = 30.0
 LINES_PER_BATCH = 500
 ATTACHED_LINE_FREE_END = (50.0, 50.0)
+BATCHES = Fragment(r"(?P<batches>a batch|\d+ batches)", {"batches": lambda text: 1 if text == "a batch" else int(text.split()[0])})
 
 
 @pytest.fixture
@@ -191,9 +194,30 @@ def _(vtt: Vtt, who: str, n: int):
     assert len(received) >= n, f"{who}'s stream received {len(received)} comment line(s) after the snapshot, expected at least {n}"
 
 
+@given(rx("{who} stopped reading the stream", who=WHO()))
 @when(rx("{who} stops reading the stream", who=WHO()))
 def _(vtt: Vtt, who: str):
     stall(vtt, who)
+
+
+@given(rx("{who} paused reading the stream", who=WHO()))
+def _(vtt: Vtt, who: str):
+    """Stalled like a stopped reader, but with a buffer that lets it catch up quickly once it resumes."""
+    connection = vtt.member(who).stream
+    connection.limit_receive_buffer(PAUSED_RECEIVE_BUFFER)
+    connection.pause_reading()
+
+
+@when(rx("{who} resumes reading the stream", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.member(who).stream.resume_reading()
+
+
+@then(rx("{who} is still connected", who=WHO()))
+def _(vtt: Vtt, who: str):
+    stream = vtt.member(who).stream
+    time.sleep(SETTLE_SECONDS)
+    assert not stream.closed, f"{who}'s event stream was closed"
 
 
 @when(rx("{who} adds {n} large notes", who=WHO(), n=INT("n")))
@@ -316,3 +340,75 @@ def _(vtt: Vtt, who: str, nick: str, z: int, other: str, other_z: int):
     given = {op["object"]["id"]: op["object"].get("z") for op in ops if op["type"] == "add"}
     expected = {vtt.objects.id_of(nick): z, vtt.objects.id_of(other): other_z}
     assert given == expected, f"{who}'s batch event assigns z {given}, expected {expected}"
+
+
+def revert_event(vtt: Vtt, who: str) -> dict:
+    """The data of the first op event `who` received since the scenario's `When`, which must be a revert."""
+    data = expect_op_event(vtt, who).data
+    assert data["op"]["type"] == "revert", f"{who}'s op event is a {data['op']['type']!r}, not a revert"
+    return data
+
+
+def ops_naming(ops: list[dict], object_id: str) -> list[dict]:
+    return [op for op in ops if op.get("id") == object_id or op.get("object", {}).get("id") == object_id]
+
+
+@given(rx("{who} deleted the notes in {batches}", who=WHO(), batches=BATCHES))
+def _(vtt: Vtt, seeded_notes: SeededNotes, who: str, batches: int):
+    ids = seeded_notes.ids
+    assert ids, "no notes were seeded"
+    size = math.ceil(len(ids) / batches)
+    reply = None
+    for first in range(0, len(ids), size):
+        reply = post_applied(vtt, who, objs.batch_op([objs.delete_op(note_id) for note_id in ids[first : first + size]]))
+    assert reply is not None
+    vtt.await_echo(reply.seq)
+
+
+@when(rx("{who} reverts {owner} last {n} ops", who=WHO(), owner=OWNER(), n=INT("n")))
+def _(vtt: Vtt, who: str, owner: str, n: int):
+    for seq in vtt.last_applied_seqs(owner_of(who, owner), n):
+        vtt.post_op(who, objs.revert_op(seq))
+
+
+@then(rx("{who}'s op event adds every note back", who=WHO()))
+def _(vtt: Vtt, seeded_notes: SeededNotes, who: str):
+    ops = revert_event(vtt, who)["op"]["ops"]
+    added = {op["object"]["id"]: op["object"] for op in ops if op["type"] == "add"}
+    missing = [note_id for note_id in seeded_notes.ids if note_id not in added]
+    assert not missing, f"{who}'s revert event re-adds {len(added)} object(s), missing {len(missing)} of the {len(seeded_notes.ids)} notes"
+    short = [note_id for note_id in seeded_notes.ids if len(added[note_id]["props"]["text"]) != seeded_notes.characters]
+    assert not short, f"{len(short)} note(s) came back without their {seeded_notes.characters} characters of text"
+
+
+@then(rx("{who}'s op event carries the revert {author} sent", who=WHO(), author=WHO("author")))
+def _(vtt: Vtt, who: str, author: str):
+    sent = next((posted.op for posted in reversed(vtt.posted_ops) if posted.who == author and posted.op.get("type") == "revert"), None)
+    assert sent is not None, f"{author} sent no revert"
+    op = revert_event(vtt, who)["op"]
+    carried = {key: op.get(key) for key in ("op_id", "type", "seq")}
+    assert carried == sent, f"{who}'s revert event carries {carried}, expected the revert {author} sent: {sent}"
+
+
+@then(rx("{who}'s op event re-adds {nick} as it was", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    object_id = vtt.objects.id_of(nick)
+    earlier = [e.data["op"]["object"] for e in vtt.member(who).stream.events_named("op") if e.data["op"]["type"] == "add" and e.data["op"]["object"]["id"] == object_id]
+    assert earlier, f"{who} never received the add of {nick!r}"
+    adds = [op for op in ops_naming(revert_event(vtt, who)["op"]["ops"], object_id) if op["type"] == "add"]
+    assert len(adds) == 1, f"{who}'s revert event holds {len(adds)} add(s) of {nick!r}, expected 1"
+    assert adds[0]["object"] == earlier[0], f"{who}'s revert event re-adds {nick!r} as {adds[0]['object']}, expected {earlier[0]}"
+
+
+@then(rx("{who}'s op event gives {nick} back its ends alone", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    object_id = vtt.objects.id_of(nick)
+    data = revert_event(vtt, who)
+    touching = ops_naming(data["op"]["ops"], object_id)
+    assert not touching, f"{who}'s revert event holds ops on {nick!r}: {touching}"
+    effects = [effect for effect in data.get("effects", []) if effect.get("id") == object_id]
+    assert len(effects) == 1, f"{who}'s revert event carries {len(effects)} effect(s) on {nick!r}, expected 1: {data.get('effects')}"
+    assert set(effects[0]) == {"id", "points"}, f"the effect on {nick!r} carries {sorted(effects[0])}, expected only id and points"
+    target = vtt.objects.object(nick)["props"]["points"][-1]["object"]
+    end = end_of({"props": {"points": effects[0]["points"]}}, "last")
+    assert is_attached_to(end, target), f"the effect leaves the last end of {nick!r} as {end}, expected it attached again"

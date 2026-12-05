@@ -9,7 +9,7 @@ from steps import objects as objs
 from steps.chamber import Chamber
 from steps.harness import approx, expect_eventually
 from steps.rx import ENUM, INT, POINT, QUOTED, WHO, rx
-from steps.steps_common import RECEIVE_SECONDS, expect_model_object, expect_still_shown, post_by_another_member, upload_recorded
+from steps.steps_common import RECEIVE_SECONDS, SeededNotes, expect_model_object, expect_still_shown, post_by_another_member, upload_recorded
 from steps.vtt import Vtt
 
 SECOND_TAB = "Alice's second tab"
@@ -73,6 +73,20 @@ def consume_history_step(vtt: Vtt, page: Chamber, history: str, press: Callable[
     page.settle()
     expect_eventually(lambda: history_depth(page, history) == before - 1, RECEIVE_SECONDS, f"{page.name}'s {history} depth dropping from {before} to {before - 1}")
     await_sent_ops_echoed(vtt, page)
+
+
+def answered_ops(page: Chamber) -> list[dict]:
+    """Every op request this tab sent that the server applied, oldest first, each with the seq it answered."""
+    return [r for r in page.sent_requests(since_mark=False) if r["kind"] == "op" and r["seq"] is not None]
+
+
+def expect_last_sent_revert(page: Chamber, target_seq: Callable[[], int | None], what: str) -> None:
+    def reverts_target() -> bool:
+        ops = page.sent_ops()
+        seq = target_seq()
+        return bool(ops) and seq is not None and ops[-1].get("type") == "revert" and ops[-1].get("seq") == seq
+
+    expect_eventually(reverts_target, RECEIVE_SECONDS, f"{page.name}'s last op sent being a revert of {what}; sent: {page.sent_ops()}")
 
 
 def free_last_end_patch(vtt: Vtt, nick: str, who: str, x: float, y: float) -> dict:
@@ -180,6 +194,11 @@ def _(vtt: Vtt, who: str, history: str):
     consume_history_step(vtt, page, history, lambda: press_history_shortcut(page, history))
 
 
+@when(rx("{who} requests {history}", who=WHO(), history=HISTORY))
+def _(vtt: Vtt, who: str, history: str):
+    press_history_shortcut(vtt.chamber_page(who), history)
+
+
 @when(rx("{who} presses undo in the second tab", who=WHO()))
 def _(vtt: Vtt, who: str):
     first, second = vtt.chamber_page(who), vtt.chamber_page(SECOND_TAB)
@@ -251,16 +270,24 @@ def _(vtt: Vtt, nick: str, who: str):
     expect_still_shown(vtt, who, nick)
 
 
-@then(rx("{who}'s last op sent is a delete of {nick}", who=WHO(), nick=QUOTED("nick")))
+@then(rx("{who}'s last op sent is a revert of the op that placed {nick}", who=WHO(), nick=QUOTED("nick")))
 def _(vtt: Vtt, who: str, nick: str):
     page = vtt.chamber_page(who)
     object_id = vtt.objects.id_of(nick)
+    placed = [r["seq"] for r in answered_ops(page) if any(op["type"] == "add" and op["object"]["id"] == object_id for op in objs.flattened([r["body"]]))]
+    assert placed, f"{who} sent no applied op placing {nick!r}"
+    expect_last_sent_revert(page, lambda: placed[-1], f"the op that placed {nick!r}")
 
-    def last_is_delete() -> bool:
-        ops = page.sent_ops()
-        return bool(ops) and ops[-1]["type"] == "delete" and ops[-1]["id"] == object_id
 
-    expect_eventually(last_is_delete, RECEIVE_SECONDS, f"{who}'s last op sent being a delete of {nick!r}")
+@then(rx("{who}'s last op sent is a revert of the undo", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+
+    def undo_seq() -> int | None:
+        reverts = [r["seq"] for r in answered_ops(page)[:-1] if r["body"].get("type") == "revert"]
+        return reverts[-1] if reverts else None
+
+    expect_last_sent_revert(page, undo_seq, "the revert its undo sent")
 
 
 @then("that op has a new op id")
@@ -280,34 +307,21 @@ def _(vtt: Vtt, nick: str, other: str):
     vtt.objects.adopt(other, "f" + shared)
 
 
-@then(rx("that batch adds {names} in that order", names=QUOTED("names")))
-def _(vtt: Vtt, names: str):
-    page = vtt.chamber_page("Alice")
-    expected = [vtt.objects.id_of(nick) for nick in names.split(", ")]
-
-    def added() -> list[str] | None:
-        ops = page.sent_ops()
-        if not ops or ops[-1].get("type") != "batch":
-            return None
-        return [op.get("object", {}).get("id") for op in ops[-1].get("ops", []) if op.get("type") == "add"]
-
-    expect_eventually(lambda: added() == expected, RECEIVE_SECONDS, f"Alice's last batch adding {names} in that order")
-    assert added() == expected, f"Alice's last batch adds {added()}, expected {expected}"
+@given(rx("{who} selected every note", who=WHO()))
+def _(vtt: Vtt, seeded_notes: SeededNotes, who: str):
+    assert seeded_notes.ids, "no notes were seeded"
+    vtt.chamber_page(who).select(seeded_notes.ids)
 
 
-@then(rx("that batch adds {first} before {second}", first=QUOTED("first"), second=QUOTED("second")))
-def _(vtt: Vtt, first: str, second: str):
-    page = vtt.chamber_page("Alice")
-    expected = [vtt.objects.id_of(first), vtt.objects.id_of(second)]
+@then(rx("every note is back in {who}'s model with its text", who=WHO()))
+def _(vtt: Vtt, seeded_notes: SeededNotes, who: str):
+    page = vtt.chamber_page(who)
 
-    def adds_in_order() -> bool:
-        ops = page.sent_ops()
-        if not ops or ops[-1].get("type") != "batch":
-            return False
-        added = [op.get("object", {}).get("id") for op in ops[-1].get("ops", []) if op.get("type") == "add"]
-        return added == expected
+    def missing() -> list[str]:
+        model = page.model_objects()
+        return [note_id for note_id in seeded_notes.ids if len((model.get(note_id) or {}).get("props", {}).get("text", "")) != seeded_notes.characters]
 
-    expect_eventually(adds_in_order, RECEIVE_SECONDS, f"Alice's last batch adding {first!r} before {second!r}")
+    expect_eventually(lambda: not missing(), RECEIVE_SECONDS, f"every note back in {who}'s model with its {seeded_notes.characters} characters of text")
 
 
 @then(rx("the image {nick} loads successfully", nick=QUOTED("nick")))

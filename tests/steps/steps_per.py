@@ -132,13 +132,6 @@ def _(vtt: Vtt, load: dict[str, NotesUnderLoad]):
     assert len(notes) == len(ids) == snapshot["seq"], f"{len(notes)} notes for snapshot seq {snapshot['seq']}"
 
 
-@given(rx("{who} renamed the chamber to {name}", who=WHO(), name=QUOTED("name")))
-def _(vtt: Vtt, who: str, name: str):
-    reply = vtt.post_op(who, objs.meta_op(name=name))
-    assert reply.status == 200 and reply.seq is not None, f"rename failed: {reply.status} {reply.text}"
-    vtt.await_echo(reply.seq)
-
-
 @when(rx("{who} uploads a PNG", who=WHO()))
 def _(vtt: Vtt, who: str):
     reply = upload_recorded(vtt, who, images.png(4, 4))

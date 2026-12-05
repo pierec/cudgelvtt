@@ -160,6 +160,11 @@ def meta_op(op_id: str | None = None, **patch: Any) -> JSON:
     return {"op_id": op_id or new_id(), "type": "meta", "patch": patch}
 
 
+def revert_op(seq: int, op_id: str | None = None) -> JSON:
+    """A `revert` of the op applied with `seq` ([OPS-16])."""
+    return {"op_id": op_id or new_id(), "type": "revert", "seq": seq}
+
+
 def batch_op(ops: list[JSON], op_id: str | None = None) -> JSON:
     """A `batch` of `ops` ([OPS-12]); their own op ids are dropped, since a batch's ops carry none ([OPS-12e])."""
     inner = [{key: value for key, value in copy.deepcopy(op).items() if key != "op_id"} for op in ops]

@@ -10,9 +10,10 @@ import math
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+import pytest
 from pytest_bdd import given, then, when
 
 from steps import curves
@@ -20,7 +21,7 @@ from steps import images
 from steps import objects as objs
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_close, expect_eventually
 from steps.members import ChamberAccess, Reply, StreamEvent
-from steps.rx import COMPOSITE, END, ENUM, INT, NAMES, NUM, OBJECT_WORD, OPT, POINT, QUOTED, S, SIZE, VERTICES, WHO, Fragment, parse_points, rx, split_names
+from steps.rx import COMPOSITE, END, ENUM, INT, NAMES, NUM, OBJECT_WORD, OPT, OWNER, POINT, QUOTED, S, SIZE, VERTICES, WHO, Fragment, owner_of, parse_points, rx, split_names
 from steps.metrics import CHAMBER_UNLOADS, OPS_APPLIED, OPS_LOST, OPS_WRITTEN, Exposition, expect_metrics_reach
 from steps.vtt import VISITOR, Vtt
 
@@ -39,6 +40,9 @@ OBOL_INPUT = re.compile(r"<input\b[^>]*obol", re.IGNORECASE | re.DOTALL)
 STATIC_SCRIPT = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["']/static/[^"']+["']""", re.IGNORECASE | re.DOTALL)
 SHAPE = ENUM("shape", "point", "rect", "ellipse", "poly")
 LOST_SOUL = re.compile(r"Lost soul #[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}")
+NOTE_GRID_COLUMNS = 6
+NOTE_GRID_ORIGIN = (40, 40)
+NOTE_GRID_STRIDE = (50, 40)
 NONEXISTENT_CHAMBER = ChamberAccess("23456789", "23456789-23456789A", "/c/23456789")
 
 
@@ -652,6 +656,11 @@ def _(vtt: Vtt, straight: str | None, nick: str, clauses: LineClauses, parent: s
     vtt.seed(nick, line_object(vtt, straight, clauses, parent))
 
 
+@given(rx("a line {nick} from {at} to {target} with a {n}-character label", nick=QUOTED("nick"), at=POINT(), target=QUOTED("target"), n=INT("n")))
+def _(vtt: Vtt, nick: str, x: float, y: float, target: str, n: int):
+    vtt.seed(nick, line_object(vtt, None, LineClauses((x, y), target, decor=Decor(label="x" * n))))
+
+
 @given(rx("a valid {kind} {nick}", kind=ENUM("kind", *VALID_KINDS), nick=QUOTED("nick")))
 def _(vtt: Vtt, kind: str, nick: str):
     vtt.seed(nick, valid_object_of(vtt, vtt.helper.name, kind))
@@ -672,6 +681,36 @@ def _(vtt: Vtt, nick: str, docstring: str):
     obj = vtt.objects.object(nick)
     props = {**obj["props"], "label": docstring.strip("\n")}
     post_by_another_member(vtt, vtt.objects.update_of(nick, {"props": props}))
+
+
+@dataclass
+class SeededNotes:
+    """The notes a scenario seeded in bulk, in the order they were added, and the length of each one's text."""
+
+    ids: list[str] = field(default_factory=list)
+    characters: int = 0
+
+
+@pytest.fixture
+def seeded_notes() -> SeededNotes:
+    return SeededNotes()
+
+
+def note_grid_point(index: int) -> tuple[float, float]:
+    """Spread on a grid, so each note can be picked on the board."""
+    column, row = index % NOTE_GRID_COLUMNS, index // NOTE_GRID_COLUMNS
+    return NOTE_GRID_ORIGIN[0] + column * NOTE_GRID_STRIDE[0], NOTE_GRID_ORIGIN[1] + row * NOTE_GRID_STRIDE[1]
+
+
+@given(rx("{count} notes with {n} characters of text each", count=INT("count"), n=INT("n")))
+def _(vtt: Vtt, seeded_notes: SeededNotes, count: int, n: int):
+    for _ in range(count):
+        index = len(seeded_notes.ids)
+        nick = f"bulk note {index + 1}"
+        x, y = note_grid_point(index)
+        vtt.seed(nick, objs.note(x=x, y=y, text="x" * n))
+        seeded_notes.ids.append(vtt.objects.id_of(nick))
+    seeded_notes.characters = n
 
 
 @given(rx("{who} added {n} notes", who=WHO(), n=INT("n")))
@@ -794,6 +833,25 @@ def _(vtt: Vtt, who: str, name: str):
 @when(rx("{who} sends a meta patch with grid period {period}", who=WHO(), period=NUM("period")))
 def _(vtt: Vtt, who: str, period: float):
     vtt.post_op(who, objs.meta_op(grid_period=period))
+
+
+@given(rx("{who} moved {nick} to {to}", who=WHO(), nick=QUOTED("nick"), to=POINT()))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
+    reply = post_applied(vtt, who, vtt.objects.update_of(nick, {"x": x, "y": y}))
+    vtt.await_echo(reply.seq)
+
+
+@given(rx("{who} renamed the chamber to {name}", who=WHO(), name=QUOTED("name")))
+def _(vtt: Vtt, who: str, name: str):
+    reply = vtt.post_op(who, objs.meta_op(name=name))
+    assert reply.status == 200 and reply.seq is not None, f"rename failed: {reply.status} {reply.text}"
+    vtt.await_echo(reply.seq)
+
+
+@when(rx("{who} reverts {owner} last op", who=WHO(), owner=OWNER()))
+def _(vtt: Vtt, who: str, owner: str):
+    (seq,) = vtt.last_applied_seqs(owner_of(who, owner))
+    vtt.post_op(who, objs.revert_op(seq))
 
 
 @when(rx("{who} moves {nick} to {to}", who=WHO(), nick=QUOTED("nick"), to=POINT()))

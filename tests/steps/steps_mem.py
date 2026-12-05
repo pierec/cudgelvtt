@@ -6,9 +6,9 @@ from steps import images
 from steps import objects as objs
 from steps.members import ChamberAccess
 from steps.raw_connection import RawConnection
-from steps.rx import INT, NUM, QUOTED, WHO, rx
-from steps.metrics import CHAMBER_EVICTIONS, CHAMBER_LOADS, CHAMBER_UNLOADS, CHAMBERS_LOADED, expect_metric_rises, expect_metric_stays
-from steps.steps_common import post_applied, upload_recorded
+from steps.rx import ENUM, INT, NUM, OWNER, QUOTED, WHO, owner_of, rx
+from steps.metrics import CHAMBER_EVICTIONS, CHAMBER_LOADS, CHAMBER_UNLOADS, CHAMBERS_LOADED, LOADED_BYTES, expect_metric_rises, expect_metric_stays, expect_metrics_reach
+from steps.steps_common import expect_applied, expect_rejected, post_applied, upload_recorded
 from steps.vtt import Vtt
 
 SECOND_CHAMBER = "Second"
@@ -271,3 +271,28 @@ def _(vtt: Vtt, seconds: float):
     assert length is not None, "the download states no length"
     assert closed, f"the download is still open {seconds} seconds after it began, {len(connection.body)} of {length} bytes read"
     assert len(connection.body) < length, f"the whole image arrived ({length} bytes) before the connection closed"
+
+
+def deletes(op: dict, object_id: str) -> bool:
+    return any(inner["type"] == "delete" and inner["id"] == object_id for inner in objs.flattened([op]))
+
+
+@when(rx("{who} reverts {owner} delete of {nick}", who=WHO(), owner=OWNER(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, owner: str, nick: str):
+    author, object_id = owner_of(who, owner), vtt.objects.id_of(nick)
+    deleted = [posted.seq for posted in vtt.applied_ops(author) if deletes(posted.op, object_id)]
+    assert deleted, f"{author} has not deleted {nick!r}"
+    vtt.post_op(who, objs.revert_op(deleted[-1]))
+
+
+@then(rx("the revert is {verdict}", verdict=ENUM("verdict", "applied", "refused as expired")))
+def _(vtt: Vtt, verdict: str):
+    if verdict == "applied":
+        expect_applied(vtt.reply)
+    else:
+        expect_rejected(vtt.reply, 409, "revert_expired")
+
+
+@then(rx("the estimated loaded bytes are at least {n}", n=INT("n")))
+def _(vtt: Vtt, n: int):
+    expect_metrics_reach(vtt.server, lambda metrics: metrics.value(LOADED_BYTES) >= n, f"{LOADED_BYTES} reaching {n}")
