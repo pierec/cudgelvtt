@@ -306,6 +306,14 @@ def _replay_op(state: JSON | None, op: JSON, effects: list[JSON], object_id: str
 
     for effect in effects:
         if effect["id"] == object_id and state is not None:
-            state = {**state, **effect["patch"]}
+            state = _applied_effect(state, effect)
 
     return state
+
+
+def _applied_effect(state: JSON, effect: JSON) -> JSON:
+    """`state` after one effect, as clients apply it: a freed line's new `points` keep its other props ([LINE-4b]),
+    and a patch, such as a frame's release, replaces the fields it lists ([FRAME-7b])."""
+    if "points" in effect:
+        return {**state, "props": {**state["props"], "points": effect["points"]}}
+    return {**state, **effect["patch"]}

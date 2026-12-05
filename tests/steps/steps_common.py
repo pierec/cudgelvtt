@@ -1176,6 +1176,26 @@ def is_free_at(end: dict, dx: float, dy: float, tolerance: float) -> bool:
     return is_free(end) and approx(end["dx"], dx, tolerance) and approx(end["dy"], dy, tolerance)
 
 
+def freed_line_points(effect: dict) -> list[dict]:
+    """A line conversion's ends after the delete, as `points` on the effect ([LINE-4b]).
+
+    A server that still sends the line's whole props, as `patch.props`, is read too, so the steps about where an end
+    lands keep passing until it sends only the ends; whether it does is the business of the step about an effect
+    carrying only its ends."""
+    if "points" in effect:
+        return effect["points"]
+    return effect["patch"]["props"]["points"]
+
+
+def expect_line_conversion(vtt: Vtt, who: str, target: str, nick: str) -> dict:
+    """The one effect of `who`'s delete event for `target` that converts the line `nick`."""
+    line_id = vtt.objects.id_of(nick)
+    event = expect_op_event(vtt, who, "delete", target).data
+    effects = [e for e in event.get("effects", []) if e["id"] == line_id]
+    assert len(effects) == 1, f"expected one effect on {nick!r}, got {event.get('effects')}"
+    return effects[0]
+
+
 def expect_line_end(page: "Chamber", object_id: str, which: str, check: Callable[[dict, dict], bool], what: str) -> None:
     def holds() -> bool:
         line = page.model_object(object_id)
@@ -1208,11 +1228,8 @@ def _(vtt: Vtt, who: str, nick: str, which: str, dx: float, dy: float):
 
 @then(rx("{who}'s delete event for {target} has an effect on {nick} whose {which} end is Free at dx {dx} and dy {dy}", who=WHO(), target=QUOTED("target"), nick=QUOTED("nick"), which=END_WORD, dx=NUM("dx"), dy=NUM("dy")))
 def _(vtt: Vtt, who: str, target: str, nick: str, which: str, dx: float, dy: float):
-    line_id = vtt.objects.id_of(nick)
-    event = expect_op_event(vtt, who, "delete", target).data
-    effects = [e for e in event.get("effects", []) if e["id"] == line_id]
-    assert len(effects) == 1, f"expected one effect on {nick!r}, got {event.get('effects')}"
-    end = end_of({"props": effects[0]["patch"]["props"]}, which)
+    effect = expect_line_conversion(vtt, who, target, nick)
+    end = end_of({"props": {"points": freed_line_points(effect)}}, which)
     assert is_free_at(end, dx, dy, TOLERANCE), f"the effect leaves the {which} end of {nick!r} as {end}, expected Free at dx {dx} and dy {dy}"
 
 

@@ -21,6 +21,8 @@ RACING_NOTES = 200
 STALL_OBSERVATION_SECONDS = 5.0
 DELIVERY_SECONDS = 20.0
 BULK_NOTES_SECONDS = 30.0
+LINES_PER_BATCH = 500
+ATTACHED_LINE_FREE_END = (50.0, 50.0)
 
 
 @pytest.fixture
@@ -224,6 +226,26 @@ def _(vtt: Vtt, added_notes: list[str], who: str, author: str):
     ids = {o["id"] for o in snapshot["objects"]}
     missing = [i for i in added_notes if i not in ids]
     assert not missing, f"{who}'s snapshot lacks {len(missing)} of {len(added_notes)} note(s)"
+
+
+@given(rx("{n} lines attached to {nick}", n=INT("n"), nick=QUOTED("nick")))
+def _(vtt: Vtt, n: int, nick: str):
+    """Seeded in batches, so thousands of lines take a few dozen requests, each under the op body limit ([MEM-1b])."""
+    target = vtt.objects.id_of(nick)
+    author = vtt.helper.name
+    reply = None
+    for first in range(0, n, LINES_PER_BATCH):
+        count = min(LINES_PER_BATCH, n - first)
+        lines = [objs.line(points=[objs.attached_end(target), objs.free_end(*ATTACHED_LINE_FREE_END)]) for _ in range(count)]
+        reply = vtt.post_op(author, objs.batch_op([objs.add_op(line) for line in lines]))
+        expect_applied(reply)
+    if reply is not None and reply.seq is not None:
+        vtt.await_echo(reply.seq)
+
+
+@when(rx("{who} tries to delete {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    vtt.post_op(who, objs.delete_op(vtt.objects.id_of(nick)))
 
 
 def batch_event_ops(vtt: Vtt, who: str) -> list[dict]:

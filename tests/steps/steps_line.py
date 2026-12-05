@@ -8,7 +8,7 @@ from pytest_bdd import given, then, when
 from steps import curves
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_eventually
 from steps.rx import NUM, POINT, QUOTED, WHO, rx
-from steps.steps_common import END_WORD, DRAG_INTERMEDIATE, RECEIVE_SECONDS, expect_op_event
+from steps.steps_common import END_WORD, DRAG_INTERMEDIATE, RECEIVE_SECONDS, expect_line_conversion, expect_snapshot_object, is_free, model_of
 from steps.vtt import Vtt
 
 RIGHT_ANGLE_TOLERANCE = 2.0
@@ -20,15 +20,27 @@ def _(vtt: Vtt, who: str, which: str, nick: str, x: float, y: float):
     vtt.chamber_page(who).drag_line_end(vtt.objects.id_of(nick), which, (x, y), intermediate=DRAG_INTERMEDIATE)  # type: ignore[arg-type]
 
 
-@then(rx("{who}'s delete event for {target} has an effect on {nick} whose bends are at dx {dx} and dy {dy}", who=WHO(), target=QUOTED("target"), nick=QUOTED("nick"), dx=NUM("dx"), dy=NUM("dy")))
-def _(vtt: Vtt, who: str, target: str, nick: str, dx: float, dy: float):
-    line_id = vtt.objects.id_of(nick)
-    event = expect_op_event(vtt, who, "delete", target).data
-    effects = [e for e in event.get("effects", []) if e["id"] == line_id]
-    assert len(effects) == 1, f"expected one effect on {nick!r}, got {event.get('effects')}"
-    bends = effects[0]["patch"]["props"].get("bends")
-    assert isinstance(bends, list) and len(bends) == 1, f"the effect leaves {nick!r} with bends {bends!r}, expected one bend"
-    assert {"dx", "dy"} <= set(bends[0]) and approx(bends[0]["dx"], dx, TOLERANCE) and approx(bends[0]["dy"], dy, TOLERANCE), f"the effect leaves the bend of {nick!r} at {bends[0]}, expected dx {dx} and dy {dy}"
+@then(rx("{who}'s delete event for {target} has an effect on {nick} carrying only its ends", who=WHO(), target=QUOTED("target"), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, target: str, nick: str):
+    effect = expect_line_conversion(vtt, who, target, nick)
+    assert set(effect) == {"id", "points"}, f"the effect on {nick!r} carries {sorted(effect)}, expected only id and points"
+    points = effect["points"]
+    ends = isinstance(points, list) and len(points) == 2 and all(is_free(end) or set(end) == {"object"} for end in points)
+    assert ends, f"the effect gives {nick!r} the ends {points!r}, expected two ends, each Free or Attached"
+
+
+@then(rx("{who}'s snapshot has {nick} with a bend at dx {dx} and dy {dy}", who=WHO(), nick=QUOTED("nick"), dx=NUM("dx"), dy=NUM("dy")))
+def _(vtt: Vtt, who: str, nick: str, dx: float, dy: float):
+    bends = expect_snapshot_object(vtt, who, nick).get("props", {}).get("bends")
+    assert isinstance(bends, list) and len(bends) == 1, f"{who}'s snapshot has {nick!r} with bends {bends!r}, expected one bend"
+    bend = bends[0]
+    assert {"dx", "dy"} <= set(bend) and approx(bend["dx"], dx, ECHO_TOLERANCE) and approx(bend["dy"], dy, ECHO_TOLERANCE), f"{who}'s snapshot has the bend of {nick!r} at {bend}, expected dx {dx} and dy {dy}"
+
+
+@then(rx("{nick} is labelled {label} in {who}'s model", nick=QUOTED("nick"), label=QUOTED("label"), who=WHO()))
+def _(vtt: Vtt, nick: str, label: str, who: str):
+    vtt.chamber_page(who).barrier()
+    expect_eventually(lambda: model_of(vtt, who, nick).get("props", {}).get("label") == label, RECEIVE_SECONDS, f"{nick!r} labelled {label!r} in {who}'s model")
 
 
 @then(rx("{who} receives {nick} at {at} inside {parent}", who=WHO(), nick=QUOTED("nick"), at=POINT(), parent=QUOTED("parent")))
