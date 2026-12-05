@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A wrong turn or a chamber that will not open now shows a proper threshold page with a way back, instead of a cryptic scrap of text.
+- Operators can choose how much of each chamber's recent past is remembered for undoing.
 
 ### Fixed
 
@@ -17,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A board can no longer be stuffed with so much writing that the whole server runs out of breath; once full, it politely refuses to grow.
 - Sweeping a great heap of things off the board at once no longer freezes it while they go.
 - Deleting something with a tangle of lines attached no longer knocks everyone off the board; a change too big to share is turned away instead.
+- Undoing a big delete brings everything back, however much it was.
+- A wobbly connection no longer wipes out what you can undo.
 
 ## [1.7.0] - 2026-12-03
 

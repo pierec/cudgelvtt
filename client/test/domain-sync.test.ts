@@ -2,9 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { note, room } from "./domain-fixtures";
 
-import type { Outcome } from "../src/domain/history";
 import { POST_TIMEOUT_MS, RECONNECT_DELAYS_MS, RESEND_DELAYS_MS, StreamRefused, createOutbox, keepEventStream, newId, postName, readEventStream, sleepFor, uploadImage } from "../src/domain/sync";
-import type { Fetch } from "../src/domain/sync";
+import type { Fetch, Outcome } from "../src/domain/sync";
 import type { SubmittedOp } from "../src/domain/wire";
 
 const encoder = new TextEncoder();
@@ -82,6 +81,15 @@ describe("event stream", () => {
     await readEventStream("/e", { op: (body) => seen.push(body) }, { fetch });
 
     expect(seen).toEqual([{ a: 1 }]);
+  });
+
+  it("dispatches a frame read in many pieces, with its end split between two of them", async () => {
+    const seen: unknown[] = [];
+    const fetch: Fetch = async () => streamResponse(['event: op\ndata: {"text":"', ...Array(30).fill("xx"), '"}\n', '\nevent: op\ndata: {"text":"y"}\n', "", "\n"]);
+
+    await readEventStream("/e", { op: (body) => seen.push(body) }, { fetch });
+
+    expect(seen).toEqual([{ text: "x".repeat(60) }, { text: "y" }]);
   });
 
   it("asks for an event stream and is told it opened before any event", async () => {
@@ -321,7 +329,7 @@ describe("op queue", () => {
     await settle();
 
     expect(calls).toHaveLength(1);
-    expect(settled).toEqual([[expect.objectContaining({ op_id: first }), { refusal: "object_quota_exceeded", unsent: false, ignored: false }]]);
+    expect(settled).toEqual([[expect.objectContaining({ op_id: first }), { refusal: "object_quota_exceeded", unsent: false, ignored: false, seq: null }]]);
   });
 
   it("keeps an applied op pending until its echo", async () => {
@@ -335,7 +343,7 @@ describe("op queue", () => {
     expect(settled).toEqual([]);
 
     ops.acknowledge(opId);
-    expect(settled).toEqual([[expect.objectContaining({ op_id: opId }), { refusal: null, unsent: false, ignored: false }]]);
+    expect(settled).toEqual([[expect.objectContaining({ op_id: opId }), { refusal: null, unsent: false, ignored: false, seq: 3 }]]);
     expect(ops.outboxOps()).toEqual([]);
   });
 
@@ -360,7 +368,7 @@ describe("op queue", () => {
     calls[0]!.reply(json({ error: "invalid_size" }, 422));
     await settle();
 
-    expect(settled.map(([, outcome]) => outcome)).toEqual([{ refusal: "invalid_size", unsent: false, ignored: false }]);
+    expect(settled.map(([, outcome]) => outcome)).toEqual([{ refusal: "invalid_size", unsent: false, ignored: false, seq: null }]);
     expect(calls).toHaveLength(2);
   });
 
@@ -383,7 +391,7 @@ describe("op queue", () => {
     calls[0]!.reply(json({ error: "busy" }, 503));
     await settle();
 
-    expect(settled.map(([, outcome]) => outcome)).toEqual([{ refusal: "busy", unsent: false, ignored: false }]);
+    expect(settled.map(([, outcome]) => outcome)).toEqual([{ refusal: "busy", unsent: false, ignored: false, seq: null }]);
   });
 
   it("settles an op that had no effect as ignored", async () => {
@@ -394,7 +402,7 @@ describe("op queue", () => {
     calls[0]!.reply(json({ seq: null }));
     await settle();
 
-    expect(settled.map(([, outcome]) => outcome)).toEqual([{ refusal: null, unsent: false, ignored: true }]);
+    expect(settled.map(([, outcome]) => outcome)).toEqual([{ refusal: null, unsent: false, ignored: true, seq: null }]);
   });
 
   it("settles ops a resync snapshot already holds, now or when their reply arrives", async () => {
@@ -407,11 +415,14 @@ describe("op queue", () => {
     await settle();
 
     ops.resync(5);
-    expect(settled.map(([op]) => op.op_id)).toEqual([first]);
+    expect(settled.map(([op, outcome]) => [op.op_id, outcome.seq])).toEqual([[first, 4]]);
 
     calls[1]!.reply(json({ seq: 5 }));
     await settle();
-    expect(settled.map(([op]) => op.op_id)).toEqual([first, second]);
+    expect(settled.map(([op, outcome]) => [op.op_id, outcome.seq])).toEqual([
+      [first, 4],
+      [second, 5],
+    ]);
   });
 
   it("keeps an op the snapshot does not hold pending", async () => {
@@ -533,7 +544,7 @@ describe("op queue resends", () => {
     calls[1]!.reply(json({ error: "stale_op" }, 409));
     await settle();
 
-    expect(settled.map(([, outcome]) => outcome)).toEqual([{ refusal: "stale_op", unsent: false, ignored: false }]);
+    expect(settled.map(([, outcome]) => outcome)).toEqual([{ refusal: "stale_op", unsent: false, ignored: false, seq: null }]);
     expect(calls).toHaveLength(3);
   });
 
@@ -552,7 +563,7 @@ describe("op queue resends", () => {
     calls[1]!.reply(json({ seq: 9 }));
     await settle();
 
-    expect(settled.map(([op]) => op.op_id)).toEqual([opId]);
+    expect(settled.map(([op, outcome]) => [op.op_id, outcome.seq])).toEqual([[opId, 9]]);
   });
 
   it("stops resending an op once its echo arrives, and sends the next at once", async () => {
@@ -700,7 +711,7 @@ describe("op queue resends", () => {
 
     expect(unanswered).toEqual([]);
     expect(delays).toEqual([]);
-    expect(settled.map(([, outcome]) => outcome)).toEqual([{ refusal: null, unsent: true, ignored: false }]);
+    expect(settled.map(([, outcome]) => outcome)).toEqual([{ refusal: null, unsent: true, ignored: false, seq: null }]);
   });
 
   it("settles an op waiting to be resent as unsent once closed", async () => {
@@ -713,7 +724,7 @@ describe("op queue resends", () => {
     ops.close();
     await settle();
 
-    expect(settled.map(([, outcome]) => outcome)).toEqual([{ refusal: null, unsent: true, ignored: false }]);
+    expect(settled.map(([, outcome]) => outcome)).toEqual([{ refusal: null, unsent: true, ignored: false, seq: null }]);
     expect(calls).toHaveLength(1);
   });
 
@@ -738,8 +749,8 @@ describe("op queue resends", () => {
 describe("outbox coalescing", () => {
   function coalescingOutbox() {
     const { fetch, calls } = controlledFetch();
-    const settled: [SubmittedOp, Required<Outcome>, boolean | undefined][] = [];
-    const outbox = createOutbox("/c/x/ops", (op, outcome, discarded) => void settled.push([op, outcome, discarded]), { fetch });
+    const settled: [SubmittedOp, Required<Outcome>][] = [];
+    const outbox = createOutbox("/c/x/ops", (op, outcome) => void settled.push([op, outcome]), { fetch });
     const bodyOf = (call: Call): Record<string, unknown> => JSON.parse(String(call.init?.body));
 
     return { outbox, calls, settled, bodyOf };
@@ -753,8 +764,8 @@ describe("outbox coalescing", () => {
     outbox.submit({ type: "update", id: "n", kind: "note", patch: { x: 50, props: note("n", 0, 0).props } });
     await settle();
 
-    expect(settled.map(([, , discarded]) => discarded)).toEqual([true]);
-    expect(settled[0]![1]).toEqual({ refusal: null, unsent: false, ignored: false });
+    expect(settled.map(([op]) => (op.type === "update" ? op.patch : null))).toEqual([{ x: 10, y: 20, w: 30 }]);
+    expect(settled[0]![1]).toEqual({ refusal: null, unsent: false, ignored: false, seq: null });
 
     calls[0]!.reply(json({ seq: 1 }));
     await settle();
@@ -802,11 +813,6 @@ describe("outbox coalescing", () => {
     outbox.submit({ type: "delete", id: "r" });
     await settle();
 
-    expect(settled.map(([op, , discarded]) => [op.op_id, discarded])).toEqual([
-      [expect.any(String), true],
-      [expect.any(String), true],
-      [expect.any(String), true],
-    ]);
     expect(settled.map(([op]) => op.type)).toEqual(["add", "add", "delete"]);
 
     calls[0]!.reply(json({ seq: 1 }));
@@ -825,8 +831,7 @@ describe("outbox coalescing", () => {
     outbox.submit({ type: "delete", id: "r" });
     await settle();
 
-    expect(settled).toHaveLength(4);
-    expect(settled.every(([, , discarded]) => discarded === true)).toBe(true);
+    expect(settled.map(([, outcome]) => outcome)).toEqual(Array(4).fill({ refusal: null, unsent: false, ignored: false, seq: null }));
 
     calls[0]!.reply(json({ seq: 1 }));
     await settle();
@@ -850,7 +855,7 @@ describe("outbox coalescing", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it("never merges or discards meta, batch or in-flight ops", async () => {
+  it("never merges or discards meta, batch, revert or in-flight ops", async () => {
     const { outbox, calls, settled, bodyOf } = coalescingOutbox();
 
     outbox.submit({ type: "update", id: "n", kind: "note", patch: { x: 1 } });
@@ -858,6 +863,8 @@ describe("outbox coalescing", () => {
     outbox.submit({ type: "meta", patch: { skull: false } });
     outbox.submit({ type: "delete", id: "solo" });
     outbox.submit({ type: "batch", ops: [{ type: "update", id: "n", kind: "note", patch: { x: 2 } }] });
+    outbox.submit({ type: "revert", seq: 1 });
+    outbox.submit({ type: "update", id: "n", kind: "note", patch: { x: 3 } });
     await settle();
 
     expect(settled).toEqual([]);
@@ -867,7 +874,7 @@ describe("outbox coalescing", () => {
       await settle();
     }
 
-    expect(calls.map(bodyOf).map((body) => body.type)).toEqual(["update", "meta", "meta", "delete", "batch"]);
+    expect(calls.map(bodyOf).map((body) => body.type)).toEqual(["update", "meta", "meta", "delete", "batch", "revert", "update"]);
   });
 
   it("does not revive a discarded op on a resync", async () => {

@@ -39,6 +39,18 @@ describe("the ops an event applied", () => {
 
     expect(appliedOps(event).map((applied) => applied.effects)).toEqual([effects, []]);
   });
+
+  it("gives each op of a revert its own effects, then the revert the event's after them", () => {
+    const released = [{ id: "n", patch: { parent: "", x: 1, y: 1 } }];
+    const ends = [{ id: "l", points: [{ dx: 0, dy: 0 }, { object: "a" }] }];
+    const event = opEvent(2, { op_id: "v", type: "revert", seq: 1, ops: [{ type: "add", object: note("a", 0, 0) }, { type: "delete", id: "r", effects: released, deleted: ["c"] }] }, ends);
+
+    expect(appliedOps(event)).toEqual([
+      { op: { type: "add", object: note("a", 0, 0) }, effects: [] },
+      { op: { type: "delete", id: "r", effects: released, deleted: ["c"] }, effects: released, deleted: ["c"] },
+      { op: { type: "revert", seq: 1 }, effects: ends },
+    ]);
+  });
 });
 
 describe("applying a batch event", () => {

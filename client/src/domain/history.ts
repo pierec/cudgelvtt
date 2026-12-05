@@ -1,176 +1,102 @@
-// This seat's undo history ([UNDO-1]): steps of applied ops, undone and redone by sending ordinary ops ([UNDO-4]).
+// This seat's undo history ([UNDO-1]): a step for each applied op of this seat's user actions, undone and redone by
+// asking the server to revert an op ([UNDO-4]).
 //
-// A step is the list of records of the ops one user action applied, in the order they applied, each op of a batch
-// a record of its own ([UNDO-3]). A record holds the op as applied and the objects it changed as they were just
-// before, which is what its inverse is built from. Undoing a step sends the inverses of its records in reverse order
-// as one op, a batch when there are several ([SYNC-12], [UNDO-15]); the ops of that undo are recorded as they apply,
-// and their records form the step that redo sends the inverses of in turn, so redo restores the original order
-// ([UNDO-3b]).
-//
-// Undo never overwrites another member's edit ([UNDO-14]): a step is superseded once an op from anywhere but this seat
-// changes an object the step changed, and a superseded step is discarded unsent. So an inverse can restore what was
-// there before without looking at the board: nobody has changed it since.
+// A step names the seq of the op that last applied it and the objects that op changed. Undo sends a `revert` of that
+// seq; once the revert applies, the step lands in the redo list under the revert's own seq, which redo reverts in turn.
+// The history holds no copy of any object: the server puts back what the op changed, and judges whether it still can
+// ([UNDO-14], [UNDO-18]). A revert that does not apply discards its step, and its refusal leaves the notice
+// ([UNDO-11]).
 
-import { appliedOps, batched } from "./batch";
+import { appliedOps, sentOps } from "./batch";
 import type { AppliedOp } from "./batch";
-import type { Objects } from "./geometry";
-import { applyToObjects } from "./model";
-import type { BoardObject, Effect, ObjectOpDraft, ObjectPatch, Op, OpDraft, OpEvent } from "./wire";
-import { updateOf } from "./wire";
+import type { OpDraft, OpEvent, RevertOpDraft, SubmittedOp } from "./wire";
 
 export const HISTORY_LIMIT = 100;
 
-export type RecordedEffect = Effect & {
-  before: BoardObject | null;
-};
+// How a step's op changed an object. Its revert does the reverse: it removes an object the op added, adds back one the
+// op deleted, and puts back one the op changed ([OPS-16], [UI-71h]).
+export type ObjectChange = "added" | "changed" | "deleted";
 
-// An applied op and what it changed, as it was just before. A delete's `deletedBefore` holds the children the
-// server removed with its target, in the order their ids arrived ([UNDO-7d]).
-export interface OpRecord {
-  op: AppliedOp;
-  before: BoardObject | null;
-  effects: RecordedEffect[];
-  deleted?: string[];
-  deletedBefore?: BoardObject[];
+export interface StepObject {
+  id: string;
+  change: ObjectChange;
 }
 
-// How an op this seat sent stopped pending; see `createOutbox`.
-export interface Outcome {
-  refusal: string | null;
-  unsent: boolean;
-  ignored?: boolean;
+interface Step {
+  seq: number;
+  objects: StepObject[];
 }
 
 export interface HistoryOptions {
-  send: (op: OpDraft) => string;
-  onChange?: () => void;
-  onDiscarded?: () => void;
+  send: (op: RevertOpDraft) => string;
   limit?: number;
 }
 
 export interface History {
   action(opId: string): void;
-  observe(event: OpEvent, objects: Objects): void;
-  settled(op: { op_id: string }, outcome: Outcome, discarded?: boolean): void;
+  applied(event: OpEvent): void;
+  settled(op: SubmittedOp, seq: number | null): void;
   undo(): void;
   redo(): void;
-  supersedeAll(): void;
+  reverting(opId: string): readonly StepObject[];
   undoDepth(): number;
   redoDepth(): number;
 }
 
-interface LandedStep {
-  serial: number;
-  records: OpRecord[];
-  superseded: boolean;
+// An op this seat sent whose event the history awaits: a user action's, which lands in the undo list, or the revert an
+// undo or redo sent, with the step it reverts.
+interface Awaited {
+  into: Step[];
+  reverts?: Step;
 }
 
-interface StepList {
-  steps: LandedStep[];
-  floor: number;
-}
+// `send(op)` submits a revert and returns its op id.
+export function createHistory({ send, limit = HISTORY_LIMIT }: HistoryOptions): History {
+  const undoList: Step[] = [];
+  const redoList: Step[] = [];
+  const awaited = new Map<string, Awaited>();
 
-interface Step {
-  serial: number;
-  into: StepList;
-  records: OpRecord[];
-  awaiting: Set<string>;
-  discarded: boolean;
-  superseded: boolean;
-  open: boolean;
-  byAction: boolean;
-  // The landed step an undo or replay took this op from, to give back if the op never applies ([SYNC-16h]).
-  source?: { list: StepList; landed: LandedStep };
-}
-
-// `send(op)` submits an op and returns its op id; `onChange()` is told whenever either list changes length, and
-// `onDiscarded()` when a superseded step is dropped ([UNDO-14]); a refused op leaves the refusal's notice instead.
-//
-// Each step is numbered when it starts, and lands in its list in that order, so a step that finishes late still sits
-// where it began. Each list also has a floor: a step that started below it lands nowhere, which is how a user action
-// empties the redo list ([UNDO-8b]).
-export function createHistory({ send, onChange = () => {}, onDiscarded = () => {}, limit = HISTORY_LIMIT }: HistoryOptions): History {
-  const undoList: StepList = { steps: [], floor: 0 };
-  const redoList: StepList = { steps: [], floor: 0 };
-  const steps = new Map<string, Step>();
-  const inFlight = new Set<Step>();
-  let started = 0;
-  let collecting: Step | null = null;
-
-  function newStep(into: StepList, { open = false, byAction = false } = {}): Step {
-    const step: Step = { serial: started++, into, records: [], awaiting: new Set(), discarded: false, superseded: false, open, byAction };
-    inFlight.add(step);
-
-    return step;
-  }
-
-  // An op sent for a user action; every op sent within the same task belongs to the same action.
+  // The op of a user action, a step once it applies ([UNDO-2], [UNDO-3]).
   function action(opId: string): void {
-    if (!collecting) {
-      collecting = newStep(undoList, { open: true, byAction: true });
-      const step = collecting;
-
-      queueMicrotask(() => {
-        step.open = false;
-        collecting = null;
-        finish(step);
-      });
-    }
-
-    collecting.awaiting.add(opId);
-    steps.set(opId, collecting);
+    awaited.set(opId, { into: undoList });
   }
 
-  // Told of every op event before the model applies it, with the model's objects as they still are. An op this seat
-  // sent is recorded in its step; any other supersedes every step that changed one of the same objects.
-  function observe(event: OpEvent, objects: Objects): void {
-    const step = steps.get(event.op.op_id);
-    if (step) {
-      step.records.push(...recordsOf(event, objects));
-      return;
-    }
-
-    const touched = new Set(changedIds([event]));
-
-    for (const candidate of [...inFlight, ...undoList.steps, ...redoList.steps]) {
-      if (changedIds(candidate.records).some((id) => touched.has(id))) {
-        candidate.superseded = true;
-      }
+  // Told of every op event: an op this seat awaits lands as a step under the event's seq.
+  function applied(event: OpEvent): void {
+    const sent = taken(event.op.op_id);
+    if (sent) {
+      land(sent, event.seq, stepObjects(event));
     }
   }
 
-  // Told when this seat may have missed op events, as on a resync: no step can be trusted not to be touched.
-  function supersedeAll(): void {
-    for (const candidate of [...inFlight, ...undoList.steps, ...redoList.steps]) {
-      candidate.superseded = true;
+  // Told once per op this seat sent, when it stops pending, with the seq it applied as, if any. One a resync snapshot
+  // settled as applied before its event arrived lands all the same, with what it was sent to change, or the reverse
+  // of the step it reverted ([UNDO-2], [UNDO-20]). One that did not apply leaves no step ([UNDO-16]), and the step its
+  // revert took is discarded ([UNDO-11]).
+  function settled(op: SubmittedOp, seq: number | null): void {
+    const sent = taken(op.op_id);
+    if (sent && seq !== null) {
+      land(sent, seq, sent.reverts ? reversed(sent.reverts.objects) : sentObjects(op));
     }
   }
 
-  // Told once per op this seat sent, when it stops pending: echoed, without effect (`ignored`), refused, or never
-  // answered. An undo or redo op that does not apply ends its step ([UNDO-11], [UNDO-14]); one discarded from the
-  // outbox gives its source step back without a notice ([SYNC-16h]).
-  function settled(op: { op_id: string }, { refusal, unsent, ignored = false }: Outcome, discarded = false): void {
-    const step = steps.get(op.op_id);
-    if (!step) {
-      return;
+  function taken(opId: string): Awaited | undefined {
+    const sent = awaited.get(opId);
+    awaited.delete(opId);
+
+    return sent;
+  }
+
+  // A user action's step empties the redo list ([UNDO-8b]). Each list keeps its latest steps ([UNDO-9]).
+  function land(sent: Awaited, seq: number, objects: StepObject[]): void {
+    if (!sent.reverts) {
+      redoList.length = 0;
     }
 
-    steps.delete(op.op_id);
-    step.awaiting.delete(op.op_id);
-
-    if (discarded) {
-      if (!step.source?.landed.superseded) {
-        restoreSource(step);
-      }
-      step.discarded = true;
-    } else if (!step.byAction && !step.discarded && (refusal !== null || unsent || ignored)) {
-      step.discarded = true;
-      if (ignored) {
-        onDiscarded();
-      }
+    sent.into.push({ seq, objects });
+    if (sent.into.length > limit) {
+      sent.into.splice(0, sent.into.length - limit);
     }
-
-    finish(step);
   }
 
   function undo(): void {
@@ -181,194 +107,92 @@ export function createHistory({ send, onChange = () => {}, onDiscarded = () => {
     replay(redoList, undoList);
   }
 
-  // Waits for an undo or redo already under way, so only one replay is sent at a time. An action whose op has not
-  // answered yet is not a step in the list and does not hold up a replay ([SYNC-16h]).
-  function replay(from: StepList, into: StepList): void {
-    if (from.steps.length === 0 || [...inFlight].some((step) => !step.byAction)) {
-      return;
-    }
-
-    const source = from.steps.pop()!;
-    if (source.superseded) {
-      onChange();
-      onDiscarded();
-      return;
-    }
-
-    const step = newStep(into);
-    step.source = { list: from, landed: source };
-    const op = batched([...source.records].reverse().flatMap(inverseOps));
-    if (op) {
-      const opId = send(op);
-      step.awaiting.add(opId);
-      steps.set(opId, step);
-    }
-
-    onChange();
-    finish(step);
-  }
-
-  // Puts the step an undo or redo took back where it belongs, with a fresh serial so later actions land ahead of
-  // it and leave it available ([SYNC-16h]).
-  function restoreSource(step: Step): void {
-    const source = step.source;
-    if (!source) {
-      return;
-    }
-
-    step.source = undefined;
-    const landed: LandedStep = { ...source.landed, serial: started++ };
-    source.list.steps.splice(lastIndexBefore(source.list.steps, landed.serial) + 1, 0, landed);
-  }
-
-  function finish(step: Step): void {
-    if (step.open || step.awaiting.size > 0) {
-      return;
-    }
-
-    inFlight.delete(step);
-
-    if (!step.discarded && step.records.length > 0) {
-      land(step);
-    }
-
-    onChange();
-  }
-
-  function land(step: Step): void {
-    const list = step.into;
-    if (step.serial < list.floor) {
-      return;
-    }
-
-    if (step.byAction) {
-      raiseFloor(redoList, step.serial);
-    }
-
-    const at = lastIndexBefore(list.steps, step.serial) + 1;
-    list.steps.splice(at, 0, { serial: step.serial, records: step.records, superseded: step.superseded });
-
-    if (list.steps.length > limit) {
-      list.steps.splice(0, list.steps.length - limit);
+  // Reverts the op that last applied the latest step of `from`; the step lands in `into` once the revert applies
+  // ([UNDO-4], [UNDO-8]).
+  function replay(from: Step[], into: Step[]): void {
+    const step = from.pop();
+    if (step) {
+      awaited.set(send({ type: "revert", seq: step.seq }), { into, reverts: step });
     }
   }
 
-  function raiseFloor(list: StepList, floor: number): void {
-    list.floor = Math.max(list.floor, floor);
-    list.steps = list.steps.filter((landed) => landed.serial >= list.floor);
+  // The objects of the step that the revert `opId` reverts; none for any other op.
+  function reverting(opId: string): readonly StepObject[] {
+    return awaited.get(opId)?.reverts?.objects ?? [];
   }
 
   return {
     action,
-    observe,
+    applied,
     settled,
     undo,
     redo,
-    supersedeAll,
-    undoDepth: () => undoList.steps.length,
-    redoDepth: () => redoList.steps.length,
+    reverting,
+    undoDepth: () => undoList.length,
+    redoDepth: () => redoList.length,
   };
 }
 
-function lastIndexBefore(steps: readonly LandedStep[], serial: number): number {
-  for (let index = steps.length - 1; index >= 0; index--) {
-    if (steps[index]!.serial < serial) {
-      return index;
+// Told of each object an op meets, in order: whether it existed before and whether it exists after.
+type Meet = (id: string, existed: boolean, exists: boolean) => void;
+
+// The objects an op event changed: each op's target, each of its effects' and each delete's deleted children, every op
+// of a batch or a revert counted ([UNDO-14]).
+export function stepObjects(event: OpEvent): StepObject[] {
+  return met((meet) => {
+    for (const { op, effects, deleted = [] } of appliedOps(event)) {
+      meetOp(op, meet);
+
+      for (const effect of effects) {
+        meet(effect.id, true, true);
+      }
+
+      for (const id of deleted) {
+        meet(id, true, false);
+      }
     }
-  }
-
-  return -1;
-}
-
-// The records of an op event, one per op it applied: each op as applied, its target as it was just before, and each
-// of its effects with the object that effect changed as it was just before. The ops of a batch apply one after the
-// other, so each is recorded against the objects the ops before it left.
-export function recordsOf(event: OpEvent, objects: Objects): OpRecord[] {
-  const applied = appliedOps(event);
-  if (applied.length === 1) {
-    return [recordOf(applied[0]!, objects)];
-  }
-
-  const scratch = new Map(objects);
-
-  return applied.map((each) => {
-    const record = recordOf(each, scratch);
-    applyToObjects(scratch, each.op, each.effects, each.deleted);
-
-    return record;
   });
 }
 
-export function recordOf(applied: { op: AppliedOp; effects?: readonly Effect[]; deleted?: readonly string[] }, objects: Objects): OpRecord {
-  const { op, effects, deleted } = applied;
-  const target = op.type === "add" ? undefined : "id" in op ? objects.get(op.id) : undefined;
-  const deletedBefore = (deleted ?? []).flatMap((id) => {
-    const child = objects.get(id);
-    return child ? [structuredClone(child)] : [];
-  });
-
-  return {
-    op: structuredClone(op),
-    before: target ? structuredClone(target) : null,
-    effects: (effects ?? []).map((effect) => ({ ...structuredClone(effect), before: structuredClone(objects.get(effect.id) ?? null) })),
-    ...(deleted?.length ? { deleted: [...deleted], deletedBefore } : {}),
-  };
-}
-
-// The ids of the objects some op events or records changed: each op's target, each of its effects' and each delete's
-// deleted children, every op of a batch counted ([UNDO-14]). A `meta` op changes no object by id.
-export function changedIds(events: readonly { op: Op | AppliedOp; effects?: readonly Effect[]; deleted?: readonly string[] }[]): string[] {
-  return events.flatMap(appliedOps).flatMap(({ op, effects, deleted }) => {
-    const target = op.type === "add" ? [op.object.id] : "id" in op && op.id ? [op.id] : [];
-
-    return [...target, ...effects.map((effect) => effect.id), ...(deleted ?? [])];
+// The objects an op was sent to change, for one whose event never arrived: its targets, without the effects and
+// deleted children only its event names.
+export function sentObjects(op: OpDraft): StepObject[] {
+  return met((meet) => {
+    for (const sent of sentOps(op)) {
+      meetOp(sent, meet);
+    }
   });
 }
 
-// The ops that take one record's op back ([UNDO-5], [UNDO-6], [UNDO-7]). A delete's children are added back after
-// their parent, its lines after the objects they may attach to, and before its effects restore each freed line end
-// ([UNDO-7d], [UNDO-7c]).
-export function inverseOps(record: OpRecord): ObjectOpDraft[] {
-  const { op, before } = record;
+// The objects of a revert's step, from the step it reverted: the revert did the reverse of that step's op.
+export function reversed(objects: readonly StepObject[]): StepObject[] {
+  const reverse: Record<ObjectChange, ObjectChange> = { added: "deleted", changed: "changed", deleted: "added" };
 
-  switch (op.type) {
-    case "add":
-      return [{ type: "delete", id: op.object.id }];
+  return objects.map(({ id, change }) => ({ id, change: reverse[change] }));
+}
 
-    case "update":
-      return before ? [updateOf(before, restoredFields(before, op.patch))] : [];
-
-    case "delete":
-      return before
-        ? [
-            { type: "add", object: before },
-            ...linesLast(record.deletedBefore ?? []).map((object) => ({ type: "add" as const, object })),
-            ...record.effects.filter((effect) => effect.before && !record.deleted?.includes(effect.id)).map(restoredEffect),
-          ]
-        : [];
+function meetOp(op: AppliedOp | OpDraft, meet: Meet): void {
+  if (op.type === "add") {
+    meet(op.object.id, false, true);
+  } else if (op.type === "update") {
+    meet(op.id, true, true);
+  } else if (op.type === "delete") {
+    meet(op.id, true, false);
   }
-
-  return [];
 }
 
-function linesLast(objects: readonly BoardObject[]): BoardObject[] {
-  return [...objects.filter((object) => object.kind !== "line"), ...objects.filter((object) => object.kind === "line")];
-}
+// Each object met, once, with how the ops changed it from before the first that met it to after the last.
+function met(visit: (meet: Meet) => void): StepObject[] {
+  const seen = new Map<string, { existed: boolean; exists: boolean }>();
 
-// A line conversion changed only the line's ends, but props are replaced whole, so its line gets back all its props
-// ([UNDO-7c], [OPS-3b]).
-function restoredEffect(effect: RecordedEffect): ObjectOpDraft {
-  const before = effect.before!;
+  visit((id, existed, exists) => {
+    const known = seen.get(id);
+    if (known) {
+      known.exists = exists;
+    } else {
+      seen.set(id, { existed, exists });
+    }
+  });
 
-  if ("points" in effect) {
-    return updateOf(before, { props: structuredClone(before.props) });
-  }
-
-  return updateOf(before, restoredFields(before, effect.patch));
-}
-
-function restoredFields(before: BoardObject, patch: ObjectPatch): ObjectPatch {
-  const fields = before as unknown as Record<string, unknown>;
-
-  return Object.fromEntries(Object.keys(patch).map((field) => [field, structuredClone(fields[field] ?? null)]));
+  return [...seen].map(([id, { existed, exists }]) => ({ id, change: existed === exists ? "changed" : exists ? "added" : "deleted" }));
 }

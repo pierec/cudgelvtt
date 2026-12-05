@@ -7,8 +7,8 @@ import type { Preview } from "../domain/model";
 import { createView, viewScale } from "../domain/view";
 import type { View } from "../domain/view";
 import { unconfirmedMarks } from "../domain/unconfirmed";
-import type { UnconfirmedMarks } from "../domain/unconfirmed";
-import type { OpEvent, SubmittedOp } from "../domain/wire";
+import type { UnconfirmedMarks, UnconfirmedWork } from "../domain/unconfirmed";
+import type { OpEvent } from "../domain/wire";
 import { createLayout } from "../render/layout";
 import type { Layout, RenderItem, TextMeasure } from "../render/layout";
 import { POINT_DOT_RADIUS } from "../render/style";
@@ -158,9 +158,10 @@ export class Board {
     );
   }
 
-  // The objects the board marks for unconfirmed ops, held note text and image adds ([UI-71] to [UI-73]).
-  marks(unconfirmed: readonly SubmittedOp[], held: Iterable<string>, imageAdds: Iterable<string> = []): UnconfirmedMarks {
-    return unconfirmedMarks({ objects: this.#shown, previews: this.previews, unconfirmed, held, imageAdds });
+  // The objects the board marks for unconfirmed ops, held note text and image adds ([UI-71] to [UI-73]), and for
+  // unconfirmed reverts, which `reverting` gives the steps of ([UI-71h]).
+  marks(work: Omit<UnconfirmedWork, "objects" | "previews">): UnconfirmedMarks {
+    return unconfirmedMarks({ ...work, objects: this.#shown, previews: this.previews });
   }
 
   entryOf(id: string): RenderItem | undefined {

@@ -4,7 +4,6 @@
 // wrapper installed after this module loaded still sees every op, upload and event stream.
 
 import type { BeckonEvent, MemberSignal, ObjectPatch, OpDraft, OpEvent, Presence, Snapshot, SubmittedOp, UploadedImage } from "./wire";
-import type { Outcome } from "./history";
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -62,7 +61,7 @@ export async function readEventStream(url: string, handlers: StreamHandlers, { o
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  let buffered = "";
+  const unread = new UnreadText();
 
   for (;;) {
     const { value, done } = await reader.read();
@@ -70,13 +69,46 @@ export async function readEventStream(url: string, handlers: StreamHandlers, { o
       return;
     }
 
-    buffered += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+    const read = decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+    if (!unread.add(read)) {
+      continue;
+    }
 
+    let buffered = unread.take();
     let end;
     while ((end = buffered.indexOf(FRAME_END)) >= 0) {
       dispatchFrame(buffered.slice(0, end), handlers);
       buffered = buffered.slice(end + FRAME_END.length);
     }
+
+    unread.add(buffered);
+  }
+}
+
+// The text read since the last frame ended, kept in pieces and joined only once a frame may end in it, so a frame read
+// in many pieces, as a large revert's is ([SYNC-9d]), is copied once rather than once per piece.
+class UnreadText {
+  private pieces: string[] = [];
+  private endsInNewline = false;
+
+  // Adds `text`: whether a frame may now end, with a frame end in `text` or across its start.
+  add(text: string): boolean {
+    const mayEnd = text.includes(FRAME_END) || (this.endsInNewline && text.startsWith("\n"));
+
+    if (text.length > 0) {
+      this.pieces.push(text);
+      this.endsInNewline = text.endsWith("\n");
+    }
+
+    return mayEnd;
+  }
+
+  take(): string {
+    const text = this.pieces.join("");
+    this.pieces = [];
+    this.endsInNewline = false;
+
+    return text;
   }
 }
 
@@ -197,6 +229,14 @@ export function keepEventStream(url: string, handlers: StreamHandlers, { opened 
   return { done: run(), drop, close };
 }
 
+// How an op this seat sent stopped pending; see `createOutbox`.
+export interface Outcome {
+  refusal: string | null;
+  unsent: boolean;
+  ignored?: boolean;
+  seq?: number | null;
+}
+
 export interface Outbox {
   submit(op: OpDraft): string;
   acknowledge(opId: string): void;
@@ -264,8 +304,9 @@ function mergedPatch(earlier: ObjectPatch, later: ObjectPatch): ObjectPatch {
 // already holds them, or a refusal. `onSettled(op, outcome)` is told once per op when it stops pending:
 // `outcome.refusal` is the server's error code, or null when the op was not refused, `outcome.unsent` is true when
 // the queue closed before the server answered it, and `outcome.ignored` is true when the server answered
-// `{seq: null}` because the op had no effect. `discarded` marks an op the outbox settled without posting
-// because a later unposted op absorbed or cancelled it ([SYNC-16c], [SYNC-16d]).
+// `{seq: null}` because the op had no effect. `outcome.seq` is the seq the server answered the op with, which it
+// applied as, or null when it answered none; an op the resync snapshot settled has one, though its echo never came. An
+// op a later unposted op absorbed or cancelled settles at once, without being posted ([SYNC-16c], [SYNC-16d]).
 //
 // Only an unposted op may be discarded: the in-flight op and one already answered but awaiting its echo stay as
 // they are ([SYNC-16b]). A discarded op is never retried, dated or revived by a resync ([SYNC-16e]). An op the
@@ -273,7 +314,7 @@ function mergedPatch(earlier: ObjectPatch, later: ObjectPatch): ObjectPatch {
 // resend, and the ops behind it wait ([SYNC-13], [SYNC-13c]); the server applies it once ([OPS-8]).
 export function createOutbox(
   opsUrl: string,
-  onSettled: (op: SubmittedOp, outcome: Required<Outcome>, discarded?: boolean) => void = () => {},
+  onSettled: (op: SubmittedOp, outcome: Required<Outcome>) => void = () => {},
   { fetch = globalFetch, unanswered = () => {}, now = () => performance.now(), sleep = sleepFor, timeoutMs = POST_TIMEOUT_MS }: OutboxOptions = {},
 ): Outbox {
   const entries: OutboxEntry[] = [];
@@ -371,7 +412,7 @@ export function createOutbox(
       resendNow();
     }
 
-    onSettled(entry.op, { refusal, unsent, ignored });
+    onSettled(entry.op, { refusal, unsent, ignored, seq: entry.seq });
   }
 
   // Settles a coalesced op at the end of the submitting task, once the caller has registered its own op id. It is
@@ -382,7 +423,7 @@ export function createOutbox(
       entries.splice(entries.indexOf(entry), 1);
     }
 
-    queueMicrotask(() => onSettled(op, { refusal: null, unsent: false, ignored: false }, true));
+    queueMicrotask(() => onSettled(op, { refusal: null, unsent: false, ignored: false, seq: null }));
   }
 
   // A cancelled room or frame add takes the adds parented to it with it, and a cancelled child room takes its own
@@ -422,7 +463,7 @@ export function createOutbox(
   }
 
   // Absorbs or cancels the new op against the unposted ops before it ([SYNC-16c], [SYNC-16d]); the in-flight op,
-  // `meta` and `batch` ops take no part ([SYNC-16g]). Returns true when the new op itself is discarded.
+  // `meta`, `batch` and `revert` ops take no part ([SYNC-16g]). Returns true when the new op itself is discarded.
   function absorb(entry: OutboxEntry): boolean {
     const op = entry.op;
 

@@ -14,6 +14,8 @@ const REFUSAL_MESSAGES: Record<string, string> = {
   payload_too_large: "That change is too large.",
   event_too_large: "That change is too big to share with everyone; try it in smaller pieces.",
   stale_op: "The change was not confirmed in time; the board shows what the server kept.",
+  revert_superseded: "Cannot undo.",
+  revert_expired: "That is too old to undo.",
   [UPLOAD_UNANSWERED]: "The image did not reach the server; try again.",
   [BECKON_FAILED]: "Beckon failed.",
 };

@@ -4,11 +4,11 @@
 import { batched } from "../domain/batch";
 import type { Objects } from "../domain/geometry";
 import { createHistory } from "../domain/history";
-import type { History, Outcome } from "../domain/history";
+import type { History, StepObject } from "../domain/history";
 import { applyOpEvent, applyPresence, applySnapshot, createModel, ownName } from "../domain/model";
 import type { Model } from "../domain/model";
 import { createOutbox, keepEventStream, postName, postSignal, uploadImage } from "../domain/sync";
-import type { Fetch, Outbox, StreamKeeper, Upload } from "../domain/sync";
+import type { Fetch, Outbox, Outcome, StreamKeeper, Upload } from "../domain/sync";
 import type { BeckonEvent, BeckonTarget, ChamberMeta, ObjectOpDraft, OpDraft, OpEvent, Peer, Presence, Snapshot, SubmittedOp } from "../domain/wire";
 import { createEmitter } from "./emitter";
 import type { Listenable } from "./emitter";
@@ -21,8 +21,6 @@ export const EDITS_PAUSED = "edits_paused";
 // What a seat calls a beckon the server refused or never answered ([BECKON-9d]).
 export const BECKON_FAILED = "beckon_failed";
 
-const DISCARDED_STEP_MESSAGE = "Cannot undo.";
-
 // A single post the server left unanswered may be a passing glitch; a second in a row means the connection is lost
 // even if the event stream looks open ([SYNC-14], [SYNC-14b]).
 const UNANSWERED_POSTS_TO_DROP = 2;
@@ -31,10 +29,8 @@ const UNANSWERED_POSTS_TO_DROP = 2;
 // snapshot arrives.
 export type Connection = "connecting" | "connected" | "disconnected" | "resyncing";
 
-// `message`, when given, is what the member reads instead of the code's own words.
 export interface Refused {
   code: string;
-  message?: string;
 }
 
 // `peersBefore` is the roster before the presence applied to it; `clientId` is this seat's own.
@@ -96,20 +92,16 @@ export class Sync {
   private readonly outbox: Outbox;
   private readonly history: History;
   private stream: StreamKeeper | null = null;
-  private synced = false;
   private closed = false;
 
   constructor(chamberPath: string, fetch: Fetch) {
     this.chamberPath = chamberPath;
     this.fetch = fetch;
-    this.outbox = createOutbox(`${chamberPath}/ops`, (op, outcome, discarded) => this.opSettled(op, outcome, discarded), {
+    this.outbox = createOutbox(`${chamberPath}/ops`, (op, outcome) => this.opSettled(op, outcome), {
       fetch,
       unanswered: (inRow) => this.postsUnanswered(inRow),
     });
-    this.history = createHistory({
-      send: (op) => this.issue(op),
-      onDiscarded: () => this.refusals.emit({ code: "", message: DISCARDED_STEP_MESSAGE }),
-    });
+    this.history = createHistory({ send: (op) => this.issue(op) });
   }
 
   // Edits are paused while the event stream is down or resyncing, until the resync snapshot applies ([SYNC-15],
@@ -146,14 +138,16 @@ export class Sync {
     return this.submit({ type: "meta", patch }) !== null;
   }
 
+  // Undo and redo send a revert ([UNDO-4]), but do nothing while this seat's outbox holds an op other than a `meta`,
+  // which the server would count as a later change to the step's objects ([UNDO-19]).
   undo(): void {
-    if (!this.refusedWhilePaused()) {
+    if (!this.refusedWhilePaused() && !this.outboxHoldsEdit()) {
       this.history.undo();
     }
   }
 
   redo(): void {
-    if (!this.refusedWhilePaused()) {
+    if (!this.refusedWhilePaused() && !this.outboxHoldsEdit()) {
       this.history.redo();
     }
   }
@@ -164,6 +158,12 @@ export class Sync {
 
   redoDepth(): number {
     return this.history.redoDepth();
+  }
+
+  // The objects of the step that this seat's revert `opId` reverts, with how the step's op changed each ([UI-71h]);
+  // none for any other op.
+  reverting(opId: string): readonly StepObject[] {
+    return this.history.reverting(opId);
   }
 
   // Asks the server to give this seat `name`: null once taken, or the refusal's code.
@@ -256,13 +256,8 @@ export class Sync {
     }
   }
 
-  // A snapshot after the first supersedes every undo step, since the model it was recorded against is gone.
+  // A resync keeps the undo history: the server judges each step when it is undone or redone ([UNDO-20]).
   private snapshotArrived(snapshot: Snapshot): void {
-    if (this.synced) {
-      this.history.supersedeAll();
-    }
-
-    this.synced = true;
     applySnapshot(this.model, snapshot);
     this.meta = this.model.meta;
     this.outbox.resync(snapshot.seq);
@@ -280,7 +275,7 @@ export class Sync {
   }
 
   private opArrived(event: OpEvent): void {
-    this.history.observe(event, this.model.objects);
+    this.history.applied(event);
     const before = new Map(this.model.objects);
     applyOpEvent(this.model, event);
     this.meta = this.model.meta;
@@ -290,12 +285,12 @@ export class Sync {
     this.outbox.acknowledge(event.op.op_id);
   }
 
-  private opSettled(op: SubmittedOp, outcome: Required<Outcome>, discarded = false): void {
+  private opSettled(op: SubmittedOp, outcome: Required<Outcome>): void {
     if (this.closed) {
       return;
     }
 
-    this.history.settled(op, outcome, discarded);
+    this.history.settled(op, outcome.seq);
 
     if (outcome.refusal !== null) {
       this.refuse(outcome.refusal);
@@ -313,6 +308,10 @@ export class Sync {
     }
 
     return opId;
+  }
+
+  private outboxHoldsEdit(): boolean {
+    return this.outbox.outboxOps().some((op) => op.type !== "meta");
   }
 
   // Whether edits are paused, announcing the refusal when they are.

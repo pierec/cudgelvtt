@@ -137,6 +137,37 @@ describe("applying events", () => {
 
     expect(model.objects.get("n")).toMatchObject({ parent: "", x: 10, y: 10 });
   });
+
+  it("applies a revert's ops in order, then the line ends it put back", () => {
+    const model = createModel();
+    const rope = line("rope", 0, 0, [{ dx: 0, dy: 0 }, { dx: 50, dy: 50 }], {}, []);
+    const labelled = { ...rope, props: { ...rope.props, label: "North road" } };
+    applySnapshot(model, { ...snapshot(), objects: [room("r", 0, 0, 100, 100), labelled, note("gone", 0, 0)] });
+
+    applyOpEvent(
+      model,
+      opEvent(
+        5,
+        {
+          op_id: "v",
+          type: "revert",
+          seq: 3,
+          ops: [
+            { type: "add", object: note("n", 10, 10, { parent: "r", z: 2 }) },
+            { type: "update", id: "r", kind: "room", patch: { x: 20 } },
+            { type: "delete", id: "gone", effects: [], deleted: [] },
+          ],
+        },
+        [{ id: "rope", points: [{ dx: 0, dy: 0 }, { object: "n" }] }],
+      ),
+    );
+
+    expect(model.objects.get("n")).toMatchObject({ parent: "r", x: 10, y: 10, z: 2 });
+    expect(model.objects.get("r")?.x).toBe(20);
+    expect(model.objects.has("gone")).toBe(false);
+    expect(model.objects.get("rope")?.props).toEqual({ ...labelled.props, points: [{ dx: 0, dy: 0 }, { object: "n" }] });
+    expect(model.seq).toBe(5);
+  });
 });
 
 describe("presence", () => {

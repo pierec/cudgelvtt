@@ -19,8 +19,8 @@ function adding(...ids: string[]): SubmittedOp {
   return { op_id: "o", ...(ops.length === 1 ? ops[0]! : { type: "batch", ops }) } as SubmittedOp;
 }
 
-const APPLIED = { refusal: null, unsent: false, ignored: false };
-const REFUSED = { refusal: "object_quota_exceeded", unsent: false, ignored: false };
+const APPLIED = { refusal: null, unsent: false, ignored: false, seq: 2 };
+const REFUSED = { refusal: "object_quota_exceeded", unsent: false, ignored: false, seq: null };
 
 describe("the selection", () => {
   it("selects the ids given", () => {
@@ -128,11 +128,11 @@ describe("the selection", () => {
     selection.select(["r"]);
     selection.placed(["a"]);
 
-    selection.settle(adding("a"), { ...APPLIED, unsent: true });
+    selection.settle(adding("a"), { ...APPLIED, unsent: true, seq: null });
     expect(selection.ids).toEqual(["r"]);
 
     selection.placed(["b"]);
-    selection.settle(adding("b"), { ...APPLIED, ignored: true });
+    selection.settle(adding("b"), { ...APPLIED, ignored: true, seq: null });
     expect(selection.ids).toEqual(["r"]);
   });
 

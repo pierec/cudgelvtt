@@ -185,12 +185,16 @@ describe("wiring", () => {
     expect(notices.items).toEqual([{ code: "odd", message: "The change was refused: odd." }]);
   });
 
-  it("leaves a notice with its own message and no code for a discarded step", () => {
+  it("leaves a notice for an undo the server can no longer make", () => {
     const { refused, notices } = wired();
 
-    refused.emit({ code: "", message: "Cannot undo." });
+    refused.emit({ code: "revert_superseded" });
+    refused.emit({ code: "revert_expired" });
 
-    expect(notices.items).toEqual([{ code: "", message: "Cannot undo." }]);
+    expect(notices.items).toEqual([
+      { code: "revert_superseded", message: "Cannot undo." },
+      { code: "revert_expired", message: "That is too old to undo." },
+    ]);
   });
 
   it("leaves a playful notice for another member joining", () => {
@@ -379,7 +383,7 @@ describe("wiring", () => {
     const applied = ownAdd("a");
 
     opShown.emit(applied);
-    settled.emit({ op: applied.event.op, outcome: { refusal: null, unsent: false, ignored: false } });
+    settled.emit({ op: applied.event.op, outcome: { refusal: null, unsent: false, ignored: false, seq: null } });
 
     expect(selection.ids).toEqual(["a"]);
   });
@@ -390,7 +394,7 @@ describe("wiring", () => {
     selection.placed(["a"]);
     const applied = ownAdd("a");
 
-    settled.emit({ op: applied.event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false } });
+    settled.emit({ op: applied.event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false, seq: null } });
     opShown.emit(applied);
 
     expect(selection.ids).toEqual(["old"]);
@@ -400,7 +404,7 @@ describe("wiring", () => {
     const { settled, settledOps } = wired();
     const { event } = ownAdd("a");
 
-    settled.emit({ op: event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false } });
+    settled.emit({ op: event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false, seq: null } });
 
     expect(settledOps).toEqual(["add-a"]);
   });
@@ -524,7 +528,7 @@ describe("disposing", () => {
     const applied = ownAdd("a");
     wiring.selection.placed(["a"]);
     wiring.opShown.emit(applied);
-    wiring.settled.emit({ op: applied.event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false } });
+    wiring.settled.emit({ op: applied.event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false, seq: null } });
 
     expect(wiring.notices.items).toEqual([]);
     expect(wiring.playful.items).toEqual([]);
@@ -544,7 +548,7 @@ describe("disposing", () => {
     selection.placed(["a"]);
 
     unwire();
-    settled.emit({ op: applied.event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false } });
+    settled.emit({ op: applied.event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false, seq: null } });
 
     expect(selection.ids).toEqual(["a"]);
   });

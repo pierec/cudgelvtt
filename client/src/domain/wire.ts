@@ -197,7 +197,10 @@ export type MetaOpDraft = { type: "meta"; patch: MetaPatch };
 export type ObjectOpDraft = AddOpDraft | UpdateOpDraft | DeleteOpDraft;
 export type BatchOpDraft = { type: "batch"; ops: ObjectOpDraft[] };
 
-export type OpDraft = ObjectOpDraft | MetaOpDraft | BatchOpDraft;
+// Puts back every object the op applied with `seq` changed, as it was just before that op ([OPS-16]).
+export type RevertOpDraft = { type: "revert"; seq: number };
+
+export type OpDraft = ObjectOpDraft | MetaOpDraft | BatchOpDraft | RevertOpDraft;
 
 export type SubmittedOp = OpDraft & { op_id: string };
 
@@ -207,13 +210,18 @@ export type UpdateOp = UpdateOpDraft & { op_id: string };
 export type DeleteOp = DeleteOpDraft & { op_id: string };
 export type MetaOp = MetaOpDraft & { op_id: string };
 
-// An op of a batch as applied: an `add` with its `z`, and a `delete` with its own effects and deleted children
+// An op of a batch or a revert as applied: an `add` with its `z`, and a `delete` with its own effects and deleted children
 // ([SYNC-11b], [ROOM-6d]).
 export type BatchedOp = { type: "add"; object: BoardObject } | UpdateOpDraft | (DeleteOpDraft & { effects?: Effect[]; deleted?: readonly string[] });
 export type BatchOp = { op_id: string; type: "batch"; ops: BatchedOp[] };
 
-export type Op = AddOp | UpdateOp | DeleteOp | MetaOp | BatchOp;
+// A revert as applied: the `seq` it was sent with, and what it put back in a batch's form, its adds and updates before
+// its deletes ([SYNC-3c]).
+export type RevertOp = RevertOpDraft & { op_id: string; ops: BatchedOp[] };
 
+export type Op = AddOp | UpdateOp | DeleteOp | MetaOp | BatchOp | RevertOp;
+
+// A revert's `effects` give back the ends of lines whose ends alone it put back, applied after its ops ([SYNC-3c]).
 export interface OpEvent {
   seq: number;
   client_id: string;

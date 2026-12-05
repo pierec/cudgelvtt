@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { copyOf, pasted } from "../src/domain/clipboard";
 import { adoptedBy, anchorKeepingPatches, dropParent, worldAnchor } from "../src/domain/geometry";
-import { inverseOps, recordOf } from "../src/domain/history";
 import { groupMovers } from "../src/domain/group";
 import { applyToObjects, newFrame } from "../src/domain/model";
 import { frame, line, note, objectsOf, poi, room } from "./domain-fixtures";
@@ -21,16 +20,6 @@ describe("frames in the model", () => {
 
     expect(objects.has("f")).toBe(false);
     expect(objects.get("n")).toMatchObject({ parent: "", x: 105, y: 106 });
-  });
-
-  it("undoes a frame delete by re-adding the frame, then returning each released child to it", () => {
-    const objects = objectsOf(frame("f", 100, 100, 400, 400), note("n", 5, 6, { parent: "f" }));
-    const record = recordOf({ op: { type: "delete", id: "f" }, effects: [{ id: "n", patch: { parent: "", x: 105, y: 106 } }] }, objects);
-
-    expect(inverseOps(record)).toEqual([
-      { type: "add", object: objects.get("f") },
-      { type: "update", id: "n", kind: "note", patch: { parent: "f", x: 5, y: 6 } },
-    ]);
   });
 });
 

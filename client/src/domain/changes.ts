@@ -9,8 +9,8 @@ export interface Changes {
   removed: string[];
 }
 
-// The objects an op event left changed, every op of a batch counted, and those it removed, given the ids before it
-// and the objects after.
+// The objects an op event left changed, every op of a batch or a revert counted, and those it removed, given the ids
+// before it and the objects after.
 export function changesOf(event: OpEvent, before: Iterable<string>, after: Objects): Changes {
   const touched = appliedOps(event).flatMap(({ op, effects }) => {
     const target = op.type === "add" ? [op.object.id] : op.type === "update" ? [op.id] : [];

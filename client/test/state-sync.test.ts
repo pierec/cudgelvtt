@@ -4,7 +4,6 @@ import { RECONNECT_DELAYS_MS, RESEND_DELAYS_MS } from "../src/domain/sync";
 import type { BoardObject, Snapshot } from "../src/domain/wire";
 import { Sync } from "../src/state/sync.svelte";
 import { EDITS_PAUSED } from "../src/state/sync.svelte";
-import type { Refused } from "../src/state/sync.svelte";
 import { opEvent, room } from "./domain-fixtures";
 import { fakeServer } from "./state-server";
 import type { FakeServer } from "./state-server";
@@ -143,22 +142,75 @@ describe("sync", () => {
     await expect(sync.rename("Alda")).resolves.toBe("invalid_session");
   });
 
-  it("supersedes the undo history on a resync, announcing an undo it cannot make", async () => {
+  async function placed(): Promise<void> {
     await synced();
     sync.submitAction([{ type: "add", object: room("a", 0, 0, 10, 10) }]);
     await vi.waitFor(() => expect(server.posted).toHaveLength(1));
     server.send("op", opEvent(2, { ...server.posted[0]!, type: "add", object: room("a", 0, 0, 10, 10) }, [], "me"));
     await received(2);
+  }
+
+  it("undoes by sending a revert of the step's op, and applies the revert's event", async () => {
+    await placed();
+
+    sync.undo();
+    await vi.waitFor(() => expect(server.posted).toHaveLength(2));
+    expect(server.posted[1]).toEqual({ op_id: expect.any(String), type: "revert", seq: 2 });
+
+    server.send("op", opEvent(3, { ...server.posted[1]!, type: "revert", seq: 2, ops: [{ type: "delete", id: "a" }] }, [], "me"));
+    await received(3);
+
+    expect(sync.model.objects.has("a")).toBe(false);
+    expect([sync.undoDepth(), sync.redoDepth()]).toEqual([0, 1]);
+  });
+
+  it("keeps the undo history across a resync, for the server to judge", async () => {
+    await placed();
 
     server.send("snapshot", snapshotOf(3, room("a", 0, 0, 10, 10)));
     await received(3);
-    const refusals: Refused[] = [];
-    sync.refused.on((refused) => void refusals.push(refused));
-
     sync.undo();
 
-    expect(refusals).toEqual([{ code: "", message: "Cannot undo." }]);
-    expect(server.posted).toHaveLength(1);
+    await vi.waitFor(() => expect(server.posted).toHaveLength(2));
+    expect(server.posted[1]).toMatchObject({ type: "revert", seq: 2 });
+  });
+
+  it("lands an action the resync snapshot settled before its echo, with the seq the server answered", async () => {
+    await synced();
+    sync.submitAction([{ type: "add", object: room("a", 0, 0, 10, 10) }]);
+    await vi.waitFor(() => expect(server.posted).toHaveLength(1));
+    await new Promise((resume) => setTimeout(resume, 0));
+
+    server.end();
+    await vi.waitFor(() => expect(sync.connection).toBe("resyncing"), { timeout: 2000 });
+    server.send("snapshot", snapshotOf(2, room("a", 0, 0, 10, 10)));
+    await received(2);
+
+    expect(sync.undoDepth()).toBe(1);
+    sync.undo();
+    await vi.waitFor(() => expect(server.posted).toHaveLength(2));
+    expect(server.posted[1]).toMatchObject({ type: "revert", seq: 2 });
+  });
+
+  it("does nothing on undo or redo while the outbox holds an edit, but undoes behind a meta", async () => {
+    await placed();
+    server.answerOps({ status: 503, body: {} });
+    sync.submitAction([{ type: "update", id: "a", kind: "room", patch: { x: 5 } }]);
+
+    sync.undo();
+    sync.redo();
+
+    expect(sync.undoDepth()).toBe(1);
+    expect(heard.filter((each) => each.startsWith("refused"))).toEqual([]);
+
+    server.send("op", opEvent(3, { ...server.posted[1]!, type: "update", id: "a", kind: "room", patch: { x: 5 } }, [], "me"));
+    await received(3);
+    server.answerOps({ status: 503, body: {} });
+    sync.submitMeta({ name: "Vault" });
+    sync.undo();
+
+    expect(sync.undoDepth()).toBe(1);
+    await vi.waitFor(() => expect(server.posted.map((op) => op.type)).toContain("revert"), { timeout: 2000 });
   });
 
   it("announces each op it issues as it is queued, an undo's too, and none once closed", async () => {
@@ -178,7 +230,7 @@ describe("sync", () => {
     sync.close();
     sync.submitMeta({ name: "Crypt" });
 
-    expect(issued.map((each) => each.split(" ")[0])).toEqual(["add", "delete", "meta"]);
+    expect(issued.map((each) => each.split(" ")[0])).toEqual(["add", "revert", "meta"]);
   });
 
   describe("posts the server never answered", () => {

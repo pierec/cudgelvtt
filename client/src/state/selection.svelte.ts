@@ -4,9 +4,9 @@
 
 import { sentOps } from "../domain/batch";
 import type { Objects } from "../domain/geometry";
-import type { Outcome } from "../domain/history";
 import type { AddingAction } from "../domain/selection-restore";
 import { SelectionRestore } from "../domain/selection-restore";
+import type { Outcome } from "../domain/sync";
 import type { SubmittedOp } from "../domain/wire";
 import { createEmitter } from "./emitter";
 import type { Listenable } from "./emitter";

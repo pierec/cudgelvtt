@@ -7,10 +7,10 @@ import { refusalMessage } from "../refusals";
 import type { Unsubscribe } from "../emitter";
 import type { Wiring } from "./index";
 
-// Every refused op or upload leaves a notice for a while ([UI-11], [MEM-2]), and so does an undo or redo step that is
-// discarded, which carries its own message ([UNDO-14], [UNDO-14b]).
+// Every refused op or upload leaves a notice for a while ([UI-11], [MEM-2]), the revert of an undo or redo too
+// ([UNDO-11], [UNDO-14], [UNDO-18]).
 function refusalLeavesNotice({ refused, notices }: Wiring): Unsubscribe {
-  return refused.on(({ code, message }) => notices.add({ code, message: message ?? refusalMessage(code) }));
+  return refused.on(({ code }) => notices.add({ code, message: refusalMessage(code) }));
 }
 
 // A member joining, leaving or renaming leaves a playful notice, read against the roster before the change

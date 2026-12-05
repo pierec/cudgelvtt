@@ -69,7 +69,7 @@ export function fakeSync() {
     // The action sent as `opId` was echoed, which can precede its POST answer.
     settle(opId: string): void {
       const action = actions.find((each) => each.opId === opId)!;
-      settled.emit({ op: action.op, outcome: { refusal: null, unsent: false, ignored: false } });
+      settled.emit({ op: action.op, outcome: { refusal: null, unsent: false, ignored: false, seq: null } });
     },
   };
 }

@@ -1,9 +1,11 @@
 // Which objects the board marks for work the server has not confirmed ([UI-71] to [UI-73]): an object an unconfirmed
 // op or held note text adds or changes is marked changed, and one an unconfirmed op deletes, with the children of a
-// deleted room, is marked deleting.
+// deleted room, is marked deleting. An unconfirmed revert marks the objects of the step it reverts in the same way, as
+// deleting those it removes, which the step's op added ([UI-71h]).
 
 import { sentOps } from "./batch";
 import type { Objects } from "./geometry";
+import type { StepObject } from "./history";
 import type { Preview } from "./model";
 import type { BoardObject, SubmittedOp } from "./wire";
 
@@ -25,9 +27,11 @@ export interface UnconfirmedWork {
   held: Iterable<string>;
   // The image adds still unconfirmed from their drop or keypress ([UI-70c], [UI-71f]).
   imageAdds?: Iterable<string>;
+  // The objects of the step a revert this seat sent reverts, by the revert's op id.
+  reverting?: (opId: string) => readonly StepObject[];
 }
 
-export function unconfirmedMarks({ objects, previews, unconfirmed, held, imageAdds = [] }: UnconfirmedWork): UnconfirmedMarks {
+export function unconfirmedMarks({ objects, previews, unconfirmed, held, imageAdds = [], reverting = () => [] }: UnconfirmedWork): UnconfirmedMarks {
   const opIds = new Set(unconfirmed.map((op) => op.op_id));
   const changed = new Set<string>([...held, ...imageAdds]);
   const deleted = new Set<string>();
@@ -38,6 +42,10 @@ export function unconfirmedMarks({ objects, previews, unconfirmed, held, imageAd
         changed.add(id);
       }
     }
+  }
+
+  for (const { id, change } of unconfirmed.flatMap((op) => (op.type === "revert" ? reverting(op.op_id) : []))) {
+    (change === "added" ? deleted : changed).add(id);
   }
 
   for (const sent of unconfirmed.flatMap(sentOps)) {

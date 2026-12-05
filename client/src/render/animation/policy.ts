@@ -17,7 +17,7 @@ export interface OpChange {
   own: boolean;
 }
 
-// Every op of a batch counts. A removed object leaves a ghost. Another member's moved objects leave a ghost and slide
+// Every op of a batch or a revert counts. A removed object leaves a ghost. Another member's moved objects leave a ghost and slide
 // over from where they were, their new objects fade in, and whatever else they changed gets a halo; this seat's own
 // changes only get a faint halo or a faint ghost. The order of the list matters only between animations of the same
 // kind on the same object, where the last one wins.

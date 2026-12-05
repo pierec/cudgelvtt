@@ -5,7 +5,7 @@ import { createEmitter } from "../src/state/emitter";
 import type { Settled } from "../src/state/sync.svelte";
 import { UNCONFIRMED_AFTER_MS, UnconfirmedOps } from "../src/state/unconfirmed-ops.svelte";
 
-const NOT_REFUSED = { refusal: null, unsent: false, ignored: false };
+const NOT_REFUSED = { refusal: null, unsent: false, ignored: false, seq: null };
 
 function clock() {
   const due = new Map<() => void, number>();

@@ -149,7 +149,12 @@ export class Chamber {
 
   // The objects marked for this seat's work the server has not confirmed.
   marks(): UnconfirmedMarks {
-    return this.board.marks(this.unconfirmedOps.ops, this.heldNotes.ids(), this.pendingImages.ids);
+    return this.board.marks({
+      unconfirmed: this.unconfirmedOps.ops,
+      held: this.heldNotes.ids(),
+      imageAdds: this.pendingImages.ids,
+      reverting: (opId) => this.sync.reverting(opId),
+    });
   }
 
   // Without a valid session the chamber page is the join form, which leads back to the board once joined.

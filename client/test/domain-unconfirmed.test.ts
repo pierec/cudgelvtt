@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { StepObject } from "../src/domain/history";
 import { createPreview } from "../src/domain/model";
 import { unconfirmedMarks } from "../src/domain/unconfirmed";
 import type { SubmittedOp } from "../src/domain/wire";
@@ -33,7 +34,7 @@ describe("unconfirmed marks", () => {
     expect(marksOf([{ op_id: "op1", type: "add", object: note("a", 200, 0) }], [late, quick])).toEqual({ changed: ["a"], deleting: [] });
   });
 
-  it("marks each object a batch updates without a preview, as an undo does", () => {
+  it("marks each object a batch updates without a preview", () => {
     const batch: SubmittedOp = { op_id: "op1", type: "batch", ops: [{ type: "update", id: "a", kind: "note", patch: { x: 1 } }, { type: "update", id: "b", kind: "note", patch: { x: 2 } }] };
 
     expect(marksOf([batch])).toEqual({ changed: ["a", "b"], deleting: [] });
@@ -47,6 +48,23 @@ describe("unconfirmed marks", () => {
     const update: SubmittedOp = { op_id: "op1", type: "update", id: "a", kind: "note", patch: { x: 1 } };
 
     expect(marksOf([update, { op_id: "op2", type: "delete", id: "a" }])).toEqual({ changed: [], deleting: ["a"] });
+  });
+
+  it("marks the objects of the step an unconfirmed revert reverts, as deleting those it removes and their children", () => {
+    const revert: SubmittedOp = { op_id: "op1", type: "revert", seq: 4 };
+    const steps = new Map<string, StepObject[]>([
+      [
+        "op1",
+        [
+          { id: "hall", change: "added" },
+          { id: "a", change: "changed" },
+          { id: "gone", change: "deleted" },
+        ],
+      ],
+    ]);
+    const marks = unconfirmedMarks({ objects, previews: [], unconfirmed: [revert], held: [], reverting: (opId) => steps.get(opId) ?? [] });
+
+    expect({ changed: [...marks.changed], deleting: [...marks.deleting].sort() }).toEqual({ changed: ["a"], deleting: ["child", "hall"] });
   });
 
   it("marks a note whose text is held as changed", () => {

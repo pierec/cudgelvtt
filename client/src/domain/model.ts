@@ -169,7 +169,8 @@ export function applyOpEvent(model: Model, event: OpEvent): void {
   model.seq = event.seq;
 }
 
-// Applies one op as applied, its effects and its deleted children to `objects` ([LINE-4b], [ROOM-6d]).
+// Applies one op as applied, its effects and its deleted children to `objects` ([LINE-4b], [ROOM-6d]); a revert
+// applies only its effects, after the ops it holds ([SYNC-3c]).
 export function applyToObjects(objects: Map<string, BoardObject>, op: AppliedOp, effects: readonly Effect[], deleted: readonly string[] = []): void {
   switch (op.type) {
     case "add":
