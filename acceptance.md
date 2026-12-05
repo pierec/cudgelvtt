@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 689/689. Scenarios passing: 1335/1335.
+IDs green: 698/707. Scenarios passing: 1358/1367.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -244,11 +244,20 @@ IDs green: 689/689. Scenarios passing: 1335/1335.
 | OPS-13 | GREEN | 1 | http |
 | OPS-14 | GREEN | 4 | http |
 | OPS-15 | GREEN | 2 | http |
+| OPS-16 | GREEN | 3 | http |
+| OPS-16b | GREEN | 2 | http |
+| OPS-16c | GREEN | 2 | http |
+| OPS-16d | GREEN | 1 | http |
+| OPS-16e | GREEN | 2 | http |
+| OPS-16f | GREEN | 1 | http |
+| OPS-16g | GREEN | 3 | http |
+| OPS-16h | GREEN | 1 | http |
 | SYNC-1 | GREEN | 2 | http |
 | SYNC-2 | GREEN | 5 | http |
 | SYNC-2b | GREEN | 1 | http |
 | SYNC-3b | GREEN | 2 | http |
 | SYNC-3 | GREEN | 7 | http |
+| SYNC-3c | GREEN | 1 | http |
 | SYNC-4 | GREEN | 3 | http |
 | SYNC-5 | GREEN | 1 | http |
 | SYNC-6 | GREEN | 2 | http |
@@ -260,6 +269,9 @@ IDs green: 689/689. Scenarios passing: 1335/1335.
 | SYNC-9 | GREEN | 2 | http |
 | SYNC-9b | GREEN | 1 | http |
 | SYNC-9c | GREEN | 1 | http |
+| SYNC-9d | RED | 2 | http, ui |
+| SYNC-9e | GREEN | 1 | http |
+| SYNC-9f | GREEN | 1 | http |
 | SYNC-10 | GREEN | 1 | ui |
 | SYNC-11 | GREEN | 2 | http |
 | SYNC-11b | GREEN | 2 | http |
@@ -275,7 +287,7 @@ IDs green: 689/689. Scenarios passing: 1335/1335.
 | SYNC-14b | GREEN | 1 | ui |
 | SYNC-14c | GREEN | 1 | ui |
 | SYNC-14d | GREEN | 1 | ui |
-| SYNC-15 | GREEN | 7 | ui |
+| SYNC-15 | GREEN | 8 | ui |
 | SYNC-15b | GREEN | 1 | ui |
 | SYNC-15c | GREEN | 2 | ui |
 | SYNC-15d | GREEN | 1 | ui |
@@ -290,31 +302,32 @@ IDs green: 689/689. Scenarios passing: 1335/1335.
 | SYNC-16e | GREEN | 2 | ui |
 | SYNC-16f | GREEN | 1 | ui |
 | SYNC-16g | GREEN | 2 | ui |
-| SYNC-16h | GREEN | 1 | ui |
 | UNDO-1 | GREEN | 3 | ui |
 | UNDO-2 | GREEN | 2 | ui |
 | UNDO-3 | GREEN | 5 | ui |
-| UNDO-3b | GREEN | 1 | ui |
-| UNDO-4 | GREEN | 1 | ui |
+| UNDO-4 | RED | 3 | ui |
 | UNDO-5 | GREEN | 1 | ui |
-| UNDO-6 | GREEN | 3 | ui |
-| UNDO-7 | GREEN | 2 | ui |
+| UNDO-6 | GREEN | 4 | ui |
+| UNDO-7 | RED | 3 | ui |
 | UNDO-7d | GREEN | 4 | ui |
-| UNDO-7c | GREEN | 3 | ui |
+| UNDO-7c | RED | 4 | ui |
 | UNDO-7e | GREEN | 1 | ui |
 | UNDO-8 | GREEN | 3 | ui |
 | UNDO-8b | GREEN | 1 | ui |
 | UNDO-9 | GREEN | 1 | ui |
-| UNDO-11 | GREEN | 2 | ui |
+| UNDO-11 | GREEN | 1 | ui |
 | UNDO-12 | GREEN | 2 | ui |
 | UNDO-13 | GREEN | 3 | ui |
 | UNDO-13b | GREEN | 1 | ui |
 | UNDO-14 | GREEN | 6 | ui |
 | UNDO-14b | GREEN | 1 | ui |
 | UNDO-14c | GREEN | 1 | ui |
-| UNDO-15 | GREEN | 5 | ui |
 | UNDO-16 | GREEN | 1 | ui |
-| UNDO-16b | GREEN | 2 | ui |
+| UNDO-16b | GREEN | 1 | ui |
+| UNDO-17 | RED | 1 | ui |
+| UNDO-18 | RED | 1 | ui |
+| UNDO-19 | RED | 2 | ui |
+| UNDO-20 | RED | 1 | ui |
 | PER-1 | GREEN | 2 | http |
 | PER-2 | GREEN | 1 | http |
 | PER-2b | GREEN | 3 | http |
@@ -332,17 +345,21 @@ IDs green: 689/689. Scenarios passing: 1335/1335.
 | PER-7 | GREEN | 1 | http |
 | PER-7b | GREEN | 1 | http |
 | MEM-1 | GREEN | 1 | http |
-| MEM-1a | GREEN | 3 | http |
+| MEM-1a | GREEN | 4 | http |
 | MEM-1b | GREEN | 3 | http |
 | MEM-1c | GREEN | 1 | http |
 | MEM-1d | GREEN | 1 | http |
 | MEM-1e | GREEN | 1 | http |
 | MEM-1f | GREEN | 1 | http |
 | MEM-1h | GREEN | 3 | http |
+| MEM-1l | RED | 1 | ui |
 | MEM-1g | GREEN | 1 | http |
 | MEM-1i | GREEN | 1 | http |
 | MEM-1j | GREEN | 4 | http |
 | MEM-1k | GREEN | 1 | http |
+| MEM-1m | GREEN | 3 | http |
+| MEM-1n | GREEN | 2 | http |
+| MEM-1o | GREEN | 2 | http |
 | MEM-2 | GREEN | 2 | ui |
 | MEM-3 | GREEN | 2 | http |
 | MEM-3b | GREEN | 1 | http |
@@ -380,9 +397,9 @@ IDs green: 689/689. Scenarios passing: 1335/1335.
 | CONF-8b | GREEN | 4 | http |
 | CONF-9 | GREEN | 2 | http |
 | API-1 | GREEN | 12 | http |
-| API-2 | GREEN | 4 | http |
+| API-2 | GREEN | 5 | http |
 | API-3 | GREEN | 2 | http |
-| API-4 | GREEN | 5 | http |
+| API-4 | GREEN | 7 | http |
 | API-5 | GREEN | 3 | http |
 | API-6 | GREEN | 2 | http |
 | API-8 | GREEN | 5 | http |
@@ -646,13 +663,14 @@ IDs green: 689/689. Scenarios passing: 1335/1335.
 | UI-70b | GREEN | 1 | ui |
 | UI-70c | GREEN | 1 | ui |
 | UI-70d | GREEN | 1 | ui |
-| UI-71 | GREEN | 3 | ui |
+| UI-71 | GREEN | 2 | ui |
 | UI-71b | GREEN | 2 | ui |
 | UI-71c | GREEN | 1 | ui |
 | UI-71d | GREEN | 1 | ui |
 | UI-71e | GREEN | 1 | ui |
 | UI-71f | GREEN | 1 | ui |
 | UI-71g | GREEN | 1 | ui |
+| UI-71h | GREEN | 2 | ui |
 | UI-72 | GREEN | 1 | ui |
 | UI-73 | GREEN | 2 | ui |
 | UI-74 | GREEN | 4 | ui |
@@ -1040,6 +1058,15 @@ IDs green: 689/689. Scenarios passing: 1335/1335.
 | mem.feature | A long label counts toward the state quota | PASS |
 | mem.feature | Deleting a note frees state quota | PASS |
 | mem.feature | A chamber over a lowered state quota takes a shrinking edit | PASS |
+| mem.feature | An undo past the revert memory is discarded with a notice | FAIL |
+| mem.feature | The oldest revert records are dropped first | PASS |
+| mem.feature | A revert record larger than the limit is not kept | PASS |
+| mem.feature | Records of adds count toward the revert memory | PASS |
+| mem.feature | A revert swapping objects at the object quota applies | PASS |
+| mem.feature | An unloaded chamber keeps no revert records | PASS |
+| mem.feature | A restarted server keeps no revert records | PASS |
+| mem.feature | Revert records leave the state quota alone | PASS |
+| mem.feature | Revert records count toward the loaded bytes | PASS |
 | mem.feature | An op body over the limit is rejected | PASS |
 | mem.feature | An op within the size limit applies | PASS |
 | mem.feature | An op body under the default limit applies | PASS |
@@ -1207,6 +1234,20 @@ IDs green: 689/689. Scenarios passing: 1335/1335.
 | ops.feature | A batch of only vanished objects is a no-op | PASS |
 | ops.feature | A resubmitted batch applies once | PASS |
 | ops.feature | A malformed batch is rejected | PASS |
+| ops.feature | A revert puts back a moved object | PASS |
+| ops.feature | A revert re-adds a deleted room with its children and lines | PASS |
+| ops.feature | A revert of a batch applies as one op | PASS |
+| ops.feature | A revert of an object changed since is refused | PASS |
+| ops.feature | A revert of an object deleted since is refused | PASS |
+| ops.feature | A revert passes once the change in its way is reverted | PASS |
+| ops.feature | Reverting a revert puts the op back | PASS |
+| ops.feature | A revert of a seq without a record is refused | PASS |
+| ops.feature | A revert is validated like any op | PASS |
+| ops.feature | A member may revert another member's op | PASS |
+| ops.feature | A revert removing a POI frees the lines attached to it since | PASS |
+| ops.feature | A revert removing a room takes the objects added to it since | PASS |
+| ops.feature | Reverting a room drawn around an object leaves the object in place | PASS |
+| ops.feature | A revert that would change an object's kind is refused | PASS |
 | per.feature | Each chamber has its own directory | PASS |
 | per.feature | Removing a chamber's directory removes the chamber | PASS |
 | per.feature | A retry after a restart returns the original seq | PASS |
@@ -1341,6 +1382,7 @@ IDs green: 689/689. Scenarios passing: 1335/1335.
 | sync.feature | An ordinary op event has empty arrays | PASS |
 | sync.feature | Moving an object with attached lines carries no effects | PASS |
 | sync.feature | Deleting an object with nothing attached carries no effects | PASS |
+| sync.feature | A revert's event lists what it put back | PASS |
 | sync.feature | Keepalive comments arrive at the configured interval | PASS |
 | sync.feature | A reconnect receives a fresh snapshot | PASS |
 | sync.feature | Last-Event-ID is ignored | PASS |
@@ -1357,6 +1399,9 @@ IDs green: 689/689. Scenarios passing: 1335/1335.
 | sync.feature | A stalled subscriber does not delay the others | PASS |
 | sync.feature | A dropped subscriber catches up on reconnect | PASS |
 | sync.feature | A delete whose event would exceed a mebibyte is refused | PASS |
+| sync.feature | A revert larger than a mebibyte arrives as one event | PASS |
+| sync.feature | A reader still receiving a large revert stays connected | PASS |
+| sync.feature | A second large revert drops a reader still receiving the first | PASS |
 | sync.feature | A client sends ops one at a time | PASS |
 | sync.feature | A batch arrives as one op event | PASS |
 | sync.feature | A batch event omits skipped ops | PASS |
@@ -1379,6 +1424,7 @@ IDs green: 689/689. Scenarios passing: 1335/1335.
 | sync.feature | Placing a note while resyncing is refused | PASS |
 | sync.feature | Pasting while disconnected is refused | PASS |
 | sync.feature | Undo while disconnected is refused | PASS |
+| sync.feature | Undo while disconnected during an unanswered edit shows the paused notice | PASS |
 | sync.feature | A popover edit while disconnected is refused | PASS |
 | sync.feature | An image dropped while disconnected is not uploaded | PASS |
 | sync.feature | Edits resume after the resync | PASS |
@@ -1398,7 +1444,6 @@ IDs green: 689/689. Scenarios passing: 1335/1335.
 | sync.feature | A cancelled frame add drops its children | PASS |
 | sync.feature | A peer's edit leaves an unposted move intact | PASS |
 | sync.feature | Two unposted group moves send two batches | PASS |
-| sync.feature | A merged undo keeps its redo step | PASS |
 | ui.feature | Each tool can be selected | PASS |
 | ui.feature | The tool bar orders the tools | PASS |
 | ui.feature | The wheel zooms the view | PASS |
@@ -1565,6 +1610,7 @@ IDs green: 689/689. Scenarios passing: 1335/1335.
 | ui.feature | An unconfirmed placement is marked as changed | PASS |
 | ui.feature | Every object of an unconfirmed group move is marked as changed | PASS |
 | ui.feature | An unconfirmed undo marks the object it moves | PASS |
+| ui.feature | An unconfirmed undo of a placement marks it as deleting | PASS |
 | ui.feature | An unconfirmed delete stays drawn as deleting | PASS |
 | ui.feature | Every object of an unconfirmed group delete is marked as deleting | PASS |
 | ui.feature | An unconfirmed room delete marks the room's contents as deleting | PASS |
@@ -1998,20 +2044,23 @@ IDs green: 689/689. Scenarios passing: 1335/1335.
 | undo.feature | A rejected op stays out of the history | PASS |
 | undo.feature | A bulk delete is one undo step | PASS |
 | undo.feature | A bulk delete of a room with its child restores the child inside | PASS |
-| undo.feature | Undo sends an ordinary op with a new op id | PASS |
+| undo.feature | Undo sends a revert of the step's op | FAIL |
+| undo.feature | Redo sends a revert of the undo | FAIL |
+| undo.feature | Undo after a redo sends a revert of the redo | FAIL |
 | undo.feature | Undoing an add removes the object | PASS |
 | undo.feature | Undoing a move restores the position | PASS |
 | undo.feature | A later edit by someone else blocks the undo | PASS |
 | undo.feature | Undoing a delete restores the object | PASS |
 | undo.feature | Undoing an image delete restores the picture | PASS |
+| undo.feature | Undoing a delete of more than a mebibyte restores every note | FAIL |
 | undo.feature | Undoing a room delete restores its children | PASS |
-| undo.feature | Undoing a room delete sends one batch, room first | PASS |
-| undo.feature | Undoing a room delete restores its lines after their objects | PASS |
+| undo.feature | Undoing a room delete restores a line between its children | PASS |
 | undo.feature | Undoing a room delete restores a child's freed line | PASS |
 | undo.feature | Undoing a frame delete returns its children to it | PASS |
 | undo.feature | A re-added child blocks the room delete undo | PASS |
 | undo.feature | Undoing a room delete re-attaches lines | PASS |
 | undo.feature | Undoing a POI delete re-attaches lines | PASS |
+| undo.feature | Undoing a delete that freed long-labelled lines re-attaches them | FAIL |
 | undo.feature | A move of a freed line end blocks the delete undo | PASS |
 | undo.feature | Redo re-applies an undone move | PASS |
 | undo.feature | Redo deletes the restored children | PASS |
@@ -2019,17 +2068,18 @@ IDs green: 689/689. Scenarios passing: 1335/1335.
 | undo.feature | History keeps the latest 100 steps | PASS |
 | undo.feature | A step on an object someone else deleted is discarded | PASS |
 | undo.feature | A later edit by someone else blocks the redo | PASS |
+| undo.feature | An undo blocked by an edit becomes possible once that edit is undone | FAIL |
 | undo.feature | An edit by someone else to another object leaves the step undoable | PASS |
 | undo.feature | A rejected undo is discarded with a notice | PASS |
-| undo.feature | A rejected op stops the rest of its step | PASS |
 | undo.feature | Renaming the chamber is not undoable | PASS |
 | undo.feature | The keyboard shortcut undoes | PASS |
 | undo.feature | The keyboard shortcut redoes | PASS |
 | undo.feature | Ctrl+Z during note editing leaves the history alone | PASS |
-| undo.feature | Undoing a group move sends one batch | PASS |
 | undo.feature | Undoing a group move returns every object | PASS |
 | undo.feature | Redo re-applies a group move | PASS |
 | undo.feature | A group move by someone else blocks the undo | PASS |
 | undo.feature | A cancelled action leaves no undo step | PASS |
+| undo.feature | Undo during an unanswered edit does nothing | FAIL |
+| undo.feature | Undo after a resync reverts the step | FAIL |
 | undo.feature | One undo restores two merged edits | PASS |
 | undo.feature | Undoing a decoration toggle restores the line's decorations | PASS |
