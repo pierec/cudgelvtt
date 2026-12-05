@@ -379,6 +379,27 @@ Feature: Undo and redo
     When Alice presses undo
     Then "Scrap" is gone from Alice's board
 
+  @UNDO-2 @ui
+  Scenario: An action whose echo a reconnect lost becomes a step
+    Given Alice placed a note "Old"
+    And Alice's event stream is paused
+    And Alice placed a note "Scrap", which the server applied
+    And Alice's connection was lost
+    And the connection returned
+    When Alice presses undo
+    Then "Scrap" is gone from Alice's board
+    And "Old" remains on Alice's board
+
+  @UNDO-8 @UNDO-20 @ui
+  Scenario: An undo whose echo a reconnect lost can be redone
+    Given Alice placed a note "Scrap"
+    And Alice's event stream is paused
+    And Alice pressed undo, which the server applied
+    And Alice's connection was lost
+    And the connection returned
+    When Alice requests redo
+    Then "Scrap" is back on Alice's board
+
   @UNDO-16b @ui
   Scenario: One undo restores two merged edits
     Given a note "Scrap" at (40, 40)
