@@ -1,6 +1,6 @@
 # 0068. Render each event once and cap an op's event at 1 MiB
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-05
 
 ## Context
