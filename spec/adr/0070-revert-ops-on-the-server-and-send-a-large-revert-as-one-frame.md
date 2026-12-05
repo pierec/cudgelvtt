@@ -23,23 +23,25 @@ Only the size of what goes over the wire was. A member who joined after the dele
 - **Revert records.** The core keeps the copies `touch()` already makes, as one record per applied non-meta op, holding each object as it was before ([MEM-1m]).
   - Each object, live or deleted, carries the seq of the op it reflects. An object a revert puts back reflects again the op it reflected before the reverted op ([OPS-16b]).
   - A revert is refused with `revert_superseded` when any object the named op changed no longer reflects what it reflected just after that op ([OPS-16c]). It is refused with `revert_expired` when the server holds no record of the seq ([OPS-16d]). Both are 409.
-  - Otherwise the revert is validated and quota-checked like any op ([OPS-16e]). Each object it removes is deleted as a `delete` would delete it ([OPS-16g]).
+  - Otherwise the revert first puts back every object that existed before the op, then deletes each one that did not, as a `delete` would delete it at that moment ([OPS-16g]). A room it removes takes only the objects that still name it, so an object the reverted op moved into a new room stays where it was. It is validated and quota-checked once, on the state it leaves ([OPS-16e]); the object quota refuses it only when it leaves the chamber over the limit and with more objects than before.
+  - A revert that would put back an object of a different `kind` is refused with `kind_mismatch` ([OPS-16h]). Only a hand-written client can delete an id and add it again with another kind in one op, and an `update` cannot change a kind.
   - Any client may revert any op ([OPS-16f]).
-- **The cap.** A chamber's records are bounded by `quotas.revert_bytes`, 32 MiB by default, counted as [MEM-1i] counts objects. The oldest records are dropped first, so a record larger than the cap is never kept ([MEM-1l]).
+- **The cap.** A chamber's records are bounded by `quotas.revert_bytes`, 32 MiB by default. A record counts one fixed allowance of [MEM-1i], plus each object it holds as [MEM-1i] counts it, or as the fixed allowance plus its id when the object did not exist before ([MEM-1m]). So an add's record, which holds no earlier object, still weighs something, and the cap bounds the number of records. The oldest records are dropped first, so a record larger than the cap is never kept ([MEM-1l]).
   - Records are core state, kept only in memory, and the persistence port never carries them ([ARCH-15]). A chamber that unloads or is evicted keeps none, and neither does a restarted server ([MEM-1n]).
   - They count toward [MEM-4]'s loaded bytes, never toward [MEM-1h] ([MEM-1o]).
 - **The event.** A revert's `op` event repeats the `op_id`, `type` and `seq` it was sent with, and adds `ops`, what it applied ([SYNC-3c]):
   - an `add` with the whole object for each re-added object;
   - an `update` naming the object's `kind`, with the top-level fields put back and `props` whole, for each changed object;
-  - `delete`s with their own `effects` and `deleted`, as in a batch.
+  - `delete`s with their own `effects` and `deleted`, as in a batch, after the adds and updates.
 
   The event's top-level `effects` holds `{id, points}` for each line whose ends alone were put back (ADR 0069), applied after `ops`. The op log stores one row of type `revert` whose payload is that `op` with its `effects`.
 - **Large frames.** A revert's event is never refused as too large ([SYNC-9d]); every other op keeps the 1 MiB cap. A subscriber's frames stay in one ordered queue, written in pieces by its thread.
   - A frame over 1 MiB is left out of the backlog, so a member who keeps reading receives it whole. Smaller frames behind it still count ([SYNC-9e]).
   - A subscriber that has not finished writing one frame over 1 MiB when a second arrives is doomed and resyncs ([SYNC-9f]).
 - **The client.** A history step holds the seq of its op and the ids it changed, with whether the revert will remove each one, for the unconfirmed marks ([UI-71h]). The client no longer holds copies of objects.
-  - Undo sends a revert of the step's seq, and redo a revert of the undo's seq ([UNDO-4]). A refusal discards the step with a notice ([UNDO-11], [UNDO-14], [UNDO-18]).
-  - While this seat's outbox holds a non-meta op, undo and redo do nothing ([UNDO-19]). Otherwise the server would see the seat's own pending edit as a later change and refuse the revert.
+  - Undo sends a revert of the seq that last applied the step, the action's op or its latest redo, and redo a revert of the undo's seq ([UNDO-4]). After a redo both seqs would revert the same thing, but the redo's record is the newest and is dropped last. A refusal discards the step with a notice ([UNDO-11], [UNDO-14], [UNDO-18]).
+  - While this seat's outbox holds a non-meta op, undo and redo do nothing ([UNDO-19]). Otherwise the server would see the seat's own pending edit as a later change and refuse the revert. While edits are paused, they show the paused notice instead ([SYNC-15]).
+  - A resync keeps both lists ([UNDO-20]). The client used to mark every step superseded on a resync, since it could not know what it had missed; the server now judges each step when it is pressed.
 
 ## Alternatives
 
@@ -60,6 +62,7 @@ Only the size of what goes over the wire was. A member who joined after the dele
 - The chamber lock: a large revert is rendered under the lock, as ADR 0068 renders every event. Rendering took 257 ms for a 12 MB frame and 1.2 s for 24 MB of escaped Cyrillic, release build.
 - A member on a slow link waits for a large revert's bytes but stays connected. Two large reverts in quick succession drop them, and they resync.
 - An undo within a round trip of the seat's own edit does nothing, and the member presses again.
+- A dropped connection no longer costs the undo history. After a server restart the kept steps hold seqs the server has no records for, and each is refused with "That is too old to undo." when pressed.
 - Tabs opened before the upgrade do not know `revert` events and show a stale board until they reload.
 - This amends ADR 0068's queue rule for frames over 1 MiB and leaves the rest of ADR 0068 standing. It replaces ADR 0038's "an undo of a batch step is one batch of the inverses", and keeps that ADR's atomic undo. It closes the undo refusal ADR 0069 left open.
 - §UNDO no longer says the server has no notion of undo. The server reverts ops, and still knows nothing of seats, steps or redo.
