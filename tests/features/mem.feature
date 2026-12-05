@@ -146,6 +146,27 @@ Feature: Resource limits and eviction
     When Alice reverts her last op
     Then the op is rejected with status 409 and code "revert_expired"
 
+  @MEM-1m @http
+  Scenario: Records of adds count toward the revert memory
+    Given a server configured with:
+      | quotas.revert_bytes | 4096 |
+    And a chamber with Alice connected
+    And Alice added a note "First" at (1, 2)
+    And Alice added 20 notes
+    When Alice reverts her add of "First"
+    Then the revert is refused as expired
+
+  @OPS-16e @MEM-1a @http
+  Scenario: A revert swapping objects at the object quota applies
+    Given a server configured with:
+      | quotas.objects_per_chamber | 2 |
+    And a chamber with Alice connected
+    And a note "Old" at (1, 2)
+    And a note "Keep" at (3, 4)
+    And Alice sent a batch deleting "Old" and adding a note "New" at (5, 6)
+    When Alice reverts her last op
+    Then the op is applied
+
   @MEM-1n @http @slow
   Scenario: An unloaded chamber keeps no revert records
     Given a server configured with:

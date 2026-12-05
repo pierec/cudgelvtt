@@ -64,6 +64,15 @@ Feature: Undo and redo
     Then Alice's last op sent is a revert of the undo
     And that op has a new op id
 
+  @UNDO-4 @ui
+  Scenario: Undo after a redo sends a revert of the redo
+    Given Alice placed a note "Scrap"
+    And Alice pressed undo
+    And Alice pressed redo
+    When Alice presses undo
+    Then Alice's last op sent is a revert of the redo
+    And that op has a new op id
+
   @UNDO-5 @ui
   Scenario: Undoing an add removes the object
     Given Alice placed a note "Scrap"
@@ -361,6 +370,14 @@ Feature: Undo and redo
     Then Alice sent exactly 1 op during the gesture
     And "Scrap" is at (150, 120) in Alice's model
     And Alice's undo depth is 2
+
+  @UNDO-20 @ui
+  Scenario: Undo after a resync reverts the step
+    Given Alice placed a note "Scrap"
+    And Alice's connection was lost
+    And the connection returned
+    When Alice presses undo
+    Then "Scrap" is gone from Alice's board
 
   @UNDO-16b @ui
   Scenario: One undo restores two merged edits

@@ -598,3 +598,29 @@ Feature: Operations
     When Alice reverts her last op
     Then the op is applied
     And Bob receives "Rope" with its last end Free
+
+  @OPS-16g @http
+  Scenario: A revert removing a room takes the objects added to it since
+    Given Alice added a rect room "Hall" at (100, 100) sized 40 by 20
+    And a note "Scrap" at (5, 6) inside "Hall"
+    When Alice reverts her last op
+    And Carol joins the chamber
+    And Carol connects
+    Then Carol's snapshot has no "Scrap"
+
+  @OPS-16g @http
+  Scenario: Reverting a room drawn around an object leaves the object in place
+    Given a note "Scrap" at (110, 110)
+    And Alice sent a batch adding a rect room "Hall" at (100, 100) sized 40 by 20 and moving "Scrap" into it at (10, 10)
+    When Alice reverts her last op
+    And Carol joins the chamber
+    And Carol connects
+    Then Carol's snapshot has "Scrap" at (110, 110) with no parent
+    And Carol's snapshot has no "Hall"
+
+  @OPS-16h @http
+  Scenario: A revert that would change an object's kind is refused
+    Given a POI "Gate" at (150, 120) sized 10 by 10
+    And Alice sent a batch deleting "Gate" and adding a note with its id
+    When Alice reverts her last op
+    Then the op is rejected with status 422 and code "kind_mismatch"

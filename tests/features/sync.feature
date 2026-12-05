@@ -421,6 +421,17 @@ Feature: Synchronization
     Then Alice sent no op during the gesture
     And Alice's undo depth is 1
 
+  @SYNC-15 @UNDO-19 @ui
+  Scenario: Undo while disconnected during an unanswered edit shows the paused notice
+    Given a board open for Alice
+    And Alice placed a note "A"
+    And Alice's op requests fail
+    And Alice placed a note "B" that was never answered
+    And Alice's connection was lost
+    When Alice tries to undo
+    Then Alice sees a notice saying "Edits are paused until the connection returns."
+    And Alice's undo depth is 1
+
   @SYNC-15 @ui
   Scenario: A popover edit while disconnected is refused
     Given a board open for Alice
