@@ -42,6 +42,7 @@ Only the size of what goes over the wire was. A member who joined after the dele
   - Undo sends a revert of the seq that last applied the step, the action's op or its latest redo, and redo a revert of the undo's seq ([UNDO-4]). After a redo both seqs would revert the same thing, but the redo's record is the newest and is dropped last. A refusal discards the step with a notice ([UNDO-11], [UNDO-14], [UNDO-18]).
   - While this seat's outbox holds a non-meta op, undo and redo do nothing ([UNDO-19]). Otherwise the server would see the seat's own pending edit as a later change and refuse the revert. While edits are paused, they show the paused notice instead ([SYNC-15]).
   - A resync keeps both lists ([UNDO-20]). The client used to mark every step superseded on a resync, since it could not know what it had missed; the server now judges each step when it is pressed.
+  - A step lands, or moves between the lists, when its op's echo arrives or when a resync snapshot settles the op as applied, with the seq the server answered. A reconnect that loses an echo therefore loses no step, and undo still reverts the newest change ([UNDO-2]).
 
 ## Alternatives
 
