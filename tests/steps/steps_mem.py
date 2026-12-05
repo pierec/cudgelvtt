@@ -6,7 +6,7 @@ from steps import images
 from steps import objects as objs
 from steps.members import ChamberAccess
 from steps.raw_connection import RawConnection
-from steps.rx import ENUM, INT, NUM, OWNER, QUOTED, WHO, owner_of, rx
+from steps.rx import ENUM, INT, NUM, OWNER, POINT, QUOTED, WHO, owner_of, rx
 from steps.metrics import CHAMBER_EVICTIONS, CHAMBER_LOADS, CHAMBER_UNLOADS, CHAMBERS_LOADED, LOADED_BYTES, expect_metric_rises, expect_metric_stays, expect_metrics_reach
 from steps.steps_common import expect_applied, expect_rejected, post_applied, upload_recorded
 from steps.vtt import Vtt
@@ -273,16 +273,29 @@ def _(vtt: Vtt, seconds: float):
     assert len(connection.body) < length, f"the whole image arrived ({length} bytes) before the connection closed"
 
 
-def deletes(op: dict, object_id: str) -> bool:
-    return any(inner["type"] == "delete" and inner["id"] == object_id for inner in objs.flattened([op]))
+def named_id(inner: dict) -> str:
+    return inner["object"]["id"] if inner["type"] == "add" else inner["id"]
 
 
-@when(rx("{who} reverts {owner} delete of {nick}", who=WHO(), owner=OWNER(), nick=QUOTED("nick")))
-def _(vtt: Vtt, who: str, owner: str, nick: str):
+def holds(op: dict, change: str, object_id: str) -> bool:
+    """Whether `op` holds an `add` or a `delete`, as `change` says, of `object_id`."""
+    return any(inner["type"] == change and named_id(inner) == object_id for inner in objs.flattened([op]))
+
+
+@given(rx("{who} sent a batch deleting {nick} and adding a note {other} at {at}", who=WHO(), nick=QUOTED("nick"), other=QUOTED("other"), at=POINT()))
+def _(vtt: Vtt, who: str, nick: str, other: str, x: float, y: float):
+    added = objs.note(x=x, y=y)
+    added["id"] = vtt.objects.id_of(other)
+    reply = post_applied(vtt, who, objs.batch_op([objs.delete_op(vtt.objects.id_of(nick)), objs.add_op(added)]))
+    vtt.await_echo(reply.seq)
+
+
+@when(rx("{who} reverts {owner} {change} of {nick}", who=WHO(), owner=OWNER(), change=ENUM("change", "add", "delete"), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, owner: str, change: str, nick: str):
     author, object_id = owner_of(who, owner), vtt.objects.id_of(nick)
-    deleted = [posted.seq for posted in vtt.applied_ops(author) if deletes(posted.op, object_id)]
-    assert deleted, f"{author} has not deleted {nick!r}"
-    vtt.post_op(who, objs.revert_op(deleted[-1]))
+    made = [posted.seq for posted in vtt.applied_ops(author) if holds(posted.op, change, object_id)]
+    assert made, f"{author} has applied no {change} of {nick!r}"
+    vtt.post_op(who, objs.revert_op(made[-1]))
 
 
 @then(rx("the revert is {verdict}", verdict=ENUM("verdict", "applied", "refused as expired")))

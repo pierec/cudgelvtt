@@ -11,7 +11,7 @@ from steps import objects as objs
 from steps.harness import ECHO_TOLERANCE, expect_close, expect_eventually
 from steps.members import Reply
 from steps.rx import ENUM, INT, NUM, OWNER, POINT, QUOTED, SIZE, WHO, Fragment, owner_of, rx
-from steps.steps_common import VALID_KINDS, batch_of_two_notes, expect_applied, expect_rejected, expect_snapshot_object, object_fields, op_events_since_mark, post_applied, valid_object_of
+from steps.steps_common import VALID_KINDS, batch_of_two_notes, expect_applied, expect_rejected, expect_snapshot_object, object_fields, op_events_since_mark, post_applied, snapshot_object, valid_object_of
 from steps.vtt import Vtt
 
 RECEIVE_SECONDS = 5.0
@@ -455,13 +455,6 @@ def post_echoed(vtt: Vtt, who: str, op: dict) -> None:
     vtt.await_echo(reply.seq)
 
 
-@given(rx("{who} added a POI {nick} at {at} sized {size}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE()))
-def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float, h: float):
-    gate = objs.poi(**object_fields(vtt, x, y, w, h))
-    gate["id"] = vtt.objects.id_of(nick)
-    post_echoed(vtt, who, objs.add_op(gate))
-
-
 @given(rx("{who} moved {nick} out of {room} to {to}", who=WHO(), nick=QUOTED("nick"), room=QUOTED("room"), to=POINT()))
 def _(vtt: Vtt, who: str, nick: str, room: str, x: float, y: float):
     assert vtt.objects.object(nick)["parent"] == vtt.objects.id_of(room), f"{nick!r} is not inside {room!r}"
@@ -471,6 +464,27 @@ def _(vtt: Vtt, who: str, nick: str, room: str, x: float, y: float):
 @given(rx("{who} sent a batch moving {nick} to {at} and {other} to {other_at}", who=WHO(), nick=QUOTED("nick"), at=POINT(), other=QUOTED("other"), other_at=POINT("ox", "oy")))
 def _(vtt: Vtt, who: str, nick: str, x: float, y: float, other: str, ox: float, oy: float):
     post_echoed(vtt, who, objs.batch_op([vtt.objects.update_of(nick, {"x": x, "y": y}), vtt.objects.update_of(other, {"x": ox, "y": oy})]))
+
+
+@given(rx("{who} sent a batch adding a rect room {room} at {at} sized {size} and moving {nick} into it at {to}", who=WHO(), room=QUOTED("room"), at=POINT(), size=SIZE(), nick=QUOTED("nick"), to=POINT("tx", "ty")))
+def _(vtt: Vtt, who: str, room: str, x: float, y: float, w: float, h: float, nick: str, tx: float, ty: float):
+    hall = objs.room(**object_fields(vtt, x, y, w, h))
+    hall["id"] = vtt.objects.id_of(room)
+    post_echoed(vtt, who, objs.batch_op([objs.add_op(hall), vtt.objects.update_of(nick, {"parent": hall["id"], "x": tx, "y": ty})]))
+
+
+@given(rx("{who} sent a batch deleting {nick} and adding a note with its id", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    replaced = vtt.objects.object(nick)
+    note = objs.note(x=replaced["x"], y=replaced["y"])
+    note["id"] = vtt.objects.id_of(nick)
+    post_echoed(vtt, who, objs.batch_op([objs.delete_op(note["id"]), objs.add_op(note)]))
+
+
+@then(rx("{who}'s snapshot has no {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    found = snapshot_object(vtt, who, nick)
+    assert found is None, f"{who}'s snapshot still has {nick!r}: {found}"
 
 
 @given(rx("{who} reverted {owner} last op", who=WHO(), owner=OWNER()))

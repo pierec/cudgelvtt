@@ -203,6 +203,15 @@ def _(vtt: Vtt, who: str):
     vtt.chamber_page(who).fail_ops()
 
 
+@given(rx("{who} placed a note {nick} that was never answered", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = vtt.chamber_page(who)
+    page.place_note(nick)
+    object_id = vtt.objects.id_of(nick)
+    answered = [r for r in page.sent_requests(since_mark=False) if r["kind"] == "op" and r["seq"] is not None and r["body"].get("object", {}).get("id") == object_id]
+    assert not answered, f"the server answered the op placing {nick!r}: {answered}"
+
+
 @given(rx("{who}'s next op will be answered with status {status} and no error code", who=WHO(), status=INT("status")))
 def _(vtt: Vtt, who: str, status: int):
     vtt.chamber_page(who).answer_next_op(status, None)

@@ -9,7 +9,7 @@ from steps import objects as objs
 from steps.chamber import Chamber
 from steps.harness import approx, expect_eventually
 from steps.rx import ENUM, INT, POINT, QUOTED, WHO, rx
-from steps.steps_common import RECEIVE_SECONDS, SeededNotes, expect_model_object, expect_still_shown, post_by_another_member, upload_recorded
+from steps.steps_common import RECEIVE_SECONDS, SeededNotes, expect_model_object, expect_still_shown, post_by_another_member, sole_page, upload_recorded
 from steps.vtt import Vtt
 
 SECOND_TAB = "Alice's second tab"
@@ -279,15 +279,37 @@ def _(vtt: Vtt, who: str, nick: str):
     expect_last_sent_revert(page, lambda: placed[-1], f"the op that placed {nick!r}")
 
 
-@then(rx("{who}'s last op sent is a revert of the undo", who=WHO()))
-def _(vtt: Vtt, who: str):
+def ops_sent_once(page: Chamber) -> list[tuple[dict, int | None]]:
+    """Each op this tab sent, once however often it was resent, oldest first, with the seq it applied as."""
+    sent: dict[str, tuple[dict, int | None]] = {}
+    for request in page.sent_requests(since_mark=False):
+        if request["kind"] != "op":
+            continue
+        op_id = request["body"]["op_id"]
+        answered = sent[op_id][1] if op_id in sent else None
+        sent[op_id] = (request["body"], request["seq"] if request["seq"] is not None else answered)
+    return list(sent.values())
+
+
+@then(rx("{who}'s last op sent is a revert of the {history}", who=WHO(), history=HISTORY))
+def _(vtt: Vtt, who: str, history: str):
     page = vtt.chamber_page(who)
 
-    def undo_seq() -> int | None:
-        reverts = [r["seq"] for r in answered_ops(page)[:-1] if r["body"].get("type") == "revert"]
+    def previous_revert_seq() -> int | None:
+        reverts = [seq for op, seq in ops_sent_once(page)[:-1] if op.get("type") == "revert"]
         return reverts[-1] if reverts else None
 
-    expect_last_sent_revert(page, undo_seq, "the revert its undo sent")
+    expect_last_sent_revert(page, previous_revert_seq, f"the revert its {history} sent")
+
+
+@given("the connection returned")
+def _(vtt: Vtt):
+    page = sole_page(vtt)
+    before = page.snapshots_received()
+    page.restore_connection()
+    expect_eventually(lambda: page.snapshots_received() > before, RECEIVE_SECONDS, "the resync snapshot arriving")
+    expect_eventually(lambda: not page.disconnected_banner_visible(), RECEIVE_SECONDS, "the disconnected banner going")
+    page.settle()
 
 
 @then("that op has a new op id")

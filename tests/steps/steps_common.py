@@ -724,6 +724,17 @@ def _(vtt: Vtt, who: str, n: int):
         vtt.await_echo(reply.seq)
 
 
+ADDED_KINDS = {"note": objs.note, "POI": objs.poi, "rect room": objs.room}
+
+
+@given(rx("{who} added a {kind} {nick} at {at}{size}", who=WHO(), kind=ENUM("kind", *ADDED_KINDS), nick=QUOTED("nick"), at=POINT(), size=OPT(" sized ", SIZE())))
+def _(vtt: Vtt, who: str, kind: str, nick: str, x: float, y: float, w: float | None, h: float | None):
+    added = ADDED_KINDS[kind](**object_fields(vtt, x, y, w, h))
+    added["id"] = vtt.objects.id_of(nick)
+    reply = post_applied(vtt, who, objs.add_op(added))
+    vtt.await_echo(reply.seq)
+
+
 @when(rx("{who} adds a note {nick} at {at}{size}{z}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=OPT(" sized ", SIZE()), z=OPT(" with z ", INT("z"))))
 def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float | None, h: float | None, z: int | None):
     vtt.add_object(who, nick, objs.note(**object_fields(vtt, x, y, w, h, z)))
