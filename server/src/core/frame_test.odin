@@ -153,7 +153,7 @@ deleting_a_frame_releases_its_children_where_they_stand :: proc(t: ^testing.T) {
 	testing.expect_value(t, applied.effects[1].id, "hall")
 	testing.expect_value(t, applied.effects[2].id, "m")
 
-	release := applied.effects[1].patch
+	release := applied.effects[1].change.(Object_Patch)
 	testing.expect_value(t, release.parent.?, "")
 	testing.expect_value(t, release.x.?, 110)
 	testing.expect_value(t, release.y.?, 55)

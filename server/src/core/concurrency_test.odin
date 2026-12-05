@@ -87,7 +87,7 @@ Seq_Watch :: struct {
 	gaps: int,
 }
 
-watch_seq :: proc(user_data: rawptr, event: Chamber_Event) {
+watch_seq :: proc(user_data: rawptr, event: Chamber_Event, _: rawptr) {
 	watch := (^Seq_Watch)(user_data)
 
 	if applied, is_op := event.(Op_Applied); is_op {
@@ -134,7 +134,7 @@ churn_shared_subscription :: proc(work: ^Shared_Work) {
 		}
 
 		watch: Seq_Watch
-		snapshot, subscriber, rejection := subscribe(work.chambers, chamber, client, Event_Sink{&watch, watch_seq}, context.temp_allocator)
+		snapshot, subscriber, rejection := subscribe(work.chambers, chamber, client, Event_Sink{user_data = &watch, deliver = watch_seq}, context.temp_allocator)
 		watch.last = snapshot.seq
 		release_chamber(work.chambers, chamber)
 

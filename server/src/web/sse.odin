@@ -15,18 +15,32 @@ import "../httpd"
 import _ "../json_number"
 import _ "../json_text"
 
+// The most a subscriber's backlog may hold when an event arrives ([SYNC-9]), and the most an op's
+// frame may hold ([SYNC-9c]).
 SSE_MAX_QUEUED_BYTES :: 1 << 20
+SSE_WRITE_PIECE_BYTES :: 64 << 10
 SSE_KEEPALIVE_FRAME :: ":ka\n\n"
 
+// An event rendered once per broadcast and shared by the queue of every subscriber it reaches
+// ([ARCH-14]); its bytes never change. Each holder owns one reference, and whichever thread
+// releases the last one frees the frame.
+Sse_Frame :: struct {
+	references: int,
+	bytes:      []byte,
+	allocator:  runtime.Allocator,
+}
+
 // The core fills `queued` through the sink while it holds the chamber; the subscriber's own
-// thread drains it to the socket. `wake` ends that thread's wait when there is something to send.
+// thread drains it to the socket. `backlog` counts the bytes of the frames accepted and not yet
+// written to the socket, those the thread is writing included. `wake` ends that thread's wait
+// when there is something to send.
 Sse_Stream :: struct {
 	mutex:   sync.Mutex,
-	queued:  [dynamic]byte,
+	queued:  [dynamic]^Sse_Frame,
+	backlog: int,
 	doomed:  bool,
 	socket:  net.TCP_Socket,
 	wake:    linux.Fd,
-	scratch: strings.Builder,
 }
 
 @(private = "file")
@@ -74,7 +88,8 @@ handle_events :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: co
 		return
 	}
 
-	snapshot, subscriber, rejection := core.subscribe(state.chambers, chamber, client, core.Event_Sink{stream, deliver_chamber_event}, virtual.arena_allocator(&snapshot_memory))
+	sink := core.Event_Sink{user_data = stream, deliver = deliver_chamber_event}
+	snapshot, subscriber, rejection := core.subscribe(state.chambers, chamber, client, sink, virtual.arena_allocator(&snapshot_memory))
 	core.release_chamber(state.chambers, chamber)
 
 	if rejection != .none {
@@ -125,13 +140,12 @@ sse_stream_open :: proc(state: ^Web_State, stream: ^Sse_Stream, snapshot: core.S
 	return sse_stream_send(state, stream, frame.buf[:])
 }
 
-@(private = "file")
+@(private)
 sse_stream_create :: proc(socket: net.TCP_Socket) -> ^Sse_Stream {
 	allocator := runtime.heap_allocator()
 
 	stream := new(Sse_Stream, allocator)
-	stream.queued = make([dynamic]byte, allocator)
-	stream.scratch = strings.builder_make(allocator)
+	stream.queued = make([dynamic]^Sse_Frame, allocator)
 	stream.socket = socket
 	stream.wake, _ = linux.eventfd(0, {.NONBLOCK, .CLOEXEC})
 
@@ -139,15 +153,60 @@ sse_stream_create :: proc(socket: net.TCP_Socket) -> ^Sse_Stream {
 }
 
 // Runs after unsubscribe, so the core no longer delivers to the stream.
-@(private = "file")
+@(private)
 sse_stream_destroy :: proc(stream: ^Sse_Stream) {
 	linux.close(stream.wake)
+	release_frames(stream.queued[:])
 	delete(stream.queued)
-	strings.builder_destroy(&stream.scratch)
 	free(stream, runtime.heap_allocator())
 }
 
-// The frame lives in scratch until the next render, so callers copy it out at once.
+// Renders an event's frame, holding the caller's one reference.
+@(private)
+sse_event_frame :: proc(name: string, id: Maybe(i64), body: any, allocator: runtime.Allocator) -> ^Sse_Frame {
+	rendered := strings.builder_make(allocator)
+	sse_render_frame(&rendered, name, id, body)
+
+	return sse_frame_owning(rendered.buf[:], allocator)
+}
+
+@(private)
+sse_keepalive_frame :: proc(allocator: runtime.Allocator) -> ^Sse_Frame {
+	bytes := make([]byte, len(SSE_KEEPALIVE_FRAME), allocator)
+	copy(bytes, SSE_KEEPALIVE_FRAME)
+
+	return sse_frame_owning(bytes, allocator)
+}
+
+// Takes `bytes`, which `allocator` made, as a frame holding the caller's one reference.
+@(private)
+sse_frame_owning :: proc(bytes: []byte, allocator: runtime.Allocator) -> ^Sse_Frame {
+	frame := new(Sse_Frame, allocator)
+	frame^ = Sse_Frame{references = 1, bytes = bytes, allocator = allocator}
+
+	return frame
+}
+
+@(private)
+sse_frame_retain :: proc(frame: ^Sse_Frame) {
+	sync.atomic_add(&frame.references, 1)
+}
+
+@(private)
+sse_frame_release :: proc(frame: ^Sse_Frame) {
+	if sync.atomic_sub(&frame.references, 1) == 1 {
+		delete(frame.bytes, frame.allocator)
+		free(frame, frame.allocator)
+	}
+}
+
+@(private = "file")
+release_frames :: proc(frames: []^Sse_Frame) {
+	for frame in frames {
+		sse_frame_release(frame)
+	}
+}
+
 sse_render_frame :: proc(scratch: ^strings.Builder, name: string, id: Maybe(i64), body: any) -> []byte {
 	strings.builder_reset(scratch)
 
@@ -169,39 +228,71 @@ sse_render_frame :: proc(scratch: ^strings.Builder, name: string, id: Maybe(i64)
 	return scratch.buf[:]
 }
 
-// Called by the core with the chamber held: it only queues and wakes, and never waits on the
-// subscriber.
+// The renderer serve installs on the core: each event becomes one frame that every subscriber's
+// queue shares ([ARCH-14]), and the core refuses an op whose frame is over the stream bound
+// ([SYNC-9c]), so no one event can doom a subscriber that keeps up.
+@(private)
+sse_event_renderer :: proc() -> core.Event_Renderer {
+	return core.Event_Renderer{render = render_chamber_event, release = release_chamber_event, max_op_event_bytes = SSE_MAX_QUEUED_BYTES}
+}
+
+// Called by the core once per event with the chamber held, on the thread that acted. The core
+// holds the frame's first reference and releases it after the last delivery.
 @(private = "file")
-deliver_chamber_event :: proc(user_data: rawptr, event: core.Chamber_Event) {
-	stream := (^Sse_Stream)(user_data)
+render_chamber_event :: proc(event: core.Chamber_Event) -> (rendered: rawptr, bytes: int) {
+	frame := sse_chamber_event_frame(event)
+
+	return frame, len(frame.bytes)
+}
+
+@(private = "file")
+sse_chamber_event_frame :: proc(event: core.Chamber_Event) -> ^Sse_Frame {
+	allocator := runtime.heap_allocator()
 
 	switch typed in event {
 	case core.Op_Applied:
-		effects := effects_wire(typed.effects, runtime.heap_allocator())
-		defer delete(effects, runtime.heap_allocator())
+		effects := effects_wire(typed.effects, allocator)
+		defer delete(effects, allocator)
 
-		deleted := make([]string, len(typed.op.deleted), runtime.heap_allocator())
-		defer delete(deleted, runtime.heap_allocator())
+		deleted := make([]string, len(typed.op.deleted), allocator)
+		defer delete(deleted, allocator)
 		copy(deleted, typed.op.deleted)
 
-		op := op_wire(typed.op, runtime.heap_allocator())
-		defer delete_op_wire(op, runtime.heap_allocator())
+		op := op_wire(typed.op, allocator)
+		defer delete_op_wire(op, allocator)
 
 		body := Op_Event_Body{typed.seq, typed.client_id, op, effects, deleted}
-		sse_stream_queue(stream, sse_render_frame(&stream.scratch, "op", typed.seq, body))
+		return sse_event_frame("op", typed.seq, body, allocator)
 
 	case core.Presence_Update:
-		sse_stream_queue(stream, sse_render_frame(&stream.scratch, "presence", nil, typed))
+		return sse_event_frame("presence", nil, typed, allocator)
 
 	case core.Beckon_Sent:
-		sse_stream_queue(stream, sse_render_frame(&stream.scratch, "beckon", nil, beckon_event_body(typed)))
+		return sse_event_frame("beckon", nil, beckon_event_body(typed), allocator)
 	}
+
+	return nil
 }
 
-// A subscriber over the bound is doomed; shutting its socket down ends a send its thread may be
-// blocked in, so the drop does not wait for the write timeout.
 @(private = "file")
-sse_stream_queue :: proc(stream: ^Sse_Stream, frame: []byte) {
+release_chamber_event :: proc(rendered: rawptr) {
+	sse_frame_release((^Sse_Frame)(rendered))
+}
+
+// Called by the core with the chamber held: it only queues and wakes, and never waits on the
+// subscriber.
+@(private = "file")
+deliver_chamber_event :: proc(user_data: rawptr, _: core.Chamber_Event, rendered: rawptr) {
+	sse_stream_queue((^Sse_Stream)(user_data), (^Sse_Frame)(rendered))
+}
+
+// A subscriber whose backlog is over the bound when a frame arrives is doomed; otherwise it takes
+// its own reference to the frame. No op's frame is over the bound ([SYNC-9c]), so one event never
+// dooms a subscriber that keeps up, and one that stops reading is still dropped ([SYNC-9]).
+// Shutting a doomed subscriber's socket down ends a send its thread may be blocked in, so the drop
+// does not wait for the write timeout.
+@(private)
+sse_stream_queue :: proc(stream: ^Sse_Stream, frame: ^Sse_Frame) {
 	sync.lock(&stream.mutex)
 	defer sync.unlock(&stream.mutex)
 
@@ -209,37 +300,56 @@ sse_stream_queue :: proc(stream: ^Sse_Stream, frame: []byte) {
 		return
 	}
 
-	if len(stream.queued) + len(frame) > SSE_MAX_QUEUED_BYTES {
+	if stream.backlog > SSE_MAX_QUEUED_BYTES {
 		stream.doomed = true
 		linux.shutdown(linux.Fd(stream.socket), .RDWR)
 	} else {
-		append(&stream.queued, ..frame)
+		sse_frame_retain(frame)
+		append(&stream.queued, frame)
+		stream.backlog += len(frame.bytes)
 	}
 
 	one: u64 = 1
 	linux.write(stream.wake, mem.ptr_to_bytes(&one))
 }
 
+// Hands the queued frames to the subscriber's thread in `batch`, which must be empty. They stay
+// in the backlog until they are written.
+@(private)
+sse_stream_take :: proc(stream: ^Sse_Stream, batch: ^[dynamic]^Sse_Frame) -> (doomed: bool) {
+	sync.lock(&stream.mutex)
+	defer sync.unlock(&stream.mutex)
+
+	if stream.doomed {
+		return true
+	}
+
+	stream.queued, batch^ = batch^, stream.queued
+
+	return false
+}
+
+@(private)
+sse_stream_written :: proc(stream: ^Sse_Stream, count: int) {
+	sync.lock(&stream.mutex)
+	defer sync.unlock(&stream.mutex)
+
+	stream.backlog -= count
+}
+
 @(private = "file")
 sse_stream_pump :: proc(state: ^Web_State, stream: ^Sse_Stream) -> Stream_End {
-	in_flight := make([dynamic]byte, runtime.heap_allocator())
-	defer delete(in_flight)
+	batch := make([dynamic]^Sse_Frame, runtime.heap_allocator())
+	defer delete(batch)
 
 	keepalive := seconds_duration(state.config.keepalive_seconds)
 
 	for {
-		clear(&in_flight)
-
-		sync.lock(&stream.mutex)
-		doomed := stream.doomed
-		stream.queued, in_flight = in_flight, stream.queued
-		sync.unlock(&stream.mutex)
-
-		if doomed {
+		if sse_stream_take(stream, &batch) {
 			return .overflowed
 		}
 
-		if len(in_flight) == 0 {
+		if len(batch) == 0 {
 			if !sse_stream_wait(stream, keepalive) {
 				return .disconnected
 			}
@@ -247,10 +357,46 @@ sse_stream_pump :: proc(state: ^Web_State, stream: ^Sse_Stream) -> Stream_End {
 			continue
 		}
 
-		if end, ended := sse_stream_send(state, stream, in_flight[:]); ended {
+		end, ended := sse_stream_write(state, stream, batch[:])
+		clear(&batch)
+
+		if ended {
 			return end
 		}
 	}
+}
+
+// Writes the batch in order and releases every frame in it, each as soon as it is written. A
+// frame goes out in pieces, so the backlog drops as its bytes reach the socket.
+@(private = "file")
+sse_stream_write :: proc(state: ^Web_State, stream: ^Sse_Stream, batch: []^Sse_Frame) -> (end: Stream_End, ended: bool) {
+	for frame, index in batch {
+		end, ended = sse_stream_write_frame(state, stream, frame)
+		sse_frame_release(frame)
+
+		if ended {
+			release_frames(batch[index + 1:])
+			return end, true
+		}
+	}
+
+	return {}, false
+}
+
+@(private = "file")
+sse_stream_write_frame :: proc(state: ^Web_State, stream: ^Sse_Stream, frame: ^Sse_Frame) -> (end: Stream_End, ended: bool) {
+	for written := 0; written < len(frame.bytes); {
+		piece := frame.bytes[written:][:min(SSE_WRITE_PIECE_BYTES, len(frame.bytes) - written)]
+
+		if end, ended = sse_stream_send(state, stream, piece); ended {
+			return end, true
+		}
+
+		written += len(piece)
+		sse_stream_written(stream, len(piece))
+	}
+
+	return {}, false
 }
 
 @(private = "file")
@@ -286,7 +432,10 @@ sse_stream_wait :: proc(stream: ^Sse_Stream, keepalive: time.Duration) -> (conne
 	}
 
 	if ready == 0 {
-		sse_stream_queue(stream, transmute([]byte)string(SSE_KEEPALIVE_FRAME))
+		frame := sse_keepalive_frame(runtime.heap_allocator())
+		sse_stream_queue(stream, frame)
+		sse_frame_release(frame)
+
 		return true
 	}
 

@@ -684,8 +684,8 @@ a_room_delete_removes_its_children_and_frees_their_line_ends :: proc(t: ^testing
 	testing.expect_value(t, applied.op.deleted[0], "scrap")
 	testing.expect_value(t, len(applied.effects), 1)
 	testing.expect_value(t, applied.effects[0].id, "rope")
-	testing.expect_value(t, applied.effects[0].patch.props.(Line_Props).points[0].(Free_End), Free_End{110, 90})
-	testing.expect_value(t, applied.effects[0].patch.props.(Line_Props).points[1].(Free_End), Free_End{100, 91})
+	testing.expect_value(t, applied.effects[0].change.(Line_Conversion).points[0].(Free_End), Free_End{110, 90})
+	testing.expect_value(t, applied.effects[0].change.(Line_Conversion).points[1].(Free_End), Free_End{100, 91})
 
 	testing.expect_value(t, len(change.upserted), 1)
 	testing.expect_value(t, change.upserted[0].id, "rope")
@@ -714,8 +714,7 @@ a_child_delete_frees_attached_ends_at_its_world_center :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, chamber.objects["rope"].props.(Line_Props).points[1].(Free_End), Free_End{100, 91})
 	testing.expect_value(t, len(double.appended[3].effects), 1)
-	testing.expect_value(t, double.appended[3].effects[0].patch.props.(Line_Props).points[1].(Free_End), Free_End{100, 91})
-	testing.expect_value(t, double.appended[3].effects[0].patch.props.(Line_Props).bends[0], Line_Bend{50, 140})
+	testing.expect_value(t, double.appended[3].effects[0].change.(Line_Conversion).points[1].(Free_End), Free_End{100, 91})
 	testing.expect_value(t, chamber.objects["rope"].props.(Line_Props).bends[0], Line_Bend{50, 140})
 }
 

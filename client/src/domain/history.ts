@@ -20,9 +20,9 @@ import { updateOf } from "./wire";
 
 export const HISTORY_LIMIT = 100;
 
-export interface RecordedEffect extends Effect {
+export type RecordedEffect = Effect & {
   before: BoardObject | null;
-}
+};
 
 // An applied op and what it changed, as it was just before. A delete's `deletedBefore` holds the children the
 // server removed with its target, in the order their ids arrived ([UNDO-7d]).
@@ -355,8 +355,16 @@ function linesLast(objects: readonly BoardObject[]): BoardObject[] {
   return [...objects.filter((object) => object.kind !== "line"), ...objects.filter((object) => object.kind === "line")];
 }
 
+// A line conversion changed only the line's ends, but props are replaced whole, so its line gets back all its props
+// ([UNDO-7c], [OPS-3b]).
 function restoredEffect(effect: RecordedEffect): ObjectOpDraft {
-  return updateOf(effect.before!, restoredFields(effect.before!, effect.patch));
+  const before = effect.before!;
+
+  if ("points" in effect) {
+    return updateOf(before, { props: structuredClone(before.props) });
+  }
+
+  return updateOf(before, restoredFields(before, effect.patch));
 }
 
 function restoredFields(before: BoardObject, patch: ObjectPatch): ObjectPatch {

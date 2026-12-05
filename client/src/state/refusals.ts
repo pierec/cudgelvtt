@@ -12,6 +12,7 @@ const REFUSAL_MESSAGES: Record<string, string> = {
   image_from_another_chamber: "That image belongs to another chamber and cannot be pasted here.",
   image_too_large: "That image is too large.",
   payload_too_large: "That change is too large.",
+  event_too_large: "That change is too big to share with everyone; try it in smaller pieces.",
   stale_op: "The change was not confirmed in time; the board shows what the server kept.",
   [UPLOAD_UNANSWERED]: "The image did not reach the server; try again.",
   [BECKON_FAILED]: "Beckon failed.",

@@ -1177,14 +1177,9 @@ def is_free_at(end: dict, dx: float, dy: float, tolerance: float) -> bool:
 
 
 def freed_line_points(effect: dict) -> list[dict]:
-    """A line conversion's ends after the delete, as `points` on the effect ([LINE-4b]).
-
-    A server that still sends the line's whole props, as `patch.props`, is read too, so the steps about where an end
-    lands keep passing until it sends only the ends; whether it does is the business of the step about an effect
-    carrying only its ends."""
-    if "points" in effect:
-        return effect["points"]
-    return effect["patch"]["props"]["points"]
+    """A line conversion's ends after the delete, as `points` on the effect ([LINE-4b])."""
+    assert "points" in effect, f"the line conversion {effect} carries no points"
+    return effect["points"]
 
 
 def expect_line_conversion(vtt: Vtt, who: str, target: str, nick: str) -> dict:

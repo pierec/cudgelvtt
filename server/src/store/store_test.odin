@@ -1207,6 +1207,15 @@ a_stored_room_delete_payload_carries_its_effects_and_deleted_ids :: proc(t: ^tes
 }
 
 @(test)
+a_stored_delete_payload_carries_a_line_conversion_as_its_ends :: proc(t: ^testing.T) {
+	ends := []core.Line_End{core.Free_End{110, 90}, core.Attached_End{"scrap"}}
+	effects := []core.Effect{{"rope", core.Line_Conversion{ends}}}
+	pending := pending_op_record("AAAAAAAA", core.Op_Applied{1, "client", core.Op{op_id = "op", type = .delete, id = "hall"}, effects}, {}, {}, context.temp_allocator)
+
+	testing.expect_value(t, pending.payload, `{"op_id":"op","type":"delete","id":"hall","effects":[{"id":"rope","points":[{"dx":110,"dy":90},{"object":"scrap"}]}]}`)
+}
+
+@(test)
 projected_objects_load_back_with_their_props :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "objects")
 	defer os.remove_all(root)

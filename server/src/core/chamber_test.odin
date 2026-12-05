@@ -450,8 +450,8 @@ taken_names_compare_ignoring_case :: proc(t: ^testing.T) {
 	log.presence = make([dynamic]Presence_Update, context.temp_allocator)
 	alice := Client{chamber.id, "client-a", "Alice"}
 	bob := Client{chamber.id, "client-b", "Bob"}
-	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{&log, record_event}, context.temp_allocator)
-	_, bob_sub, _ := subscribe(&chambers, chamber, bob, Event_Sink{&log, record_event}, context.temp_allocator)
+	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{user_data = &log, deliver = record_event}, context.temp_allocator)
+	_, bob_sub, _ := subscribe(&chambers, chamber, bob, Event_Sink{user_data = &log, deliver = record_event}, context.temp_allocator)
 
 	for name in ([]string{"Alice", "aLICE", " ALICE "}) {
 		_, rejection := rename_member(&chambers, bob, name, context.temp_allocator)
@@ -482,7 +482,7 @@ connecting_under_a_taken_name_enters_as_a_lost_soul :: proc(t: ^testing.T) {
 	log: Sink_Log
 	log.presence = make([dynamic]Presence_Update, context.temp_allocator)
 	alice := Client{chamber.id, "client-a", "Alice"}
-	first, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{&log, record_event}, context.temp_allocator)
+	first, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{user_data = &log, deliver = record_event}, context.temp_allocator)
 	testing.expect_value(t, first.name, "Alice")
 
 	snapshot, other_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-b", "ALICE"}, Event_Sink{}, context.temp_allocator)
@@ -533,7 +533,7 @@ Sink_Log :: struct {
 	ops:      [dynamic]Op_Applied,
 }
 
-record_event :: proc(user_data: rawptr, event: Chamber_Event) {
+record_event :: proc(user_data: rawptr, event: Chamber_Event, _: rawptr) {
 	log := (^Sink_Log)(user_data)
 
 	switch typed in event {
@@ -608,10 +608,10 @@ subscribe_snapshots_peers_and_announces_join_once :: proc(t: ^testing.T) {
 	alice_log: Sink_Log
 	alice_log.presence = make([dynamic]Presence_Update, context.temp_allocator)
 	alice := Client{chamber.id, "client-a", "Alice"}
-	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{&alice_log, record_event}, context.temp_allocator)
+	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{user_data = &alice_log, deliver = record_event}, context.temp_allocator)
 
 	bob := Client{chamber.id, "client-b", "Bob"}
-	snapshot, bob_sub, rejection := subscribe(&chambers, chamber, bob, Event_Sink{&alice_log, record_event}, context.temp_allocator)
+	snapshot, bob_sub, rejection := subscribe(&chambers, chamber, bob, Event_Sink{user_data = &alice_log, deliver = record_event}, context.temp_allocator)
 
 	testing.expect_value(t, rejection, Subscribe_Rejection.none)
 	testing.expect_value(t, len(snapshot.peers), 2)
@@ -634,8 +634,8 @@ second_connection_of_a_client_is_not_announced :: proc(t: ^testing.T) {
 	log.presence = make([dynamic]Presence_Update, context.temp_allocator)
 	alice := Client{chamber.id, "client-a", "Alice"}
 
-	_, first, _ := subscribe(&chambers, chamber, alice, Event_Sink{&log, record_event}, context.temp_allocator)
-	_, second, _ := subscribe(&chambers, chamber, alice, Event_Sink{&log, record_event}, context.temp_allocator)
+	_, first, _ := subscribe(&chambers, chamber, alice, Event_Sink{user_data = &log, deliver = record_event}, context.temp_allocator)
+	_, second, _ := subscribe(&chambers, chamber, alice, Event_Sink{user_data = &log, deliver = record_event}, context.temp_allocator)
 
 	testing.expect_value(t, len(log.presence), 0)
 	testing.expect_value(t, len(chamber.connected), 1)
@@ -655,7 +655,7 @@ the_subscriber_quota_refuses_a_further_connection :: proc(t: ^testing.T) {
 
 	log: Sink_Log
 	log.presence = make([dynamic]Presence_Update, context.temp_allocator)
-	sink := Event_Sink{&log, record_event}
+	sink := Event_Sink{user_data = &log, deliver = record_event}
 
 	_, first, _ := subscribe(&chambers, chamber, Client{chamber.id, "a", "A"}, sink, context.temp_allocator)
 	_, second, _ := subscribe(&chambers, chamber, Client{chamber.id, "b", "B"}, sink, context.temp_allocator)
@@ -678,7 +678,7 @@ submit_op_applies_broadcasts_and_appends :: proc(t: ^testing.T) {
 	log.ops = make([dynamic]Op_Applied, context.temp_allocator)
 	log.presence = make([dynamic]Presence_Update, context.temp_allocator)
 	subscriber_client := Client{chamber.id, "a", "A"}
-	_, subscriber, _ := subscribe(&chambers, chamber, subscriber_client, Event_Sink{&log, record_event}, context.temp_allocator)
+	_, subscriber, _ := subscribe(&chambers, chamber, subscriber_client, Event_Sink{user_data = &log, deliver = record_event}, context.temp_allocator)
 
 	seq, rejection := submit_op(&chambers, chamber, subscriber_client, Op{op_id = "op-1", type = .meta, meta = Meta_Patch{name = "  Hall  "}})
 
@@ -705,7 +705,7 @@ a_new_chamber_starts_with_the_skull_off :: proc(t: ^testing.T) {
 	log.ops = make([dynamic]Op_Applied, context.temp_allocator)
 	log.presence = make([dynamic]Presence_Update, context.temp_allocator)
 	member := Client{chamber.id, "a", "A"}
-	snapshot, subscriber, _ := subscribe(&chambers, chamber, member, Event_Sink{&log, record_event}, context.temp_allocator)
+	snapshot, subscriber, _ := subscribe(&chambers, chamber, member, Event_Sink{user_data = &log, deliver = record_event}, context.temp_allocator)
 
 	testing.expect_value(t, snapshot.meta.skull, false)
 	unsubscribe(&chambers, subscriber)
@@ -721,7 +721,7 @@ a_skull_toggle_is_applied_broadcast_and_projected :: proc(t: ^testing.T) {
 	log.ops = make([dynamic]Op_Applied, context.temp_allocator)
 	log.presence = make([dynamic]Presence_Update, context.temp_allocator)
 	member := Client{chamber.id, "a", "A"}
-	_, subscriber, _ := subscribe(&chambers, chamber, member, Event_Sink{&log, record_event}, context.temp_allocator)
+	_, subscriber, _ := subscribe(&chambers, chamber, member, Event_Sink{user_data = &log, deliver = record_event}, context.temp_allocator)
 
 	seq, rejection := submit_op(&chambers, chamber, member, Op{op_id = "skull-on", type = .meta, meta = Meta_Patch{skull = true}})
 	testing.expect_value(t, rejection, Op_Rejection.none)
@@ -771,8 +771,8 @@ a_rename_reaches_every_connection_and_later_snapshots :: proc(t: ^testing.T) {
 	alice_log.presence = make([dynamic]Presence_Update, context.temp_allocator)
 	bob_log.presence = make([dynamic]Presence_Update, context.temp_allocator)
 	alice := Client{chamber.id, "client-a", "Alice"}
-	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{&alice_log, record_event}, context.temp_allocator)
-	_, bob_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-b", "Bob"}, Event_Sink{&bob_log, record_event}, context.temp_allocator)
+	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{user_data = &alice_log, deliver = record_event}, context.temp_allocator)
+	_, bob_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-b", "Bob"}, Event_Sink{user_data = &bob_log, deliver = record_event}, context.temp_allocator)
 
 	renamed, rejection := rename_member(&chambers, alice, "  Ann ", context.temp_allocator)
 
@@ -789,7 +789,7 @@ a_rename_reaches_every_connection_and_later_snapshots :: proc(t: ^testing.T) {
 	}
 
 	unsubscribe(&chambers, bob_sub)
-	snapshot, carol_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-c", "Carol"}, Event_Sink{&bob_log, record_event}, context.temp_allocator)
+	snapshot, carol_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-c", "Carol"}, Event_Sink{user_data = &bob_log, deliver = record_event}, context.temp_allocator)
 
 	names := [dynamic]string{}
 	defer delete(names)

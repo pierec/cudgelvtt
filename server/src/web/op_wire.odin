@@ -90,9 +90,19 @@ Object_Patch_Wire :: struct {
 	props:  core.Props `json:",omitempty"`,
 }
 
-// A server-computed change to another object, carried on a delete event: a line end freed ([LINE-4b]) or a frame's child
-// released to the world ([FRAME-7b]).
-Effect_Wire :: struct {
+// A server-computed change to another object, carried on a delete event and told apart by its key: a line's ends after
+// a conversion ([LINE-4b]) or a frame's child released to the world ([FRAME-7b]).
+Effect_Wire :: union {
+	Line_Conversion_Wire,
+	Patch_Effect_Wire,
+}
+
+Line_Conversion_Wire :: struct {
+	id:     string,
+	points: []core.Line_End,
+}
+
+Patch_Effect_Wire :: struct {
 	id:    string,
 	patch: Object_Patch_Wire,
 }
@@ -101,7 +111,13 @@ effects_wire :: proc(effects: []core.Effect, allocator := context.allocator) -> 
 	wire := make([]Effect_Wire, len(effects), allocator)
 
 	for effect, index in effects {
-		wire[index] = Effect_Wire{effect.id, object_patch_wire(effect.patch)}
+		switch change in effect.change {
+		case core.Line_Conversion:
+			wire[index] = Line_Conversion_Wire{effect.id, change.points}
+
+		case core.Object_Patch:
+			wire[index] = Patch_Effect_Wire{effect.id, object_patch_wire(change)}
+		}
 	}
 
 	return wire

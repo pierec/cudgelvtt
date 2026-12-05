@@ -41,7 +41,7 @@ handle_signals :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: c
 		return
 	}
 
-	rejection := core.signal(chamber, client, incoming)
+	rejection := core.signal(state.chambers, chamber, client, incoming)
 	core.release_chamber(state.chambers, chamber)
 
 	switch rejection {

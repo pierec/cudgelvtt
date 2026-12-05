@@ -10,7 +10,7 @@ Beckon_Log :: struct {
 }
 
 @(private = "file")
-record_beckon :: proc(user_data: rawptr, event: Chamber_Event) {
+record_beckon :: proc(user_data: rawptr, event: Chamber_Event, _: rawptr) {
 	log := (^Beckon_Log)(user_data)
 
 	if sent, is_beckon := event.(Beckon_Sent); is_beckon {
@@ -35,13 +35,13 @@ beckon_reaches_every_connection_of_other_members_only :: proc(t: ^testing.T) {
 	alice_first, alice_second, bob_first, bob_second := beckon_log(), beckon_log(), beckon_log(), beckon_log()
 	alice := Client{chamber.id, "client-a", "Alice"}
 	bob := Client{chamber.id, "client-b", "Bob"}
-	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{&alice_first, record_beckon}, context.temp_allocator)
-	_, alice_again, _ := subscribe(&chambers, chamber, alice, Event_Sink{&alice_second, record_beckon}, context.temp_allocator)
-	_, bob_sub, _ := subscribe(&chambers, chamber, bob, Event_Sink{&bob_first, record_beckon}, context.temp_allocator)
-	_, bob_again, _ := subscribe(&chambers, chamber, bob, Event_Sink{&bob_second, record_beckon}, context.temp_allocator)
+	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{user_data = &alice_first, deliver = record_beckon}, context.temp_allocator)
+	_, alice_again, _ := subscribe(&chambers, chamber, alice, Event_Sink{user_data = &alice_second, deliver = record_beckon}, context.temp_allocator)
+	_, bob_sub, _ := subscribe(&chambers, chamber, bob, Event_Sink{user_data = &bob_first, deliver = record_beckon}, context.temp_allocator)
+	_, bob_again, _ := subscribe(&chambers, chamber, bob, Event_Sink{user_data = &bob_second, deliver = record_beckon}, context.temp_allocator)
 
 	stale_cookie := Client{chamber.id, "client-a", "Stale"}
-	rejection := signal(chamber, stale_cookie, Beckon{Beckon_Target{id = "well", x = 10.125, y = 20, w = 30, h = 40}})
+	rejection := signal(&chambers, chamber, stale_cookie, Beckon{Beckon_Target{id = "well", x = 10.125, y = 20, w = 30, h = 40}})
 
 	testing.expect_value(t, rejection, Signal_Rejection.none)
 	testing.expect_value(t, len(alice_first.sent), 0)
@@ -74,13 +74,13 @@ beckon_takes_no_seq_and_reaches_no_storage :: proc(t: ^testing.T) {
 	chamber := joined_chamber(t, &double, &chambers)
 
 	alice_log, bob_log := beckon_log(), beckon_log()
-	_, alice_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-a", "Alice"}, Event_Sink{&alice_log, record_beckon}, context.temp_allocator)
-	_, bob_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-b", "Bob"}, Event_Sink{&bob_log, record_beckon}, context.temp_allocator)
+	_, alice_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-a", "Alice"}, Event_Sink{user_data = &alice_log, deliver = record_beckon}, context.temp_allocator)
+	_, bob_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-b", "Bob"}, Event_Sink{user_data = &bob_log, deliver = record_beckon}, context.temp_allocator)
 	others_before := bob_log.others
 	seq_before := chamber.seq
 	objects_before := len(chamber.objects)
 
-	rejection := signal(chamber, Client{chamber.id, "client-a", "Alice"}, Beckon{Beckon_Target{x = 40, y = 30}})
+	rejection := signal(&chambers, chamber, Client{chamber.id, "client-a", "Alice"}, Beckon{Beckon_Target{x = 40, y = 30}})
 
 	testing.expect_value(t, rejection, Signal_Rejection.none)
 	testing.expect_value(t, len(bob_log.sent), 1)
@@ -101,9 +101,9 @@ beckon_without_an_open_stream_is_not_connected :: proc(t: ^testing.T) {
 	chamber := joined_chamber(t, &double, &chambers)
 
 	bob_log := beckon_log()
-	_, bob_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-b", "Bob"}, Event_Sink{&bob_log, record_beckon}, context.temp_allocator)
+	_, bob_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-b", "Bob"}, Event_Sink{user_data = &bob_log, deliver = record_beckon}, context.temp_allocator)
 
-	rejection := signal(chamber, Client{chamber.id, "client-a", "Alice"}, Beckon{Beckon_Target{x = 40, y = 30}})
+	rejection := signal(&chambers, chamber, Client{chamber.id, "client-a", "Alice"}, Beckon{Beckon_Target{x = 40, y = 30}})
 
 	testing.expect_value(t, rejection, Signal_Rejection.not_connected)
 	testing.expect_value(t, len(bob_log.sent), 0)
@@ -119,8 +119,8 @@ beckon_refuses_a_malformed_target :: proc(t: ^testing.T) {
 
 	alice_log, bob_log := beckon_log(), beckon_log()
 	alice := Client{chamber.id, "client-a", "Alice"}
-	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{&alice_log, record_beckon}, context.temp_allocator)
-	_, bob_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-b", "Bob"}, Event_Sink{&bob_log, record_beckon}, context.temp_allocator)
+	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{user_data = &alice_log, deliver = record_beckon}, context.temp_allocator)
+	_, bob_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-b", "Bob"}, Event_Sink{user_data = &bob_log, deliver = record_beckon}, context.temp_allocator)
 
 	malformed := []Beckon_Target {
 		{x = math.inf_f64(1), y = 2},
@@ -133,14 +133,14 @@ beckon_refuses_a_malformed_target :: proc(t: ^testing.T) {
 	}
 
 	for target in malformed {
-		testing.expect_value(t, signal(chamber, alice, Beckon{target}), Signal_Rejection.invalid_payload)
+		testing.expect_value(t, signal(&chambers, chamber, alice, Beckon{target}), Signal_Rejection.invalid_payload)
 	}
 
 	testing.expect_value(t, len(bob_log.sent), 0)
 
 	accepted := []Beckon_Target{{id = "ghost", x = -5, y = 0, w = 0, h = 0}, {x = -1e300, y = 2}}
 	for target in accepted {
-		testing.expect_value(t, signal(chamber, alice, Beckon{target}), Signal_Rejection.none)
+		testing.expect_value(t, signal(&chambers, chamber, alice, Beckon{target}), Signal_Rejection.none)
 	}
 
 	testing.expect_value(t, len(bob_log.sent), len(accepted))

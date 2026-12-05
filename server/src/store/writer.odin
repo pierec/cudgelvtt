@@ -203,8 +203,22 @@ Stored_Op :: struct {
 	ops:     []Stored_Op `json:",omitempty"`,
 }
 
+// A line conversion's ends, or a frame release's patch (ADR 0069). Rows written before carry a
+// conversion as a patch of the line's whole props.
 @(private = "file")
-Stored_Effect :: struct {
+Stored_Effect :: union {
+	Stored_Line_Conversion,
+	Stored_Patch_Effect,
+}
+
+@(private = "file")
+Stored_Line_Conversion :: struct {
+	id:     string,
+	points: []core.Line_End,
+}
+
+@(private = "file")
+Stored_Patch_Effect :: struct {
 	id:    string,
 	patch: Stored_Patch,
 }
@@ -242,7 +256,13 @@ stored_op :: proc(op: core.Op, effects: []core.Effect) -> Stored_Op {
 
 	stored.effects = make([]Stored_Effect, len(effects), context.temp_allocator)
 	for effect, index in effects {
-		stored.effects[index] = Stored_Effect{effect.id, stored_patch(effect.patch)}
+		switch change in effect.change {
+		case core.Line_Conversion:
+			stored.effects[index] = Stored_Line_Conversion{effect.id, change.points}
+
+		case core.Object_Patch:
+			stored.effects[index] = Stored_Patch_Effect{effect.id, stored_patch(change)}
+		}
 	}
 
 	stored.deleted = op.deleted

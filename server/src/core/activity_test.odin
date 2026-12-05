@@ -160,7 +160,7 @@ a_connected_members_rename_is_reported_even_to_the_same_name :: proc(t: ^testing
 	sink_log: Sink_Log
 	sink_log.presence = make([dynamic]Presence_Update, context.temp_allocator)
 	alice := Client{chamber.id, "client-a", "Alice"}
-	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{&sink_log, record_event}, context.temp_allocator)
+	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{user_data = &sink_log, deliver = record_event}, context.temp_allocator)
 
 	clear(&activity_records)
 	alicia, _ := rename_member(&chambers, alice, "Alicia", context.temp_allocator)

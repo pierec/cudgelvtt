@@ -334,15 +334,10 @@ clone_props :: proc(props: Props, allocator: runtime.Allocator) -> Props {
 		cloned := typed
 		cloned.color = strings.clone(typed.color, allocator)
 		cloned.label = strings.clone(typed.label, allocator)
-		cloned.points = clone_slice(typed.points, allocator)
+		cloned.points = clone_line_ends(typed.points, allocator)
 		cloned.bends = clone_slice(typed.bends, allocator)
 		listed, _ := decoration_set(typed.decorations)
 		cloned.decorations = ordered_decorations(listed, allocator)
-		for &end in cloned.points {
-			if attached, is_attached := &end.(Attached_End); is_attached {
-				attached.object = strings.clone(attached.object, allocator)
-			}
-		}
 		return cloned
 
 	case Image_Props:
@@ -365,6 +360,19 @@ clone_props :: proc(props: Props, allocator: runtime.Allocator) -> Props {
 	}
 
 	return nil
+}
+
+@(private)
+clone_line_ends :: proc(points: []Line_End, allocator: runtime.Allocator) -> []Line_End {
+	cloned := clone_slice(points, allocator)
+
+	for &end in cloned {
+		if attached, is_attached := &end.(Attached_End); is_attached {
+			attached.object = strings.clone(attached.object, allocator)
+		}
+	}
+
+	return cloned
 }
 
 @(private = "file")

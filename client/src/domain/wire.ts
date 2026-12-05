@@ -168,8 +168,16 @@ export interface ObjectPatch {
 
 export type PatchField = keyof ObjectPatch;
 
-// A server-computed change to another object, carried on a delete event ([ROOM-6b], [LINE-4b]).
-export interface Effect {
+// A server-computed change to another object, carried on a delete event and told apart by its key: a line's two ends
+// after the delete freed one or both of them ([LINE-4b]), or a patch such as a frame's release ([FRAME-7b]).
+export type Effect = LineConversion | PatchEffect;
+
+export interface LineConversion {
+  id: string;
+  points: LineEnd[];
+}
+
+export interface PatchEffect {
   id: string;
   patch: ObjectPatch;
 }

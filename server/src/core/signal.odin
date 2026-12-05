@@ -36,7 +36,7 @@ Signal_Rejection :: enum {
 
 // The caller holds the chamber. A signal reaches every connection of every other connected member
 // and nothing else: it takes no seq and touches neither the chamber's state nor its storage ([BECKON-7]).
-signal :: proc(chamber: ^Chamber, client: Client, incoming: Signal) -> Signal_Rejection {
+signal :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, incoming: Signal) -> Signal_Rejection {
 	switch kind in incoming {
 	case Beckon:
 		if !valid_beckon_target(kind.target) {
@@ -58,9 +58,12 @@ signal :: proc(chamber: ^Chamber, client: Client, incoming: Signal) -> Signal_Re
 		event = Beckon_Sent{client.client_id, name, kind.target}
 	}
 
+	broadcast := Broadcast{event = event}
+	defer end_broadcast(chambers, &broadcast)
+
 	for subscriber in chamber.subscribers {
 		if subscriber.client_id != client.client_id {
-			subscriber.sink.deliver(subscriber.sink.user_data, event)
+			deliver_broadcast(chambers, &broadcast, subscriber.sink)
 		}
 	}
 

@@ -40,11 +40,38 @@ Chamber_Event :: union {
 	Beckon_Sent,
 }
 
+// Turns an event into the adapter's own form once, for every sink it reaches ([ARCH-14]); the
+// adapter installs it at startup. An op's event is rendered before the op commits, and the op is
+// rejected when the rendering is larger than `max_op_event_bytes` ([SYNC-9c]); any other event
+// is rendered when it first reaches a sink. The core releases the rendering after the last
+// delivery, so a sink that keeps it must make it outlive that release. Both run with the chamber
+// held, on the thread that acted.
+Event_Renderer :: struct {
+	render:             proc(event: Chamber_Event) -> (rendered: rawptr, bytes: int),
+	release:            proc(rendered: rawptr),
+	max_op_event_bytes: int,
+}
+
+// Called once, before any thread uses the chambers.
+install_event_renderer :: proc(chambers: ^Chambers, renderer: Event_Renderer) {
+	chambers.renderer = renderer
+}
+
 // deliver runs on the broadcasting call stack with the chamber held, so it must neither block
 // nor call back into the core; an adapter queues the event and drops a subscriber later.
+// `rendered` is what the installed renderer made of the event, or nil without one.
 Event_Sink :: struct {
 	user_data: rawptr,
-	deliver:   proc(user_data: rawptr, event: Chamber_Event),
+	deliver:   proc(user_data: rawptr, event: Chamber_Event, rendered: rawptr),
+}
+
+// One event on its way to a chamber's subscribers, rendered at most once.
+@(private)
+Broadcast :: struct {
+	event:       Chamber_Event,
+	is_rendered: bool,
+	rendered:    rawptr,
+	bytes:       int,
 }
 
 Subscriber :: struct {
@@ -257,7 +284,7 @@ subscribe :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, sink: 
 	}
 
 	if first_connection {
-		broadcast_except(chamber, subscriber, presence_update(.join, client.client_id, name, chamber))
+		broadcast_except(chambers, chamber, subscriber, presence_update(.join, client.client_id, name, chamber))
 		report_activity(chambers, .member_present, chamber.id, Peer{client.client_id, name})
 	}
 
@@ -279,7 +306,7 @@ unsubscribe :: proc(chambers: ^Chambers, subscriber: ^Subscriber) {
 
 	client_id := subscriber.client_id
 	if leaving, last_connection := disconnect_client(chamber, client_id); last_connection {
-		broadcast_except(chamber, nil, presence_update(.leave, leaving.client_id, leaving.name, chamber))
+		broadcast_except(chambers, chamber, nil, presence_update(.leave, leaving.client_id, leaving.name, chamber))
 		report_activity(chambers, .member_absent, chamber.id, leaving)
 		delete(leaving.client_id, chambers.allocator)
 		delete(leaving.name, chambers.allocator)
@@ -354,7 +381,7 @@ rename_connected :: proc(chambers: ^Chambers, chamber: ^Chamber, renamed: Client
 		if connected.client_id == renamed.client_id {
 			delete(connected.name, chambers.allocator)
 			connected.name = strings.clone(renamed.name, chambers.allocator)
-			broadcast_except(chamber, nil, presence_update(.rename, renamed.client_id, renamed.name, chamber))
+			broadcast_except(chambers, chamber, nil, presence_update(.rename, renamed.client_id, renamed.name, chamber))
 			return
 		}
 	}
@@ -388,10 +415,46 @@ presence_update :: proc(status: Presence_Status, client_id: string, name: string
 }
 
 @(private)
-broadcast_except :: proc(chamber: ^Chamber, excluded: ^Subscriber, event: Chamber_Event) {
+broadcast_except :: proc(chambers: ^Chambers, chamber: ^Chamber, excluded: ^Subscriber, event: Chamber_Event) {
+	broadcast := Broadcast{event = event}
+	defer end_broadcast(chambers, &broadcast)
+
+	deliver_except(chambers, chamber, excluded, &broadcast)
+}
+
+@(private)
+deliver_except :: proc(chambers: ^Chambers, chamber: ^Chamber, excluded: ^Subscriber, broadcast: ^Broadcast) {
 	for subscriber in chamber.subscribers {
 		if subscriber != excluded {
-			subscriber.sink.deliver(subscriber.sink.user_data, event)
+			deliver_broadcast(chambers, broadcast, subscriber.sink)
 		}
 	}
+}
+
+@(private)
+deliver_broadcast :: proc(chambers: ^Chambers, broadcast: ^Broadcast, sink: Event_Sink) {
+	render_broadcast(chambers, broadcast)
+	sink.deliver(sink.user_data, broadcast.event, broadcast.rendered)
+}
+
+@(private)
+render_broadcast :: proc(chambers: ^Chambers, broadcast: ^Broadcast) {
+	if broadcast.is_rendered {
+		return
+	}
+
+	broadcast.is_rendered = true
+	if chambers.renderer.render != nil {
+		broadcast.rendered, broadcast.bytes = chambers.renderer.render(broadcast.event)
+	}
+}
+
+@(private)
+end_broadcast :: proc(chambers: ^Chambers, broadcast: ^Broadcast) {
+	if broadcast.is_rendered && chambers.renderer.release != nil {
+		chambers.renderer.release(broadcast.rendered)
+	}
+
+	broadcast.is_rendered = false
+	broadcast.rendered = nil
 }

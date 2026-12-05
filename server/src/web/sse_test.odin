@@ -39,3 +39,29 @@ an_op_frame_names_the_children_a_delete_removed :: proc(t: ^testing.T) {
 
 	testing.expect(t, strings.contains(frame, `"deleted":["scrap"]`), frame)
 }
+
+@(test)
+the_event_renderer_reports_the_size_of_the_frame_it_makes :: proc(t: ^testing.T) {
+	renderer := sse_event_renderer()
+	rendered, bytes := renderer.render(core.Presence_Update{.leave, "c1", "Alice", 1})
+	defer renderer.release(rendered)
+
+	frame := (^Sse_Frame)(rendered)
+	testing.expect_value(t, bytes, len(frame.bytes))
+	testing.expect_value(t, frame.references, 1)
+	testing.expect_value(t, renderer.max_op_event_bytes, SSE_MAX_QUEUED_BYTES)
+}
+
+@(test)
+a_line_conversion_is_sent_as_the_lines_ends :: proc(t: ^testing.T) {
+	ends := []core.Line_End{core.Free_End{110, 90}, core.Attached_End{"scrap"}}
+	effects := []core.Effect{{"rope", core.Line_Conversion{ends}}, {"chest", core.Object_Patch{parent = "", x = 140, y = 120}}}
+
+	renderer := sse_event_renderer()
+	rendered, _ := renderer.render(core.Op_Applied{7, "c1", core.Op{op_id = "o1", type = .delete, id = "hall"}, effects})
+	defer renderer.release(rendered)
+
+	frame := string((^Sse_Frame)(rendered).bytes)
+	expected := `"effects":[{"id":"rope","points":[{"dx":110,"dy":90},{"object":"scrap"}]},{"id":"chest","patch":{"parent":"","x":140,"y":120}}]`
+	testing.expect(t, strings.contains(frame, expected), frame)
+}

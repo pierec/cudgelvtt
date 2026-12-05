@@ -1,5 +1,6 @@
 package core
 
+import "base:runtime"
 import "core:slice"
 import "core:strings"
 import "core:time"
@@ -46,8 +47,20 @@ Op_Applied :: struct {
 }
 
 Effect :: struct {
-	id:    string,
-	patch: Object_Patch,
+	id:     string,
+	change: Effect_Change,
+}
+
+// A line conversion, or a frame's release as the patch it makes ([FRAME-7b]).
+Effect_Change :: union {
+	Line_Conversion,
+	Object_Patch,
+}
+
+// A line's two ends after a delete freed one or both of them; its other props stay as they were
+// ([LINE-4b], [LINE-4d]).
+Line_Conversion :: struct {
+	points: []Line_End,
 }
 
 // What an applied op leaves in the chamber's state, so storage writes it without re-deriving it.
@@ -76,6 +89,7 @@ Op_Rejection :: enum {
 	unknown_image,
 	object_quota_exceeded,
 	state_quota_exceeded,
+	event_too_large,
 	storage_failed,
 }
 
@@ -191,7 +205,13 @@ submit_object_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client,
 		return nil, .none
 	}
 
-	return record_op(chambers, chamber, client, applied, touched_change(chamber, touched), effects), .none
+	event, too_large := rendered_op_event(chambers, chamber, client, applied, effects)
+	if too_large != .none {
+		roll_back(chambers, chamber, touched)
+		return nil, too_large
+	}
+
+	return record_op(chambers, chamber, &event, touched_change(chamber, touched)), .none
 }
 
 // Applies the ops in order, each against the state the ones before it left ([OPS-12b]); a rejected
@@ -237,7 +257,13 @@ submit_batch :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op:
 	applied := op
 	applied.ops = applied_ops[:]
 
-	return record_op(chambers, chamber, client, applied, touched_change(chamber, touched)), .none
+	event, too_large := rendered_op_event(chambers, chamber, client, applied, nil)
+	if too_large != .none {
+		roll_back(chambers, chamber, touched)
+		return nil, too_large
+	}
+
+	return record_op(chambers, chamber, &event, touched_change(chamber, touched)), .none
 }
 
 // A later op in the batch may replace or drop the objects an earlier one stored, so its applied
@@ -254,7 +280,7 @@ batch_entry :: proc(applied: Op, effects: []Effect) -> Op {
 	if applied.type == .delete {
 		entry.effects = make([]Effect, len(effects), context.temp_allocator)
 		for effect, index in effects {
-			entry.effects[index] = Effect{strings.clone(effect.id, context.temp_allocator), clone_patch(effect.patch, context.temp_allocator)}
+			entry.effects[index] = clone_effect(effect, context.temp_allocator)
 		}
 
 		entry.deleted = make([]string, len(applied.deleted), context.temp_allocator)
@@ -264,6 +290,21 @@ batch_entry :: proc(applied: Op, effects: []Effect) -> Op {
 	}
 
 	return entry
+}
+
+@(private = "file")
+clone_effect :: proc(effect: Effect, allocator: runtime.Allocator) -> Effect {
+	cloned := Effect{id = strings.clone(effect.id, allocator)}
+
+	switch change in effect.change {
+	case Line_Conversion:
+		cloned.change = Line_Conversion{clone_line_ends(change.points, allocator)}
+
+	case Object_Patch:
+		cloned.change = clone_patch(change, allocator)
+	}
+
+	return cloned
 }
 
 @(private = "file")
@@ -641,8 +682,8 @@ release_object :: proc(chambers: ^Chambers, chamber: ^Chamber, deleted: Object, 
 	effects := make([dynamic]Effect, 0, len(staying_lines), context.temp_allocator)
 	for line_id in staying_lines {
 		object := chamber.objects[line_id]
-		if freed, attached := freed_line(object.props.(Line_Props), world_anchor(chamber, object), going); attached {
-			append(&effects, Effect{object.id, Object_Patch{props = freed}})
+		if points, attached := freed_ends(object.props.(Line_Props), world_anchor(chamber, object), going); attached {
+			append(&effects, Effect{object.id, Line_Conversion{points}})
 		}
 	}
 
@@ -674,7 +715,8 @@ release_frame_children :: proc(chambers: ^Chambers, chamber: ^Chamber, frame: Ob
 @(private = "file")
 Going_Centers :: map[string][2]f64
 
-// Applies each effect to the object it names, in id order, so the effects carry the props as stored.
+// Applies each effect to the object it names, in id order. The effects then borrow the ids and
+// ends as stored, since the objects they were computed from are gone.
 @(private = "file")
 apply_effects :: proc(chambers: ^Chambers, chamber: ^Chamber, effects: []Effect, touched: ^Touched) -> []Effect {
 	slice.sort_by(effects, proc(a, b: Effect) -> bool {
@@ -684,17 +726,35 @@ apply_effects :: proc(chambers: ^Chambers, chamber: ^Chamber, effects: []Effect,
 	for &effect in effects {
 		touch(touched, chamber, effect.id)
 		current := chamber.objects[effect.id]
-		stored := clone_object(patched_object(current, effect.patch), chambers.allocator)
+		stored := clone_object(effected_object(current, effect.change), chambers.allocator)
 		drop_object(chambers, chamber, current)
 		place_object(chambers, chamber, stored)
 
 		effect.id = stored.id
-		if effect.patch.props != nil {
-			effect.patch.props = stored.props
+		if _, converted := effect.change.(Line_Conversion); converted {
+			effect.change = Line_Conversion{stored.props.(Line_Props).points}
 		}
 	}
 
 	return effects
+}
+
+@(private = "file")
+effected_object :: proc(object: Object, change: Effect_Change) -> Object {
+	switch typed in change {
+	case Line_Conversion:
+		line := object.props.(Line_Props)
+		line.points = typed.points
+
+		converted := object
+		converted.props = line
+		return converted
+
+	case Object_Patch:
+		return patched_object(object, typed)
+	}
+
+	return object
 }
 
 // The update as it applied, its props in the order the object stores them ([OBJ-14e]); a later op in
@@ -711,12 +771,12 @@ applied_update :: proc(op: Op, patch: Object_Patch) -> Op {
 	return applied
 }
 
+// The line's ends with each one attached to a going object freed at its center.
 @(private = "file")
-freed_line :: proc(line: Line_Props, anchor: [2]f64, going: Going_Centers) -> (freed: Line_Props, attached: bool) {
-	freed = line
-	freed.points = slice.clone(line.points, context.temp_allocator)
+freed_ends :: proc(line: Line_Props, anchor: [2]f64, going: Going_Centers) -> (points: []Line_End, attached: bool) {
+	points = slice.clone(line.points, context.temp_allocator)
 
-	for &end in freed.points {
+	for &end in points {
 		attachment, is_attached := end.(Attached_End)
 		if !is_attached {
 			continue
@@ -728,7 +788,7 @@ freed_line :: proc(line: Line_Props, anchor: [2]f64, going: Going_Centers) -> (f
 		}
 	}
 
-	return freed, attached
+	return points, attached
 }
 
 @(private = "file")
@@ -767,30 +827,34 @@ update_meta :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: 
 		return nil, .invalid_payload
 	}
 
-	name: string
+	meta := Meta_Patch{skull = patch.skull}
 	if listed, has_name := patch.name.?; has_name {
 		trimmed, name_ok := trimmed_within(listed, MAX_CHAMBER_NAME_LENGTH)
 		if !name_ok {
 			return nil, .invalid_name
 		}
 
-		name = trimmed
+		meta.name = trimmed
 	}
 
 	applied := op
-	applied.meta = Meta_Patch{skull = patch.skull}
+	applied.meta = meta
 
-	if patch.name != nil {
+	event, too_large := rendered_op_event(chambers, chamber, client, applied, nil)
+	if too_large != .none {
+		return nil, too_large
+	}
+
+	if name, renamed := meta.name.?; renamed {
 		delete(chamber.meta.name, chambers.allocator)
 		chamber.meta.name = strings.clone(name, chambers.allocator)
-		applied.meta = Meta_Patch{name = chamber.meta.name, skull = patch.skull}
 	}
 
 	if skull, has_skull := patch.skull.?; has_skull {
 		chamber.meta.skull = skull
 	}
 
-	return record_op(chambers, chamber, client, applied, Projection_Change{meta = chamber.meta}), .none
+	return record_op(chambers, chamber, &event, Projection_Change{meta = chamber.meta}), .none
 }
 
 @(private = "file")
@@ -807,15 +871,34 @@ next_z :: proc(chamber: ^Chamber) -> int {
 	return highest + 1
 }
 
+// An op's event is rendered before anything commits the op, whether or not anyone is subscribed,
+// under the seq the op takes if it commits. An op whose event is too large to send is rejected
+// ([SYNC-9c], [ARCH-14]), and the caller puts back what it changed.
 @(private = "file")
-record_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op, change: Projection_Change, effects: []Effect = nil) -> i64 {
-	chamber.seq += 1
-	applied := Op_Applied{chamber.seq, client.client_id, op, effects}
+rendered_op_event :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op, effects: []Effect) -> (event: Broadcast, rejection: Op_Rejection) {
+	event = Broadcast{event = Op_Applied{chamber.seq + 1, client.client_id, op, effects}}
+	render_broadcast(chambers, &event)
+
+	if rejection = event_size_rejection(chambers, event.bytes); rejection != .none {
+		end_broadcast(chambers, &event)
+	}
+
+	return event, rejection
+}
+
+// Commits the op whose event rendered_op_event rendered: it takes its seq, goes to storage, and
+// its event reaches every subscriber.
+@(private = "file")
+record_op :: proc(chambers: ^Chambers, chamber: ^Chamber, event: ^Broadcast, change: Projection_Change) -> i64 {
+	defer end_broadcast(chambers, event)
+
+	applied := event.event.(Op_Applied)
+	chamber.seq = applied.seq
 
 	now := chambers.residency.clock()
-	remember_applied(&chamber.recent_ops, Applied_Op_Id{client.client_id, op.op_id, chamber.seq, now}, now, chambers.allocator)
+	remember_applied(&chamber.recent_ops, Applied_Op_Id{applied.client_id, applied.op.op_id, applied.seq, now}, now, chambers.allocator)
 	chambers.storage.append_op(chambers.storage.user_data, chamber.id, applied, change)
-	broadcast_except(chamber, nil, applied)
+	deliver_except(chambers, chamber, nil, event)
 
-	return chamber.seq
+	return applied.seq
 }

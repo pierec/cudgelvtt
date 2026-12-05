@@ -70,6 +70,7 @@ Error_Body :: struct {
 // Serves until SIGTERM or SIGINT, then runs on_stop, which is expected to end the process.
 serve :: proc(chambers: ^core.Chambers, gate: core.Creation_Gate, config: Web_Config, endpoint: net.Endpoint, on_stop: Stop_Handler) -> net.Network_Error {
 	state := Web_State{chambers, gate, config}
+	core.install_event_renderer(chambers, sse_event_renderer())
 
 	server := httpd.Server{handler = handle_request, user_data = &state, new_request_id = new_request_id, limits = config.limits}
 	httpd.listen(&server, endpoint) or_return

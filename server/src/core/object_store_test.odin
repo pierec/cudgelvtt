@@ -200,11 +200,11 @@ each_delete_in_a_batch_frees_the_line_ends_its_object_held :: proc(t: ^testing.T
 	ops := double.appended[len(double.appended) - 1].op.ops
 	testing.expect_value(t, len(ops), 2)
 	if len(ops) == 2 && len(ops[0].effects) == 1 && len(ops[1].effects) == 1 {
-		first := ops[0].effects[0].patch.props.(Line_Props).points
+		first := ops[0].effects[0].change.(Line_Conversion).points
 		testing.expect_value(t, first[0].(Free_End), Free_End{16, 22})
 		testing.expect_value(t, first[1].(Attached_End).object, "b")
 
-		second := ops[1].effects[0].patch.props.(Line_Props).points
+		second := ops[1].effects[0].change.(Line_Conversion).points
 		testing.expect_value(t, second[0].(Free_End), Free_End{16, 22})
 		testing.expect_value(t, second[1].(Free_End), Free_End{115, 22})
 	} else {

@@ -95,6 +95,7 @@ Chambers :: struct {
 	random_bytes: Random_Bytes,
 	residency:    Residency,
 	report:       Activity_Report,
+	renderer:     Event_Renderer,
 	count:        int,
 	loaded:       map[string]^Chamber,
 	allocator:    runtime.Allocator,

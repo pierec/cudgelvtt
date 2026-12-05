@@ -44,10 +44,20 @@ describe("line ends", () => {
       peers: [],
     });
 
-    const freed = { ...line("l", 0, 0, [{ dx: 500, dy: 0 }, { dx: 50, dy: 30 }]).props };
-    applyOpEvent(model, opEvent(2, { op_id: "d", type: "delete", id: "n" }, [{ id: "l", patch: { props: freed } }]));
+    applyOpEvent(model, opEvent(2, { op_id: "d", type: "delete", id: "n" }, [{ id: "l", points: [{ dx: 500, dy: 0 }, { dx: 50, dy: 30 }] }]));
 
     expect(lineEnds(model.objects.get("l") as never, model.objects)).toEqual([{ x: 500, y: 0 }, { x: 50, y: 30 }]);
+  });
+
+  it("keeps a freed line's other props", () => {
+    const model = createModel();
+    const plain = line("l", 0, 0, [{ dx: 500, dy: 0 }, { object: "n" }], {}, [{ dx: 100, dy: 50 }]);
+    const labelled = { ...plain, props: { ...plain.props, label: "North road", weight: "bold" as const } };
+    applySnapshot(model, { client_id: "me", meta: { name: "", skull: false }, seq: 1, objects: [note("n", 0, 0), labelled], peers: [] });
+
+    applyOpEvent(model, opEvent(2, { op_id: "d", type: "delete", id: "n" }, [{ id: "l", points: [{ dx: 500, dy: 0 }, { dx: 15, dy: 20 }] }]));
+
+    expect(model.objects.get("l")).toEqual({ ...labelled, props: { ...labelled.props, points: [{ dx: 500, dy: 0 }, { dx: 15, dy: 20 }] } });
   });
 
   it("compares ends by attachment and offset", () => {

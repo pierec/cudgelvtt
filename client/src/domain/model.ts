@@ -189,7 +189,20 @@ export function applyToObjects(objects: Map<string, BoardObject>, op: AppliedOp,
   }
 
   for (const effect of effects) {
+    applyEffect(objects, effect);
+  }
+}
+
+// A line conversion sets the line's ends and keeps its other props ([LINE-4b]); any other effect is a patch.
+function applyEffect(objects: Map<string, BoardObject>, effect: Effect): void {
+  if (!("points" in effect)) {
     patchObject(objects, effect.id, effect.patch);
+    return;
+  }
+
+  const line = objects.get(effect.id);
+  if (line?.kind === "line") {
+    objects.set(effect.id, { ...line, props: { ...line.props, points: effect.points } });
   }
 }
 

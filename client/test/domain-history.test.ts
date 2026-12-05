@@ -128,7 +128,7 @@ describe("undo and redo", () => {
     await nextTask();
     echo(deletion, [
       { id: "n", patch: { parent: "", x: 110, y: 110 } },
-      { id: "l", patch: { props: { ...line("l", 0, 0, []).props, points: [{ dx: 0, dy: 0 }, { dx: 200, dy: 200 }] } } },
+      { id: "l", points: [{ dx: 0, dy: 0 }, { dx: 200, dy: 200 }] },
     ]);
 
     history.undo();
@@ -141,6 +141,20 @@ describe("undo and redo", () => {
         { type: "update", id: "l", kind: "line", patch: { props: { points: [{ dx: 0, dy: 0 }, { object: "r" }] } } },
       ],
     });
+  });
+
+  it("restores a freed line with all its props", async () => {
+    const plain = line("l", 0, 0, [{ dx: 0, dy: 0 }, { object: "n" }]);
+    const labelled = { ...plain, props: { ...plain.props, label: "North road" } };
+    const { history, sent, echo } = board(note("n", 10, 10), labelled);
+
+    const deletion = { op_id: "act-x", type: "delete", id: "n" } as const;
+    history.action(deletion.op_id);
+    await nextTask();
+    echo(deletion, [{ id: "l", points: [{ dx: 0, dy: 0 }, { dx: 25, dy: 30 }] }]);
+
+    history.undo();
+    expect(sent[0]).toMatchObject({ type: "batch", ops: [{ type: "add", object: note("n", 10, 10) }, { type: "update", id: "l", kind: "line", patch: { props: labelled.props } }] });
   });
 
   it("sends a step's inverses in reverse as one batch", async () => {

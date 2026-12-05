@@ -45,6 +45,17 @@ state_quota_rejection :: proc(chambers: ^Chambers, chamber: ^Chamber, bytes_befo
 	return .none
 }
 
+// [SYNC-9c], by the size of the op's event as the installed renderer made it, against the limit
+// that renderer names: only the adapter knows what an event becomes on its wire ([ARCH-14]).
+@(private)
+event_size_rejection :: proc(chambers: ^Chambers, event_bytes: int) -> Op_Rejection {
+	if chambers.renderer.render != nil && event_bytes > chambers.renderer.max_op_event_bytes {
+		return .event_too_large
+	}
+
+	return .none
+}
+
 // [MEM-1e].
 @(private)
 subscriber_quota_rejection :: proc(chambers: ^Chambers, chamber: ^Chamber) -> Subscribe_Rejection {
