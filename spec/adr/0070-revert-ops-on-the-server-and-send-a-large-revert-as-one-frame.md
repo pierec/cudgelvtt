@@ -1,6 +1,6 @@
 # 0070. Revert ops on the server and send a large revert as one frame
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-05
 
 ## Context
