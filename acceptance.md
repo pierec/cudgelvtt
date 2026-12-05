@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 698/707. Scenarios passing: 1358/1367.
+IDs green: 707/707. Scenarios passing: 1369/1369.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -269,7 +269,7 @@ IDs green: 698/707. Scenarios passing: 1358/1367.
 | SYNC-9 | GREEN | 2 | http |
 | SYNC-9b | GREEN | 1 | http |
 | SYNC-9c | GREEN | 1 | http |
-| SYNC-9d | RED | 2 | http, ui |
+| SYNC-9d | GREEN | 2 | http, ui |
 | SYNC-9e | GREEN | 1 | http |
 | SYNC-9f | GREEN | 1 | http |
 | SYNC-10 | GREEN | 1 | ui |
@@ -303,16 +303,16 @@ IDs green: 698/707. Scenarios passing: 1358/1367.
 | SYNC-16f | GREEN | 1 | ui |
 | SYNC-16g | GREEN | 2 | ui |
 | UNDO-1 | GREEN | 3 | ui |
-| UNDO-2 | GREEN | 2 | ui |
+| UNDO-2 | GREEN | 3 | ui |
 | UNDO-3 | GREEN | 5 | ui |
-| UNDO-4 | RED | 3 | ui |
+| UNDO-4 | GREEN | 3 | ui |
 | UNDO-5 | GREEN | 1 | ui |
 | UNDO-6 | GREEN | 4 | ui |
-| UNDO-7 | RED | 3 | ui |
+| UNDO-7 | GREEN | 3 | ui |
 | UNDO-7d | GREEN | 4 | ui |
-| UNDO-7c | RED | 4 | ui |
+| UNDO-7c | GREEN | 4 | ui |
 | UNDO-7e | GREEN | 1 | ui |
-| UNDO-8 | GREEN | 3 | ui |
+| UNDO-8 | GREEN | 4 | ui |
 | UNDO-8b | GREEN | 1 | ui |
 | UNDO-9 | GREEN | 1 | ui |
 | UNDO-11 | GREEN | 1 | ui |
@@ -324,10 +324,10 @@ IDs green: 698/707. Scenarios passing: 1358/1367.
 | UNDO-14c | GREEN | 1 | ui |
 | UNDO-16 | GREEN | 1 | ui |
 | UNDO-16b | GREEN | 1 | ui |
-| UNDO-17 | RED | 1 | ui |
-| UNDO-18 | RED | 1 | ui |
-| UNDO-19 | RED | 2 | ui |
-| UNDO-20 | RED | 1 | ui |
+| UNDO-17 | GREEN | 1 | ui |
+| UNDO-18 | GREEN | 1 | ui |
+| UNDO-19 | GREEN | 2 | ui |
+| UNDO-20 | GREEN | 2 | ui |
 | PER-1 | GREEN | 2 | http |
 | PER-2 | GREEN | 1 | http |
 | PER-2b | GREEN | 3 | http |
@@ -352,7 +352,7 @@ IDs green: 698/707. Scenarios passing: 1358/1367.
 | MEM-1e | GREEN | 1 | http |
 | MEM-1f | GREEN | 1 | http |
 | MEM-1h | GREEN | 3 | http |
-| MEM-1l | RED | 1 | ui |
+| MEM-1l | GREEN | 1 | ui |
 | MEM-1g | GREEN | 1 | http |
 | MEM-1i | GREEN | 1 | http |
 | MEM-1j | GREEN | 4 | http |
@@ -1058,7 +1058,7 @@ IDs green: 698/707. Scenarios passing: 1358/1367.
 | mem.feature | A long label counts toward the state quota | PASS |
 | mem.feature | Deleting a note frees state quota | PASS |
 | mem.feature | A chamber over a lowered state quota takes a shrinking edit | PASS |
-| mem.feature | An undo past the revert memory is discarded with a notice | FAIL |
+| mem.feature | An undo past the revert memory is discarded with a notice | PASS |
 | mem.feature | The oldest revert records are dropped first | PASS |
 | mem.feature | A revert record larger than the limit is not kept | PASS |
 | mem.feature | Records of adds count toward the revert memory | PASS |
@@ -2044,15 +2044,15 @@ IDs green: 698/707. Scenarios passing: 1358/1367.
 | undo.feature | A rejected op stays out of the history | PASS |
 | undo.feature | A bulk delete is one undo step | PASS |
 | undo.feature | A bulk delete of a room with its child restores the child inside | PASS |
-| undo.feature | Undo sends a revert of the step's op | FAIL |
-| undo.feature | Redo sends a revert of the undo | FAIL |
-| undo.feature | Undo after a redo sends a revert of the redo | FAIL |
+| undo.feature | Undo sends a revert of the step's op | PASS |
+| undo.feature | Redo sends a revert of the undo | PASS |
+| undo.feature | Undo after a redo sends a revert of the redo | PASS |
 | undo.feature | Undoing an add removes the object | PASS |
 | undo.feature | Undoing a move restores the position | PASS |
 | undo.feature | A later edit by someone else blocks the undo | PASS |
 | undo.feature | Undoing a delete restores the object | PASS |
 | undo.feature | Undoing an image delete restores the picture | PASS |
-| undo.feature | Undoing a delete of more than a mebibyte restores every note | FAIL |
+| undo.feature | Undoing a delete of more than a mebibyte restores every note | PASS |
 | undo.feature | Undoing a room delete restores its children | PASS |
 | undo.feature | Undoing a room delete restores a line between its children | PASS |
 | undo.feature | Undoing a room delete restores a child's freed line | PASS |
@@ -2060,7 +2060,7 @@ IDs green: 698/707. Scenarios passing: 1358/1367.
 | undo.feature | A re-added child blocks the room delete undo | PASS |
 | undo.feature | Undoing a room delete re-attaches lines | PASS |
 | undo.feature | Undoing a POI delete re-attaches lines | PASS |
-| undo.feature | Undoing a delete that freed long-labelled lines re-attaches them | FAIL |
+| undo.feature | Undoing a delete that freed long-labelled lines re-attaches them | PASS |
 | undo.feature | A move of a freed line end blocks the delete undo | PASS |
 | undo.feature | Redo re-applies an undone move | PASS |
 | undo.feature | Redo deletes the restored children | PASS |
@@ -2068,7 +2068,7 @@ IDs green: 698/707. Scenarios passing: 1358/1367.
 | undo.feature | History keeps the latest 100 steps | PASS |
 | undo.feature | A step on an object someone else deleted is discarded | PASS |
 | undo.feature | A later edit by someone else blocks the redo | PASS |
-| undo.feature | An undo blocked by an edit becomes possible once that edit is undone | FAIL |
+| undo.feature | An undo blocked by an edit becomes possible once that edit is undone | PASS |
 | undo.feature | An edit by someone else to another object leaves the step undoable | PASS |
 | undo.feature | A rejected undo is discarded with a notice | PASS |
 | undo.feature | Renaming the chamber is not undoable | PASS |
@@ -2079,7 +2079,9 @@ IDs green: 698/707. Scenarios passing: 1358/1367.
 | undo.feature | Redo re-applies a group move | PASS |
 | undo.feature | A group move by someone else blocks the undo | PASS |
 | undo.feature | A cancelled action leaves no undo step | PASS |
-| undo.feature | Undo during an unanswered edit does nothing | FAIL |
-| undo.feature | Undo after a resync reverts the step | FAIL |
+| undo.feature | Undo during an unanswered edit does nothing | PASS |
+| undo.feature | Undo after a resync reverts the step | PASS |
+| undo.feature | An action whose echo a reconnect lost becomes a step | PASS |
+| undo.feature | An undo whose echo a reconnect lost can be redone | PASS |
 | undo.feature | One undo restores two merged edits | PASS |
 | undo.feature | Undoing a decoration toggle restores the line's decorations | PASS |
