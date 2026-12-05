@@ -1,6 +1,6 @@
 @undo
 Feature: Undo and redo
-  Each tab can undo its own actions. Undo is sent to the server as ordinary ops.
+  Each tab can undo its own actions. Undo asks the server to revert the op that made the step.
 
   Background:
     Given a board open for Alice in a new chamber
@@ -40,7 +40,7 @@ Feature: Undo and redo
     And "B" remains on Alice's board
     And Alice's undo depth is 0
 
-  @UNDO-3b @ui
+  @UNDO-7d @ui
   Scenario: A bulk delete of a room with its child restores the child inside
     Given a rect room "Hall" at (100, 100) sized 40 by 20
     And a note "Scrap" at (5, 6) inside "Hall"
@@ -50,10 +50,18 @@ Feature: Undo and redo
     Then "Scrap" is a child of "Hall" in Alice's model
 
   @UNDO-4 @ui
-  Scenario: Undo sends an ordinary op with a new op id
+  Scenario: Undo sends a revert of the step's op
     Given Alice placed a note "Scrap"
     When Alice presses undo
-    Then Alice's last op sent is a delete of "Scrap"
+    Then Alice's last op sent is a revert of the op that placed "Scrap"
+    And that op has a new op id
+
+  @UNDO-4 @ui
+  Scenario: Redo sends a revert of the undo
+    Given Alice placed a note "Scrap"
+    And Alice pressed undo
+    When Alice presses redo
+    Then Alice's last op sent is a revert of the undo
     And that op has a new op id
 
   @UNDO-5 @ui
@@ -96,6 +104,14 @@ Feature: Undo and redo
     When Alice presses undo
     Then the image "Map" loads successfully
 
+  @UNDO-7 @SYNC-9d @ui
+  Scenario: Undoing a delete of more than a mebibyte restores every note
+    Given 12 notes with 100000 characters of text each
+    And Alice selected every note
+    And Alice deleted the selection
+    When Alice presses undo
+    Then every note is back in Alice's model with its text
+
   @UNDO-7d @ui
   Scenario: Undoing a room delete restores its children
     Given a rect room "Hall" at (100, 100) sized 40 by 20
@@ -105,25 +121,17 @@ Feature: Undo and redo
     Then "Scrap" is a child of "Hall" in Alice's model
     And "Scrap" is at (5, 6) in Alice's model
 
-  @UNDO-7d @UNDO-15 @ui
-  Scenario: Undoing a room delete sends one batch, room first
-    Given a rect room "Hall" at (100, 100) sized 40 by 20
-    And a note "Scrap" at (5, 6) inside "Hall"
-    And Alice deleted "Hall"
-    When Alice presses undo
-    Then Alice sent exactly 1 op during the gesture
-    And Alice's last op sent is a batch of 2 adds
-    And that batch adds "Hall" before "Scrap"
-
   @UNDO-7d @ui
-  Scenario: Undoing a room delete restores its lines after their objects
+  Scenario: Undoing a room delete restores a line between its children
     Given the line "Rope" sorts before the note "Scrap" by id
-    And a rect room "Hall" at (100, 100) sized 40 by 20
+    And a rect room "Hall" at (100, 100) sized 60 by 20
     And a note "Scrap" at (5, 6) sized 10 by 10 inside "Hall"
-    And a line "Rope" from "Scrap" to "Hall" inside "Hall"
+    And a note "Stool" at (40, 6) sized 10 by 10 inside "Hall"
+    And a line "Rope" from "Scrap" to "Stool" inside "Hall"
     And Alice deleted "Hall"
     When Alice presses undo
-    Then that batch adds "Hall, Scrap, Rope" in that order
+    Then the first end of "Rope" is attached to "Scrap" in Alice's model
+    And the last end of "Rope" is attached to "Stool" in Alice's model
 
   @UNDO-7d @UNDO-7c @mapping @ui
   Scenario: Undoing a room delete restores a child's freed line
@@ -171,6 +179,16 @@ Feature: Undo and redo
     And Alice deleted "Gate"
     When Alice presses undo
     Then the last end of "Rope" is attached to "Gate" in Alice's model
+
+  @UNDO-7c @ui
+  Scenario: Undoing a delete that freed long-labelled lines re-attaches them
+    Given a POI "Gate" at (150, 120) sized 10 by 10
+    And a line "Rope" from (200, 160) to "Gate" with a 150000-character label
+    And a line "Cord" from (100, 160) to "Gate" with a 150000-character label
+    And Alice deleted "Gate"
+    When Alice presses undo
+    Then the last end of "Rope" is attached to "Gate" in Alice's model
+    And the last end of "Cord" is attached to "Gate" in Alice's model
 
   @UNDO-14 @mapping @ui
   Scenario: A move of a freed line end blocks the delete undo
@@ -233,6 +251,17 @@ Feature: Undo and redo
     And "Scrap" is at (200, 150) in Alice's model
     And Alice's redo depth is 0
 
+  @UNDO-17 @ui
+  Scenario: An undo blocked by an edit becomes possible once that edit is undone
+    Given a board open for Bob in the same chamber
+    And a note "Scrap" at (40, 40)
+    And Alice dragged "Scrap" to (150, 120)
+    And Bob dragged "Scrap" to (200, 150)
+    And Bob pressed undo
+    When Alice presses undo
+    Then "Scrap" is at (40, 40) in Alice's model
+    And Alice has no notices
+
   @UNDO-14c @ui
   Scenario: An edit by someone else to another object leaves the step undoable
     Given a board open for Bob in the same chamber
@@ -253,17 +282,6 @@ Feature: Undo and redo
     When Alice presses undo
     Then Alice's undo depth is 0
     And Alice has 1 notice
-
-  @UNDO-11 @ui
-  Scenario: A rejected op stops the rest of its step
-    Given a rect room "Hall" at (100, 100) sized 40 by 20
-    And a note "A" at (5, 6) inside "Hall"
-    And a note "B" at (15, 6) inside "Hall"
-    And Alice selected "A, B"
-    And Alice dragged the selection out of "Hall"
-    And another member deleted "Hall"
-    When Alice presses undo
-    Then Alice sent exactly 1 op during the gesture
 
   @UNDO-12 @ui
   Scenario: Renaming the chamber is not undoable
@@ -292,17 +310,7 @@ Feature: Undo and redo
     Then "Scrap" remains on Alice's board
     And Alice's undo depth is 1
 
-  @UNDO-15 @ui
-  Scenario: Undoing a group move sends one batch
-    Given a note "A" at (10, 10)
-    And a note "B" at (150, 10)
-    And Alice selected "A, B"
-    And Alice dragged the selection by (0, 120)
-    When Alice presses undo
-    Then Alice sent exactly 1 op during the gesture
-    And Alice's last op sent is a batch of 2 updates
-
-  @UNDO-6 @UNDO-15 @ui
+  @UNDO-6 @ui
   Scenario: Undoing a group move returns every object
     Given a note "A" at (10, 10)
     And a note "B" at (150, 10)
@@ -311,7 +319,7 @@ Feature: Undo and redo
     When Alice presses undo
     Then "B" is at (150, 10) in Alice's model
 
-  @UNDO-8 @UNDO-15 @ui
+  @UNDO-8 @ui
   Scenario: Redo re-applies a group move
     Given a note "A" at (10, 10)
     And a note "B" at (150, 10)
@@ -341,6 +349,18 @@ Feature: Undo and redo
     And Alice's held ops go through
     Then Alice sent exactly 1 op during the gesture
     And Alice's undo depth is 1
+
+  @UNDO-19 @ui
+  Scenario: Undo during an unanswered edit does nothing
+    Given a note "Scrap" at (40, 40)
+    And Alice dragged "Scrap" to (100, 80)
+    And Alice's op requests are held
+    When Alice drags "Scrap" to (150, 120)
+    And Alice requests undo
+    And Alice's held ops go through
+    Then Alice sent exactly 1 op during the gesture
+    And "Scrap" is at (150, 120) in Alice's model
+    And Alice's undo depth is 2
 
   @UNDO-16b @ui
   Scenario: One undo restores two merged edits

@@ -443,7 +443,7 @@ Feature: Frames
       When Alice drags a box with the frame tool from (120, 80) to (200, 140)
       Then "Scrap" is a child of "Keep" in Alice's model
 
-    @UNDO-15 @FRAME-4 @ui
+    @UNDO-6 @FRAME-4 @ui
     Scenario: Undoing a drawn frame returns its adopted objects to the world
       Given a note "Scrap" at (150, 100) sized 10 by 10
       And Alice dragged a box with the frame tool from (40, 40) to (200, 140)

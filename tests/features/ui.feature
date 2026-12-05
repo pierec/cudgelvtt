@@ -1134,13 +1134,20 @@ Feature: User interface
     When Alice drags "A" to (100, 120)
     Then Alice's board marks "A, B" as changed
 
-  @UI-71 @ui
+  @UI-71h @ui
   Scenario: An unconfirmed undo marks the object it moves
     Given a note "Scrap" at (40, 40)
     And Alice dragged "Scrap" to (150, 120)
     And Alice's event stream is paused
     When Alice presses Ctrl+Z
     Then Alice's board marks "Scrap" as changed
+
+  @UI-71h @ui
+  Scenario: An unconfirmed undo of a placement marks it as deleting
+    Given Alice placed a note "Scrap"
+    And Alice's event stream is paused
+    When Alice presses Ctrl+Z
+    Then Alice's board marks "Scrap" as deleting
 
   @UI-71b @ui
   Scenario: An unconfirmed delete stays drawn as deleting

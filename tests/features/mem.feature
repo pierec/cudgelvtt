@@ -105,6 +105,85 @@ Feature: Resource limits and eviction
     And Alice sets the text of "Big" to 11000 characters
     Then the op is applied
 
+  @UNDO-18 @MEM-1l @ui
+  Scenario: An undo past the revert memory is discarded with a notice
+    Given a server configured with:
+      | quotas.revert_bytes | 4096 |
+    And a board open for Alice containing a note "Scrap" at (40, 40)
+    And a note "Tome" with 6000 characters of text
+    And Alice dragged "Scrap" to (150, 120)
+    And another member deleted "Tome"
+    When Alice presses undo
+    Then Alice sees a notice saying "That is too old to undo."
+    And "Scrap" is at (150, 120) in Alice's model
+
+  @MEM-1m @http
+  Scenario Outline: The oldest revert records are dropped first
+    Given a server configured with:
+      | quotas.revert_bytes | 16384 |
+    And a chamber with Alice connected
+    And a note "Old" with 6000 characters of text
+    And a note "Mid" with 6000 characters of text
+    And a note "New" with 6000 characters of text
+    And Alice deleted "Old"
+    And Alice deleted "Mid"
+    And Alice deleted "New"
+    When Alice reverts her delete of <note>
+    Then the revert is <verdict>
+
+    Examples:
+      | note  | verdict            |
+      | "Old" | refused as expired |
+      | "Mid" | applied            |
+
+  @MEM-1m @http
+  Scenario: A revert record larger than the limit is not kept
+    Given a server configured with:
+      | quotas.revert_bytes | 4096 |
+    And a chamber with Alice connected
+    And a note "Tome" with 6000 characters of text
+    And Alice deleted "Tome"
+    When Alice reverts her last op
+    Then the op is rejected with status 409 and code "revert_expired"
+
+  @MEM-1n @http @slow
+  Scenario: An unloaded chamber keeps no revert records
+    Given a server configured with:
+      | idle_unload_seconds | 0.5 |
+    And a chamber with Alice connected
+    And a note "Scrap" at (40, 40)
+    And Alice moved "Scrap" to (150, 120)
+    And Alice disconnected
+    And the chamber has been unloaded
+    When Alice reverts her last op
+    Then the op is rejected with status 409 and code "revert_expired"
+
+  @MEM-1n @http
+  Scenario: A restarted server keeps no revert records
+    Given a chamber with Alice connected
+    And a note "Scrap" at (40, 40)
+    And Alice moved "Scrap" to (150, 120)
+    When the server restarts
+    And Alice reverts her last op
+    Then the op is rejected with status 409 and code "revert_expired"
+
+  @MEM-1o @http
+  Scenario: Revert records leave the state quota alone
+    Given a server configured with:
+      | quotas.chamber_state_bytes | 10000 |
+    And a chamber with Alice connected
+    And a note "Old" with 6000 characters of text
+    And Alice deleted "Old"
+    When Alice reverts her last op
+    Then the op is applied
+
+  @MEM-1o @http
+  Scenario: Revert records count toward the loaded bytes
+    Given a chamber with Alice connected
+    And a note "Tome" with 100000 characters of text
+    When Alice deletes "Tome"
+    Then the estimated loaded bytes are at least 100000
+
   @OPS-10f @MEM-1b @http
   Scenario: An op body over the limit is rejected
     Given a server configured with:

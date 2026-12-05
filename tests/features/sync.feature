@@ -74,6 +74,17 @@ Feature: Synchronization
     When Alice deletes "Scrap"
     Then Bob's op event has empty effects
 
+  @SYNC-3c @http
+  Scenario: A revert's event lists what it put back
+    Given a chamber with Alice and Bob connected
+    And a POI "Gate" at (150, 120) sized 10 by 10
+    And a line "Rope" from (200, 160) to "Gate" with a 5000-character label
+    And Alice deleted "Gate"
+    When Alice reverts her last op
+    Then Bob's op event carries the revert Alice sent
+    And Bob's op event re-adds "Gate" as it was
+    And Bob's op event gives "Rope" back its ends alone
+
   @SYNC-5 @http @slow
   Scenario: Keepalive comments arrive at the configured interval
     Given a server configured with:
@@ -200,6 +211,37 @@ Feature: Synchronization
     When Alice tries to delete "Hub"
     Then the op is rejected with status 422 and code "event_too_large"
     And Bob receives exactly 0 ops
+
+  @SYNC-9d @http
+  Scenario: A revert larger than a mebibyte arrives as one event
+    Given a chamber with Alice and Bob connected
+    And 12 notes with 100000 characters of text each
+    And Alice deleted the notes in a batch
+    When Alice reverts her last op
+    Then Bob receives exactly 1 op
+    And Bob's op event adds every note back
+
+  @SYNC-9e @http @slow
+  Scenario: A reader still receiving a large revert stays connected
+    Given a chamber with Alice and Bob connected
+    And 24 notes with 250000 characters of text each
+    And Alice deleted the notes in a batch
+    And Bob paused reading the stream
+    When Alice reverts her last op
+    And Alice adds a note "Late" at (1, 2)
+    And Bob resumes reading the stream
+    Then Bob's op event adds every note back
+    And Bob receives "Late" at (1, 2)
+    And Bob is still connected
+
+  @SYNC-9f @http @slow
+  Scenario: A second large revert drops a reader still receiving the first
+    Given a chamber with Alice and Bob connected
+    And 48 notes with 250000 characters of text each
+    And Alice deleted the notes in 2 batches
+    And Bob stopped reading the stream
+    When Alice reverts her last 2 ops
+    Then Alice receives a presence "leave" naming "Bob" within 2 seconds
 
   @SYNC-10 @ui
   Scenario: A client sends ops one at a time
@@ -576,18 +618,3 @@ Feature: Synchronization
     And Alice's held ops go through
     Then Alice sent exactly 3 ops during the gesture
     And Alice's last 2 ops sent are batches of 2 updates
-
-  @SYNC-16h @UNDO-16b @ui
-  Scenario: A merged undo keeps its redo step
-    Given a board open for Alice containing a note "Scrap" at (40, 40)
-    And Alice dragged "Scrap" to (100, 80)
-    And Alice pressed undo
-    And Alice's op requests are held
-    When Alice drags "Scrap" to (120, 90)
-    And Alice requests redo
-    And Alice drags "Scrap" to (140, 100)
-    And Alice's held ops go through
-    Then Alice has no notices
-    And Alice's redo depth is 1
-    When Alice presses undo
-    Then "Scrap" is at (120, 90) in Alice's model

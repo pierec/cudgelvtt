@@ -496,3 +496,105 @@ Feature: Operations
       | holding an op with an op id |
       | holding an op with an age   |
       | holding an op with effects  |
+      | holding a revert            |
+
+  @OPS-16 @API-2 @http
+  Scenario: A revert puts back a moved object
+    Given a note "Scrap" at (40, 40)
+    And Alice moved "Scrap" to (150, 120)
+    When Alice reverts her last op
+    Then the op is applied
+    And Bob receives "Scrap" at (40, 40)
+
+  @OPS-16 @http
+  Scenario: A revert re-adds a deleted room with its children and lines
+    Given a rect room "Hall" at (100, 100) sized 40 by 20
+    And a note "Scrap" at (5, 6) sized 10 by 10 inside "Hall"
+    And a line "Rope" from (300, 300) to "Hall"
+    And Alice deleted "Hall"
+    When Alice reverts her last op
+    And Carol joins the chamber
+    And Carol connects
+    Then Carol's snapshot has "Scrap" at (5, 6) inside "Hall"
+    And Carol's snapshot has "Rope" with its last end attached to "Hall"
+
+  @OPS-16 @http
+  Scenario: A revert of a batch applies as one op
+    Given a note "A" at (10, 10)
+    And a note "B" at (50, 10)
+    And Alice sent a batch moving "A" to (10, 90) and "B" to (50, 90)
+    When Alice reverts her last op
+    Then Bob receives exactly 1 op
+    And Bob receives "A" at (10, 10)
+    And Bob receives "B" at (50, 10)
+
+  @OPS-16c @API-4 @http
+  Scenario: A revert of an object changed since is refused
+    Given a note "Scrap" at (40, 40)
+    And Alice moved "Scrap" to (150, 120)
+    And Bob moved "Scrap" to (200, 150)
+    When Alice reverts her last op
+    Then the op is rejected with status 409 and code "revert_superseded"
+
+  @OPS-16c @http
+  Scenario: A revert of an object deleted since is refused
+    Given a note "Scrap" at (40, 40)
+    And Alice moved "Scrap" to (150, 120)
+    And Bob deleted "Scrap"
+    When Alice reverts her last op
+    Then the op is rejected with status 409 and code "revert_superseded"
+
+  @OPS-16b @http
+  Scenario: A revert passes once the change in its way is reverted
+    Given a note "Scrap" at (40, 40)
+    And Alice moved "Scrap" to (150, 120)
+    And Bob moved "Scrap" to (200, 150)
+    And Bob reverted his last op
+    When Alice reverts her last op
+    Then the op is applied
+    And Bob receives "Scrap" at (40, 40)
+
+  @OPS-16b @http
+  Scenario: Reverting a revert puts the op back
+    Given a note "Scrap" at (40, 40)
+    And Alice moved "Scrap" to (150, 120)
+    And Alice reverted her last op
+    When Alice reverts her last op
+    Then the op is applied
+    And Bob receives "Scrap" at (150, 120)
+
+  @OPS-16d @API-4 @http
+  Scenario Outline: A revert of a seq without a record is refused
+    Given Alice renamed the chamber to "The Sunken Vault"
+    When Alice reverts <target>
+    Then the op is rejected with status 409 and code "revert_expired"
+
+    Examples:
+      | target                |
+      | her last op           |
+      | a seq not yet applied |
+
+  @OPS-16e @http
+  Scenario: A revert is validated like any op
+    Given a rect room "Hall" at (100, 100) sized 40 by 20
+    And a note "Scrap" at (5, 6) inside "Hall"
+    And Alice moved "Scrap" out of "Hall" to (300, 300)
+    And Bob deleted "Hall"
+    When Alice reverts her last op
+    Then the op is rejected with status 422 and code "parent_not_container"
+
+  @OPS-16f @http
+  Scenario: A member may revert another member's op
+    Given a note "Scrap" at (40, 40)
+    And Alice moved "Scrap" to (150, 120)
+    When Bob reverts Alice's last op
+    Then the op is applied
+    And Alice receives "Scrap" at (40, 40)
+
+  @OPS-16g @http
+  Scenario: A revert removing a POI frees the lines attached to it since
+    Given Alice added a POI "Gate" at (150, 120) sized 10 by 10
+    And a line "Rope" from (200, 160) to "Gate"
+    When Alice reverts her last op
+    Then the op is applied
+    And Bob receives "Rope" with its last end Free
