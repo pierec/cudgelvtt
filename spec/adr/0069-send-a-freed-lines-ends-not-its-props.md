@@ -1,6 +1,6 @@
 # 0069. Send a freed line's ends, not its props, in a delete's effects
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-05
 
 ## Context
