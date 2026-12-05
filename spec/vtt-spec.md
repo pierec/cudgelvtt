@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.111.
+Status: v0.112.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -43,7 +43,7 @@ Non-goals for v1 (the explicit cut line):
 - Accounts, permissions, per-member activity indication, authorship attribution.
 - Obol display after creation, obol recovery, obol rotation. A lost obol means no new member can join that chamber.
 - Chamber deletion in the app (the operator removes the chamber's data directory). Admin API (administration is config file + filesystem).
-- In-app TLS (a reverse proxy handles it). Op rate limiting (a reverse proxy handles it).
+- In-app TLS (a reverse proxy handles it). Op rate limiting (a reverse proxy handles it); without it, a member who sends changes faster than another member's connection takes them can get that member disconnected ([SYNC-9]).
 - Per-address connection and request limits, and a cap on event streams across all chambers (a reverse proxy handles them). The server limits only how long one request may take to arrive and one response to leave ([MEM-5] to [MEM-5f]).
 - POI open/closed state. Room nesting, frames inside frames, frame fills. Room, line or POI rotation. Line arrowheads. Shape flip/variant fields.
 - Undo of `meta` ops. Undo history that survives a page reload.
@@ -117,6 +117,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [ARCH-11] The client names its seat's issued, unsettled ops and the rules that settle, resend and discard them after §TERM's *outbox*; the posted op is its in-flight part and the ops not yet posted are described as unposted.
 - [ARCH-12] The existing note light-markup parser moves unchanged into the client's framework-free domain, where note layout, label layout and plain-label readers share it ([UI-93], [UI-93c]); no label-specific parser is added. Font, measurement, wrapping and placement stay in note and label layout.
 - [ARCH-13] The quotas the core enforces ([MEM-1a], [MEM-1c], [MEM-1e], [MEM-1f], [MEM-1h]) and the byte estimate that [MEM-1i] and [MEM-4] read are decided in one core module; op handling, subscription, chamber creation, image storage and the adapters ask it and hold no such limit of their own. Two limits stay outside it: the web adapter stops reading a request body past [MEM-1b] or [MEM-1c], and storage checks [MEM-1d] where image sizes are kept.
+- [ARCH-14] The web adapter renders each event once and shares the rendered frame among the subscribers it reaches; no subscriber renders or copies an event on its own. An op's event is rendered before the core commits the op, whether or not anyone is subscribed, and the core judges [SYNC-9c] by the size of that rendering.
 
 ---
 
@@ -414,7 +415,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [LINE-3] The projection stores attachment references, never resolved coordinates.
 - [LINE-3b] Moving, resizing or reparenting an object requires no line op: the ends attached to it follow on every client.
 - [LINE-4] When an object is deleted, the server converts each line end attached to it to Free at that object's last world center, relative to the line anchor, as part of the delete.
-- [LINE-4b] A delete event carries each conversion for every object that delete removes in `effects` as `{id, patch: {props}}`; clients apply effects as given.
+- [LINE-4b] A delete event carries each conversion for every object that delete removes in `effects` as `{id, points}`: the line's two ends after the conversion, without its other props; clients set the line's `points` to them and keep its other props ([OBJ-14]).
 - [LINE-4c] A room delete's event carries the line conversions for the room and for each child it deletes as effects on that same event ([LINE-4b], [ROOM-6c]).
 - [LINE-4d] A delete's conversion of a line's ends ([LINE-4]) leaves the line's bends unchanged.
 - [LINE-4e] A delete converts no end of a line that the same delete removes ([ROOM-6c]).
@@ -501,6 +502,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [SYNC-8b] A release with no net movement emits no op.
 - [SYNC-9] A subscriber that stops reading is disconnected within `sse_write_timeout_seconds` of its stream filling up, and delivery to the other subscribers continues.
 - [SYNC-9b] A dropped client resyncs via [SYNC-6].
+- [SYNC-9c] An op whose `op` event would be larger than 1 MiB on the stream is rejected with `event_too_large`, persisting and broadcasting nothing ([SYNC-3]).
 - [SYNC-10] A client submits its ops one at a time, in the order issued, awaiting each response.
 - [SYNC-11] The `op` event of a batch lists in `op.ops` only the ops that applied, in the order they applied.
 - [SYNC-11b] Each `delete` in a batch's `op` event carries its own `effects` and `deleted` ids, as that delete alone would ([LINE-4b], [ROOM-6d]).
@@ -732,7 +734,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | 409 | `duplicate_id`, `stale_op`, `name_taken`, `not_connected` |
   | 413 | `payload_too_large`, `image_too_large` |
   | 415 | `unsupported_image` |
-  | 422 | `invalid_name`, `invalid_display_name`, `parent_not_container`, `invalid_parent`, `invalid_attachment`, `unknown_kind`, `kind_mismatch`, `immutable_field`, `rotation_not_allowed`, `parent_without_coordinates`, `invalid_size`, `invalid_line`, `invalid_polygon`, `unknown_image`, `object_quota_exceeded`, `image_quota_exceeded`, `state_quota_exceeded` |
+  | 422 | `invalid_name`, `invalid_display_name`, `parent_not_container`, `invalid_parent`, `invalid_attachment`, `unknown_kind`, `kind_mismatch`, `immutable_field`, `rotation_not_allowed`, `parent_without_coordinates`, `invalid_size`, `invalid_line`, `invalid_polygon`, `unknown_image`, `object_quota_exceeded`, `image_quota_exceeded`, `state_quota_exceeded`, `event_too_large` |
   | 429 | `subscriber_limit`, `chamber_limit` |
 
 - [API-5] Image uploads accept PNG, JPEG, WebP, and GIF identified by magic bytes, whatever the declared type; anything else is rejected with `unsupported_image`.
@@ -1176,6 +1178,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.112: no single change can knock members off the board any more. An op event larger than the 1 MiB a subscriber's stream may fall behind disconnected every member, the author included. A delete made one easily, since each line it freed travelled with all its props, label included, and so did a note of characters the stream writes six bytes for one. A delete now sends each freed line as its two new ends only, which clients set on the line they already hold, and an op whose event would still be larger than 1 MiB, such as a delete freeing many thousands of lines, is rejected with `event_too_large` and changes nothing. Each event is rendered once, before its op is committed, and shared by every subscriber's stream, so a large op costs one render under the chamber lock instead of one per member: with 30 members, a 12 MB delete had held the lock for 6.7 s. Known limits: a member who sends changes faster than another's connection takes them can still get that member disconnected, since op rate limiting stays with the reverse proxy; undoing a delete that freed long-labelled lines is still refused as too large. Line conversions change on the wire and in the op log (ADR 0068, ADR 0069). Added [SYNC-9c], [ARCH-14]; reworded [LINE-4b]; extended [API-4].
 - v0.111: a chamber's state has a byte quota, so one member can no longer fill the server's memory with text. `quotas.chamber_state_bytes` (16 MiB) bounds the estimated bytes of a chamber's objects, the same estimate [MEM-4] evicts by: an op that leaves a chamber over it and larger than before is rejected with `state_quota_exceeded`, a batch judged once after its last op, and a chamber already over it, such as after the quota was lowered, loads and keeps every op that does not grow it. The quotas the core enforces and that estimate are decided in one core module. Memory across chambers stays with the operator: `max_loaded_bytes` still only evicts. An op complexity budget, per-field length caps, a server-wide admission limit and a shared snapshot were considered and not adopted (ADR 0067). Added [MEM-1h] to [MEM-1k], [ARCH-13]; extended [MEM-1], [CONF-3], [API-4]. No storage change.
 - v0.110: the server limits how long a request may take to arrive and a response to leave, so a client that trickles bytes can no longer hold a connection slot indefinitely. Four keys set the limits: `read_timeout_seconds` (15 s without a byte, the wait for a request included, replacing a fixed 60 s per read), `head_timeout_seconds` (10 s for a whole head from its first byte), `body_timeout_seconds` (120 s for a whole body after its head, which also limits reading the rest of a request after a closing answer) and `response_timeout_seconds` (120 s for a whole response); event streams are exempt. A missed limit closes the connection without a response, so clients treat it as never answered ([SYNC-13b], [SYNC-14d]). Per-address connection limits and a cap on event streams across chambers stay with the reverse proxy (non-goals). Added [MEM-5] to [MEM-5f]; extended [CONF-3]. No op, wire or storage change.
 - v0.109: a browser that reaches a dead end is shown a page instead of JSON. On the public listener, a 404 or a 500 answering a request whose `Accept` lists `text/html` at a quality other than 0 is a threshold-style error page served as `text/html`: the hero, the wordmark linking to the landing page, one double-rule panel with the status number, a heading and a way back to the landing page, and the version line, with no rivers, source link, privacy disclosure or script. Both 404 codes, `not_found` and `unknown_chamber`, share one page headed `A dead end. This path leads nowhere.`; the 500 page is headed `The chamber will not open. Try again in a moment.` `*/*`, `text/*` and every other `Accept` keep the JSON error and status of [API-4], so the client's own requests and event stream are unchanged; a 500 that does not answer HTML keeps its empty body, and the metrics listener is untouched. Since the error body is no longer JSON for every request, [API-4] now gives each code its status and leaves the body to [API-12] (ADR 0066). No op or storage change. Reworded [API-4], [UI-32b], [UI-83], [UI-91]; added [API-12], [API-12b], [UI-94], [UI-94b].
