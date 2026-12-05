@@ -333,7 +333,7 @@ Feature: Frames
       And Alice selected "Keep"
       And Alice dragged the top-left handle of "Keep" to (20, 30)
       When Alice presses undo
-      Then Alice's last op sent is a batch of 2 updates
+      Then Alice sent exactly 1 op during the gesture
       And "Scrap" is at (20, 20) in Alice's model
       And "Keep" is at (40, 40) in Alice's model
 
