@@ -92,6 +92,12 @@ Feature: Lines
       When Alice deletes "Hall"
       Then Bob's delete event for "Hall" has an effect on "Rope" whose last end is Free at dx 110 and dy 90
 
+    @LINE-4b @mapping @http
+    Scenario: A line conversion carries only the line's ends
+      Given a line "Rope" anchored at (10, 20) from (10, 20) to "Hall" labelled "North road"
+      When Alice deletes "Hall"
+      Then Bob's delete event for "Hall" has an effect on "Rope" carrying only its ends
+
     @LINE-4 @LINE-4b @mapping @http
     Scenario: A deleted child frees ends at its world center
       Given a note "Scrap" at (5, 6) sized 10 by 10 inside "Hall"
@@ -124,7 +130,9 @@ Feature: Lines
     Scenario: A delete keeps the bends of a freed line
       Given a line "Rope" anchored at (10, 20) from (10, 20) to "Hall" bending at (60, 160)
       When Alice deletes "Hall"
-      Then Bob's delete event for "Hall" has an effect on "Rope" whose bends are at dx 50 and dy 140
+      And Carol joins the chamber
+      And Carol connects
+      Then Carol's snapshot has "Rope" with a bend at dx 50 and dy 140
 
   Rule: Client behavior
 
@@ -162,6 +170,12 @@ Feature: Lines
       Given a line "Rope" anchored at (10, 20) from (10, 20) to "Hall"
       When another member deletes "Hall"
       Then the last end of "Rope" is Free at (120, 110) in Alice's model
+
+    @LINE-4b @mapping @ui
+    Scenario: A freed line keeps its label
+      Given a line "Rope" anchored at (10, 20) from (10, 20) to "Hall" labelled "North road"
+      When another member deletes "Hall"
+      Then "Rope" is labelled "North road" in Alice's model
 
     @LINE-4c @mapping @ui
     Scenario: The client applies a cascaded line conversion

@@ -190,6 +190,17 @@ Feature: Synchronization
     When Bob reconnects
     Then Bob's snapshot contains every note Alice added
 
+  @SYNC-9c @http @slow
+  Scenario: A delete whose event would exceed a mebibyte is refused
+    Given a server configured with:
+      | quotas.objects_per_chamber | 20000 |
+    And a chamber with Alice and Bob connected
+    And a note "Hub" at (0, 0)
+    And 15000 lines attached to "Hub"
+    When Alice tries to delete "Hub"
+    Then the op is rejected with status 422 and code "event_too_large"
+    And Bob receives exactly 0 ops
+
   @SYNC-10 @ui
   Scenario: A client sends ops one at a time
     Given a board open for Alice containing 3 notes
