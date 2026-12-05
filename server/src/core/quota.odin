@@ -12,6 +12,7 @@ Quotas :: struct {
 	subscribers_per_chamber: int,
 	chambers:                int,
 	chamber_state_bytes:     int,
+	revert_bytes:            int,
 }
 
 // The fixed allowance per object in a chamber's estimated bytes ([MEM-1i]): its map and index
@@ -45,15 +46,34 @@ state_quota_rejection :: proc(chambers: ^Chambers, chamber: ^Chamber, bytes_befo
 	return .none
 }
 
-// [SYNC-9c], by the size of the op's event as the installed renderer made it, against the limit
-// that renderer names: only the adapter knows what an event becomes on its wire ([ARCH-14]).
+// A revert leaves the object quota alone until its end state, which it may not leave over the quota
+// with more objects than before it ([OPS-16e]), so it can swap objects in a full chamber.
 @(private)
-event_size_rejection :: proc(chambers: ^Chambers, event_bytes: int) -> Op_Rejection {
-	if chambers.renderer.render != nil && event_bytes > chambers.renderer.max_op_event_bytes {
+revert_object_quota_rejection :: proc(chambers: ^Chambers, chamber: ^Chamber, objects_before: int) -> Op_Rejection {
+	objects := len(chamber.objects)
+	if objects > chambers.quotas.objects_per_chamber && objects > objects_before {
+		return .object_quota_exceeded
+	}
+
+	return .none
+}
+
+// [SYNC-9c], by the size of the op's event as the installed renderer made it, against the limit
+// that renderer names: only the adapter knows what an event becomes on its wire ([ARCH-14]). A
+// revert's event is sent whatever its size, so undoing a large change never fails ([SYNC-9d]).
+@(private)
+event_size_rejection :: proc(chambers: ^Chambers, op_type: Op_Type, event_bytes: int) -> Op_Rejection {
+	if op_type != .revert && chambers.renderer.render != nil && event_bytes > chambers.renderer.max_op_event_bytes {
 		return .event_too_large
 	}
 
 	return .none
+}
+
+// [MEM-1l]: while a chamber's revert records are over it, the oldest record goes.
+@(private)
+revert_records_over_quota :: proc(chambers: ^Chambers, records_bytes: int) -> bool {
+	return records_bytes > chambers.quotas.revert_bytes
 }
 
 // [MEM-1e].
@@ -88,10 +108,28 @@ chamber_images_quota :: proc(chambers: ^Chambers) -> int {
 	return chambers.quotas.chamber_images_bytes
 }
 
-// What eviction weighs a chamber by ([MEM-4]): its estimated object bytes and its remembered ops.
-// The estimate only has to rank chambers and trip the byte limit.
+// What eviction weighs a chamber by ([MEM-4]): its estimated object bytes, its remembered ops and its
+// revert records ([MEM-1o]). The estimate only has to rank chambers and trip the byte limit.
 estimated_bytes :: proc(chamber: ^Chamber) -> int {
-	return chamber.object_bytes + chamber.recent_ops.bytes
+	return chamber.object_bytes + chamber.recent_ops.bytes + chamber.reverts.bytes
+}
+
+// A revert record's weight ([MEM-1m]): one object allowance, plus each object it holds as the
+// chamber's estimate counts it, or an allowance and its id for an object that did not exist, so a
+// record of an add still weighs something.
+@(private)
+revert_record_bytes :: proc(objects: []Reverted_Object) -> int {
+	bytes := OBJECT_ALLOWANCE_BYTES
+
+	for object in objects {
+		if before, existed := object.before.?; existed {
+			bytes += object_bytes(before)
+		} else {
+			bytes += OBJECT_ALLOWANCE_BYTES + len(object.id)
+		}
+	}
+
+	return bytes
 }
 
 // An object's share of the chamber's estimated object bytes ([MEM-1i]).

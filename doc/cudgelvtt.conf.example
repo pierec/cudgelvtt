@@ -102,6 +102,12 @@ quotas.chambers = 1000
 # board past this is refused. 16777216 is 16 MiB.
 quotas.chamber_state_bytes = 16777216
 
+# Estimated bytes one loaded chamber keeps of its latest changes so they can be
+# undone (count), estimated like a board. Past this, the oldest are forgotten
+# and can no longer be undone; nothing is kept across an unload or a restart.
+# It counts toward max_loaded_bytes. 33554432 is 32 MiB.
+quotas.revert_bytes = 33554432
+
 
 # --- Memory ----------------------------------------------------------------
 

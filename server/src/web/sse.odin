@@ -15,8 +15,8 @@ import "../httpd"
 import _ "../json_number"
 import _ "../json_text"
 
-// The most a subscriber's backlog may hold when an event arrives ([SYNC-9]), and the most an op's
-// frame may hold ([SYNC-9c]).
+// The most a subscriber's backlog may hold when an event arrives ([SYNC-9]), and the most the frame
+// of an op other than a revert may hold ([SYNC-9c]). A larger frame is a large frame ([SYNC-9e]).
 SSE_MAX_QUEUED_BYTES :: 1 << 20
 SSE_WRITE_PIECE_BYTES :: 64 << 10
 SSE_KEEPALIVE_FRAME :: ":ka\n\n"
@@ -32,15 +32,17 @@ Sse_Frame :: struct {
 
 // The core fills `queued` through the sink while it holds the chamber; the subscriber's own
 // thread drains it to the socket. `backlog` counts the bytes of the frames accepted and not yet
-// written to the socket, those the thread is writing included. `wake` ends that thread's wait
-// when there is something to send.
+// written to the socket, those the thread is writing included, except a large frame's:
+// `receiving_large` holds from when one is accepted until its last byte is written ([SYNC-9e]).
+// `wake` ends that thread's wait when there is something to send.
 Sse_Stream :: struct {
-	mutex:   sync.Mutex,
-	queued:  [dynamic]^Sse_Frame,
-	backlog: int,
-	doomed:  bool,
-	socket:  net.TCP_Socket,
-	wake:    linux.Fd,
+	mutex:           sync.Mutex,
+	queued:          [dynamic]^Sse_Frame,
+	backlog:         int,
+	receiving_large: bool,
+	doomed:          bool,
+	socket:          net.TCP_Socket,
+	wake:            linux.Fd,
 }
 
 @(private = "file")
@@ -229,8 +231,8 @@ sse_render_frame :: proc(scratch: ^strings.Builder, name: string, id: Maybe(i64)
 }
 
 // The renderer serve installs on the core: each event becomes one frame that every subscriber's
-// queue shares ([ARCH-14]), and the core refuses an op whose frame is over the stream bound
-// ([SYNC-9c]), so no one event can doom a subscriber that keeps up.
+// queue shares ([ARCH-14]), and the core refuses an op other than a revert whose frame is over the
+// stream bound ([SYNC-9c]).
 @(private)
 sse_event_renderer :: proc() -> core.Event_Renderer {
 	return core.Event_Renderer{render = render_chamber_event, release = release_chamber_event, max_op_event_bytes = SSE_MAX_QUEUED_BYTES}
@@ -286,11 +288,11 @@ deliver_chamber_event :: proc(user_data: rawptr, _: core.Chamber_Event, rendered
 	sse_stream_queue((^Sse_Stream)(user_data), (^Sse_Frame)(rendered))
 }
 
-// A subscriber whose backlog is over the bound when a frame arrives is doomed; otherwise it takes
-// its own reference to the frame. No op's frame is over the bound ([SYNC-9c]), so one event never
-// dooms a subscriber that keeps up, and one that stops reading is still dropped ([SYNC-9]).
-// Shutting a doomed subscriber's socket down ends a send its thread may be blocked in, so the drop
-// does not wait for the write timeout.
+// A subscriber whose backlog is over the bound when a frame arrives is doomed ([SYNC-9]), and so is
+// one still receiving a large frame when another arrives ([SYNC-9f]); otherwise it takes its own
+// reference to the frame. A large frame stays out of the backlog, so it never dooms a subscriber
+// that keeps reading ([SYNC-9e]). Shutting a doomed subscriber's socket down ends a send its thread
+// may be blocked in, so the drop does not wait for the write timeout.
 @(private)
 sse_stream_queue :: proc(stream: ^Sse_Stream, frame: ^Sse_Frame) {
 	sync.lock(&stream.mutex)
@@ -300,17 +302,29 @@ sse_stream_queue :: proc(stream: ^Sse_Stream, frame: ^Sse_Frame) {
 		return
 	}
 
-	if stream.backlog > SSE_MAX_QUEUED_BYTES {
+	large := is_large_frame(frame)
+
+	if stream.backlog > SSE_MAX_QUEUED_BYTES || (large && stream.receiving_large) {
 		stream.doomed = true
 		linux.shutdown(linux.Fd(stream.socket), .RDWR)
 	} else {
 		sse_frame_retain(frame)
 		append(&stream.queued, frame)
-		stream.backlog += len(frame.bytes)
+
+		if large {
+			stream.receiving_large = true
+		} else {
+			stream.backlog += len(frame.bytes)
+		}
 	}
 
 	one: u64 = 1
 	linux.write(stream.wake, mem.ptr_to_bytes(&one))
+}
+
+@(private)
+is_large_frame :: proc(frame: ^Sse_Frame) -> bool {
+	return len(frame.bytes) > SSE_MAX_QUEUED_BYTES
 }
 
 // Hands the queued frames to the subscriber's thread in `batch`, which must be empty. They stay
@@ -335,6 +349,15 @@ sse_stream_written :: proc(stream: ^Sse_Stream, count: int) {
 	defer sync.unlock(&stream.mutex)
 
 	stream.backlog -= count
+}
+
+// The last byte of the large frame the subscriber was receiving reached the socket.
+@(private)
+sse_stream_large_written :: proc(stream: ^Sse_Stream) {
+	sync.lock(&stream.mutex)
+	defer sync.unlock(&stream.mutex)
+
+	stream.receiving_large = false
 }
 
 @(private = "file")
@@ -367,7 +390,8 @@ sse_stream_pump :: proc(state: ^Web_State, stream: ^Sse_Stream) -> Stream_End {
 }
 
 // Writes the batch in order and releases every frame in it, each as soon as it is written. A
-// frame goes out in pieces, so the backlog drops as its bytes reach the socket.
+// frame goes out in pieces, so the backlog drops as its bytes reach the socket; a large frame,
+// never in the backlog, is done with its last piece.
 @(private = "file")
 sse_stream_write :: proc(state: ^Web_State, stream: ^Sse_Stream, batch: []^Sse_Frame) -> (end: Stream_End, ended: bool) {
 	for frame, index in batch {
@@ -385,6 +409,8 @@ sse_stream_write :: proc(state: ^Web_State, stream: ^Sse_Stream, batch: []^Sse_F
 
 @(private = "file")
 sse_stream_write_frame :: proc(state: ^Web_State, stream: ^Sse_Stream, frame: ^Sse_Frame) -> (end: Stream_End, ended: bool) {
+	large := is_large_frame(frame)
+
 	for written := 0; written < len(frame.bytes); {
 		piece := frame.bytes[written:][:min(SSE_WRITE_PIECE_BYTES, len(frame.bytes) - written)]
 
@@ -393,7 +419,13 @@ sse_stream_write_frame :: proc(state: ^Web_State, stream: ^Sse_Stream, frame: ^S
 		}
 
 		written += len(piece)
-		sse_stream_written(stream, len(piece))
+		if !large {
+			sse_stream_written(stream, len(piece))
+		}
+	}
+
+	if large {
+		sse_stream_large_written(stream)
 	}
 
 	return {}, false

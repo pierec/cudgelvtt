@@ -143,6 +143,71 @@ written_bytes_leave_the_backlog :: proc(t: ^testing.T) {
 	}
 }
 
+@(private = "file")
+LARGE_FRAME :: SSE_MAX_QUEUED_BYTES + 1
+
+@(test)
+a_large_frame_stays_out_of_the_backlog :: proc(t: ^testing.T) {
+	opened := open_test_stream(t)
+	defer close_test_stream(opened)
+
+	queue_and_release(opened.stream, sized_frame(LARGE_FRAME, context.allocator))
+	queue_and_release(opened.stream, sized_frame(LARGEST_FRAME, context.allocator))
+	queue_and_release(opened.stream, sized_frame(10, context.allocator))
+
+	testing.expect_value(t, opened.stream.doomed, false)
+	testing.expect_value(t, opened.stream.receiving_large, true)
+	testing.expect_value(t, opened.stream.backlog, LARGEST_FRAME + 10)
+
+	queue_and_release(opened.stream, sse_keepalive_frame(context.allocator))
+
+	testing.expect_value(t, opened.stream.doomed, true)
+}
+
+@(test)
+a_second_large_frame_dooms_a_subscriber_still_receiving_the_first :: proc(t: ^testing.T) {
+	opened := open_test_stream(t)
+	defer close_test_stream(opened)
+
+	queue_and_release(opened.stream, sized_frame(LARGE_FRAME, context.allocator))
+
+	batch := make([dynamic]^Sse_Frame, context.allocator)
+	defer delete(batch)
+	sse_stream_take(opened.stream, &batch)
+
+	queue_and_release(opened.stream, sized_frame(LARGE_FRAME, context.allocator))
+
+	testing.expect_value(t, opened.stream.doomed, true)
+	testing.expect_value(t, len(opened.stream.queued), 0)
+
+	for frame in batch {
+		sse_frame_release(frame)
+	}
+}
+
+@(test)
+a_large_frame_written_lets_the_next_one_in :: proc(t: ^testing.T) {
+	opened := open_test_stream(t)
+	defer close_test_stream(opened)
+
+	queue_and_release(opened.stream, sized_frame(LARGE_FRAME, context.allocator))
+
+	batch := make([dynamic]^Sse_Frame, context.allocator)
+	defer delete(batch)
+	sse_stream_take(opened.stream, &batch)
+	sse_stream_large_written(opened.stream)
+
+	queue_and_release(opened.stream, sized_frame(LARGE_FRAME, context.allocator))
+
+	testing.expect_value(t, opened.stream.doomed, false)
+	testing.expect_value(t, opened.stream.backlog, 0)
+	testing.expect_value(t, len(opened.stream.queued), 1)
+
+	for frame in batch {
+		sse_frame_release(frame)
+	}
+}
+
 @(test)
 a_shared_frame_is_freed_by_its_last_release :: proc(t: ^testing.T) {
 	tracking: mem.Tracking_Allocator

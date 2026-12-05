@@ -11,6 +11,7 @@ Op_Wire :: union {
 	Delete_Op_Wire,
 	Meta_Op_Wire,
 	Batch_Op_Wire,
+	Revert_Op_Wire,
 }
 
 Add_Op_Wire :: struct {
@@ -45,8 +46,16 @@ Batch_Op_Wire :: struct {
 	ops:   []Batched_Op_Wire,
 }
 
-// An op within a batch: its plain envelope without `op_id`, and a delete with its own effects
-// ([SYNC-11b]).
+// The revert as it was sent, plus what it applied, in a batch's form ([SYNC-3c]).
+Revert_Op_Wire :: struct {
+	op_id: string,
+	type:  core.Op_Type,
+	seq:   i64,
+	ops:   []Batched_Op_Wire,
+}
+
+// An op within a batch or a revert: its plain envelope without `op_id`, and a delete with its own
+// effects ([SYNC-11b]).
 Batched_Op_Wire :: union {
 	Batched_Add_Wire,
 	Batched_Update_Wire,
@@ -123,7 +132,7 @@ effects_wire :: proc(effects: []core.Effect, allocator := context.allocator) -> 
 	return wire
 }
 
-// Only a batch allocates; delete_op_wire frees what it took.
+// Only a batch and a revert allocate; delete_op_wire frees what they took.
 op_wire :: proc(op: core.Op, allocator := context.allocator) -> Op_Wire {
 	switch op.type {
 	case .add:
@@ -142,25 +151,34 @@ op_wire :: proc(op: core.Op, allocator := context.allocator) -> Op_Wire {
 
 	case .batch:
 		return Batch_Op_Wire{op.op_id, op.type, batched_ops_wire(op.ops, allocator)}
+
+	case .revert:
+		return Revert_Op_Wire{op.op_id, op.type, op.reverted_seq, batched_ops_wire(op.ops, allocator)}
 	}
 
 	return nil
 }
 
 delete_op_wire :: proc(wire: Op_Wire, allocator := context.allocator) {
-	batch, is_batch := wire.(Batch_Op_Wire)
-	if !is_batch {
-		return
-	}
+	#partial switch typed in wire {
+	case Batch_Op_Wire:
+		delete_batched_ops_wire(typed.ops, allocator)
 
-	for batched in batch.ops {
+	case Revert_Op_Wire:
+		delete_batched_ops_wire(typed.ops, allocator)
+	}
+}
+
+@(private = "file")
+delete_batched_ops_wire :: proc(ops: []Batched_Op_Wire, allocator: runtime.Allocator) {
+	for batched in ops {
 		if deleted, is_delete := batched.(Batched_Delete_Wire); is_delete {
 			delete(deleted.effects, allocator)
 			delete(deleted.deleted, allocator)
 		}
 	}
 
-	delete(batch.ops, allocator)
+	delete(ops, allocator)
 }
 
 @(private = "file")

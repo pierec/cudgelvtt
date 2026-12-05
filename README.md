@@ -82,6 +82,7 @@ Some keys only matter while another key allows it, such as `metrics.port` with m
 | `quotas.subscribers_per_chamber` | `32` | Open board tabs on one chamber |
 | `quotas.chambers` | `1000` | Chambers on the server |
 | `quotas.chamber_state_bytes` | `16777216` | Estimated bytes of one chamber's board: its objects' text, labels and shapes, plus a small allowance for each object. A change that would grow a board past it is refused; 16 MiB |
+| `quotas.revert_bytes` | `33554432` | Estimated bytes one loaded chamber keeps of its latest changes so they can be undone. Past it the oldest are forgotten and can no longer be undone; nothing is kept across an unload or a restart. Counts toward `max_loaded_bytes`; 32 MiB |
 | `idle_unload_seconds` | `900` | How long a chamber nobody has open stays in memory |
 | `max_loaded_chambers` | `64` | Chambers in memory before idle ones are evicted, least recently used first |
 | `max_loaded_bytes` | `536870912` | Estimated bytes of chambers in memory before idle ones are evicted |

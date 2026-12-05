@@ -11,6 +11,7 @@ Op_Type :: enum {
 	delete,
 	meta,
 	batch,
+	revert,
 }
 
 Meta_Patch :: struct {
@@ -22,19 +23,21 @@ Meta_Patch :: struct {
 // object it patches ([OPS-3c]). `assign_z` marks an `add` whose object came without a `z` ([OBJ-4]).
 // A `batch` holds its ops in `ops` ([OPS-12]), which carry no `op_id`. `effects` and `deleted` are
 // set only on an applied delete: the line conversions and frame releases it made and the children
-// it removed ([SYNC-11b], [ROOM-6d], [LINE-4b], [FRAME-7b]).
+// it removed ([SYNC-11b], [ROOM-6d], [LINE-4b], [FRAME-7b]). A `revert` names the seq of the op it
+// reverts in `reverted_seq`, and once applied holds what it did in `ops` ([OPS-16], [SYNC-3c]).
 Op :: struct {
-	op_id:    string,
-	type:     Op_Type,
-	object:   Maybe(Object),
-	id:       string,
-	kind:     Object_Kind,
-	patch:    Maybe(Object_Patch),
-	meta:     Maybe(Meta_Patch),
-	assign_z: bool,
-	ops:      []Op,
-	effects:  []Effect,
-	deleted:  []string,
+	op_id:        string,
+	type:         Op_Type,
+	object:       Maybe(Object),
+	id:           string,
+	kind:         Object_Kind,
+	patch:        Maybe(Object_Patch),
+	meta:         Maybe(Meta_Patch),
+	assign_z:     bool,
+	ops:          []Op,
+	effects:      []Effect,
+	deleted:      []string,
+	reverted_seq: i64,
 }
 
 // Effects are the changes a delete makes to other objects: line conversions ([LINE-4b]), then a
@@ -90,6 +93,8 @@ Op_Rejection :: enum {
 	object_quota_exceeded,
 	state_quota_exceeded,
 	event_too_large,
+	revert_superseded,
+	revert_expired,
 	storage_failed,
 }
 
@@ -118,6 +123,9 @@ submit_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op
 
 	case .batch:
 		return submit_batch(chambers, chamber, client, op)
+
+	case .revert:
+		return submit_revert(chambers, chamber, client, op)
 	}
 
 	return nil, .invalid_payload
@@ -127,20 +135,20 @@ submit_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op
 BATCHED_OP_TYPES :: bit_set[Op_Type]{.add, .update, .delete}
 
 // The objects touched by the ops being applied, each as it was before its first touch, so a
-// rejected batch can be put back ([OPS-12c]) and the projection change read off the touched objects.
-// Everything it holds lives in the temp allocator.
-@(private = "file")
+// rejected batch can be put back ([OPS-12c]), the projection change read off the touched objects,
+// and the op's revert record kept ([MEM-1m]). Everything it holds lives in the temp allocator.
+@(private)
 Touched :: struct {
 	ids:   [dynamic]string,
 	prior: map[string]Maybe(Object),
 }
 
-@(private = "file")
+@(private)
 make_touched :: proc() -> Touched {
 	return Touched{make([dynamic]string, context.temp_allocator), make(map[string]Maybe(Object), context.temp_allocator)}
 }
 
-@(private = "file")
+@(private)
 touch :: proc(touched: ^Touched, chamber: ^Chamber, id: string) {
 	if id in touched.prior {
 		return
@@ -156,7 +164,7 @@ touch :: proc(touched: ^Touched, chamber: ^Chamber, id: string) {
 	append(&touched.ids, key)
 }
 
-@(private = "file")
+@(private)
 roll_back :: proc(chambers: ^Chambers, chamber: ^Chamber, touched: Touched) {
 	for id in touched.ids {
 		if current, live := chamber.objects[id]; live {
@@ -211,7 +219,7 @@ submit_object_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client,
 		return nil, too_large
 	}
 
-	return record_op(chambers, chamber, &event, touched_change(chamber, touched)), .none
+	return commit_object_op(chambers, chamber, &event, touched), .none
 }
 
 // Applies the ops in order, each against the state the ones before it left ([OPS-12b]); a rejected
@@ -263,12 +271,12 @@ submit_batch :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op:
 		return nil, too_large
 	}
 
-	return record_op(chambers, chamber, &event, touched_change(chamber, touched)), .none
+	return commit_object_op(chambers, chamber, &event, touched), .none
 }
 
 // A later op in the batch may replace or drop the objects an earlier one stored, so its applied
 // form keeps its own copies.
-@(private = "file")
+@(private)
 batch_entry :: proc(applied: Op, effects: []Effect) -> Op {
 	entry := applied
 	entry.op_id = ""
@@ -337,7 +345,7 @@ validate_object :: proc(object: Object) -> Op_Rejection {
 }
 
 // `props_replaced` is false when the object keeps the props it already stored, which are not validated again.
-@(private = "file")
+@(private)
 validate_placed_object :: proc(chambers: ^Chambers, chamber: ^Chamber, object: Object, props_replaced: bool) -> Op_Rejection {
 	if rejection := validate_object(object); rejection != .none {
 		return rejection
@@ -610,7 +618,7 @@ update_object :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^
 	return applied_update(op, patch), nil, false, .none
 }
 
-@(private = "file")
+@(private)
 delete_object :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^Touched) -> (applied: Op, effects: []Effect, skipped: bool, rejection: Op_Rejection) {
 	current, found := chamber.objects[op.id]
 	if !found {
@@ -874,16 +882,26 @@ next_z :: proc(chamber: ^Chamber) -> int {
 // An op's event is rendered before anything commits the op, whether or not anyone is subscribed,
 // under the seq the op takes if it commits. An op whose event is too large to send is rejected
 // ([SYNC-9c], [ARCH-14]), and the caller puts back what it changed.
-@(private = "file")
+@(private)
 rendered_op_event :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op, effects: []Effect) -> (event: Broadcast, rejection: Op_Rejection) {
 	event = Broadcast{event = Op_Applied{chamber.seq + 1, client.client_id, op, effects}}
 	render_broadcast(chambers, &event)
 
-	if rejection = event_size_rejection(chambers, event.bytes); rejection != .none {
+	if rejection = event_size_rejection(chambers, op.type, event.bytes); rejection != .none {
 		end_broadcast(chambers, &event)
 	}
 
 	return event, rejection
+}
+
+// Commits an op that changed objects, keeping its revert record ([MEM-1m]). Each touched object
+// then reflects the op, or for an object a revert put back, the op `put_back` names ([OPS-16b]).
+@(private)
+commit_object_op :: proc(chambers: ^Chambers, chamber: ^Chamber, event: ^Broadcast, touched: Touched, put_back: map[string]i64 = nil) -> i64 {
+	seq := record_op(chambers, chamber, event, touched_change(chamber, touched))
+	keep_revert_record(chambers, &chamber.reverts, seq, touched, put_back)
+
+	return seq
 }
 
 // Commits the op whose event rendered_op_event rendered: it takes its seq, goes to storage, and

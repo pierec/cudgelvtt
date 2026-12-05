@@ -1436,3 +1436,14 @@ a_stored_batch_payload_holds_its_ops_with_their_effects_and_deleted_ids :: proc(
 	testing.expect_value(t, pending.type, core.Op_Type.batch)
 	testing.expect_value(t, pending.payload, `{"op_id":"b","type":"batch","ops":[{"type":"update","id":"a","kind":"note","patch":{"x":9}},{"type":"delete","id":"hall","effects":[{"id":"scrap","patch":{"parent":"","x":105,"y":106}}],"deleted":["scrap"]}]}`)
 }
+
+@(test)
+a_stored_revert_payload_holds_its_seq_ops_and_restored_line_ends :: proc(t: ^testing.T) {
+	ops := []core.Op{{type = .update, id = "a", kind = .note, patch = core.Object_Patch{x = 9}}, {type = .delete, id = "stool"}}
+	effects := []core.Effect{{"rope", core.Line_Conversion{[]core.Line_End{core.Free_End{1, 2}, core.Attached_End{"gate"}}}}}
+	revert := core.Op{op_id = "r", type = .revert, reverted_seq = 7, ops = ops}
+	pending := pending_op_record("AAAAAAAA", core.Op_Applied{8, "client", revert, effects}, {}, {}, context.temp_allocator)
+
+	testing.expect_value(t, pending.type, core.Op_Type.revert)
+	testing.expect_value(t, pending.payload, `{"op_id":"r","type":"revert","seq":7,"effects":[{"id":"rope","points":[{"dx":1,"dy":2},{"object":"gate"}]}],"ops":[{"type":"update","id":"a","kind":"note","patch":{"x":9}},{"type":"delete","id":"stool"}]}`)
+}

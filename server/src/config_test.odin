@@ -13,6 +13,7 @@ defaults_match_the_key_table :: proc(t: ^testing.T) {
 	testing.expect_value(t, config.data_dir, "./data")
 	testing.expect_value(t, config.quotas.chambers, 1000)
 	testing.expect_value(t, config.quotas.chamber_state_bytes, 16777216)
+	testing.expect_value(t, config.quotas.revert_bytes, 33554432)
 	testing.expect_value(t, config.flush_interval_seconds, 0.1)
 	testing.expect_value(t, config.read_timeout_seconds, 15)
 	testing.expect_value(t, config.head_timeout_seconds, 10)

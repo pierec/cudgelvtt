@@ -64,7 +64,7 @@ handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.
 	case .invalid_payload:
 		respond_error(response, "invalid_payload", .Bad_Request)
 
-	case .duplicate_id, .stale_op:
+	case .duplicate_id, .stale_op, .revert_superseded, .revert_expired:
 		code, _ := reflect.enum_name_from_value(rejection)
 		respond_error(response, code, .Conflict)
 
@@ -177,6 +177,15 @@ parse_op_fields :: proc(fields: json.Object, envelope: Op_Envelope) -> (op: core
 
 		op.ops, failure = parse_batched_ops(entries)
 		return op, failure
+
+	case .revert:
+		if !has_op_fields(fields, envelope, "seq") {
+			return {}, .invalid_payload
+		}
+
+		ok := true
+		op.reverted_seq = i64(required_integer(fields, "seq", &ok))
+		return op, .none if ok else .invalid_payload
 	}
 
 	return {}, .invalid_payload

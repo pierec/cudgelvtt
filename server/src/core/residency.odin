@@ -240,6 +240,7 @@ destroy_chamber :: proc(chamber: ^Chamber, allocator: runtime.Allocator) {
 	object_indexes_destroy(chamber, allocator)
 
 	recent_ops_destroy(&chamber.recent_ops, allocator)
+	revert_records_destroy(&chamber.reverts, allocator)
 
 	for connected in chamber.connected {
 		delete(connected.client_id, allocator)

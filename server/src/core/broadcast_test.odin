@@ -163,6 +163,25 @@ a_meta_op_whose_event_is_too_large_keeps_the_meta :: proc(t: ^testing.T) {
 }
 
 @(test)
+a_revert_whose_event_is_over_the_cap_applies :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	install_counting_renderer(&chambers)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	submit_op(&chambers, chamber, client, add_op("op-1", test_note("scrap")))
+	deleted, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .delete, id = "scrap"})
+
+	rendering_log.bytes = TEST_EVENT_CAP + 1
+	seq, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-3", type = .revert, reverted_seq = deleted.?})
+
+	testing.expect_value(t, rejection, Op_Rejection.none)
+	testing.expect_value(t, seq.?, i64(3))
+	testing.expect(t, "scrap" in chamber.objects)
+	testing.expect_value(t, rendering_log.releases, rendering_log.renders)
+}
+
+@(test)
 an_op_whose_event_is_at_the_cap_applies :: proc(t: ^testing.T) {
 	double: Storage_Double
 	chambers := test_chambers(&double, 10)

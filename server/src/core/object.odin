@@ -1,6 +1,7 @@
 package core
 
 import "base:runtime"
+import "core:slice"
 import "core:strings"
 
 Object_Kind :: enum {
@@ -244,6 +245,52 @@ props_fit_kind :: proc(props: Props, kind: Object_Kind) -> bool {
 	}
 
 	return false
+}
+
+// Whether two prop sets hold the same values.
+@(private)
+props_equal :: proc(a, b: Props) -> bool {
+	switch typed in a {
+	case Room_Props:
+		other, same_kind := b.(Room_Props)
+		return same_kind && typed.shape == other.shape && typed.label == other.label && typed.color == other.color && vertices_equal(typed.points, other.points) && typed.label_at == other.label_at
+
+	case Poi_Props:
+		other, same_kind := b.(Poi_Props)
+		return same_kind && typed.shape == other.shape && typed.label == other.label && typed.color == other.color && vertices_equal(typed.points, other.points) && typed.label_at == other.label_at && typed.icon == other.icon
+
+	case Line_Props:
+		other, same_kind := b.(Line_Props)
+		return same_kind && slice.equal(typed.points, other.points) && line_props_equal_but_ends(typed, other)
+
+	case Image_Props:
+		other, same_kind := b.(Image_Props)
+		return same_kind && typed == other
+
+	case Note_Props:
+		other, same_kind := b.(Note_Props)
+		return same_kind && typed == other
+
+	case Frame_Props:
+		other, same_kind := b.(Frame_Props)
+		return same_kind && typed == other
+	}
+
+	return b == nil
+}
+
+// Whether two lines' props differ at most in their ends ([LINE-4b]).
+@(private)
+line_props_equal_but_ends :: proc(a, b: Line_Props) -> bool {
+	return a.weight == b.weight && a.dash == b.dash && a.color == b.color && a.label == b.label && slice.equal(a.bends, b.bends) && a.label_at == b.label_at && slice.equal(a.decorations, b.decorations)
+}
+
+@(private = "file")
+vertices_equal :: proc(a, b: Maybe([]Vertex)) -> bool {
+	a_points, a_carried := a.?
+	b_points, b_carried := b.?
+
+	return a_carried == b_carried && slice.equal(a_points, b_points)
 }
 
 patched_object :: proc(object: Object, patch: Object_Patch) -> Object {

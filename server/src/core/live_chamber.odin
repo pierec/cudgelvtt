@@ -41,9 +41,9 @@ Chamber_Event :: union {
 }
 
 // Turns an event into the adapter's own form once, for every sink it reaches ([ARCH-14]); the
-// adapter installs it at startup. An op's event is rendered before the op commits, and the op is
-// rejected when the rendering is larger than `max_op_event_bytes` ([SYNC-9c]); any other event
-// is rendered when it first reaches a sink. The core releases the rendering after the last
+// adapter installs it at startup. An op's event is rendered before the op commits, and an op other
+// than a revert is rejected when the rendering is larger than `max_op_event_bytes` ([SYNC-9c]); any
+// other event is rendered when it first reaches a sink. The core releases the rendering after the last
 // delivery, so a sink that keeps it must make it outlive that release. Both run with the chamber
 // held, on the thread that acted.
 Event_Renderer :: struct {
@@ -100,7 +100,8 @@ Load_State :: enum {
 
 // `mutex` guards the chamber's state. `children` and `attached_lines` index `objects` by parent and
 // by the object a line end attaches to, so a delete finds what it touches without a scan;
-// place_object and drop_object keep the three in step. `pins` counts the holders, waiters and
+// place_object and drop_object keep the three in step. `reverts` holds what the latest ops changed,
+// in memory only ([ARCH-15], [MEM-1n]). `pins` counts the holders, waiters and
 // subscribers that keep the chamber in memory; it only leaves zero under the registry lock.
 // `resident_bytes` is the estimate a sweep reads for a chamber it finds held, and `swept` belongs
 // to the sweep.
@@ -110,6 +111,7 @@ Chamber :: struct {
 	children:       map[string]Id_Set,
 	attached_lines: map[string]Id_Set,
 	recent_ops:     Recent_Ops,
+	reverts:        Revert_Records,
 	subscribers:    [dynamic]^Subscriber,
 	connected:      [dynamic]Connected_Client,
 	last_used:      time.Time,
@@ -250,6 +252,8 @@ load_stored_state :: proc(chambers: ^Chambers, chamber: ^Chamber) -> (ok: bool) 
 	for id in applied {
 		remember_applied(&chamber.recent_ops, id, now, chambers.allocator)
 	}
+
+	revert_records_init(&chamber.reverts, chambers.allocator)
 
 	chamber.subscribers = make([dynamic]^Subscriber, chambers.allocator)
 	chamber.connected = make([dynamic]Connected_Client, chambers.allocator)

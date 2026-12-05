@@ -349,6 +349,43 @@ malformed_batches_are_invalid_payloads :: proc(t: ^testing.T) {
 }
 
 @(test)
+a_revert_names_the_seq_it_reverts :: proc(t: ^testing.T) {
+	op, failure := parsed_op(t, `{"op_id":"r","type":"revert","seq":42,"age_ms":5}`)
+
+	testing.expect_value(t, failure, Op_Parse_Failure.none)
+	testing.expect_value(t, op.type, core.Op_Type.revert)
+	testing.expect_value(t, op.reverted_seq, i64(42))
+}
+
+@(test)
+malformed_reverts_are_invalid_payloads :: proc(t: ^testing.T) {
+	bodies := []string {
+		`{"op_id":"r","type":"revert"}`,
+		`{"op_id":"r","type":"revert","seq":"42"}`,
+		`{"op_id":"r","type":"revert","seq":4.5}`,
+		`{"op_id":"r","type":"revert","seq":42,"id":"a"}`,
+		`{"op_id":"b","type":"batch","ops":[{"type":"revert","seq":42}]}`,
+	}
+
+	for body in bodies {
+		_, failure := parsed_op(t, body)
+		testing.expectf(t, failure == .invalid_payload, "%s parsed as %v", body, failure)
+	}
+}
+
+@(test)
+a_revert_event_carries_what_it_was_sent_with_and_what_it_applied :: proc(t: ^testing.T) {
+	hall := core.Object{id = "hall", kind = .room, w = 40, h = 20, z = 1, props = core.Room_Props{shape = .rect, label = "", color = "red"}}
+	ops := []core.Op{{type = .add, object = hall}, {type = .update, id = "a", kind = .note, patch = core.Object_Patch{x = 10}}, {type = .delete, id = "stool"}}
+
+	wire := op_wire(core.Op{op_id = "r", type = .revert, reverted_seq = 7, ops = ops}, context.temp_allocator)
+	encoded, _ := json.marshal(wire, {use_enum_names = true}, context.temp_allocator)
+
+	expected := `{"op_id":"r","type":"revert","seq":7,"ops":[{"type":"add","object":{"id":"hall","kind":"room","parent":"","x":0,"y":0,"w":40,"h":20,"rot":0,"z":1,"props":{"shape":"rect","label":"","color":"red"}}},{"type":"update","id":"a","kind":"note","patch":{"x":10}},{"type":"delete","id":"stool","effects":[],"deleted":[]}]}`
+	testing.expect_value(t, string(encoded), expected)
+}
+
+@(test)
 a_batch_event_lists_its_ops_without_op_ids :: proc(t: ^testing.T) {
 	effects := []core.Effect{{"scrap", core.Object_Patch{parent = "", x = 105, y = 106}}}
 	ops := []core.Op{{type = .update, id = "a", kind = .note, patch = core.Object_Patch{x = 10}}, {type = .delete, id = "hall", effects = effects, deleted = []string{"scrap"}}, {type = .delete, id = "stool"}}

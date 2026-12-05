@@ -189,10 +189,13 @@ free_pending_op :: proc(pending: Pending_Op, allocator: runtime.Allocator) {
 
 // The `ops.payload` format: the op's set fields, with only the listed fields of a patch. A batch
 // holds its applied ops, each without an `op_id` and a delete with its own effects and deleted ids.
+// A revert holds the seq it reverted and the ops it applied in the same form, with its own effects
+// on the lines whose ends alone it put back.
 @(private = "file")
 Stored_Op :: struct {
 	op_id:   string `json:",omitempty"`,
 	type:    core.Op_Type,
+	seq:     Maybe(i64) `json:",omitempty"`,
 	object:  Maybe(core.Object) `json:",omitempty"`,
 	id:      string `json:",omitempty"`,
 	kind:    Maybe(core.Object_Kind) `json:",omitempty"`,
@@ -267,7 +270,11 @@ stored_op :: proc(op: core.Op, effects: []core.Effect) -> Stored_Op {
 
 	stored.deleted = op.deleted
 
-	if op.type == .batch {
+	if op.type == .revert {
+		stored.seq = op.reverted_seq
+	}
+
+	if op.type == .batch || op.type == .revert {
 		stored.ops = make([]Stored_Op, len(op.ops), context.temp_allocator)
 		for batched, index in op.ops {
 			stored.ops[index] = stored_op(batched, batched.effects)
