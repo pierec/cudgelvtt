@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 688/688. Scenarios passing: 1332/1332.
+IDs green: 689/689. Scenarios passing: 1335/1335.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -192,7 +192,7 @@ IDs green: 688/688. Scenarios passing: 1332/1332.
 | LINE-3 | GREEN | 2 | http |
 | LINE-3b | GREEN | 7 | http, ui |
 | LINE-4 | GREEN | 5 | http |
-| LINE-4b | GREEN | 3 | http, ui |
+| LINE-4b | GREEN | 5 | http, ui |
 | LINE-4c | GREEN | 2 | http, ui |
 | LINE-4d | GREEN | 1 | http |
 | LINE-4e | GREEN | 1 | http |
@@ -259,6 +259,7 @@ IDs green: 688/688. Scenarios passing: 1332/1332.
 | SYNC-8b | GREEN | 1 | ui |
 | SYNC-9 | GREEN | 2 | http |
 | SYNC-9b | GREEN | 1 | http |
+| SYNC-9c | GREEN | 1 | http |
 | SYNC-10 | GREEN | 1 | ui |
 | SYNC-11 | GREEN | 2 | http |
 | SYNC-11b | GREEN | 2 | http |
@@ -988,6 +989,7 @@ IDs green: 688/688. Scenarios passing: 1332/1332.
 | line.feature | Moving an attached note into a room sends no line op | PASS |
 | line.feature | Deleting an object frees attached ends in the stored state | PASS |
 | line.feature | The delete event carries the line conversion | PASS |
+| line.feature | A line conversion carries only the line's ends | PASS |
 | line.feature | A deleted child frees ends at its world center | PASS |
 | line.feature | A cascaded child frees its line ends | PASS |
 | line.feature | A cascaded line is not converted | PASS |
@@ -998,6 +1000,7 @@ IDs green: 688/688. Scenarios passing: 1332/1332.
 | line.feature | An attached end follows a resized room | PASS |
 | line.feature | An end attached to a child follows its room | PASS |
 | line.feature | The client applies the line conversion | PASS |
+| line.feature | A freed line keeps its label | PASS |
 | line.feature | The client applies a cascaded line conversion | PASS |
 | line.feature | Releasing an end over an object attaches it | PASS |
 | line.feature | A freshly drawn line attaches its last end | PASS |
@@ -1353,6 +1356,7 @@ IDs green: 688/688. Scenarios passing: 1332/1332.
 | sync.feature | A stalled subscriber is disconnected | PASS |
 | sync.feature | A stalled subscriber does not delay the others | PASS |
 | sync.feature | A dropped subscriber catches up on reconnect | PASS |
+| sync.feature | A delete whose event would exceed a mebibyte is refused | PASS |
 | sync.feature | A client sends ops one at a time | PASS |
 | sync.feature | A batch arrives as one op event | PASS |
 | sync.feature | A batch event omits skipped ops | PASS |
