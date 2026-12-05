@@ -312,6 +312,38 @@ def _(vtt: Vtt):
     page.settle()
 
 
+def expect_new_op_applied(page: Chamber, before: int, what: str) -> None:
+    """The newest op `page` sent, after the `before` it had sent, was answered with a seq."""
+    page.settle()
+    sent = ops_sent_once(page)
+    assert len(sent) > before, f"{page.name} sent no op for {what}"
+    op, seq = sent[-1]
+    assert seq is not None, f"the server did not apply {what}: {op}"
+
+
+@given(rx("{who} placed a note {nick}, which the server applied", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = vtt.chamber_page(who)
+    before = len(ops_sent_once(page))
+    page.place_note(nick)
+    expect_new_op_applied(page, before, f"the op placing {nick!r}")
+
+
+@given(rx("{who} pressed undo, which the server applied", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    page.settle()
+    expect_depth_at_least(page, "undo", 1)
+    before = len(ops_sent_once(page))
+    page.undo()
+    expect_new_op_applied(page, before, "the undo")
+
+
+@then(rx("{nick} is back on {who}'s board", nick=QUOTED("nick"), who=WHO()))
+def _(vtt: Vtt, nick: str, who: str):
+    expect_still_shown(vtt, who, nick)
+
+
 @then("that op has a new op id")
 def _(vtt: Vtt):
     sent = vtt.chamber_page("Alice").sent_ops(since_mark=False)
