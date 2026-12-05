@@ -1,6 +1,6 @@
 # 0067. Bound a chamber's state by its estimated bytes
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-04
 
 ## Context
