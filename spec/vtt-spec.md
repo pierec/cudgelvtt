@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.112.
+Status: v0.113.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -84,6 +84,8 @@ Non-goals for v1 (the explicit cut line):
 | seat | One member's place at a chamber in one browser tab, from loading the page to leaving it: its event stream, undo history, selection and tools; a member may hold several |
 | selection  | The objects one seat has selected; never sent or stored           |
 | batch      | One op carrying several `add`, `update` and `delete` ops that apply together |
+| revert | An op that puts back what one earlier op changed, as it was just before that op; undo and redo send it |
+| revert record | What the server keeps of an applied op so it can be reverted: each object the op changed, as it was just before |
 | outbox     | The client mechanism holding this seat's issued ops until they settle: one in-flight op, the ops waiting behind it, and the rules that settle, resend and discard them |
 | image placeholder | A client-only preview of an image add from its drop or Ctrl+V until the add is echoed or refused; it carries the id and box the add will use |
 | signal | A member's ephemeral input relayed to the other members: never sequenced, stored, retried or undone; a beckon is one |
@@ -116,8 +118,9 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [ARCH-9] Config values, the clock, and id/random generation are supplied to the core from outside.
 - [ARCH-11] The client names its seat's issued, unsettled ops and the rules that settle, resend and discard them after §TERM's *outbox*; the posted op is its in-flight part and the ops not yet posted are described as unposted.
 - [ARCH-12] The existing note light-markup parser moves unchanged into the client's framework-free domain, where note layout, label layout and plain-label readers share it ([UI-93], [UI-93c]); no label-specific parser is added. Font, measurement, wrapping and placement stay in note and label layout.
-- [ARCH-13] The quotas the core enforces ([MEM-1a], [MEM-1c], [MEM-1e], [MEM-1f], [MEM-1h]) and the byte estimate that [MEM-1i] and [MEM-4] read are decided in one core module; op handling, subscription, chamber creation, image storage and the adapters ask it and hold no such limit of their own. Two limits stay outside it: the web adapter stops reading a request body past [MEM-1b] or [MEM-1c], and storage checks [MEM-1d] where image sizes are kept.
+- [ARCH-13] The quotas the core enforces ([MEM-1a], [MEM-1c], [MEM-1e], [MEM-1f], [MEM-1h], [MEM-1l]) and the byte estimate that [MEM-1i], [MEM-1m] and [MEM-4] read are decided in one core module; op handling, subscription, chamber creation, image storage and the adapters ask it and hold no such limit of their own. Two limits stay outside it: the web adapter stops reading a request body past [MEM-1b] or [MEM-1c], and storage checks [MEM-1d] where image sizes are kept.
 - [ARCH-14] The web adapter renders each event once and shares the rendered frame among the subscribers it reaches; no subscriber renders or copies an event on its own. An op's event is rendered before the core commits the op, whether or not anyone is subscribed, and the core judges [SYNC-9c] by the size of that rendering.
+- [ARCH-15] Revert records are core state kept beside the chamber's objects; the persistence port never carries them ([ARCH-6], [MEM-1n]).
 
 ---
 
@@ -431,7 +434,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 
 ## OPS — Operations
 
-- [OPS-1] Op types are `add`, `update`, `delete`, `meta`, `batch`.
+- [OPS-1] Op types are `add`, `update`, `delete`, `meta`, `batch`, `revert`.
 - [OPS-2] `add` carries a full object with a client-generated id. An id equal to a live object's id is rejected with `duplicate_id`.
 - [OPS-2b] An id whose object has been deleted MAY be added again.
 - [OPS-3] `update` carries a patch of top-level fields; listed fields are replaced and unlisted fields are untouched.
@@ -480,10 +483,17 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-12c] If any op in a batch is rejected, the batch is rejected with that op's code, and none of its ops is applied, persisted or broadcast.
 - [OPS-12d] An `update` or `delete` in a batch naming an unknown id is skipped and the rest of the batch applies; a batch whose every op is skipped responds `{seq: null}` ([OPS-5]).
 - [OPS-12e] [OPS-8] and [OPS-8c] apply to a batch as a whole: its `op_id` and `age_ms` belong to the batch, and its ops carry neither.
-- [OPS-12f] Reject `invalid_payload`: a `batch` whose `ops` is empty, that holds a `meta` or `batch` op, or that holds an op carrying `op_id`, `age_ms` or `effects`.
+- [OPS-12f] Reject `invalid_payload`: a `batch` whose `ops` is empty, that holds a `meta`, `batch` or `revert` op, or that holds an op carrying `op_id`, `age_ms` or `effects`.
 - [OPS-13] Reject `invalid_payload` ([OPS-10]): a line's `decorations` naming the same value more than once.
 - [OPS-14] Reject `parent_not_container` ([OPS-10]): an object other than a frame whose `parent` does not name a live room or frame.
 - [OPS-15] Reject `invalid_parent` ([OPS-10]): a frame with a non-empty `parent`, or a room whose `parent` names a live room.
+- [OPS-16] A `revert` names the `seq` of an applied op other than a `meta`, and puts back every object that op changed as it was just before that op applied: its target or every op of a batch, every effect and every deleted id. It applies as one op with one seq.
+- [OPS-16b] Each object, live or deleted, reflects the last op that added, changed or deleted it; an object a revert puts back reflects the op it reflected just before the reverted op.
+- [OPS-16c] Reject `revert_superseded`: a `revert` when any object the named op changed no longer reflects what it reflected just after that op applied ([OPS-16b]).
+- [OPS-16d] Reject `revert_expired`: a `revert` naming a seq whose revert record the server does not hold ([MEM-1m]), such as a `meta` op's, one not yet applied, one dropped from the records, or one applied before the chamber last loaded.
+- [OPS-16e] A `revert` is validated per [OPS-10] against the objects as it would leave them, and [MEM-1a] and [MEM-1j] apply, as for any op.
+- [OPS-16f] Any member may revert any op, whoever applied it.
+- [OPS-16g] Each object a `revert` removes is deleted as a `delete` of it would delete it: a room takes the objects whose parent it is, a frame releases its children, and line ends attached to it are freed ([ROOM-6c], [FRAME-7], [LINE-4]).
 
 ## SYNC — Synchronization
 
@@ -492,6 +502,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [SYNC-2b] Each applied op appears in the snapshot or as a later event for a connecting subscriber, exactly one of the two.
 - [SYNC-3b] An `op` event's `op` is the op as applied, including any server-assigned `z`.
 - [SYNC-3] Subsequent `op` events arrive in seq order without gaps, each with SSE `id: <seq>` and data `{seq, client_id, op, effects, deleted}`; `effects` and `deleted` are empty arrays unless a delete converted line ends, released a frame's children or deleted children ([LINE-4b], [FRAME-7b], [ROOM-6d]); a batch carries its effects and deleted ids in its ops ([SYNC-11b]).
+- [SYNC-3c] A `revert`'s `op` event carries the `op_id`, `type` and `seq` it was sent with, plus `ops`, what it applied: an `add` with the whole object for each object it re-adds; an `update` naming the object's `kind`, with the top-level fields it put back, `props` whole, for each object it changed; and `delete`s that together remove every object it removes, each carrying its own `effects` and `deleted` ids as in a batch ([SYNC-11b]). The event's `effects` lists `{id, points}` for each line whose ends alone it put back ([LINE-4b]), applied after `ops`.
 - [SYNC-4] `presence` events carry `{status, client_id, name, count}`; `status` is `join`, `leave`, or `rename`.
 - [SYNC-5] The server emits an SSE comment line roughly every `keepalive_seconds`.
 - [SYNC-6] A reconnect performs a fresh full handshake with a new snapshot; `Last-Event-ID` is not consulted.
@@ -502,11 +513,14 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [SYNC-8b] A release with no net movement emits no op.
 - [SYNC-9] A subscriber that stops reading is disconnected within `sse_write_timeout_seconds` of its stream filling up, and delivery to the other subscribers continues.
 - [SYNC-9b] A dropped client resyncs via [SYNC-6].
-- [SYNC-9c] An op whose `op` event would be larger than 1 MiB on the stream is rejected with `event_too_large`, persisting and broadcasting nothing ([SYNC-3]).
+- [SYNC-9c] An op other than a `revert` whose `op` event would be larger than 1 MiB on the stream is rejected with `event_too_large`, persisting and broadcasting nothing ([SYNC-3]).
+- [SYNC-9d] A `revert`'s event of any size is sent as one event; no revert is rejected as `event_too_large`.
+- [SYNC-9e] An event larger than 1 MiB does not count toward the 1 MiB a subscriber's stream may fall behind ([SYNC-9]): a subscriber that keeps reading receives it whole and stays connected, while smaller events behind it count as before.
+- [SYNC-9f] A subscriber still receiving an event larger than 1 MiB when a second such event arrives is disconnected and resyncs ([SYNC-9b]).
 - [SYNC-10] A client submits its ops one at a time, in the order issued, awaiting each response.
 - [SYNC-11] The `op` event of a batch lists in `op.ops` only the ops that applied, in the order they applied.
 - [SYNC-11b] Each `delete` in a batch's `op` event carries its own `effects` and `deleted` ids, as that delete alone would ([LINE-4b], [ROOM-6d]).
-- [SYNC-12] A user action, undo or redo that comes to several ops sends them as one `batch`; one that comes to a single op sends it plain.
+- [SYNC-12] A user action that comes to several ops sends them as one `batch`, and one that comes to a single op sends it plain; undo and redo send one `revert` ([UNDO-4]).
 - [SYNC-13] A seat sends an op the server never answered again, with the same `op_id`, until the server answers it, its echo arrives, or a resync snapshot settles it ([OPS-8]).
 - [SYNC-13b] The server never answered an op when its request fails, gets no response within the client's timeout, or gets status 502, 503 or 504 without an `error` in its body; any other answer settles the op.
 - [SYNC-13c] A resent op carries `age_ms` ([OPS-8c]); its first send carries none.
@@ -533,40 +547,43 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [SYNC-16d] An unposted `add` and `delete` naming the same id cancel in the outbox; when the add names a room or a frame, every unposted add whose `parent` names it, directly or through a cancelled room, is discarded with them ([OPS-14]).
 - [SYNC-16e] An op discarded from the outbox is settled at once: it is never posted, retried, given `age_ms`, remembered by [OPS-8], or revived by a resync; its marks and chip count end immediately ([UI-78]) and its action leaves no history step ([UNDO-16]).
 - [SYNC-16f] An op from another seat never enters this seat's outbox, so it never causes a discard ([OPS-9b]); another tab is a different seat.
-- [SYNC-16g] An in-flight op and any `meta` or `batch` op stay in the outbox until they settle; they are never discarded, merged, or used to merge another op ([OPS-7], [SKULL-13], [SYNC-12]).
-- [SYNC-16h] When an undo or redo op is discarded from the outbox, it shows no notice and returns its source step to its list, so the step stays available ([UNDO-14]).
+- [SYNC-16g] An in-flight op and any `meta`, `batch` or `revert` op stay in the outbox until they settle; they are never discarded, merged, or used to merge another op ([OPS-7], [SKULL-13], [SYNC-12]).
+- [SYNC-16h] (tombstone) withdrawn: undo and redo send a `revert`, which the outbox never discards ([SYNC-16g]), so no undo or redo step is handed back.
 
 ## UNDO — Undo & redo
 
-Undo is a client feature: undo and redo are ordinary ops and the server has no notion of them. Undo never overwrites another member's edit: a step that someone else has touched since cannot be undone ([UNDO-14]). An undo pressed while another member's op is still on its way to this client races with it like any two concurrent edits.
+Undo is a client feature built on the `revert` op: each seat keeps its own steps and undoes one by asking the server to revert the op that made it ([OPS-16]); the server knows nothing of seats, steps or redo. Undo never overwrites another member's edit: the server refuses a revert once anything the op changed has been changed by an op that still stands ([OPS-16c]).
 
 - [UNDO-1] Each seat keeps its own in-memory undo history, neither synced nor persisted.
 - [UNDO-2] Only ops from this seat's user actions that were applied (echoed) enter the history; ops sent by undo or redo never do.
 - [UNDO-3] One user action is one undo step, including a bulk action of many ops; actions whose ops merge in the outbox share one step.
-- [UNDO-3b] Undo sends a step's inverse ops in reverse of their original order; redo sends them in their original order.
-- [UNDO-4] Undo and redo send ordinary ops with new `op_id`s.
+- [UNDO-3b] (tombstone) withdrawn: the server puts back everything a reverted op changed as one op ([OPS-16]), so the client sends no inverse ops to order.
+- [UNDO-4] Undo sends a `revert` naming the seq of the step's op, and redo a `revert` naming the seq of the revert that undid it ([OPS-16]); each carries a new `op_id`.
 - [UNDO-5] Undoing an `add` deletes the object.
 - [UNDO-6] Undoing an `update` restores the patched fields to their values just before that update applied.
 - [UNDO-7] Undoing a `delete` re-adds the object with its original `id`, `z`, `props`, and position.
 - [UNDO-7b] (tombstone) withdrawn: undo no longer re-parents children from effects; it re-adds the children the delete removed ([UNDO-7d]).
-- [UNDO-7d] Undoing a room delete re-adds the room and every child listed in that delete's `deleted` ids in one batch: the room first, then its children other than lines, then its lines, restoring each object's original id, parent, position, z and props.
+- [UNDO-7d] Undoing a room delete re-adds the room and every child listed in that delete's `deleted` ids, restoring each object's original id, parent, position, z and props.
 - [UNDO-7c] Undoing a `delete` re-attaches each line end from that delete's `effects`.
-- [UNDO-7e] Undoing a frame delete re-adds the frame, then returns each object that delete's `effects` released to the frame at its former position, in one batch ([FRAME-7b]).
+- [UNDO-7e] Undoing a frame delete re-adds the frame and returns each object that delete's `effects` released to the frame at its former position ([FRAME-7b]).
 - [UNDO-8] Redo re-applies the most recently undone step.
 - [UNDO-8b] A new user action empties the redo list.
 - [UNDO-9] The history holds the latest 100 steps; older steps are dropped.
 - [UNDO-10] (tombstone) withdrawn: a step whose target another member deleted is superseded ([UNDO-14]).
-- [UNDO-11] When an op of a step is rejected, the step's remaining ops are not sent, the step is discarded, and the client shows a transient notice.
+- [UNDO-11] When the revert of an undo or redo is rejected, the step is discarded and the client shows a transient notice.
 - [UNDO-12] `meta` ops, including skull toggles, never enter the history.
 - [UNDO-12b] (tombstone) withdrawn: `clear` is not an op type, so no clear event exists to empty the undo and redo lists ([OPS-1]).
 - [UNDO-13] Undo and redo are Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z.
 - [UNDO-13b] While a note's text is being edited, the keyboard shortcuts act on the text and not on the history.
-- [UNDO-14] A step is superseded once an op from another seat, this member's other seats included, changes or deletes any object the step changed, counting every op of a batch, every op's `effects` and every delete's `deleted` ids. Undoing a superseded step sends no ops, discards the step, and shows a transient notice. An undo op that responds `{seq: null}` ends its step the same way.
+- [UNDO-14] A step cannot be undone once an op that still stands has changed any object the step changed, counting every op of a batch, every op's `effects` and every delete's `deleted` ids, whatever seat sent that op ([OPS-16c]): its revert is rejected as `revert_superseded`, the step is discarded, and the client shows the transient notice "Cannot undo."
 - [UNDO-14b] Redo is superseded by the same rule as undo.
 - [UNDO-14c] Supersession is per object: another member's edits to objects the step did not change leave it undoable.
-- [UNDO-15] A step of one `batch` is undone and redone by one `batch` holding the inverses of its applied ops, ordered per [UNDO-3b].
+- [UNDO-15] (tombstone) withdrawn: every step is undone and redone by one `revert` ([UNDO-4]), whatever it held.
 - [UNDO-16] An action whose op is discarded from the outbox leaves no undo step; only surviving ops land as steps ([UNDO-2]).
 - [UNDO-16b] When several actions' updates merge into one outbox op, the surviving op is one step whose undo restores the object to its state before the earliest discarded action ([UNDO-3], [SYNC-16c]).
+- [UNDO-17] A step blocked by another op becomes undoable again once that op is reverted, as long as nothing else has changed the step's objects since ([OPS-16b]).
+- [UNDO-18] An undo or redo whose revert is rejected as `revert_expired` ([OPS-16d]) discards the step and shows the transient notice "That is too old to undo."
+- [UNDO-19] While this seat's outbox holds an op other than a `meta` ([SYNC-16]), undo and redo do nothing: they send no op, leave both lists as they are and show no notice.
 
 ## PER — Persistence & projections
 
@@ -602,11 +619,15 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | [MEM-1e] | SSE connections per chamber | `quotas.subscribers_per_chamber` | 32 | `subscriber_limit`      |
   | [MEM-1f] | chambers per server   | `quotas.chambers`                | 1000    | `chamber_limit`         |
   | [MEM-1h] | chamber state bytes   | `quotas.chamber_state_bytes`     | 16777216 | `state_quota_exceeded` |
+  | [MEM-1l] | revert record bytes   | `quotas.revert_bytes`            | 33554432 | `revert_expired`       |
 
 - [MEM-1g] [MEM-1d] counts each distinct image once.
 - [MEM-1i] [MEM-1h] counts a chamber's estimated object bytes: the bytes of each live object's id, parent and prop strings (label, note text, color, an image's `file` name), its polygon points, line ends, bends and decorations, plus a fixed allowance per object. Chamber meta, members, remembered ops and uploaded image bytes do not count ([MEM-1d] covers those).
 - [MEM-1j] An `add`, `update` or `batch` that leaves the chamber's estimated object bytes over [MEM-1h] and larger than before it is rejected with `state_quota_exceeded`, persisting and broadcasting nothing; a batch is judged once, after its last op ([OPS-12c]).
 - [MEM-1k] A chamber already over [MEM-1h], such as after the operator lowered it, loads as before ([MEM-3b]) and still applies ops that leave it no larger, such as moves, deletes and shortened text.
+- [MEM-1m] The server keeps a revert record for each applied op other than a `meta`, holding each object the op changed as it was just before, counted as [MEM-1i] counts objects. While a chamber's records exceed [MEM-1l], the oldest is dropped, so a record larger than [MEM-1l] on its own is never kept.
+- [MEM-1n] Revert records are kept only in memory: a chamber that unloads or is evicted, and a server that restarts, keeps none ([MEM-3], [MEM-4], [PER-3]).
+- [MEM-1o] Revert records count toward the estimated loaded bytes of [MEM-4] and never toward [MEM-1h].
 - [MEM-2] A quota violation is rejected with its machine-readable code, and the client surfaces a transient notice.
 - [MEM-3] A chamber with no subscribers for `idle_unload_seconds` is unloaded.
 - [MEM-3b] Unloading and reloading MUST be transparent: the next request reloads the chamber and returns identical state.
@@ -635,7 +656,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | `listen.port`               | `8080`      | bind port                                       | always                      |
   | `data_dir`                  | `./data`    | chamber stores + images                         | always                      |
   | `public_base_url`           | `""`        | prefix for the `url` in `POST /chambers`; empty means a relative `/c/{id}` | always                      |
-  | `quotas.*`                  | per [MEM-1] | the seven quota values                          | always                      |
+  | `quotas.*`                  | per [MEM-1] | the eight quota values                          | always                      |
   | `idle_unload_seconds`       | `900`       | [MEM-3]; fractions allowed                      | always                      |
   | `max_loaded_chambers`       | `64`        | [MEM-4]                                         | always                      |
   | `max_loaded_bytes`          | `536870912` | [MEM-4]                                         | always                      |
@@ -712,7 +733,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 | `POST /c/{id}/img`       | yes     | 201 `{file, natural_w, natural_h}`; raw image bytes as body  |
 | `GET /c/{id}/img/{file}` | yes     | 200 image bytes                                              |
 
-- [API-2] The op envelopes below are normative (umbrella ID over the five shapes):
+- [API-2] The op envelopes below are normative (umbrella ID over the six shapes):
 
 ```json
 { "op_id": "uuid", "type": "add",    "object": { "...full object..." } }
@@ -720,6 +741,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
 { "op_id": "uuid", "type": "delete", "id": "..." }
 { "op_id": "uuid", "type": "meta",   "patch": { "name": "The Sunken Vault" } }
 { "op_id": "uuid", "type": "batch",  "ops": [ { "type": "update", "id": "...", "kind": "note", "patch": { "x": 10 } }, { "type": "delete", "id": "..." } ] }
+{ "op_id": "uuid", "type": "revert", "seq": 42 }
 ```
 
 - [API-3] Routes marked "yes" in [API-1] require the session cookie ([CHAM-6]).
@@ -731,7 +753,7 @@ Undo is a client feature: undo and redo are ordinary ops and the server has no n
   | 401 | `invalid_session` |
   | 403 | `invalid_obol`, `invalid_danake` |
   | 404 | `unknown_chamber`, `not_found` |
-  | 409 | `duplicate_id`, `stale_op`, `name_taken`, `not_connected` |
+  | 409 | `duplicate_id`, `stale_op`, `name_taken`, `not_connected`, `revert_superseded`, `revert_expired` |
   | 413 | `payload_too_large`, `image_too_large` |
   | 415 | `unsupported_image` |
   | 422 | `invalid_name`, `invalid_display_name`, `parent_not_container`, `invalid_parent`, `invalid_attachment`, `unknown_kind`, `kind_mismatch`, `immutable_field`, `rotation_not_allowed`, `parent_without_coordinates`, `invalid_size`, `invalid_line`, `invalid_polygon`, `unknown_image`, `object_quota_exceeded`, `image_quota_exceeded`, `state_quota_exceeded`, `event_too_large` |
@@ -1086,13 +1108,14 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-70b] An op echoed or refused within 500 ms of being issued is never unconfirmed: no object is marked for it and the unconfirmed chip does not show.
 - [UI-70c] An image add is unconfirmed work from its drop or Ctrl+V while its upload and add op are pending ([UI-5b], [UI-5c]); it ends at the add's echo or refusal, at an upload failure, at an add op settling without applying, or at a resync snapshot that already holds it, regardless of the 500 ms op rule ([UI-70]).
 - [UI-70d] From the issue of an image's add op until its unconfirmed work ends, the pending image add and that op are two separate unconfirmed units ([UI-70c], [UI-71f], [UI-74]).
-- [UI-71] While an op is unconfirmed, the board marks each object it adds or updates as changed, whether the op is plain or a batch and whether it came from a gesture, a key, the popover, undo or redo.
+- [UI-71] While an op is unconfirmed, the board marks each object it adds or updates as changed, whether the op is plain or a batch and whether it came from a gesture, a key or the popover.
 - [UI-71b] While an op is unconfirmed, the board marks each object it deletes as deleting, and still draws it until the delete is echoed or refused.
 - [UI-71c] While a room delete is unconfirmed, the board also marks as deleting each object whose `parent` is that room ([ROOM-6c]).
 - [UI-71d] An unconfirmed delete marks no line whose end it would free ([LINE-4b]).
 - [UI-71e] An object that an unconfirmed op deletes is marked deleting, not changed, even when another unconfirmed op changes it.
 - [UI-71f] While an image add is unconfirmed, the board marks its placeholder or added object as changed from the drop or Ctrl+V ([UI-70c], [UI-5d], [UI-24q]).
 - [UI-71g] An object marked changed by several causes shows one changed mark; the causes do not stack visually ([UI-70d], [UI-71], [UI-72]).
+- [UI-71h] While a `revert` is unconfirmed, the board marks each object its step changed that is on the board: as deleting when the revert removes it, else as changed ([UI-71], [UI-71b]).
 - [UI-72] Held note text ([SYNC-15f]) marks its note as changed from the moment it is held until it is committed or dropped ([SYNC-15g]).
 - [UI-73] An object's mark goes as soon as no unconfirmed op, no held note text and no unconfirmed image add marks it ([UI-70c]); a placeholder's mark goes when the placeholder goes.
 - [UI-74] While any unconfirmed work exists — an unconfirmed op or an unconfirmed image add — the top bar shows a status chip reading "N unconfirmed", where N is the number of unconfirmed ops, meta ops included, plus the number of unconfirmed image adds, counted separately during their overlap ([UI-70d], [UI-74e]); with none, it shows no chip.
@@ -1178,6 +1201,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.113: undoing a big delete can no longer be refused as too large and lose what it deleted. Undo used to resend everything a delete removed as one op, which past 256 KiB (about a thousand short notes, a few long ones, or two long-labelled lines freed) was refused, and the step and the objects went with it. Undo and redo now send a `revert` naming the seq of the step's op. The server keeps a record of what each recent op changed, in memory only, up to `quotas.revert_bytes` (32 MiB), and puts it all back as one op with one seq. It refuses with `revert_superseded` when anything the op changed has since been changed by an op that still stands, and with `revert_expired` when it no longer holds the record. The server now decides supersession, so an undo pressed while another member's edit is on its way can no longer overwrite it, and a step blocked by an edit that is itself undone becomes undoable again. A revert's event may be larger than 1 MiB: it goes out as one event that does not count toward the 1 MiB a member's stream may fall behind, and a member still receiving one when a second arrives is dropped and resyncs. Undo and redo do nothing while this seat has an unanswered edit. Splitting the undo on the client was rejected: paced by the author's round trips, a split 12 MB restore dropped a member reading at 5 Mbit/s. A chamber rollback, a client-held store of deleted objects, a fetch of restored content and a larger op body limit were also considered (ADR 0070). Reworded §UNDO, [UNDO-4], [UNDO-7d], [UNDO-7e], [UNDO-11], [UNDO-14], [OPS-1], [OPS-12f], [SYNC-9c], [SYNC-12], [SYNC-16g], [MEM-1], [CONF-3], [API-2], [API-4], [UI-71], [ARCH-13], §TERM; withdrew [UNDO-3b], [UNDO-15], [SYNC-16h]; added [OPS-16], [OPS-16b] to [OPS-16g], [SYNC-3c], [SYNC-9d], [SYNC-9e], [SYNC-9f], [UNDO-17], [UNDO-18], [UNDO-19], [MEM-1l] to [MEM-1o], [UI-71h], [ARCH-15].
 - v0.112: no single change can knock members off the board any more. An op event larger than the 1 MiB a subscriber's stream may fall behind disconnected every member, the author included. A delete made one easily, since each line it freed travelled with all its props, label included, and so did a note of characters the stream writes six bytes for one. A delete now sends each freed line as its two new ends only, which clients set on the line they already hold, and an op whose event would still be larger than 1 MiB, such as a delete freeing many thousands of lines, is rejected with `event_too_large` and changes nothing. Each event is rendered once, before its op is committed, and shared by every subscriber's stream, so a large op costs one render under the chamber lock instead of one per member: with 30 members, a 12 MB delete had held the lock for 6.7 s. Known limits: a member who sends changes faster than another's connection takes them can still get that member disconnected, since op rate limiting stays with the reverse proxy; undoing a delete that freed long-labelled lines is still refused as too large. Line conversions change on the wire and in the op log (ADR 0068, ADR 0069). Added [SYNC-9c], [ARCH-14]; reworded [LINE-4b]; extended [API-4].
 - v0.111: a chamber's state has a byte quota, so one member can no longer fill the server's memory with text. `quotas.chamber_state_bytes` (16 MiB) bounds the estimated bytes of a chamber's objects, the same estimate [MEM-4] evicts by: an op that leaves a chamber over it and larger than before is rejected with `state_quota_exceeded`, a batch judged once after its last op, and a chamber already over it, such as after the quota was lowered, loads and keeps every op that does not grow it. The quotas the core enforces and that estimate are decided in one core module. Memory across chambers stays with the operator: `max_loaded_bytes` still only evicts. An op complexity budget, per-field length caps, a server-wide admission limit and a shared snapshot were considered and not adopted (ADR 0067). Added [MEM-1h] to [MEM-1k], [ARCH-13]; extended [MEM-1], [CONF-3], [API-4]. No storage change.
 - v0.110: the server limits how long a request may take to arrive and a response to leave, so a client that trickles bytes can no longer hold a connection slot indefinitely. Four keys set the limits: `read_timeout_seconds` (15 s without a byte, the wait for a request included, replacing a fixed 60 s per read), `head_timeout_seconds` (10 s for a whole head from its first byte), `body_timeout_seconds` (120 s for a whole body after its head, which also limits reading the rest of a request after a closing answer) and `response_timeout_seconds` (120 s for a whole response); event streams are exempt. A missed limit closes the connection without a response, so clients treat it as never answered ([SYNC-13b], [SYNC-14d]). Per-address connection limits and a cap on event streams across chambers stay with the reverse proxy (non-goals). Added [MEM-5] to [MEM-5f]; extended [CONF-3]. No op, wire or storage change.
