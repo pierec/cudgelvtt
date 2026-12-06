@@ -24,6 +24,7 @@ from steps.server_log import (
     expect_logged_entry,
     is_logfmt_line,
     member_identity,
+    parse_fields,
     server_lines,
 )
 from steps.vtt import Vtt
@@ -98,6 +99,12 @@ def _(vtt: Vtt, name: str, value: str):
 @when(rx("the server is run with {args}", args=QUOTED("args")))
 def _(vtt: Vtt, args: str):
     vtt.server.args = shlex.split(args)
+    start_expecting_exit(vtt)
+
+
+@when("the server is run with the argument:")
+def _(vtt: Vtt, docstring: str):
+    vtt.server.args = [docstring.strip("\n")]
     start_expecting_exit(vtt)
 
 
@@ -275,6 +282,14 @@ def _(vtt: Vtt):
 
     malformed = [line for line in lines if not is_logfmt_line(line)]
     assert not malformed, f"{len(malformed)} of {len(lines)} server log lines are not logfmt lines starting with ts, level and event: {malformed}"
+
+
+@then("a server log line carries the value:")
+def _(vtt: Vtt, docstring: str):
+    """The value as written in the line, quotes and escapes included ([CONF-4b])."""
+    expected = docstring.strip("\n")
+    values = [value for line in server_lines(vtt.server.log) for value in (parse_fields(line) or {}).values()]
+    assert expected in values, f"no server log line carries the value {expected}:\n{vtt.server.output}"
 
 
 @then(rx("the line logged for {who}'s connection carries the display name:", who=WHO()))
