@@ -1,6 +1,6 @@
 # 0072. Bound a chamber's op log by its bytes
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-06
 
 ## Context
