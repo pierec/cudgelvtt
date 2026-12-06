@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notes in Cyrillic, Japanese, Arabic or emoji now travel and rest at their true size, no longer puffed up to two or three times their weight.
 - A chamber's memory of past changes is now kept by weight, not by count, so no busy table can fill the server's disk: `op_log_retain_bytes` (64 MiB unless you say otherwise) replaces `op_log_retain`, which the server now shrugs off with a warning.
 - Text pasted from slides and PDFs keeps its line breaks, and stray control characters are swept out of notes, labels and names.
+- The server now only takes JSON that says it is JSON: scripts that post with `curl -d` need `curl --json` instead.
+- Behind a proxy that rewrites the server's address (nginx does by default), a board on plain http now needs the proxy to pass that address through, or `public_base_url` set, or its writes are turned away.
 
 ### Fixed
 
@@ -29,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A new thing or a beckon aimed at one now needs a proper id, so a mangled or oversized id is turned away instead of being stored.
 - A flood of new things no longer makes a crowded table hold its breath, and nothing can be shoved so far to the front that the next new thing wraps around to the very bottom.
 - Pictures of absurd size are now turned away at the door, before they can bog down everyone's board.
+- A page on a neighbouring site can no longer scribble on a board in the name of a member who wanders by.
 
 ## [1.7.0] - 2026-12-03
 

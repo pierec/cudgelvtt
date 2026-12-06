@@ -68,7 +68,7 @@ Some keys only matter while another key allows it, such as `metrics.port` with m
 |---|---|---|
 | `listen.host` | `0.0.0.0` | IP address the board is served on |
 | `listen.port` | `8080` | Port the board is served on, 1 to 65535 |
-| `public_base_url` | empty | Prefix for a new chamber's link, such as `https://vtt.example.com`; empty gives a relative `/c/{id}`. An `https://` prefix marks session cookies `Secure` |
+| `public_base_url` | empty | Prefix for a new chamber's link, such as `https://vtt.example.com`; empty gives a relative `/c/{id}`. An `https://` prefix marks session cookies `Secure`. Browsers on its origin may write even when the proxy rewrites `Host` |
 | `data_dir` | `./data` | Directory for chambers, images and the server's secret; must not be empty |
 | `flush_interval_seconds` | `0.1` | Longest wait before applied ops are written to storage |
 | `op_log_retain_bytes` | `67108864` | Bytes of ops kept in a chamber's op log after truncation, counting each op's stored fields; `0` keeps none. The op log is truncated once it holds a tenth more, or 64 KiB more for a small value, and may take up to about a quarter more disk than it counts; 64 MiB |
@@ -105,6 +105,8 @@ Counts are whole numbers of 0 or more. Keys ending in `_seconds` take numbers ab
 ### Behind a reverse proxy
 
 The server limits how long one request may take to arrive and one reply to leave, but it only ever sees the proxy's address. Limit connections and request rates per client address at the proxy. When strangers can reach the server, prefer `creation.mode = danake`, so only those who hold your danake can open chambers. Don't set Caddy's server-wide `write` timeout: it cuts open event streams, and the server already limits its own replies.
+
+The server refuses writes from pages on other origins. Browsers tell it where a page comes from with `Sec-Fetch-Site` over HTTPS, but over plain http, and in browsers that don't send it, it compares the page's `Origin` with the `Host` it was asked for. Pass `Host` through unchanged (Caddy does; nginx needs `proxy_set_header Host $http_host;`) or set `public_base_url`, or such writes are refused with `cross_origin`.
 
 ## How to develop
 

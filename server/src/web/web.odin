@@ -121,6 +121,10 @@ handle_request :: proc(user_data: rawptr, request: ^httpd.Request, response: ^ht
 
 @(private = "file")
 route_request :: proc(state: ^Web_State, request: ^httpd.Request, response: ^httpd.Response) {
+	if refuse_cross_origin_write(state.config, request, response) {
+		return
+	}
+
 	segments := strings.split(strings.trim_prefix(request.path, "/"), "/", context.temp_allocator)
 
 	reads := request.method == "GET" || request.is_head

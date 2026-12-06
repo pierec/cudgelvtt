@@ -34,7 +34,8 @@ listen.port = 8080
 
 # Prefix for the chamber link a new chamber is given, such as
 # https://vtt.example.com. Empty, the default, gives a relative /c/{id} link.
-# When it starts with https://, session cookies are marked Secure.
+# When it starts with https://, session cookies are marked Secure. Browsers on
+# its origin may write even when a reverse proxy rewrites the Host header.
 # public_base_url = https://vtt.example.com
 
 
