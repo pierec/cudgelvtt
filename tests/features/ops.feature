@@ -26,17 +26,18 @@ Feature: Operations
 
   @OPS-17 @http
   Scenario Outline: An object id that is not a canonical uuid is rejected
-    When Alice adds a note with the object id "<id>"
+    When Alice adds a note with the object id <id>
     Then the op is rejected with status 400 and code "invalid_payload"
 
     Examples:
-      | form             | id                                                                |
-      | empty            |                                                                   |
-      | short            | a                                                                 |
-      | uppercase        | 0F8FAD5B-D9CB-469F-A165-70867728950E                              |
-      | without hyphens  | 0f8fad5bd9cb469fa16570867728950e                                  |
-      | in braces        | {0f8fad5b-d9cb-469f-a165-70867728950e}                            |
-      | 65 bytes         | 0f8fad5b-d9cb-469f-a165-70867728950e-0f8fad5bd9cb469fa16570867728 |
+      | form            | id                                                                  |
+      | empty           | ""                                                                  |
+      | short           | "a"                                                                 |
+      | uppercase       | "0F8FAD5B-D9CB-469F-A165-70867728950E"                              |
+      | without hyphens | "0f8fad5bd9cb469fa16570867728950e"                                  |
+      | in braces       | "{0f8fad5b-d9cb-469f-a165-70867728950e}"                            |
+      | 65 bytes        | "0f8fad5b-d9cb-469f-a165-70867728950e-0f8fad5bd9cb469fa16570867728" |
+      | number          | 5                                                                   |
 
   @OPS-17 @http
   Scenario Outline: An object id of any uuid version is accepted
@@ -52,6 +53,7 @@ Feature: Operations
   Scenario: A batched add with a malformed object id is rejected
     When Alice sends a batch adding a note "A" at (10, 10) and a note with the object id "a"
     Then the op is rejected with status 400 and code "invalid_payload"
+    And Bob receives no op within 1 second
 
   @OPS-1 @OPS-3 @API-2 @http
   Scenario: An update changes only the patched fields
