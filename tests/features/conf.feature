@@ -136,17 +136,17 @@ Feature: Server configuration
       """
 
   @CONF-4b @http
-  Scenario: A display name with a line break stays on one log line
-    Given a chamber joined by Alice
-    And Alice changed the display name to:
+  Scenario: An unknown argument with a line break stays on one log line
+    When the server is run with the argument:
       """
-      Al
+      --bogus
       ts=1 level=error event=forged
       """
-    When Alice connects
-    Then the line logged for Alice's connection carries the display name:
+    Then the server exits non-zero naming "--bogus"
+    And every server log line starts with a timestamp, a level and an event
+    And a server log line carries the value:
       """
-      "Al\nts=1 level=error event=forged"
+      "--bogus\nts=1 level=error event=forged"
       """
 
   @CONF-3 @CONF-4c @http
