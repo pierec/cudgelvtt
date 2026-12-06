@@ -57,6 +57,41 @@ Feature: Object model
     When Alice adds a note "Sunk" at (0, 0) with z -3
     Then Bob receives "Sunk" with z -3
 
+  @OBJ-4 @http
+  Scenario: A new object takes the z freed by deleting the top
+    Given a note "Low" at (0, 0) with z 3
+    And a note "Top" at (0, 0) with z 7
+    And Alice deleted "Top"
+    When Alice adds a note "Next" at (0, 0) without a z
+    Then Bob receives "Next" with z 4
+
+  @OBJ-4 @http
+  Scenario: A new object takes the z freed by lowering the top
+    Given a note "Low" at (0, 0) with z 3
+    And a note "Top" at (0, 0) with z 7
+    And Alice changed the z of "Top" to 1
+    When Alice adds a note "Next" at (0, 0) without a z
+    Then Bob receives "Next" with z 4
+
+  @OBJ-4 @OPS-12c @http
+  Scenario: A rejected batch leaves the next z unchanged
+    Given a note "Low" at (0, 0) with z 3
+    And Alice sent a rejected batch adding a note "A" at (10, 10) and a note "B" inside the missing room "Nowhere"
+    When Alice adds a note "Next" at (0, 0) without a z
+    Then Bob receives "Next" with z 4
+
+  @OBJ-4e @http
+  Scenario: A new object above the z limit takes the limit
+    Given a note "Top" at (0, 0) with z 9007199254740991
+    When Alice adds a note "Next" at (0, 0) without a z
+    Then Bob receives "Next" with z 9007199254740991
+
+  @OBJ-4e @http
+  Scenario: A new object above a z stored beyond the limit takes the limit
+    Given a note "Old" at (0, 0) stored with z 9223372036854775807
+    When Alice adds a note "Next" at (0, 0) without a z
+    Then Bob receives "Next" with z 9007199254740991
+
   @OBJ-4c @ui
   Scenario: Equal z ties draw in ascending id order
     Given a board open for Alice containing notes with equal z and ids "bbb, aaa, ccc"

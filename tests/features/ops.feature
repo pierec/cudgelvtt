@@ -135,6 +135,46 @@ Feature: Operations
     Then the op is applied
     And Bob receives "Hub" with text of the characters U+0041, U+000B and U+0042
 
+  @OPS-19 @http
+  Scenario Outline: An add with a z beyond the limit is refused
+    When Alice adds a note "Far" at (0, 0) with z <z>
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+    Examples:
+      | z                 |
+      | 9007199254740992  |
+      | -9007199254740992 |
+
+  @OPS-19 @OBJ-4b @http
+  Scenario Outline: A z at the limit is kept
+    When Alice adds a note "Edge" at (0, 0) with z <z>
+    Then Bob receives "Edge" with z <z>
+
+    Examples:
+      | z                 |
+      | 9007199254740991  |
+      | -9007199254740991 |
+
+  @OPS-19 @http
+  Scenario: An update moving z beyond the limit is refused
+    Given a note "Top" at (0, 0) with z 7
+    When Alice changes the z of "Top" to 9007199254740992
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+  @OPS-19 @http
+  Scenario: An object stored with a z beyond the limit still moves
+    Given a note "Old" at (0, 0) stored with z 9223372036854775807
+    When Alice moves "Old" to (20, 0)
+    Then the op is applied
+
+  @OPS-19b @http
+  Scenario: A revert puts back a z stored beyond the limit
+    Given a note "Old" at (0, 0) stored with z 9223372036854775807
+    And Alice changed the z of "Old" to 5
+    When Alice reverts her last op
+    Then the op is applied
+    And Bob receives "Old" with z 9223372036854775807
+
   @OPS-1 @OPS-3 @API-2 @http
   Scenario: An update changes only the patched fields
     Given a note "Scrap" at (1, 2) sized 30 by 40
