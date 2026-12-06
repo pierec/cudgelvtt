@@ -428,6 +428,33 @@ Feature: API surface
     When Alice adds a note "Lantern" from "https://evil.example.com"
     Then Bob receives no op within 1 second
 
+  @API-14g @http
+  Scenario Outline: A join from another origin sets no cookie
+    Given a chamber joined by Alice
+    When Alice requests the <route> route from "https://evil.example.com"
+    Then the response sets no cookie
+
+    Examples:
+      | route        |
+      | join         |
+      | chamber join |
+
+  @API-14g @http
+  Scenario: A chamber creation from another origin opens no chamber
+    When a visitor creates a chamber named "Keep" from "https://evil.example.com"
+    Then the server holds no chamber
+
+  @API-14 @http
+  Scenario Outline: A read the browser marks as from another site is served
+    Given a chamber joined by Alice
+    When Alice requests the <read> with Sec-Fetch-Site "cross-site"
+    Then the response status is 200
+
+    Examples:
+      | read         |
+      | chamber page |
+      | event stream |
+
   @API-14 @API-14g @ui
   Scenario: A sibling site cannot write to a member's chamber through her browser
     Given a board open for Alice
