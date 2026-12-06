@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 726/726. Scenarios passing: 1415/1415.
+IDs green: 737/737. Scenarios passing: 1438/1438.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -413,8 +413,8 @@ IDs green: 726/726. Scenarios passing: 1415/1415.
 | API-1 | GREEN | 12 | http |
 | API-2 | GREEN | 5 | http |
 | API-3 | GREEN | 2 | http |
-| API-4 | GREEN | 7 | http |
-| API-5 | GREEN | 3 | http |
+| API-4 | GREEN | 10 | http |
+| API-5 | GREEN | 4 | http |
 | API-6 | GREEN | 2 | http |
 | API-8 | GREEN | 5 | http |
 | API-7 | GREEN | 2 | http |
@@ -435,6 +435,17 @@ IDs green: 726/726. Scenarios passing: 1415/1415.
 | API-12b | GREEN | 1 | http |
 | API-13 | GREEN | 3 | http |
 | API-13b | GREEN | 1 | http |
+| API-14 | GREEN | 4 | http, ui |
+| API-14b | GREEN | 4 | http |
+| API-14c | GREEN | 2 | http |
+| API-14d | GREEN | 1 | http |
+| API-14e | GREEN | 1 | http |
+| API-14f | GREEN | 1 | http |
+| API-14g | GREEN | 4 | http, ui |
+| API-15 | GREEN | 3 | http |
+| API-15b | GREEN | 1 | http |
+| API-15c | GREEN | 1 | http |
+| API-15d | GREEN | 1 | http |
 | UI-1 | GREEN | 3 | ui |
 | UI-1b | GREEN | 3 | ui |
 | UI-1c | GREEN | 2 | ui |
@@ -774,6 +785,29 @@ IDs green: 726/726. Scenarios passing: 1415/1415.
 | api.feature | A malformed incoming request id is replaced with a generated one | PASS |
 | api.feature | Repeated incoming request ids are replaced with a generated one | PASS |
 | api.feature | Two requests get different generated request ids | PASS |
+| api.feature | A write the browser marks as from another site is refused | PASS |
+| api.feature | A write the browser marks as its own is accepted whatever its origin | PASS |
+| api.feature | A write from the server's own origin is accepted | PASS |
+| api.feature | A write whose origin names the requested host is accepted | PASS |
+| api.feature | A write from another origin is refused | PASS |
+| api.feature | Every write route refuses another origin | PASS |
+| api.feature | A write from the public base URL is accepted whatever the host | PASS |
+| api.feature | A write from the public base URL's host under another scheme is refused | PASS |
+| api.feature | A write from the null origin is refused | PASS |
+| api.feature | A write from outside a browser is accepted | PASS |
+| api.feature | A write from another origin is refused before any other fault | PASS |
+| api.feature | A write from another origin changes nothing | PASS |
+| api.feature | A join from another origin sets no cookie | PASS |
+| api.feature | A chamber creation from another origin opens no chamber | PASS |
+| api.feature | A read the browser marks as from another site is served | PASS |
+| api.feature | A sibling site cannot write to a member's chamber through her browser | PASS |
+| api.feature | A JSON route refuses a body declared as another type | PASS |
+| api.feature | An op declared as anything but JSON is refused | PASS |
+| api.feature | An op with no declared type is refused | PASS |
+| api.feature | A JSON route takes its type in any case and with parameters | PASS |
+| api.feature | A bad session outranks a wrong declared type | PASS |
+| api.feature | A wrong declared type is refused whatever the body | PASS |
+| api.feature | An image declared as plain text is stored | PASS |
 | beckon.feature | A beckon at a point reaches another member | PASS |
 | beckon.feature | An object beckon reaches another member as sent | PASS |
 | beckon.feature | The beckoning member's own connections receive nothing | PASS |
