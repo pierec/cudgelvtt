@@ -1,6 +1,8 @@
 package core
 
 import "base:runtime"
+import "core:container/rbtree"
+import "core:fmt"
 import "core:testing"
 
 // Rebuilds the indexes from the chamber's objects and compares them with the ones it kept.
@@ -22,6 +24,7 @@ expect_indexes_follow_objects :: proc(t: ^testing.T, chamber: ^Chamber, loc := #
 		}
 	}
 
+	expect_z_counts_follow_objects(t, chamber, loc)
 	expect_same_index(t, "children", chamber.children, children, loc)
 	expect_same_index(t, "attached lines", chamber.attached_lines, attached_lines, loc)
 }
@@ -213,4 +216,248 @@ each_delete_in_a_batch_frees_the_line_ends_its_object_held :: proc(t: ^testing.T
 
 	expect_indexes_follow_objects(t, chamber)
 	testing.expect_value(t, len(chamber.attached_lines), 0)
+}
+
+// The z index holds the count of live objects at each z and nothing else.
+expect_z_counts_follow_objects :: proc(t: ^testing.T, chamber: ^Chamber, loc := #caller_location) {
+	counts := make(map[int]int, context.temp_allocator)
+	for _, object in chamber.objects {
+		counts[object.z] += 1
+	}
+
+	testing.expectf(t, rbtree.len(chamber.z_counts) == len(counts), "z index has %d entries, the objects give %d", rbtree.len(chamber.z_counts), len(counts), loc = loc)
+
+	for z, count in counts {
+		kept, found := rbtree.find_value(chamber.z_counts, z)
+		testing.expectf(t, found && kept == count, "z %d: kept %d, the objects give %d", z, kept, count, loc = loc)
+	}
+
+	highest := min(int)
+	for _, object in chamber.objects {
+		highest = max(highest, object.z)
+	}
+
+	top := rbtree.last(&chamber.z_counts)
+	testing.expect_value(t, top.key if top != nil else min(int), highest if len(chamber.objects) > 0 else min(int))
+}
+
+@(private = "file")
+z_note :: proc(name: string, z: int) -> Object {
+	note := test_note(uid(name))
+	note.z = z
+
+	return note
+}
+
+@(private = "file")
+add_at_z :: proc(t: ^testing.T, chambers: ^Chambers, chamber: ^Chamber, client: Client, name: string, z: int) {
+	_, rejection := submit_op(chambers, chamber, client, add_op(name, z_note(name, z), assign_z = false))
+	testing.expect_value(t, rejection, Op_Rejection.none)
+}
+
+@(private = "file")
+set_z :: proc(t: ^testing.T, chambers: ^Chambers, chamber: ^Chamber, client: Client, op_id: string, name: string, z: int) {
+	_, rejection := submit_op(chambers, chamber, client, Op{op_id = op_id, type = .update, id = uid(name), kind = .note, patch = Object_Patch{z = z}})
+	testing.expect_value(t, rejection, Op_Rejection.none)
+}
+
+@(test)
+the_next_z_is_one_in_an_empty_chamber_and_above_the_highest_otherwise :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	testing.expect_value(t, next_z(chamber), 1)
+
+	add_at_z(t, &chambers, chamber, client, "low", -5)
+	testing.expect_value(t, next_z(chamber), -4)
+
+	add_at_z(t, &chambers, chamber, client, "high", 40)
+	add_at_z(t, &chambers, chamber, client, "twin", 40)
+	testing.expect_value(t, next_z(chamber), 41)
+	expect_indexes_follow_objects(t, chamber)
+}
+
+@(test)
+the_next_z_falls_when_the_top_object_is_deleted_or_lowered :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	add_at_z(t, &chambers, chamber, client, "a", 3)
+	add_at_z(t, &chambers, chamber, client, "b", 8)
+	add_at_z(t, &chambers, chamber, client, "c", 8)
+
+	submit_op(&chambers, chamber, client, delete_op("delete-b", uid("b")))
+	testing.expect_value(t, next_z(chamber), 9)
+
+	submit_op(&chambers, chamber, client, delete_op("delete-c", uid("c")))
+	testing.expect_value(t, next_z(chamber), 4)
+
+	set_z(t, &chambers, chamber, client, "lower", "a", -2)
+	testing.expect_value(t, next_z(chamber), -1)
+	expect_indexes_follow_objects(t, chamber)
+
+	submit_op(&chambers, chamber, client, delete_op("delete-a", uid("a")))
+	testing.expect_value(t, next_z(chamber), 1)
+	testing.expect_value(t, rbtree.len(chamber.z_counts), 0)
+}
+
+@(test)
+deleting_a_room_releases_the_z_of_its_children :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	add_at_z(t, &chambers, chamber, client, "base", 2)
+	room := test_room(uid("hall"), 0, 0)
+	room.w, room.h = 100, 100
+	room.z = 3
+	submit_op(&chambers, chamber, client, add_op("hall", room, assign_z = false))
+	child := parented_note(uid("kid"), uid("hall"), 5, 5)
+	child.z = 50
+	_, rejection := submit_op(&chambers, chamber, client, add_op("kid", child, assign_z = false))
+	testing.expect_value(t, rejection, Op_Rejection.none)
+	testing.expect_value(t, next_z(chamber), 51)
+
+	submit_op(&chambers, chamber, client, delete_op("delete-hall", uid("hall")))
+
+	testing.expect_value(t, len(chamber.objects), 1)
+	testing.expect_value(t, next_z(chamber), 3)
+	expect_indexes_follow_objects(t, chamber)
+}
+
+@(test)
+a_refused_batch_leaves_the_z_index_as_it_was :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	add_at_z(t, &chambers, chamber, client, "a", 4)
+
+	refused := batch_op("refused", add_op("", z_note("high", 90), assign_z = false), Op{type = .delete, id = uid("a")}, add_op("", parented_note(uid("stray"), "nowhere", 0, 0)))
+	_, rejection := submit_op(&chambers, chamber, client, refused)
+
+	testing.expect_value(t, rejection, Op_Rejection.parent_not_container)
+	testing.expect_value(t, next_z(chamber), 5)
+	expect_indexes_follow_objects(t, chamber)
+}
+
+@(test)
+a_revert_puts_back_the_z_it_restores :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	add_at_z(t, &chambers, chamber, client, "a", 6)
+	set_z(t, &chambers, chamber, client, "raise", "a", 70)
+	testing.expect_value(t, next_z(chamber), 71)
+
+	seq, _ := submit_op(&chambers, chamber, client, Op{op_id = "revert-1", type = .revert, reverted_seq = 2})
+	testing.expect(t, seq != nil)
+	testing.expect_value(t, next_z(chamber), 7)
+	expect_indexes_follow_objects(t, chamber)
+
+	submit_op(&chambers, chamber, client, delete_op("delete-a", uid("a")))
+	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "revert-2", type = .revert, reverted_seq = 4})
+	testing.expect_value(t, rejection, Op_Rejection.none)
+	testing.expect_value(t, next_z(chamber), 7)
+	expect_indexes_follow_objects(t, chamber)
+}
+
+@(test)
+a_loaded_chamber_counts_the_z_of_its_stored_objects :: proc(t: ^testing.T) {
+	double: Storage_Double
+	double.projected = []Object{z_note("a", 12), z_note("b", 12), z_note("c", -3)}
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	testing.expect_value(t, next_z(chamber), 13)
+	expect_indexes_follow_objects(t, chamber)
+
+	submit_op(&chambers, chamber, client, delete_op("delete-a", uid("a")))
+	testing.expect_value(t, next_z(chamber), 13)
+
+	submit_op(&chambers, chamber, client, delete_op("delete-b", uid("b")))
+	testing.expect_value(t, next_z(chamber), -2)
+}
+
+@(test)
+the_next_z_stops_at_the_limit_whatever_is_stored :: proc(t: ^testing.T) {
+	double: Storage_Double
+	double.projected = []Object{z_note("a", Z_LIMIT - 1)}
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	testing.expect_value(t, next_z(chamber), Z_LIMIT)
+
+	add_at_z(t, &chambers, chamber, client, "edge", Z_LIMIT)
+	testing.expect_value(t, next_z(chamber), Z_LIMIT)
+
+	add_at_z(t, &chambers, chamber, client, "beyond", Z_LIMIT + 1)
+	testing.expect_value(t, next_z(chamber), Z_LIMIT)
+
+	add_at_z(t, &chambers, chamber, client, "largest", max(int))
+	testing.expect_value(t, next_z(chamber), Z_LIMIT)
+	expect_indexes_follow_objects(t, chamber)
+}
+
+@(test)
+the_next_z_rises_to_the_lower_limit_when_everything_is_below_it :: proc(t: ^testing.T) {
+	double: Storage_Double
+	double.projected = []Object{z_note("a", min(int)), z_note("b", -Z_LIMIT - 5)}
+	chambers := test_chambers(&double, 10)
+	chamber, _ := op_chamber(t, &double, &chambers)
+
+	testing.expect_value(t, next_z(chamber), -Z_LIMIT)
+}
+
+@(test)
+the_z_index_equals_a_scan_after_a_mix_of_ops :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chambers.quotas.objects_per_chamber = 200
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	seed := u64(7)
+	next_random :: proc(seed: ^u64, below: int) -> int {
+		seed^ = seed^ * 6364136223846793005 + 1442695040888963407
+
+		return int((seed^ >> 33) % u64(below))
+	}
+
+	live := make([dynamic]string, context.temp_allocator)
+	for step in 0 ..< 400 {
+		op_id := fmt.tprintf("mix-%d", step)
+		switch next_random(&seed, 4) {
+		case 0:
+			name := fmt.tprintf("n%d", step)
+			note := z_note(name, next_random(&seed, 20) - 10)
+			_, rejection := submit_op(&chambers, chamber, client, add_op(op_id, note, assign_z = next_random(&seed, 2) == 0))
+			if rejection == .none {
+				append(&live, uid(name))
+			}
+
+		case 1:
+			if len(live) > 0 {
+				id := live[next_random(&seed, len(live))]
+				submit_op(&chambers, chamber, client, Op{op_id = op_id, type = .update, id = id, kind = .note, patch = Object_Patch{z = next_random(&seed, 20) - 10}})
+			}
+
+		case 2:
+			if len(live) > 0 {
+				at := next_random(&seed, len(live))
+				submit_op(&chambers, chamber, client, delete_op(op_id, live[at]))
+				unordered_remove(&live, at)
+			}
+
+		case 3:
+			refused := batch_op(op_id, add_op("", z_note(fmt.tprintf("r%d", step), 500), assign_z = false), add_op("", parented_note(uid("stray"), "nowhere", 0, 0)))
+			submit_op(&chambers, chamber, client, refused)
+		}
+
+		expect_z_counts_follow_objects(t, chamber)
+	}
+
+	testing.expect(t, len(chamber.objects) > 0)
 }

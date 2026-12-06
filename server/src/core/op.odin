@@ -911,20 +911,6 @@ update_meta :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: 
 	return record_op(chambers, chamber, &event, Projection_Change{meta = chamber.meta}), .none
 }
 
-@(private = "file")
-next_z :: proc(chamber: ^Chamber) -> int {
-	if len(chamber.objects) == 0 {
-		return 1
-	}
-
-	highest := min(int)
-	for _, object in chamber.objects {
-		highest = max(highest, object.z)
-	}
-
-	return highest + 1
-}
-
 // An op's event is rendered before anything commits the op, whether or not anyone is subscribed,
 // under the seq the op takes if it commits. An op whose event is too large to send is rejected
 // ([SYNC-9c], [ARCH-14]), and the caller puts back what it changed.

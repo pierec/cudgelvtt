@@ -16,7 +16,7 @@ Quotas :: struct {
 }
 
 // The fixed allowance per object in a chamber's estimated bytes ([MEM-1i]): its map and index
-// slots, the struct and allocator headers beyond its strings and arrays. Operators size [MEM-1h]
+// slots, a node in the z index, the struct and allocator headers beyond its strings and arrays. Operators size [MEM-1h]
 // against it, so retuning it changes what fits. The scenarios allow 0 to about 1 KiB: 66 notes of
 // 253000 characters must fit under the default quota.
 OBJECT_ALLOWANCE_BYTES :: 256

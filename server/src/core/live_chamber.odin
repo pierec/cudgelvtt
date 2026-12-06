@@ -1,6 +1,7 @@
 package core
 
 import "base:runtime"
+import "core:container/rbtree"
 import "core:strings"
 import "core:sync"
 import "core:time"
@@ -100,7 +101,8 @@ Load_State :: enum {
 
 // `mutex` guards the chamber's state. `children` and `attached_lines` index `objects` by parent and
 // by the object a line end attaches to, so a delete finds what it touches without a scan;
-// place_object and drop_object keep the three in step. `reverts` holds what the latest ops changed,
+// `z_counts` counts the live objects at each z so the highest is read without a scan ([OBJ-4]), in
+// memory only; place_object and drop_object keep the four in step. `reverts` holds what the latest ops changed,
 // in memory only ([ARCH-15], [MEM-1n]). `pins` counts the holders, waiters and
 // subscribers that keep the chamber in memory; it only leaves zero under the registry lock.
 // `resident_bytes` is the estimate a sweep reads for a chamber it finds held, and `swept` belongs
@@ -110,6 +112,7 @@ Chamber :: struct {
 	objects:        map[string]Object,
 	children:       map[string]Id_Set,
 	attached_lines: map[string]Id_Set,
+	z_counts:       rbtree.Tree(int, int),
 	recent_ops:     Recent_Ops,
 	reverts:        Revert_Records,
 	subscribers:    [dynamic]^Subscriber,

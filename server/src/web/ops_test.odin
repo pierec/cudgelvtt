@@ -349,6 +349,36 @@ malformed_batches_are_invalid_payloads :: proc(t: ^testing.T) {
 }
 
 @(test)
+a_z_beyond_the_limit_is_an_invalid_payload_alone_or_in_a_batch :: proc(t: ^testing.T) {
+	note := `"kind":"note","x":1,"y":2,"w":30,"h":40,"props":{"text":"t","color":"red","size":12,"wrap":true}`
+	bodies := []string {
+		strings.concatenate({`{"op_id":"o","type":"add","object":{"id":"a",`, note, `,"z":9007199254740992}}`}, context.temp_allocator),
+		strings.concatenate({`{"op_id":"o","type":"add","object":{"id":"a",`, note, `,"z":-9007199254740992}}`}, context.temp_allocator),
+		`{"op_id":"o","type":"update","id":"a","kind":"note","patch":{"z":9007199254740992}}`,
+		`{"op_id":"o","type":"update","id":"a","kind":"note","patch":{"z":-9007199254740992}}`,
+		strings.concatenate({`{"op_id":"b","type":"batch","ops":[{"type":"add","object":{"id":"a",`, note, `,"z":9007199254740992}}]}`}, context.temp_allocator),
+		`{"op_id":"b","type":"batch","ops":[{"type":"update","id":"a","kind":"note","patch":{"z":-9007199254740992}}]}`,
+	}
+
+	for body in bodies {
+		_, failure := parsed_op(t, body)
+		testing.expectf(t, failure == .invalid_payload, "%s parsed as %v", body, failure)
+	}
+}
+
+@(test)
+a_z_at_the_limit_is_kept :: proc(t: ^testing.T) {
+	add, add_failure := parsed_op(t, `{"op_id":"o","type":"add","object":{"id":"a","kind":"note","x":1,"y":2,"w":30,"h":40,"z":-9007199254740991,"props":{"text":"t","color":"red","size":12,"wrap":true}}}`)
+	update, update_failure := parsed_op(t, `{"op_id":"o","type":"update","id":"a","kind":"note","patch":{"z":9007199254740991}}`)
+
+	testing.expect_value(t, add_failure, Op_Parse_Failure.none)
+	testing.expect_value(t, add.object.?.z, -core.Z_LIMIT)
+	testing.expect(t, !add.assign_z)
+	testing.expect_value(t, update_failure, Op_Parse_Failure.none)
+	testing.expect_value(t, update.patch.?.z.?, core.Z_LIMIT)
+}
+
+@(test)
 a_revert_names_the_seq_it_reverts :: proc(t: ^testing.T) {
 	op, failure := parsed_op(t, `{"op_id":"r","type":"revert","seq":42,"age_ms":5}`)
 

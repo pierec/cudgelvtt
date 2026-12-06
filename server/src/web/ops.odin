@@ -262,7 +262,7 @@ parse_object :: proc(fields: json.Object) -> (object: core.Object, assign_z: boo
 	object.h = required_number(fields, "h", &ok)
 	object.rot = optional_number(fields, "rot", &ok).? or_else 0
 
-	z := optional_integer(fields, "z", &ok)
+	z := optional_z(fields, &ok)
 	object.z, assign_z = z.? or_else 0, z == nil
 
 	if !ok {
@@ -312,7 +312,7 @@ parse_object_patch :: proc(fields: json.Object, kind: core.Object_Kind) -> (patc
 	patch.w = optional_number(fields, "w", &ok)
 	patch.h = optional_number(fields, "h", &ok)
 	patch.rot = optional_number(fields, "rot", &ok)
-	patch.z = optional_integer(fields, "z", &ok)
+	patch.z = optional_z(fields, &ok)
 
 	if "props" in fields {
 		props_fields, is_object := fields["props"].(json.Object)
@@ -660,6 +660,17 @@ optional_integer :: proc(fields: json.Object, name: string, ok: ^bool) -> Maybe(
 	}
 
 	return required_integer(fields, name, ok)
+}
+
+// [OPS-19]: only the z an op carries is judged, never one already stored.
+@(private = "file")
+optional_z :: proc(fields: json.Object, ok: ^bool) -> Maybe(int) {
+	z := optional_integer(fields, "z", ok)
+	if carried, has_z := z.?; has_z {
+		ok^ &&= -core.Z_LIMIT <= carried && carried <= core.Z_LIMIT
+	}
+
+	return z
 }
 
 @(private = "file")
