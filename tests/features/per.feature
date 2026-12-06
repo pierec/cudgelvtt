@@ -171,70 +171,105 @@ Feature: Persistence
   @PER-4 @http
   Scenario: Truncation leaves the board intact
     Given a server configured with:
-      | op_log_retain | 5 |
+      | op_log_retain_bytes | 45000 |
     And a chamber with Alice connected
-    And Alice added 70 notes
+    And Alice added 11 notes with 10000 characters of text each
     And the chamber's op log has been truncated
     When the server restarts
     And Alice reconnects
-    Then Alice's snapshot has 70 objects
+    Then Alice's snapshot has 11 objects
 
   @PER-4 @PER-3 @http
   Scenario: Truncation keeps seq numbering
     Given a server configured with:
-      | op_log_retain | 5 |
+      | op_log_retain_bytes | 45000 |
     And a chamber with Alice connected
-    And Alice added 70 notes
+    And Alice added 11 notes with 10000 characters of text each
     And the chamber's op log has been truncated
     When the server restarts
     And Alice adds a note "Next" at (1, 2)
-    Then the response carries seq 71
+    Then the response carries seq 12
 
-  @PER-2 @PER-4b @http
-  Scenario: Truncation removes the ops past the newest op_log_retain
+  @PER-2 @PER-4f @http
+  Scenario: Truncation removes the oldest ops past the byte budget
     Given a server configured with:
-      | op_log_retain | 5 |
+      | op_log_retain_bytes | 45000 |
     And a chamber with Alice connected
-    When Alice adds 70 notes
-    Then 65 ops are removed from the chamber's op log
+    When Alice adds 11 notes with 10000 characters of text each
+    Then 7 ops are removed from the chamber's op log
 
-  @PER-4b @http
+  @PER-4f @http
   Scenario: An op log within the slack is not truncated
     Given a server configured with:
-      | op_log_retain | 5 |
+      | op_log_retain_bytes | 45000 |
     And a chamber with Alice connected
-    When Alice adds 69 notes
+    When Alice adds 10 notes with 10000 characters of text each
     And the chamber has been flushed
     Then the chamber's op log is not truncated
 
   @PER-4d @http
-  Scenario: A zero op_log_retain removes every op
+  Scenario: A zero op_log_retain_bytes removes every op
     Given a server configured with:
-      | op_log_retain | 0 |
+      | op_log_retain_bytes | 0 |
     And a chamber with Alice connected
-    When Alice adds 65 notes
-    Then 65 ops are removed from the chamber's op log
+    When Alice adds 7 notes with 10000 characters of text each
+    Then 7 ops are removed from the chamber's op log
 
   @PER-3 @PER-4d @http
   Scenario: A restart after an emptied op log continues the seq sequence
     Given a server configured with:
-      | op_log_retain | 0 |
+      | op_log_retain_bytes | 0 |
     And a chamber with Alice connected
-    And Alice added 65 notes
+    And Alice added 7 notes with 10000 characters of text each
     And the chamber's op log has been truncated
     When the server restarts
     And Alice adds a note "Next" at (1, 2)
-    Then the response carries seq 66
+    Then the response carries seq 8
 
   @PER-3b @OPS-8 @http
   Scenario: A retry after a restart is recognized with an emptied op log
     Given a server configured with:
-      | op_log_retain | 0 |
+      | op_log_retain_bytes | 0 |
     And a chamber with Alice connected
-    And Alice added 65 notes
+    And Alice added 7 notes with 10000 characters of text each
     And the chamber's op log has been truncated
-    When Alice resubmits the op with seq 65 after the server restarts
-    Then the response carries seq 65
+    When Alice resubmits the op with seq 7 after the server restarts
+    Then the response carries seq 7
+
+  @PER-4f @http
+  Scenario: A truncation removes an op larger than the byte budget
+    Given a server configured with:
+      | op_log_retain_bytes | 45000 |
+    And a chamber with Alice connected
+    When Alice adds a note with 120000 characters of text
+    Then 1 op is removed from the chamber's op log
+
+  @PER-4g @http
+  Scenario: An op larger than the byte budget is applied
+    Given a server configured with:
+      | op_log_retain_bytes | 45000 |
+    And a chamber with Alice connected
+    When Alice adds a note with 120000 characters of text
+    Then the op is applied
+
+  @PER-4e @http
+  Scenario: A revert's restored objects count toward the byte budget
+    Given a server configured with:
+      | op_log_retain_bytes | 0 |
+    And a chamber with Alice connected
+    And a note "Tome" with 40000 characters of text
+    And Alice deleted "Tome"
+    When Alice reverts her delete of "Tome"
+    Then 3 ops are removed from the chamber's op log
+
+  @CONF-3 @http
+  Scenario: The withdrawn op_log_retain key has no effect
+    Given a server configured with:
+      | op_log_retain | 5 |
+    And a chamber with Alice connected
+    When Alice adds 70 notes
+    And the chamber has been flushed
+    Then the chamber's op log is not truncated
 
   @PER-5 @http
   Scenario: An image is named by its content hash
