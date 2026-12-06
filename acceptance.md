@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 707/707. Scenarios passing: 1369/1369.
+IDs green: 709/709. Scenarios passing: 1373/1373.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -419,6 +419,8 @@ IDs green: 707/707. Scenarios passing: 1369/1369.
 | API-11 | GREEN | 1 | http |
 | API-12 | GREEN | 6 | http, ui |
 | API-12b | GREEN | 1 | http |
+| API-13 | GREEN | 3 | http |
+| API-13b | GREEN | 1 | http |
 | UI-1 | GREEN | 3 | ui |
 | UI-1b | GREEN | 3 | ui |
 | UI-1c | GREEN | 2 | ui |
@@ -736,6 +738,10 @@ IDs green: 707/707. Scenarios passing: 1369/1369.
 | api.feature | A browser is shown the dead end for a missing path | PASS |
 | api.feature | A browser is shown the dead end for a nonexistent chamber | PASS |
 | api.feature | A browser is shown the failure page for a chamber that cannot be read | PASS |
+| api.feature | A note's text arrives in its op event as UTF-8 | PASS |
+| api.feature | A snapshot carries note text as UTF-8 | PASS |
+| api.feature | A changed display name comes back as UTF-8 | PASS |
+| api.feature | Control characters arrive escaped | PASS |
 | api.feature | A supported image format uploads | PASS |
 | api.feature | A format is detected from content | PASS |
 | api.feature | An unsupported upload is refused | PASS |
