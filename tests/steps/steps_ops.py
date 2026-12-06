@@ -10,7 +10,7 @@ from pytest_bdd import given, then, when
 from steps import objects as objs
 from steps.harness import ECHO_TOLERANCE, expect_close, expect_eventually
 from steps.members import Reply
-from steps.rx import ENUM, INT, NUM, OWNER, POINT, QUOTED, SIZE, WHO, Fragment, owner_of, rx
+from steps.rx import CHARACTERS, ENUM, INT, NUM, OWNER, POINT, QUOTED, SIZE, WHO, Fragment, owner_of, rx
 from steps.steps_common import VALID_KINDS, batch_of_two_notes, expect_applied, expect_rejected, expect_snapshot_object, object_fields, op_events_since_mark, post_applied, snapshot_object, valid_object_of
 from steps.vtt import Vtt
 
@@ -234,6 +234,47 @@ def _(vtt: Vtt, who: str, object_id: str):
     vtt.post_op(who, objs.add_op(objs.note(x=0, y=0, id=json.loads(object_id))))
 
 
+@when(rx("{who} adds a note with an op id of the characters {characters}", who=WHO(), characters=CHARACTERS))
+def _(vtt: Vtt, who: str, characters: str):
+    vtt.post_op(who, {**objs.add_op(objs.note(x=0, y=0)), "op_id": characters})
+
+
+@when(rx("{who} adds a note {nick} at {at} with text of the characters {characters}", who=WHO(), nick=QUOTED("nick"), at=POINT(), characters=CHARACTERS))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, characters: str):
+    vtt.add_object(who, nick, objs.note(**object_fields(vtt, x, y), text=characters))
+
+
+@when(rx("{who} adds a valid {kind} {nick} labelled with the characters {characters}", who=WHO(), kind=ENUM("kind", *VALID_KINDS), nick=QUOTED("nick"), characters=CHARACTERS))
+def _(vtt: Vtt, who: str, kind: str, nick: str, characters: str):
+    vtt.add_object(who, nick, valid_object_of(vtt, who, kind, label=characters))
+
+
+def text_change(vtt: Vtt, nick: str, text: str) -> dict:
+    """An `update` replacing the note's props whole ([OPS-3b]) with `text` in place of its text."""
+    return vtt.objects.update_of(nick, {"props": {**vtt.objects.object(nick)["props"], "text": text}})
+
+
+@when(rx("{who} changes the text of {nick} to the characters {characters}", who=WHO(), nick=QUOTED("nick"), characters=CHARACTERS))
+def _(vtt: Vtt, who: str, nick: str, characters: str):
+    vtt.post_op(who, text_change(vtt, nick, characters))
+
+
+@given(rx("{who} changed the text of {nick} to {text}", who=WHO(), nick=QUOTED("nick"), text=QUOTED("text")))
+def _(vtt: Vtt, who: str, nick: str, text: str):
+    reply = post_applied(vtt, who, text_change(vtt, nick, text))
+    vtt.await_echo(reply.seq)
+
+
+@when(rx("{who} renames the chamber to the characters {characters}", who=WHO(), characters=CHARACTERS))
+def _(vtt: Vtt, who: str, characters: str):
+    vtt.post_op(who, objs.meta_op(name=characters))
+
+
+@then(rx("{who} receives {nick} with text of the characters {characters}", who=WHO(), nick=QUOTED("nick"), characters=CHARACTERS))
+def _(vtt: Vtt, who: str, nick: str, characters: str):
+    vtt.expect_observed(who, nick, lambda note: note.get("props", {}).get("text") == characters)
+
+
 @then("both responses carry the same seq")
 def _(vtt: Vtt):
     first, second = vtt.op_replies[-2:]
@@ -389,6 +430,23 @@ def _(vtt: Vtt, who: str, nick: str, x: float, y: float, object_id: str):
     first = objs.note(x=x, y=y, id=vtt.objects.id_of(nick))
     malformed = objs.note(x=0, y=0, id=object_id)
     vtt.post_op(who, objs.batch_op([objs.add_op(first), objs.add_op(malformed)]))
+
+
+@when(
+    rx(
+        "{who} sends a batch adding a note {nick} at {at} with text of the characters {characters} and a note {other} at {other_at}",
+        who=WHO(),
+        nick=QUOTED("nick"),
+        at=POINT(),
+        characters=CHARACTERS,
+        other=QUOTED("other"),
+        other_at=POINT("ox", "oy"),
+    )
+)
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, characters: str, other: str, ox: float, oy: float):
+    first = objs.note(x=x, y=y, id=vtt.objects.id_of(nick), text=characters)
+    second = objs.note(x=ox, y=oy, id=vtt.objects.id_of(other))
+    vtt.post_op(who, objs.batch_op([objs.add_op(first), objs.add_op(second)]))
 
 
 @when(rx("{who} sends a batch deleting {n} unknown ids", who=WHO(), n=INT("n")))

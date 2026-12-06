@@ -82,6 +82,14 @@ def NAMES(group: str = "names") -> Fragment:
     return Fragment(rf"(?P<{group}>(?:{person})(?:(?:, and |, | and )(?:{person}))*)")
 
 
+CODE_POINT = re.compile(r"U\+([0-9A-F]{4,6})")
+# A list of code points such as `U+0009, U+007F and U+2028`, cast to the text they spell.
+CHARACTERS = Fragment(
+    r"(?P<characters>U\+[0-9A-F]{4,6}(?:(?:, | and )U\+[0-9A-F]{4,6})*)",
+    {"characters": lambda listed: "".join(chr(int(digits, 16)) for digits in CODE_POINT.findall(listed))},
+)
+
+
 def S() -> Fragment:
     """An optional plural suffix."""
     return Fragment("s?")

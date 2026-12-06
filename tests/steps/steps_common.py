@@ -6,11 +6,14 @@ objects are always seeded over HTTP by the helper member and the browser model i
 (`Vtt.await_echo`).
 """
 
+import json
 import math
 import re
+import sqlite3
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -21,7 +24,7 @@ from steps import images
 from steps import objects as objs
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_close, expect_eventually
 from steps.members import ChamberAccess, Reply, StreamEvent
-from steps.rx import COMPOSITE, END, ENUM, INT, NAMES, NUM, OBJECT_WORD, OPT, OWNER, POINT, QUOTED, S, SIZE, VERTICES, WHO, Fragment, owner_of, parse_points, rx, split_names
+from steps.rx import CHARACTERS, COMPOSITE, END, ENUM, INT, NAMES, NUM, OBJECT_WORD, OPT, OWNER, POINT, QUOTED, S, SIZE, VERTICES, WHO, Fragment, owner_of, parse_points, rx, split_names
 from steps.metrics import CHAMBER_UNLOADS, OPS_APPLIED, OPS_LOST, OPS_WRITTEN, Exposition, expect_metrics_reach
 from steps.vtt import VISITOR, Vtt
 
@@ -32,6 +35,9 @@ if TYPE_CHECKING:
 
 SETTLE_SECONDS = 0.3
 RECEIVE_SECONDS = 5.0
+# A board's stream reconnects after up to a few growing delays once the server is back ([SYNC-6]).
+RESYNC_SECONDS = 15.0
+CHAMBER_DATABASE = "chamber.db"
 FLUSH_WAIT_SECONDS = 5.0
 PRESENCE_QUIET_SECONDS = 1.0
 DRAG_INTERMEDIATE = 3
@@ -598,6 +604,47 @@ def _(vtt: Vtt, nick: str, x: float | None, y: float | None, w: float, h: float,
 def _(vtt: Vtt, nick: str, x: float, y: float, w: float | None, h: float | None, z: int | None, rot: float | None, parent: str | None, unwrapped: str | None, text: str | None):
     props = {"wrap": unwrapped is None, **({} if text is None else {"text": text})}
     vtt.seed(nick, objs.note(**object_fields(vtt, x, y, w, h, z, rot, parent), **props))
+
+
+@given(rx("a note {nick} at {at}{size} stored with text of the characters {characters}", nick=QUOTED("nick"), at=POINT(), size=OPT(" sized ", SIZE()), characters=CHARACTERS))
+def _(vtt: Vtt, nick: str, x: float, y: float, w: float | None, h: float | None, characters: str):
+    vtt.seed(nick, objs.note(**object_fields(vtt, x, y, w, h)))
+    store_note_text(vtt, nick, characters)
+
+
+def store_note_text(vtt: Vtt, nick: str, text: str) -> None:
+    """Write `text` into the note's stored row while the server is stopped, as text kept from before [OPS-18] would be,
+    then start it again and wait until every open stream and board has the note with that text."""
+    object_id = vtt.objects.id_of(nick)
+    streaming = [member for member in vtt.members.values() if member.chamber == vtt.chamber and member.live_connections]
+
+    assert vtt.server.stop() is not None, f"graceful shutdown hung and needed SIGKILL:\n{vtt.server.output}"
+    rewrite_stored_note_text(vtt.server.data_dir / "chambers" / vtt.current_chamber.id / CHAMBER_DATABASE, object_id, text)
+    vtt.server.start()
+
+    for member in streaming:
+        member.reconnect().wait_for_event("snapshot", RECEIVE_SECONDS)
+        vtt.expect_observed(member.name, nick, lambda note: note.get("props", {}).get("text") == text)
+
+    for page in vtt.chamber_pages.values():
+        expect_eventually(
+            lambda: (page.model_object(object_id) or {}).get("props", {}).get("text") == text and not page.disconnected_banner_visible() and not page.resyncing_visible(),
+            RESYNC_SECONDS,
+            f"{page.name}'s board resyncing with the stored text of {nick!r}",
+        )
+
+
+def rewrite_stored_note_text(database_path: Path, object_id: str, text: str) -> None:
+    """Escape the text as JSON written before ADR 0071 did, every character outside ASCII as `\\u`."""
+    database = sqlite3.connect(database_path)
+    try:
+        with database:
+            row = database.execute("SELECT props FROM objects WHERE id = ?", (object_id,)).fetchone()
+            assert row is not None, f"the note {object_id} was not written to {database_path}"
+            props = {**json.loads(row[0]), "text": text}
+            database.execute("UPDATE objects SET props = ? WHERE id = ?", (json.dumps(props, ensure_ascii=True), object_id))
+    finally:
+        database.close()
 
 
 @given(

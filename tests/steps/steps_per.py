@@ -18,13 +18,12 @@ from steps.harness import ServerProcess, expect_eventually
 from steps.members import Member
 from steps.rx import ENUM, INT, NUM, QUOTED, WHO, rx
 from steps.server_log import CHAMBER_OPS_LOST, LOG_WAIT_SECONDS, OP_LOG_TRUNCATED, expect_logged, expect_logged_entry, expect_not_logged, wait_for_logged, with_fields
-from steps.steps_common import expect_snapshot_object, upload_recorded
+from steps.steps_common import CHAMBER_DATABASE, expect_snapshot_object, upload_recorded
 from steps.vtt import Vtt
 
 KILL_AFTER_ACKNOWLEDGED = 5
 LOAD_SECONDS = 10.0
 BACKUP_DIRECTORY = "backup"
-CHAMBER_DATABASE = "chamber.db"
 
 
 class NotesUnderLoad:

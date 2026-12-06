@@ -2316,6 +2316,9 @@ class Chamber:
         self.loc("name_prompt.name").fill(name)
         self.loc("name_prompt.name").press("Enter")
 
+    def name_prompt_text(self) -> str:
+        return self.loc("name_prompt.name").input_value()
+
     def name_prompt_refusal_visible(self) -> bool:
         return self.loc("name_prompt.refusal").is_visible()
 
@@ -2440,6 +2443,15 @@ class Chamber:
 
     def overwrite_clipboard(self, text: str) -> None:
         self.page.evaluate("(text) => navigator.clipboard.writeText(text)", text)
+
+    def paste_text(self, text: str, into: str | None = None, *, replacing: bool = False) -> None:
+        """Put `text` on the system clipboard and press Ctrl+V, as a member pastes: into the focused field, or into the
+        field `into` names, after what it holds or over all of it."""
+        self.overwrite_clipboard(text)
+        if into is not None:
+            self.loc(into).focus()
+            self.press_key("Control+A" if replacing else "Control+End")
+        self.press_key("Control+V")
 
     def copy_button_label(self) -> str:
         return self.loc("landing.copy_obol").inner_text().strip()

@@ -14,7 +14,7 @@ from steps import objects as objs
 from steps.cookies import StoredCookie, parse_set_cookie
 from steps.harness import expect_eventually
 from steps.members import ChamberAccess, Member, Reply
-from steps.rx import ENUM, INT, QUOTED, WHO, Fragment, rx
+from steps.rx import CHARACTERS, ENUM, INT, QUOTED, WHO, Fragment, rx
 from steps.server_log import ABSENCE_SECONDS, server_lines
 from steps.chamber import Chamber
 from steps.steps_common import LOST_SOUL, NONEXISTENT_CHAMBER, RECEIVE_SECONDS, STATIC_SCRIPT, canonical_danake, expect_presence, forms_of, has_obol_input, sole_page
@@ -129,6 +129,11 @@ def _(vtt: Vtt, spec: str, length: int | None):
     vtt.create_chamber(name_from(spec, length))
 
 
+@when(rx("a visitor creates a chamber named the characters {characters}", characters=CHARACTERS))
+def _(vtt: Vtt, characters: str):
+    vtt.create_chamber(characters)
+
+
 @when(rx("a visitor creates {n} chambers", n=INT("n")))
 def _(vtt: Vtt, n: int):
     for index in range(n):
@@ -180,6 +185,11 @@ def _(vtt: Vtt):
 @when(rx("{who} changes the display name to {spec}", who=WHO(), spec=NAME_SPEC))
 def _(vtt: Vtt, who: str, spec: str, length: int | None):
     vtt.member(who).rename(name_from(spec, length))
+
+
+@when(rx("{who} changes the display name to the characters {characters}", who=WHO(), characters=CHARACTERS))
+def _(vtt: Vtt, who: str, characters: str):
+    vtt.member(who).rename(characters)
 
 
 @given("a chamber with Bob connected and Alice away")

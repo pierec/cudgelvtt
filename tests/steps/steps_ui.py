@@ -17,7 +17,7 @@ from steps import objects as objs
 from steps.chamber import VIEWPORT, Chamber
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, binary_version, expect_eventually
 from steps.members import ChamberAccess
-from steps.rx import CAST, CLICKED, ENUM, INT, NAMES, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, S, Fragment, parse_points, rx, split_names
+from steps.rx import CAST, CHARACTERS, CLICKED, ENUM, INT, NAMES, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, S, Fragment, parse_points, rx, split_names
 from steps.steps_common import DRAG_INTERMEDIATE, END_WORD, LOST_SOUL, RECEIVE_SECONDS, decorations_of, expect_line_end, is_attached_to, is_free, label_offset_of, object_fields, points_match, post_by_another_member, sole_page
 from steps.vtt import VISITOR, Vtt
 
@@ -256,6 +256,40 @@ def _(vtt: Vtt, docstring: str):
     expected = docstring.strip("\n")
     actual = sole_page(vtt).popover_label_value()
     assert actual == expected, f"the label field shows {actual!r}, expected raw source {expected!r}"
+
+
+@when(rx("{who} pastes the characters {characters}", who=WHO(), characters=CHARACTERS))
+def _(vtt: Vtt, who: str, characters: str):
+    page_of(vtt, who).paste_text(characters)
+
+
+@when(rx("{who} pastes the characters {characters} into the label field", who=WHO(), characters=CHARACTERS))
+def _(vtt: Vtt, who: str, characters: str):
+    page_of(vtt, who).paste_text(characters, "popover.label")
+
+
+@when(rx("{who} pastes the characters {characters} into the chamber name field", who=WHO(), characters=CHARACTERS))
+def _(vtt: Vtt, who: str, characters: str):
+    page_of(vtt, who).paste_text(characters, "chamber_name", replacing=True)
+
+
+@when(rx("the visitor pastes the characters {characters} into the name prompt", characters=CHARACTERS))
+def _(vtt: Vtt, characters: str):
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(page.name_prompt_visible, RECEIVE_SECONDS, "the name prompt appearing")
+    page.paste_text(characters, "name_prompt.name", replacing=True)
+
+
+@then(rx("the name prompt field holds {text}", text=QUOTED("text")))
+def _(vtt: Vtt, text: str):
+    page = vtt.chamber_page(VISITOR)
+    expect_eventually(lambda: page.name_prompt_text() == text, RECEIVE_SECONDS, f"the name prompt field holding {text!r}; it holds {page.name_prompt_text()!r}")
+
+
+@then(rx("{nick} has text of the characters {characters} in {who}'s model", nick=QUOTED("nick"), characters=CHARACTERS, who=WHO()))
+def _(vtt: Vtt, nick: str, characters: str, who: str):
+    page, object_id = page_of(vtt, who), vtt.objects.id_of(nick)
+    expect_eventually(lambda: (page.model_object(object_id) or {}).get("props", {}).get("text") == characters, RECEIVE_SECONDS, f"{nick!r} with text {characters!r} in {who}'s model")
 
 
 @given("the label field height is noted")
