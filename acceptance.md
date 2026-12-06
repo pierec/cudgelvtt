@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 723/723. Scenarios passing: 1410/1410.
+IDs green: 726/726. Scenarios passing: 1415/1415.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -364,6 +364,7 @@ IDs green: 723/723. Scenarios passing: 1410/1410.
 | MEM-1f | GREEN | 1 | http |
 | MEM-1h | GREEN | 3 | http |
 | MEM-1l | GREEN | 1 | ui |
+| MEM-1p | GREEN | 3 | http |
 | MEM-1g | GREEN | 1 | http |
 | MEM-1i | GREEN | 1 | http |
 | MEM-1j | GREEN | 4 | http |
@@ -371,6 +372,8 @@ IDs green: 723/723. Scenarios passing: 1410/1410.
 | MEM-1m | GREEN | 3 | http |
 | MEM-1n | GREEN | 2 | http |
 | MEM-1o | GREEN | 2 | http |
+| MEM-1q | GREEN | 1 | http |
+| MEM-1r | GREEN | 1 | http |
 | MEM-2 | GREEN | 2 | ui |
 | MEM-3 | GREEN | 2 | http |
 | MEM-3b | GREEN | 1 | http |
@@ -1097,6 +1100,11 @@ IDs green: 723/723. Scenarios passing: 1410/1410.
 | mem.feature | An oversized image is rejected | PASS |
 | mem.feature | The chamber image quota rejects a further upload | PASS |
 | mem.feature | A repeated image counts once | PASS |
+| mem.feature | An image over the pixel limit is refused | PASS |
+| mem.feature | An image at the pixel limit uploads | PASS |
+| mem.feature | A PNG header declaring an enormous size is refused | PASS |
+| mem.feature | A GIF frame beyond its screen counts toward the pixel limit | PASS |
+| mem.feature | A stored image over a lowered pixel limit is still served | PASS |
 | mem.feature | The subscriber quota refuses another connection | PASS |
 | mem.feature | The chamber quota refuses another chamber | PASS |
 | mem.feature | A quota rejection shows a notice | PASS |
