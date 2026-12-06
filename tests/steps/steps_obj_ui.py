@@ -38,7 +38,7 @@ def seed_lettered_notes(vtt: Vtt, who: str, notes: list[tuple[str, int]]) -> Non
 def _(vtt: Vtt, who: str, ids: str):
     names = ids.split(", ")
     for name in names:
-        vtt.objects.adopt(name, name)
+        vtt.objects.adopt(name, objs.uuid_ordered_like(name))
     seed_lettered_notes(vtt, who, [(name, 1) for name in names])
 
 

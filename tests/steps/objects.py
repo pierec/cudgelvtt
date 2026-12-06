@@ -28,6 +28,14 @@ def new_id() -> str:
     return str(uuid.uuid4())
 
 
+def uuid_ordered_like(name: str) -> str:
+    """A canonical uuid ([OPS-17]) whose ids sort as their names do, for names of up to 16 bytes."""
+    digits = name.encode().hex()
+    assert len(digits) <= 32, f"{name!r} is longer than 16 bytes, too long to keep its order in a uuid"
+    digits = digits.ljust(32, "0")
+    return f"{digits[:8]}-{digits[8:12]}-{digits[12:16]}-{digits[16:20]}-{digits[20:]}"
+
+
 def free_end(dx: float, dy: float) -> JSON:
     return {"dx": dx, "dy": dy}
 
