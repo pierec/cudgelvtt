@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 709/709. Scenarios passing: 1373/1373.
+IDs green: 710/710. Scenarios passing: 1376/1376.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -237,7 +237,7 @@ IDs green: 709/709. Scenarios passing: 1373/1373.
 | OPS-11 | GREEN | 1 | http |
 | OPS-12 | GREEN | 3 | http |
 | OPS-12b | GREEN | 1 | http |
-| OPS-12c | GREEN | 4 | http |
+| OPS-12c | GREEN | 5 | http |
 | OPS-12d | GREEN | 2 | http |
 | OPS-12e | GREEN | 1 | http |
 | OPS-12f | GREEN | 1 | http |
@@ -252,6 +252,7 @@ IDs green: 709/709. Scenarios passing: 1373/1373.
 | OPS-16f | GREEN | 1 | http |
 | OPS-16g | GREEN | 3 | http |
 | OPS-16h | GREEN | 1 | http |
+| OPS-17 | GREEN | 3 | http |
 | SYNC-1 | GREEN | 2 | http |
 | SYNC-2 | GREEN | 5 | http |
 | SYNC-2b | GREEN | 1 | http |
@@ -1178,6 +1179,9 @@ IDs green: 709/709. Scenarios passing: 1373/1373.
 | ops.feature | An add op applies | PASS |
 | ops.feature | A duplicate live id is rejected | PASS |
 | ops.feature | A deleted id can be added again | PASS |
+| ops.feature | An object id that is not a canonical uuid is rejected | PASS |
+| ops.feature | An object id of any uuid version is accepted | PASS |
+| ops.feature | A batched add with a malformed object id is rejected | PASS |
 | ops.feature | An update changes only the patched fields | PASS |
 | ops.feature | A props patch replaces all props | PASS |
 | ops.feature | A partial props patch is invalid | PASS |
