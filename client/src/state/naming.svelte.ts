@@ -1,5 +1,6 @@
 // The lost-soul naming flow and the name prompt.
 
+import { cleanName } from "../domain/text-cleaning";
 import {
   INVALID_DISPLAY_NAME,
   isLostSoul,
@@ -54,10 +55,12 @@ export class Naming {
   }
 
   // A name answered in the prompt is refused inside it ([UI-14d]); a refused remembered name opens the prompt.
-  async take(name: string, prompted: boolean): Promise<void> {
+  async take(typed: string, prompted: boolean): Promise<void> {
     if (this.requesting) {
       return;
     }
+
+    const name = cleanName(typed).trim();
 
     const refusal = isValidDisplayName(name) ? await this.request(name) : INVALID_DISPLAY_NAME;
 

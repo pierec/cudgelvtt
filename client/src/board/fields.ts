@@ -2,6 +2,8 @@
 
 import type { Action } from "svelte/action";
 
+import { cleanedOffset, cleanName, cleanText } from "../domain/text-cleaning";
+
 type Field = HTMLInputElement | HTMLSelectElement;
 type TextField = HTMLInputElement | HTMLTextAreaElement;
 
@@ -135,3 +137,50 @@ export const growsToFit: Action<HTMLTextAreaElement, string> = (node) => {
     },
   };
 };
+
+type Cleaner = (text: string) => string;
+
+// A text field that shows what the member types, pastes or drops without the characters the server refuses, the
+// selection kept over the same text, so the caret stays after what was inserted; text being composed is left alone until the composition ends ([UI-95], [UI-95b]).
+function cleansWith(clean: Cleaner): Action<TextField> {
+  return (node) => {
+    const cleanField = (): void => {
+      const value = node.value;
+      const cleaned = clean(value);
+      if (cleaned === value) {
+        return;
+      }
+
+      const { selectionStart, selectionEnd, selectionDirection } = node;
+      node.value = cleaned;
+      if (selectionStart !== null && selectionEnd !== null) {
+        node.setSelectionRange(
+          cleanedOffset(value, selectionStart, clean),
+          cleanedOffset(value, selectionEnd, clean),
+          selectionDirection ?? undefined,
+        );
+      }
+    };
+    const cleanUnlessComposing = (event: Event): void => {
+      if (!(event as InputEvent).isComposing) {
+        cleanField();
+      }
+    };
+
+    node.addEventListener("input", cleanUnlessComposing);
+    node.addEventListener("compositionend", cleanField);
+
+    return {
+      destroy() {
+        node.removeEventListener("input", cleanUnlessComposing);
+        node.removeEventListener("compositionend", cleanField);
+      },
+    };
+  };
+}
+
+// A note's text field or a label field.
+export const cleansText: Action<TextField> = cleansWith(cleanText);
+
+// A name field.
+export const cleansName: Action<TextField> = cleansWith(cleanName);

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { ownName } from "../domain/model";
+  import { cleanName } from "../domain/text-cleaning";
   import type { Chamber } from "../state/chamber.svelte";
-  import { keepsKeyboard, typedValueKept } from "./fields";
+  import { cleansName, keepsKeyboard, typedValueKept } from "./fields";
   import HelpDialog from "./HelpDialog.svelte";
   import Roster from "./Roster.svelte";
   import UnconfirmedChip from "./UnconfirmedChip.svelte";
@@ -70,7 +71,7 @@
 
   // An invalid or unchanged edit snaps back to the committed value.
   function commitName(field: HTMLInputElement): void {
-    const name = field.value.trim();
+    const name = cleanName(field.value).trim();
 
     if (name === "" || [...name].length > MAX_CHAMBER_NAME_LENGTH || name === chamber.sync.meta.name) {
       nameKept = false;
@@ -113,6 +114,7 @@
     title={chamber.sync.meta.name}
     bind:this={field}
     oninput={fitField}
+    use:cleansName
     use:typedValueKept={{ value: String(chamber.sync.meta.name), keeps: () => nameKept }}
     onfocus={() => (changedSinceFocus = false)}
     onchange={nameChanged}

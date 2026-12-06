@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Chamber } from "../state/chamber.svelte";
+  import { cleansName } from "./fields";
 
   // The name prompt: Enter takes the name typed, trimmed; Esc dismisses it. It stays open until the name is taken,
   // so a refusal is shown in it ([UI-14d]).
@@ -26,13 +27,13 @@
 
   function submit(event: SubmitEvent): void {
     event.preventDefault();
-    void chamber.naming.take(field.value.trim(), true);
+    void chamber.naming.take(field.value, true);
   }
 </script>
 
 <dialog bind:this={dialog} id="name-prompt" class="dr" aria-label="name" onclose={() => chamber.naming.close()}>
   <form onsubmit={submit}>
-    <label>Thy name <input bind:this={field} type="text" autocomplete="off" size="20" /></label>
+    <label>Thy name <input bind:this={field} type="text" autocomplete="off" size="20" use:cleansName /></label>
     <p role="alert" hidden={chamber.naming.prompt.refusal === ""}>{chamber.naming.prompt.refusal}</p>
   </form>
 </dialog>

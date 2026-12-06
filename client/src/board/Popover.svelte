@@ -7,7 +7,7 @@
   import type { Chamber } from "../state/chamber.svelte";
   import { selectedObjects } from "../state/selected";
   import { colorGroupOf, colorsKey, isHexColor, loadColors, presetsOf, rememberColor, swatchColors } from "../state/colors";
-  import { growsToFit, keepsKeyboard, keepsLabelKeyboard, shownValue, typedValue } from "./fields";
+  import { cleansText, growsToFit, keepsKeyboard, keepsLabelKeyboard, shownValue, typedValue } from "./fields";
   import { inspectorTitle, LAYER_TOOLTIPS } from "./inspector";
 
   // An inspector titled with what it edits ([UI-61]). While a placing tool is active it shows that tool's options,
@@ -281,7 +281,7 @@
   {/each}
   <div class="inspector-row" hidden={!shownFor("room poi line image frame", true)}>
     <label class="inspector-label" for="popover-label">label</label>
-    <textarea id="popover-label" class="inspector-text" data-part="label" rows="1" spellcheck="false" use:typedValue={propText("label")} use:growsToFit={propText("label")} onchange={(event) => commitProp("label", event.currentTarget.value)} onkeydown={commitLabelOnEnter}></textarea>
+    <textarea id="popover-label" class="inspector-text" data-part="label" rows="1" spellcheck="false" use:typedValue={propText("label")} use:cleansText use:growsToFit={propText("label")} onchange={(event) => commitProp("label", event.currentTarget.value)} onkeydown={commitLabelOnEnter}></textarea>
   </div>
   <div class="inspector-actions" data-part="actions" hidden={toolKind !== undefined}>
     <button type="button" data-part="front" use:keepsKeyboard onclick={() => chamber.edits.reorderSelection(true)}>front</button>

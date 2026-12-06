@@ -3,7 +3,7 @@
   import { worldToScreen } from "../domain/view";
   import { DEFAULT_NOTE_SIZE, FALLBACK_FILL, LINE_HEIGHT_RATIO } from "../render/style";
   import type { Chamber } from "../state/chamber.svelte";
-  import { keepsKeyboard, keepsLabelKeyboard, typedValue } from "./fields";
+  import { cleansText, keepsKeyboard, keepsLabelKeyboard, typedValue } from "./fields";
   import type { ViewportSlot } from "./viewport";
 
   // The note's page is a parchment slip beside its drawn note. Its size comes from the viewport, not the note's
@@ -151,6 +151,7 @@
       style:line-height={LINE_HEIGHT_RATIO}
       style:white-space={note.props.wrap === false ? "pre" : "pre-wrap"}
       use:typedValue={String(note.props.text ?? "")}
+      use:cleansText
       onfocus={() => note && chamber.notes.begin(note.id)}
       oninput={(event) => (chamber.notes.text = event.currentTarget.value)}
       onblur={noteBlurred}

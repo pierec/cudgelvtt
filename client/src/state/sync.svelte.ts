@@ -9,6 +9,7 @@ import { applyOpEvent, applyPresence, applySnapshot, createModel, ownName } from
 import type { Model } from "../domain/model";
 import { createOutbox, keepEventStream, postName, postSignal, uploadImage } from "../domain/sync";
 import type { Fetch, Outbox, Outcome, StreamKeeper, Upload } from "../domain/sync";
+import { cleanedOp, cleanName } from "../domain/text-cleaning";
 import type { BeckonEvent, BeckonTarget, ChamberMeta, ObjectOpDraft, OpDraft, OpEvent, Peer, Presence, Snapshot, SubmittedOp } from "../domain/wire";
 import { createEmitter } from "./emitter";
 import type { Listenable } from "./emitter";
@@ -168,7 +169,7 @@ export class Sync {
 
   // Asks the server to give this seat `name`: null once taken, or the refusal's code.
   rename(name: string): Promise<string | null> {
-    return postName(`${this.chamberPath}/name`, name, this.fetch);
+    return postName(`${this.chamberPath}/name`, cleanName(name), this.fetch);
   }
 
   // Sends a beckon, even while edits are paused, since it is no edit ([BECKON-14]): whether the server accepted it.
@@ -301,7 +302,7 @@ export class Sync {
 
   // Queues `op` and tells who listens that it was issued, unless the queue no longer takes ops.
   private issue(op: OpDraft): string {
-    const opId = this.outbox.submit(op);
+    const opId = this.outbox.submit(cleanedOp(op));
     const queued = this.outbox.outboxOps().find((pending) => pending.op_id === opId);
     if (queued) {
       this.opsIssued.emit(queued);
