@@ -1371,6 +1371,43 @@ a_note_stored_without_wrap_loads_wrapped :: proc(t: ^testing.T) {
 }
 
 @(test)
+note_text_is_stored_as_utf8 :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "utf8-text")
+	defer os.remove_all(root)
+
+	db_path := created_chamber_db(t, &store, "AAAAAAAA")
+
+	text := "\xd0\x91\xd0\xbe\n\xf0\x9f\x8e\xb2\x7f"
+	note := core.Object{id = "a", kind = .note, w = 30, h = 40, z = 1, props = core.Note_Props{text, "red", 12, true}}
+	change := core.Projection_Change{upserted = {note}}
+	add := core.Op{op_id = "op", type = .add, object = note}
+
+	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(1, change))
+	pending := pending_op_record("AAAAAAAA", core.Op_Applied{1, "client", add, nil}, change, {}, context.temp_allocator)
+
+	written := "\xd0\x91\xd0\xbe" + `\n` + "\xf0\x9f\x8e\xb2" + `\u007f`
+	testing.expect_value(t, projected_objects(db_path).props, strings.concatenate({`{"text":"`, written, `","color":"red","size":12,"wrap":true}`}, context.temp_allocator))
+	testing.expect(t, strings.contains(pending.payload, strings.concatenate({`"text":"`, written, `"`}, context.temp_allocator)))
+
+	port := storage_port(&store)
+	loaded, ok := port.load_objects(port.user_data, "AAAAAAAA", context.temp_allocator)
+
+	testing.expect(t, ok)
+	testing.expect_value(t, len(loaded), 1)
+	testing.expect_value(t, loaded[0].props.(core.Note_Props).text, text)
+}
+
+@(test)
+a_note_stored_with_escaped_text_loads_its_text :: proc(t: ^testing.T) {
+	row := Object_Row{id = "scrap", kind = .note, w = 30, h = 40, props = `{"text":"\u0411\u043e \ud83c\udfb2 \u00e9","color":"#ffd966","size":14,"wrap":true}`}
+
+	object, ok := object_from_row(row, context.temp_allocator)
+
+	testing.expect(t, ok)
+	testing.expect_value(t, object.props.(core.Note_Props).text, "\xd0\x91\xd0\xbe \xf0\x9f\x8e\xb2 \xc3\xa9")
+}
+
+@(test)
 a_chamber_without_objects_loads_none :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "no-objects")
 	defer os.remove_all(root)
