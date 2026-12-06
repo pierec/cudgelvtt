@@ -735,9 +735,10 @@ def _(vtt: Vtt, who: str, kind: str, nick: str, x: float, y: float, w: float | N
     vtt.await_echo(reply.seq)
 
 
-@when(rx("{who} adds a note {nick} at {at}{size}{z}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=OPT(" sized ", SIZE()), z=OPT(" with z ", INT("z"))))
-def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float | None, h: float | None, z: int | None):
-    vtt.add_object(who, nick, objs.note(**object_fields(vtt, x, y, w, h, z)))
+@when(rx("{who} adds a note {nick} at {at}{size}{z}{text}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=OPT(" sized ", SIZE()), z=OPT(" with z ", INT("z")), text=NOTE_TEXT))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float | None, h: float | None, z: int | None, text: str | None):
+    props = {} if text is None else {"text": text}
+    vtt.add_object(who, nick, objs.note(**object_fields(vtt, x, y, w, h, z), **props))
 
 
 @when(

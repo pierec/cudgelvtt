@@ -1,5 +1,6 @@
 """Step definitions: api."""
 
+import json
 import re
 from html.parser import HTMLParser
 from http.client import HTTPConnection
@@ -8,11 +9,12 @@ from urllib.parse import urlsplit
 from pytest_bdd import given, then, when
 
 from steps import images
-from steps.harness import HOST
-from steps.members import Member, Reply
-from steps.rx import ENUM, INT, QUOTED, WHO, rx
+from steps import objects as objs
+from steps.harness import HOST, expect_eventually
+from steps.members import Member, Reply, StreamEvent
+from steps.rx import ENUM, INT, POINT, QUOTED, WHO, Fragment, rx
 from steps.server_log import UPLOAD_SERVED, logged, with_fields
-from steps.steps_common import NONEXISTENT_CHAMBER, expect_forms, upload_recorded
+from steps.steps_common import NONEXISTENT_CHAMBER, RECEIVE_SECONDS, expect_forms, object_fields, upload_recorded
 from steps.vtt import Vtt
 
 STATIC_REFERENCE = re.compile(r"""(?:src|href)\s*=\s*["'](/static/[^"']+)["']""")
@@ -37,6 +39,15 @@ BROWSER_NAVIGATION_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0
 CHAMBER_PAGES = {"chamber page": "", "chamber join page": "/join", "obol reveal page": "/reveal"}
 CHAMBER_PAGE = ENUM("page", *CHAMBER_PAGES)
 UNREADABLE_CHAMBER_ID = "UNREADAB"
+JSON_STRING = re.compile(r'"((?:[^"\\]|\\.)*)"', re.S)
+JSON_STRING_PIECE = re.compile(r"\\u[0-9A-Fa-f]{4}|\\.|[^\\]", re.S)
+CODE_POINT = re.compile(r"U\+([0-9A-F]{4,6})")
+# A list of code points such as `U+0009, U+007F and U+2028`, cast to the text they spell.
+CHARACTERS = Fragment(
+    r"(?P<characters>U\+[0-9A-F]{4,6}(?:(?:, | and )U\+[0-9A-F]{4,6})*)",
+    {"characters": lambda listed: "".join(chr(int(digits, 16)) for digits in CODE_POINT.findall(listed))},
+)
+STREAM_EVENT = ENUM("event", "op event", "snapshot")
 
 
 class Headings(HTMLParser):
@@ -88,6 +99,45 @@ def get_unnormalized(member: Member, path: str) -> Reply:
     member.last_reply = reply
     member.on_reply(reply)
     return reply
+
+
+def as_written(inner: str) -> str:
+    """The inside of a JSON string with the hex digits of each `\\u` escape in lowercase, a choice JSON leaves to the writer."""
+    return "".join(piece.lower() if piece.startswith("\\u") else piece for piece in JSON_STRING_PIECE.findall(inner))
+
+
+def expect_written_as(raw: str, text: str, written: str, what: str) -> None:
+    """Every JSON string in `raw` that holds `text` writes it exactly as `written` ([API-13], [API-13b])."""
+    forms = []
+    for token in JSON_STRING.finditer(raw):
+        try:
+            decoded = json.loads(token.group(0), strict=False)
+        except ValueError:
+            continue
+        if decoded == text:
+            forms.append(token.group(1))
+
+    assert forms, f"no JSON string in {what} holds {text!r}: {raw[:300]!r}"
+    wrong = [form for form in forms if as_written(form) != as_written(written)]
+    assert not wrong, f"{what} writes {text!r} as {wrong[0]!r}, expected {written!r}"
+
+
+def received_note_text(vtt: Vtt, who: str, event: str, nick: str) -> tuple[StreamEvent, str]:
+    """The op event adding `nick`, or the snapshot holding it, that `who` received, and the note's text in it."""
+    object_id = vtt.objects.id_of(nick)
+
+    if event == "op event":
+        def added() -> StreamEvent | None:
+            events = vtt.member(who).stream.events_named("op", since_mark=True)
+            return next((e for e in events if e.data["op"]["type"] == "add" and e.data["op"]["object"]["id"] == object_id), None)
+
+        received = expect_eventually(added, RECEIVE_SECONDS, f"{who} receiving the add of {nick!r}")
+        return received, received.data["op"]["object"]["props"]["text"]
+
+    received = vtt.member(who).stream.wait_for_event("snapshot")
+    held = [obj for obj in received.data["objects"] if obj["id"] == object_id]
+    assert held, f"{who}'s snapshot holds no {nick!r}"
+    return received, held[0]["props"]["text"]
 
 
 def board_shell_assets(vtt: Vtt) -> list[str]:
@@ -433,3 +483,21 @@ def _(vtt: Vtt):
     assert len(vtt.replies) >= 2, f"only {len(vtt.replies)} responses were received"
     first, second = (expect_generated_request_id(reply) for reply in vtt.replies[-2:])
     assert first != second, f"both responses name the request id {first!r}"
+
+
+@when(rx("{who} adds a note {nick} at {at} with text of the characters {characters}", who=WHO(), nick=QUOTED("nick"), at=POINT(), characters=CHARACTERS))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, characters: str):
+    vtt.add_object(who, nick, objs.note(**object_fields(vtt, x, y), text=characters))
+
+
+@then(rx("{who}'s {event} writes the text of {nick} as {written}", who=WHO(), event=STREAM_EVENT, nick=QUOTED("nick"), written=QUOTED("written")))
+def _(vtt: Vtt, who: str, event: str, nick: str, written: str):
+    received, text = received_note_text(vtt, who, event, nick)
+    expect_written_as(received.raw, text, written, f"{who}'s {event}")
+
+
+@then(rx("the response writes the name as {written}", written=QUOTED("written")))
+def _(vtt: Vtt, written: str):
+    reply = vtt.reply
+    assert reply.status == 200, f"the response is {reply.status} {reply.text}"
+    expect_written_as(reply.text, reply.json["name"], written, "the response")
