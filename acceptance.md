@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 712/712. Scenarios passing: 1380/1380.
+IDs green: 720/720. Scenarios passing: 1400/1400.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -13,6 +13,7 @@ IDs green: 712/712. Scenarios passing: 1380/1380.
 | CHAM-1h | GREEN | 2 | http |
 | CHAM-1i | GREEN | 2 | http |
 | CHAM-1j | GREEN | 2 | http |
+| CHAM-1k | GREEN | 3 | http |
 | CHAM-2 | GREEN | 2 | http |
 | CHAM-2b | GREEN | 3 | http |
 | CHAM-3 | GREEN | 3 | http |
@@ -32,6 +33,7 @@ IDs green: 712/712. Scenarios passing: 1380/1380.
 | CHAM-4l | GREEN | 1 | http |
 | CHAM-4n | GREEN | 4 | http |
 | CHAM-4o | GREEN | 5 | http |
+| CHAM-4p | GREEN | 2 | http |
 | CHAM-5b | GREEN | 2 | http |
 | CHAM-5c | GREEN | 3 | http |
 | CHAM-5d | GREEN | 2 | http |
@@ -228,7 +230,7 @@ IDs green: 712/712. Scenarios passing: 1380/1380.
 | OPS-10n | GREEN | 4 | http |
 | OPS-10o | GREEN | 14 | http |
 | OPS-10q | GREEN | 1 | http |
-| OPS-10r | GREEN | 1 | http |
+| OPS-10r | GREEN | 2 | http |
 | OPS-10s | GREEN | 2 | http |
 | OPS-10t | GREEN | 3 | http |
 | OPS-10x | GREEN | 3 | http |
@@ -237,7 +239,7 @@ IDs green: 712/712. Scenarios passing: 1380/1380.
 | OPS-11 | GREEN | 1 | http |
 | OPS-12 | GREEN | 3 | http |
 | OPS-12b | GREEN | 1 | http |
-| OPS-12c | GREEN | 5 | http |
+| OPS-12c | GREEN | 6 | http |
 | OPS-12d | GREEN | 2 | http |
 | OPS-12e | GREEN | 1 | http |
 | OPS-12f | GREEN | 1 | http |
@@ -253,6 +255,9 @@ IDs green: 712/712. Scenarios passing: 1380/1380.
 | OPS-16g | GREEN | 3 | http |
 | OPS-16h | GREEN | 1 | http |
 | OPS-17 | GREEN | 3 | http |
+| OPS-18 | GREEN | 7 | http |
+| OPS-18b | GREEN | 1 | http |
+| OPS-18c | GREEN | 1 | http |
 | SYNC-1 | GREEN | 2 | http |
 | SYNC-2 | GREEN | 5 | http |
 | SYNC-2b | GREEN | 1 | http |
@@ -716,6 +721,9 @@ IDs green: 712/712. Scenarios passing: 1380/1380.
 | UI-93c | GREEN | 2 | ui |
 | UI-93d | GREEN | 3 | ui |
 | UI-93e | GREEN | 2 | ui |
+| UI-95 | GREEN | 3 | ui |
+| UI-95b | GREEN | 2 | ui |
+| UI-95c | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -744,7 +752,7 @@ IDs green: 712/712. Scenarios passing: 1380/1380.
 | api.feature | A note's text arrives in its op event as UTF-8 | PASS |
 | api.feature | A snapshot carries note text as UTF-8 | PASS |
 | api.feature | A changed display name comes back as UTF-8 | PASS |
-| api.feature | Control characters arrive escaped | PASS |
+| api.feature | Control characters in stored text arrive escaped | PASS |
 | api.feature | A supported image format uploads | PASS |
 | api.feature | A format is detected from content | PASS |
 | api.feature | An unsupported upload is refused | PASS |
@@ -801,6 +809,8 @@ IDs green: 712/712. Scenarios passing: 1380/1380.
 | cham.feature | An unnamed chamber gets the default name | PASS |
 | cham.feature | An out-of-range chamber name is rejected at creation | PASS |
 | cham.feature | A 120-character chamber name is accepted | PASS |
+| cham.feature | A chamber name holding a control character is rejected at creation | PASS |
+| cham.feature | An outer line break leaves a chamber name valid | PASS |
 | cham.feature | A chamber opens with the operator's danake | PASS |
 | cham.feature | A wrong danake is refused | PASS |
 | cham.feature | A missing danake is refused | PASS |
@@ -859,6 +869,8 @@ IDs green: 712/712. Scenarios passing: 1380/1380.
 | cham.feature | Visiting the chamber renews the session | PASS |
 | cham.feature | An out-of-range display name is refused | PASS |
 | cham.feature | A 40-character display name is accepted | PASS |
+| cham.feature | A display name holding a control character is refused | PASS |
+| cham.feature | An outer tab leaves a display name valid | PASS |
 | cham.feature | A newcomer is named a lost soul | PASS |
 | cham.feature | A rename answers with the new name | PASS |
 | cham.feature | A rename keeps the client id | PASS |
@@ -898,7 +910,7 @@ IDs green: 712/712. Scenarios passing: 1380/1380.
 | conf.feature | Every server log line starts with a timestamp, a level and an event | PASS |
 | conf.feature | A startup error is a log line | PASS |
 | conf.feature | A display name with spaces and quotes is quoted in the log | PASS |
-| conf.feature | A display name with a line break stays on one log line | PASS |
+| conf.feature | An unknown argument with a line break stays on one log line | PASS |
 | conf.feature | Debug lines are omitted at the default level | PASS |
 | conf.feature | Info lines are omitted at the warn level | PASS |
 | conf.feature | Warn lines are written at the warn level | PASS |
@@ -1184,6 +1196,15 @@ IDs green: 712/712. Scenarios passing: 1380/1380.
 | ops.feature | An object id that is not a canonical uuid is rejected | PASS |
 | ops.feature | An object id of any uuid version is accepted | PASS |
 | ops.feature | A batched add with a malformed object id is rejected | PASS |
+| ops.feature | Note text holding a control character is refused | PASS |
+| ops.feature | A label holding a control character is refused | PASS |
+| ops.feature | A text change holding a control character is refused | PASS |
+| ops.feature | A batch holding a note with a control character is refused | PASS |
+| ops.feature | A note keeps tabs and line breaks in its text | PASS |
+| ops.feature | A label keeps tabs and line breaks | PASS |
+| ops.feature | A note stored with control characters still moves | PASS |
+| ops.feature | An op id holding a control character is refused | PASS |
+| ops.feature | A revert puts back text stored with control characters | PASS |
 | ops.feature | An update changes only the patched fields | PASS |
 | ops.feature | A props patch replaces all props | PASS |
 | ops.feature | A partial props patch is invalid | PASS |
@@ -1238,6 +1259,7 @@ IDs green: 712/712. Scenarios passing: 1380/1380.
 | ops.feature | An image must reference a stored upload | PASS |
 | ops.feature | An image without a label is rejected | PASS |
 | ops.feature | A meta rename obeys the name limits | PASS |
+| ops.feature | A meta rename holding a control character is rejected | PASS |
 | ops.feature | A batch applies its ops as one op | PASS |
 | ops.feature | A batch validates each op after the ones before it | PASS |
 | ops.feature | A batch is rejected with the code of its rejected op | PASS |
@@ -1872,6 +1894,12 @@ IDs green: 712/712. Scenarios passing: 1380/1380.
 | ui.feature | A multi-line popover label commits with Enter | PASS |
 | ui.feature | Enter during IME composition does not commit a label | PASS |
 | ui.feature | The label field grows to fit its source | PASS |
+| ui.feature | A pasted line-ending character in a note becomes a line break | PASS |
+| ui.feature | A pasted control character vanishes from a note | PASS |
+| ui.feature | A pasted paragraph separator in a label becomes a line break | PASS |
+| ui.feature | The chamber name field cleans pasted text | PASS |
+| ui.feature | The name prompt cleans pasted text | PASS |
+| ui.feature | Restyling a note cleans text stored before | PASS |
 | ui.feature | Dragging a selected room's label moves only the label | PASS |
 | ui.feature | Dragging a selected image's label moves only the label | PASS |
 | ui.feature | A second label drag adds to the offset | PASS |
