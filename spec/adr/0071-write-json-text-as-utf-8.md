@@ -1,6 +1,6 @@
 # 0071. Write JSON text as UTF-8
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-06
 
 ## Context
