@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 710/710. Scenarios passing: 1376/1376.
+IDs green: 712/712. Scenarios passing: 1380/1380.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -338,8 +338,10 @@ IDs green: 710/710. Scenarios passing: 1376/1376.
 | PER-3 | GREEN | 13 | http |
 | PER-3b | GREEN | 2 | http |
 | PER-4 | GREEN | 2 | http |
-| PER-4b | GREEN | 2 | http |
 | PER-4d | GREEN | 2 | http |
+| PER-4e | GREEN | 1 | http |
+| PER-4f | GREEN | 3 | http |
+| PER-4g | GREEN | 1 | http |
 | PER-5 | GREEN | 2 | http |
 | PER-5b | GREEN | 2 | http, ui |
 | PER-6 | GREEN | 1 | http |
@@ -376,7 +378,7 @@ IDs green: 710/710. Scenarios passing: 1376/1376.
 | CONF-2 | GREEN | 2 | http |
 | CONF-2b | GREEN | 5 | http |
 | CONF-2c | GREEN | 6 | http |
-| CONF-3 | GREEN | 8 | http |
+| CONF-3 | GREEN | 9 | http |
 | CONF-4 | GREEN | 2 | http |
 | CONF-4b | GREEN | 2 | http |
 | CONF-4c | GREEN | 3 | http |
@@ -1279,11 +1281,15 @@ IDs green: 710/710. Scenarios passing: 1376/1376.
 | per.feature | A session survives a restart | PASS |
 | per.feature | Truncation leaves the board intact | PASS |
 | per.feature | Truncation keeps seq numbering | PASS |
-| per.feature | Truncation removes the ops past the newest op_log_retain | PASS |
+| per.feature | Truncation removes the oldest ops past the byte budget | PASS |
 | per.feature | An op log within the slack is not truncated | PASS |
-| per.feature | A zero op_log_retain removes every op | PASS |
+| per.feature | A zero op_log_retain_bytes removes every op | PASS |
 | per.feature | A restart after an emptied op log continues the seq sequence | PASS |
 | per.feature | A retry after a restart is recognized with an emptied op log | PASS |
+| per.feature | A truncation removes an op larger than the byte budget | PASS |
+| per.feature | An op larger than the byte budget is applied | PASS |
+| per.feature | A revert's restored objects count toward the byte budget | PASS |
+| per.feature | The withdrawn op_log_retain key has no effect | PASS |
 | per.feature | An image is named by its content hash | PASS |
 | per.feature | Identical uploads return the same file | PASS |
 | per.feature | Deleting an image object keeps its file | PASS |

@@ -37,3 +37,5 @@ Each entry is one line, newest last:
 - 2026-11-25 | flake | `skull.feature`: A dropped sound is not queued | failed, then passed on retry | closed 2026-11-25: the randomly picked thud clip (0.624 s) ended during a loaded setup before toggle-off landed, so the later toggle correctly played under [SKULL-19]; SKULL-18 now pins the longest clip and requires a live clip at its start, with 10/10 loaded runs passing
 
 - 2026-11-29 | flake | `ui.feature`: A click-placed room takes a typed size | failed, then passed on retry | closed 2026-11-29: 10 targeted runs passed; unrelated to `fix/privacy-log-count`, a one-word decision-log edit; failure output was not kept, so watch for a recurrence under the full parallel suite
+
+- 2026-12-06 | flake | `mem.feature`: The byte limit also triggers eviction | failed, then passed on retry | closed 2026-12-06: pre-existing and unrelated to the op log byte budget; 2 of 15 isolated runs failed on main and 2 of 15 on the branch; the 2-second eviction deadline is not fixed, so watch for a recurrence
