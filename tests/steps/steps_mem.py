@@ -105,7 +105,16 @@ def _(vtt: Vtt, seconds: float):
 @then(rx("chamber {name} is evicted within {seconds} seconds", name=QUOTED("name"), seconds=NUM("seconds")))
 def _(vtt: Vtt, name: str, seconds: float):
     chamber_named(vtt, name)
-    expect_metric_rises(vtt.server, vtt.metrics_mark, CHAMBER_EVICTIONS, seconds)
+    # Under a byte limit a lone idle chamber is evicted before the first When step marks the metrics,
+    # so the eviction is judged by the totals, not by a rise from that mark; the connected chamber
+    # cannot depart, so the one evicted is the idle one.
+    remaining = len(vtt.chambers) - 1
+    expect_metrics_reach(
+        vtt.server,
+        lambda parsed: parsed.value(CHAMBER_EVICTIONS) >= 1 and parsed.value(CHAMBERS_LOADED) <= remaining,
+        f"{CHAMBER_EVICTIONS} reaching 1 with at most {remaining} chambers loaded",
+        seconds,
+    )
 
 
 @then(rx("chamber {name} is not evicted", name=QUOTED("name")))
