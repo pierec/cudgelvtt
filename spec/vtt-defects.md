@@ -38,4 +38,3 @@ Each entry is one line, newest last:
 
 - 2026-11-29 | flake | `ui.feature`: A click-placed room takes a typed size | failed, then passed on retry | closed 2026-11-29: 10 targeted runs passed; unrelated to `fix/privacy-log-count`, a one-word decision-log edit; failure output was not kept, so watch for a recurrence under the full parallel suite
 
-- 2026-12-06 | flake | `mem.feature`: The byte limit also triggers eviction | failed, then passed on retry | closed 2026-12-06: pre-existing and unrelated to the op log byte budget; 2 of 15 isolated runs failed on main and 2 of 15 on the branch; the 2-second eviction deadline is not fixed, so watch for a recurrence
