@@ -11,7 +11,7 @@ from steps import objects as objs
 from steps.harness import ECHO_TOLERANCE, expect_close, expect_eventually
 from steps.members import Reply
 from steps.rx import CHARACTERS, ENUM, INT, NUM, OWNER, POINT, QUOTED, SIZE, WHO, Fragment, owner_of, rx
-from steps.steps_common import VALID_KINDS, batch_of_two_notes, expect_applied, expect_rejected, expect_snapshot_object, object_fields, op_events_since_mark, post_applied, snapshot_object, valid_object_of
+from steps.steps_common import VALID_KINDS, batch_of_two_notes, batch_with_missing_room, expect_applied, expect_rejected, expect_snapshot_object, object_fields, op_events_since_mark, post_applied, snapshot_object, valid_object_of
 from steps.vtt import Vtt
 
 RECEIVE_SECONDS = 5.0
@@ -259,6 +259,11 @@ def _(vtt: Vtt, who: str, nick: str, characters: str):
     vtt.post_op(who, text_change(vtt, nick, characters))
 
 
+@when(rx("{who} changes the z of {nick} to {z}", who=WHO(), nick=QUOTED("nick"), z=INT("z")))
+def _(vtt: Vtt, who: str, nick: str, z: int):
+    vtt.post_op(who, vtt.objects.update_of(nick, {"z": z}))
+
+
 @given(rx("{who} changed the text of {nick} to {text}", who=WHO(), nick=QUOTED("nick"), text=QUOTED("text")))
 def _(vtt: Vtt, who: str, nick: str, text: str):
     reply = post_applied(vtt, who, text_change(vtt, nick, text))
@@ -418,11 +423,7 @@ def _(vtt: Vtt, who: str, room: str, x: float, y: float, nick: str, ix: float, i
 
 @when(rx("{who} sends a batch adding a note {nick} at {at} and a note {other} inside the missing room {room}", who=WHO(), nick=QUOTED("nick"), at=POINT(), other=QUOTED("other"), room=QUOTED("room")))
 def _(vtt: Vtt, who: str, nick: str, x: float, y: float, other: str, room: str):
-    first = objs.note(x=x, y=y)
-    first["id"] = vtt.objects.id_of(nick)
-    orphan = objs.note(x=0, y=0, parent=vtt.objects.id_of(room))
-    orphan["id"] = vtt.objects.id_of(other)
-    vtt.post_op(who, objs.batch_op([objs.add_op(first), objs.add_op(orphan)]))
+    vtt.post_op(who, batch_with_missing_room(vtt, nick, (x, y), other, room))
 
 
 @when(rx("{who} sends a batch adding a note {nick} at {at} and a note with the object id {object_id}", who=WHO(), nick=QUOTED("nick"), at=POINT(), object_id=QUOTED("object_id")))

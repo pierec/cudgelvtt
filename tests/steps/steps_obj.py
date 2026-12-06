@@ -2,12 +2,12 @@
 
 from collections.abc import Callable
 
-from pytest_bdd import then, when
+from pytest_bdd import given, then, when
 
 from steps import objects as objs
 from steps.harness import ECHO_TOLERANCE, approx, expect_eventually
-from steps.rx import ENUM, INT, NUM, OPT, POINT, QUOTED, SIZE, VERTICES, WHO, parse_points, rx
-from steps.steps_common import VALID_KINDS, decorations_of, expect_fields, label_offset_of, op_events_since_mark, points_match, valid_object_of
+from steps.rx import ENUM, NUM, OPT, POINT, QUOTED, SIZE, VERTICES, WHO, parse_points, rx
+from steps.steps_common import VALID_KINDS, batch_with_missing_room, decorations_of, expect_fields, expect_rejected, label_offset_of, op_events_since_mark, points_match, valid_object_of
 from steps.vtt import JSON, Vtt
 
 RECEIVE_SECONDS = 5.0
@@ -51,9 +51,18 @@ def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
     vtt.add_object(who, nick, objs.note(x=x, y=y, omit=("z",)))
 
 
-@then(rx("{who} receives {nick} with z {z}", who=WHO(), nick=QUOTED("nick"), z=INT("z")))
-def _(vtt: Vtt, who: str, nick: str, z: int):
-    vtt.expect_observed(who, nick, lambda o: o.get("z") == z)
+@given(
+    rx(
+        "{who} sent a rejected batch adding a note {nick} at {at} and a note {other} inside the missing room {room}",
+        who=WHO(),
+        nick=QUOTED("nick"),
+        at=POINT(),
+        other=QUOTED("other"),
+        room=QUOTED("room"),
+    )
+)
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, other: str, room: str):
+    expect_rejected(vtt.post_op(who, batch_with_missing_room(vtt, nick, (x, y), other, room)), 422, "parent_not_container")
 
 
 @when(rx("{who} adds a {kind} {nick} with rot {rot}", who=WHO(), kind=KIND, nick=QUOTED("nick"), rot=NUM("rot")))

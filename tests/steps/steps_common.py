@@ -609,29 +609,51 @@ def _(vtt: Vtt, nick: str, x: float, y: float, w: float | None, h: float | None,
 @given(rx("a note {nick} at {at}{size} stored with text of the characters {characters}", nick=QUOTED("nick"), at=POINT(), size=OPT(" sized ", SIZE()), characters=CHARACTERS))
 def _(vtt: Vtt, nick: str, x: float, y: float, w: float | None, h: float | None, characters: str):
     vtt.seed(nick, objs.note(**object_fields(vtt, x, y, w, h)))
-    store_note_text(vtt, nick, characters)
+    store_object_row(
+        vtt,
+        nick,
+        lambda database_path, object_id: rewrite_stored_note_text(database_path, object_id, characters),
+        lambda note: note.get("props", {}).get("text") == characters,
+        "stored text",
+    )
 
 
-def store_note_text(vtt: Vtt, nick: str, text: str) -> None:
-    """Write `text` into the note's stored row while the server is stopped, as text kept from before [OPS-18] would be,
-    then start it again and wait until every open stream and board has the note with that text."""
+@given(rx("a note {nick} at {at} stored with z {z}", nick=QUOTED("nick"), at=POINT(), z=INT("z")))
+def _(vtt: Vtt, nick: str, x: float, y: float, z: int):
+    vtt.seed(nick, objs.note(**object_fields(vtt, x, y, None, None)))
+    store_object_row(vtt, nick, lambda database_path, object_id: rewrite_stored_z(database_path, object_id, z), lambda note: note.get("z") == z, f"stored z {z}")
+
+
+def store_object_row(vtt: Vtt, nick: str, rewrite: Callable[[Path, str], None], stored: Callable[[JSON], bool], what: str) -> None:
+    """Rewrite the object's stored row while the server is stopped, as a value kept from before a rule refused it would
+    be, then start it again and wait until every open stream and board has the object as `stored` expects."""
     object_id = vtt.objects.id_of(nick)
     streaming = [member for member in vtt.members.values() if member.chamber == vtt.chamber and member.live_connections]
 
     assert vtt.server.stop() is not None, f"graceful shutdown hung and needed SIGKILL:\n{vtt.server.output}"
-    rewrite_stored_note_text(vtt.server.data_dir / "chambers" / vtt.current_chamber.id / CHAMBER_DATABASE, object_id, text)
+    rewrite(vtt.server.data_dir / "chambers" / vtt.current_chamber.id / CHAMBER_DATABASE, object_id)
     vtt.server.start()
 
     for member in streaming:
         member.reconnect().wait_for_event("snapshot", RECEIVE_SECONDS)
-        vtt.expect_observed(member.name, nick, lambda note: note.get("props", {}).get("text") == text)
+        vtt.expect_observed(member.name, nick, stored)
 
     for page in vtt.chamber_pages.values():
         expect_eventually(
-            lambda: (page.model_object(object_id) or {}).get("props", {}).get("text") == text and not page.disconnected_banner_visible() and not page.resyncing_visible(),
+            lambda: stored(page.model_object(object_id) or {}) and not page.disconnected_banner_visible() and not page.resyncing_visible(),
             RESYNC_SECONDS,
-            f"{page.name}'s board resyncing with the stored text of {nick!r}",
+            f"{page.name}'s board resyncing with the {what} of {nick!r}",
         )
+
+
+def rewrite_stored_z(database_path: Path, object_id: str, z: int) -> None:
+    database = sqlite3.connect(database_path)
+    try:
+        with database:
+            updated = database.execute("UPDATE objects SET z = ? WHERE id = ?", (z, object_id)).rowcount
+            assert updated == 1, f"the object {object_id} was not written to {database_path}"
+    finally:
+        database.close()
 
 
 def rewrite_stored_note_text(database_path: Path, object_id: str, text: str) -> None:
@@ -917,6 +939,12 @@ def _(vtt: Vtt, who: str, period: float):
     vtt.post_op(who, objs.meta_op(grid_period=period))
 
 
+@given(rx("{who} changed the z of {nick} to {z}", who=WHO(), nick=QUOTED("nick"), z=INT("z")))
+def _(vtt: Vtt, who: str, nick: str, z: int):
+    reply = post_applied(vtt, who, vtt.objects.update_of(nick, {"z": z}))
+    vtt.await_echo(reply.seq)
+
+
 @given(rx("{who} moved {nick} to {to}", who=WHO(), nick=QUOTED("nick"), to=POINT()))
 def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
     reply = post_applied(vtt, who, vtt.objects.update_of(nick, {"x": x, "y": y}))
@@ -1043,6 +1071,11 @@ def _(vtt: Vtt, who: str, code: str):
 @then("the op is applied")
 def _(vtt: Vtt):
     expect_applied(vtt.reply)
+
+
+@then(rx("{who} receives {nick} with z {z}", who=WHO(), nick=QUOTED("nick"), z=INT("z")))
+def _(vtt: Vtt, who: str, nick: str, z: int):
+    vtt.expect_observed(who, nick, lambda o: o.get("z") == z)
 
 
 @then(rx("the op is rejected with status {status} and code {code}", status=INT("status"), code=QUOTED("code")))
@@ -1442,6 +1475,14 @@ def batch_of_two_notes(vtt: Vtt, nick: str, at: tuple[float, float], other: str,
         note["id"] = vtt.objects.id_of(name)
         adds.append(objs.add_op(note))
     return objs.batch_op(adds)
+
+
+def batch_with_missing_room(vtt: Vtt, nick: str, at: tuple[float, float], other: str, room: str) -> dict:
+    first = objs.note(x=at[0], y=at[1])
+    first["id"] = vtt.objects.id_of(nick)
+    orphan = objs.note(x=0, y=0, parent=vtt.objects.id_of(room))
+    orphan["id"] = vtt.objects.id_of(other)
+    return objs.batch_op([objs.add_op(first), objs.add_op(orphan)])
 
 
 @when(rx("{who} sends a batch adding a note {nick} at {at} and a note {other} at {other_at}", who=WHO(), nick=QUOTED("nick"), at=POINT(), other=QUOTED("other"), other_at=POINT("ox", "oy")))
