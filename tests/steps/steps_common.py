@@ -727,6 +727,9 @@ def _(vtt: Vtt, who: str, n: int):
 @given(rx("{who} added {count} notes with {n} characters of text each", who=WHO(), count=INT("count"), n=INT("n")))
 @when(rx("{who} adds {count} notes with {n} characters of text each", who=WHO(), count=INT("count"), n=INT("n")))
 def _(vtt: Vtt, who: str, count: int, n: int):
+    """One `add` per note. In the op log ([PER-4e]) each counts its text plus about 324 bytes: about 245
+    of payload around the text and 79 in the other fields. The per.feature counts hold while that
+    overhead stays within 49 to 922 bytes; spec/vtt-testing.md has the arithmetic."""
     reply = None
     for index in range(count):
         reply = post_applied(vtt, who, objs.add_op(objs.note(x=index * 10, text="x" * n)))

@@ -212,6 +212,7 @@ def _(vtt: Vtt):
 
 @then(rx("{count} {ops} removed from the chamber's op log", count=INT("count"), ops=ENUM("ops", "op is", "ops are")))
 def _(vtt: Vtt, count: int, ops: str):
+    """One truncation line since the first `When` carries the count: the rows one write's truncation deleted."""
     expect_logged_entry(vtt.server.log, OP_LOG_TRUNCATED, None, vtt.log_mark, id=vtt.current_chamber.id, count=str(count))
 
 
