@@ -208,6 +208,10 @@ name_length_is_counted_in_characters_after_trimming :: proc(t: ^testing.T) {
 		{"   ", .invalid_name},
 		{strings.repeat("x", 121, context.temp_allocator), .invalid_name},
 		{strings.repeat("x", 120, context.temp_allocator), .none},
+		{"Cr\x07ypt", .invalid_name},
+		{"Cr\typt", .invalid_name},
+		{"Cr\u2028ypt", .invalid_name},
+		{"\tCrypt\n", .none},
 		{strings.repeat("é", 120, context.temp_allocator), .none},
 		{strings.concatenate({"  ", strings.repeat("x", 120, context.temp_allocator), "  "}, context.temp_allocator), .none},
 	}
@@ -515,6 +519,9 @@ display_name_length_is_counted_in_characters_after_trimming :: proc(t: ^testing.
 		{"   ", .invalid_display_name},
 		{strings.repeat("x", 41, context.temp_allocator), .invalid_display_name},
 		{strings.repeat("x", 40, context.temp_allocator), .none},
+		{"Al\x1fice", .invalid_display_name},
+		{"Al\u0085ice", .invalid_display_name},
+		{"\tAlice\t", .none},
 		{strings.repeat("é", 40, context.temp_allocator), .none},
 	}
 
@@ -751,7 +758,7 @@ submit_op_rejects_a_name_out_of_range :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber := joined_chamber(t, &double, &chambers)
 
-	for name in ([]string{"", "   ", strings.repeat("x", MAX_CHAMBER_NAME_LENGTH + 1, context.temp_allocator)}) {
+	for name in ([]string{"", "   ", "Cr\x00ypt", "Cr\u2029ypt", strings.repeat("x", MAX_CHAMBER_NAME_LENGTH + 1, context.temp_allocator)}) {
 		seq, rejection := submit_op(&chambers, chamber, Client{chamber.id, "a", "A"}, Op{op_id = "op", type = .meta, meta = Meta_Patch{name = name}})
 
 		testing.expect_value(t, rejection, Op_Rejection.invalid_name)

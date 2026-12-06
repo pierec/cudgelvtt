@@ -42,7 +42,7 @@ Recent_Ops :: struct {
 }
 
 valid_op_id :: proc(op_id: string) -> bool {
-	return 0 < len(op_id) && len(op_id) <= MAX_OP_ID_BYTES
+	return 0 < len(op_id) && len(op_id) <= MAX_OP_ID_BYTES && !has_control_character(op_id, false)
 }
 
 @(private)

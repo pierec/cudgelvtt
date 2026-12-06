@@ -359,6 +359,10 @@ validate_placed_object :: proc(chambers: ^Chambers, chamber: ^Chamber, object: O
 		return rejection
 	}
 
+	if props_replaced && !object_text_is_clean(object) {
+		return .invalid_payload
+	}
+
 	switch props in object.props {
 	case Room_Props:
 		if props_replaced && !valid_color(props.color) {
@@ -430,6 +434,44 @@ validate_parent :: proc(chamber: ^Chamber, object: Object) -> Op_Rejection {
 
 @(private = "file")
 CONTAINER_KINDS :: bit_set[Object_Kind]{.room, .frame}
+
+// [OPS-18]: a note's text and any label may hold tabs and line feeds but no other control character.
+@(private = "file")
+object_text_is_clean :: proc(object: Object) -> bool {
+	switch props in object.props {
+	case Room_Props:
+		return !has_control_character(props.label, true)
+	case Poi_Props:
+		return !has_control_character(props.label, true)
+	case Line_Props:
+		return !has_control_character(props.label, true)
+	case Image_Props:
+		return !has_control_character(props.label, true)
+	case Frame_Props:
+		return !has_control_character(props.label, true)
+	case Note_Props:
+		return !has_control_character(props.text, true)
+	}
+
+	return true
+}
+
+// U+0000 to U+001F, U+007F to U+009F, and the line and paragraph separators U+2028 and U+2029
+// ([OPS-18], [CHAM-1k]); `multiline` lets tab and line feed through.
+has_control_character :: proc(text: string, multiline: bool) -> bool {
+	for character in text {
+		if multiline && (character == '\t' || character == '\n') {
+			continue
+		}
+
+		switch character {
+		case 0x00 ..= 0x1F, 0x7F ..= 0x9F, 0x2028, 0x2029:
+			return true
+		}
+	}
+
+	return false
+}
 
 // [OBJ-13]: `#` and six ASCII hex digits, in either case.
 valid_color :: proc(color: string) -> bool {

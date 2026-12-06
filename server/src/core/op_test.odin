@@ -878,3 +878,71 @@ an_object_stored_under_another_id_is_still_referred_to_by_it :: proc(t: ^testing
 	testing.expect(t, "scrap" in chamber.objects)
 	testing.expect_value(t, chamber.objects["scrap"].x, 9)
 }
+
+@(test)
+text_with_a_control_character_is_refused_but_tabs_and_line_feeds_stay :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	for text, index in ([]string{"a\x00b", "a\rb", "a\x1bb", "a\x7fb", "a\u0085b", "a\u009fb", "a\u2028b", "a\u2029b"}) {
+		note := test_note(uid(fmt.tprintf("n-%d", index)))
+		note.props = Note_Props{text = text, color = "#ff0000", size = 12, wrap = true}
+		_, rejection := submit_op(&chambers, chamber, client, add_op(fmt.tprintf("op-%d", index), note))
+
+		testing.expect_value(t, rejection, Op_Rejection.invalid_payload)
+	}
+
+	kept := test_note(uid("kept"))
+	kept.props = Note_Props{text = "a\tb\nc", color = "#ff0000", size = 12, wrap = true}
+	_, accepted := submit_op(&chambers, chamber, client, add_op("op-kept", kept))
+	testing.expect_value(t, accepted, Op_Rejection.none)
+
+	_, changed := submit_op(&chambers, chamber, client, Op{op_id = "op-up", type = .update, id = uid("kept"), kind = .note, patch = Object_Patch{props = Note_Props{text = "x\x01", color = "#ff0000", size = 12, wrap = true}}})
+	testing.expect_value(t, changed, Op_Rejection.invalid_payload)
+}
+
+@(test)
+a_label_with_a_control_character_is_refused :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	room := test_room(uid("hall"), 100, 100)
+	props := room.props.(Room_Props)
+	props.label = "Ha\x07ll"
+	room.props = props
+	_, refused := submit_op(&chambers, chamber, client, add_op("op-1", room))
+	testing.expect_value(t, refused, Op_Rejection.invalid_payload)
+
+	props.label = "Ha\tl\nl"
+	room.props = props
+	_, accepted := submit_op(&chambers, chamber, client, add_op("op-2", room))
+	testing.expect_value(t, accepted, Op_Rejection.none)
+}
+
+@(test)
+an_op_id_with_a_control_character_is_refused :: proc(t: ^testing.T) {
+	for op_id in ([]string{"a\tb", "a\nb", "a\x00b", "a\x7fb", "a\u0085b", "a\u2028b", "a\u2029b"}) {
+		testing.expect(t, !valid_op_id(op_id))
+	}
+
+	testing.expect(t, valid_op_id("op-1 é"))
+}
+
+@(test)
+a_revert_puts_back_text_stored_with_control_characters :: proc(t: ^testing.T) {
+	double: Storage_Double
+	noisy := test_note("noisy")
+	noisy.props = Note_Props{text = "a\x01b\u2028", color = "#ff0000", size = 12, wrap = true}
+	double.projected = []Object{noisy}
+	chambers := test_chambers(&double, 10)
+	chamber, client := op_chamber(t, &double, &chambers)
+
+	removed, deleted := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .delete, id = "noisy"})
+	_, reverted := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .revert, reverted_seq = removed.?})
+
+	testing.expect_value(t, deleted, Op_Rejection.none)
+	testing.expect_value(t, reverted, Op_Rejection.none)
+	testing.expect(t, "noisy" in chamber.objects)
+}

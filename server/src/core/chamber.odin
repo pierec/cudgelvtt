@@ -452,7 +452,7 @@ trimmed_within :: proc(text: string, limit: int) -> (trimmed: string, ok: bool) 
 	trimmed = strings.trim_space(text)
 	length := utf8.rune_count_in_string(trimmed)
 
-	return trimmed, 1 <= length && length <= limit
+	return trimmed, 1 <= length && length <= limit && !has_control_character(trimmed, false)
 }
 
 @(private = "file")
