@@ -554,6 +554,10 @@ add_object :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^Tou
 		return {}, .invalid_payload
 	}
 
+	if !valid_object_id(object.id) {
+		return {}, .invalid_payload
+	}
+
 	if object.id in chamber.objects {
 		return {}, .duplicate_id
 	}

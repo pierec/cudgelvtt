@@ -85,7 +85,7 @@ an_op_event_is_rendered_with_no_one_subscribed :: proc(t: ^testing.T) {
 	install_counting_renderer(&chambers)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	_, rejection := submit_op(&chambers, chamber, client, add_op("op-1", test_note("scrap")))
+	_, rejection := submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("scrap"))))
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, rendering_log.renders, 1)
@@ -103,14 +103,14 @@ a_delete_whose_event_is_too_large_changes_nothing :: proc(t: ^testing.T) {
 	alice := Client{chamber.id, "client-a", "Alice"}
 	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{user_data = &deliveries, deliver = record_delivery}, context.temp_allocator)
 
-	submit_op(&chambers, chamber, alice, add_op("op-1", test_room("hall", 100, 100)))
-	submit_op(&chambers, chamber, alice, add_op("op-2", parented_note("scrap", "hall", 5, 6)))
-	submit_op(&chambers, chamber, alice, add_op("op-3", test_line("rope", 10, 20, Free_End{0, 0}, Attached_End{"scrap"})))
+	submit_op(&chambers, chamber, alice, add_op("op-1", test_room(uid("hall"), 100, 100)))
+	submit_op(&chambers, chamber, alice, add_op("op-2", parented_note(uid("scrap"), uid("hall"), 5, 6)))
+	submit_op(&chambers, chamber, alice, add_op("op-3", test_line(uid("rope"), 10, 20, Free_End{0, 0}, Attached_End{uid("scrap")})))
 
 	seq_before, bytes_before, appended_before := chamber.seq, chamber.object_bytes, len(double.appended)
 	clear(&deliveries)
 	rendering_log.bytes = TEST_EVENT_CAP + 1
-	seq, rejection := submit_op(&chambers, chamber, alice, Op{op_id = "op-4", type = .delete, id = "hall"})
+	seq, rejection := submit_op(&chambers, chamber, alice, Op{op_id = "op-4", type = .delete, id = uid("hall")})
 
 	testing.expect_value(t, rejection, Op_Rejection.event_too_large)
 	testing.expect(t, seq == nil)
@@ -120,9 +120,9 @@ a_delete_whose_event_is_too_large_changes_nothing :: proc(t: ^testing.T) {
 	testing.expect_value(t, len(deliveries), 0)
 	testing.expect_value(t, rendering_log.releases, rendering_log.renders)
 
-	testing.expect(t, "hall" in chamber.objects)
-	testing.expect_value(t, chamber.objects["scrap"].parent, "hall")
-	testing.expect_value(t, chamber.objects["rope"].props.(Line_Props).points[1].(Attached_End).object, "scrap")
+	testing.expect(t, uid("hall") in chamber.objects)
+	testing.expect_value(t, chamber.objects[uid("scrap")].parent, uid("hall"))
+	testing.expect_value(t, chamber.objects[uid("rope")].props.(Line_Props).points[1].(Attached_End).object, uid("scrap"))
 	expect_indexes_follow_objects(t, chamber)
 
 	unsubscribe(&chambers, alice_sub)
@@ -136,7 +136,7 @@ a_batch_whose_event_is_too_large_changes_nothing :: proc(t: ^testing.T) {
 	chamber, client := op_chamber(t, &double, &chambers)
 
 	rendering_log.bytes = TEST_EVENT_CAP + 1
-	_, rejection := submit_op(&chambers, chamber, client, batch_op("op-1", add_op("", test_note("a")), add_op("", test_note("b"))))
+	_, rejection := submit_op(&chambers, chamber, client, batch_op("op-1", add_op("", test_note(uid("a"))), add_op("", test_note(uid("b")))))
 
 	testing.expect_value(t, rejection, Op_Rejection.event_too_large)
 	testing.expect_value(t, len(chamber.objects), 0)
@@ -169,15 +169,15 @@ a_revert_whose_event_is_over_the_cap_applies :: proc(t: ^testing.T) {
 	install_counting_renderer(&chambers)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", test_note("scrap")))
-	deleted, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .delete, id = "scrap"})
+	submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("scrap"))))
+	deleted, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .delete, id = uid("scrap")})
 
 	rendering_log.bytes = TEST_EVENT_CAP + 1
 	seq, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-3", type = .revert, reverted_seq = deleted.?})
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, seq.?, i64(3))
-	testing.expect(t, "scrap" in chamber.objects)
+	testing.expect(t, uid("scrap") in chamber.objects)
 	testing.expect_value(t, rendering_log.releases, rendering_log.renders)
 }
 
@@ -189,11 +189,11 @@ an_op_whose_event_is_at_the_cap_applies :: proc(t: ^testing.T) {
 	chamber, client := op_chamber(t, &double, &chambers)
 
 	rendering_log.bytes = TEST_EVENT_CAP
-	seq, rejection := submit_op(&chambers, chamber, client, add_op("op-1", test_note("scrap")))
+	seq, rejection := submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("scrap"))))
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, seq.?, i64(1))
-	testing.expect(t, "scrap" in chamber.objects)
+	testing.expect(t, uid("scrap") in chamber.objects)
 }
 
 @(test)
@@ -204,10 +204,10 @@ a_refused_op_can_be_sent_again :: proc(t: ^testing.T) {
 	chamber, client := op_chamber(t, &double, &chambers)
 
 	rendering_log.bytes = TEST_EVENT_CAP + 1
-	_, refused := submit_op(&chambers, chamber, client, add_op("op-1", test_note("scrap")))
+	_, refused := submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("scrap"))))
 
 	rendering_log.bytes = 0
-	seq, rejection := submit_op(&chambers, chamber, client, add_op("op-1", test_note("scrap")))
+	seq, rejection := submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("scrap"))))
 
 	testing.expect_value(t, refused, Op_Rejection.event_too_large)
 	testing.expect_value(t, rejection, Op_Rejection.none)

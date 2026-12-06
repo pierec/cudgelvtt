@@ -139,7 +139,7 @@ the_byte_limit_evicts_idle_chambers :: proc(t: ^testing.T) {
 	chambers.residency.max_loaded_bytes = 1
 	chamber, client := op_chamber(t, &double, &chambers)
 	id := chamber.id
-	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
+	submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("a"))))
 
 	sweep_chambers(&chambers)
 
@@ -154,12 +154,12 @@ estimated_bytes_follow_objects_and_remembered_ops :: proc(t: ^testing.T) {
 	chamber, client := op_chamber(t, &double, &chambers)
 	testing.expect_value(t, estimated_bytes(chamber), 0)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
+	submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("a"))))
 	added := chamber.object_bytes
 	testing.expect(t, added >= OBJECT_ALLOWANCE_BYTES)
 	testing.expect(t, chamber.recent_ops.bytes >= REMEMBERED_OP_BASE_BYTES)
 
-	submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .delete, id = "a"})
+	submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .delete, id = uid("a")})
 	testing.expect_value(t, chamber.object_bytes, 0)
 }
 
@@ -170,8 +170,8 @@ the_object_quota_rejects_another_add :: proc(t: ^testing.T) {
 	chambers.quotas.objects_per_chamber = 1
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	_, first := submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
-	_, second := submit_op(&chambers, chamber, client, add_op("op-2", test_note("b")))
+	_, first := submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("a"))))
+	_, second := submit_op(&chambers, chamber, client, add_op("op-2", test_note(uid("b"))))
 
 	testing.expect_value(t, first, Op_Rejection.none)
 	testing.expect_value(t, second, Op_Rejection.object_quota_exceeded)
@@ -242,7 +242,7 @@ residency_stats_sum_the_loaded_bytes :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", test_note("a")))
+	submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("a"))))
 
 	testing.expect_value(t, residency_stats(&chambers).loaded_bytes, 0)
 

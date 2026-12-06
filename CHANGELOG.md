@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deleting something with a tangle of lines attached no longer knocks everyone off the board; a change too big to share is turned away instead.
 - Undoing a big delete brings everything back, however much it was.
 - A wobbly connection no longer wipes out what you can undo.
+- A new thing or a beckon aimed at one now needs a proper id, so a mangled or oversized id is turned away instead of being stored.
 
 ## [1.7.0] - 2026-12-03
 

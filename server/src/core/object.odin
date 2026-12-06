@@ -38,6 +38,33 @@ Poi_Icon :: enum {
 	cross,
 }
 
+OBJECT_ID_BYTES :: 36
+
+// Whether a new object's id, or a beckon target's, is a uuid of any version in canonical lowercase
+// form: 32 hexadecimal digits in groups of 8, 4, 4, 4 and 12 joined by hyphens. Only its shape is
+// checked ([OPS-17]). An object stored under another id is still referred to by it.
+valid_object_id :: proc(id: string) -> bool {
+	if len(id) != OBJECT_ID_BYTES {
+		return false
+	}
+
+	for char, at in transmute([]byte)id {
+		switch at {
+		case 8, 13, 18, 23:
+			if char != '-' {
+				return false
+			}
+
+		case:
+			if !('0' <= char && char <= '9') && !('a' <= char && char <= 'f') {
+				return false
+			}
+		}
+	}
+
+	return true
+}
+
 MIN_POLYGON_POINTS :: 3
 MAX_POLYGON_POINTS :: 64
 

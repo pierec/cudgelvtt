@@ -84,7 +84,7 @@ valid_beckon_target :: proc(target: Beckon_Target) -> bool {
 	}
 
 	if id, names_object := target.id.?; names_object {
-		return id != ""
+		return valid_object_id(id)
 	}
 
 	return target.w == 0 && target.h == 0

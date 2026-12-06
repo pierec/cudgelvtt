@@ -41,7 +41,7 @@ beckon_reaches_every_connection_of_other_members_only :: proc(t: ^testing.T) {
 	_, bob_again, _ := subscribe(&chambers, chamber, bob, Event_Sink{user_data = &bob_second, deliver = record_beckon}, context.temp_allocator)
 
 	stale_cookie := Client{chamber.id, "client-a", "Stale"}
-	rejection := signal(&chambers, chamber, stale_cookie, Beckon{Beckon_Target{id = "well", x = 10.125, y = 20, w = 30, h = 40}})
+	rejection := signal(&chambers, chamber, stale_cookie, Beckon{Beckon_Target{id = uid("well"), x = 10.125, y = 20, w = 30, h = 40}})
 
 	testing.expect_value(t, rejection, Signal_Rejection.none)
 	testing.expect_value(t, len(alice_first.sent), 0)
@@ -56,7 +56,7 @@ beckon_reaches_every_connection_of_other_members_only :: proc(t: ^testing.T) {
 		sent := log.sent[0]
 		testing.expect_value(t, sent.client_id, "client-a")
 		testing.expect_value(t, sent.name, "Alice")
-		testing.expect_value(t, sent.target.id.? or_else "", "well")
+		testing.expect_value(t, sent.target.id.? or_else "", uid("well"))
 		testing.expect_value(t, sent.target.x, 10.125)
 		testing.expect_value(t, sent.target.h, 40)
 	}
@@ -125,9 +125,11 @@ beckon_refuses_a_malformed_target :: proc(t: ^testing.T) {
 	malformed := []Beckon_Target {
 		{x = math.inf_f64(1), y = 2},
 		{x = 1, y = math.nan_f64()},
-		{id = "a", x = 1, y = 2, w = -1, h = 3},
-		{id = "a", x = 1, y = 2, w = 1, h = math.inf_f64(1)},
+		{id = uid("a"), x = 1, y = 2, w = -1, h = 3},
+		{id = uid("a"), x = 1, y = 2, w = 1, h = math.inf_f64(1)},
 		{id = "", x = 1, y = 2, w = 1, h = 1},
+		{id = "a", x = 1, y = 2, w = 1, h = 1},
+		{id = "0F8FAD5B-D9CB-469F-A165-70867728950E", x = 1, y = 2, w = 1, h = 1},
 		{x = 1, y = 2, w = 4, h = 0},
 		{x = 1, y = 2, w = 0, h = 4},
 	}
@@ -138,7 +140,7 @@ beckon_refuses_a_malformed_target :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, len(bob_log.sent), 0)
 
-	accepted := []Beckon_Target{{id = "ghost", x = -5, y = 0, w = 0, h = 0}, {x = -1e300, y = 2}}
+	accepted := []Beckon_Target{{id = uid("ghost"), x = -5, y = 0, w = 0, h = 0}, {id = "00000000-0000-0000-0000-000000000000", x = 1, y = 2, w = 1, h = 1}, {x = -1e300, y = 2}}
 	for target in accepted {
 		testing.expect_value(t, signal(&chambers, chamber, alice, Beckon{target}), Signal_Rejection.none)
 	}
