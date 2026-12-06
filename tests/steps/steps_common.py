@@ -45,6 +45,7 @@ FORM_BLOCK = re.compile(r"<form\b.*?</form\s*>", re.IGNORECASE | re.DOTALL)
 OBOL_INPUT = re.compile(r"<input\b[^>]*obol", re.IGNORECASE | re.DOTALL)
 STATIC_SCRIPT = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["']/static/[^"']+["']""", re.IGNORECASE | re.DOTALL)
 SHAPE = ENUM("shape", "point", "rect", "ellipse", "poly")
+IMAGE_FORMAT = ENUM("format", "PNG", "JPEG", "WebP", "GIF")
 LOST_SOUL = re.compile(r"Lost soul #[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}")
 NOTE_GRID_COLUMNS = 6
 NOTE_GRID_ORIGIN = (40, 40)
@@ -565,6 +566,11 @@ def _(vtt: Vtt, who: str, w: int, h: int, color: str | None):
     content = images.png(w, h) if color is None else images.png_solid(w, h, images.COLORS[color])
     reply = upload_recorded(vtt, who, content)
     assert reply.status == 201, f"upload failed: {reply.status} {reply.text}"
+
+
+@when(rx("{who} uploads a {w} by {h} {format} image", who=WHO(), w=INT("w"), h=INT("h"), format=IMAGE_FORMAT))
+def _(vtt: Vtt, who: str, w: int, h: int, format: str):
+    upload_recorded(vtt, who, images.image_of(format, w, h), images.CONTENT_TYPES[format.upper()])
 
 
 @when(rx("{who} uploads the same PNG again", who=WHO()))

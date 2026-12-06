@@ -76,6 +76,18 @@ def _(vtt: Vtt, who: str, n: int):
     upload_png_of_size(vtt, who, n, 1)
 
 
+@when(rx("{who} uploads a PNG header declaring {w} by {h}", who=WHO(), w=INT("w"), h=INT("h")))
+def _(vtt: Vtt, who: str, w: int, h: int):
+    upload_recorded(vtt, who, images.png_header(w, h))
+
+
+@when(rx("{who} uploads a {w} by {h} GIF whose {which} frame is {fw} by {fh} at {at}", who=WHO(), w=INT("w"), h=INT("h"), which=ENUM("which", "first", "second"), fw=INT("fw"), fh=INT("fh"), at=POINT()))
+def _(vtt: Vtt, who: str, w: int, h: int, which: str, fw: int, fh: int, x: float, y: float):
+    frame = (int(x), int(y), fw, fh)
+    frames = [frame] if which == "first" else [(0, 0, w, h), frame]
+    upload_recorded(vtt, who, images.gif_frames(w, h, frames), "image/gif")
+
+
 @given(rx("{who} uploaded a {n}-byte PNG", who=WHO(), n=INT("n")))
 def _(vtt: Vtt, who: str, n: int):
     upload_png_of_size(vtt, who, n, 0)

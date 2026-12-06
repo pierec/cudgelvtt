@@ -44,15 +44,19 @@ def png_of_size(byte_count: int, seed: int = 0) -> bytes:
     return base[:-12] + _png_chunk(b"tEXt", payload) + base[-12:]
 
 
+def png_header(width: int, height: int) -> bytes:
+    """A PNG that stops after its IHDR chunk: it declares a size and holds no pixels."""
+    return b"\x89PNG\r\n\x1a\n" + _png_chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0))
+
+
 def gif(width: int, height: int) -> bytes:
-    return (
-        b"GIF89a"
-        + struct.pack("<HH", width, height)
-        + b"\x80\x00\x00\x00\x00\x00\xff\xff\xff"
-        + b"\x2c\x00\x00\x00\x00"
-        + struct.pack("<HH", width, height)
-        + b"\x00\x02\x02\x44\x01\x00;"
-    )
+    return gif_frames(width, height, [(0, 0, width, height)])
+
+
+def gif_frames(screen_w: int, screen_h: int, frames: list[tuple[int, int, int, int]]) -> bytes:
+    """A GIF with a `screen_w` by `screen_h` logical screen and one image descriptor per `(x, y, w, h)` frame."""
+    descriptors = b"".join(b"\x2c" + struct.pack("<HHHH", x, y, w, h) + b"\x00\x02\x02\x44\x01\x00" for x, y, w, h in frames)
+    return b"GIF89a" + struct.pack("<HH", screen_w, screen_h) + b"\x80\x00\x00\x00\x00\x00\xff\xff\xff" + descriptors + b";"
 
 
 def jpeg(width: int, height: int) -> bytes:

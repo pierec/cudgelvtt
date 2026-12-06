@@ -23,7 +23,6 @@ UPLOADS = {
     "a plain text file": (b"just some words, nothing to see\n", "text/plain"),
     "a text file named image.png": (b"just some words, nothing to see\n", "image/png"),
 }
-IMAGE_FORMAT = ENUM("format", "PNG", "JPEG", "WebP", "GIF")
 GENERATED_REQUEST_ID = re.compile(r"[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{16}")
 STRONG_ENTITY_TAG = re.compile(r'"[\x21\x23-\x7e]*"')
 REQUEST_ID_SHAPE = re.compile(r"[A-Za-z0-9._:-]{1,64}")
@@ -294,11 +293,6 @@ def _(vtt: Vtt, who: str):
     assert stem != "0" * 64, f"the upload's tag is already the stale tag: {file}"
     tag = '"' + "0" * 64 + '"'
     vtt.member(who).get(f"{vtt.current_chamber.path}/img/{file}", headers={"If-None-Match": tag})
-
-
-@when(rx("{who} uploads a {w} by {h} {format} image", who=WHO(), w=INT("w"), h=INT("h"), format=IMAGE_FORMAT))
-def _(vtt: Vtt, who: str, w: int, h: int, format: str):
-    upload_recorded(vtt, who, images.image_of(format, w, h), images.CONTENT_TYPES[format.upper()])
 
 
 @when(rx("{who} uploads a PNG declared as {declared}", who=WHO(), declared=QUOTED("declared")))
