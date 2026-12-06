@@ -3131,6 +3131,72 @@ Feature: User interface
       two ghouls
       """
 
+  @UI-95 @ui
+  Scenario Outline: A pasted line-ending character in a note becomes a line break
+    Given a note "Hub" at (100, 100) sized 80 by 40
+    And Alice opened "Hub" for editing
+    When Alice pastes the characters U+0041, <character> and U+0042
+    Then the note page field holds:
+      """
+      A
+      B
+      """
+
+    Examples:
+      | character |
+      | U+000B    |
+      | U+0085    |
+      | U+2029    |
+
+  @UI-95 @ui
+  Scenario Outline: A pasted control character vanishes from a note
+    Given a note "Hub" at (100, 100) sized 80 by 40
+    And Alice opened "Hub" for editing
+    When Alice pastes the characters U+0041, <character> and U+0042
+    Then the note page field holds "AB"
+
+    Examples:
+      | character |
+      | U+0000    |
+      | U+007F    |
+      | U+009B    |
+
+  @UI-95 @ui
+  Scenario: A pasted paragraph separator in a label becomes a line break
+    Given a valid room "Thing"
+    And Alice selected "Thing"
+    When Alice pastes the characters U+0041, U+2029 and U+0042 into the label field
+    Then the label field shows:
+      """
+      A
+      B
+      """
+
+  @UI-95b @ui
+  Scenario Outline: The chamber name field cleans pasted text
+    When Alice pastes the characters U+0041, <character> and U+0042 into the chamber name field
+    Then the chamber name field shows "<shown>"
+
+    Examples:
+      | character | shown |
+      | U+0009    | A B   |
+      | U+2028    | A B   |
+      | U+0007    | AB    |
+
+  @UI-95b @ui
+  Scenario: The name prompt cleans pasted text
+    Given a visitor on the chamber join page
+    And the visitor entered the obol
+    When the visitor pastes the characters U+0041, U+000B and U+0042 into the name prompt
+    Then the name prompt field holds "A B"
+
+  @UI-95c @ui
+  Scenario: Restyling a note cleans text stored before
+    Given a note "Hub" at (100, 100) sized 80 by 40 stored with text of the characters U+0041, U+000B and U+0042
+    And Alice opened "Hub" for editing
+    When Alice unchecks wrap in the note page header
+    Then "Hub" has text of the characters U+0041, U+000A and U+0042 in Alice's model
+
   @UI-30 @mapping @ui
   Scenario: Dragging a selected room's label moves only the label
     Given a rect room "Hall" at (100, 100) sized 200 by 120 labelled "Great Hall"

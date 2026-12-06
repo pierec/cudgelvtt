@@ -31,6 +31,25 @@ Feature: Chamber lifecycle and sessions
     When a visitor creates a chamber with a 120-character name
     Then the response status is 201
 
+  @CHAM-1k @http
+  Scenario Outline: A chamber name holding a control character is rejected at creation
+    When a visitor creates a chamber named the characters U+0041, <character> and U+0042
+    Then the request is rejected with status 422 and code "invalid_name"
+
+    Examples:
+      | character |
+      | U+0009    |
+      | U+000A    |
+      | U+0001    |
+      | U+007F    |
+      | U+0085    |
+      | U+2028    |
+
+  @CHAM-1k @http
+  Scenario: An outer line break leaves a chamber name valid
+    When a visitor creates a chamber named the characters U+0041, U+0042 and U+000A
+    Then the response status is 201
+
   @CHAM-1e @API-8 @http
   Scenario: A chamber opens with the operator's danake
     Given a server whose chambers open with the danake "BONE-COIN-7"
@@ -450,6 +469,27 @@ Feature: Chamber lifecycle and sessions
   Scenario: A 40-character display name is accepted
     Given a chamber joined by Alice
     When Alice changes the display name to a 40-character name
+    Then the response status is 200
+
+  @CHAM-4p @http
+  Scenario Outline: A display name holding a control character is refused
+    Given a chamber joined by Alice
+    When Alice changes the display name to the characters U+0041, <character> and U+0042
+    Then the request is rejected with status 422 and code "invalid_display_name"
+
+    Examples:
+      | character |
+      | U+0009    |
+      | U+000A    |
+      | U+0001    |
+      | U+007F    |
+      | U+009B    |
+      | U+2029    |
+
+  @CHAM-4p @http
+  Scenario: An outer tab leaves a display name valid
+    Given a chamber joined by Alice
+    When Alice changes the display name to the characters U+0009, U+0041 and U+0042
     Then the response status is 200
 
   @CHAM-4f @http

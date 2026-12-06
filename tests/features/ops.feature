@@ -55,6 +55,86 @@ Feature: Operations
     Then the op is rejected with status 400 and code "invalid_payload"
     And Bob receives no op within 1 second
 
+  @OPS-18 @http
+  Scenario Outline: Note text holding a control character is refused
+    When Alice adds a note "Hub" at (0, 0) with text of the characters U+0041, <character> and U+0042
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+    Examples:
+      | character |
+      | U+0000    |
+      | U+0008    |
+      | U+000B    |
+      | U+000D    |
+      | U+001F    |
+      | U+007F    |
+      | U+0080    |
+      | U+009F    |
+      | U+2028    |
+      | U+2029    |
+
+  @OPS-18 @http
+  Scenario Outline: A label holding a control character is refused
+    When Alice adds a valid <kind> "Hub" labelled with the characters U+0041, <character> and U+0042
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+    Examples:
+      | kind  | character |
+      | room  | U+0001    |
+      | frame | U+007F    |
+      | poi   | U+009B    |
+      | line  | U+2028    |
+
+  @OPS-18 @http
+  Scenario: A text change holding a control character is refused
+    Given a note "Hub" at (0, 0) with text "AB"
+    When Alice changes the text of "Hub" to the characters U+0041, U+0007 and U+0042
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+  @OPS-18 @OPS-12c @http
+  Scenario: A batch holding a note with a control character is refused
+    When Alice sends a batch adding a note "A" at (10, 10) with text of the characters U+0041 and U+0007 and a note "B" at (50, 10)
+    Then the op is rejected with status 400 and code "invalid_payload"
+    And Bob receives no op within 1 second
+
+  @OPS-18 @http
+  Scenario: A note keeps tabs and line breaks in its text
+    When Alice adds a note "Hub" at (0, 0) with text of the characters U+0041, U+0009, U+0042, U+000A and U+0043
+    Then the op is applied
+    And Bob receives "Hub" with text of the characters U+0041, U+0009, U+0042, U+000A and U+0043
+
+  @OPS-18 @http
+  Scenario: A label keeps tabs and line breaks
+    When Alice adds a valid room "Hub" labelled with the characters U+0041, U+0009, U+0042, U+000A and U+0043
+    Then the op is applied
+
+  @OPS-18 @http
+  Scenario: A note stored with control characters still moves
+    Given a note "Hub" at (0, 0) stored with text of the characters U+0041, U+000B and U+0042
+    When Alice moves "Hub" to (20, 0)
+    Then the op is applied
+
+  @OPS-18b @http
+  Scenario Outline: An op id holding a control character is refused
+    When Alice adds a note with an op id of the characters U+0041, <character> and U+0042
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+    Examples:
+      | character |
+      | U+0009    |
+      | U+000A    |
+      | U+0001    |
+      | U+009B    |
+      | U+2028    |
+
+  @OPS-18c @http
+  Scenario: A revert puts back text stored with control characters
+    Given a note "Hub" at (0, 0) stored with text of the characters U+0041, U+000B and U+0042
+    And Alice changed the text of "Hub" to "AB"
+    When Alice reverts her last op
+    Then the op is applied
+    And Bob receives "Hub" with text of the characters U+0041, U+000B and U+0042
+
   @OPS-1 @OPS-3 @API-2 @http
   Scenario: An update changes only the patched fields
     Given a note "Scrap" at (1, 2) sized 30 by 40
@@ -469,6 +549,18 @@ Feature: Operations
   Scenario: A meta rename obeys the name limits
     When Alice renames the chamber to an empty name
     Then the op is rejected with status 422 and code "invalid_name"
+
+  @OPS-10r @CHAM-1k @http
+  Scenario Outline: A meta rename holding a control character is rejected
+    When Alice renames the chamber to the characters U+0041, <character> and U+0042
+    Then the op is rejected with status 422 and code "invalid_name"
+
+    Examples:
+      | character |
+      | U+0009    |
+      | U+000A    |
+      | U+0007    |
+      | U+2029    |
 
   @OPS-12 @API-2 @http
   Scenario: A batch applies its ops as one op
