@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.116.
+Status: v0.117.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -136,6 +136,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [CHAM-1h] A `danake` in `POST /chambers` that is present but not a string is rejected with `invalid_payload` in every creation mode.
 - [CHAM-1i] Neither `creation.danake` nor a submitted danake MUST appear in the server log at any level.
 - [CHAM-1j] `creation.danake` MUST NOT appear in the data directory or in any response.
+- [CHAM-1k] A chamber name that holds, after trimming, a control character U+0000 to U+001F or U+007F to U+009F, or a line or paragraph separator U+2028 or U+2029, is rejected with `invalid_name`.
 - [CHAM-2] Chamber ids are server-generated 8-character codes from the alphabet `23456789ABCDEFGHJKMNPQRSTUVWXYZ`. The share URL is `/c/{id}`.
 - [CHAM-2b] `GET /c/{id}`, `GET /c/{id}/join`, or `GET /c/{id}/reveal` with a non-canonical case MUST respond 308 redirecting to the same route with the canonical uppercase id, so a code read aloud and typed in lowercase works.
 - [CHAM-2c] (tombstone) withdrawn: joining no longer names the chamber in its path; the obol carries the id ([CHAM-3]) and the cookie path is canonical per [CHAM-4b].
@@ -160,6 +161,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [CHAM-4m] (tombstone) withdrawn: which events the server logs, and their names, levels and fields, live in the code and its unit tests, not in the spec (ADR 0043).
 - [CHAM-4n] A response to a request without a valid session cookie sets no cookie, unless it is a successful join ([CHAM-4], [CHAM-4h]).
 - [CHAM-4o] The only cookie any response sets is the session cookie of [CHAM-4b].
+- [CHAM-4p] A display name that holds, after trimming, a control character U+0000 to U+001F or U+007F to U+009F, or a line or paragraph separator U+2028 or U+2029, is rejected with `invalid_display_name`.
 - [CHAM-5] (tombstone) withdrawn: display names are unique among connected members ([CHAM-5b]).
 - [CHAM-5b] No two connected members of a chamber share a display name; names compare ignoring case.
 - [CHAM-5c] A rename to a name that another connected member holds is rejected with `name_taken`; a member may change the case of their own name.
@@ -468,7 +470,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-10o] Reject `invalid_payload`: malformed JSON, a missing required field, a wrong type, an unknown field, an unknown enum value, a non-finite number, or an unknown op type.
 - [OPS-10p] (tombstone) withdrawn: replaced by [OPS-10x].
 - [OPS-10q] Reject `unknown_image`: an image `file` that is not an upload stored in this chamber.
-- [OPS-10r] Reject `invalid_name`: a `meta` name failing [CHAM-1c].
+- [OPS-10r] Reject `invalid_name`: a `meta` name failing [CHAM-1c] or [CHAM-1k].
 - [OPS-10s] Reject `invalid_payload`: an `op_id` that is empty or longer than 64 bytes.
 - [OPS-10t] Reject `invalid_payload`: a `color` failing [OBJ-13].
 - [OPS-10u] (tombstone) withdrawn: replaced by [OPS-10x].
@@ -491,11 +493,14 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-16b] Each object, live or deleted, reflects the last op that added, changed or deleted it; an object a revert puts back reflects the op it reflected just before the reverted op.
 - [OPS-16c] Reject `revert_superseded`: a `revert` when any object the named op changed no longer reflects what it reflected just after that op applied ([OPS-16b]).
 - [OPS-16d] Reject `revert_expired`: a `revert` naming a seq whose revert record the server does not hold ([MEM-1m]), such as a `meta` op's, one not yet applied, one dropped from the records, or one applied before the chamber last loaded.
-- [OPS-16e] A `revert` is validated per [OPS-10] against the objects as it leaves them, and judged once on that end state: by [MEM-1j] as a batch is, and by [MEM-1a], which rejects it with `object_quota_exceeded` only when it leaves more objects than allowed and more than before it.
+- [OPS-16e] A `revert` is validated per [OPS-10], apart from [OPS-18] ([OPS-18c]), against the objects as it leaves them, and judged once on that end state: by [MEM-1j] as a batch is, and by [MEM-1a], which rejects it with `object_quota_exceeded` only when it leaves more objects than allowed and more than before it.
 - [OPS-16f] Any member may revert any op, whoever applied it.
 - [OPS-16g] A `revert` first puts back every object that existed before the named op, then deletes each object that did not, as a `delete` of it would delete it at that moment: a room takes the objects whose parent it still is, a frame releases the children it still holds, and line ends still attached to it are freed, except on lines the revert also removes ([ROOM-6c], [FRAME-7], [LINE-4], [LINE-4e]).
 - [OPS-16h] Reject `kind_mismatch`: a `revert` that would put back an object with a different `kind` than it has now ([OPS-4]).
 - [OPS-17] Reject `invalid_payload` ([OPS-10]): an `add` whose object `id` is not a uuid, of any version, written as 32 lowercase hexadecimal digits in groups of 8, 4, 4, 4 and 12 joined by hyphens.
+- [OPS-18] Reject `invalid_payload` ([OPS-10]): an `add` or `update`, alone or in a batch, that carries a note `text` or a `label` holding a control character other than tab and line feed (U+0000 to U+0008, U+000B to U+001F, U+007F to U+009F) or a line or paragraph separator (U+2028, U+2029).
+- [OPS-18b] Reject `invalid_payload` ([OPS-10]): an `op_id` holding a control character U+0000 to U+001F or U+007F to U+009F, or U+2028 or U+2029.
+- [OPS-18c] A `revert` puts back note text and labels as they were, whatever characters they hold; [OPS-18] judges only the text an `add` or `update` carries.
 
 ## SYNC — Synchronization
 
@@ -641,7 +646,7 @@ Undo is a client feature built on the `revert` op: each seat keeps its own steps
 - [MEM-3c] (tombstone) withdrawn: which events the server logs, and their names, levels and fields, live in the code and its unit tests, not in the spec (ADR 0043).
 - [MEM-4] When loaded chambers exceed `max_loaded_chambers` or estimated loaded bytes exceed `max_loaded_bytes`, the server evicts least-recently-used idle chambers.
 - [MEM-4b] A chamber with live subscribers MUST NOT be evicted.
-- *(informative)* `max_loaded_bytes` only picks idle chambers to evict ([MEM-4]) and refuses nothing. Each chamber's state is bounded by [MEM-1h], and each join briefly holds about twice its chamber's state while its snapshot is copied and rendered (ADR 0021), or up to about seven times for text made of control characters, which the snapshot writes in six bytes each ([API-13b]), so memory across the server grows with the chambers that hold an event stream; an operator bounds those with `creation.mode = danake` ([CONF-8]), `quotas.chambers` ([MEM-1f]) and the reverse proxy's connection limits.
+- *(informative)* `max_loaded_bytes` only picks idle chambers to evict ([MEM-4]) and refuses nothing. Each chamber's state is bounded by [MEM-1h], and each join briefly holds about twice its chamber's state while its snapshot is copied and rendered (ADR 0021), or up to about three times for text made of quotes, backslashes, tabs and line breaks, which the snapshot writes in two bytes each ([API-13b]); text stored before control characters were refused ([OPS-18]) can still reach about seven times, so memory across the server grows with the chambers that hold an event stream; an operator bounds those with `creation.mode = danake` ([CONF-8]), `quotas.chambers` ([MEM-1f]) and the reverse proxy's connection limits.
 - [MEM-5] A connection that receives no byte for `read_timeout_seconds`, while it waits for a request or while it reads one, is closed without a response.
 - [MEM-5b] A request whose head has not arrived in full `head_timeout_seconds` after its first byte gets no response: the server closes its connection, however steadily its bytes arrive.
 - [MEM-5c] A request whose body has not arrived in full `body_timeout_seconds` after its head gets no response: the server closes its connection, however steadily its bytes arrive.
@@ -788,7 +793,7 @@ Undo is a client feature built on the `revert` op: each seat keeps its own steps
 - [API-12b] On the public listener, a 500 response to a request that accepts HTML ([API-12]) is the 500 error page ([UI-94b]), served as `text/html`.
 - [API-13] JSON the server sends, in a response body or in an event's data, writes each character of a string as its UTF-8 bytes, except `"`, `\`, the control characters U+0000 to U+001F and U+007F to U+009F, and the line and paragraph separators U+2028 and U+2029, which it escapes ([API-13b]).
 - [API-13b] The server writes `"` and `\` as `\"` and `\\`, U+0008, U+0009, U+000A, U+000C and U+000D as `\b`, `\t`, `\n`, `\f` and `\r`, and every other character [API-13] escapes as `\u` and four hex digits.
-- *(informative)* Members see the same text either way. The escapes beyond those JSON requires keep DEL, the C1 controls and the separators out of terminals and line-splitting tools that read a captured stream or a chamber's database, which stores ops and objects written the same way (ADR 0071).
+- *(informative)* Members see the same text either way. The escapes beyond those JSON requires keep DEL, the C1 controls and the separators out of terminals and line-splitting tools that read a captured stream or a chamber's database, which stores ops and objects written the same way (ADR 0071). Members can no longer send them ([OPS-18], [OPS-18b], [CHAM-1k], [CHAM-4p]); text stored before can still hold them.
 
 *(informative — routes follow delivery contracts, not input types: `ops` carries ordered, persisted, undoable ops through the outbox; `signals` carries ephemeral member input, never sequenced, stored, retried or undone; `name` and `img` stay apart because one re-issues the session cookie and the other takes a binary body. See ADR 0058.)*
 
@@ -1191,6 +1196,9 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-93c] A reader that needs one plain line from a label uses the first source line that is not a rule and whose marker-free drawn text trims to non-empty, with its outer spaces trimmed. If no such line exists, the label is treated as empty.
 - [UI-93d] The label field of [UI-29] is a textarea showing the label source and growing to fit it. Enter commits a changed label as one `update`; Shift+Enter inserts a line break without committing; Enter during IME composition does not commit.
 - [UI-93e] The whole drawn label block, including its blank and rule lines, is the drawn label for picking and label dragging ([UI-7c], [UI-30], [FRAME-11]).
+- [UI-95] Text entered in a note's text field or a label field, typed, pasted or dropped, shows at once without the characters [OPS-18] refuses: a carriage return followed by a line feed becomes one line break, as does each other carriage return, U+000B, U+000C, U+0085, U+2028 and U+2029; every other character [OPS-18] refuses is removed.
+- [UI-95b] Text entered in the chamber name field or the name prompt, typed, pasted or dropped, shows at once without the characters [CHAM-1k] refuses: a carriage return followed by a line feed becomes one space, as does each tab, line feed, other carriage return, U+000B, U+000C, U+0085, U+2028 and U+2029; every other character [CHAM-1k] refuses is removed.
+- [UI-95c] A seat cleans the note text and labels of every op it sends as [UI-95] does, and every chamber name and display name it sends as [UI-95b] does, so a pasted copy ([UI-34d]), a remembered name ([UI-14b]) or a style change to an object whose stored text holds such characters is not refused.
 
 ## TRACE — Traceability
 
@@ -1212,6 +1220,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.117: member text holds no control characters. ADR 0071 left text made of control characters rendering at six bytes for one, so a join could hold about seven times its chamber's state, and the chamber name and op ids, kept in raw database columns and the join page's title, could carry DEL and C1 controls such as CSI to an operator's terminal. Note text, labels, chamber names, display names and op ids now refuse U+0000 to U+001F, U+007F to U+009F, U+2028 and U+2029, except that note text and labels keep tabs and line feeds; names are checked after trimming, so an outer line break still trims away. Each field refuses with its existing code: `invalid_name`, `invalid_display_name`, and `invalid_payload` for text, labels and op ids. The board cleans text as it is typed or pasted, turning carriage returns, vertical tabs, form feeds, NEL and the separators into line breaks, or into spaces in names, and removing the rest; it cleans every op and rename it sends too, so a copy, a remembered name or a restyled object holding older text is not refused. Text stored before stays as it is: it loads, is sent escaped, moves and is put back by undo, and a session keeps its name until its member renames. Stripping on the server was rejected because it would rewrite what a member sent; bidi and invisible characters stay allowed (ADR 0071). New text now renders at most two bytes for each of its characters. No storage change. Reworded [OPS-10r], [OPS-16e] and the §MEM and §API notes; added [CHAM-1k], [CHAM-4p], [OPS-18] to [OPS-18c], [UI-95] to [UI-95c].
 - v0.116: a chamber's op log is kept by size instead of by count, so its disk use no longer depends on how large each op is. The count limit allowed about 25 GiB per chamber through 256 KiB edits, and far more through undo and redo, since a revert's row holds every object it puts back. `op_log_retain_bytes` (64 MiB) bounds the bytes of every field each op's row stores, seq and timestamp counting 8 bytes each. A write that leaves more than the budget plus a slack of a tenth of it, at least 64 KiB, removes the oldest ops until the rest fit. An op larger than the whole budget is still applied and broadcast, and its own truncation removes it; 0 keeps none. Ordinary chambers keep more history than before, about 186k ops at the default. `op_log_retain` is withdrawn: it is still checked, has no effect, and the server warns that it does nothing, so existing configs still start. Each op's row stores its bytes, and a chamber's first write after the upgrade fills them in; no chamber is refused. Also considered: keeping or renaming the count beside the bytes, reusing the old key in bytes, refusing it, counting only the payload, a per-op allowance, SQLite's page usage and the file size (ADR 0072). Reworded [PER-4], [PER-4d], [CONF-3]; withdrew [PER-4b]; added [PER-4e], [PER-4f], [PER-4g].
 - v0.115: object ids are canonical uuids. A security audit found that object ids had no length cap: the server took any non-empty string up to the op body limit, and only the chamber state quota bounded it. An `add`, in a batch or not, and a beckon target now take only a uuid written as 32 lowercase hex digits in groups of 8-4-4-4-12 joined by hyphens, of any version, and anything else is refused with `invalid_payload`. Objects already stored under other ids load, change, delete and undo as before; beckoning one is refused. A 64-byte cap was considered and set aside in favour of a fixed format the client already generates. Reworded [OBJ-1], [BECKON-5]; added [OPS-17].
 - v0.114: text travels and keeps at its own size. The server wrote every character outside printable ASCII and most of Latin-1 as a six-byte `\u` escape, so a note in Polish went out about a third larger, Cyrillic and Arabic two and a half to three times, CJK twice and an emoji three times, in every event, snapshot, JSON response and stored op. JSON the server sends now writes characters as UTF-8 and escapes only `"`, `\`, the control characters U+0000 to U+001F and U+007F to U+009F, and the line and paragraph separators U+2028 and U+2029; members see the same text either way. Escaping DEL, the C1 controls and the separators beyond what JSON requires costs ordinary text nothing and keeps them out of terminals and line-splitting tools that read a chamber's database; escaping bidi and invisible characters was rejected, since it protects no member and costs right-to-left text. Quotes, backslashes, line breaks and control characters are escaped as before, so text made of control characters can still render at six bytes for one. Stored ops and objects are written the same way and older rows keep reading, with no migration; headers are unchanged (ADR 0071). Added [API-13], [API-13b]; reworded the §MEM note on what a join holds. No op change.
