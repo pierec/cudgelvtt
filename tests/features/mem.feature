@@ -253,6 +253,59 @@ Feature: Resource limits and eviction
     When Alice uploads the same PNG again
     Then the response status is 201
 
+  @MEM-1p @http
+  Scenario Outline: An image over the pixel limit is refused
+    Given a server configured with:
+      | quotas.image_pixels | 10000 |
+    And a chamber joined by Alice
+    When Alice uploads a 101 by 100 <format> image
+    Then the request is rejected with status 413 and code "image_too_large"
+
+    Examples:
+      | format |
+      | PNG    |
+      | JPEG   |
+      | WebP   |
+      | GIF    |
+
+  @MEM-1p @http
+  Scenario: An image at the pixel limit uploads
+    Given a server configured with:
+      | quotas.image_pixels | 10000 |
+    And a chamber joined by Alice
+    When Alice uploads a 100 by 100 PNG image
+    Then the response status is 201
+
+  @MEM-1p @http
+  Scenario: A PNG header declaring an enormous size is refused
+    Given a chamber joined by Alice
+    When Alice uploads a PNG header declaring 4294967295 by 4294967295
+    Then the request is rejected with status 413 and code "image_too_large"
+
+  @MEM-1q @http
+  Scenario Outline: A GIF frame beyond its screen counts toward the pixel limit
+    Given a server configured with:
+      | quotas.image_pixels | 10000 |
+    And a chamber joined by Alice
+    When Alice uploads a 100 by 100 GIF whose <which> frame is <w> by <h> at (<x>, <y>)
+    Then the request is rejected with status 413 and code "image_too_large"
+
+    Examples:
+      | which  | w   | h   | x  | y |
+      | first  | 200 | 100 | 0  | 0 |
+      | second | 60  | 100 | 50 | 0 |
+
+  @MEM-1r @http
+  Scenario: A stored image over a lowered pixel limit is still served
+    Given a server configured with:
+      | quotas.image_pixels | 100000 |
+    And a chamber joined by Alice
+    And Alice uploaded a 300 by 200 PNG
+    When the server restarts configured with:
+      | quotas.image_pixels | 10000 |
+    And Alice requests that upload
+    Then the response status is 200
+
   @MEM-1e @http
   Scenario: The subscriber quota refuses another connection
     Given a server configured with:
