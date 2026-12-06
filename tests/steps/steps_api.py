@@ -2,6 +2,7 @@
 
 import json
 import re
+from dataclasses import dataclass, replace
 from html.parser import HTMLParser
 from http.client import HTTPConnection
 from urllib.parse import urlsplit
@@ -9,9 +10,10 @@ from urllib.parse import urlsplit
 from pytest_bdd import given, then, when
 
 from steps import images
-from steps.harness import HOST, expect_eventually
+from steps import objects as objs
+from steps.harness import HOST, env_name, expect_eventually
 from steps.members import Member, Reply, StreamEvent
-from steps.rx import ENUM, INT, QUOTED, WHO, rx
+from steps.rx import ENUM, INT, QUOTED, WHO, Fragment, rx
 from steps.server_log import UPLOAD_SERVED, logged, with_fields
 from steps.steps_common import NONEXISTENT_CHAMBER, RECEIVE_SECONDS, expect_forms, upload_recorded
 from steps.vtt import Vtt
@@ -483,3 +485,146 @@ def _(vtt: Vtt, written: str):
     reply = vtt.reply
     assert reply.status == 200, f"the response is {reply.status} {reply.text}"
     expect_written_as(reply.text, reply.json["name"], written, "the response")
+
+
+JSON_TYPE = "application/json"
+# An `Origin` header: a quoted value, or the server's own origin, which names the Host the test client sends.
+ORIGIN = Fragment(r'(?:"(?P<origin>[^"]*)"|(?P<own_origin>the server\'s own origin))')
+JSON_ROUTES = ("chambers", "join", "chamber join", "name", "ops", "signals")
+WRITE_ROUTE = ENUM("route", *JSON_ROUTES, "img")
+JSON_ROUTE = ENUM("route", *JSON_ROUTES)
+OP_FAULT = ENUM("fault", "without her session cookie", "to a chamber that does not exist", "to a path that does not exist", "declared as plain text", "that is not JSON")
+OP_BODY = ENUM("body", "that is not JSON", "larger than the op body limit")
+NOT_JSON = b"not json at all"
+NOWHERE = "/nowhere"
+DEFAULT_OP_PAYLOAD_BYTES = 262144
+
+
+@dataclass(frozen=True)
+class Write:
+    """One write request as the test client sends it; `declared` is its Content-Type, None for none."""
+
+    path: str
+    body: bytes
+    declared: str | None = JSON_TYPE
+
+
+def origin_header(vtt: Vtt, origin: str | None, own_origin: str | None) -> tuple[str, str]:
+    return ("Origin", vtt.server.base if own_origin else origin or "")
+
+
+def joined_member(vtt: Vtt, who: str) -> Member:
+    member = vtt.member(who)
+    assert member.chamber is not None, f"{who} has not joined a chamber"
+    return member
+
+
+def note_op_body(vtt: Vtt, nick: str | None = None, text: str | None = None) -> bytes:
+    note = objs.note() if text is None else objs.note(text=text)
+    if nick is not None:
+        note["id"] = vtt.objects.id_of(nick)
+    return json.dumps(objs.add_op(note)).encode()
+
+
+def json_body(fields: dict) -> bytes:
+    return json.dumps(fields).encode()
+
+
+def note_write(vtt: Vtt, member: Member, nick: str | None = None) -> Write:
+    assert member.chamber is not None, f"{member.name} has not joined a chamber"
+    return Write(f"{member.chamber.path}/ops", note_op_body(vtt, nick))
+
+
+def route_write(vtt: Vtt, member: Member, route: str) -> Write:
+    """The request `route` takes from `member` when nothing is wrong with it."""
+    chamber = member.chamber
+    assert chamber is not None, f"{member.name} has not joined a chamber"
+    if route == "chambers":
+        return Write("/chambers", json_body({"name": "Keep"}))
+    if route == "join":
+        return Write("/join", json_body({"obol": chamber.obol}))
+    if route == "chamber join":
+        return Write(f"{chamber.path}/join", json_body({"obol": chamber.obol}))
+    if route == "name":
+        return Write(f"{chamber.path}/name", json_body({"name": member.name}))
+    if route == "ops":
+        return note_write(vtt, member)
+    if route == "signals":
+        return Write(f"{chamber.path}/signals", json_body({"type": "beckon", "target": {"x": 0, "y": 0, "w": 0, "h": 0}}))
+    return Write(f"{chamber.path}/img", images.png(8, 8), "image/png")
+
+
+def send_write(member: Member, write: Write, *headers: tuple[str, str]) -> Reply:
+    declared = [] if write.declared is None else [("Content-Type", write.declared)]
+    return member.post(write.path, content=write.body, headers=declared + list(headers))
+
+
+def op_body_limit(vtt: Vtt) -> int:
+    return int(vtt.server.env.get(env_name("quotas.op_payload_bytes"), DEFAULT_OP_PAYLOAD_BYTES))
+
+
+@when(rx("{who} adds a note {nick} with Sec-Fetch-Site {site} from {origin}", who=WHO(), nick=QUOTED("nick"), site=QUOTED("site"), origin=ORIGIN))
+def _(vtt: Vtt, who: str, nick: str, site: str, origin: str | None, own_origin: str | None):
+    member = joined_member(vtt, who)
+    send_write(member, note_write(vtt, member, nick), ("Sec-Fetch-Site", site), origin_header(vtt, origin, own_origin))
+
+
+@when(rx("{who} adds a note {nick} from {origin}", who=WHO(), nick=QUOTED("nick"), origin=ORIGIN))
+def _(vtt: Vtt, who: str, nick: str, origin: str | None, own_origin: str | None):
+    member = joined_member(vtt, who)
+    send_write(member, note_write(vtt, member, nick), origin_header(vtt, origin, own_origin))
+
+
+@when(rx("{who} adds a note {nick} from {origin} addressed to the host {host}", who=WHO(), nick=QUOTED("nick"), origin=ORIGIN, host=QUOTED("host")))
+def _(vtt: Vtt, who: str, nick: str, origin: str | None, own_origin: str | None, host: str):
+    """The request names `host` as its Host, as a reverse proxy that forwards it does."""
+    member = joined_member(vtt, who)
+    send_write(member, note_write(vtt, member, nick), origin_header(vtt, origin, own_origin), ("Host", host))
+
+
+@when(rx("{who} requests the {route} route from {origin}", who=WHO(), route=WRITE_ROUTE, origin=ORIGIN))
+def _(vtt: Vtt, who: str, route: str, origin: str | None, own_origin: str | None):
+    member = joined_member(vtt, who)
+    send_write(member, route_write(vtt, member, route), origin_header(vtt, origin, own_origin))
+
+
+@when(rx("{who} sends an op {fault} from {origin}", who=WHO(), fault=OP_FAULT, origin=ORIGIN))
+def _(vtt: Vtt, who: str, fault: str, origin: str | None, own_origin: str | None):
+    member = joined_member(vtt, who)
+    write = note_write(vtt, member)
+    if fault == "without her session cookie":
+        assert member.cookies.cookies, f"{who} holds no session cookie to leave out"
+        member.cookies.forget()
+    elif fault == "to a chamber that does not exist":
+        write = replace(write, path=f"{NONEXISTENT_CHAMBER.path}/ops")
+    elif fault == "to a path that does not exist":
+        write = replace(write, path=NOWHERE)
+    elif fault == "declared as plain text":
+        write = replace(write, declared="text/plain")
+    else:
+        write = replace(write, body=NOT_JSON)
+    send_write(member, write, origin_header(vtt, origin, own_origin))
+
+
+@when(rx("{who} requests the {route} route declared as {declared}", who=WHO(), route=JSON_ROUTE, declared=QUOTED("declared")))
+def _(vtt: Vtt, who: str, route: str, declared: str):
+    member = joined_member(vtt, who)
+    send_write(member, replace(route_write(vtt, member, route), declared=declared))
+
+
+@when(rx("{who} requests the {route} route with no declared type", who=WHO(), route=JSON_ROUTE))
+def _(vtt: Vtt, who: str, route: str):
+    member = joined_member(vtt, who)
+    send_write(member, replace(route_write(vtt, member, route), declared=None))
+
+
+@when(rx("{who} sends an op {body} declared as {declared}", who=WHO(), body=OP_BODY, declared=QUOTED("declared")))
+def _(vtt: Vtt, who: str, body: str, declared: str):
+    member = joined_member(vtt, who)
+    if body == "that is not JSON":
+        content = NOT_JSON
+    else:
+        limit = op_body_limit(vtt)
+        content = note_op_body(vtt, text="x" * (limit + 1))
+        assert len(content) > limit, f"the op body is {len(content)} bytes, not over the {limit}-byte limit"
+    send_write(member, replace(note_write(vtt, member), body=content, declared=declared))

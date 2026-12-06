@@ -19,10 +19,13 @@ Conventions the step layer can rely on:
 
 import atexit
 import base64
+import json
 import os
 import re
+import threading
 import time
 from collections.abc import Callable
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit
@@ -55,6 +58,27 @@ PROBE_SCRIPT = Path(__file__).with_name("fetch_probe.js").read_text()
 SOUND_PROBE_SCRIPT = Path(__file__).with_name("sound_probe.js").read_text()
 OPS_PATH = re.compile(r"/c/[^/]+/ops$")
 IMAGE_PATH = re.compile(r"/c/[^/]+/img/[^/]+$")
+# A cross-origin write a page may send without a CORS preflight: no-cors, a plain-text body, the browser's cookies.
+_SIBLING_POST = """async ([url, body]) => {
+  await fetch(url, { method: "POST", mode: "no-cors", credentials: "include", headers: { "Content-Type": "text/plain" }, body });
+}"""
+
+
+class _SiblingPage(BaseHTTPRequestHandler):
+    """A blank page served from a real loopback port. A page Playwright fulfils has no address, and Chromium refuses
+    its no-cors requests to the loopback server outright, so the server never sees them."""
+
+    BODY = b"<!doctype html><title>sibling</title>"
+
+    def do_GET(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(self.BODY)))
+        self.end_headers()
+        self.wfile.write(self.BODY)
+
+    def log_message(self, format: str, *args: Any) -> None:
+        pass
 
 POPOVER_PARTS = ("w", "h", "shape", "icon", "weight", "dash", "double", "crossed", "color", "label", "front", "back", "delete")
 CHOICE_PARTS = ("weight", "dash", "icon")
@@ -2407,6 +2431,29 @@ class Chamber:
         tab = opened.value
         tab.wait_for_load_state()
         return tab
+
+    def post_from_sibling_site(self, op: JSON) -> int:
+        """Open a page in this member's browser on another port of the server's host, the same site under another
+        origin, and have it post `op` to this chamber as a cross-origin form could: `no-cors`, with the browser's
+        cookies, declared as plain text. Returns the status the server answered, which the page itself cannot read."""
+        host = urlsplit(self.vtt.server.base).hostname
+        assert host is not None, f"the server base {self.vtt.server.base} names no host"
+        ops_url = f"{self.vtt.server.base}{self.vtt.current_chamber.path}/ops"
+
+        sibling = ThreadingHTTPServer((host, 0), _SiblingPage)
+        threading.Thread(target=sibling.serve_forever, daemon=True).start()
+        try:
+            tab = self.context.new_page()
+            try:
+                tab.goto(f"http://{host}:{sibling.server_port}/")
+                with tab.expect_response(ops_url, timeout=ACTION_TIMEOUT_MS) as answered:
+                    tab.evaluate(_SIBLING_POST, [ops_url, json.dumps(op)])
+                return answered.value.status
+            finally:
+                tab.close()
+        finally:
+            sibling.shutdown()
+            sibling.server_close()
 
     def privacy_label_shown(self) -> bool:
         disclosure = self.loc("privacy")
