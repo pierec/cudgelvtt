@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Notes in Cyrillic, Japanese, Arabic or emoji now travel and rest at their true size, no longer puffed up to two or three times their weight.
+- A chamber's memory of past changes is now kept by weight, not by count, so no busy table can fill the server's disk: `op_log_retain_bytes` (64 MiB unless you say otherwise) replaces `op_log_retain`, which the server now shrugs off with a warning.
 
 ### Fixed
 

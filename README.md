@@ -62,7 +62,7 @@ The server runs without configuration. To change a setting, put `key = value` li
 
 Each key can also come from the environment: `VTT_` plus the key in upper case, with `.` replaced by `_`, as in `VTT_LISTEN_PORT=9000`. The environment wins over the file. An unknown key in the file, or an invalid value anywhere, stops the server at startup with a message naming the key. An unknown `VTT_` variable is ignored.
 
-Some keys only matter while another key allows it, such as `metrics.port` with metrics off. Such a key is still checked when set, and the server logs a warning that it has no effect.
+Some keys only matter while another key allows it, such as `metrics.port` with metrics off, and a withdrawn key never does. Such a key is still checked when set, and the server logs a warning that it has no effect.
 
 | Key | Default | Values and meaning |
 |---|---|---|
@@ -71,7 +71,8 @@ Some keys only matter while another key allows it, such as `metrics.port` with m
 | `public_base_url` | empty | Prefix for a new chamber's link, such as `https://vtt.example.com`; empty gives a relative `/c/{id}`. An `https://` prefix marks session cookies `Secure` |
 | `data_dir` | `./data` | Directory for chambers, images and the server's secret; must not be empty |
 | `flush_interval_seconds` | `0.1` | Longest wait before applied ops are written to storage |
-| `op_log_retain` | `100000` | Ops kept in a chamber's op log after truncation; `0` keeps none |
+| `op_log_retain_bytes` | `67108864` | Bytes of ops kept in a chamber's op log after truncation, counting each op's stored fields; `0` keeps none. The op log is truncated once it holds a tenth more, or 64 KiB more for a small value, and may take up to about a quarter more disk than it counts; 64 MiB |
+| `op_log_retain` | — | Withdrawn, replaced by `op_log_retain_bytes`. Still checked as a count when set, but has no effect, and the server logs a warning |
 | `creation.mode` | `free` | `free` lets anyone open a chamber; `danake` asks for the operator's danake. Joining is the same either way |
 | `creation.danake` | empty | The operator's danake, at least 8 characters once hyphens and whitespace are removed, and matched ignoring case, hyphens and whitespace. Required in the `danake` mode. It is never logged or stored, so prefer `VTT_CREATION_DANAKE` |
 | `landing.source_url` | `https://github.com/pierec/cudgelvtt` | Where the source link on the landing page and a chamber's login form points, an absolute `http://` or `https://` URL. A missing key means the default; an empty value hides the link |

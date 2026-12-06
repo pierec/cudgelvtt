@@ -14,6 +14,7 @@ defaults_match_the_key_table :: proc(t: ^testing.T) {
 	testing.expect_value(t, config.quotas.chambers, 1000)
 	testing.expect_value(t, config.quotas.chamber_state_bytes, 16777216)
 	testing.expect_value(t, config.quotas.revert_bytes, 33554432)
+	testing.expect_value(t, config.op_log_retain_bytes, 67108864)
 	testing.expect_value(t, config.flush_interval_seconds, 0.1)
 	testing.expect_value(t, config.read_timeout_seconds, 15)
 	testing.expect_value(t, config.head_timeout_seconds, 10)
@@ -216,6 +217,24 @@ dependent_keys_set_out_of_effect_are_named :: proc(t: ^testing.T) {
 	config_set(&config, "metrics.enable", "true")
 	config_set(&config, "creation.mode", "danake")
 	testing.expect_value(t, len(config_keys_without_effect(config, set_keys[:], context.temp_allocator)), 0)
+}
+
+@(test)
+the_withdrawn_op_log_retain_is_checked_but_never_in_effect :: proc(t: ^testing.T) {
+	config := config_default()
+	set_keys := make([dynamic]string, context.temp_allocator)
+
+	testing.expect_value(t, config_apply_text(&config, "op_log_retain = 5", &set_keys).problem, Config_Problem.none)
+	testing.expect_value(t, config.op_log_retain_bytes, 67108864)
+
+	idle := config_keys_without_effect(config, set_keys[:], context.temp_allocator)
+	testing.expect_value(t, len(idle), 1)
+	testing.expect_value(t, idle[0], "op_log_retain")
+
+	for refused in ([]string{"", "-1", "five", "1e3"}) {
+		failure := config_set(&config, "op_log_retain", refused)
+		testing.expectf(t, failure.problem == .invalid_value && failure.key == "op_log_retain", "op_log_retain = %q was accepted", refused)
+	}
 }
 
 @(test)

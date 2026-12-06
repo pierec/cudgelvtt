@@ -31,7 +31,8 @@ Config :: struct {
 	body_timeout_seconds:      f64,
 	response_timeout_seconds:  f64,
 	session_ttl_seconds:       int,
-	op_log_retain:             int,
+	op_log_retain_bytes:       int,
+	op_log_retain:             int, // withdrawn ([PER-4b]): still checked as a count, read by nothing
 	flush_interval_seconds:    f64,
 	log_level:                 Log_Level,
 	metrics_enable:            bool,
@@ -83,6 +84,7 @@ CONFIG_KEYS := [?]Config_Key {
 	{"body_timeout_seconds", offset_of(Config, body_timeout_seconds), .seconds},
 	{"response_timeout_seconds", offset_of(Config, response_timeout_seconds), .seconds},
 	{"session_ttl_seconds", offset_of(Config, session_ttl_seconds), .count},
+	{"op_log_retain_bytes", offset_of(Config, op_log_retain_bytes), .count},
 	{"op_log_retain", offset_of(Config, op_log_retain), .count},
 	{"flush_interval_seconds", offset_of(Config, flush_interval_seconds), .seconds},
 	{"log_level", offset_of(Config, log_level), .log_level},
@@ -95,6 +97,7 @@ CONFIG_KEYS := [?]Config_Key {
 }
 
 // A key that only matters while a condition holds ([CONF-3]); set otherwise, it is checked but has no effect.
+// A withdrawn key is never in effect.
 Dependent_Key :: struct {
 	name:      string,
 	in_effect: proc(config: Config) -> bool,
@@ -104,6 +107,7 @@ DEPENDENT_KEYS := [?]Dependent_Key {
 	{"metrics.host", proc(config: Config) -> bool {return config.metrics_enable}},
 	{"metrics.port", proc(config: Config) -> bool {return config.metrics_enable}},
 	{"creation.danake", proc(config: Config) -> bool {return config.creation_mode == .danake}},
+	{"op_log_retain", proc(_: Config) -> bool {return false}},
 }
 
 Config_Problem :: enum {
@@ -146,7 +150,7 @@ config_default :: proc() -> Config {
 		body_timeout_seconds = 120,
 		response_timeout_seconds = 120,
 		session_ttl_seconds = 2592000,
-		op_log_retain = 100000,
+		op_log_retain_bytes = 67108864,
 		flush_interval_seconds = 0.1,
 		log_level = .info,
 		metrics_enable = false,

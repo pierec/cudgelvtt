@@ -23,16 +23,16 @@ SQLITE_FULL :: 13
 SQLITE_CANTOPEN :: 14
 SQLITE_PROTOCOL :: 15
 SQLITE_SCHEMA :: 17
-SQLITE_NULL :: 5
 SQLITE_ROW :: 100
 SQLITE_DONE :: 101
 SQLITE_OPEN_READONLY :: 0x00000001
 SQLITE_OPEN_READWRITE :: 0x00000002
 SQLITE_PRIMARY_RESULT_MASK :: 0xff
 
-MODEL_VERSION :: 9
-OP_LOG_TRUNCATION_MIN_SLACK :: 64
-CREATE_OPS_TABLE :: "CREATE TABLE ops (seq INTEGER PRIMARY KEY, op_id TEXT NOT NULL, client_id TEXT NOT NULL, type TEXT NOT NULL, payload TEXT NOT NULL, ts INTEGER NOT NULL)"
+MODEL_VERSION :: 10
+OP_LOG_MIN_SLACK_BYTES :: 65536
+OP_LOG_INTEGER_FIELD_BYTES :: 8
+CREATE_OPS_TABLE :: "CREATE TABLE ops (seq INTEGER PRIMARY KEY, op_id TEXT NOT NULL, client_id TEXT NOT NULL, type TEXT NOT NULL, payload TEXT NOT NULL, ts INTEGER NOT NULL, size INTEGER)"
 CREATE_OBJECTS_TABLE :: "CREATE TABLE objects (id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, parent TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, w REAL NOT NULL, h REAL NOT NULL, rot REAL NOT NULL, z INTEGER NOT NULL, props TEXT NOT NULL) WITHOUT ROWID"
 CREATE_RECENT_OPS_TABLE :: "CREATE TABLE recent_ops (seq INTEGER PRIMARY KEY, client_id TEXT NOT NULL, op_id TEXT NOT NULL, applied_at INTEGER NOT NULL)"
 CREATE_META_TABLE :: "CREATE TABLE meta (key TEXT PRIMARY KEY NOT NULL, value NOT NULL) WITHOUT ROWID"
@@ -40,10 +40,14 @@ INSERT_META :: "INSERT INTO meta (key, value) VALUES (?1, ?2)"
 SELECT_META :: "SELECT key, value FROM meta"
 SELECT_OBJECTS :: "SELECT id, kind, parent, x, y, w, h, rot, z, props FROM objects"
 SELECT_RECENT_OPS :: "SELECT client_id, op_id, seq, applied_at FROM recent_ops WHERE applied_at >= ?1 ORDER BY seq"
-INSERT_OP :: "INSERT INTO ops (seq, op_id, client_id, type, payload, ts) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"
+INSERT_OP :: "INSERT INTO ops (seq, op_id, client_id, type, payload, ts, size) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)"
 INSERT_RECENT_OP :: "INSERT INTO recent_ops (seq, client_id, op_id, applied_at) VALUES (?1, ?2, ?3, ?4)"
 DELETE_EXPIRED_RECENT_OPS :: "DELETE FROM recent_ops WHERE applied_at < ?1"
-SELECT_OLDEST_OP :: "SELECT MIN(seq) FROM ops"
+SELECT_OP_LOG_TOTAL :: "SELECT key, value FROM meta WHERE key IN ('seq', 'op_log_bytes', 'op_log_bytes_seq')"
+SELECT_OP_SIZES_OLDEST_FIRST :: "SELECT seq, size FROM ops ORDER BY seq"
+MEASURED_OP_SIZE :: "octet_length(op_id) + octet_length(client_id) + octet_length(type) + octet_length(payload) + 16"
+SELECT_OP_SIZES_NEWEST_FIRST :: "SELECT seq, COALESCE(size, " + MEASURED_OP_SIZE + ") FROM ops ORDER BY seq DESC"
+FILL_OP_SIZES :: "UPDATE ops SET size = " + MEASURED_OP_SIZE + " WHERE size IS NULL"
 DELETE_OPS_THROUGH :: "DELETE FROM ops WHERE seq <= ?1"
 UPDATE_META :: "UPDATE meta SET value = ?2 WHERE key = ?1"
 UPSERT_META :: "INSERT OR REPLACE INTO meta (key, value) VALUES (?1, ?2)"
@@ -73,7 +77,6 @@ foreign sqlite {
 	sqlite3_column_bytes :: proc(statement: rawptr, column: c.int) -> c.int ---
 	sqlite3_column_double :: proc(statement: rawptr, column: c.int) -> f64 ---
 	sqlite3_column_int64 :: proc(statement: rawptr, column: c.int) -> i64 ---
-	sqlite3_column_type :: proc(statement: rawptr, column: c.int) -> c.int ---
 	sqlite3_changes :: proc(db: rawptr) -> c.int ---
 }
 
@@ -121,10 +124,18 @@ write_chamber_db :: proc(path: string, chamber: core.Stored_Chamber) -> bool {
 	insert_meta(db, "obol_hash", obol_hash[:]) or_return
 	insert_meta(db, "salt", salt[:]) or_return
 	insert_meta(db, "seq", chamber.seq) or_return
-	exec(db, fmt.ctprintf("PRAGMA user_version = %d", MODEL_VERSION)) or_return
+	insert_meta(db, "op_log_bytes", i64(0)) or_return
+	insert_meta(db, "op_log_bytes_seq", chamber.seq) or_return
+	exec(db, model_version_pragma()) or_return
 	exec(db, "COMMIT") or_return
 
 	return true
+}
+
+// Records MODEL_VERSION in a database that is created at it or upgraded to it (ADR 0011).
+@(private)
+model_version_pragma :: proc() -> cstring {
+	return fmt.ctprintf("PRAGMA user_version = %d", MODEL_VERSION)
 }
 
 read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: runtime.Allocator, busy_timeout_ms: c.int = 0) -> (ok: bool) {
@@ -281,10 +292,10 @@ object_from_columns :: proc(statement: rawptr, allocator: runtime.Allocator) -> 
 	return object_from_row(row, allocator)
 }
 
-// `truncated` counts the ops removed from the op log ([PER-4b]). The pages they freed go back to
+// `truncated` counts the ops removed from the op log ([PER-4f]). The pages they freed go back to
 // the file system after the commit; if that fails, `vacuum_failure` says why, and the next
 // truncation frees them.
-write_chamber_ops :: proc(path: string, chamber_id: string, batch: []Pending_Op, op_log_retain: int, now: time.Time) -> (write: Ops_Write, truncated: int, vacuum_failure: Maybe(string)) {
+write_chamber_ops :: proc(path: string, chamber_id: string, batch: []Pending_Op, op_log_retain_bytes: int, now: time.Time) -> (write: Ops_Write, truncated: int, vacuum_failure: Maybe(string)) {
 	db: rawptr
 	defer sqlite3_close(db)
 
@@ -293,7 +304,7 @@ write_chamber_ops :: proc(path: string, chamber_id: string, batch: []Pending_Op,
 	opened := sqlite3_open_v2(strings.clone_to_cstring(path, context.temp_allocator), &db, SQLITE_OPEN_READWRITE, nil)
 	if opened == SQLITE_OK {
 		sqlite3_busy_timeout(db, BUSY_TIMEOUT_MS)
-		write, truncated, reason = write_ops_transaction(db, batch, op_log_retain, now)
+		write, truncated, reason = write_ops_transaction(db, batch, op_log_retain_bytes, now)
 	} else {
 		write = ops_write_failure(opened)
 		reason = string(sqlite3_errmsg(db))
@@ -337,15 +348,26 @@ Op_Statements :: struct {
 	upsert_meta:    rawptr,
 	upsert:         rawptr,
 	remove:         rawptr,
-	oldest_op:      rawptr,
+	op_log_total:   rawptr,
+	oldest_sizes:   rawptr,
 	remove_through: rawptr,
 }
 
+// The running total of the op log's bytes in `meta`, as the write found it (ADR 0072). It is stale
+// when missing, as after an upgrade, or when it was counted at a seq other than the chamber's, as
+// after an older build wrote.
 @(private = "file")
-write_ops_transaction :: proc(db: rawptr, batch: []Pending_Op, op_log_retain: int, now: time.Time) -> (write: Ops_Write, truncated: int, reason: string) {
+Op_Log_Total :: struct {
+	seq:   i64,
+	bytes: i64,
+	stale: bool,
+}
+
+@(private = "file")
+write_ops_transaction :: proc(db: rawptr, batch: []Pending_Op, op_log_retain_bytes: int, now: time.Time) -> (write: Ops_Write, truncated: int, reason: string) {
 	statements: Op_Statements
 
-	write, truncated = write_batch(db, &statements, batch, op_log_retain, now)
+	write, truncated = write_batch(db, &statements, batch, op_log_retain_bytes, now)
 	if write != .written {
 		reason = strings.clone(string(sqlite3_errmsg(db)), context.temp_allocator)
 	}
@@ -355,7 +377,7 @@ write_ops_transaction :: proc(db: rawptr, batch: []Pending_Op, op_log_retain: in
 }
 
 @(private = "file")
-write_batch :: proc(db: rawptr, statements: ^Op_Statements, batch: []Pending_Op, op_log_retain: int, now: time.Time) -> (write: Ops_Write, truncated: int) {
+write_batch :: proc(db: rawptr, statements: ^Op_Statements, batch: []Pending_Op, op_log_retain_bytes: int, now: time.Time) -> (write: Ops_Write, truncated: int) {
 	if write = exec_write(db, "PRAGMA synchronous = NORMAL"); write != .written {
 		return
 	}
@@ -364,14 +386,27 @@ write_batch :: proc(db: rawptr, statements: ^Op_Statements, batch: []Pending_Op,
 		return
 	}
 
+	if write = upgrade_chamber_db(db); write != .written {
+		return
+	}
+
 	if prepared := prepare_op_statements(db, statements); prepared != SQLITE_OK {
 		return ops_write_failure(prepared), 0
 	}
 
+	total: Op_Log_Total
+	if total, write = read_op_log_total(statements.op_log_total); write != .written {
+		return
+	}
+
 	for pending in batch {
-		if write = write_op(statements^, pending); write != .written {
+		bytes := op_log_bytes(pending)
+
+		if write = write_op(statements^, pending, bytes); write != .written {
 			return
 		}
+
+		total.bytes += bytes
 	}
 
 	if write = expire_recent_ops(statements.expire_recent, now); write != .written {
@@ -379,18 +414,88 @@ write_batch :: proc(db: rawptr, statements: ^Op_Statements, batch: []Pending_Op,
 	}
 
 	if len(batch) > 0 {
-		seq := highest_seq(batch)
+		total.seq = highest_seq(batch)
 
-		if write = write_meta(statements.update_meta, "seq", seq); write != .written {
-			return
-		}
-
-		if write, truncated = truncate_op_log(db, statements^, seq, op_log_retain); write != .written {
+		if write = write_meta(statements.update_meta, "seq", total.seq); write != .written {
 			return
 		}
 	}
 
+	if write, truncated = bound_op_log(db, statements^, total, op_log_retain_bytes); write != .written {
+		return
+	}
+
 	return exec_write(db, "COMMIT"), truncated
+}
+
+// [PER-4e]: the stored bytes of each field [PER-2] records, its seq and timestamp at 8 bytes each.
+// MEASURED_OP_SIZE counts a stored row the same way.
+@(private)
+op_log_bytes :: proc(pending: Pending_Op) -> i64 {
+	fields := len(pending.op_id) + len(pending.client_id) + len(stored_op_type(pending.type)) + len(pending.payload)
+
+	return i64(fields + 2 * OP_LOG_INTEGER_FIELD_BYTES)
+}
+
+@(private = "file")
+stored_op_type :: proc(type: core.Op_Type) -> string {
+	return fmt.tprint(type)
+}
+
+@(private = "file")
+read_op_log_total :: proc(select: rawptr) -> (total: Op_Log_Total, write: Ops_Write) {
+	sqlite3_reset(select)
+	defer sqlite3_reset(select)
+
+	counted_seq: i64
+	counted, counted_at := false, false
+
+	for {
+		stepped := sqlite3_step(select)
+		if stepped == SQLITE_DONE {
+			break
+		}
+		if stepped != SQLITE_ROW {
+			return {}, ops_write_failure(stepped)
+		}
+
+		value := sqlite3_column_int64(select, 1)
+
+		switch column_string(select, 0) {
+		case "seq":
+			total.seq = value
+		case "op_log_bytes":
+			total.bytes, counted = value, true
+		case "op_log_bytes_seq":
+			counted_seq, counted_at = value, true
+		}
+	}
+
+	total.stale = !counted || !counted_at || counted_seq != total.seq
+
+	return total, .written
+}
+
+// Truncates or recounts the op log, then records its total with the seq it reflects.
+@(private = "file")
+bound_op_log :: proc(db: rawptr, statements: Op_Statements, total: Op_Log_Total, op_log_retain_bytes: int) -> (write: Ops_Write, truncated: int) {
+	kept: i64
+
+	if total.stale {
+		write, truncated, kept = recount_op_log(db, statements, op_log_retain_bytes)
+	} else {
+		write, truncated, kept = truncate_op_log(db, statements, total.bytes, op_log_retain_bytes)
+	}
+
+	if write != .written {
+		return
+	}
+
+	if write = write_meta(statements.upsert_meta, "op_log_bytes", kept); write != .written {
+		return
+	}
+
+	return write_meta(statements.upsert_meta, "op_log_bytes_seq", total.seq), truncated
 }
 
 @(private = "file")
@@ -401,34 +506,97 @@ expire_recent_ops :: proc(expire: rawptr, now: time.Time) -> Ops_Write {
 	return step_write(expire)
 }
 
-// [PER-4b]: the slack lets deletes come in batches, so a busy chamber does not truncate on every write.
+// [PER-4f]: the slack lets deletes come in batches, so a busy chamber does not truncate on every write.
 @(private)
-op_log_truncation_due :: proc(oldest: i64, seq: i64, op_log_retain: int) -> bool {
-	slack := max(OP_LOG_TRUNCATION_MIN_SLACK, op_log_retain / 10)
+op_log_truncation_due :: proc(bytes: i64, op_log_retain_bytes: int) -> bool {
+	slack := max(OP_LOG_MIN_SLACK_BYTES, op_log_retain_bytes / 10)
 
-	return oldest <= seq - i64(op_log_retain) - i64(slack)
+	return bytes > i64(op_log_retain_bytes) + i64(slack)
+}
+
+// Reads the sizes of the oldest ops only, until the rest fit, so a write never reads the whole op log.
+@(private = "file")
+truncate_op_log :: proc(db: rawptr, statements: Op_Statements, bytes: i64, op_log_retain_bytes: int) -> (write: Ops_Write, truncated: int, kept: i64) {
+	if !op_log_truncation_due(bytes, op_log_retain_bytes) {
+		return .written, 0, bytes
+	}
+
+	oldest := statements.oldest_sizes
+	sqlite3_reset(oldest)
+	defer sqlite3_reset(oldest)
+
+	kept = bytes
+	through: i64
+
+	for kept > i64(op_log_retain_bytes) {
+		stepped := sqlite3_step(oldest)
+		if stepped == SQLITE_DONE {
+			kept = 0
+			break
+		}
+		if stepped != SQLITE_ROW {
+			return ops_write_failure(stepped), 0, bytes
+		}
+
+		through = sqlite3_column_int64(oldest, 0)
+		kept -= sqlite3_column_int64(oldest, 1)
+	}
+
+	write, truncated = remove_ops_through(db, statements, through)
+
+	return write, truncated, max(kept, 0)
+}
+
+// ADR 0072: puts a stale total right, whatever left it stale. Every op is counted again, and one
+// without a size, as an older build or an upgrade leaves it, is measured once. The oldest ops [PER-4f]
+// removes go before the rest are measured, so an oversized op log is not rewritten in full.
+@(private = "file")
+recount_op_log :: proc(db: rawptr, statements: Op_Statements, op_log_retain_bytes: int) -> (write: Ops_Write, truncated: int, kept: i64) {
+	newest: rawptr
+	defer sqlite3_finalize(newest)
+
+	if prepared := sqlite3_prepare_v2(db, SELECT_OP_SIZES_NEWEST_FIRST, -1, &newest, nil); prepared != SQLITE_OK {
+		return ops_write_failure(prepared), 0, 0
+	}
+
+	bytes: i64
+	cut: Maybe(i64)
+
+	for {
+		stepped := sqlite3_step(newest)
+		if stepped == SQLITE_DONE {
+			break
+		}
+		if stepped != SQLITE_ROW {
+			return ops_write_failure(stepped), 0, 0
+		}
+
+		seq, size := sqlite3_column_int64(newest, 0), sqlite3_column_int64(newest, 1)
+		bytes += size
+
+		if cut == nil && kept + size > i64(op_log_retain_bytes) {
+			cut = seq
+		} else if cut == nil {
+			kept += size
+		}
+	}
+
+	if through, cutting := cut.?; cutting && op_log_truncation_due(bytes, op_log_retain_bytes) {
+		if write, truncated = remove_ops_through(db, statements, through); write != .written {
+			return
+		}
+	} else {
+		kept = bytes
+	}
+
+	return exec_write(db, FILL_OP_SIZES), truncated, kept
 }
 
 @(private = "file")
-truncate_op_log :: proc(db: rawptr, statements: Op_Statements, seq: i64, op_log_retain: int) -> (write: Ops_Write, truncated: int) {
-	oldest := statements.oldest_op
-	sqlite3_reset(oldest)
-
-	stepped := sqlite3_step(oldest)
-	if stepped != SQLITE_ROW {
-		return ops_write_failure(stepped), 0
-	}
-
-	empty := sqlite3_column_type(oldest, 0) == SQLITE_NULL
-	oldest_seq := sqlite3_column_int64(oldest, 0)
-	sqlite3_reset(oldest)
-
-	if empty || !op_log_truncation_due(oldest_seq, seq, op_log_retain) {
-		return .written, 0
-	}
-
+remove_ops_through :: proc(db: rawptr, statements: Op_Statements, through: i64) -> (write: Ops_Write, truncated: int) {
 	sqlite3_reset(statements.remove_through)
-	sqlite3_bind_int64(statements.remove_through, 1, seq - i64(op_log_retain))
+	sqlite3_bind_int64(statements.remove_through, 1, through)
+
 	if write = step_write(statements.remove_through); write != .written {
 		return
 	}
@@ -459,7 +627,8 @@ prepare_op_statements :: proc(db: rawptr, statements: ^Op_Statements) -> c.int {
 		{UPSERT_META, &statements.upsert_meta},
 		{UPSERT_OBJECT, &statements.upsert},
 		{DELETE_OBJECT, &statements.remove},
-		{SELECT_OLDEST_OP, &statements.oldest_op},
+		{SELECT_OP_LOG_TOTAL, &statements.op_log_total},
+		{SELECT_OP_SIZES_OLDEST_FIRST, &statements.oldest_sizes},
 		{DELETE_OPS_THROUGH, &statements.remove_through},
 	}
 
@@ -481,11 +650,12 @@ finalize_op_statements :: proc(statements: Op_Statements) {
 	sqlite3_finalize(statements.upsert_meta)
 	sqlite3_finalize(statements.upsert)
 	sqlite3_finalize(statements.remove)
-	sqlite3_finalize(statements.oldest_op)
+	sqlite3_finalize(statements.op_log_total)
+	sqlite3_finalize(statements.oldest_sizes)
 	sqlite3_finalize(statements.remove_through)
 }
 
-@(private = "file")
+@(private)
 exec_write :: proc(db: rawptr, sql: cstring) -> Ops_Write {
 	result := sqlite3_exec(db, sql, nil, nil, nil)
 	if result != SQLITE_OK {
@@ -496,15 +666,16 @@ exec_write :: proc(db: rawptr, sql: cstring) -> Ops_Write {
 }
 
 @(private = "file")
-write_op :: proc(statements: Op_Statements, pending: Pending_Op) -> Ops_Write {
+write_op :: proc(statements: Op_Statements, pending: Pending_Op, bytes: i64) -> Ops_Write {
 	insert := statements.insert_op
 	sqlite3_reset(insert)
 	sqlite3_bind_int64(insert, 1, pending.seq)
 	bind_text(insert, 2, pending.op_id)
 	bind_text(insert, 3, pending.client_id)
-	bind_text(insert, 4, fmt.tprint(pending.type))
+	bind_text(insert, 4, stored_op_type(pending.type))
 	bind_text(insert, 5, pending.payload)
 	sqlite3_bind_int64(insert, 6, time.to_unix_seconds(pending.applied_at))
+	sqlite3_bind_int64(insert, 7, bytes)
 	if write := step_write(insert); write != .written {
 		return write
 	}

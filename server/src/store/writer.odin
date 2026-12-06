@@ -56,22 +56,22 @@ Chamber_Commit_Outcome :: enum {
 Chamber_Commit :: #type proc(user_data: rawptr, chamber_id: string, batch: []Pending_Op) -> Chamber_Commit_Outcome
 
 Writer :: struct {
-	mutex:            sync.Mutex,
-	wake:             sync.Cond,
-	queue:            [dynamic]Pending_Op,
-	held:             [dynamic]string,
-	behind:           [dynamic]string,
-	flush_requested:  bool,
-	stopping:         bool,
-	interval:         time.Duration,
-	op_log_retain:    int,
-	thread:           ^thread.Thread,
-	ops_lost_at_stop: int,
+	mutex:               sync.Mutex,
+	wake:                sync.Cond,
+	queue:               [dynamic]Pending_Op,
+	held:                [dynamic]string,
+	behind:              [dynamic]string,
+	flush_requested:     bool,
+	stopping:            bool,
+	interval:            time.Duration,
+	op_log_retain_bytes: int,
+	thread:              ^thread.Thread,
+	ops_lost_at_stop:    int,
 }
 
-writer_start :: proc(store: ^Store, flush_interval_seconds: f64, op_log_retain: int) {
+writer_start :: proc(store: ^Store, flush_interval_seconds: f64, op_log_retain_bytes: int) {
 	store.writer.interval = time.Duration(flush_interval_seconds * f64(time.Second))
-	store.writer.op_log_retain = op_log_retain
+	store.writer.op_log_retain_bytes = op_log_retain_bytes
 	store.writer.queue = make([dynamic]Pending_Op, runtime.heap_allocator())
 	store.writer.held = make([dynamic]string, runtime.heap_allocator())
 	store.writer.behind = make([dynamic]string, runtime.heap_allocator())
@@ -535,7 +535,7 @@ commit_chamber_ops :: proc(user_data: rawptr, chamber_id: string, batch: []Pendi
 		return .retry
 	}
 
-	write, truncated, vacuum_failure := write_chamber_ops(db_path, chamber_id, batch, store.writer.op_log_retain, time.now())
+	write, truncated, vacuum_failure := write_chamber_ops(db_path, chamber_id, batch, store.writer.op_log_retain_bytes, time.now())
 	if write == .written {
 		if truncated > 0 {
 			logfmt.debug("op_log_truncated", {"id", chamber_id}, {"count", truncated})

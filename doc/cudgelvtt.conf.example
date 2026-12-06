@@ -11,9 +11,10 @@
 #
 # An unknown key, or an invalid value of any key, stops the server at startup
 # with a message naming the key. Every key set here holds its default, except
-# those commented out: they have no default to show, or have effect only when
-# another key is changed. A key set while it has no effect is still checked,
-# and the server logs a warning that it does nothing.
+# those commented out: they have no default to show, have effect only when
+# another key is changed, or are withdrawn and have no effect at all. A key set
+# while it has no effect is still checked, and the server logs a warning that
+# it does nothing.
 #
 # Value types:
 #   address  an IPv4 or IPv6 address literal, not a host name
@@ -47,9 +48,16 @@ data_dir = ./data
 # storage (seconds). A crash may lose ops not yet written.
 flush_interval_seconds = 0.1
 
-# Ops kept in a chamber's op log after it is truncated (count). 0 keeps none;
-# truncation has no visible effect on the board.
-op_log_retain = 100000
+# Bytes of ops kept in a chamber's op log after it is truncated (count),
+# counting each op's stored fields. 0 keeps none; truncation has no visible
+# effect on the board. The op log is truncated once it holds a tenth more than
+# this, or 64 KiB more for a small value, and may take up to about a quarter
+# more disk than it counts. 67108864 is 64 MiB.
+op_log_retain_bytes = 67108864
+
+# Withdrawn: op_log_retain_bytes replaced this count of ops. It is still
+# checked as a count, has no effect, and logs a warning when set.
+# op_log_retain = 100000
 
 
 # --- Chamber creation ------------------------------------------------------

@@ -589,7 +589,7 @@ a_lost_batch_leaves_the_stored_seq_unchanged :: proc(t: ^testing.T) {
 }
 
 @(test)
-a_created_database_records_model_version_9 :: proc(t: ^testing.T) {
+a_created_database_records_model_version_10 :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "model-version")
 	defer os.remove_all(root)
 
@@ -603,7 +603,7 @@ a_created_database_records_model_version_9 :: proc(t: ^testing.T) {
 	defer sqlite3_finalize(statement)
 	testing.expect_value(t, sqlite3_prepare_v2(db, "PRAGMA user_version", -1, &statement, nil), c.int(SQLITE_OK))
 	testing.expect_value(t, sqlite3_step(statement), c.int(SQLITE_ROW))
-	testing.expect_value(t, sqlite3_column_int64(statement, 0), i64(9))
+	testing.expect_value(t, sqlite3_column_int64(statement, 0), i64(10))
 }
 
 @(test)
