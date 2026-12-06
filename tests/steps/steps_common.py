@@ -1095,6 +1095,12 @@ def _(vtt: Vtt, status: int):
     assert vtt.reply.status == status, f"status is {vtt.reply.status}: {vtt.reply.text}"
 
 
+@then("the response issues no session cookie")
+@then("the response sets no cookie")
+def _(vtt: Vtt):
+    assert not vtt.reply.set_cookies, f"the response sets cookies: {vtt.reply.set_cookies}"
+
+
 @then(rx("the response carries seq {seq}", seq=INT("seq")))
 def _(vtt: Vtt, seq: int):
     assert vtt.reply.seq == seq, f"response is {vtt.reply.text}, expected seq {seq}"

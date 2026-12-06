@@ -411,12 +411,6 @@ def _(vtt: Vtt, attribute: str):
     assert has_attribute(cookie, attribute), f"cookie lacks {attribute!r}: {vtt.reply.set_cookies[0]}"
 
 
-@then("the response issues no session cookie")
-@then("the response sets no cookie")
-def _(vtt: Vtt):
-    assert not vtt.reply.set_cookies, f"the response sets cookies: {vtt.reply.set_cookies}"
-
-
 @then(rx("the response sets only {who}'s session cookie", who=WHO()))
 def _(vtt: Vtt, who: str):
     reply = vtt.reply

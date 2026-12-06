@@ -495,6 +495,7 @@ WRITE_ROUTE = ENUM("route", *JSON_ROUTES, "img")
 JSON_ROUTE = ENUM("route", *JSON_ROUTES)
 OP_FAULT = ENUM("fault", "without her session cookie", "to a chamber that does not exist", "to a path that does not exist", "declared as plain text", "that is not JSON")
 OP_BODY = ENUM("body", "that is not JSON", "larger than the op body limit")
+READ = ENUM("read", "chamber page", "event stream")
 NOT_JSON = b"not json at all"
 NOWHERE = "/nowhere"
 DEFAULT_OP_PAYLOAD_BYTES = 262144
@@ -586,6 +587,30 @@ def _(vtt: Vtt, who: str, nick: str, origin: str | None, own_origin: str | None,
 def _(vtt: Vtt, who: str, route: str, origin: str | None, own_origin: str | None):
     member = joined_member(vtt, who)
     send_write(member, route_write(vtt, member, route), origin_header(vtt, origin, own_origin))
+
+
+@when(rx("a visitor creates a chamber named {name} from {origin}", name=QUOTED("name"), origin=ORIGIN))
+def _(vtt: Vtt, name: str, origin: str | None, own_origin: str | None):
+    vtt.server.ensure_started()
+    send_write(vtt.visitor, Write("/chambers", json_body({"name": name})), origin_header(vtt, origin, own_origin))
+
+
+@when(rx("{who} requests the {read} with Sec-Fetch-Site {site}", who=WHO(), read=READ, site=QUOTED("site")))
+def _(vtt: Vtt, who: str, read: str, site: str):
+    member = joined_member(vtt, who)
+    chamber = member.chamber
+    assert chamber is not None, f"{who} has not joined a chamber"
+    if read == "event stream":
+        member.connect(headers={"Sec-Fetch-Site": site})
+    else:
+        member.get(chamber.path, headers={"Sec-Fetch-Site": site})
+
+
+@then("the server holds no chamber")
+def _(vtt: Vtt):
+    directory = vtt.server.data_dir / "chambers"
+    held = sorted(entry.name for entry in directory.iterdir()) if directory.exists() else []
+    assert not held, f"the server holds chambers {held}"
 
 
 @when(rx("{who} sends an op {fault} from {origin}", who=WHO(), fault=OP_FAULT, origin=ORIGIN))
