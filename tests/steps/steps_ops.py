@@ -228,6 +228,11 @@ def _(vtt: Vtt, who: str, length: int):
     vtt.post_op(who, {**objs.add_op(objs.note(x=0, y=0)), "op_id": "o" * length})
 
 
+@when(rx("{who} adds a note with the object id {object_id}", who=WHO(), object_id=QUOTED("object_id")))
+def _(vtt: Vtt, who: str, object_id: str):
+    vtt.post_op(who, objs.add_op(objs.note(x=0, y=0, id=object_id)))
+
+
 @then("both responses carry the same seq")
 def _(vtt: Vtt):
     first, second = vtt.op_replies[-2:]
@@ -376,6 +381,13 @@ def _(vtt: Vtt, who: str, nick: str, x: float, y: float, other: str, room: str):
     orphan = objs.note(x=0, y=0, parent=vtt.objects.id_of(room))
     orphan["id"] = vtt.objects.id_of(other)
     vtt.post_op(who, objs.batch_op([objs.add_op(first), objs.add_op(orphan)]))
+
+
+@when(rx("{who} sends a batch adding a note {nick} at {at} and a note with the object id {object_id}", who=WHO(), nick=QUOTED("nick"), at=POINT(), object_id=QUOTED("object_id")))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, object_id: str):
+    first = objs.note(x=x, y=y, id=vtt.objects.id_of(nick))
+    malformed = objs.note(x=0, y=0, id=object_id)
+    vtt.post_op(who, objs.batch_op([objs.add_op(first), objs.add_op(malformed)]))
 
 
 @when(rx("{who} sends a batch deleting {n} unknown ids", who=WHO(), n=INT("n")))
