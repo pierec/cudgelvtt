@@ -210,8 +210,8 @@ def _(vtt: Vtt):
     expect_logged(vtt.server.log, OP_LOG_TRUNCATED, vtt.current_chamber.id, LOG_WAIT_SECONDS, 0)
 
 
-@then(rx("{count} ops are removed from the chamber's op log", count=INT("count")))
-def _(vtt: Vtt, count: int):
+@then(rx("{count} {ops} removed from the chamber's op log", count=INT("count"), ops=ENUM("ops", "op is", "ops are")))
+def _(vtt: Vtt, count: int, ops: str):
     expect_logged_entry(vtt.server.log, OP_LOG_TRUNCATED, None, vtt.log_mark, id=vtt.current_chamber.id, count=str(count))
 
 

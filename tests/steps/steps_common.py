@@ -724,6 +724,26 @@ def _(vtt: Vtt, who: str, n: int):
         vtt.await_echo(reply.seq)
 
 
+@given(rx("{who} added {count} notes with {n} characters of text each", who=WHO(), count=INT("count"), n=INT("n")))
+@when(rx("{who} adds {count} notes with {n} characters of text each", who=WHO(), count=INT("count"), n=INT("n")))
+def _(vtt: Vtt, who: str, count: int, n: int):
+    reply = None
+    for index in range(count):
+        reply = post_applied(vtt, who, objs.add_op(objs.note(x=index * 10, text="x" * n)))
+    if reply is not None:
+        vtt.await_echo(reply.seq)
+
+
+@when(rx("{who} adds a note with {n} characters of text", who=WHO(), n=INT("n")))
+def _(vtt: Vtt, who: str, n: int):
+    vtt.post_op(who, objs.add_op(objs.note(text="x" * n)))
+
+
+@given(rx("a note {nick} with {n} characters of text", nick=QUOTED("nick"), n=INT("n")))
+def _(vtt: Vtt, nick: str, n: int):
+    vtt.seed(nick, objs.note(text="x" * n))
+
+
 ADDED_KINDS = {"note": objs.note, "POI": objs.poi, "rect room": objs.room}
 
 
@@ -864,6 +884,23 @@ def _(vtt: Vtt, who: str, name: str):
 def _(vtt: Vtt, who: str, owner: str):
     (seq,) = vtt.last_applied_seqs(owner_of(who, owner))
     vtt.post_op(who, objs.revert_op(seq))
+
+
+def named_id(inner: dict) -> str:
+    return inner["object"]["id"] if inner["type"] == "add" else inner["id"]
+
+
+def holds_change(op: dict, change: str, object_id: str) -> bool:
+    """Whether `op` holds an `add` or a `delete`, as `change` says, of `object_id`."""
+    return any(inner["type"] == change and named_id(inner) == object_id for inner in objs.flattened([op]))
+
+
+@when(rx("{who} reverts {owner} {change} of {nick}", who=WHO(), owner=OWNER(), change=ENUM("change", "add", "delete"), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, owner: str, change: str, nick: str):
+    author, object_id = owner_of(who, owner), vtt.objects.id_of(nick)
+    made = [posted.seq for posted in vtt.applied_ops(author) if holds_change(posted.op, change, object_id)]
+    assert made, f"{author} has applied no {change} of {nick!r}"
+    vtt.post_op(who, objs.revert_op(made[-1]))
 
 
 @when(rx("{who} moves {nick} to {to}", who=WHO(), nick=QUOTED("nick"), to=POINT()))
