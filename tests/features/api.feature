@@ -316,3 +316,191 @@ Feature: API surface
     When a visitor creates a chamber named "Keep"
     And a visitor creates a chamber named "Hall"
     Then the last two responses name different generated request ids
+
+  @API-14 @API-4 @http
+  Scenario Outline: A write the browser marks as from another site is refused
+    Given a chamber joined by Alice
+    When Alice adds a note "Lantern" with Sec-Fetch-Site "<site>" from the server's own origin
+    Then the op is rejected with status 403 and code "cross_origin"
+
+    Examples:
+      | site       |
+      | same-site  |
+      | cross-site |
+
+  @API-14 @http
+  Scenario Outline: A write the browser marks as its own is accepted whatever its origin
+    Given a chamber joined by Alice
+    When Alice adds a note "Lantern" with Sec-Fetch-Site "<site>" from "<origin>"
+    Then the op is applied
+
+    Examples:
+      | site        | origin                  |
+      | same-origin | https://vtt.example.org |
+      | same-origin | null                    |
+      | none        | https://vtt.example.org |
+
+  @API-14b @http
+  Scenario: A write from the server's own origin is accepted
+    Given a chamber joined by Alice
+    When Alice adds a note "Lantern" from the server's own origin
+    Then the op is applied
+
+  @API-14b @http
+  Scenario: A write whose origin names the requested host is accepted
+    Given a chamber joined by Alice
+    When Alice adds a note "Lantern" from "https://VTT.Example.org" addressed to the host "vtt.example.org"
+    Then the op is applied
+
+  @API-14b @http
+  Scenario Outline: A write from another origin is refused
+    Given a chamber joined by Alice
+    When Alice adds a note "Lantern" from "<origin>"
+    Then the op is rejected with status 403 and code "cross_origin"
+
+    Examples:
+      | origin                   |
+      | https://evil.example.com |
+      | http://127.0.0.1         |
+      | http://127.0.0.1:1       |
+
+  @API-14b @API-4 @http
+  Scenario Outline: Every write route refuses another origin
+    Given a chamber with Alice connected
+    When Alice requests the <route> route from "https://evil.example.com"
+    Then the request is rejected with status 403 and code "cross_origin"
+
+    Examples:
+      | route        |
+      | chambers     |
+      | join         |
+      | chamber join |
+      | name         |
+      | ops          |
+      | signals      |
+      | img          |
+
+  @API-14c @http
+  Scenario: A write from the public base URL is accepted whatever the host
+    Given a server configured with:
+      | public_base_url | https://vtt.example.org/ |
+    And a chamber joined by Alice
+    When Alice adds a note "Lantern" from "https://VTT.example.org"
+    Then the op is applied
+
+  @API-14c @http
+  Scenario: A write from the public base URL's host under another scheme is refused
+    Given a server configured with:
+      | public_base_url | https://vtt.example.org |
+    And a chamber joined by Alice
+    When Alice adds a note "Lantern" from "http://vtt.example.org"
+    Then the op is rejected with status 403 and code "cross_origin"
+
+  @API-14d @http
+  Scenario: A write from the null origin is refused
+    Given a chamber joined by Alice
+    When Alice adds a note "Lantern" from "null"
+    Then the op is rejected with status 403 and code "cross_origin"
+
+  @API-14e @http
+  Scenario: A write from outside a browser is accepted
+    Given a chamber joined by Alice
+    When Alice adds a note "Lantern" at (10, 10)
+    Then the op is applied
+
+  @API-14f @http
+  Scenario Outline: A write from another origin is refused before any other fault
+    Given a chamber joined by Alice
+    When Alice sends an op <fault> from "https://evil.example.com"
+    Then the request is rejected with status 403 and code "cross_origin"
+
+    Examples:
+      | fault                            |
+      | without her session cookie       |
+      | to a chamber that does not exist |
+      | to a path that does not exist    |
+      | declared as plain text           |
+      | that is not JSON                 |
+
+  @API-14g @http
+  Scenario: A write from another origin changes nothing
+    Given a chamber with Alice and Bob connected
+    When Alice adds a note "Lantern" from "https://evil.example.com"
+    Then Bob receives no op within 1 second
+
+  @API-14 @API-14g @ui
+  Scenario: A sibling site cannot write to a member's chamber through her browser
+    Given a board open for Alice
+    When a page from a sibling site in Alice's browser sends her chamber a note "Forged"
+    Then the server refuses that page's request with status 403
+    And the chamber holds no "Forged"
+
+  @API-15 @API-4 @http
+  Scenario Outline: A JSON route refuses a body declared as another type
+    Given a chamber with Alice connected
+    When Alice requests the <route> route declared as "text/plain"
+    Then the request is rejected with status 415 and code "unsupported_media_type"
+
+    Examples:
+      | route        |
+      | chambers     |
+      | join         |
+      | chamber join |
+      | name         |
+      | ops          |
+      | signals      |
+
+  @API-15 @http
+  Scenario Outline: An op declared as anything but JSON is refused
+    Given a chamber joined by Alice
+    When Alice requests the ops route declared as "<type>"
+    Then the request is rejected with status 415 and code "unsupported_media_type"
+
+    Examples:
+      | type                              |
+      | application/x-www-form-urlencoded |
+      | multipart/form-data               |
+      | text/json                         |
+
+  @API-15 @http
+  Scenario: An op with no declared type is refused
+    Given a chamber joined by Alice
+    When Alice requests the ops route with no declared type
+    Then the request is rejected with status 415 and code "unsupported_media_type"
+
+  @API-15b @http
+  Scenario Outline: A JSON route takes its type in any case and with parameters
+    Given a chamber joined by Alice
+    When Alice requests the ops route declared as "<type>"
+    Then the op is applied
+
+    Examples:
+      | type                            |
+      | application/json; charset=utf-8 |
+      | Application/JSON                |
+
+  @API-15c @http
+  Scenario: A bad session outranks a wrong declared type
+    Given a chamber joined by Alice
+    And Alice's session cookie is missing
+    When Alice requests the ops route declared as "text/plain"
+    Then the request is rejected with status 401 and code "invalid_session"
+
+  @API-15d @http
+  Scenario Outline: A wrong declared type is refused whatever the body
+    Given a server configured with:
+      | quotas.op_payload_bytes | 1024 |
+    And a chamber joined by Alice
+    When Alice sends an op <body> declared as "text/plain"
+    Then the request is rejected with status 415 and code "unsupported_media_type"
+
+    Examples:
+      | body                          |
+      | that is not JSON              |
+      | larger than the op body limit |
+
+  @API-5 @http
+  Scenario: An image declared as plain text is stored
+    Given a chamber joined by Alice
+    When Alice uploads a PNG declared as "text/plain"
+    Then the response status is 201
