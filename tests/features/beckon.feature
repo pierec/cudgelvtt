@@ -61,16 +61,18 @@ Feature: Beckon
     And Bob receives no beckon
 
     Examples:
-      | flaw                 | target                                       |
-      | missing key          | {"x": 1, "y": 2, "w": 0}                     |
-      | extra key            | {"x": 1, "y": 2, "w": 0, "h": 0, "z": 1}     |
-      | string coordinate    | {"x": "1", "y": 2, "w": 0, "h": 0}           |
-      | huge coordinate      | {"x": 1e999, "y": 2, "w": 0, "h": 0}         |
-      | negative width       | {"id": "a", "x": 1, "y": 2, "w": -1, "h": 3} |
-      | empty id             | {"id": "", "x": 1, "y": 2, "w": 1, "h": 1}   |
-      | number id            | {"id": 5, "x": 1, "y": 2, "w": 1, "h": 1}    |
-      | sized point          | {"x": 1, "y": 2, "w": 4, "h": 0}             |
-      | target not an object | 5                                            |
+      | flaw                 | target                                                                          |
+      | missing key          | {"x": 1, "y": 2, "w": 0}                                                        |
+      | extra key            | {"x": 1, "y": 2, "w": 0, "h": 0, "z": 1}                                        |
+      | string coordinate    | {"x": "1", "y": 2, "w": 0, "h": 0}                                              |
+      | huge coordinate      | {"x": 1e999, "y": 2, "w": 0, "h": 0}                                            |
+      | negative width       | {"id": "0f8fad5b-d9cb-469f-a165-70867728950e", "x": 1, "y": 2, "w": -1, "h": 3} |
+      | empty id             | {"id": "", "x": 1, "y": 2, "w": 1, "h": 1}                                      |
+      | number id            | {"id": 5, "x": 1, "y": 2, "w": 1, "h": 1}                                       |
+      | short id             | {"id": "a", "x": 1, "y": 2, "w": 1, "h": 1}                                     |
+      | uppercase id         | {"id": "0F8FAD5B-D9CB-469F-A165-70867728950E", "x": 1, "y": 2, "w": 1, "h": 1}  |
+      | sized point          | {"x": 1, "y": 2, "w": 4, "h": 0}                                                |
+      | target not an object | 5                                                                               |
 
   @BECKON-8b @http
   Scenario: A beckon without an open event stream is refused

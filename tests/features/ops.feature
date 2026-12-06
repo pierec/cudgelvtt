@@ -24,6 +24,35 @@ Feature: Operations
     When Alice adds another object with the id of "Scrap"
     Then the op is applied
 
+  @OPS-17 @http
+  Scenario Outline: An object id that is not a canonical uuid is rejected
+    When Alice adds a note with the object id "<id>"
+    Then the op is rejected with status 400 and code "invalid_payload"
+
+    Examples:
+      | form             | id                                                                |
+      | empty            |                                                                   |
+      | short            | a                                                                 |
+      | uppercase        | 0F8FAD5B-D9CB-469F-A165-70867728950E                              |
+      | without hyphens  | 0f8fad5bd9cb469fa16570867728950e                                  |
+      | in braces        | {0f8fad5b-d9cb-469f-a165-70867728950e}                            |
+      | 65 bytes         | 0f8fad5b-d9cb-469f-a165-70867728950e-0f8fad5bd9cb469fa16570867728 |
+
+  @OPS-17 @http
+  Scenario Outline: An object id of any uuid version is accepted
+    When Alice adds a note with the object id "<id>"
+    Then the op is applied
+
+    Examples:
+      | version | id                                   |
+      | 7       | 01937a4c-5e2b-7c3d-9a1f-2b3c4d5e6f70 |
+      | nil     | 00000000-0000-0000-0000-000000000000 |
+
+  @OPS-17 @OPS-12c @http
+  Scenario: A batched add with a malformed object id is rejected
+    When Alice sends a batch adding a note "A" at (10, 10) and a note with the object id "a"
+    Then the op is rejected with status 400 and code "invalid_payload"
+
   @OPS-1 @OPS-3 @API-2 @http
   Scenario: An update changes only the patched fields
     Given a note "Scrap" at (1, 2) sized 30 by 40
