@@ -1,6 +1,6 @@
 # 0042. Keep recent ops apart from the op log
 
-- **Status:** Accepted
+- **Status:** Accepted; the truncation by count and its slack are superseded by 0072, the recent_ops table, the incremental vacuum and the refusal of v8 databases stand
 - **Date:** 2026-11-16
 
 ## Context
