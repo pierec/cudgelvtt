@@ -228,9 +228,10 @@ def _(vtt: Vtt, who: str, length: int):
     vtt.post_op(who, {**objs.add_op(objs.note(x=0, y=0)), "op_id": "o" * length})
 
 
-@when(rx("{who} adds a note with the object id {object_id}", who=WHO(), object_id=QUOTED("object_id")))
+@when(rx("{who} adds a note with the object id {object_id}", who=WHO(), object_id=Fragment(r"(?P<object_id>.+)")))
 def _(vtt: Vtt, who: str, object_id: str):
-    vtt.post_op(who, objs.add_op(objs.note(x=0, y=0, id=object_id)))
+    """`object_id` is a JSON literal, so an outline can send a string id or a value of another type."""
+    vtt.post_op(who, objs.add_op(objs.note(x=0, y=0, id=json.loads(object_id))))
 
 
 @then("both responses carry the same seq")
