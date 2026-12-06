@@ -1,6 +1,6 @@
 # 0073. Refuse cross-origin writes by Fetch Metadata, then Origin
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-06
 
 ## Context
