@@ -173,6 +173,31 @@ Feature: API surface
     And the response content type is "text/html"
     And the page's heading reads "The chamber will not open. Try again in a moment."
 
+  @API-13 @http
+  Scenario: A note's text arrives in its op event as UTF-8
+    Given a chamber with Alice and Bob connected
+    When Alice adds a note "Hub" at (0, 0) with text "Zażółć gęślą jaźń, Борин, 日本語 🎲"
+    Then Bob's op event writes the text of "Hub" as "Zażółć gęślą jaźń, Борин, 日本語 🎲"
+
+  @API-13 @http
+  Scenario: A snapshot carries note text as UTF-8
+    Given a chamber joined by Bob
+    And a note "Hub" at (0, 0) with text "Zażółć gęślą jaźń, Борин, 日本語 🎲"
+    When Bob connects
+    Then Bob's snapshot writes the text of "Hub" as "Zażółć gęślą jaźń, Борин, 日本語 🎲"
+
+  @API-13 @http
+  Scenario: A changed display name comes back as UTF-8
+    Given a chamber joined by Alice
+    When Alice changes the display name to "Żaneta Борина 🎲"
+    Then the response writes the name as "Żaneta Борина 🎲"
+
+  @API-13b @http
+  Scenario: Control characters arrive escaped
+    Given a chamber with Alice and Bob connected
+    When Alice adds a note "Hub" at (0, 0) with text of the characters U+0009, U+005C, U+0001, U+007F, U+0085, U+2028 and U+2029
+    Then Bob's op event writes the text of "Hub" as "\t\\\u0001\u007f\u0085\u2028\u2029"
+
   @API-1 @API-5 @http
   Scenario Outline: A supported image format uploads
     Given a chamber joined by Alice
