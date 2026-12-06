@@ -150,3 +150,19 @@ a_chamber_over_the_state_quota_takes_ops_that_do_not_grow_it :: proc(t: ^testing
 	testing.expect_value(t, deleted, Op_Rejection.none)
 	testing.expect_value(t, len(chamber.objects), 0)
 }
+
+@(test)
+an_image_is_over_the_pixel_quota_by_its_area_without_overflowing :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chambers.quotas.image_pixels = 10000
+
+	testing.expect_value(t, image_pixels_rejection(&chambers, Pixel_Box{100, 100}), Image_Rejection.none)
+	testing.expect_value(t, image_pixels_rejection(&chambers, Pixel_Box{101, 100}), Image_Rejection.too_large)
+	testing.expect_value(t, image_pixels_rejection(&chambers, Pixel_Box{1, 10001}), Image_Rejection.too_large)
+	testing.expect_value(t, image_pixels_rejection(&chambers, Pixel_Box{4294967295, 4294967295}), Image_Rejection.too_large)
+
+	chambers.quotas.image_pixels = max(int)
+	testing.expect_value(t, image_pixels_rejection(&chambers, Pixel_Box{4294967295, 4294967295}), Image_Rejection.too_large)
+	testing.expect_value(t, image_pixels_rejection(&chambers, Pixel_Box{65535, 65535}), Image_Rejection.none)
+}

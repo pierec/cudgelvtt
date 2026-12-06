@@ -95,6 +95,11 @@ quotas.op_payload_bytes = 262144
 # Bytes in one uploaded image file (count). 10485760 is 10 MiB.
 quotas.image_bytes = 10485760
 
+# Width times height of one uploaded image, as its header declares it; for a GIF, of the
+# smallest box holding its screen and every frame (count). Stored images are not checked
+# again. 67108864 is 64 Mi pixels.
+quotas.image_pixels = 67108864
+
 # Bytes of images in one chamber, each distinct image counted once (count).
 # 524288000 is 500 MiB.
 quotas.chamber_images_bytes = 524288000

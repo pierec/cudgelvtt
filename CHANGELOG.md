@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A wobbly connection no longer wipes out what you can undo.
 - A new thing or a beckon aimed at one now needs a proper id, so a mangled or oversized id is turned away instead of being stored.
 - A flood of new things no longer makes a crowded table hold its breath, and nothing can be shoved so far to the front that the next new thing wraps around to the very bottom.
+- Pictures of absurd size are now turned away at the door, before they can bog down everyone's board.
 
 ## [1.7.0] - 2026-12-03
 

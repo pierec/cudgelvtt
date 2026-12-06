@@ -8,6 +8,13 @@ import "core:strings"
 SHA256_HEX_LENGTH :: sha2.DIGEST_SIZE_256 * 2
 PNG_HEADER_LENGTH :: 24
 GIF_HEADER_LENGTH :: 10
+GIF_SCREEN_DESCRIPTOR_LENGTH :: 13
+GIF_IMAGE_DESCRIPTOR_LENGTH :: 10
+GIF_COLOR_TABLE_FLAG :: 0x80
+GIF_COLOR_TABLE_SIZE_MASK :: 0x07
+GIF_IMAGE_SEPARATOR :: 0x2c
+GIF_EXTENSION_INTRODUCER :: 0x21
+GIF_TRAILER :: 0x3b
 WEBP_CHUNK_HEADER_LENGTH :: 20
 WEBP_LOSSY_HEADER_LENGTH :: 30
 WEBP_LOSSLESS_HEADER_LENGTH :: 25
@@ -132,6 +139,10 @@ store_image :: proc(chambers: ^Chambers, chamber_id: string, content: []byte, al
 		return {}, .unsupported_image
 	}
 
+	if rejection = image_pixels_rejection(chambers, image_pixel_box(content, info)); rejection != .none {
+		return {}, rejection
+	}
+
 	file := image_file_name(content, info.format, allocator)
 
 	switch chambers.storage.write_image(chambers.storage.user_data, chamber_id, file, content, chamber_images_quota(chambers)) {
@@ -146,6 +157,23 @@ store_image :: proc(chambers: ^Chambers, chamber_id: string, content: []byte, al
 	}
 
 	return {}, .storage_failed
+}
+
+Pixel_Box :: struct {
+	width:  int,
+	height: int,
+}
+
+// The width and height an upload is counted by ([MEM-1q]): its header's, except for a GIF, whose
+// frames may reach past its logical screen. Reads block headers only; no frame is decoded.
+image_pixel_box :: proc(content: []byte, info: Image_Info) -> Pixel_Box {
+	box := Pixel_Box{info.width, info.height}
+
+	if info.format == .gif {
+		widen_to_gif_frames(&box, content)
+	}
+
+	return box
 }
 
 Image_Source :: struct {
@@ -225,6 +253,79 @@ gif_info :: proc(content: []byte) -> (info: Image_Info, ok: bool) {
 	}
 
 	return Image_Info{.gif, int(little_endian_u16(content[6:])), int(little_endian_u16(content[8:]))}, true
+}
+
+// Grows `box` to hold each frame whose image descriptor is whole; a walk that runs out of bytes or
+// meets an unknown block ends there.
+@(private = "file")
+widen_to_gif_frames :: proc(box: ^Pixel_Box, content: []byte) {
+	if len(content) < GIF_SCREEN_DESCRIPTOR_LENGTH {
+		return
+	}
+
+	position := GIF_SCREEN_DESCRIPTOR_LENGTH + gif_color_table_length(content[10])
+
+	for position < len(content) {
+		switch content[position] {
+		case GIF_IMAGE_SEPARATOR:
+			if position + GIF_IMAGE_DESCRIPTOR_LENGTH > len(content) {
+				return
+			}
+
+			left := int(little_endian_u16(content[position + 1:]))
+			top := int(little_endian_u16(content[position + 3:]))
+			box.width = max(box.width, left + int(little_endian_u16(content[position + 5:])))
+			box.height = max(box.height, top + int(little_endian_u16(content[position + 7:])))
+
+			position += GIF_IMAGE_DESCRIPTOR_LENGTH + gif_color_table_length(content[position + 9])
+
+			// the LZW minimum code size, then the frame's data blocks
+			after, closed := skip_gif_sub_blocks(content, position + 1)
+			if !closed {
+				return
+			}
+
+			position = after
+
+		case GIF_EXTENSION_INTRODUCER:
+			// the extension's label, then its data blocks
+			after, closed := skip_gif_sub_blocks(content, position + 2)
+			if !closed {
+				return
+			}
+
+			position = after
+
+		case:
+			return
+		}
+	}
+}
+
+@(private = "file")
+gif_color_table_length :: proc(packed: byte) -> int {
+	if packed & GIF_COLOR_TABLE_FLAG == 0 {
+		return 0
+	}
+
+	return 3 << (uint(packed & GIF_COLOR_TABLE_SIZE_MASK) + 1)
+}
+
+// The position after the sub-blocks that begin at `position`, which end with a zero-length block.
+@(private = "file")
+skip_gif_sub_blocks :: proc(content: []byte, position: int) -> (after: int, ok: bool) {
+	after = position
+
+	for after < len(content) {
+		length := int(content[after])
+		after += 1 + length
+
+		if length == 0 {
+			return after, true
+		}
+	}
+
+	return after, false
 }
 
 @(private = "file")

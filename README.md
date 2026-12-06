@@ -79,6 +79,7 @@ Some keys only matter while another key allows it, such as `metrics.port` with m
 | `quotas.objects_per_chamber` | `10000` | Objects on one chamber's board |
 | `quotas.op_payload_bytes` | `262144` | Bytes in one op's request body |
 | `quotas.image_bytes` | `10485760` | Bytes in one image file |
+| `quotas.image_pixels` | `67108864` | Width times height of one image, as its header declares it; for a GIF, the smallest box holding its screen and every frame. Checked at upload only; 64 Mi pixels |
 | `quotas.chamber_images_bytes` | `524288000` | Bytes of images in one chamber, each distinct image counted once |
 | `quotas.subscribers_per_chamber` | `32` | Open board tabs on one chamber |
 | `quotas.chambers` | `1000` | Chambers on the server |

@@ -8,6 +8,7 @@ Quotas :: struct {
 	objects_per_chamber:     int,
 	op_payload_bytes:        int,
 	image_bytes:             int,
+	image_pixels:            int,
 	chamber_images_bytes:    int,
 	subscribers_per_chamber: int,
 	chambers:                int,
@@ -96,6 +97,19 @@ chamber_quota_reached :: proc(chambers: ^Chambers) -> bool {
 @(private)
 image_size_rejection :: proc(chambers: ^Chambers, content: []byte) -> Image_Rejection {
 	if len(content) > chambers.quotas.image_bytes {
+		return .too_large
+	}
+
+	return .none
+}
+
+// [MEM-1p], on an upload's counted size ([MEM-1q]), whose sides are positive. The area is compared
+// by division so that a header declaring 4294967295 squared, or a huge limit, cannot overflow.
+@(private)
+image_pixels_rejection :: proc(chambers: ^Chambers, box: Pixel_Box) -> Image_Rejection {
+	limit := chambers.quotas.image_pixels
+
+	if box.width > limit || box.height > limit / box.width {
 		return .too_large
 	}
 
