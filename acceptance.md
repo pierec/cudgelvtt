@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 720/720. Scenarios passing: 1400/1400.
+IDs green: 723/723. Scenarios passing: 1410/1410.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -109,10 +109,11 @@ IDs green: 720/720. Scenarios passing: 1400/1400.
 | OBJ-2 | GREEN | 1 | http |
 | OBJ-2b | GREEN | 6 | http, ui |
 | OBJ-3 | GREEN | 1 | http |
-| OBJ-4 | GREEN | 2 | http |
-| OBJ-4b | GREEN | 1 | http |
+| OBJ-4 | GREEN | 5 | http |
+| OBJ-4b | GREEN | 2 | http |
 | OBJ-4c | GREEN | 1 | ui |
 | OBJ-4d | GREEN | 4 | ui |
+| OBJ-4e | GREEN | 2 | http |
 | OBJ-5 | GREEN | 2 | http, ui |
 | OBJ-5b | GREEN | 1 | http |
 | OBJ-6 | GREEN | 1 | http |
@@ -239,7 +240,7 @@ IDs green: 720/720. Scenarios passing: 1400/1400.
 | OPS-11 | GREEN | 1 | http |
 | OPS-12 | GREEN | 3 | http |
 | OPS-12b | GREEN | 1 | http |
-| OPS-12c | GREEN | 6 | http |
+| OPS-12c | GREEN | 7 | http |
 | OPS-12d | GREEN | 2 | http |
 | OPS-12e | GREEN | 1 | http |
 | OPS-12f | GREEN | 1 | http |
@@ -258,6 +259,8 @@ IDs green: 720/720. Scenarios passing: 1400/1400.
 | OPS-18 | GREEN | 7 | http |
 | OPS-18b | GREEN | 1 | http |
 | OPS-18c | GREEN | 1 | http |
+| OPS-19 | GREEN | 4 | http |
+| OPS-19b | GREEN | 1 | http |
 | SYNC-1 | GREEN | 2 | http |
 | SYNC-2 | GREEN | 5 | http |
 | SYNC-2b | GREEN | 1 | http |
@@ -1121,6 +1124,11 @@ IDs green: 720/720. Scenarios passing: 1400/1400.
 | obj.feature | The first object gets z of 1 | PASS |
 | obj.feature | A new object lands above the highest z | PASS |
 | obj.feature | A supplied z is kept | PASS |
+| obj.feature | A new object takes the z freed by deleting the top | PASS |
+| obj.feature | A new object takes the z freed by lowering the top | PASS |
+| obj.feature | A rejected batch leaves the next z unchanged | PASS |
+| obj.feature | A new object above the z limit takes the limit | PASS |
+| obj.feature | A new object above a z stored beyond the limit takes the limit | PASS |
 | obj.feature | Equal z ties draw in ascending id order | PASS |
 | obj.feature | Bring to front places the object on top | PASS |
 | obj.feature | Send to back places the object at the bottom | PASS |
@@ -1205,6 +1213,11 @@ IDs green: 720/720. Scenarios passing: 1400/1400.
 | ops.feature | A note stored with control characters still moves | PASS |
 | ops.feature | An op id holding a control character is refused | PASS |
 | ops.feature | A revert puts back text stored with control characters | PASS |
+| ops.feature | An add with a z beyond the limit is refused | PASS |
+| ops.feature | A z at the limit is kept | PASS |
+| ops.feature | An update moving z beyond the limit is refused | PASS |
+| ops.feature | An object stored with a z beyond the limit still moves | PASS |
+| ops.feature | A revert puts back a z stored beyond the limit | PASS |
 | ops.feature | An update changes only the patched fields | PASS |
 | ops.feature | A props patch replaces all props | PASS |
 | ops.feature | A partial props patch is invalid | PASS |
