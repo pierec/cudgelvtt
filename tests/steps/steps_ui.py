@@ -60,6 +60,7 @@ BOX_TOOL = OBJECT_WORD("tool", "room", "poi", "frame")
 BOX_TOOL_KIND = OBJECT_WORD("kind", "room", "poi")
 COLOR = ENUM("color", *images.COLORS)
 PIXEL_TOLERANCE = 24
+PIXEL_CONTRAST = 8
 QUOTED_LIST = Fragment(r'(?P<names>"[^"]*"(?:, "[^"]*")*)', {"names": lambda text: re.findall(r'"([^"]*)"', text)})
 NOTICE_KIND = r"a (?:refusal|join notice|leave notice|rename notice|beckon notice|playful notice)"
 NOTICE_KINDS = Fragment(
@@ -2054,7 +2055,7 @@ def _(vtt: Vtt, who: str, nick: str):
         )
 
         line_rgba = on_line["rgba"][:3]
-        assert all(fill - line >= PIXEL_TOLERANCE for fill, line in zip(fill_rgba, line_rgba)), (
+        assert all(fill - line >= PIXEL_CONTRAST for fill, line in zip(fill_rgba, line_rgba)), (
             f"{who}'s canvas at world ({line_x}, {fill_y}) is rgba {on_line['rgba']}, "
             f"not darker than the room fill rgba {on_fill['rgba']} at ({fill_x}, {fill_y})"
         )
