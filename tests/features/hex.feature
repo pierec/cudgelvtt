@@ -223,8 +223,8 @@ Feature: Hexes
       Given a flat hex "Tile" at (100, 100) with size 40
       And Alice selected "Tile"
       When Alice holds the top-left handle of "Tile" at (91, 95) without releasing
-      Then Alice sees the flat hex guide of size 40
-      And Alice's size readout shows "49 × 42"
+      Then Alice's size readout shows "49 × 42"
+      And Alice sees the flat hex guide of size 40
       When Alice releases the mouse
       Then Alice sees the flat hex guide of size 49
       And Alice's drawn box for "Tile" runs from (91, 92.2058) to (140, 134.6410)
