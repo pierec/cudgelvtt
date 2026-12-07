@@ -726,10 +726,10 @@ def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float | None = Non
     vtt.seed(nick, objs.poi(props=props, **object_fields(vtt, x, y, w, h, z)))
 
 
-@given(rx("a POI {nick} at {at} sized {size}{z}{decor}{icon}", nick=QUOTED("nick"), at=POINT(), size=SIZE(), z=OPT(" with z ", INT("z")), decor=DECOR, icon=ICON))
-def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, z: int | None = None, decor: Decor | None = None, icon: str | None = None):
+@given(rx("a POI {nick} at {at} sized {size}{z}{decor}{icon}{inside}", nick=QUOTED("nick"), at=POINT(), size=SIZE(), z=OPT(" with z ", INT("z")), decor=DECOR, icon=ICON, inside=OPT(" inside ", QUOTED("parent"))))
+def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, z: int | None = None, decor: Decor | None = None, icon: str | None = None, parent: str | None = None):
     props = with_icon(outlined_props("poi", "rect", None, decor), icon)
-    vtt.seed(nick, objs.poi(props=props, **object_fields(vtt, x, y, w, h, z)))
+    vtt.seed(nick, objs.poi(props=props, **object_fields(vtt, x, y, w, h, z, parent=parent)))
 
 
 @given(rx("a{straight} line {nick}{clauses}{inside}", straight=STRAIGHT_WORD, nick=QUOTED("nick"), clauses=LINE_CLAUSES, inside=OPT(" inside ", QUOTED("parent"))))

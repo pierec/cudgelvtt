@@ -37,8 +37,8 @@ GENERATED_CHAMBER_NAME = re.compile(r"The \S+( \S+)+")
 CHAMBER_TITLE = re.compile(r'<h1 class="chamber-title">(.*?)</h1>', re.DOTALL)
 # A path the server serves nothing at, so a browser there is shown the 404 error page ([UI-94]).
 MISSING_PAGE = "/nowhere"
-TOOLS = ("pan", "select", "room", "frame", "poi", "note", "line", "beckon")
-TOOL_KEY_CODES = ("1", "2", "3", "Q", "W", "E", "R", "A")
+TOOLS = ("pan", "select", "room", "hex", "frame", "poi", "note", "line", "beckon")
+TOOL_KEY_CODES = ("1", "2", "3", "4", "Q", "W", "E", "R", "A")
 SNAP_KEY = "X"
 BOARD_KEY_CODES = (*TOOL_KEY_CODES, SNAP_KEY)
 TOOL_NAMES = Fragment(r"(?P<names>[A-Za-z]+(?:, [A-Za-z]+)*)")

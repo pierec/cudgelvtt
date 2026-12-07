@@ -80,7 +80,7 @@ class _SiblingPage(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:
         pass
 
-POPOVER_PARTS = ("w", "h", "shape", "icon", "weight", "dash", "double", "crossed", "color", "label", "front", "back", "delete")
+POPOVER_PARTS = ("w", "h", "shape", "orientation", "size", "icon", "weight", "dash", "double", "crossed", "color", "label", "front", "back", "delete")
 CHOICE_PARTS = ("weight", "dash", "icon")
 CHECKBOX_PARTS = ("double", "crossed")
 SWATCH_BUTTON = re.compile(r'^\s*- button "([^"]*)"', re.M)
@@ -125,7 +125,7 @@ def _name(role: Any, name: str) -> Callable[[Page], Locator]:
 
 LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "canvas": lambda page: page.locator("canvas").first,
-    **{f"tool.{tool}": _name("button", "POI" if tool == "poi" else tool) for tool in ("pan", "select", "room", "frame", "poi", "note", "line", "beckon")},
+    **{f"tool.{tool}": _name("button", "POI" if tool == "poi" else tool) for tool in ("pan", "select", "room", "hex", "frame", "poi", "note", "line", "beckon")},
     "help": _name("button", "help"),
     "help_dialog": _name("dialog", "help"),
     "help_close": lambda page: page.get_by_role("dialog", name="help", exact=True).get_by_role("button", name="close", exact=True),
@@ -149,6 +149,8 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "popover.h": lambda page: page.get_by_label("h", exact=True),
     "popover.label": lambda page: page.get_by_label("label", exact=True),
     "popover.shape": _name("combobox", "shape"),
+    "popover.orientation": _name("combobox", "orientation"),
+    "popover.size": lambda page: page.get_by_label("size", exact=True),
     "popover.color": lambda page: page.get_by_label("color", exact=True),
     "popover.weight": _name("group", "weight"),
     "popover.dash": _name("group", "dash"),
@@ -677,6 +679,9 @@ class Chamber:
 
     def model_meta(self) -> JSON:
         return self._seam("model.meta") or {}
+
+    def grid(self) -> JSON | None:
+        return self._seam("grid")
 
     def render_list(self) -> list[JSON]:
         return self._seam("renderList") or []
@@ -1329,7 +1334,9 @@ class Chamber:
         self.page.keyboard.type(text)
 
     def select_tool(self, tool: str) -> None:
-        self.loc(f"tool.{tool}").click()
+        button = self.loc(f"tool.{tool}")
+        expect_eventually(button.is_visible, ECHO_SECONDS, f"the {tool} tool button being visible")
+        button.click()
 
     def use_tool(self, tool: str) -> None:
         if self.tool() != tool:
@@ -2230,12 +2237,22 @@ class Chamber:
 
     def pick_popover_shape(self, shape: str) -> None:
         """Works with a native `<select>`, or with a custom combobox whose options are clicked."""
-        control = self.loc("popover.shape")
+        self.pick_popover_option("shape", shape, by_label=False)
+
+    def pick_popover_option(self, part: str, name: str, *, by_label: bool = True) -> None:
+        control = self.loc(f"popover.{part}")
         if control.evaluate("(element) => element.tagName") == "SELECT":
-            control.select_option(shape)
+            if by_label:
+                control.select_option(label=name)
+            else:
+                control.select_option(value=name)
         else:
             control.click()
-            self.page.get_by_role("option", name=shape, exact=True).click()
+            self.page.get_by_role("option", name=name, exact=True).click()
+
+    def popover_option_label(self, part: str) -> str:
+        control = self.loc(f"popover.{part}")
+        return control.evaluate("el => el.tagName === 'SELECT' ? el.selectedOptions[0]?.label ?? '' : el.textContent.trim()")
 
     def pick_popover_color(self, color: str = "#aa3366") -> str:
         self.loc("popover.color").fill(color)
