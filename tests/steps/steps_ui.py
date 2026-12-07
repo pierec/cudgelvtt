@@ -1985,7 +1985,8 @@ def _(vtt: Vtt, who: str):
 @when(rx("{who} pans {nick} off the board", who=WHO(), nick=QUOTED("nick")))
 def _(vtt: Vtt, who: str, nick: str):
     page = page_of(vtt, who)
-    page.pan("middle-drag", dx=1200, dy=0)
+    # Far enough to leave paint culling, not only the viewport: 1200px left the image inside cull margin.
+    page.pan("middle-drag", dx=4000, dy=0)
     assert not page.on_screen(page.render_center(vtt.objects.id_of(nick))), f"{nick!r} is still on {who}'s board"
 
 
@@ -2010,7 +2011,7 @@ def _(vtt: Vtt, who: str, nick: str, other: str):
 @when(rx("{who} pans {nick} back onto the board", who=WHO(), nick=QUOTED("nick")))
 def _(vtt: Vtt, who: str, nick: str):
     page = page_of(vtt, who)
-    page.pan("middle-drag", dx=-1200, dy=0)
+    page.pan("middle-drag", dx=-4000, dy=0)
     assert page.on_screen(page.render_center(vtt.objects.id_of(nick))), f"{nick!r} did not return to {who}'s board"
 
 
