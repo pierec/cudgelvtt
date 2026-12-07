@@ -568,6 +568,12 @@ def _(vtt: Vtt, who: str, w: int, h: int, color: str | None):
     assert reply.status == 201, f"upload failed: {reply.status} {reply.text}"
 
 
+@given(rx("{who} uploaded the {fixture} GIF fixture", who=WHO(), fixture=ENUM("fixture", *images.GIF_FIXTURE_NAMES)))
+def _(vtt: Vtt, who: str, fixture: str):
+    reply = upload_recorded(vtt, who, images.gif_fixture(fixture), "image/gif")
+    assert reply.status == 201, f"GIF upload failed: {reply.status} {reply.text}"
+
+
 @when(rx("{who} uploads a {w} by {h} {format} image", who=WHO(), w=INT("w"), h=INT("h"), format=IMAGE_FORMAT))
 def _(vtt: Vtt, who: str, w: int, h: int, format: str):
     upload_recorded(vtt, who, images.image_of(format, w, h), images.CONTENT_TYPES[format.upper()])

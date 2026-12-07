@@ -1847,6 +1847,14 @@ def _(vtt: Vtt):
     assert "paste an image" in text, f"the help does not explain pasting an image: {text!r}"
 
 
+def canvas_color_matches(page: Chamber, point: Point, color: str) -> bool:
+    expected = images.COLORS[color]
+    pixel = page.canvas_pixel(point)
+    assert "rgba" in pixel, f"cannot read {page.name}'s canvas at world {point}: {pixel.get('error')}"
+    actual = pixel["rgba"]
+    return all(abs(a - e) <= PIXEL_TOLERANCE for a, e in zip(actual, (*expected, 255)))
+
+
 def expect_canvas_color(page: Chamber, points: Callable[[], list[Point]], color: str, what: str) -> None:
     expected = images.COLORS[color]
 
@@ -1861,6 +1869,18 @@ def expect_canvas_color(page: Chamber, points: Callable[[], list[Point]], color:
         return True
 
     expect_eventually(painted, RECEIVE_SECONDS, what)
+
+
+def expect_canvas_color_for(page: Chamber, object_id: str, color: str, seconds: float) -> None:
+    deadline = time.monotonic() + seconds
+    while True:
+        point = page.render_center(object_id)
+        pixel = page.canvas_pixel(point)
+        assert "rgba" in pixel, f"cannot read {page.name}'s canvas at world {point}: {pixel.get('error')}"
+        assert canvas_color_matches(page, point, color), f"{page.name}'s canvas at world {point} did not stay {color}: {pixel['rgba']}"
+        if time.monotonic() >= deadline:
+            return
+        time.sleep(0.02)
 
 
 def inset_corners(corners: list[Point], inset: float) -> list[Point]:
@@ -1886,6 +1906,70 @@ def _(vtt: Vtt, who: str, color: str, nick: str):
     page = page_of(vtt, who)
     object_id = vtt.objects.id_of(nick)
     expect_canvas_color(page, lambda: [page.render_center(object_id)], color, f"{who}'s canvas showing {color} at the center of {nick!r}")
+
+
+@given(rx("{who} records decoded GIF frame paints", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).record_gif_frame_paints()
+
+
+@then(rx("{who}'s {which} decoded GIF frame interval is at least {milliseconds} ms", who=WHO(), which=ENUM("which", "first", "second"), milliseconds=INT("milliseconds")))
+def _(vtt: Vtt, who: str, which: str, milliseconds: int):
+    page = page_of(vtt, who)
+    index = 0 if which == "first" else 1
+    def enough_paints() -> list[float] | None:
+        times = page.gif_frame_paint_times()
+        return times if len(times) >= index + 2 else None
+
+    paints = expect_eventually(enough_paints, RECEIVE_SECONDS, f"{who}'s {which} decoded GIF frame interval")
+    interval = paints[index + 1] - paints[index]
+    assert interval >= milliseconds, f"{who}'s {which} decoded GIF frame interval was {interval:.0f} ms, before {milliseconds} ms"
+
+
+@then(rx("{who}'s canvas shows {color} at the center of {nick} within {milliseconds} ms", who=WHO(), color=COLOR, nick=QUOTED("nick"), milliseconds=INT("milliseconds")))
+def _(vtt: Vtt, who: str, color: str, nick: str, milliseconds: int):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of(nick)
+    expect_eventually(
+        lambda: canvas_color_matches(page, page.render_center(object_id), color),
+        milliseconds / 1000,
+        f"{who}'s canvas showing {color} at the center of {nick!r} within {milliseconds} ms",
+    )
+
+
+@then(rx("{who}'s canvas keeps {color} at the center of {nick} for {seconds} seconds", who=WHO(), color=COLOR, nick=QUOTED("nick"), seconds=NUM("seconds")))
+def _(vtt: Vtt, who: str, color: str, nick: str, seconds: float):
+    expect_canvas_color_for(page_of(vtt, who), vtt.objects.id_of(nick), color, seconds)
+
+
+@given(rx("{who}'s GIF decoding fails as {mode}", who=WHO(), mode=QUOTED("mode")))
+def _(vtt: Vtt, who: str, mode: str):
+    assert mode in ("no decoder", "before the first frame", "after the second frame"), f"unknown GIF decoding failure {mode!r}"
+    page_of(vtt, who).fail_gif_decoding(mode)
+
+
+@when(rx("{who} hides her document", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).set_document_hidden(True)
+
+
+@when(rx("{who} shows her document", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).set_document_hidden(False)
+
+
+@when(rx("{who} pans {nick} off the board", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = page_of(vtt, who)
+    page.pan("middle-drag", dx=1200, dy=0)
+    assert not page.on_screen(page.render_center(vtt.objects.id_of(nick))), f"{nick!r} is still on {who}'s board"
+
+
+@when(rx("{who} pans {nick} back onto the board", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = page_of(vtt, who)
+    page.pan("middle-drag", dx=-1200, dy=0)
+    assert page.on_screen(page.render_center(vtt.objects.id_of(nick))), f"{nick!r} did not return to {who}'s board"
 
 
 @then(rx("{who}'s canvas shows {color} {n} units inside each corner of {nick}", who=WHO(), color=COLOR, n=NUM("n"), nick=QUOTED("nick")))

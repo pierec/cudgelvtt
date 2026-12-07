@@ -786,6 +786,9 @@ class Chamber:
         sx, sy = self.world_to_screen(point)
         return 0 <= sx <= box["width"] and 0 <= sy <= box["height"]
 
+    def on_screen(self, point: Point) -> bool:
+        return self._on_screen(point)
+
     def screen_point(self, point: Point) -> Point:
         """Viewport coordinates of a world point: `worldToScreen` is canvas-relative, the mouse is not."""
         placed = self._eval(_SCREEN_POINT, list(point))
@@ -880,6 +883,68 @@ class Chamber:
 
     def image_failures(self, file: str) -> list[JSON]:
         return [r for r in self.image_responses if r["url"].endswith(f"/img/{file}") and r["status"] != 200]
+
+    def record_gif_frame_paints(self) -> None:
+        self._eval(
+            """() => {
+              if (globalThis.__gifFramePaints) return;
+              globalThis.__gifFramePaints = [];
+              const original = CanvasRenderingContext2D.prototype.drawImage;
+              let previous;
+              CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
+                if (typeof VideoFrame !== "undefined" && image instanceof VideoFrame && image !== previous) {
+                  previous = image;
+                  globalThis.__gifFramePaints.push(performance.now());
+                }
+                return original.call(this, image, ...args);
+              };
+            }"""
+        )
+
+    def gif_frame_paint_times(self) -> list[float]:
+        return [float(value) for value in self._eval("() => globalThis.__gifFramePaints || []")]
+
+    def fail_gif_decoding(self, mode: str) -> None:
+        """Install a test-only WebCodecs fault before the next page's scripts run."""
+        script = f"""(() => {{
+          const mode = {json.dumps(mode)};
+          if (mode === "no decoder") {{
+            Object.defineProperty(globalThis, "ImageDecoder", {{ value: undefined, configurable: true }});
+            return;
+          }}
+          const Native = globalThis.ImageDecoder;
+          if (!Native) {{
+            globalThis.__gifDecoderProbeError = "Chromium has no native ImageDecoder to wrap";
+            return;
+          }}
+          const failAt = mode === "before the first frame" ? 0 : 2;
+          globalThis.ImageDecoder = class extends Native {{
+            decode(options) {{
+              if (options.frameIndex >= failAt) return Promise.reject(new RangeError("injected GIF decode failure"));
+              return super.decode(options);
+            }}
+          }};
+        }})()"""
+        self.context.add_init_script(script)
+        self.reload()
+        problem = self._eval("() => globalThis.__gifDecoderProbeError")
+        assert not problem, problem
+
+    def set_document_hidden(self, hidden: bool) -> None:
+        self._eval(
+            """(hidden) => {
+              if (!globalThis.__gifVisibilityProbe) {
+                globalThis.__gifVisibilityProbe = { hidden: false };
+                Object.defineProperty(document, "hidden", {
+                  configurable: true,
+                  get: () => globalThis.__gifVisibilityProbe.hidden,
+                });
+              }
+              globalThis.__gifVisibilityProbe.hidden = hidden;
+              document.dispatchEvent(new Event("visibilitychange"));
+            }""",
+            hidden,
+        )
 
     def upload(self, content: bytes, content_type: str) -> Reply:
         """Upload through this tab's own session, as the member the page joined as."""
