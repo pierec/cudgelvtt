@@ -117,6 +117,13 @@ def _(vtt: Vtt, who: str, nick: str, w: float, h: float):
     expect_eventually(resized, RECEIVE_SECONDS, f"{who} receiving an update of {nick!r} to {w} by {h}")
 
 
+@when(rx("{who} adds an image {nick} at {at} sized {size} referencing that upload", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE()))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float, h: float):
+    assert vtt.last_upload is not None, "no upload has been made"
+    uploaded = vtt.last_upload["reply"].json
+    vtt.add_object(who, nick, objs.image(file=uploaded["file"], natural_w=uploaded["natural_w"], natural_h=uploaded["natural_h"], x=x, y=y, w=w, h=h))
+
+
 @when(rx("{who} adds an image {nick} referencing that upload", who=WHO(), nick=QUOTED("nick")))
 def _(vtt: Vtt, who: str, nick: str):
     assert vtt.last_upload is not None, "no upload has been made"

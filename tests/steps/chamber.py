@@ -894,15 +894,23 @@ class Chamber:
               CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
                 if (typeof VideoFrame !== "undefined" && image instanceof VideoFrame && image !== previous) {
                   previous = image;
-                  globalThis.__gifFramePaints.push(performance.now());
+                  globalThis.__gifFramePaints.push({ at: performance.now(), timestamp: image.timestamp });
                 }
                 return original.call(this, image, ...args);
               };
             }"""
         )
 
-    def gif_frame_paint_times(self) -> list[float]:
-        return [float(value) for value in self._eval("() => globalThis.__gifFramePaints || []")]
+    def gif_frame_paints(self) -> list[JSON]:
+        return list(self._eval("() => globalThis.__gifFramePaints || []"))
+
+    def first_gif_frame_elapsed(self) -> float | None:
+        return self._eval(
+            """() => {
+              const paints = globalThis.__gifFramePaints || [];
+              return paints.length ? performance.now() - paints[0].at : null;
+            }"""
+        )
 
     def fail_gif_decoding(self, mode: str) -> None:
         """Install a test-only WebCodecs fault before the next page's scripts run."""

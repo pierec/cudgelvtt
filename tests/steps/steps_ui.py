@@ -1917,13 +1917,37 @@ def _(vtt: Vtt, who: str):
 def _(vtt: Vtt, who: str, which: str, milliseconds: int):
     page = page_of(vtt, who)
     index = 0 if which == "first" else 1
-    def enough_paints() -> list[float] | None:
-        times = page.gif_frame_paint_times()
-        return times if len(times) >= index + 2 else None
+    def enough_paints() -> list[JSON] | None:
+        paints = page.gif_frame_paints()
+        return paints if len(paints) >= index + 2 else None
 
     paints = expect_eventually(enough_paints, RECEIVE_SECONDS, f"{who}'s {which} decoded GIF frame interval")
-    interval = paints[index + 1] - paints[index]
+    interval = paints[index + 1]["at"] - paints[index]["at"]
     assert interval >= milliseconds, f"{who}'s {which} decoded GIF frame interval was {interval:.0f} ms, before {milliseconds} ms"
+
+
+@then(rx("{who}'s decoded GIF frames show two full red-green-blue sequences", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+
+    def full_sequences() -> list[JSON] | None:
+        paints = page.gif_frame_paints()
+        return paints if len(paints) >= 6 else None
+
+    paints = expect_eventually(full_sequences, RECEIVE_SECONDS, f"{who}'s two full decoded GIF sequences")
+    expected = [0, 100000, 200000, 0, 100000, 200000]
+    actual = [paint["timestamp"] for paint in paints[:6]]
+    assert actual == expected, f"{who}'s decoded GIF source sequence was {actual}, expected {expected}"
+
+
+@when(rx("{milliseconds} ms of {who}'s first decoded GIF frame has passed", milliseconds=INT("milliseconds"), who=WHO()))
+def _(vtt: Vtt, milliseconds: int, who: str):
+    page = page_of(vtt, who)
+    expect_eventually(
+        lambda: (elapsed is not None and elapsed >= milliseconds) if (elapsed := page.first_gif_frame_elapsed()) is not None else False,
+        RECEIVE_SECONDS,
+        f"{milliseconds} ms of {who}'s first decoded GIF frame passing",
+    )
 
 
 @then(rx("{who}'s canvas shows {color} at the center of {nick} within {milliseconds} ms", who=WHO(), color=COLOR, nick=QUOTED("nick"), milliseconds=INT("milliseconds")))
@@ -1963,6 +1987,24 @@ def _(vtt: Vtt, who: str, nick: str):
     page = page_of(vtt, who)
     page.pan("middle-drag", dx=1200, dy=0)
     assert not page.on_screen(page.render_center(vtt.objects.id_of(nick))), f"{nick!r} is still on {who}'s board"
+
+
+@when(rx("{who} pans {nick} off the board leaving {other} on it", who=WHO(), nick=QUOTED("nick"), other=QUOTED("other")))
+def _(vtt: Vtt, who: str, nick: str, other: str):
+    page = page_of(vtt, who)
+    nick_id = vtt.objects.id_of(nick)
+    other_id = vtt.objects.id_of(other)
+    nick_center = page.render_center(nick_id)
+    other_center = page.render_center(other_id)
+    nick_screen = page.screen_point(nick_center)
+    other_screen = page.screen_point(other_center)
+    # Pan so nick crosses the left edge while other stays on screen.
+    dx = -(nick_screen[0] + 80)
+    if other_screen[0] + dx < 40:
+        dx = 200
+    page.pan("middle-drag", dx=dx, dy=0)
+    assert not page.on_screen(page.render_center(nick_id)), f"{nick!r} is still on {who}'s board"
+    assert page.on_screen(page.render_center(other_id)), f"{other!r} also left {who}'s board"
 
 
 @when(rx("{who} pans {nick} back onto the board", who=WHO(), nick=QUOTED("nick")))
