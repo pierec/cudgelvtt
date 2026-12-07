@@ -7,8 +7,8 @@ from pytest_bdd import given, then, when
 from steps import objects as objs
 from steps.harness import ECHO_TOLERANCE, approx, expect_eventually
 from steps.rx import ENUM, NUM, OPT, POINT, QUOTED, SIZE, VERTICES, WHO, parse_points, rx
-from steps.steps_common import VALID_KINDS, batch_with_missing_room, decorations_of, expect_fields, expect_rejected, label_offset_of, op_events_since_mark, points_match, valid_object_of
-from steps.vtt import JSON, Vtt
+from steps.steps_common import VALID_KINDS, batch_with_missing_room, decorations_of, expect_applied, expect_fields, expect_rejected, label_offset_of, op_events_since_mark, points_match, valid_object_of
+from steps.vtt import JSON, PostedOp, Vtt
 
 RECEIVE_SECONDS = 5.0
 KIND = ENUM("kind", *VALID_KINDS)
@@ -117,12 +117,28 @@ def _(vtt: Vtt, who: str, nick: str, w: float, h: float):
     expect_eventually(resized, RECEIVE_SECONDS, f"{who} receiving an update of {nick!r} to {w} by {h}")
 
 
+def add_object_through_browser_session(vtt: Vtt, who: str, nick: str, obj: JSON) -> None:
+    obj["id"] = vtt.objects.id_of(nick)
+    op = objs.add_op(obj)
+    reply = vtt.chamber_page(who).post_op(op)
+    vtt.note_reply(reply)
+    vtt.op_replies.append(reply)
+    vtt.posted_ops.append(PostedOp(who, op, reply))
+    expect_applied(reply)
+    vtt.objects.note_op(op)
+
+
 @when(rx("{who} adds an image {nick} at {at} sized {size} referencing that upload", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE()))
 def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float, h: float):
     assert vtt.last_upload is not None, "no upload has been made"
     uploaded = vtt.last_upload["reply"].json
+    image = objs.image(file=uploaded["file"], natural_w=uploaded["natural_w"], natural_h=uploaded["natural_h"], x=x, y=y, w=w, h=h)
+    member = vtt.members.get(who)
+    if who in vtt.chamber_pages and (member is None or member.chamber != vtt.current_chamber):
+        add_object_through_browser_session(vtt, who, nick, image)
+        return
     author = who if vtt.member(who).chamber is not None else vtt.helper.name
-    vtt.add_object(author, nick, objs.image(file=uploaded["file"], natural_w=uploaded["natural_w"], natural_h=uploaded["natural_h"], x=x, y=y, w=w, h=h))
+    vtt.add_object(author, nick, image)
 
 
 @when(rx("{who} adds an image {nick} referencing that upload", who=WHO(), nick=QUOTED("nick")))

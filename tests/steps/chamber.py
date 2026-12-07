@@ -954,6 +954,15 @@ class Chamber:
             hidden,
         )
 
+    def post_op(self, op: JSON) -> Reply:
+        """Post one op through this tab's own session, as the member the page joined as."""
+        response = self.context.request.post(
+            f"{self.vtt.server.base}{self.vtt.current_chamber.path}/ops",
+            data=json.dumps(op),
+            headers={"Content-Type": "application/json"},
+        )
+        return Reply(response.status, {k.lower(): v for k, v in response.headers.items()}, response.body())
+
     def upload(self, content: bytes, content_type: str) -> Reply:
         """Upload through this tab's own session, as the member the page joined as."""
         response = self.context.request.post(f"{self.vtt.server.base}{self.vtt.current_chamber.path}/img", data=content, headers={"Content-Type": content_type})
