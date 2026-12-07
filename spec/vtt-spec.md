@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.122.
+Status: v0.123.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -68,10 +68,11 @@ Non-goals for v1 (the explicit cut line):
 | board | The chamber as one seat shows it: its committed objects with this seat's pending changes over them, laid out at the seat's view |
 | obol       | Server-generated token granting entry to one chamber; names it    |
 | danake     | Operator-set token that opens a new chamber when chamber creation is gated ([CONF-8]); a sibling of the obol, the coin paid to the ferryman to open a chamber |
-| object     | Anything placed in a chamber (room, frame, line, image, note, POI) |
+| object     | Anything placed in a chamber (room, hex, frame, line, image, note, POI) |
 | room       | Container object, outlined by a preset shape or a drawn polygon   |
-| frame      | Labelled border that groups rooms and objects; a room in it keeps its own children |
-| container  | A room or a frame: an object that others may name as their parent |
+| hex        | A regular six-sided container object, flat-top or pointy-top |
+| frame      | Labelled border that groups rooms, hexes and objects; rooms and hexes keep their own children |
+| container  | A room, hex or frame: an object that others may name as their parent |
 | POI        | Point of interest: a labelled mark, such as a door, statue or altar, drawn as a point, a rect, an ellipse or a polygon |
 | icon       | A symbol drawn on a POI, one of a fixed set ([OBJ-15c])           |
 | line       | Two-ended connector whose ends are free or attached to objects    |
@@ -115,7 +116,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [ARCH-6b] Storage concepts (files, pages, SQL) MUST NOT appear in the core or the web adapter, including in the fields of domain types.
 - [ARCH-7] The domain model is canonical; wire JSON is a derived mapping defined at the adapter boundary.
 - [ARCH-8] (tombstone) withdrawn: the server holds no wall or outline geometry, so nothing needs a second implementation ([ARCH-10]).
-- [ARCH-10] Outline geometry ([ROOM-10b], [ROOM-10f]), containment rules ([ROOM-2], [ROOM-2b], [ROOM-3b], [ROOM-3c], [FRAME-2], [FRAME-3], [FRAME-3b]) and line paths exist only in the client; the server's parent rules ([OPS-14], [OPS-15]) and a frame delete's release ([FRAME-7]) read kinds and parents only.
+- [ARCH-10] Outline geometry ([ROOM-10b], [ROOM-10f]), containment rules ([ROOM-2], [ROOM-2b], [ROOM-3b], [ROOM-3c], [FRAME-2], [FRAME-3], [FRAME-3b]) and line paths exist only in the client; the server's parent rules ([OPS-14], [OPS-15]) and a frame delete's release ([FRAME-7]) read kinds and parents only; the server checks hex proportions ([OBJ-19b]), not outline or lattice geometry ([HEX-1], [HEX-6]).
 - [ARCH-9] Config values, the clock, and id/random generation are supplied to the core from outside.
 - [ARCH-11] The client names its seat's issued, unsettled ops and the rules that settle, resend and discard them after §TERM's *outbox*; the posted op is its in-flight part and the ops not yet posted are described as unposted.
 - [ARCH-12] The existing note light-markup parser moves unchanged into the client's framework-free domain, where note layout, label layout and plain-label readers share it ([UI-93], [UI-93c]); no label-specific parser is added. Font, measurement, wrapping and placement stay in note and label layout.
@@ -247,7 +248,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [BECKON-9b] The acting seat lights its own target at the click, without waiting for the server's answer.
 - [BECKON-9c] Once the server accepts a beckon, the acting seat shows `You beckon to <subject>` in the playful notice stream, and that line cannot be activated.
 - [BECKON-9d] A beckon that is refused or fails to reach the server shows the acting seat no confirmation and one transient notice, "Beckon failed.".
-- [BECKON-10] A beckon's subject is `a spot` for a point; for an object it is `the <label>` with the label's one plain line as [UI-93c] says, that line as written when it starts with `the ` in any case, and `the <kind>` when the label has no such line, with kinds named `room`, `POI`, `line`, `note` and `image` ([UI-61]).
+- [BECKON-10] A beckon's subject is `a spot` for a point; for an object it is `the <label>` with the label's one plain line as [UI-93c] says, that line as written when it starts with `the ` in any case, and `the <kind>` when the label has no such line, with kinds named `room`, `hex`, `POI`, `line`, `note` and `image` ([UI-61]).
 - [BECKON-10b] Each seat composes the subject from its own board; no notice text appears in the request or the event.
 - [BECKON-10c] A beckoned `id` that is not on the receiving seat's board is treated as a point at the centre of the sent box.
 - [BECKON-11] Activating a received beckon's notice pans the view so the centre of the sent box lies at the centre of the canvas, leaving the zoom unchanged.
@@ -263,17 +264,17 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-1c] On `add`, `parent` defaults to empty, `rot` to 0, and `z` per [OBJ-4]; every other object field and every prop of the object's kind is required.
 - [OBJ-1b] The world y axis grows downward; north is up. An object's anchor is the top-left corner of its unrotated bounding box and its center is `(x + w/2, y + h/2)`.
 - [OBJ-2] Coordinates are floats in abstract world units; fractional values round-trip without loss.
-- [OBJ-2b] A parented object's `x,y` is relative to its parent's anchor; an object in a room in a frame is two levels deep, and its world anchor adds the room's and the frame's ([FRAME-1]).
-- [OBJ-3] The grid is square, with a fixed period of 10 world units, a square; it is not chamber meta, and no op changes it.
+- [OBJ-2b] A parented object's `x,y` is relative to its parent's anchor; an object under a room or hex in a frame is two levels deep, and its world anchor adds both container anchors ([FRAME-1]).
+- [OBJ-3] The square grid has a fixed period of 10 world units, a square. The square and hex guides are seat-local, not chamber meta, and no op changes their settings ([HEX-5]).
 - [OBJ-3b] (tombstone) withdrawn: the square is fixed ([OBJ-3]), so there is no grid period to change.
 - [OBJ-4] On `add`, a missing `z` is assigned `max(z)+1` over live objects, or 1 in an empty chamber.
 - [OBJ-4b] On `add`, a supplied `z` is kept as given.
-- [OBJ-4c] Within rooms, and within the objects other than rooms, frames among them, objects with equal `z` order by ascending `id`, identically on all clients.
+- [OBJ-4c] Within the room and hex layer, and separately within the layer above it, objects with equal `z` order by ascending `id`, identically on all clients.
 - [OBJ-4d] Reordering is a `z` patch; the UI offers exactly bring-to-front (`max(z)+1`) and send-to-back (`min(z)-1`).
 - [OBJ-4e] A `z` that [OBJ-4] assigns is clamped to −9007199254740991 to 9007199254740991, the range [OPS-19] allows, so a new object above an object at that limit takes the limit itself and ties by `id` ([OBJ-4c]).
 - [OBJ-5] Notes and images MAY have a non-zero `rot`, clockwise on screen, around the object's center.
-- [OBJ-5b] Rooms, frames, lines and POIs MUST have `rot == 0`.
-- [OBJ-6] Kinds are `room`, `frame`, `line`, `image`, `note`, `poi`.
+- [OBJ-5b] Rooms, hexes, frames, lines and POIs MUST have `rot == 0`.
+- [OBJ-6] Kinds are `room`, `hex`, `frame`, `line`, `image`, `note`, `poi`.
 - [OBJ-7] `room` props: `shape` (rect | ellipse | poly), `label`, fill `color`, and `points` when `shape` is `poly` ([OBJ-16]). (Umbrella ID over the prop set.)
 - [OBJ-8] (tombstone) withdrawn: shapes are POIs ([OBJ-15]).
 - [OBJ-9] `note` props: `text`, `color`, font `size` in CSS pixels at 100% zoom ([UI-1b]), `wrap` (boolean). (Umbrella ID over the prop set.)
@@ -308,33 +309,35 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-15b] A `point` POI has `w` and `h` of 0; its `x`, `y` is the point.
 - [OBJ-15c] A POI MAY carry `icon`, one of `circle`, `square`, `triangle`, `diamond`, `star` and `cross`, whatever its `shape`; omitted means none.
 - [OBJ-16] A polygon's `points` are its vertices in drawing order, each `{"x", "y"}` a fraction in [0,1] of the object's `w × h` box: 3 to 64 of them ([OPS-10z]).
-- [OBJ-17] Rooms, frames, POIs, lines and images MAY carry `label_at` `{"dx", "dy"}`, the offset in world units of their drawn label from its default position; omitted means no offset.
+- [OBJ-17] Rooms, hexes, frames, POIs, lines and images MAY carry `label_at` `{"dx", "dy"}`, the offset in world units of their drawn label from its default position; omitted means no offset.
 - [OBJ-18] `frame` props: `weight` (hair | fine | bold), `dash` (solid | dashed | dotted), `color` and `label`. (Umbrella ID over the prop set.)
+- [OBJ-19] `hex` props are `orientation` (`flat` or `pointy`), `label`, and fill `color`; `label_at` is optional per [OBJ-17].
+- [OBJ-19b] A hex has positive `w` and `h`. Its longer span is its tip-to-tip size: `w` for `flat`, `h` for `pointy`. The shorter span divided by the longer span differs from `√3/2` by at most `1e-9`. The server checks the resulting object without rewriting its dimensions.
 
 ## ROOM — Room semantics
 
 Containment:
 
-- [ROOM-1] Rooms and frames are the only containers; the hierarchy is at most two levels deep: frame, room, object ([FRAME-1]).
-- [ROOM-1b] A room's parent is empty or a frame, never a room or another kind ([OPS-14], [OPS-15]).
-- [ROOM-2] "Inside" means the object's center point lies within the room's outline; points on the boundary are inside.
-- [ROOM-2b] A line is inside a room when both its ends, at their resolved positions, lie within the room's outline; its bends play no part.
+- [ROOM-1] Rooms, hexes and frames are the only containers; the hierarchy has at most two parent links: ordinary object → room or hex → frame ([FRAME-1]).
+- [ROOM-1b] A room's or hex's parent is empty or a frame, never a room, hex or another kind ([OPS-14], [OPS-15]).
+- [ROOM-2] "Inside" means the object's center point lies within the room's or hex's outline; points on the boundary are inside.
+- [ROOM-2b] A line is inside a room or hex when both its ends, at their resolved positions, lie within the room's or hex's outline; its bends play no part.
 - [ROOM-3] The client computes parenting at creation and at drop-end, never mid-drag.
-- [ROOM-3b] The drop-parent of an object other than a room or a frame is the smallest room containing it by area, else per [FRAME-3b]; a room's and a frame's follow [FRAME-3] and [FRAME-3c].
-- [ROOM-3c] Drop-parent ties resolve to the topmost by `z`.
-- [ROOM-3d] Dragging an object out of every room and frame unparents it.
-- [ROOM-3e] Dropping a room inside a larger room never makes it that room's child: it is world-parented, or the child of a frame that contains it ([FRAME-3]).
+- [ROOM-3b] A dropped object other than a room, hex or frame takes the eligible room or hex that contains it with the smallest bounding-box area, or falls back per [FRAME-3b]; a POI snapped to a room outline instead takes that room ([UI-26g]). Rooms, hexes and frames follow [FRAME-3] and [FRAME-3c].
+- [ROOM-3c] Drop-parent ties resolve to the topmost by `z`, then `id` ([OBJ-4c]).
+- [ROOM-3d] Dragging an object out of every room, hex and frame unparents it.
+- [ROOM-3e] Dropping a room or hex inside another room or hex never makes it its child: it is world-parented, or the child of a frame that contains it ([FRAME-3]).
 - [ROOM-4] A patch changing `parent` MUST carry `{parent, x, y}` together, with coordinates against the new parent's anchor or the world.
-- [ROOM-5] Moving a room is one op on the room; its children's stored coordinates do not change and their world positions follow.
+- [ROOM-5] Moving a room or hex is one op on that container; its children's stored coordinates do not change and their world positions follow.
 - [ROOM-6] (tombstone) withdrawn: deleting a room no longer frees its children; it deletes them ([ROOM-6c]).
 - [ROOM-6b] (tombstone) withdrawn: a room's children are no longer converted and patched; they are deleted with the room ([ROOM-6c], [ROOM-6d]).
-- [ROOM-6c] Deleting a room deletes each object whose `parent` is that room in the same op, with one seq and one `op` event.
-- [ROOM-6d] A room delete's event carries the ids of the children it deleted in `deleted`: at the event's top level for a plain delete and on the delete in `op.ops` for a batch; clients remove those objects from their projection when they apply the event.
-- [ROOM-6e] Rooms are never children of rooms: a room drawn inside a deleted room is world-parented or in a frame, and survives ([ROOM-1b], [ROOM-3e]).
-- [ROOM-7] Shrinking a room leaves children outside its walls parented; a resize that keeps the room's anchor leaves their coordinates unchanged ([ROOM-7b]).
-- [ROOM-7b] A resize or a polygon edit ([UI-28] to [UI-28c]) that moves a container's anchor, a room's or a frame's, sends the container's patch, then an `update` of `{parent, x, y}` for each of its children, naming the parent it has and offset against the anchor's move so that no child moves in the world, as one batch ([SYNC-12], [ROOM-4]); it is one undo step ([UNDO-3]).
-- [ROOM-8] A room's children render above every room, whatever their `z`.
-- [ROOM-8b] Rooms render below every POI, note, image, line and frame, whatever their `z`.
+- [ROOM-6c] Deleting a room or hex deletes each object whose `parent` is that container in the same op, with one seq and one `op` event.
+- [ROOM-6d] A room or hex delete's event carries the ids of the children it deleted in `deleted`: at the event's top level for a plain delete and on the delete in `op.ops` for a batch; clients remove those objects from their projection when they apply the event.
+- [ROOM-6e] Rooms and hexes are never children of rooms or hexes: a visually overlapping peer is world-parented or in a frame and survives ([ROOM-1b], [ROOM-3e]).
+- [ROOM-7] Shrinking a room or hex leaves children outside its walls parented; a resize that keeps the container's anchor leaves their coordinates unchanged ([ROOM-7b]).
+- [ROOM-7b] A resize or a polygon edit ([UI-28] to [UI-28c]) that moves a container's anchor, a room's, hex's or frame's, sends the container's patch, then an `update` of `{parent, x, y}` for each of its children, naming the parent it has and offset against the anchor's move so that no child moves in the world, as one batch ([SYNC-12], [ROOM-4]); it is one undo step ([UNDO-3]).
+- [ROOM-8] A room's or hex's children render above every room and hex, whatever their `z`.
+- [ROOM-8b] Rooms and hexes render below every POI, note, image, line and frame, whatever their `z`.
 
 Outlines:
 
@@ -372,21 +375,21 @@ Outlines:
 Containment:
 
 - [FRAME-1] A frame's children may be rooms and any objects other than frames; a frame never has a parent, so frames never nest ([OPS-14], [OPS-15]).
-- [FRAME-2] An object is inside a frame as [ROOM-2] and [ROOM-2b] say for a room, with the frame's box as its outline; a room is inside a frame when its center is.
-- [FRAME-3] A room's drop-parent is the smallest frame containing it by area, the topmost by `z` on a tie, or none ([ROOM-3]).
-- [FRAME-3b] An object other than a room or a frame that no room contains takes the smallest frame containing it as its drop-parent, the topmost by `z` on a tie; an object in a room belongs to a frame only through that room.
+- [FRAME-2] An object is inside a frame as [ROOM-2] and [ROOM-2b] say for a room, with the frame's box as its outline; a room or hex is inside a frame when its center is.
+- [FRAME-3] A room's or hex's drop-parent is the smallest frame containing it by area, the topmost by `z` on a tie, or none ([ROOM-3]).
+- [FRAME-3b] An object other than a room, hex or frame that no room or hex contains takes the smallest frame containing it as its drop-parent, the topmost by `z` on a tie; an object in a room or hex belongs to a frame only through that container.
 - [FRAME-3c] A frame's drop-parent is always the world, whether it is moved, pasted or duplicated.
 - [FRAME-4] Drawing a frame adopts each world-parented room and object, other than a frame, that is inside it: the `add` and one `update` of `{parent, x, y}` per adopted object, against the frame's anchor, are one batch ([SYNC-12], [ROOM-4]).
 - [FRAME-4b] Drawing a frame leaves every object that already has a parent, in a room or in another frame, where it is.
 - [FRAME-4c] Pasting, duplicating or moving a frame adopts nothing.
-- [FRAME-5] Moving a frame is one op on the frame; the stored coordinates of its children and of its rooms' children do not change, and their world positions follow.
+- [FRAME-5] Moving a frame is one op on the frame; the stored coordinates of its children and of its rooms' and hexes' children do not change, and their world positions follow.
 - [FRAME-6] Resizing a frame leaves its children its children, including those its new box leaves outside, and takes in no new ones; a resize that moves its anchor keeps them in place ([ROOM-7b]).
-- [FRAME-7] Deleting a frame deletes only the frame: in the same op, each object whose `parent` is that frame becomes world-parented at its world position, and a room keeps its own children.
+- [FRAME-7] Deleting a frame deletes only the frame: in the same op, each object whose `parent` is that frame becomes world-parented at its world position, and a room or hex keeps its own children.
 - [FRAME-7b] A frame delete's event carries each release in `effects` as `{id, patch: {parent: "", x, y}}`, with `x, y` the object's world anchor: at the event's top level for a plain delete and on that delete in `op.ops` for a batch ([SYNC-11b]); clients apply effects as given ([LINE-4b]).
 
 Rendering:
 
-- [FRAME-8] Frames render with POIs, notes, lines and images, above every room, ordered among them by `z`, then `id` ([OBJ-4c], [ROOM-8b]).
+- [FRAME-8] Frames render with POIs, notes, lines and images, above every room and hex, ordered among them by `z`, then `id` ([OBJ-4c], [ROOM-8b]).
 - [FRAME-9] The client draws a frame label's first line in its box's top edge, starting near its left end, and its later lines below the first inside the frame. The whole label block sits over the frame's paper patch and is offset per [UI-31c].
 - [FRAME-10] A new frame's defaults are weight `fine`, dash `dashed`, color #4a4036 and an empty label.
 
@@ -400,6 +403,20 @@ Hits and gestures:
 - [FRAME-14b] A frame's weight, dash, color or label changed in its popover is sent as one `update`.
 - [FRAME-15] Dragging a rectangle with the frame tool adds a frame with that box on release, snapped per [UI-8b] and adopting per [FRAME-4]; a click without a drag adds nothing ([UI-24e]).
 - [FRAME-16] While a frame delete is unconfirmed, the board marks only the frame as deleting, none of its children ([UI-71b], [UI-71c]).
+
+## HEX — Hexes
+
+- [HEX-1] A hex fills its six-vertex outline with its color and centers its label block on its box center, offset per [OBJ-17]. The flat-top outline in box fractions is `(0,½) (¼,0) (¾,0) (1,½) (¾,1) (¼,1)`, clockwise; pointy-top is `(½,0) (1,¼) (1,¾) (½,1) (0,¾) (0,¼)`. Hits, line attachment and line clipping use the drawn outline under the existing rules; an empty box corner is not part of the hex.
+- [HEX-2] The hex tool offers orientation, Size and fill color. Its defaults are flat-top, size 40 world units, and `#d9d2c3`; a stamp has an empty label. Tool options follow [UI-33c] to [UI-33e] and [UI-33h].
+- [HEX-3] A click with the hex tool selects a hex if the click hits it; otherwise it stamps one hex of the tool's settings with its center at the click before snapping. A drag stamps nothing. Selection, returning to Select, and Shift follow [UI-24f] to [UI-24r].
+- [HEX-4] Stamping, moving, resizing, pasting or duplicating a hex never takes in existing objects. A copy retains any descendants it carried under [UI-34i]. Ordinary objects placed or dropped in a hex can become its children under [ROOM-3b].
+- [HEX-5] The board draws one guide. An active object-move gesture uses the grabbed object's guide: its orientation and size for a hex, the square guide otherwise. Outside such a gesture, the hex tool uses its own settings; another placing tool uses the square guide. With neither override, [HEX-5b] applies. The guide does not change merely because snap is off.
+- [HEX-5b] Without a guide override, the first hex in selection order supplies its orientation and size for the hex guide; without a selected hex, the board shows the square guide. A hex resize holds its pre-gesture guide until release, then uses the resulting size.
+- [HEX-6] For each orientation and size, one cell's box has world top-left `(0,0)`. For cell box `w × h`, the flat-top lattice adds integer combinations of `(3w/4,h/2)` and `(0,h)` to that cell's center; the pointy-top lattice adds integer combinations of `(w/2,3h/4)` and `(w,0)`. Pan, zoom and parent anchors do not move the lattice in the world.
+- [HEX-7] With snap on, a stamp or hex-led move snaps the lead hex's unsnapped world center to the nearest center of its lattice by Euclidean distance, taking the smaller world `y`, then the smaller world `x`, on a tie. With snap off the position is free. Preview and release use the same rule; [UI-62c] still holds the snap preference from the start of a drag.
+- [HEX-8] A hex handle resize keeps the opposite box corner fixed and uses the aspect-locked corner rule of [UI-38] with the hex's regular ratio. It never snaps. Existing children keep their parent and world positions under [ROOM-7b].
+- [HEX-9] One selected hex offers fill color, label, front, back and delete. Size is changed with handles; orientation is not edited in the selected-object popover. Color and label edits are ordinary updates.
+- [HEX-10] A paste with a pointer on the board uses [UI-34d] and [UI-34e], applying [HEX-7] if the lead is a hex. With snap on and a hex lead, a duplicate or off-board paste takes the lead's nearest cell and adds the down-right neighbor vector of [HEX-6]: `(3w/4,h/2)` for flat-top, `(w/2,3h/4)` for pointy-top. Other copied roots keep their offsets from the lead. In all other cases the existing off-board and duplicate offsets and snapping apply.
 
 ## CORR — Corridor anchoring
 
@@ -470,11 +487,11 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-10g] Reject `unknown_kind`: a `kind` outside [OBJ-6].
 - [OPS-10h] Reject `immutable_field`: a patch naming `id` or `kind`.
 - [OPS-10i] (tombstone) withdrawn: the grid period is no longer chamber meta ([OBJ-3]); a `grid_period` in a `meta` patch is an unknown field ([OPS-10o]).
-- [OPS-10j] Reject `rotation_not_allowed`: non-zero `rot` on a room, frame, line or POI.
+- [OPS-10j] Reject `rotation_not_allowed`: non-zero `rot` on a room, hex, frame, line or POI.
 - [OPS-10k] (tombstone) withdrawn: replaced by [OPS-10w].
 - [OPS-10l] Reject `parent_without_coordinates`: a patch with `parent` lacking `x` or `y`.
 - [OPS-10m] (tombstone) withdrawn: doors are replaced by features, which carry no number.
-- [OPS-10n] Reject `invalid_size`: `w` or `h` not zero on a line or a `point` POI, or not positive on any other object.
+- [OPS-10n] Reject `invalid_size`: `w` or `h` not zero on a line or a `point` POI, or not positive on any other object, or hex dimensions failing [OBJ-19b].
 - [OPS-10o] Reject `invalid_payload`: malformed JSON, a missing required field, a wrong type, an unknown field, an unknown enum value, a non-finite number, or an unknown op type.
 - [OPS-10p] (tombstone) withdrawn: replaced by [OPS-10x].
 - [OPS-10q] Reject `unknown_image`: an image `file` that is not an upload stored in this chamber.
@@ -495,15 +512,15 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-12e] [OPS-8] and [OPS-8c] apply to a batch as a whole: its `op_id` and `age_ms` belong to the batch, and its ops carry neither.
 - [OPS-12f] Reject `invalid_payload`: a `batch` whose `ops` is empty, that holds a `meta`, `batch` or `revert` op, or that holds an op carrying `op_id`, `age_ms` or `effects`.
 - [OPS-13] Reject `invalid_payload` ([OPS-10]): a line's `decorations` naming the same value more than once.
-- [OPS-14] Reject `parent_not_container` ([OPS-10]): an object other than a frame whose `parent` does not name a live room or frame.
-- [OPS-15] Reject `invalid_parent` ([OPS-10]): a frame with a non-empty `parent`, or a room whose `parent` names a live room.
+- [OPS-14] Reject `parent_not_container` ([OPS-10]): an object other than a frame whose `parent` does not name a live room, hex or frame.
+- [OPS-15] Reject `invalid_parent` ([OPS-10]): a frame with a non-empty `parent`, or a room or hex whose `parent` names a live room or hex.
 - [OPS-16] A `revert` names the `seq` of an applied op other than a `meta`, and puts back every object that op changed as it was just before that op applied: its target or every op of a batch, every effect and every deleted id. It applies as one op with one seq.
 - [OPS-16b] Each object, live or deleted, reflects the last op that added, changed or deleted it; an object a revert puts back reflects the op it reflected just before the reverted op.
 - [OPS-16c] Reject `revert_superseded`: a `revert` when any object the named op changed no longer reflects what it reflected just after that op applied ([OPS-16b]).
 - [OPS-16d] Reject `revert_expired`: a `revert` naming a seq whose revert record the server does not hold ([MEM-1m]), such as a `meta` op's, one not yet applied, one dropped from the records, or one applied before the chamber last loaded.
 - [OPS-16e] A `revert` is validated per [OPS-10], apart from [OPS-18] and [OPS-19] ([OPS-18c], [OPS-19b]), against the objects as it leaves them, and judged once on that end state: by [MEM-1j] as a batch is, and by [MEM-1a], which rejects it with `object_quota_exceeded` only when it leaves more objects than allowed and more than before it.
 - [OPS-16f] Any member may revert any op, whoever applied it.
-- [OPS-16g] A `revert` first puts back every object that existed before the named op, then deletes each object that did not, as a `delete` of it would delete it at that moment: a room takes the objects whose parent it still is, a frame releases the children it still holds, and line ends still attached to it are freed, except on lines the revert also removes ([ROOM-6c], [FRAME-7], [LINE-4], [LINE-4e]).
+- [OPS-16g] A `revert` first puts back every object that existed before the named op, then deletes each object that did not, as a `delete` of it would delete it at that moment: a room or hex takes the objects whose parent it still is, a frame releases the children it still holds, and line ends still attached to it are freed, except on lines the revert also removes ([ROOM-6c], [FRAME-7], [LINE-4], [LINE-4e]).
 - [OPS-16h] Reject `kind_mismatch`: a `revert` that would put back an object with a different `kind` than it has now ([OPS-4]).
 - [OPS-17] Reject `invalid_payload` ([OPS-10]): an `add` whose object `id` is not a uuid, of any version, written as 32 lowercase hexadecimal digits in groups of 8, 4, 4, 4 and 12 joined by hyphens.
 - [OPS-18] Reject `invalid_payload` ([OPS-10]): an `add` or `update`, alone or in a batch, that carries a note `text` or a `label` holding a control character other than tab and line feed (U+0000 to U+0008, U+000B to U+001F, U+007F to U+009F) or a line or paragraph separator (U+2028, U+2029).
@@ -518,7 +535,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [SYNC-2] On connect the first event is `snapshot`: `{client_id, meta: {name, skull}, seq, objects[], peers[]}`. `seq` is 0 before any op has applied, and `peers` includes the connecting client.
 - [SYNC-2b] Each applied op appears in the snapshot or as a later event for a connecting subscriber, exactly one of the two.
 - [SYNC-3b] An `op` event's `op` is the op as applied, including any server-assigned `z`.
-- [SYNC-3] Subsequent `op` events arrive in seq order without gaps, each with SSE `id: <seq>` and data `{seq, client_id, op, effects, deleted}`; `effects` and `deleted` are empty arrays unless a delete converted line ends, released a frame's children or deleted children ([LINE-4b], [FRAME-7b], [ROOM-6d]); a batch carries its effects and deleted ids in its ops ([SYNC-11b]).
+- [SYNC-3] Subsequent `op` events arrive in seq order without gaps, each with SSE `id: <seq>` and data `{seq, client_id, op, effects, deleted}`; `effects` and `deleted` are empty arrays unless a delete converted line ends, released a frame's children or deleted a room's or hex's children ([LINE-4b], [FRAME-7b], [ROOM-6d]); a batch carries its effects and deleted ids in its ops ([SYNC-11b]).
 - [SYNC-3c] A `revert`'s `op` event carries the `op_id`, `type` and `seq` it was sent with, plus `ops`, what it applied: an `add` with the whole object for each object it re-adds; an `update` naming the object's `kind`, with the top-level fields it put back, `props` whole, for each object it changed; and `delete`s that together remove every object it removes, each carrying its own `effects` and `deleted` ids as in a batch ([SYNC-11b]); the adds and updates come before the deletes ([OPS-16g]). The event's `effects` lists `{id, points}` for each line whose ends alone it put back ([LINE-4b]), applied after `ops`.
 - [SYNC-4] `presence` events carry `{status, client_id, name, count}`; `status` is `join`, `leave`, or `rename`.
 - [SYNC-5] The server emits an SSE comment line roughly every `keepalive_seconds`.
@@ -561,7 +578,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [SYNC-16] A seat's outbox holds every op it has issued until it settles: one in-flight op awaiting its answer or echo and the unposted ops waiting behind it ([SYNC-10], [SYNC-13]).
 - [SYNC-16b] Only an unposted op in the outbox MAY be discarded; the in-flight op is never discarded, and a settled op has left the outbox ([SYNC-10]).
 - [SYNC-16c] When an unposted `update` in the outbox is followed by another unposted `update` of the same object, the later op replaces both and carries the union of their patches, the later value winning per top-level field, with `props` as one field and `parent`, `x` and `y` as one group ([OPS-3], [OPS-9b], [ROOM-4]).
-- [SYNC-16d] An unposted `add` and `delete` naming the same id cancel in the outbox; when the add names a room or a frame, every unposted add whose `parent` names it, directly or through a cancelled room, is discarded with them ([OPS-14]).
+- [SYNC-16d] An unposted `add` and `delete` naming the same id cancel in the outbox; when the add names a room, hex or frame, every unposted add whose `parent` names it, directly or through a cancelled room or hex, is discarded with them ([OPS-14]).
 - [SYNC-16e] An op discarded from the outbox is settled at once: it is never posted, retried, given `age_ms`, remembered by [OPS-8], or revived by a resync; its marks and chip count end immediately ([UI-78]) and its action leaves no history step ([UNDO-16]).
 - [SYNC-16f] An op from another seat never enters this seat's outbox, so it never causes a discard ([OPS-9b]); another tab is a different seat.
 - [SYNC-16g] An in-flight op and any `meta`, `batch` or `revert` op stay in the outbox until they settle; they are never discarded, merged, or used to merge another op ([OPS-7], [SKULL-13], [SYNC-12]).
@@ -580,7 +597,7 @@ Undo is a client feature built on the `revert` op: each seat keeps its own steps
 - [UNDO-6] Undoing an `update` restores the patched fields to their values just before that update applied.
 - [UNDO-7] Undoing a `delete` re-adds the object with its original `id`, `z`, `props`, and position.
 - [UNDO-7b] (tombstone) withdrawn: undo no longer re-parents children from effects; it re-adds the children the delete removed ([UNDO-7d]).
-- [UNDO-7d] Undoing a room delete re-adds the room and every child listed in that delete's `deleted` ids, restoring each object's original id, parent, position, z and props.
+- [UNDO-7d] Undoing a room or hex delete re-adds the container and every child listed in that delete's `deleted` ids, restoring each object's original id, parent, position, z and props.
 - [UNDO-7c] Undoing a `delete` re-attaches each line end from that delete's `effects`.
 - [UNDO-7e] Undoing a frame delete re-adds the frame and returns each object that delete's `effects` released to the frame at its former position ([FRAME-7b]).
 - [UNDO-8] Redo re-applies the most recently undone step.
@@ -846,7 +863,7 @@ Chamber shell:
 +----------------------------------------------------------------------+
 | Cudgel VTT  The Sunken Vault ✎   3 connected                         |
 +----------------------------------------------------------------------+
-| [pan][select][room][POI][note][line][frame][beckon][snap]            |
+| [pan][select][room][hex][POI][note][line][frame][beckon][snap]            |
 +----------------------------------------------------------------------+
 |                         (infinite canvas)                            |
 | [+]                                                                  |
@@ -872,10 +889,10 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 
 ### Behaviors
 
-- [UI-1] Tools, in toolbar order, are pan, select/move, room, POI, note, line, frame, beckon.
+- [UI-1] Tools, in toolbar order, are pan, select/move, room, hex, POI, note, line, frame, beckon.
 - [UI-1b] The wheel zooms and a control resets the zoom to 100%, where one world unit is 4 CSS pixels, so a square ([OBJ-3]) is 40; a new view starts at 100% with integer screen offsets.
 - [UI-1c] Space-drag, middle-drag and right-drag pan the view; a right press on the canvas opens no context menu.
-- [UI-1d] Outside a text field and without Ctrl, Cmd or Alt, the keys `1`, `2`, `3`, `Q`, `W`, `E`, `R` and `A` choose the pan, select, room, POI, note, line, frame and beckon tool, by key position rather than the character typed.
+- [UI-1d] Outside a text field and without Ctrl, Cmd or Alt, the keys `1`, `2`, `3`, `4`, `Q`, `W`, `E`, `R` and `A` choose the pan, select, room, hex, POI, note, line, frame and beckon tool, by key position rather than the character typed.
 - [UI-1e] Each tool button with a key, and the `snap to grid` toggle ([UI-62b]), shows its key.
 - [UI-2] Dragging a rectangle with the room tool, or with the POI tool set to `rect`, `ellipse` or `polygon`, emits one `add` on release.
 - [UI-2b] The selected room, or `rect`, `ellipse` or `poly` POI, exposes typed `w/h` inputs, a shape picker and a fill color in its popover; a selected `point` POI exposes a shape picker and a fill color; a selected POI of any shape also exposes an icon picker ([UI-92]).
@@ -910,7 +927,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-68c] A press on an end handle of the one selected line grabs that end, even inside the drawn outline of the object the end is attached to ([UI-68]).
 - [UI-7b] The Delete or Backspace key and the popover delete the selection, with one `delete` per object ([SYNC-12]).
 - [UI-8] Grid snapping is a per-client preference: on by default, toggleable, not synced.
-- [UI-8b] With snapping on, creating, moving and resizing any object, Free line ends, and polygon vertices snap to grid intersections, except as [UI-8c] says for POIs, [UI-8d] for images, and [UI-38c] for resized images. Line bends never snap.
+- [UI-8b] With snapping on, creating, moving and resizing any object other than a hex, Free line ends, and polygon vertices snap to square grid intersections, except as [UI-8c] says for POIs, [UI-8d] for images, and [UI-38c] for resized images. Line bends never snap. Hexes follow [HEX-7] and [HEX-8].
 - [UI-8c] With snapping on, creating, moving and resizing a POI, and moving its polygon vertices, snap to the half-grid: the grid lines and the lines halfway between them. A moved POI snaps its top-left corner, except as [UI-8e] says.
 - [UI-8d] With snapping on, creating and moving an image snap its top-left corner to the half-grid, except as [UI-8e] says.
 - [UI-8e] With snapping on, a `rect` or `ellipse` POI or an image that is moved, pasted, duplicated or dropped as a file snaps its center to the half-grid, instead of its top-left corner, along each axis on which its size is less than one square. Along any other axis, and for a `poly` POI, its top-left corner snaps. Drawing, resizing and polygon vertices are unaffected.
@@ -933,8 +950,9 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-86e] Back or Escape on the "Pay the Ferryman" step returns to the join-or-open choice, with focus on "Open a New Chamber".
 - [UI-11] Required states: join failure message, disconnected banner, resyncing indicator, and a transient notice for any rejected op. (Umbrella ID over the four states.)
 - [UI-12] User-supplied text (chamber names, display names, labels, note text) renders as text and is never interpreted as HTML, in both server-rendered pages and the client; note text is interpreted only as [OBJ-9f] to [OBJ-9i] and [OBJ-9n] to [OBJ-9p] say, and labels only as [UI-93] says.
-- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, with every room before every non-room object, each with world `center` and `corners` clockwise from the unrotated top-left; rooms and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; a POI with an `icon` includes `icon` as `{shape, x, y, size}`: the icon's name, the world point it is centered on, and its drawn width in world units; rooms, frames, POIs, lines and images with a non-empty label include the drawn `label` as `{text, x, y, size, width, height, lines}`, centered on a world position at the block's center, with `size` its plain body size, `text` its drawn lines joined by `\n`, a rule contributing an empty line, and each entry in `lines` `{text, x, y, size, width}` at the line's center, plus `heading: true` and `level`, 1 for `# ` or 2 for `## `, on a heading line, `rule: true` on a rule line, and `bold` as `[from, to]` character ranges of the drawn text, end exclusive, on a line with bold text; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices sampled along their curve, passing through each bend, and being exactly the two drawn end points for a line without bends; a line with the `double` decoration includes `rails`, two lists of world `{x, y}` vertices, one drawn on each side of its path; a line with the `crossed` decoration includes `ticks`, two segments each `[{x, y}, {x, y}]` in world coordinates, the one nearer the first end first; a line without that decoration has no `rails` or no `ticks`; notes include `lines`, the available `textWidth` and `textHeight`, and `clipped`, each line `{text, width, height}` with `text` the drawn text without markers, plus `heading: true` and `level`, 1 for `# ` or 2 for `## `, on a heading line, `centered: true` and `offset`, the distance from the text's left edge to the start of the drawn line in the units of `width`, on a centered line, `rule: true` on a rule line, and `bold` as `[from, to]` character ranges of the drawn text, end exclusive, on a line with bold text), `worldToScreen(x, y)`, `notices` (every transient notice except playful notices), `presenceNotices` (the shown playful notices of [PRES-8] to [PRES-8c], [SKULL-10] to [SKULL-14] and [BECKON-9] to [BECKON-9c], each `{name, text}` with `name` the member's display name; presence entries also carry `status` `join`, `leave` or `rename`; beckon entries carry `status` `beckon` and `own`, true for the acting seat's confirmation), `beckons` (the lit beckon targets, each `{name, id, x, y, w, h, own}` with the sent world box, `id` `null` for a point and for an id treated as a point ([BECKON-10c]), whose box is then the sent box's centre with `w` and `h` 0, and `own` true for the acting seat's own light), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `handles` (the world `{x, y}` of each handle drawn for the one selected object, empty unless exactly one object is selected), `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`), and `unconfirmed` (`{count, changed, deleting}`: the number of unconfirmed ops the chip counts, and the ids of the objects marked changed and marked deleting).
+- [UI-13] For testing, the client exposes a read-only `window.__vtt` with `model` (objects and meta), `renderList` (objects in draw order, with every room and hex before objects in the layer above, each with world `center` and `corners` clockwise from the unrotated top-left; rooms, hexes and `rect` and `poly` POIs include `outline` as world `{x, y}` vertices per [ROOM-10b] and [ROOM-10f], or for an ellipse, no vertices and `radii` `{x, y}` around `center`; a `point` POI's `center` is its point; a POI with an `icon` includes `icon` as `{shape, x, y, size}`: the icon's name, the world point it is centered on, and its drawn width in world units; rooms, hexes, frames, POIs, lines and images with a non-empty label include the drawn `label` as `{text, x, y, size, width, height, lines}`, centered on a world position at the block's center, with `size` its plain body size, `text` its drawn lines joined by `\n`, a rule contributing an empty line, and each entry in `lines` `{text, x, y, size, width}` at the line's center, plus `heading: true` and `level`, 1 for `# ` or 2 for `## `, on a heading line, `rule: true` on a rule line, and `bold` as `[from, to]` character ranges of the drawn text, end exclusive, on a line with bold text; lines include their resolved `ends` and the drawn `path` as world `{x, y}` vertices sampled along their curve, passing through each bend, and being exactly the two drawn end points for a line without bends; a line with the `double` decoration includes `rails`, two lists of world `{x, y}` vertices, one drawn on each side of its path; a line with the `crossed` decoration includes `ticks`, two segments each `[{x, y}, {x, y}]` in world coordinates, the one nearer the first end first; a line without that decoration has no `rails` or no `ticks`; notes include `lines`, the available `textWidth` and `textHeight`, and `clipped`, each line `{text, width, height}` with `text` the drawn text without markers, plus `heading: true` and `level`, 1 for `# ` or 2 for `## `, on a heading line, `centered: true` and `offset`, the distance from the text's left edge to the start of the drawn line in the units of `width`, on a centered line, `rule: true` on a rule line, and `bold` as `[from, to]` character ranges of the drawn text, end exclusive, on a line with bold text), `worldToScreen(x, y)`, `notices` (every transient notice except playful notices), `presenceNotices` (the shown playful notices of [PRES-8] to [PRES-8c], [SKULL-10] to [SKULL-14] and [BECKON-9] to [BECKON-9c], each `{name, text}` with `name` the member's display name; presence entries also carry `status` `join`, `leave` or `rename`; beckon entries carry `status` `beckon` and `own`, true for the acting seat's confirmation), `beckons` (the lit beckon targets, each `{name, id, x, y, w, h, own}` with the sent world box, `id` `null` for a point and for an id treated as a point ([BECKON-10c]), whose box is then the sent box's centre with `w` and `h` 0, and `own` true for the acting seat's own light), `undoDepth`, `redoDepth`, `selection`, `tool`, `view` (`{x, y, zoom}`), `snapping`, `handles` (the world `{x, y}` of each handle drawn for the one selected object, empty unless exactly one object is selected), `drawing` (the vertices of the polygon being drawn as world `{x, y}`, or `null`), and `sizeReadout` (the shown size readout as `{text, x, y}` with a world position, or `null`), and `unconfirmed` (`{count, changed, deleting}`: the number of unconfirmed ops the chip counts, and the ids of the objects marked changed and marked deleting).
 - [UI-13b] For testing, an `ellipse` POI's entry in `window.__vtt.renderList` has an empty `outline` and `radii` `{x, y}` of half its `w` and `h` around its `center` ([UI-13]).
+- [UI-13c] The testing view exposes the guide used for the board paint as `grid`: `{kind: "square", period}` or `{kind: "hex", orientation, size}`.
 - [UI-14] Entering the board under a lost-soul name ([CHAM-4f]) prompts for a display name unless the browser remembers one; dismissing the prompt keeps the current name.
 - [UI-14b] Entering the board under a lost-soul name applies the display name last chosen in the same browser, in any chamber, without a prompt; if that name is taken ([CHAM-5c]), the board prompts instead.
 - [UI-14d] A name refused as taken shows a message in the name prompt, which stays open.
@@ -959,10 +977,10 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-20] (tombstone) withdrawn: labels are edited in the popover ([UI-29]).
 - [UI-21] (tombstone) withdrawn: features carry free-text labels and no numbers, so nearby features are not told apart automatically.
 - [UI-21b] (tombstone) withdrawn: see [UI-21].
-- [UI-22] The client keeps at most 16 distinct swatch colors for lines and frames and 16 for rooms and POIs ([UI-22e]), compared ignoring case.
+- [UI-22] The client keeps at most 16 distinct swatch colors for lines and frames and 16 for rooms, hexes and POIs ([UI-22e]), compared ignoring case.
 - [UI-22b] A swatch row under every color input shows the swatch colors in two rows of eight, and clicking a swatch commits its color as the input would.
 - [UI-22c] Colors committed through a color input are kept per chamber in the browser's `localStorage`, keyed by chamber id, so they survive a reload and do not appear in other chambers; committing a color already in the swatch row, preset or not, stores nothing ([UI-47b]).
-- [UI-22e] Colors committed for lines and frames are kept apart from those committed for rooms and POIs: each swatch row shows only the committed colors of its own group.
+- [UI-22e] Colors committed for lines and frames are kept apart from those committed for rooms, hexes and POIs: each swatch row shows only the committed colors of its own group.
 - [UI-22d] Every swatch row begins with a `default color` swatch, kept apart from the swatch colors, showing the default color of the kind whose color the row sets, the selected object's or the active tool's ([UI-33]); clicking it commits that color as any swatch does.
 - [UI-23] (tombstone) withdrawn: the paintbrush tool is gone; object colors and props are edited in each object's popover or page.
 - [UI-23b] (tombstone) withdrawn: style pickup and application are gone with the paintbrush tool ([UI-23]).
@@ -972,9 +990,9 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-24c] With the room tool, a click on an object without a drag selects it and adds nothing, unless a polygon is being drawn ([UI-27c]).
 - [UI-24d] With the note tool, a click on a note selects it and adds nothing; a click anywhere else, including inside a room, still places a note.
 - [UI-24e] With the line or frame tool, a click without a drag adds nothing; a click on an object selects that object.
-- [UI-24f] With the room, frame, note, line or POI tool, a shift-click on an object that a click would select adds it to or removes it from the selection ([UI-7], [UI-7d]).
-- [UI-24g] After the room, frame, line, note or POI tool places an object, the select tool becomes active. A finished polygon counts as placed; an abandoned one, or a gesture that adds nothing, leaves the tool active.
-- [UI-24h] When a click with the room, frame, note, line or POI tool selects an object ([UI-24c] to [UI-24e]), the select tool becomes active.
+- [UI-24f] With the room, hex, frame, note, line or POI tool, a shift-click on an object that a click would select adds it to or removes it from the selection ([UI-7], [UI-7d]).
+- [UI-24g] After the room, hex, frame, line, note or POI tool places an object, the select tool becomes active. A finished polygon counts as placed; an abandoned one, or a gesture that adds nothing, leaves the tool active.
+- [UI-24h] When a click with the room, hex, frame, note, line or POI tool selects an object ([UI-24c] to [UI-24e]), the select tool becomes active.
 - [UI-24i] (tombstone) withdrawn: the `keep tool` toggle is replaced by holding Shift ([UI-24j]).
 - [UI-24j] A placement or selection made with Shift held keeps the active tool, so [UI-24g] and [UI-24h] do not apply to it; a shift-click on an object still changes the selection ([UI-24f]).
 - [UI-24k] A placing action selects its added objects as the only selection at the moment of the action, before the op's answer or any `add` event arrives ([UI-24l]); a placing action is a tool placement, a paste, a duplicate, an image drop or an image paste, and an image's selection holds the placeholder id from the drop or keypress ([UI-5d]).
@@ -986,7 +1004,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-24q] Once an image's add op is issued, its placeholder becomes the image's preview with the same id; edits after issue send ordinary `update` ops and leave the add op unchanged ([UI-38], [SYNC-12]).
 - [UI-24r] A later placing action takes the selection at its own moment even while an earlier action's op is still unanswered, so a run of placements never moves the selection back to an earlier one ([UI-24k], [UI-24l]).
 - [UI-25] While a room, POI or frame is being drawn with its tool, the client shows a size readout next to it.
-- [UI-25b] While a room, POI, frame, note or image is being resized with its handles, the client shows a size readout next to it.
+- [UI-25b] While a room, hex, POI, frame, note or image is being resized with its handles, the client shows a size readout next to it.
 - [UI-25c] The size readout reads `<w> × <h>` in world units, each rounded to the nearest whole unit, after any grid snapping (`40 × 30`).
 - [UI-25d] The size readout disappears when the gesture ends; it is never stored or sent.
 - [UI-26] With the POI tool set to `rect` or `ellipse`, a click places a POI of that shape and the tool's size ([UI-33b], [UI-33g]), centered on the click, or on the nearest half-grid intersection with snapping on ([UI-8c]), and parented per [ROOM-3].
@@ -1005,7 +1023,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-28b] Dragging the handle at the middle of an edge of the one selected `poly` room or POI inserts a vertex there and moves it, emitting one `update`; when that moves a room's anchor, its children's offsets join it in one batch ([ROOM-7b]).
 - [UI-28c] Double-clicking a vertex handle removes that vertex, emitting one `update`; when that moves a room's anchor, its children's offsets join it in one batch ([ROOM-7b]); a polygon with 3 vertices keeps them all.
 - [UI-28d] The one selected `poly` room or POI with 64 vertices ([OBJ-16]) shows no edge handles; its vertex handles stay.
-- [UI-29] The popover of one selected room, frame, POI, line or image offers a label field; a changed label is sent as one `update`.
+- [UI-29] The popover of one selected room, hex, frame, POI, line or image offers a label field; a changed label is sent as one `update`.
 - [UI-30] Dragging any part of the drawn label block of the one selected object moves only the label, emitting one `update` that sets `label_at` ([OBJ-17]).
 - [UI-30b] A drag that starts on the label of an object that is not selected moves the object.
 - [UI-30c] A dragged label does not snap to the grid.
@@ -1022,7 +1040,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-31c] A label with `label_at` is drawn offset by `(dx, dy)` world units from its default position.
 - [UI-32] The board's top bar shows the product's wordmark, which links to the landing page.
 - [UI-32b] The product's wordmark on the landing page, before and after the obol reveal, on a chamber's join page, and on the error pages ([UI-94], [UI-94b]) links to the landing page.
-- [UI-33] While the room, frame, POI or line tool is active, the popover shows that tool's options in place of the selection's properties, whether or not anything is selected.
+- [UI-33] While the room, hex, frame, POI or line tool is active, the popover shows that tool's options in place of the selection's properties, whether or not anything is selected.
 - [UI-33b] The tool options are a shape picker and a fill color for the room tool, and a shape picker, an icon picker ([UI-92]) and a fill color for the POI tool, each with a size (`w`, `h`) while the room tool is set to `rect` or `ellipse` or the POI tool to `rect` or `ellipse`; a weight picker, a dash picker, the `double` and `crossed` checkboxes ([UI-79]) and a color for the line tool; and a color, a weight picker and a dash picker for the frame tool; they offer no label, reordering or delete.
 - [UI-33c] Each object a tool places takes the options chosen for that tool, except that a dragged room or POI takes the dragged size ([UI-2]) and a polygon the box that fits its vertices ([UI-27b]).
 - [UI-33d] A tool's options start at its kind's defaults and hold until changed or the page is reloaded; they are never sent or stored, and editing a selected object's properties does not change them.
@@ -1034,28 +1052,28 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-34b] (tombstone) withdrawn: the copy lives on the system clipboard, so a reload keeps it ([UI-34m]).
 - [UI-34c] Ctrl/Cmd+C with nothing selected leaves the clipboard unchanged.
 - [UI-34d] Ctrl/Cmd+V adds each copied object as a new object with a new id and the copy's kind, size, rotation and props, keeping their arrangement, with the center of the box bounding the copied objects on the last pointer position over the board; a line is bounded by its ends.
-- [UI-34e] A pasted object lands as a dropped one does: snapped per [UI-8b] and [UI-26c], and parented per [ROOM-3]. Several pasted objects land as a group move drops them ([UI-37c], [UI-37d], [UI-37f]), with the first object copied as the dragged one.
-- [UI-34f] When the pointer is not over the board, the paste lands one square right of and below the copied objects.
+- [UI-34e] A pasted object lands as a dropped one does: snapped per [UI-8b], [UI-26c] and [HEX-10], and parented per [ROOM-3]. Several pasted objects land as a group move drops them ([UI-37c], [UI-37d], [UI-37f]), with the first copied root object as the dragged one.
+- [UI-34f] When the pointer is not over the board, the paste lands one square right of and below the copied objects, except per [HEX-10].
 - [UI-34g] Ctrl/Cmd+V with neither a copied object nor an image on the clipboard sends no op.
-- [UI-34h] The pasted objects become the only selection when the paste is made ([UI-24k], [UI-24n]), except children pasted with their room or frame ([UI-34i]).
-- [UI-34i] A copied room or frame carries its children as they were when copied, and a frame its rooms' children too; pasting adds the container, then each child under the new container at its copied relative position, a frame's rooms before their own children.
+- [UI-34h] The pasted objects become the only selection when the paste is made ([UI-24k], [UI-24n]), except children pasted with their room, hex or frame ([UI-34i]).
+- [UI-34i] A copied room, hex or frame carries its children as they were when copied, and a frame its rooms' and hexes' children too; pasting adds the container, then each child under the new container at its copied relative position, a frame's rooms and hexes before their own children.
 - [UI-34j] A pasted line end that was Attached, when copied, to an object outside the copy is Free at that object's world center at copy time, moved with the line.
 - [UI-34k] One paste is one undo step ([UNDO-3]), and each paste of the same copy adds new objects.
 - [UI-34l] During text entry, Ctrl/Cmd+C and Ctrl/Cmd+V act on the text, never on the board.
 - [UI-34m] Ctrl/Cmd+V pastes whatever was copied last, an object or an image: the copy is never sent or stored by the server, and it outlasts a reload.
-- [UI-34n] A copy pastes into any chamber, except that a copy holding an image, among its objects or below a copied room or frame, pasted in a chamber other than the one it was copied from sends no op and shows a transient notice.
-- [UI-34o] A pasted line end that was Attached, when copied, to an object in the copy, a room's children included, is attached to that object's pasted copy.
-- [UI-34p] A selected object whose room or frame, or whose room's frame, is also selected is copied only as that container's descendant.
+- [UI-34n] A copy pastes into any chamber, except that a copy holding an image, among its objects or below a copied room, hex or frame, pasted in a chamber other than the one it was copied from sends no op and shows a transient notice.
+- [UI-34o] A pasted line end that was Attached, when copied, to an object in the copy, descendants of copied containers included, is attached to that object's pasted copy.
+- [UI-34p] A selected object whose room, hex or frame, or whose room's or hex's frame, is also selected is copied only as that container's descendant.
 - [UI-35] A help button in the top bar opens a dialog that lists the keyboard shortcuts and explains that dropping an image file on the canvas or pasting an image adds it to the board ([UI-5], [UI-5b]); Esc or its close button dismisses it.
 - [UI-35b] The help lists the tool keys ([UI-1d]), `X` to toggle snap to grid ([UI-62b]), Space-, middle- and right-drag to pan and the wheel to zoom ([UI-1b], [UI-1c]), Delete or Backspace to delete, Shift held to keep the tool ([UI-24j]), Enter and Esc to finish and abandon a polygon, Enter to open the selected note's page ([UI-42c]) and Esc to finish editing it ([UI-42d]), Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo ([UNDO-13]), Ctrl/Cmd+C and Ctrl/Cmd+V to copy and paste ([UI-34], [UI-34d]), and Ctrl/Cmd+D to duplicate ([UI-48]).
 - [UI-36] With the select tool, a drag that starts where a click would hit no object ([UI-7c]), or would hit an unselected frame only through its interior ([FRAME-11b]), selects exactly the objects whose drawn outline, or a line's drawn path, lies wholly inside the dragged rectangle.
 - [UI-36b] Such a drag with Shift held adds those objects to the selection.
 - [UI-37] Dragging a selected object moves every selected object by the offset the dragged object moves.
 - [UI-37b] Dragging an object that is not selected moves only that object and makes it the only selection.
-- [UI-37c] In a group move, the dragged object snaps to the grid as it would if moved alone ([UI-8b], [UI-8c]), and the others keep their offsets from it.
+- [UI-37c] In a group move, the dragged object snaps to the grid as it would if moved alone ([UI-8b], [UI-8c], [HEX-7]), and the others keep their offsets from it.
 - [UI-37d] No object in a group move snaps to a room's outline ([UI-26c]).
-- [UI-37e] An object that follows another moved object gets no patch of its own: a child whose room or frame, or whose room's frame, is in the moved selection ([ROOM-5], [FRAME-5]), and a line with no Free end and no bends ([LINE-3b]).
-- [UI-37f] When a group move drops, each object it patches is parented per [ROOM-3] where it lands, with every moved room and frame at its new position.
+- [UI-37e] An object that follows another moved object gets no patch of its own: a child whose room, hex or frame, or whose room's or hex's frame, is in the moved selection ([ROOM-5], [FRAME-5]), and a line with no Free end and no bends ([LINE-3b]).
+- [UI-37f] When a group move drops, each object it patches is parented per [ROOM-3] where it lands, with every moved room, hex and frame at its new position.
 - [UI-37g] Moving a line moves its bends with it: by the same distance as its Free ends, or by the pointer's travel, unsnapped, when it has no Free end.
 - [UI-38] Dragging a resize handle of an image keeps the aspect ratio of its file, `natural_w : natural_h`, with the opposite corner in place: of the two sizes with that ratio whose width or whose height reaches the pointer, the image takes the larger.
 - [UI-38b] An image whose box has lost its file's aspect ratio takes that ratio again when resized with its handles.
@@ -1096,16 +1114,16 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-46p] While the note page is open, a legend at its foot, below its text field, lists the note markup as a member types it: `# Heading`, `## Smaller`, `**bold**`, `---`, `->center<-` and `\**kept**`, in that order and nothing else ([OBJ-9f] to [OBJ-9i], [OBJ-9n]).
 - [UI-46q] A click, double-click or press on the note page's legend neither ends the edit nor closes the page, and leaves the field's text, focus and caret as they were.
 - [UI-43] The default color of a note is #f2e3bd.
-- [UI-45] The client draws the grid after all room fills and before every other painted object, keeping its period ([OBJ-3]) and snapping ([UI-8b] to [UI-8e]) unchanged.
-- [UI-47] The swatch row of a room or POI starts with these 16 pastel colors in this order: #f3cdcd, #edbbbb, #e7acac, #e09e9e, #cdddf3, #bbcfed, #acc5e7, #9ebae0, #f3edcd, #ede4bb, #e7ddac, #e0d59e, #e4cdf3, #d8bbed, #ceace7, #c59ee0.
+- [UI-45] The client draws the active guide ([HEX-5]) after all room and hex fills and before every other painted object.
+- [UI-47] The swatch row of a room, hex or POI starts with these 16 pastel colors in this order: #f3cdcd, #edbbbb, #e7acac, #e09e9e, #cdddf3, #bbcfed, #acc5e7, #9ebae0, #f3edcd, #ede4bb, #e7ddac, #e0d59e, #e4cdf3, #d8bbed, #ceace7, #c59ee0.
 - [UI-47b] Committing a color already in the swatch row leaves its colors and their order unchanged.
 - [UI-47c] Committing a color absent from the swatch row puts it first, dropping the last color when the row already holds 16.
 - [UI-47d] The pastel colors and line inks are client constants shown in every chamber, including one whose `localStorage` holds no colors.
 - [UI-47e] The swatch row of a line or a frame starts with these 16 inks in this order: #171310, #2e2822, #6b5b45, #8a7a63, #5e2219, #8c3a2e, #a8553f, #a87a2c, #26323d, #3d5a80, #4f6470, #6f8796, #3b4a28, #5b6b3e, #7a8a55, #5e4a6e.
-- [UI-48] Ctrl/Cmd+D with one or more objects selected duplicates the selection: it adds each selected object as a new object with a new id and the copy's kind, size, rotation and props, keeping their arrangement, as a paste adds a copied object ([UI-34d]); a selected room or frame carries its children ([UI-34i]) and a line keeps an end attached to an object in the selection ([UI-34o], [UI-34p]). With nothing selected it sends no op ([UI-34c]).
+- [UI-48] Ctrl/Cmd+D with one or more objects selected duplicates the selection: it adds each selected object as a new object with a new id and the copy's kind, size, rotation and props, keeping their arrangement, as a paste adds a copied object ([UI-34d]); a selected room, hex or frame carries its children ([UI-34i]) and a line keeps an end attached to an object in the selection ([UI-34o], [UI-34p]). With nothing selected it sends no op ([UI-34c]).
 - [UI-48b] Duplicate takes its copy from the current selection: it neither reads nor changes the system clipboard, and a later Ctrl/Cmd+V still pastes whatever was copied last ([UI-34m]).
-- [UI-48c] The duplicate lands one square right of and below the originals ([UI-34f]); it uses no pointer position.
-- [UI-48d] A duplicate lands as a paste does: snapped per [UI-8b] and [UI-26c], parented per [ROOM-3], and, for several objects, as a group move drops them ([UI-37c], [UI-37d], [UI-37f]), with the first copied object as the dragged one.
+- [UI-48c] The duplicate lands one square right of and below the originals ([UI-34f]); it uses no pointer position, and a snapped hex lead follows [HEX-10].
+- [UI-48d] A duplicate lands as a paste does: snapped per [UI-8b], [UI-26c] and [HEX-10], parented per [ROOM-3], and, for several objects, as a group move drops them ([UI-37c], [UI-37d], [UI-37f]), with the first copied root object as the dragged one.
 - [UI-48e] The duplicated objects become the only selection when the duplicate is made ([UI-24k], [UI-24n]), except children duplicated with their room or frame ([UI-34h], [UI-34i]).
 - [UI-48f] One duplicate is one undo step ([UNDO-3]), and each duplicate of the same selection adds new objects ([UI-34k]).
 - [UI-48g] During text entry Ctrl/Cmd+D acts on the text, never on the board ([UI-34l]).
@@ -1123,10 +1141,10 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-59] A new line's defaults are weight `fine`, dash `solid`, no decorations, and color #4a4036.
 - [UI-79] The popover of a selected line offers a `double` and a `crossed` checkbox, each showing whether the line has that decoration and changing the line's `decorations` with one `update`.
 - [UI-60] With the room tool set to `rect` or `ellipse`, a click on empty board places a room of the tool's shape and size, centered on the click; with snapping on, its top-left corner is then snapped to the nearest grid intersection ([UI-8b]), keeping its size, so its far corner may fall between grid lines.
-- [UI-61] The popover is titled with what it edits: `placing <kind>` while a placing tool is active ([UI-33]), `selected <kind>` for one selected object, `selected <n> <kinds>` for several objects of one kind, and `selected <n> objects` otherwise; kinds are named `room`, `frame`, `POI`, `line`, `note` and `image`, and their plurals add `s`.
-- [UI-85] Under its title, the popover names where its subject is drawn: `beneath` for a room, and `atop` for a POI, note, line, image or frame ([ROOM-8], [ROOM-8b]). It shows for one selected object, for several selected objects that are all rooms or all non-rooms, and for the active placing tool instead of the selection ([UI-33]).
-- [UI-85b] A selection of rooms and other objects together shows no such line under the popover's title.
-- [UI-85c] The line's tooltip is `drawn beneath every POI, note, line, image and frame` under `beneath`, and `drawn atop every room` under `atop`.
+- [UI-61] The popover is titled with what it edits: `placing <kind>` while a placing tool is active ([UI-33]), `selected <kind>` for one selected object, `selected <n> <kinds>` for several objects of one kind, and `selected <n> objects` otherwise; kinds are named `room`, `hex`, `frame`, `POI`, `line`, `note` and `image`, and their plurals add `s`.
+- [UI-85] Under its title, the popover names where its subject is drawn: `beneath` for a room or hex, and `atop` for a POI, note, line, image or frame ([ROOM-8], [ROOM-8b]). It shows for one selected object, for several selected objects that share one layer, and for the active placing tool instead of the selection ([UI-33]).
+- [UI-85b] A selection spanning both layers shows no such line under the popover's title.
+- [UI-85c] The line's tooltip is `drawn beneath every POI, note, line, image and frame` under `beneath`, and `drawn atop every room and hex` under `atop`.
 - [UI-62] Right after the tool buttons, the tool bar shows a toggle button with the visible label `snap` and the accessible name `snap to grid`; it is pressed while snapping is on, and activating it toggles the snapping preference ([UI-8]).
 - [UI-62b] Outside a text field and without Ctrl, Cmd or Alt, the `X` key toggles the snapping preference ([UI-8]), by key position rather than the character typed; holding it down toggles once.
 - [UI-62c] Toggling snapping while a drag is under way leaves that drag snapping as it did at its press; the next press follows the new preference, and so does the next vertex of a polygon being drawn, which stays under way.
@@ -1151,7 +1169,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-70d] From the issue of an image's add op until its unconfirmed work ends, the pending image add and that op are two separate unconfirmed units ([UI-70c], [UI-71f], [UI-74]).
 - [UI-71] While an op is unconfirmed, the board marks each object it adds or updates as changed, whether the op is plain or a batch and whether it came from a gesture, a key or the popover.
 - [UI-71b] While an op is unconfirmed, the board marks each object it deletes as deleting, and still draws it until the delete is echoed or refused.
-- [UI-71c] While a room delete is unconfirmed, the board also marks as deleting each object whose `parent` is that room ([ROOM-6c]).
+- [UI-71c] While a room or hex delete is unconfirmed, the board also marks as deleting each object whose `parent` is that container ([ROOM-6c]).
 - [UI-71d] An unconfirmed delete marks no line whose end it would free ([LINE-4b]).
 - [UI-71e] An object that an unconfirmed op deletes is marked deleting, not changed, even when another unconfirmed op changes it.
 - [UI-71f] While an image add is unconfirmed, the board marks its placeholder or added object as changed from the drop or Ctrl+V ([UI-70c], [UI-5d], [UI-24q]).
@@ -1216,7 +1234,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-94] The 404 error page's main heading reads `A dead end. This path leads nowhere.`, whichever code the 404 carries ([API-4]).
 - [UI-94b] The 500 error page's main heading reads `The chamber will not open. Try again in a moment.`
 - *(informative)* The error pages are threshold pages. They show the hero, the `Cudgel VTT` wordmark, and one double-rule panel holding the status number, the heading and a way back to the landing page, with the version line beneath. They have no rivers, no source link, no privacy disclosure and no script, and they never repeat the request's path. Their copy lives in `vtt-visual-design.md`, and their look is reviewed through the `error-404` and `error-500` screenshots of `tools/shots.py`.
-- [UI-93] A room, frame, POI, line or image `label` is source text interpreted with the note markup of [OBJ-9f] to [OBJ-9j], [OBJ-9n] and [OBJ-9o]. Its tabs expand to the same spaces as in note text: enough spaces to reach the next multiple of four characters after markers are removed. It is drawn in the existing sans-serif label face, measured proportionally, including those spaces, at the kind's existing body size with its paper halo; headings are bold and keep [OBJ-9f]'s size order relative to that body size. Nothing else is interpreted.
+- [UI-93] A room, hex, frame, POI, line or image `label` is source text interpreted with the note markup of [OBJ-9f] to [OBJ-9j], [OBJ-9n] and [OBJ-9o]. Its tabs expand to the same spaces as in note text: enough spaces to reach the next multiple of four characters after markers are removed. It is drawn in the existing sans-serif label face, measured proportionally, including those spaces, at the kind's existing body size with its paper halo; headings are bold and keep [OBJ-9f]'s size order relative to that body size. Nothing else is interpreted.
 - [UI-93b] A non-empty label is drawn as one block with one line per source line, including blank and rule-only lines. Lines break nowhere else, never wrap or clip, and no lines are capped or hidden at any zoom. Each line is centered horizontally within the block; a rule takes one body-text line and spans the widest drawn line.
 - [UI-93c] A reader that needs one plain line from a label uses the first source line that is not a rule and whose marker-free drawn text trims to non-empty, with its outer spaces trimmed. If no such line exists, the label is treated as empty.
 - [UI-93d] The label field of [UI-29] is a textarea showing the label source and growing to fit it. Enter commits a changed label as one `update`; Shift+Enter inserts a line break without committing; Enter during IME composition does not commit.
@@ -1253,6 +1271,8 @@ Trace invariants, enforced by `make spec-coverage`:
 ---
 
 ## Decision log
+
+- v0.123: hexes are regular, labelled containers stamped with their own tool (4), in flat-top or pointy-top orientation. The board shows one seat-local guide for the current action or selection; stamps and moves honor snap and use a world-fixed hex lattice. Hexes share the room layer and its child behavior without nesting inside rooms or one another. Resize is free and leaves children in place. Hex-led copies use the copied geometry and step one hex cell for a snapped duplicate or off-board paste. Rooms and hexes compete for new children by box area, making the existing room comparison explicit. The new kind extends the existing object format without a schema or chamber-meta change (ADR 0075). Added [OBJ-19], [OBJ-19b], §HEX and [UI-13c]; extended the existing containment, tool, label, sync, copy and undo rules.
 
 - v0.122: animated GIF ownership and test scope are clarified. Within one seat, duplicate objects referencing one canonical file share the current frame, finite-run progress, decoder/current/next retention and queue identity. A duplicate added during a visible run joins its current frame. Off-screen release and fresh-run restart happen only when the file's last visible object leaves; one duplicate leaving does not interrupt another. Many-GIF cadence is normatively best effort: independent deadlines can each cause a full-board paint, with no visible-animation cap, dirty-rectangle renderer or numerical cadence or latency gate. The finite scenario now observes the complete repeated sequence, the visibility scenario consumes a known part of a frame before hiding, and the cache scenario waits for actual decoded playback before counting requests; these strengthen evidence without changing the approved behavior. Added [ARCH-16f], [UI-96i]; reworded [ARCH-16c], [ARCH-16d], [UI-96e].
 - v0.121: animated GIFs already accepted as image uploads now advance on the existing board canvas where secure WebCodecs GIF decoding works. Each seat decodes and schedules independently, with no playback op, signal, server state or persisted state. Decoded frame durations and application-owned deadlines drive playback, with a 100 ms floor for delays of at most 10 ms. A finite run plays the initial sequence plus `repetitionCount` repeats and rests on its final frame. Leaving the culled view releases an unfinished run and starts a fresh full run on return, including a fresh finite repetition allowance; finished and failed images keep their last frame. Document hiding instead pauses the same run and resumes its remaining delay without catching up. Only canonical `.gif` names trigger an explicit fetch, after ordinary static loading and with magic-byte verification. Unsupported or initially undecodable GIFs stay static, and later failure silently freezes the last decoded frame. The existing ticker gains delayed wakes, one board-wide FIFO bounds decode bursts, active playback retains only current/next frames and redecodes loops, and many-GIF cadence remains best effort with full-board paints and no numerical performance gate. No op, wire, storage, package dependency or server change (ADR 0074). Added [ARCH-16] to [ARCH-16e], [UI-96] to [UI-96h].
