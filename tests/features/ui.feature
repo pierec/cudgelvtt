@@ -21,9 +21,9 @@ Feature: User interface
       | line       |
       | beckon     |
 
-  @UI-1 @ui
+  @UI-1 @hex @ui
   Scenario: The tool bar orders the tools
-    Then Alice's tool bar shows the tools pan, select, room, POI, note, line, frame, beckon in that order
+    Then Alice's tool bar shows the tools pan, select, room, hex, POI, note, line, frame, beckon in that order
 
   @UI-1b @ui
   Scenario: The wheel zooms the view
@@ -3863,7 +3863,7 @@ Feature: User interface
     When Alice selects "Hall, A"
     Then the popover names no layer
 
-  @UI-85c @mapping @ui
+  @UI-85c @mapping @hex @ui
   Scenario Outline: The popover's layer explains itself on hover
     Given a rect room "Hall" at (40, 40) sized 40 by 20
     And a POI "Altar" at (160, 40) sized 10 by 10
@@ -3873,7 +3873,7 @@ Feature: User interface
     Examples:
       | names | tooltip                                              |
       | Hall  | drawn beneath every POI, note, line, image and frame |
-      | Altar | drawn atop every room                                |
+      | Altar | drawn atop every room and hex                        |
 
   @UI-33 @decorations @curves @mapping @ui
   Scenario: A placing tool's options replace the selection's properties
