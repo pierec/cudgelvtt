@@ -1704,6 +1704,104 @@ Feature: User interface
     And an image "Map" referencing that upload at (40, 40) sized 150 by 25
     Then Alice's canvas shows red 5 units inside each corner of "Map"
 
+  @UI-96 @ui
+  Scenario: An animated GIF advances on the canvas
+    Given Alice uploaded the infinite 200 ms red-green-blue GIF fixture
+    And an image "Motion" referencing that upload at (40, 40) sized 64 by 64
+    Then Alice's canvas shows red at the center of "Motion"
+    And Alice's canvas shows green at the center of "Motion"
+    And Alice's canvas shows blue at the center of "Motion"
+
+  @UI-96 @ui
+  Scenario: Each seat starts an independent GIF run
+    Given Alice uploaded the finite 1000 ms red-blue GIF fixture
+    And an image "Motion" referencing that upload at (40, 40) sized 64 by 64
+    Then Alice's canvas shows blue at the center of "Motion"
+    When Bob opens the board
+    Then Bob's canvas shows red at the center of "Motion"
+    And Bob's canvas shows blue at the center of "Motion"
+    And Bob sent no op during the gesture
+
+  @UI-96b @ui
+  Scenario: GIF playback follows decoded frame durations
+    Given Alice records decoded GIF frame paints
+    And Alice uploaded the unequal-duration red-green-blue GIF fixture
+    And an image "Motion" referencing that upload at (40, 40) sized 64 by 64
+    Then Alice's canvas shows red at the center of "Motion"
+    And Alice's canvas shows green at the center of "Motion"
+    And Alice's canvas shows blue at the center of "Motion"
+    And Alice's first decoded GIF frame interval is at least 350 ms
+    And Alice's second decoded GIF frame interval is at least 750 ms
+
+  @UI-96b @ui
+  Scenario: A ten-millisecond GIF frame lasts 100 ms
+    Given Alice records decoded GIF frame paints
+    And Alice uploaded the 10 ms red-green-blue GIF fixture
+    And an image "Motion" referencing that upload at (40, 40) sized 64 by 64
+    Then Alice's canvas shows red at the center of "Motion"
+    And Alice's canvas shows green at the center of "Motion"
+    And Alice's canvas shows blue at the center of "Motion"
+    And Alice's first decoded GIF frame interval is at least 75 ms
+    And Alice's second decoded GIF frame interval is at least 75 ms
+
+  @UI-96c @ui
+  Scenario: A finite GIF rests after its repeats
+    Given Alice uploaded the finite 100 ms red-green-blue with one repeat GIF fixture
+    And an image "Motion" referencing that upload at (40, 40) sized 64 by 64
+    Then Alice's canvas shows blue at the center of "Motion"
+    And Alice's canvas keeps blue at the center of "Motion" for 0.5 seconds
+
+  @UI-96d @ui
+  Scenario: A single-frame GIF stays still
+    Given Alice uploaded the single-frame red GIF fixture
+    And an image "Motion" referencing that upload at (40, 40) sized 64 by 64
+    Then Alice's canvas shows red at the center of "Motion"
+    And Alice's canvas keeps red at the center of "Motion" for 0.5 seconds
+
+  @UI-96e @ui
+  Scenario: An off-screen GIF starts a fresh run on return
+    Given Alice uploaded the long-first-frame red-green-blue GIF fixture
+    And an image "Motion" referencing that upload at (40, 40) sized 64 by 64
+    Then Alice's canvas shows green at the center of "Motion"
+    When Alice pans "Motion" off the board
+    And 0.5 seconds pass
+    And Alice pans "Motion" back onto the board
+    Then Alice's canvas shows red at the center of "Motion" within 250 ms
+    And Alice's canvas keeps red at the center of "Motion" for 0.5 seconds
+
+  @UI-96f @ui
+  Scenario: A hidden page resumes the same GIF run
+    Given Alice uploaded the hidden-page red-green-blue GIF fixture
+    And an image "Motion" referencing that upload at (40, 40) sized 64 by 64
+    Then Alice's canvas shows red at the center of "Motion"
+    When Alice hides her document
+    And 1 second passes
+    And Alice shows her document
+    Then Alice's canvas keeps red at the center of "Motion" for 0.4 seconds
+    And Alice's canvas shows green at the center of "Motion"
+
+  @UI-96g @ui
+  Scenario Outline: GIF animation keeps its static fallback
+    Given Alice's GIF decoding fails as "<failure>"
+    And Alice uploaded the infinite 200 ms red-green-blue GIF fixture
+    And an image "Motion" referencing that upload at (40, 40) sized 64 by 64
+    Then Alice's canvas shows red at the center of "Motion"
+    And Alice's canvas keeps red at the center of "Motion" for 0.5 seconds
+
+    Examples:
+      | failure               |
+      | no decoder            |
+      | before the first frame |
+
+  @UI-96h @ui
+  Scenario: A later GIF decode failure freezes the last frame
+    Given Alice's GIF decoding fails as "after the second frame"
+    And Alice uploaded the 100 ms red-green-blue GIF fixture
+    And an image "Motion" referencing that upload at (40, 40) sized 64 by 64
+    Then Alice's canvas shows green at the center of "Motion"
+    And Alice's canvas keeps green at the center of "Motion" for 0.5 seconds
+    And Alice has no notices
+
   @UI-39 @UI-13 @ui
   Scenario: An image shows its label below its box
     Given Alice uploaded a 300 by 200 PNG

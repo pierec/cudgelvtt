@@ -99,6 +99,16 @@ Feature: API surface
     Then Alice's render list includes "Map"
     And the server saw one upload request in total
 
+  @API-10i @ui
+  Scenario: A fresh animated GIF is not requested again after reload
+    Given a chamber joined by Alice
+    And Alice uploaded the infinite 200 ms red-green-blue GIF fixture
+    And a board open for Alice
+    And an image "Motion" referencing that upload at (40, 40) sized 64 by 64
+    When Alice reloads the page
+    Then Alice's render list includes "Motion"
+    And the server saw one upload request in total
+
   @API-4 @http
   Scenario: Errors are JSON with a code
     Given a visitor created a chamber named "Keep"
