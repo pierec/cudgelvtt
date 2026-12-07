@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 737/737. Scenarios passing: 1438/1438.
+IDs green: 746/746. Scenarios passing: 1451/1451.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -429,7 +429,7 @@ IDs green: 737/737. Scenarios passing: 1438/1438.
 | API-10f | GREEN | 2 | http |
 | API-10g | GREEN | 1 | http |
 | API-10h | GREEN | 1 | http |
-| API-10i | GREEN | 1 | ui |
+| API-10i | GREEN | 2 | ui |
 | API-11 | GREEN | 1 | http |
 | API-12 | GREEN | 6 | http, ui |
 | API-12b | GREEN | 1 | http |
@@ -741,6 +741,15 @@ IDs green: 737/737. Scenarios passing: 1438/1438.
 | UI-95 | GREEN | 3 | ui |
 | UI-95b | GREEN | 2 | ui |
 | UI-95c | GREEN | 1 | ui |
+| UI-96 | GREEN | 2 | ui |
+| UI-96b | GREEN | 2 | ui |
+| UI-96c | GREEN | 1 | ui |
+| UI-96d | GREEN | 1 | ui |
+| UI-96e | GREEN | 2 | ui |
+| UI-96f | GREEN | 1 | ui |
+| UI-96g | GREEN | 1 | ui |
+| UI-96h | GREEN | 1 | ui |
+| UI-96i | GREEN | 2 | ui |
 
 ## Scenarios
 
@@ -759,6 +768,7 @@ IDs green: 737/737. Scenarios passing: 1438/1438.
 | api.feature | An uploaded image with a stale tag is resent in full | PASS |
 | api.feature | An upload revalidation needs a session | PASS |
 | api.feature | A fresh upload is not requested again after reload | PASS |
+| api.feature | A fresh animated GIF is not requested again after reload | PASS |
 | api.feature | Errors are JSON with a code | PASS |
 | api.feature | A request not listing HTML gets a JSON error | PASS |
 | api.feature | A browser gets a JSON error from the metrics listener | PASS |
@@ -1772,6 +1782,18 @@ IDs green: 737/737. Scenarios passing: 1438/1438.
 | ui.feature | A dropped image is drawn | PASS |
 | ui.feature | Another member sees a dropped image | PASS |
 | ui.feature | A stretched image fills its box | PASS |
+| ui.feature | An animated GIF advances on the canvas | PASS |
+| ui.feature | Each seat starts an independent GIF run | PASS |
+| ui.feature | A duplicate joins the current GIF run | PASS |
+| ui.feature | One visible duplicate keeps a GIF run alive | PASS |
+| ui.feature | GIF playback follows decoded frame durations | PASS |
+| ui.feature | A ten-millisecond GIF frame lasts 100 ms | PASS |
+| ui.feature | A finite GIF rests after its repeats | PASS |
+| ui.feature | A single-frame GIF stays still | PASS |
+| ui.feature | An off-screen GIF starts a fresh run on return | PASS |
+| ui.feature | A hidden page resumes the same GIF run | PASS |
+| ui.feature | GIF animation keeps its static fallback | PASS |
+| ui.feature | A later GIF decode failure freezes the last frame | PASS |
 | ui.feature | An image shows its label below its box | PASS |
 | ui.feature | A rotated image shows its label below its drawn extent | PASS |
 | ui.feature | A group selection opens no note page | PASS |
