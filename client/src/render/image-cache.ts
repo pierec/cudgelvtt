@@ -66,6 +66,10 @@ interface Entry {
 }
 
 export interface ImageSource {
+  /**
+   * Marks the file as seen for this paint. Reconcile treats files not seen
+   * during the paint as not visible.
+   */
   get(file: string): CanvasImageSource | undefined;
 }
 
@@ -115,6 +119,7 @@ function totalFrames(track: ImageTrack): number {
 }
 
 export function createImageCache(directory: string, onLoad: () => void, environment?: ImageEnvironment): ImageCache {
+  const env = environment ?? browserEnvironment();
   const loaded = new Map<string, Entry>();
   const queue: Entry[] = [];
   let decodingEntry: Entry | undefined;
@@ -178,6 +183,66 @@ export function createImageCache(directory: string, onLoad: () => void, environm
   const finished = (entry: Entry): boolean => entry.current !== undefined && entry.current.position + 1 >= entry.totalFrames;
 
   const keepTerminalFrame = (entry: Entry): boolean => entry.state === "finished" || entry.state === "failed-after-first";
+
+  const isUnfinishedPlayback = (entry: Entry): boolean =>
+    entry.state === "playing" && entry.current !== undefined && !finished(entry);
+
+  const ensureDeadline = (entry: Entry, now: number): number => {
+    entry.dueAt ??= now + entry.remaining;
+    return entry.dueAt;
+  };
+
+  const rememberRemaining = (entry: Entry): void => {
+    if (entry.dueAt !== undefined) {
+      entry.remaining = Math.max(0, entry.dueAt - entry.clockNow);
+    }
+  };
+
+  const freezeFrame = (entry: Entry): void => {
+    entry.active = false;
+    entry.dueAt = undefined;
+  };
+
+  const finishRun = (entry: Entry): void => {
+    closeDecoder(entry);
+    entry.bytes = undefined;
+    entry.state = "finished";
+    freezeFrame(entry);
+  };
+
+  const syncClock = (entry: Entry, now: number): void => {
+    entry.clockNow = now;
+    entry.active = awake && entry.visible && entry.live && entry.state === "playing" && !finished(entry);
+  };
+
+  const beginReconcile = (entry: Entry, liveFiles: ReadonlySet<string>, now: number): void => {
+    entry.visible = entry.seen;
+    entry.live = liveFiles.has(entry.file) || entry.visible;
+    entry.seen = false;
+    entry.clockNow = now;
+  };
+
+  const hideEntry = (entry: Entry): void => {
+    if (keepTerminalFrame(entry)) {
+      freezeFrame(entry);
+    } else if (entry.state !== "static" && entry.state !== "idle") {
+      // Unfinished GIF run/startup leaves culled view: stop and release all playback state.
+      releasePlayback(entry);
+    }
+    entry.active = false;
+  };
+
+  const nextWakeAt = (entry: Entry, now: number): number | undefined => {
+    if (!entry.active || !isUnfinishedPlayback(entry) || entry.dueAt === undefined) {
+      return undefined;
+    }
+    // Wake at the deadline when the next frame is ready, or when it is still in the future. An overdue
+    // frame without a decoded next waits for decode completion to notify instead of spinning.
+    if (entry.next || entry.dueAt > now) {
+      return entry.dueAt;
+    }
+    return undefined;
+  };
 
   const cancelIfStale = (entry: Entry): boolean => {
     if (entry.disposed || !entry.live) {
@@ -267,18 +332,24 @@ export function createImageCache(directory: string, onLoad: () => void, environm
   };
 
   const ensureNextDecoded = (entry: Entry): void => {
-    if (entry.state !== "playing" || !entry.current || entry.next || finished(entry) || !entry.decoder) {
-      if (entry.current && finished(entry)) {
-        closeDecoder(entry);
-        entry.bytes = undefined;
-        entry.state = "finished";
-        entry.active = false;
-        entry.dueAt = undefined;
+    if (!isUnfinishedPlayback(entry) || entry.next || !entry.decoder) {
+      if (finished(entry)) {
+        finishRun(entry);
       }
       return;
     }
 
     enqueueDecode(entry);
+  };
+
+  const advanceFrame = (entry: Entry, next: DecodedFrame, dueAt: number): void => {
+    const previous = entry.current;
+    entry.current = next;
+    entry.next = undefined;
+    closeFrame(previous);
+    entry.remaining = next.duration;
+    entry.dueAt = dueAt + next.duration;
+    ensureNextDecoded(entry);
   };
 
   const runDecode = async (entry: Entry): Promise<void> => {
@@ -392,7 +463,6 @@ export function createImageCache(directory: string, onLoad: () => void, environm
   };
 
   const startPlayback = async (entry: Entry): Promise<void> => {
-    const env = environment ?? browserEnvironment();
     if (entry.disposed || !entry.live || !entry.visible || entry.state !== "idle") {
       return;
     }
@@ -514,7 +584,6 @@ export function createImageCache(directory: string, onLoad: () => void, environm
   };
 
   const add = (file: string): Entry => {
-    const env = environment ?? browserEnvironment();
     const image = env.image();
     const entry: Entry = {
       file,
@@ -576,33 +645,21 @@ export function createImageCache(directory: string, onLoad: () => void, environm
 
     tick(now) {
       for (const entry of loaded.values()) {
-        entry.clockNow = now;
-        entry.active = awake && entry.visible && entry.live && entry.state === "playing" && !finished(entry);
-
+        syncClock(entry, now);
         if (!entry.active || !entry.current) {
           continue;
         }
 
-        entry.dueAt ??= now + entry.remaining;
-        if (entry.next && now >= entry.dueAt) {
-          const previous = entry.current;
-          entry.current = entry.next;
-          entry.next = undefined;
-          closeFrame(previous);
-          entry.remaining = entry.current.duration;
-          entry.dueAt += entry.current.duration;
-          ensureNextDecoded(entry);
+        const dueAt = ensureDeadline(entry, now);
+        if (entry.next && now >= dueAt) {
+          advanceFrame(entry, entry.next, dueAt);
         }
       }
     },
 
     reconcile(now, liveFiles) {
       for (const [file, entry] of loaded) {
-        const wasVisible = entry.visible;
-        entry.visible = entry.seen;
-        entry.live = liveFiles.has(file) || entry.visible;
-        entry.seen = false;
-        entry.clockNow = now;
+        beginReconcile(entry, liveFiles, now);
 
         if (!entry.live) {
           dispose(entry);
@@ -611,24 +668,13 @@ export function createImageCache(directory: string, onLoad: () => void, environm
         }
 
         if (!entry.visible) {
-          if (keepTerminalFrame(entry)) {
-            // Keep final/last decoded frame, but no wake.
-            entry.active = false;
-            entry.dueAt = undefined;
-          } else if (entry.state !== "static" && entry.state !== "idle") {
-            // Unfinished GIF run/startup leaves culled view: stop and release all playback state.
-            releasePlayback(entry);
-          } else if (entry.state === "idle" && !entry.staticLoaded) {
-            // Not loaded yet and not visible: leave as idle.
-          }
-          entry.active = false;
+          hideEntry(entry);
           continue;
         }
 
         // Visible and live.
         if (keepTerminalFrame(entry)) {
-          entry.active = false;
-          entry.dueAt = undefined;
+          freezeFrame(entry);
           continue;
         }
 
@@ -644,40 +690,32 @@ export function createImageCache(directory: string, onLoad: () => void, environm
           continue;
         }
 
-        if (entry.state === "playing" && entry.current && !finished(entry)) {
+        if (isUnfinishedPlayback(entry)) {
           entry.active = awake;
           if (entry.active) {
-            entry.dueAt ??= now + entry.remaining;
-            entry.remaining = Math.max(0, entry.dueAt - now);
+            ensureDeadline(entry, now);
+            rememberRemaining(entry);
             ensureNextDecoded(entry);
           } else {
-            // paused (document hidden) - keep remaining delay
-            if (entry.dueAt !== undefined) {
-              entry.remaining = Math.max(0, entry.dueAt - now);
-              // keep dueAt undefined while paused? pause() clears it. reconcile should preserve remaining.
-            }
+            // Paused: keep the remaining delay.
+            rememberRemaining(entry);
           }
-        } else if (entry.state === "playing" && finished(entry)) {
-          closeDecoder(entry);
-          entry.bytes = undefined;
-          entry.state = "finished";
-          entry.active = false;
-          entry.dueAt = undefined;
-        } else {
-          entry.active = false;
+          continue;
         }
 
-        void wasVisible;
+        if (entry.state === "playing" && finished(entry)) {
+          finishRun(entry);
+          continue;
+        }
+
+        entry.active = false;
       }
 
       let nextAt: number | undefined;
       for (const entry of loaded.values()) {
-        if (entry.active && entry.state === "playing" && entry.current && !finished(entry) && entry.dueAt !== undefined) {
-          // Wake at the deadline when the next frame is ready, or when it is still in the future. An overdue
-          // frame without a decoded next waits for decode completion to notify instead of spinning.
-          if (entry.next || entry.dueAt > now) {
-            nextAt = Math.min(nextAt ?? Infinity, entry.dueAt);
-          }
+        const due = nextWakeAt(entry, now);
+        if (due !== undefined) {
+          nextAt = Math.min(nextAt ?? Infinity, due);
         }
       }
 
@@ -687,8 +725,8 @@ export function createImageCache(directory: string, onLoad: () => void, environm
     pause() {
       awake = false;
       for (const entry of loaded.values()) {
-        if (entry.state === "playing" && entry.current && !finished(entry) && entry.dueAt !== undefined) {
-          entry.remaining = Math.max(0, entry.dueAt - entry.clockNow);
+        if (isUnfinishedPlayback(entry)) {
+          rememberRemaining(entry);
           entry.dueAt = undefined;
         }
         entry.active = false;
