@@ -107,6 +107,7 @@ Feature: API surface
     And an image "Motion" referencing that upload at (40, 40) sized 64 by 64
     When Alice reloads the page
     Then Alice's render list includes "Motion"
+    And Alice's canvas shows green at the center of "Motion"
     And the server saw one upload request in total
 
   @API-4 @http

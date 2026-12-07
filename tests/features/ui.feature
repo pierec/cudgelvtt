@@ -1722,6 +1722,25 @@ Feature: User interface
     And Bob's canvas shows blue at the center of "Motion"
     And Bob sent no op during the gesture
 
+  @UI-96i @ui
+  Scenario: A duplicate joins the current GIF run
+    Given Alice uploaded the long-first-frame red-green-blue GIF fixture
+    And an image "First" referencing that upload at (40, 40) sized 64 by 64
+    Then Alice's canvas shows green at the center of "First"
+    When Alice adds an image "Echo" at (200, 40) sized 64 by 64 referencing that upload
+    Then Alice's canvas shows green at the center of "Echo" within 250 ms
+    And Alice's canvas shows green at the center of "First"
+
+  @UI-96i @UI-96e @ui
+  Scenario: One visible duplicate keeps a GIF run alive
+    Given Alice uploaded the long-first-frame red-green-blue GIF fixture
+    And an image "First" referencing that upload at (40, 40) sized 64 by 64
+    And an image "Echo" referencing that upload at (200, 40) sized 64 by 64
+    Then Alice's canvas shows green at the center of "First"
+    And Alice's canvas shows green at the center of "Echo"
+    When Alice pans "First" off the board leaving "Echo" on it
+    Then Alice's canvas keeps green at the center of "Echo" for 0.5 seconds
+
   @UI-96b @ui
   Scenario: GIF playback follows decoded frame durations
     Given Alice records decoded GIF frame paints
@@ -1746,9 +1765,10 @@ Feature: User interface
 
   @UI-96c @ui
   Scenario: A finite GIF rests after its repeats
-    Given Alice uploaded the finite 100 ms red-green-blue with one repeat GIF fixture
+    Given Alice records decoded GIF frame paints
+    And Alice uploaded the finite 100 ms red-green-blue with one repeat GIF fixture
     And an image "Motion" referencing that upload at (40, 40) sized 64 by 64
-    Then Alice's canvas shows blue at the center of "Motion"
+    Then Alice's decoded GIF frames show two full red-green-blue sequences
     And Alice's canvas keeps blue at the center of "Motion" for 0.5 seconds
 
   @UI-96d @ui
@@ -1771,14 +1791,16 @@ Feature: User interface
 
   @UI-96f @ui
   Scenario: A hidden page resumes the same GIF run
-    Given Alice uploaded the hidden-page red-green-blue GIF fixture
+    Given Alice records decoded GIF frame paints
+    And Alice uploaded the hidden-page red-green-blue GIF fixture
     And an image "Motion" referencing that upload at (40, 40) sized 64 by 64
     Then Alice's canvas shows red at the center of "Motion"
-    When Alice hides her document
+    When 500 ms of Alice's first decoded GIF frame has passed
+    And Alice hides her document
     And 1 second passes
     And Alice shows her document
-    Then Alice's canvas keeps red at the center of "Motion" for 0.4 seconds
-    And Alice's canvas shows green at the center of "Motion"
+    Then Alice's canvas keeps red at the center of "Motion" for 0.3 seconds
+    And Alice's canvas shows green at the center of "Motion" within 400 ms
 
   @UI-96g @ui
   Scenario Outline: GIF animation keeps its static fallback
