@@ -121,7 +121,8 @@ def _(vtt: Vtt, who: str, nick: str, w: float, h: float):
 def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float, h: float):
     assert vtt.last_upload is not None, "no upload has been made"
     uploaded = vtt.last_upload["reply"].json
-    vtt.add_object(who, nick, objs.image(file=uploaded["file"], natural_w=uploaded["natural_w"], natural_h=uploaded["natural_h"], x=x, y=y, w=w, h=h))
+    author = who if vtt.member(who).chamber is not None else vtt.helper.name
+    vtt.add_object(author, nick, objs.image(file=uploaded["file"], natural_w=uploaded["natural_w"], natural_h=uploaded["natural_h"], x=x, y=y, w=w, h=h))
 
 
 @when(rx("{who} adds an image {nick} referencing that upload", who=WHO(), nick=QUOTED("nick")))
