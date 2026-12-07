@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Animated pictures now play on the board.
 - A wrong turn or a chamber that will not open now shows a proper threshold page with a way back, instead of a cryptic scrap of text.
 - Operators can choose how much of each chamber's recent past is remembered for undoing.
 

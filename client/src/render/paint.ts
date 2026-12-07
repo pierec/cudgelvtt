@@ -52,9 +52,9 @@ const MARK_GAP_PIXELS = 3;
 const SPOT_RADIUS = 9;
 const SPOT_LINE_WIDTH = 2;
 
-export interface ImageSource {
-  get(file: string): CanvasImageSource | undefined;
-}
+export { createImageCache } from "./image-cache";
+export type { ImageSource } from "./image-cache";
+import type { ImageSource } from "./image-cache";
 
 // Text is set at its size in CSS pixels at 100% and scaled down into the world, since a browser sets a font of a few
 // pixels with rounded advances that no longer match the glyphs once the view scales them up.
@@ -72,27 +72,6 @@ function setText(context: CanvasRenderingContext2D, at: Point, size: number, fac
   context.translate(at.x, at.y);
   context.scale(1 / TEXT_SCALE, 1 / TEXT_SCALE);
   context.font = `${bold ? "bold " : ""}${size * TEXT_SCALE}px ${face}`;
-}
-
-// Image files loaded once each, by `file`; `get` is undefined until a file has loaded, and for good if it fails.
-export function createImageCache(directory: string, onLoad: () => void): ImageSource {
-  const loaded = new Map<string, HTMLImageElement | undefined>();
-
-  return {
-    get(file) {
-      if (!loaded.has(file)) {
-        const image = new Image();
-        loaded.set(file, undefined);
-        image.onload = () => {
-          loaded.set(file, image);
-          onLoad();
-        };
-        image.src = `${directory}/${file}`;
-      }
-
-      return loaded.get(file);
-    },
-  };
 }
 
 // What the board is: the objects laid out, and how and where they are viewed.

@@ -37,11 +37,29 @@
     const animator = createAnimator();
     const ticker = createTicker((now) => {
       const { frame, running } = animator.tick(now);
+      images.tick(now);
       draw(context, scene(), overlays(now), frame);
-      return running || chamber.beckons.lights.length > 0;
+      const liveFiles = new Set<string>();
+      for (const object of chamber.sync.model.objects.values()) {
+        if (object.kind === "image") {
+          liveFiles.add(object.props.file);
+        }
+      }
+      for (const object of chamber.board.shown.values()) {
+        if (object.kind === "image") {
+          liveFiles.add(object.props.file);
+        }
+      }
+      const nextAt = images.reconcile(now, liveFiles);
+      return { immediate: running || chamber.beckons.lights.length > 0, nextAt };
     });
     const unsubscribe = animator.onStart(ticker.request);
     const stopAnimating = animateShownOps(chamber.board, animator, documentVisibility);
+    const stopHidingImages = documentVisibility.onHide(images.pause);
+    const stopShowingImages = documentVisibility.onShow(() => {
+      images.resume();
+      paint();
+    });
     paint = ticker.request;
 
     input = createInput(chamber, canvas);
@@ -75,8 +93,11 @@
     return () => {
       mounted = false;
       ticker.stop();
+      images.close();
       unsubscribe();
       stopAnimating();
+      stopHidingImages();
+      stopShowingImages();
       viewport.current = null;
       resized.disconnect();
       canvas.removeEventListener("wheel", wheel);

@@ -46,6 +46,7 @@ describe("the canvas's animations", () => {
         return hidden;
       },
       onHide: (listener) => hides.on(listener),
+      onShow: () => () => {},
     };
 
     hide = () => {

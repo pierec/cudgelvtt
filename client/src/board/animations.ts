@@ -8,6 +8,7 @@ import type { Listenable } from "../state/emitter";
 export interface PageVisibility {
   readonly hidden: boolean;
   onHide(listener: () => void): () => void;
+  onShow(listener: () => void): () => void;
 }
 
 export interface ShownOps {
@@ -21,17 +22,24 @@ export const documentVisibility: PageVisibility = {
   },
 
   onHide(listener) {
-    const changed = (): void => {
-      if (document.hidden) {
-        listener();
-      }
-    };
+    return onVisibility(listener, true);
+  },
 
-    document.addEventListener("visibilitychange", changed);
-
-    return () => document.removeEventListener("visibilitychange", changed);
+  onShow(listener) {
+    return onVisibility(listener, false);
   },
 };
+
+function onVisibility(listener: () => void, hidden: boolean): () => void {
+  const changed = (): void => {
+    if (document.hidden === hidden) {
+      listener();
+    }
+  };
+
+  document.addEventListener("visibilitychange", changed);
+  return () => document.removeEventListener("visibilitychange", changed);
+}
 
 // A hidden page gets no animation frames, so animations would only pile up unstarted and all play on its return.
 // Returns what stops the animating.

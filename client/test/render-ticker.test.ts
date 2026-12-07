@@ -24,6 +24,7 @@ describe("ticker", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -31,7 +32,7 @@ describe("ticker", () => {
     const painted: number[] = [];
     const ticker = createTicker((now) => {
       painted.push(now);
-      return false;
+      return { immediate: false };
     });
 
     ticker.request();
@@ -49,7 +50,7 @@ describe("ticker", () => {
     const painted: number[] = [];
     const ticker = createTicker((now) => {
       painted.push(now);
-      return more;
+      return { immediate: more };
     });
 
     ticker.request();
@@ -62,11 +63,49 @@ describe("ticker", () => {
     expect(callbacks.size).toBe(0);
   });
 
+  it("wakes the same frame loop when an independent clock is due", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const painted: number[] = [];
+    const ticker = createTicker((now) => {
+      painted.push(now);
+      return { immediate: false, nextAt: now + 100 };
+    });
+
+    ticker.request();
+    runFrame(0);
+    expect(callbacks.size).toBe(0);
+
+    vi.advanceTimersByTime(99);
+    expect(callbacks.size).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(callbacks.size).toBe(1);
+    runFrame(90);
+    expect(painted).toEqual([0, 100]);
+  });
+
+  it("cancels a delayed wake when a paint is requested sooner", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let delayed = true;
+    const ticker = createTicker(() => {
+      const nextAt = delayed ? 100 : undefined;
+      delayed = false;
+      return { immediate: false, nextAt };
+    });
+
+    ticker.request();
+    runFrame(0);
+    ticker.request();
+    expect(vi.getTimerCount()).toBe(0);
+    runFrame(10);
+    vi.advanceTimersByTime(100);
+    expect(callbacks.size).toBe(0);
+  });
+
   it("paints nothing once stopped", () => {
     const painted: number[] = [];
     const ticker = createTicker((now) => {
       painted.push(now);
-      return true;
+      return { immediate: true };
     });
 
     ticker.request();
@@ -83,7 +122,7 @@ describe("ticker", () => {
     vi.stubGlobal("cancelAnimationFrame", () => {});
     const ticker = createTicker((now) => {
       painted.push(now);
-      return true;
+      return { immediate: true };
     });
 
     ticker.request();

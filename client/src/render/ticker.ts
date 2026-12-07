@@ -1,25 +1,58 @@
-// The canvas's frame loop: one paint per animation frame however often one is asked for, and another frame for as
-// long as `paint` says it has more to show. After `stop`, nothing is painted again.
+// The canvas's frame loop: one paint per animation frame however often one is asked for. Finite effects ask for the
+// next frame immediately; image playback can instead wake the same loop when its next frame is due.
 
 export interface Ticker {
   request(): void;
   stop(): void;
 }
 
-export function createTicker(paint: (now: number) => boolean): Ticker {
+export interface PaintSchedule {
+  immediate: boolean;
+  nextAt?: number;
+}
+
+export function createTicker(paint: (now: number) => PaintSchedule): Ticker {
   let pending: number | undefined;
+  let wake: ReturnType<typeof setTimeout> | undefined;
+  let wakeDue: number | undefined;
   let stopped = false;
 
-  const tick = (now: number): void => {
-    pending = undefined;
-    if (!stopped && paint(now)) {
-      request();
+  const cancelWake = (): void => {
+    if (wake !== undefined) {
+      clearTimeout(wake);
+      wake = undefined;
     }
+    wakeDue = undefined;
   };
 
   const request = (): void => {
-    if (!stopped) {
-      pending ??= requestAnimationFrame(tick);
+    if (stopped) {
+      return;
+    }
+
+    cancelWake();
+    pending ??= requestAnimationFrame(tick);
+  };
+
+  const tick = (now: number): void => {
+    pending = undefined;
+    if (stopped) {
+      return;
+    }
+
+    const time = wakeDue === undefined ? now : Math.max(now, wakeDue);
+    wakeDue = undefined;
+    const schedule = paint(time);
+    if (schedule.immediate) {
+      request();
+    } else if (schedule.nextAt !== undefined) {
+      const due = schedule.nextAt;
+      wake = setTimeout(() => {
+        wake = undefined;
+        request();
+        // A delayed RAF can carry a stale timestamp; an image clock must not repaint with that old time.
+        wakeDue = due;
+      }, Math.max(0, due - now));
     }
   };
 
@@ -31,6 +64,7 @@ export function createTicker(paint: (now: number) => boolean): Ticker {
         cancelAnimationFrame(pending);
         pending = undefined;
       }
+      cancelWake();
     },
   };
 }
