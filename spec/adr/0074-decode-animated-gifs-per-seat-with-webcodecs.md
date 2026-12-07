@@ -1,6 +1,6 @@
 # 0074. Decode animated GIFs per seat with WebCodecs
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-07
 
 ## Context
