@@ -35,22 +35,26 @@
     const overlays = (now: number): Overlays => ({ selection: chamber.selection.ids, beckons: beckonGlow(chamber.beckons.lights, now), ...chamber.interaction.overlay });
 
     const animator = createAnimator();
-    const ticker = createTicker((now) => {
-      const { frame, running } = animator.tick(now);
-      images.tick(now);
-      draw(context, scene(), overlays(now), frame);
-      const liveFiles = new Set<string>();
+    const liveImageFiles = (): Set<string> => {
+      const files = new Set<string>();
       for (const object of chamber.sync.model.objects.values()) {
         if (object.kind === "image") {
-          liveFiles.add(object.props.file);
+          files.add(object.props.file);
         }
       }
       for (const object of chamber.board.shown.values()) {
         if (object.kind === "image") {
-          liveFiles.add(object.props.file);
+          files.add(object.props.file);
         }
       }
-      const nextAt = images.reconcile(now, liveFiles);
+      return files;
+    };
+
+    const ticker = createTicker((now) => {
+      const { frame, running } = animator.tick(now);
+      images.tick(now);
+      draw(context, scene(), overlays(now), frame);
+      const nextAt = images.reconcile(now, liveImageFiles());
       return { immediate: running || chamber.beckons.lights.length > 0, nextAt };
     });
     const unsubscribe = animator.onStart(ticker.request);
