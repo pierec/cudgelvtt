@@ -240,6 +240,21 @@ Feature: Hexes
       And "Scrap" is a child of "Tile" in Alice's model
       And Alice's render list has the center of "Scrap" at (107, 107)
 
+    @HEX-4 @ROOM-3 @SYNC-7b @ui
+    Scenario: A peer reparent survives a note resize
+      Given a flat hex "Tile" at (100, 100) with size 40
+      And a note "Scrap" at (5, 5) sized 20 by 20 inside "Tile"
+      And a board open for Bob in the same chamber
+      And Alice selected "Scrap"
+      And Alice turned snapping off
+      When Alice holds the top-left handle of "Scrap" at (102, 102) without releasing
+      And Bob reparents "Scrap" to the world at the same world anchor through their board
+      Then Alice has received the world reparent of "Scrap"
+      When Alice releases the mouse
+      Then "Scrap" has no parent in Alice's model
+      And "Scrap" has size 23 by 23 in Alice's model
+      And Alice's render list has the first corner of "Scrap" at (102, 102)
+
   Rule: Children and copies
 
     Background:
