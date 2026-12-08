@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 746/746. Scenarios passing: 1451/1451.
+IDs green: 760/760. Scenarios passing: 1482/1482.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -107,7 +107,7 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | OBJ-1c | GREEN | 1 | http |
 | OBJ-1b | GREEN | 1 | ui |
 | OBJ-2 | GREEN | 1 | http |
-| OBJ-2b | GREEN | 6 | http, ui |
+| OBJ-2b | GREEN | 8 | http, ui |
 | OBJ-3 | GREEN | 1 | http |
 | OBJ-4 | GREEN | 5 | http |
 | OBJ-4b | GREEN | 2 | http |
@@ -116,7 +116,7 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | OBJ-4e | GREEN | 2 | http |
 | OBJ-5 | GREEN | 2 | http, ui |
 | OBJ-5b | GREEN | 1 | http |
-| OBJ-6 | GREEN | 1 | http |
+| OBJ-6 | GREEN | 2 | http |
 | OBJ-7 | GREEN | 2 | http |
 | OBJ-9 | GREEN | 2 | http |
 | OBJ-9b | GREEN | 1 | http |
@@ -148,38 +148,40 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | OBJ-16 | GREEN | 3 | http, ui |
 | OBJ-17 | GREEN | 2 | http, ui |
 | OBJ-18 | GREEN | 2 | http |
-| ROOM-1 | GREEN | 3 | http, ui |
-| ROOM-1b | GREEN | 2 | http, ui |
-| ROOM-2 | GREEN | 3 | ui |
+| OBJ-19 | GREEN | 3 | http |
+| OBJ-19b | GREEN | 1 | http |
+| ROOM-1 | GREEN | 4 | http, ui |
+| ROOM-1b | GREEN | 4 | http, ui |
+| ROOM-2 | GREEN | 4 | ui |
 | ROOM-2b | GREEN | 7 | ui |
-| ROOM-3 | GREEN | 7 | ui |
-| ROOM-3b | GREEN | 2 | ui |
-| ROOM-3c | GREEN | 1 | ui |
+| ROOM-3 | GREEN | 8 | ui |
+| ROOM-3b | GREEN | 4 | ui |
+| ROOM-3c | GREEN | 2 | ui |
 | ROOM-3d | GREEN | 3 | ui |
-| ROOM-3e | GREEN | 3 | http, ui |
+| ROOM-3e | GREEN | 4 | http, ui |
 | ROOM-4 | GREEN | 5 | http, ui |
 | ROOM-5 | GREEN | 5 | http, ui |
-| ROOM-6c | GREEN | 10 | http, ui |
-| ROOM-6d | GREEN | 3 | http, ui |
+| ROOM-6c | GREEN | 11 | http, ui |
+| ROOM-6d | GREEN | 4 | http, ui |
 | ROOM-6e | GREEN | 1 | http |
 | ROOM-7 | GREEN | 1 | http |
-| ROOM-7b | GREEN | 8 | ui |
-| ROOM-8 | GREEN | 2 | ui |
-| ROOM-8b | GREEN | 2 | ui |
+| ROOM-7b | GREEN | 9 | ui |
+| ROOM-8 | GREEN | 3 | ui |
+| ROOM-8b | GREEN | 3 | ui |
 | ROOM-10b | GREEN | 1 | ui |
 | ROOM-10f | GREEN | 4 | ui |
-| FRAME-1 | GREEN | 2 | http |
+| FRAME-1 | GREEN | 3 | http |
 | FRAME-2 | GREEN | 2 | ui |
 | FRAME-3 | GREEN | 3 | ui |
 | FRAME-3b | GREEN | 3 | ui |
 | FRAME-3c | GREEN | 1 | ui |
-| FRAME-4 | GREEN | 4 | ui |
+| FRAME-4 | GREEN | 5 | ui |
 | FRAME-4b | GREEN | 2 | ui |
 | FRAME-4c | GREEN | 1 | ui |
-| FRAME-5 | GREEN | 2 | ui |
+| FRAME-5 | GREEN | 3 | ui |
 | FRAME-6 | GREEN | 2 | http, ui |
-| FRAME-7 | GREEN | 4 | http, ui |
-| FRAME-7b | GREEN | 2 | http |
+| FRAME-7 | GREEN | 5 | http, ui |
+| FRAME-7b | GREEN | 3 | http |
 | FRAME-8 | GREEN | 2 | ui |
 | FRAME-9 | GREEN | 2 | ui |
 | FRAME-10 | GREEN | 1 | ui |
@@ -191,10 +193,21 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | FRAME-14b | GREEN | 1 | ui |
 | FRAME-15 | GREEN | 3 | ui |
 | FRAME-16 | GREEN | 1 | ui |
-| LINE-2 | GREEN | 3 | http |
+| HEX-1 | GREEN | 4 | ui |
+| HEX-2 | GREEN | 1 | ui |
+| HEX-3 | GREEN | 4 | ui |
+| HEX-4 | GREEN | 2 | ui |
+| HEX-5 | GREEN | 3 | ui |
+| HEX-5b | GREEN | 2 | ui |
+| HEX-6 | GREEN | 1 | ui |
+| HEX-7 | GREEN | 4 | ui |
+| HEX-8 | GREEN | 2 | ui |
+| HEX-9 | GREEN | 1 | ui |
+| HEX-10 | GREEN | 3 | ui |
+| LINE-2 | GREEN | 4 | http, ui |
 | LINE-3 | GREEN | 2 | http |
 | LINE-3b | GREEN | 7 | http, ui |
-| LINE-4 | GREEN | 5 | http |
+| LINE-4 | GREEN | 6 | http |
 | LINE-4b | GREEN | 5 | http, ui |
 | LINE-4c | GREEN | 2 | http, ui |
 | LINE-4d | GREEN | 1 | http |
@@ -226,10 +239,10 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | OPS-10f | GREEN | 1 | http |
 | OPS-10g | GREEN | 1 | http |
 | OPS-10h | GREEN | 1 | http |
-| OPS-10j | GREEN | 1 | http |
+| OPS-10j | GREEN | 2 | http |
 | OPS-10l | GREEN | 1 | http |
-| OPS-10n | GREEN | 4 | http |
-| OPS-10o | GREEN | 14 | http |
+| OPS-10n | GREEN | 5 | http |
+| OPS-10o | GREEN | 15 | http |
 | OPS-10q | GREEN | 1 | http |
 | OPS-10r | GREEN | 2 | http |
 | OPS-10s | GREEN | 2 | http |
@@ -245,15 +258,15 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | OPS-12e | GREEN | 1 | http |
 | OPS-12f | GREEN | 1 | http |
 | OPS-13 | GREEN | 1 | http |
-| OPS-14 | GREEN | 4 | http |
-| OPS-15 | GREEN | 2 | http |
+| OPS-14 | GREEN | 5 | http |
+| OPS-15 | GREEN | 3 | http |
 | OPS-16 | GREEN | 3 | http |
 | OPS-16b | GREEN | 2 | http |
 | OPS-16c | GREEN | 2 | http |
 | OPS-16d | GREEN | 1 | http |
 | OPS-16e | GREEN | 2 | http |
 | OPS-16f | GREEN | 1 | http |
-| OPS-16g | GREEN | 3 | http |
+| OPS-16g | GREEN | 4 | http |
 | OPS-16h | GREEN | 1 | http |
 | OPS-17 | GREEN | 3 | http |
 | OPS-18 | GREEN | 7 | http |
@@ -265,14 +278,14 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | SYNC-2 | GREEN | 5 | http |
 | SYNC-2b | GREEN | 1 | http |
 | SYNC-3b | GREEN | 2 | http |
-| SYNC-3 | GREEN | 7 | http |
+| SYNC-3 | GREEN | 9 | http |
 | SYNC-3c | GREEN | 1 | http |
 | SYNC-4 | GREEN | 3 | http |
 | SYNC-5 | GREEN | 1 | http |
 | SYNC-6 | GREEN | 2 | http |
 | SYNC-6b | GREEN | 1 | http |
 | SYNC-7 | GREEN | 4 | ui |
-| SYNC-7b | GREEN | 2 | ui |
+| SYNC-7b | GREEN | 3 | ui |
 | SYNC-8 | GREEN | 2 | ui |
 | SYNC-8b | GREEN | 1 | ui |
 | SYNC-9 | GREEN | 2 | http |
@@ -313,13 +326,13 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | SYNC-16g | GREEN | 2 | ui |
 | UNDO-1 | GREEN | 3 | ui |
 | UNDO-2 | GREEN | 3 | ui |
-| UNDO-3 | GREEN | 5 | ui |
+| UNDO-3 | GREEN | 6 | ui |
 | UNDO-4 | GREEN | 3 | ui |
 | UNDO-5 | GREEN | 1 | ui |
 | UNDO-6 | GREEN | 4 | ui |
 | UNDO-7 | GREEN | 3 | ui |
-| UNDO-7d | GREEN | 4 | ui |
-| UNDO-7c | GREEN | 4 | ui |
+| UNDO-7d | GREEN | 5 | http, ui |
+| UNDO-7c | GREEN | 5 | http, ui |
 | UNDO-7e | GREEN | 1 | ui |
 | UNDO-8 | GREEN | 4 | ui |
 | UNDO-8b | GREEN | 1 | ui |
@@ -343,7 +356,7 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | PER-2c | GREEN | 1 | http |
 | PER-2e | GREEN | 1 | http |
 | PER-2f | GREEN | 1 | http |
-| PER-3 | GREEN | 13 | http |
+| PER-3 | GREEN | 14 | http |
 | PER-3b | GREEN | 2 | http |
 | PER-4 | GREEN | 2 | http |
 | PER-4d | GREEN | 2 | http |
@@ -449,7 +462,7 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | UI-1 | GREEN | 3 | ui |
 | UI-1b | GREEN | 3 | ui |
 | UI-1c | GREEN | 2 | ui |
-| UI-1d | GREEN | 3 | ui |
+| UI-1d | GREEN | 4 | ui |
 | UI-1e | GREEN | 2 | ui |
 | UI-2 | GREEN | 2 | ui |
 | UI-2b | GREEN | 3 | ui |
@@ -473,7 +486,7 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | UI-5g | GREEN | 2 | ui |
 | UI-7 | GREEN | 2 | ui |
 | UI-7d | GREEN | 2 | ui |
-| UI-7c | GREEN | 6 | ui |
+| UI-7c | GREEN | 7 | ui |
 | UI-68 | GREEN | 5 | ui |
 | UI-68b | GREEN | 1 | ui |
 | UI-68c | GREEN | 1 | ui |
@@ -501,8 +514,9 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | UI-86e | GREEN | 1 | ui |
 | UI-11 | GREEN | 4 | ui |
 | UI-12 | GREEN | 4 | http, ui |
-| UI-13 | GREEN | 14 | ui |
+| UI-13 | GREEN | 15 | ui |
 | UI-13b | GREEN | 1 | ui |
+| UI-13c | GREEN | 5 | ui |
 | UI-14 | GREEN | 3 | ui |
 | UI-14b | GREEN | 2 | ui |
 | UI-14d | GREEN | 1 | ui |
@@ -516,7 +530,7 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | UI-16e | GREEN | 1 | ui |
 | UI-17 | GREEN | 5 | ui |
 | UI-17d | GREEN | 3 | ui |
-| UI-17e | GREEN | 6 | ui |
+| UI-17e | GREEN | 7 | ui |
 | UI-22 | GREEN | 3 | ui |
 | UI-22b | GREEN | 3 | ui |
 | UI-22c | GREEN | 2 | ui |
@@ -528,9 +542,9 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | UI-24e | GREEN | 4 | ui |
 | UI-24f | GREEN | 3 | ui |
 | UI-24g | GREEN | 8 | ui |
-| UI-24h | GREEN | 2 | ui |
-| UI-24j | GREEN | 6 | ui |
-| UI-24k | GREEN | 7 | ui |
+| UI-24h | GREEN | 3 | ui |
+| UI-24j | GREEN | 7 | ui |
+| UI-24k | GREEN | 8 | ui |
 | UI-24l | GREEN | 5 | ui |
 | UI-24m | GREEN | 1 | ui |
 | UI-24n | GREEN | 7 | ui |
@@ -539,7 +553,7 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | UI-24q | GREEN | 1 | ui |
 | UI-24r | GREEN | 1 | ui |
 | UI-25 | GREEN | 3 | ui |
-| UI-25b | GREEN | 3 | ui |
+| UI-25b | GREEN | 4 | ui |
 | UI-25c | GREEN | 2 | ui |
 | UI-25d | GREEN | 1 | ui |
 | UI-26 | GREEN | 7 | ui |
@@ -547,9 +561,9 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | UI-26b | GREEN | 3 | ui |
 | UI-26c | GREEN | 11 | ui |
 | UI-26d | GREEN | 3 | ui |
-| UI-26e | GREEN | 2 | ui |
+| UI-26e | GREEN | 3 | ui |
 | UI-26f | GREEN | 1 | ui |
-| UI-26g | GREEN | 2 | ui |
+| UI-26g | GREEN | 3 | ui |
 | UI-27 | GREEN | 2 | ui |
 | UI-27b | GREEN | 6 | ui |
 | UI-27c | GREEN | 1 | ui |
@@ -575,7 +589,7 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | UI-31c | GREEN | 3 | ui |
 | UI-32 | GREEN | 1 | ui |
 | UI-32b | GREEN | 4 | ui |
-| UI-33 | GREEN | 8 | ui |
+| UI-33 | GREEN | 9 | ui |
 | UI-33b | GREEN | 3 | ui |
 | UI-33c | GREEN | 12 | ui |
 | UI-33d | GREEN | 9 | ui |
@@ -586,17 +600,17 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | UI-34 | GREEN | 2 | ui |
 | UI-34c | GREEN | 1 | ui |
 | UI-34d | GREEN | 2 | ui |
-| UI-34e | GREEN | 5 | ui |
-| UI-34f | GREEN | 1 | ui |
+| UI-34e | GREEN | 6 | ui |
+| UI-34f | GREEN | 2 | ui |
 | UI-34g | GREEN | 1 | ui |
-| UI-34h | GREEN | 4 | ui |
-| UI-34i | GREEN | 4 | ui |
+| UI-34h | GREEN | 5 | ui |
+| UI-34i | GREEN | 5 | ui |
 | UI-34j | GREEN | 1 | ui |
 | UI-34k | GREEN | 2 | ui |
 | UI-34l | GREEN | 2 | ui |
 | UI-34m | GREEN | 3 | ui |
 | UI-34n | GREEN | 3 | ui |
-| UI-34o | GREEN | 1 | ui |
+| UI-34o | GREEN | 2 | ui |
 | UI-34p | GREEN | 2 | ui |
 | UI-35 | GREEN | 6 | ui |
 | UI-35b | GREEN | 2 | ui |
@@ -604,7 +618,7 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | UI-36b | GREEN | 1 | ui |
 | UI-37 | GREEN | 1 | ui |
 | UI-37b | GREEN | 2 | ui |
-| UI-37c | GREEN | 2 | ui |
+| UI-37c | GREEN | 3 | ui |
 | UI-37d | GREEN | 1 | ui |
 | UI-37e | GREEN | 5 | ui |
 | UI-37f | GREEN | 1 | ui |
@@ -648,8 +662,8 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | UI-47e | GREEN | 3 | ui |
 | UI-48 | GREEN | 8 | ui |
 | UI-48b | GREEN | 1 | ui |
-| UI-48c | GREEN | 1 | ui |
-| UI-48d | GREEN | 3 | ui |
+| UI-48c | GREEN | 2 | ui |
+| UI-48d | GREEN | 4 | ui |
 | UI-48e | GREEN | 3 | ui |
 | UI-48f | GREEN | 2 | ui |
 | UI-48g | GREEN | 1 | ui |
@@ -664,8 +678,8 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | UI-59 | GREEN | 2 | ui |
 | UI-79 | GREEN | 3 | ui |
 | UI-60 | GREEN | 7 | ui |
-| UI-61 | GREEN | 4 | ui |
-| UI-85 | GREEN | 4 | ui |
+| UI-61 | GREEN | 5 | ui |
+| UI-85 | GREEN | 5 | ui |
 | UI-85b | GREEN | 1 | ui |
 | UI-85c | GREEN | 1 | ui |
 | UI-62 | GREEN | 3 | ui |
@@ -1066,6 +1080,37 @@ IDs green: 746/746. Scenarios passing: 1451/1451.
 | frame.feature | A drag in a selected frame's interior moves the selection | PASS |
 | frame.feature | A drag in a small frame within a selected frame moves the selected one | PASS |
 | frame.feature | The note tool places a note in a frame's interior | PASS |
+| hex.feature | A hex add reaches another member | PASS |
+| hex.feature | A hex survives a server restart | PASS |
+| hex.feature | A malformed hex is refused | PASS |
+| hex.feature | A frame can parent a hex | PASS |
+| hex.feature | Rooms and hexes cannot parent peer containers | PASS |
+| hex.feature | A hex delete lists its removed children | PASS |
+| hex.feature | A frame delete releases its hex | PASS |
+| hex.feature | Undoing a hex delete restores its contents | PASS |
+| hex.feature | The hex shortcut opens its tool options | PASS |
+| hex.feature | A stamp matches a neighboring hex edge | PASS |
+| hex.feature | A stamp with snap off keeps its clicked center | PASS |
+| hex.feature | Shift keeps the hex tool ready to stamp | PASS |
+| hex.feature | A hex-tool click on a hex selects it | PASS |
+| hex.feature | A stamp over a room leaves its contents alone | PASS |
+| hex.feature | A click on an empty hex box corner misses | PASS |
+| hex.feature | A line ends at the hex outline | PASS |
+| hex.feature | A mixed selection shows its first hex guide | PASS |
+| hex.feature | The placing tool supplies the guide over a selection | PASS |
+| hex.feature | A mixed drag follows the grabbed object's snap | PASS |
+| hex.feature | A hex resize takes its size without snapping | PASS |
+| hex.feature | A hex resize leaves its child in place | PASS |
+| hex.feature | A peer reparent survives a note resize | PASS |
+| hex.feature | A note drop uses the smaller container box | PASS |
+| hex.feature | A POI on a room wall belongs to the room | PASS |
+| hex.feature | A hex edge does not snap a POI | PASS |
+| hex.feature | A drawn frame adopts a hex as a unit | PASS |
+| hex.feature | A hex draws beneath its child | PASS |
+| hex.feature | A pasted framed hex retains its descendants | PASS |
+| hex.feature | A mixed paste snaps the copied lead | PASS |
+| hex.feature | A hex-led duplicate lands beside the original | PASS |
+| hex.feature | An off-board hex paste lands beside the original | PASS |
 | line.feature | A line can be added inside a room | PASS |
 | line.feature | A line can be moved into a room | PASS |
 | line.feature | A line naming a note as its parent is refused | PASS |
