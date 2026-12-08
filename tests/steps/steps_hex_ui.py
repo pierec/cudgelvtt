@@ -5,7 +5,7 @@ from pytest_bdd import given, then, when
 from steps.chamber import Point
 from steps.harness import approx, expect_close, expect_eventually
 from steps.rx import ENUM, INT, NUM, OPT, POINT, QUOTED, WHO, rx
-from steps.steps_common import RECEIVE_SECONDS
+from steps.steps_common import RECEIVE_SECONDS, expect_applied
 from steps.vtt import Vtt
 
 
@@ -83,6 +83,26 @@ def _(vtt: Vtt, who: str, nick: str, x: float, y: float) -> None:
     page = vtt.chamber_page(who)
     path = page.render_path(vtt.objects.id_of(nick))
     assert path and same_point(path[-1], (x, y)), f"{nick!r} ends at {path[-1:]}, expected ({x}, {y})"
+
+
+@when(rx("{who} reparents {nick} to the world at the same world anchor through their board", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str) -> None:
+    page = vtt.chamber_page(who)
+    object_id = vtt.objects.id_of(nick)
+    object_ = page.model_object(object_id)
+    assert object_ is not None, f"{nick!r} is not in {who}'s model before the reparent"
+    x, y = page.world_anchor(object_)
+    reply = page.post_op(vtt.objects.update_of(nick, {"parent": "", "x": x, "y": y}))
+    expect_applied(reply)
+    assert reply.seq is not None
+    vtt.chamber_page("Alice").await_seq(reply.seq)
+
+
+@then(rx("{who} has received the world reparent of {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str) -> None:
+    object_ = vtt.chamber_page(who).model_object(vtt.objects.id_of(nick))
+    assert object_ is not None, f"{nick!r} is not in {who}'s model after the reparent"
+    assert object_.get("parent") == "", f"{who}'s model still parents {nick!r} under {object_.get('parent')!r}"
 
 
 @then(rx("{who}'s drawn box for {nick} runs from {start} to {end}", who=WHO(), nick=QUOTED("nick"), start=POINT("x1", "y1"), end=POINT("x2", "y2")))
