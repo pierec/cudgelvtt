@@ -1,10 +1,12 @@
 // Copying the selected objects to the system clipboard and pasting them as new ones ([UI-34] to [UI-34p], ADR 0037).
 
-import { GRID_PERIOD, dropPatch, worldAnchor } from "./geometry";
+import { GRID_PERIOD, dropPatch, snappedCorner, worldAnchor } from "./geometry";
 import type { Objects } from "./geometry";
+import { hexGuideOf, hexLattice, hexSize, isHexOrientation, regularHex } from "./hex";
 import { groupLandingPatches, groupOffset } from "./group";
 import { lineEnds } from "./lines";
 import { byZThenId } from "./order";
+import { isFilledContainer } from "./wire";
 import type { BoardObject, LineEnd, LineObject, NewObject, ObjectKind, Point } from "./wire";
 
 // A snapshot of copied objects as they were when copied, in the order to add them: each top-level object
@@ -23,7 +25,7 @@ export interface Paste {
 
 export const CLIPPING_TYPE = "application/x-cudgelvtt+json";
 
-const OBJECT_KINDS: readonly string[] = ["room", "line", "image", "note", "poi", "frame"] satisfies ObjectKind[];
+const OBJECT_KINDS: readonly string[] = ["room", "hex", "line", "image", "note", "poi", "frame"] satisfies ObjectKind[];
 const OBJECT_NUMBERS = ["x", "y", "w", "h"];
 
 function withoutZ(object: BoardObject): NewObject {
@@ -40,13 +42,13 @@ function worldParented(object: BoardObject, objects: Objects): NewObject {
 
 // A room's children, or a frame's followed by its rooms' children, each after its own container ([UI-34i]).
 function childrenOf(object: BoardObject, objects: Objects): BoardObject[] {
-  if (object.kind !== "room" && object.kind !== "frame") {
+  if (!isFilledContainer(object.kind) && object.kind !== "frame") {
     return [];
   }
 
   const children = [...objects.values()].filter((child) => child.parent === object.id).sort(byZThenId);
 
-  return [...children, ...children.flatMap((child) => (child.kind === "room" ? childrenOf(child, objects) : []))];
+  return [...children, ...children.flatMap((child) => (isFilledContainer(child.kind) ? childrenOf(child, objects) : []))];
 }
 
 function hasChosenAncestor(object: BoardObject, chosenIds: ReadonlySet<string>, objects: Objects): boolean {
@@ -169,7 +171,7 @@ function landedTogether(topLevel: readonly NewObject[], copy: readonly NewObject
 // Where an object goes among a paste's adds: frames, then rooms, before anything that may be parented to them, lines
 // after the objects they attach to, and otherwise in copy order, which keeps the copied stacking.
 function addRank(object: NewObject): number {
-  return object.kind === "frame" ? 0 : object.kind === "room" ? 1 : object.kind === "line" ? 3 : 2;
+  return object.kind === "frame" ? 0 : isFilledContainer(object.kind) ? 1 : object.kind === "line" ? 3 : 2;
 }
 
 function addOrder(a: NewObject, b: NewObject): number {
@@ -181,7 +183,17 @@ function addOrder(a: NewObject, b: NewObject): number {
 export function pasted(clipping: Clipping, at: Point | null, objects: Objects, grid: number, newId: () => string): Paste {
   const copy = renamed(clipping.objects, newId);
   const topLevel = copy.filter((object) => object.parent === "");
-  const travel = pasteTravel(clipping.center, at);
+  const lead = topLevel[0]!;
+  let travel = pasteTravel(clipping.center, at);
+
+  if (at === null && grid > 0 && lead.kind === "hex") {
+    const { orientation, size } = hexGuideOf(lead);
+    const { neighbor } = hexLattice(orientation, hexSize(orientation, size));
+    const snapped = snappedCorner(lead, lead, grid);
+    travel = { x: snapped.x - lead.x + neighbor.x, y: snapped.y - lead.y + neighbor.y };
+    grid = 0; // The lead is already on the intended neighbor; only parent the landed objects.
+  }
+
   const landed = topLevel.length === 1 ? [landedAlone(topLevel[0]!, travel, objects, grid)] : landedTogether(topLevel, copy, travel, objects, grid);
   const landedById = new Map(landed.map((object) => [object.id, object]));
   const added = copy.map((object) => landedById.get(object.id) ?? object).sort(addOrder);
@@ -198,7 +210,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isFiniteNumber(value: unknown): boolean {
+function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
@@ -222,6 +234,14 @@ function endsNameOnly(points: unknown, earlier: ReadonlySet<string>): boolean {
   return Array.isArray(points) && points.every((end) => isRecord(end) && (!("object" in end) || (typeof end.object === "string" && earlier.has(end.object))));
 }
 
+function isCopiedHex(object: Record<string, unknown> & { props: Record<string, unknown> }): boolean {
+  const { w, h, rot, props } = object;
+  const { orientation, label, color } = props;
+
+  return rot === 0 && isFiniteNumber(w) && isFiniteNumber(h) && isHexOrientation(orientation) && regularHex(orientation, { w, h })
+    && typeof label === "string" && typeof color === "string";
+}
+
 // Whether `objects` is a copy that adds as one batch: unique ids, every `parent` and Attached end naming an earlier
 // object of the copy.
 function isCopy(objects: unknown): objects is NewObject[] {
@@ -237,6 +257,10 @@ function isCopy(objects: unknown): objects is NewObject[] {
     }
 
     if (object.parent !== "" && !earlier.has(object.parent as string)) {
+      return false;
+    }
+
+    if (object.kind === "hex" && !isCopiedHex(object)) {
       return false;
     }
 

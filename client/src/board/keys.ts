@@ -20,6 +20,7 @@ export const TOOL_KEYS: readonly { tool: Tool; code: string; label: string }[] =
   { tool: "pan", code: "Digit1", label: "1" },
   { tool: "select", code: "Digit2", label: "2" },
   { tool: "room", code: "Digit3", label: "3" },
+  { tool: "hex", code: "Digit4", label: "4" },
   { tool: "poi", code: "KeyQ", label: "Q" },
   { tool: "note", code: "KeyW", label: "W" },
   { tool: "line", code: "KeyE", label: "E" },

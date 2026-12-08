@@ -4,7 +4,7 @@ import { pointTarget } from "../domain/beckon";
 import { MIN_POLYGON_POINTS, anchorKeepingUpdates, dropPatch, gridPoint, polygonVertices, reshapedPolygon, snapPeriod, wallSnap } from "../domain/geometry";
 import { droppedImageAdd, issuedImageAdd, pastedImageAdd } from "../domain/image-add";
 import { withBends } from "../domain/lines";
-import { newClickedRoom, newPoi, newNote, poiShapeOf, roomShapeOf } from "../domain/model";
+import { newClickedRoom, newHex, newPoi, newNote, poiShapeOf, roomShapeOf } from "../domain/model";
 import type { BoxKind } from "../domain/model";
 import type { AddingAction } from "../domain/selection-restore";
 import { UPLOAD_UNANSWERED, newId } from "../domain/sync";
@@ -138,6 +138,17 @@ function clickRoomTool(ctx: ToolContext, clicked: Point, shift: boolean): Drawin
   return null;
 }
 
+function clickHexTool(ctx: ToolContext, clicked: Point, shift: boolean): void {
+  if (entryUnder(ctx, clicked)?.kind === "hex") {
+    selectWithTool(ctx, clicked, shift);
+    return;
+  }
+
+  const hex = newHex(newId(), clicked, ctx.toolStyle());
+  place(ctx, { ...hex, ...dropPatch(hex, hex, ctx.shown, ctx.grid()) } as NewObject);
+  ctx.toolDone();
+}
+
 // A beckon calls attention to the object the select tool would hit, or to the world point clicked, and leaves the
 // selection and the view as they are ([BECKON-1], [BECKON-1b], [BECKON-3]).
 function beckonAt(ctx: ToolContext, clicked: Point): void {
@@ -155,6 +166,9 @@ export function clickWithTool(ctx: ToolContext, tool: Tool, clicked: Point, shif
       return null;
     case "room":
       return clickRoomTool(ctx, clicked, shift);
+    case "hex":
+      clickHexTool(ctx, clicked, shift);
+      return null;
     case "line":
     case "frame":
       selectWithTool(ctx, clicked, shift);

@@ -42,6 +42,9 @@ export function installVttHook(chamber: Chamber): void {
     get view() {
       return { ...chamber.board.view };
     },
+    get grid() {
+      return { ...chamber.interaction.guide };
+    },
     get snapping() {
       return chamber.interaction.snapping;
     },

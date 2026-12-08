@@ -6,7 +6,7 @@ import type { Objects, Outline } from "../domain/geometry";
 import { lineShape, orderedDecorations } from "../domain/lines";
 import { drawOrder } from "../domain/order";
 import { PX_PER_UNIT } from "../domain/view";
-import type { BoardObject, FrameObject, PoiIcon, PoiObject, ImageObject, LabelOffset, LineDash, LineObject, NoteObject, Point, RoomObject } from "../domain/wire";
+import type { BoardObject, FrameObject, PoiIcon, PoiObject, ImageObject, LabelOffset, LineDash, LineObject, NoteObject, Point, RoomObject, HexObject } from "../domain/wire";
 import { layoutLabelText } from "./label-text";
 import type { LabelLine } from "./label-text";
 import { headingSize, layoutNoteText } from "./note-text";
@@ -56,7 +56,7 @@ export interface ItemIcon extends Point {
 // A room or POI, drawn by its outline: vertices, or `radii` around `center` for an ellipse or a `point` POI's dot.
 // A `point` POI with an icon draws the icon in place of its dot, and its `radii` are the circle around the icon.
 export interface OutlinedItem extends ItemBase, Labelled {
-  kind: "room" | "poi";
+  kind: "room" | "poi" | "hex";
   rot: number;
   outline: Point[];
   radii?: Point;
@@ -229,7 +229,7 @@ class RecordedReads implements ReadonlyMap<string, BoardObject> {
 }
 
 export function outlinePoints(item: BoxItem): Point[] {
-  return item.kind === "room" || item.kind === "poi" ? item.outline : item.corners;
+  return "outline" in item ? item.outline : item.corners;
 }
 
 function renderItem(object: BoardObject, objects: Objects, textMeasure: TextMeasure, dot: number, scale: number): RenderItem {
@@ -251,6 +251,7 @@ function renderItem(object: BoardObject, objects: Objects, textMeasure: TextMeas
 
   switch (object.kind) {
     case "room":
+    case "hex":
       return roomItem(base, object, objects, textMeasure);
     case "poi":
       return poiItem(base, object, objects, textMeasure, dot);
@@ -280,7 +281,7 @@ function imageItem(base: ItemBase, object: ImageObject, textMeasure: TextMeasure
   return { ...base, kind: object.kind, ...labelOf(object.props, below, IMAGE_LABEL_SIZE, textMeasure, "hanging") };
 }
 
-function outlinedItem(base: ItemBase, object: RoomObject | PoiObject, outline: Outline, label: Labelled): OutlinedItem {
+function outlinedItem(base: ItemBase, object: RoomObject | HexObject | PoiObject, outline: Outline, label: Labelled): OutlinedItem {
   if ("polygon" in outline) {
     return { ...base, kind: object.kind, rot: outline.rot ?? 0, outline: outline.polygon, ...label };
   }
@@ -288,10 +289,10 @@ function outlinedItem(base: ItemBase, object: RoomObject | PoiObject, outline: O
   return { ...base, kind: object.kind, rot: outline.rot, outline: [], radii: outline.radii, ...label };
 }
 
-function roomItem(base: ItemBase, object: RoomObject, objects: Objects, textMeasure: TextMeasure): OutlinedItem {
+function roomItem(base: ItemBase, object: RoomObject | HexObject, objects: Objects, textMeasure: TextMeasure): OutlinedItem {
   const outline = worldOutline(object, objects);
 
-  return outlinedItem(base, object, outline, labelOf(object.props, labelAnchor(outline, base.center), ROOM_LABEL_SIZE, textMeasure, "centered"));
+  return outlinedItem(base, object, outline, labelOf(object.props, object.kind === "hex" ? base.center : labelAnchor(outline, base.center), ROOM_LABEL_SIZE, textMeasure, "centered"));
 }
 
 // A POI's label is centered just below its box, or below its dot or icon for a `point` ([UI-31]).

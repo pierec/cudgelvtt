@@ -256,7 +256,7 @@ nesting_depth :: proc(kind: Object_Kind) -> int {
 	case .frame:
 		return 0
 
-	case .room:
+	case .room, .hex:
 		return 1
 
 	case .note, .image, .poi:

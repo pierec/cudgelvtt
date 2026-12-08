@@ -3,6 +3,7 @@
 // Every request goes through a `Fetch`, by default the global `fetch` as it stands when the request is made, so a
 // wrapper installed after this module loaded still sees every op, upload and event stream.
 
+import { isFilledContainer } from "./wire";
 import type { BeckonEvent, MemberSignal, ObjectPatch, OpDraft, OpEvent, Presence, Snapshot, SubmittedOp, UploadedImage } from "./wire";
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -426,13 +427,12 @@ export function createOutbox(
     queueMicrotask(() => onSettled(op, { refusal: null, unsent: false, ignored: false, seq: null }));
   }
 
-  // A cancelled room or frame add takes the adds parented to it with it, and a cancelled child room takes its own
-  // children.
+  // Cancelling a container add cancels its descendants' adds too ([SYNC-16d]).
   function discardChildren(containerId: string): void {
-    const rooms = [containerId];
+    const containers = [containerId];
 
-    while (rooms.length > 0) {
-      const parent = rooms.shift()!;
+    while (containers.length > 0) {
+      const parent = containers.shift()!;
 
       for (const candidate of [...entries]) {
         if (candidate.sent || candidate.op.type !== "add" || candidate.op.object.parent !== parent) {
@@ -440,8 +440,8 @@ export function createOutbox(
         }
 
         discardUnposted(candidate.op);
-        if (candidate.op.object.kind === "room") {
-          rooms.push(candidate.op.object.id);
+        if (isFilledContainer(candidate.op.object.kind)) {
+          containers.push(candidate.op.object.id);
         }
       }
     }
@@ -449,7 +449,7 @@ export function createOutbox(
 
   function discardAdd(add: Extract<SubmittedOp, { type: "add" }>): void {
     discardUnposted(add);
-    if (add.object.kind === "room" || add.object.kind === "frame") {
+    if (isFilledContainer(add.object.kind) || add.object.kind === "frame") {
       discardChildren(add.object.id);
     }
   }

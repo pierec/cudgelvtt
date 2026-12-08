@@ -399,6 +399,11 @@ validate_placed_object :: proc(chambers: ^Chambers, chamber: ^Chamber, object: O
 			return .invalid_payload
 		}
 
+	case Hex_Props:
+		if props_replaced && !valid_color(props.color) {
+			return .invalid_payload
+		}
+
 	case Frame_Props:
 		if props_replaced && !valid_color(props.color) {
 			return .invalid_payload
@@ -408,8 +413,8 @@ validate_placed_object :: proc(chambers: ^Chambers, chamber: ^Chamber, object: O
 	return .none
 }
 
-// The hierarchy is at most frame, room, object ([ROOM-1], [FRAME-1]): a frame has no parent, a
-// room's parent is a frame, and any other object's parent is a room or a frame ([OPS-14], [OPS-15]).
+// Rooms and hexes may belong to a frame; only ordinary objects may belong to any container.
+// A frame has no parent ([ROOM-1], [OPS-14], [OPS-15]).
 @(private = "file")
 validate_parent :: proc(chamber: ^Chamber, object: Object) -> Op_Rejection {
 	if object.parent == "" {
@@ -425,7 +430,7 @@ validate_parent :: proc(chamber: ^Chamber, object: Object) -> Op_Rejection {
 		return .parent_not_container
 	}
 
-	if object.kind == .room && parent.kind == .room {
+	if object.kind in FILLED_CONTAINER_KINDS && parent.kind in FILLED_CONTAINER_KINDS {
 		return .invalid_parent
 	}
 
@@ -433,7 +438,10 @@ validate_parent :: proc(chamber: ^Chamber, object: Object) -> Op_Rejection {
 }
 
 @(private = "file")
-CONTAINER_KINDS :: bit_set[Object_Kind]{.room, .frame}
+CONTAINER_KINDS :: bit_set[Object_Kind]{.room, .hex, .frame}
+
+@(private = "file")
+FILLED_CONTAINER_KINDS :: bit_set[Object_Kind]{.room, .hex}
 
 // [OPS-18]: a note's text and any label may hold tabs and line feeds but no other control character.
 @(private = "file")
@@ -446,6 +454,8 @@ object_text_is_clean :: proc(object: Object) -> bool {
 	case Line_Props:
 		return !has_control_character(props.label, true)
 	case Image_Props:
+		return !has_control_character(props.label, true)
+	case Hex_Props:
 		return !has_control_character(props.label, true)
 	case Frame_Props:
 		return !has_control_character(props.label, true)
@@ -501,7 +511,7 @@ validate_structural_placement :: proc(object: Object) -> Op_Rejection {
 
 // The kinds that never rotate ([OBJ-5b]).
 @(private = "file")
-STRUCTURAL_KINDS :: bit_set[Object_Kind]{.room, .frame, .line, .poi}
+STRUCTURAL_KINDS :: bit_set[Object_Kind]{.room, .hex, .frame, .line, .poi}
 
 // [OBJ-16]: 3 to 64 vertices within the box, and only on a polygon.
 @(private = "file")
@@ -573,13 +583,24 @@ validate_image_file :: proc(chambers: ^Chambers, chamber_id: string, file: strin
 	return .storage_failed
 }
 
+HEX_RATIO :: 0.8660254037844386 // sqrt(3) / 2
+
 @(private = "file")
 valid_size :: proc(object: Object) -> bool {
 	if object.kind == .line || is_point(object) {
 		return object.w == 0 && object.h == 0
 	}
 
-	return object.w > 0 && object.h > 0
+	if !(object.w > 0 && object.h > 0) {
+		return false
+	}
+
+	if hex, is_hex := object.props.(Hex_Props); is_hex {
+		ratio := object.h / object.w if hex.orientation == .flat else object.w / object.h
+		return abs(ratio - HEX_RATIO) <= 1e-9
+	}
+
+	return true
 }
 
 @(private = "file")
@@ -692,11 +713,10 @@ delete_object :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^
 	return applied, effects, false, .none
 }
 
-// A room's children go with it ([ROOM-6c]); a room is never a room's child ([ROOM-6e]),
-// so there is no deeper chain to follow.
+// A room or hex takes its direct children ([ROOM-6c]), none of which can be containers.
 @(private = "file")
 deleted_children :: proc(chamber: ^Chamber, deleted: Object) -> []string {
-	if deleted.kind != .room {
+	if deleted.kind not_in FILLED_CONTAINER_KINDS {
 		return nil
 	}
 

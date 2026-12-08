@@ -1,7 +1,8 @@
 // The gestures a press on the board starts, from the press to the release.
 
-import { adoptedBy, anchorKeepingUpdates, aspectResizePatch, dragPosition, dropPatch, gridPoint, gridResizePatch, polygonVertices, reshapedPolygon, resizePatch, snapPeriod, worldAnchor } from "../domain/geometry";
-import type { Objects, Size } from "../domain/geometry";
+import { adoptedBy, anchorKeepingUpdates, aspectResizePatch, dragPosition, dropPatch, gridPoint, gridResizePatch, polygonVertices, reshapedPolygon, resizePatch, SQUARE_GUIDE, snapPeriod, worldAnchor } from "../domain/geometry";
+import type { GridGuide, Objects, Size } from "../domain/geometry";
+import { hexGuideOf, hexSize } from "../domain/hex";
 import { groupDragPatches, groupDropPatches, groupMovers, groupOffset } from "../domain/group";
 import { ATTACH_REACH, bendAt, lineEndAt, lineParentPatch, lineStyle, newLine, sameLineEnd, withBends } from "../domain/lines";
 import { objectsInside } from "../domain/marquee";
@@ -72,13 +73,16 @@ function editGesture(ctx: ToolContext, pressed: Point, object: BoardObject, poin
       return {};
     }
 
-    const shown = ctx.shown.get(object.id) ?? object;
+    const board = ctx.boardWithout(preview);
+    const shown = board.get(object.id) ?? object;
     const parent = held.includes("parent") ? object.parent : shown.parent;
     const fields = object as unknown as Record<string, unknown>;
     const ownFields = Object.fromEntries(["parent", ...carries, ...held].map((field) => [field, fields[field]]));
-    const basis = reframed({ ...shown, ...ownFields } as BoardObject, pressAnchor, parent, ctx.shown);
+    const basis = reframed({ ...shown, ...ownFields } as BoardObject, pressAnchor, parent, board);
+    const values = valuesOf(basis, carried);
+    const parentKind = board.get(values.parent ?? basis.parent)?.kind;
 
-    return gesturePatch(basis, valuesOf(basis, carried), held);
+    return gesturePatch(basis, values, held, parentKind);
   }
 
   function show(patch: ObjectPatch): void {
@@ -222,35 +226,68 @@ function labelGesture(ctx: ToolContext, pressed: Point): Gesture | null {
 // Dragging one of several selected objects moves them all by as much as it moves, snapped as it alone would be
 // ([UI-37], [UI-37c], [UI-37d]); the objects that follow others get no patch ([UI-37e]), and the rest are parented
 // where they land ([UI-37f]). The patches go as one op on release ([SYNC-8], [SYNC-12]).
-// The offset is fixed by the press; each object is moved from where the board, without this gesture's preview, has it
-// by then, so one another member moves or reparents meanwhile still lands where the preview shows it.
-function groupMoveGesture(ctx: ToolContext, pressed: Point, dragged: BoardObject): Gesture {
+// The offset is fixed by the press, except a hex lead snaps its current box after a peer's edit. Each object moves
+// from where the board, without this gesture's preview, has it by then.
+function groupMoveGesture(ctx: ToolContext, pressed: Point, dragged: BoardObject, guide: () => GridGuide): Gesture {
   const grid = ctx.grid();
   const pressedOn = ctx.shown;
-  const moverIds = groupMovers(ctx.selection, pressedOn).map((object) => object.id);
+  const selectedIds = [...ctx.selection];
+  const moverIds = groupMovers(selectedIds, pressedOn).map((object) => object.id);
   const preview = createPreview();
   let offset: Point = { x: 0, y: 0 };
+  let travel = offset;
 
   const board = (): Objects => ctx.boardWithout(preview);
-  const moversOn = (objects: Objects): BoardObject[] => moverIds.map((id) => objects.get(id)).filter((object): object is BoardObject => object !== undefined);
+  const touchesHex = (objects: Objects): boolean => selectedIds.some((id) => {
+    const object = objects.get(id);
+
+    return object?.kind === "hex" || (object !== undefined && objects.get(object.parent)?.kind === "hex");
+  });
+  const beganWithHex = touchesHex(pressedOn);
+
+  function moversOn(objects: Objects): BoardObject[] {
+    // A reparent can make a selected hex or child start or stop following another selected object.
+    if (beganWithHex || touchesHex(objects)) {
+      return groupMovers(selectedIds, objects);
+    }
+
+    return moverIds.map((id) => objects.get(id)).filter((object): object is BoardObject => object !== undefined);
+  }
+
+  function offsetOn(objects: Objects): Point {
+    if (dragged.kind !== "hex") {
+      return offset;
+    }
+
+    if (travel.x === 0 && travel.y === 0) {
+      return travel;
+    }
+
+    return groupOffset(objects.get(dragged.id) ?? dragged, travel, objects, grid);
+  }
 
   function reshow(): void {
-    preview.patches = groupDragPatches(moversOn(board()), offset);
+    const objects = board();
+    preview.patches = groupDragPatches(moversOn(objects), offsetOn(objects));
   }
 
   return {
+    guide,
     preview,
     reshow,
 
     move(moved) {
-      offset = groupOffset(dragged, { x: moved.world.x - pressed.x, y: moved.world.y - pressed.y }, pressedOn, grid);
+      travel = { x: moved.world.x - pressed.x, y: moved.world.y - pressed.y };
+      if (dragged.kind !== "hex") {
+        offset = groupOffset(dragged, travel, pressedOn, grid);
+      }
       reshow();
     },
 
     release() {
       const objects = board();
       const movers = moversOn(objects);
-      const patches = groupDropPatches(movers, offset, objects);
+      const patches = groupDropPatches(movers, offsetOn(objects), objects);
       preview.patches = patches;
 
       return movers.filter((object) => patches.has(object.id)).map((object): UpdateOpDraft => updateOf(object, patches.get(object.id)!));
@@ -271,15 +308,26 @@ function moveGesture(ctx: ToolContext, pressed: Point): Gesture | null {
     return null;
   }
 
+  const guide = (): GridGuide => {
+    if (object.kind !== "hex") {
+      return SQUARE_GUIDE;
+    }
+
+    const shown = ctx.shown.get(object.id);
+    return hexGuideOf(shown?.kind === "hex" ? shown : object);
+  };
   if (ctx.selection.length > 1 && ctx.selection.includes(object.id)) {
-    return groupMoveGesture(ctx, pressed, object);
+    return groupMoveGesture(ctx, pressed, object, guide);
   }
 
   const grid = ctx.grid();
   const movedTo = (basis: BoardObject, anchor: Point): ObjectPatch => dragPosition(basis, anchor, ctx.shown, grid);
   const droppedAt = (basis: BoardObject, anchor: Point): ObjectPatch => dropPatch(basis, anchor, ctx.shown, grid);
 
-  return editGesture(ctx, pressed, object, worldAnchor(object, ctx.shown), ["x", "y"], movedTo, droppedAt);
+  return {
+    ...editGesture(ctx, pressed, object, worldAnchor(object, ctx.shown), ["x", "y"], movedTo, droppedAt),
+    guide,
+  };
 }
 
 // Moving an image placeholder before its add op is issued changes its preview and its final box, and sends no op
@@ -296,6 +344,7 @@ function imageAddGesture(ctx: ToolContext, pressed: Point): Gesture | null {
   const grab = { x: pressed.x - anchor.x, y: pressed.y - anchor.y };
 
   return {
+    guide: () => SQUARE_GUIDE,
     move(moved) {
       const to = { x: moved.world.x - grab.x, y: moved.world.y - grab.y };
 
@@ -349,8 +398,13 @@ function resizeGesture(ctx: ToolContext, pressed: Point): Gesture | null {
   const reach = ctx.reach(2 * HANDLE_REACH);
   const smallest: Size = { w: Math.min(reach, object.w), h: Math.min(reach, object.h) };
   const grid = snapPeriod(object.kind, ctx.grid());
+  const guide = object.kind === "hex" ? hexGuideOf(object) : undefined;
 
   function resizedTo(basis: BoardObject, to: Point): ObjectPatch {
+    if (basis.kind === "hex") {
+      return aspectResizePatch(basis, corner, { x: to.x - at.x, y: to.y - at.y }, hexSize(basis.props.orientation, 1), smallest, 0, { x: 0, y: 0 });
+    }
+
     if (basis.kind === "image") {
       const { natural_w, natural_h } = basis.props as ImageProps;
       const origin = grid > 0 ? worldAnchor({ parent: basis.parent, x: 0, y: 0 }, ctx.shown) : { x: 0, y: 0 };
@@ -367,7 +421,7 @@ function resizeGesture(ctx: ToolContext, pressed: Point): Gesture | null {
 
   const gesture = editGesture(ctx, pressed, object, at, ["x", "y", "w", "h"], resizedTo);
 
-  return { ...anchorKeeping(ctx, object.id, gesture), overlay: () => sizeShown(ctx, object.id, gesture.preview) };
+  return { ...anchorKeeping(ctx, object.id, gesture), guide: guide && (() => guide), overlay: () => sizeShown(ctx, object.id, gesture.preview) };
 }
 
 // A resize of a room or a frame that moves its anchor offsets each of its children against the move, so none moves in

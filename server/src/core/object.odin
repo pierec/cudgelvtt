@@ -11,6 +11,7 @@ Object_Kind :: enum {
 	note,
 	poi,
 	frame,
+	hex,
 }
 
 Room_Shape :: enum {
@@ -86,6 +87,18 @@ Room_Props :: struct {
 	color:    string,
 	points:   Maybe([]Vertex) `json:",omitempty"`,
 	label_at: Maybe(Label_Offset) `json:",omitempty"`,
+}
+
+Hex_Orientation :: enum {
+	flat,
+	pointy,
+}
+
+Hex_Props :: struct {
+	orientation: Hex_Orientation,
+	label:       string,
+	color:       string,
+	label_at:    Maybe(Label_Offset) `json:",omitempty"`,
 }
 
 // A room's props plus an optional `icon` ([OBJ-15c]); a separate type since the kinds diverge (ADR 0035).
@@ -216,6 +229,7 @@ Props :: union {
 	Image_Props,
 	Note_Props,
 	Frame_Props,
+	Hex_Props,
 }
 
 // The largest z a client holds exactly, 2^53 - 1 ([OPS-19]); an assigned z stays within ±Z_LIMIT ([OBJ-4e]).
@@ -272,6 +286,9 @@ props_fit_kind :: proc(props: Props, kind: Object_Kind) -> bool {
 
 	case Frame_Props:
 		return kind == .frame
+
+	case Hex_Props:
+		return kind == .hex
 	}
 
 	return false
@@ -303,6 +320,10 @@ props_equal :: proc(a, b: Props) -> bool {
 
 	case Frame_Props:
 		other, same_kind := b.(Frame_Props)
+		return same_kind && typed == other
+
+	case Hex_Props:
+		other, same_kind := b.(Hex_Props)
 		return same_kind && typed == other
 	}
 
@@ -429,6 +450,12 @@ clone_props :: proc(props: Props, allocator: runtime.Allocator) -> Props {
 		cloned.color = strings.clone(typed.color, allocator)
 		return cloned
 
+	case Hex_Props:
+		cloned := typed
+		cloned.color = strings.clone(typed.color, allocator)
+		cloned.label = strings.clone(typed.label, allocator)
+		return cloned
+
 	case Frame_Props:
 		cloned := typed
 		cloned.color = strings.clone(typed.color, allocator)
@@ -484,6 +511,10 @@ free_props :: proc(props: Props, allocator: runtime.Allocator) {
 	case Note_Props:
 		delete(typed.text, allocator)
 		delete(typed.color, allocator)
+
+	case Hex_Props:
+		delete(typed.color, allocator)
+		delete(typed.label, allocator)
 
 	case Frame_Props:
 		delete(typed.color, allocator)

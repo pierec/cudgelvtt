@@ -5,7 +5,7 @@ export interface Point {
   y: number;
 }
 
-export type ObjectKind = "room" | "line" | "image" | "note" | "poi" | "frame";
+export type ObjectKind = "room" | "hex" | "line" | "image" | "note" | "poi" | "frame";
 
 export type RoomShape = "rect" | "ellipse" | "poly";
 
@@ -51,6 +51,15 @@ interface ShapedProps<S extends Shape> {
 }
 
 export type RoomProps = ShapedProps<RoomShape>;
+
+export type HexOrientation = "flat" | "pointy";
+
+export interface HexProps {
+  orientation: HexOrientation;
+  label: string;
+  color: string;
+  label_at?: LabelOffset;
+}
 
 // The symbol drawn on a POI; a POI without one carries no `icon` ([OBJ-15c]).
 export type PoiIcon = "circle" | "square" | "triangle" | "diamond" | "star" | "cross";
@@ -111,7 +120,7 @@ export interface FrameProps {
   label_at?: LabelOffset;
 }
 
-export type Props = RoomProps | PoiProps | LineProps | ImageProps | NoteProps | FrameProps;
+export type Props = RoomProps | HexProps | PoiProps | LineProps | ImageProps | NoteProps | FrameProps;
 
 interface ObjectOf<K extends ObjectKind, P> {
   id: string;
@@ -127,16 +136,22 @@ interface ObjectOf<K extends ObjectKind, P> {
 }
 
 export type RoomObject = ObjectOf<"room", RoomProps>;
+export type HexObject = ObjectOf<"hex", HexProps>;
 export type LineObject = ObjectOf<"line", LineProps>;
 export type ImageObject = ObjectOf<"image", ImageProps>;
 export type NoteObject = ObjectOf<"note", NoteProps>;
 export type PoiObject = ObjectOf<"poi", PoiProps>;
 export type FrameObject = ObjectOf<"frame", FrameProps>;
 
-export type BoardObject = RoomObject | LineObject | ImageObject | NoteObject | PoiObject | FrameObject;
+export type BoardObject = RoomObject | HexObject | LineObject | ImageObject | NoteObject | PoiObject | FrameObject;
 
-// The objects that hold children: a room, and a frame, which may also hold rooms.
-export type ContainerObject = RoomObject | FrameObject;
+// Rooms and hexes fill the backdrop and hold ordinary objects. Frames can hold both kinds too.
+export type FilledContainerKind = "room" | "hex";
+export type ContainerObject = RoomObject | HexObject | FrameObject;
+
+export function isFilledContainer(kind: string | undefined): kind is FilledContainerKind {
+  return kind === "room" || kind === "hex";
+}
 
 export type OutlinedObject = RoomObject | PoiObject;
 

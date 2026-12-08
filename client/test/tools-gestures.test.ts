@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { GRID_PERIOD, worldAnchor } from "../src/domain/geometry";
+import { HEX_RATIO } from "../src/domain/hex";
+import { applyToObjects, newHex } from "../src/domain/model";
 import { droppedImageAdd } from "../src/domain/image-add";
 import type { LineProps, Point, RoomProps } from "../src/domain/wire";
 import type { Gesture, Tool } from "../src/tools/context";
@@ -220,6 +223,132 @@ describe("the select tool's gestures", () => {
     const [op] = drag(fake, "select", grabbed, { x: grabbed.x + 5, y: grabbed.y + 3 }).release(NO_MODIFIERS);
 
     expect(op?.type === "update" && (op.patch.props as RoomProps).label_at).toEqual({ dx: 5, dy: 3 });
+  });
+});
+
+describe("moving and resizing a hex", () => {
+  const keep = frame("keep", 80, 90, 300, 300);
+  const tile = { ...newHex("tile", { x: 40, y: 50 }, {}), z: 1, parent: keep.id };
+
+  it("includes the unchanged frame with the hex's new move coordinates", () => {
+    const fake = fakeContext([keep, tile], { selection: [tile.id] });
+    const gesture = drag(fake, "select", { x: 120, y: 140 }, { x: 135, y: 160 });
+
+    expect(gesture.release(NO_MODIFIERS)).toEqual([
+      { type: "update", id: tile.id, kind: "hex", patch: { parent: keep.id, x: tile.x + 15, y: tile.y + 20 } },
+    ]);
+  });
+
+  it("includes the unchanged frame when a resize moves the hex's anchor", () => {
+    const fake = fakeContext([keep, tile], { selection: [tile.id], grid: GRID_PERIOD });
+    const corner = handleAt(fake, "corner", 0);
+    const gesture = drag(fake, "select", corner, { x: corner.x - 12, y: corner.y });
+
+    const [op] = gesture.release(NO_MODIFIERS);
+    expect(op).toMatchObject({ type: "update", id: tile.id, kind: "hex", patch: { parent: keep.id, x: tile.x - 12, w: 52 } });
+    expect(op?.type === "update" ? op.patch.y : undefined).toBeCloseTo(tile.y - 12 * HEX_RATIO);
+  });
+
+  it("keeps a peer reparent when resizing a note in a hex", () => {
+    const hex = { ...newHex("tile", { x: 120, y: 120 }, {}), z: 1, x: 100, y: 100 };
+    const scrap = note("scrap", 5, 5, { parent: hex.id, w: 20, h: 20 });
+    const fake = fakeContext([hex, scrap], { selection: [scrap.id] });
+    const corner = handleAt(fake, "corner", 0);
+    const gesture = drag(fake, "select", corner, { x: corner.x + 3, y: corner.y + 3 });
+
+    fake.receive({ ...scrap, parent: "", x: 105, y: 105 });
+    gesture.reshow?.();
+    expect(fake.ctx.shown.get(scrap.id)?.parent).toBe("");
+
+    const [op] = gesture.release(NO_MODIFIERS);
+    if (op?.type !== "update") {
+      throw new Error("expected a resize update");
+    }
+
+    const objects = objectsOf(hex, { ...scrap, parent: "", x: 105, y: 105 });
+    applyToObjects(objects, op, []);
+    expect(objects.get(scrap.id)?.parent).toBe("");
+    expect(worldAnchor(objects.get(scrap.id)!, objects)).toEqual({ x: 108, y: 108 });
+  });
+
+  it.each([
+    { destination: "its selected frame", follows: true },
+    { destination: "the world", follows: false },
+  ])("updates the dragged hex's group root when a peer reparents it to $destination", ({ follows }) => {
+    const frame = { ...keep, x: -100, y: -100 };
+    const world = { ...tile, parent: "", x: 7, y: 4 };
+    const nested = { ...world, parent: frame.id, x: 107, y: 104 };
+    const fake = fakeContext([frame, follows ? world : nested], { selection: [tile.id, frame.id], grid: GRID_PERIOD });
+    const gesture = drag(fake, "select", { x: 27, y: 4 + tile.h / 2 }, { x: 53, y: 22 + tile.h / 2 });
+
+    fake.receive(follows ? nested : world);
+    gesture.reshow?.();
+
+    const center = () => fake.ctx.entryOf(tile.id)!.center;
+    expect(center().x).toBeCloseTo(50);
+    expect(center().y).toBeCloseTo(40 * HEX_RATIO);
+    expect(gesture.preview!.patches.has(tile.id)).toBe(!follows);
+    expect(gesture.guide?.()).toEqual({ kind: "hex", orientation: "flat", size: 40 });
+
+    const issued = gesture.release(NO_MODIFIERS);
+    expect(issued.map((op) => "id" in op && op.id)).toEqual(follows ? [frame.id] : [tile.id, frame.id]);
+    expect(center().x).toBeCloseTo(50);
+    expect(center().y).toBeCloseTo(40 * HEX_RATIO);
+  });
+
+  it("lets an unselected hex carry a selected child with the selected frame after a peer reparent", () => {
+    const hex = { ...tile, x: 20, y: 20 };
+    const scrap = note("scrap", 108, 121, { w: 10, h: 10 });
+    const fake = fakeContext([keep, hex, scrap], { selection: [scrap.id, keep.id] });
+    const gesture = drag(fake, "select", { x: 113, y: 126 }, { x: 139, y: 144 });
+
+    fake.receive({ ...scrap, parent: hex.id, x: 8, y: 11 });
+    gesture.reshow?.();
+
+    expect(fake.ctx.entryOf(scrap.id)?.center).toEqual({ x: 139, y: 144 });
+    expect(gesture.release(NO_MODIFIERS)).toEqual([
+      { type: "update", id: keep.id, kind: "frame", patch: { parent: "", x: 106, y: 108 } },
+    ]);
+  });
+
+  it("keeps a child's drop in the hex's coordinates if a peer reparents the child before it applies", () => {
+    const hex = { ...tile, parent: "", x: 100, y: 100 };
+    const scrap = note("scrap", 8, 11, { parent: hex.id, w: 10, h: 10 });
+    const fake = fakeContext([hex, scrap], { selection: [scrap.id] });
+    const gesture = drag(fake, "select", { x: 113, y: 116 }, { x: 118, y: 116 });
+    const [move] = gesture.release(NO_MODIFIERS);
+    if (move?.type !== "update") {
+      throw new Error("expected a move update");
+    }
+
+    const objects = objectsOf(hex, { ...scrap, parent: "", x: 108, y: 111 });
+    applyToObjects(objects, move, []);
+    expect(worldAnchor(objects.get(scrap.id)!, objects)).toEqual({ x: 113, y: 111 });
+    expect(move.patch).toEqual({ parent: hex.id, x: 13, y: 11 });
+  });
+
+  it("reshows and releases a mixed drag on the resized lead hex's live lattice", () => {
+    const lead = { ...newHex("lead", { x: 80, y: 52 }, {}), z: 1 };
+    const other = poi("other", 150, 100);
+    const fake = fakeContext([lead, other], { selection: [lead.id, other.id], grid: GRID_PERIOD });
+    const gesture = drag(fake, "select", { x: 80, y: 52 }, { x: 106, y: 70 });
+    expect(gesture.guide?.()).toEqual({ kind: "hex", orientation: "flat", size: 40 });
+
+    const edited = { ...lead, x: 62, y: 35, w: 60 * HEX_RATIO, h: 60, props: { ...lead.props, orientation: "pointy" as const } };
+    fake.receive(edited);
+    gesture.reshow?.();
+
+    const shown = fake.ctx.shown.get(lead.id)!;
+    expect(gesture.guide?.()).toEqual({ kind: "hex", orientation: "pointy", size: 60 });
+    expect(shown.x + shown.w / 2).toBeCloseTo(2 * edited.w);
+    expect(shown.y + shown.h / 2).toBeCloseTo(75);
+    const otherShown = fake.ctx.shown.get(other.id)!;
+    expect(otherShown.x).toBeCloseTo(other.x + shown.x - edited.x);
+    expect(otherShown.y).toBeCloseTo(other.y + shown.y - edited.y);
+    expect(gesture.release(NO_MODIFIERS)).toEqual([
+      { type: "update", id: lead.id, kind: "hex", patch: { parent: "", x: shown.x, y: shown.y } },
+      { type: "update", id: other.id, kind: "poi", patch: { parent: "", x: otherShown.x, y: otherShown.y } },
+    ]);
   });
 });
 

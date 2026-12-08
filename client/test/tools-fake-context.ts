@@ -41,7 +41,7 @@ export type Command =
   | { name: "toolDone" };
 
 export function fakeContext(objects: readonly BoardObject[], { selection = [], grid = 0, style = {}, upload = { unreachable: true }, imageSize = { width: 40, height: 20 } }: FakeContextOptions = {}) {
-  const committed: Objects = objectsOf(...objects);
+  const committed = objectsOf(...objects);
   const previews: Preview[] = [];
   const commands: Command[] = [];
   let selected = [...selection];
@@ -135,6 +135,7 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
     ctx,
     commands,
     view: () => view,
+    receive: (object: BoardObject) => void committed.set(object.id, object),
     // Shows `preview` over the board, as the board shows a gesture's.
     show: (preview: Preview) => void previews.push(preview),
     submitted: (): ObjectOpDraft[][] => commands.flatMap((command) => (command.name === "submit" ? [[...command.ops]] : [])),

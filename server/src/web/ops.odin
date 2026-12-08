@@ -340,6 +340,15 @@ parse_props :: proc(fields: json.Object, kind: core.Object_Kind) -> (props: core
 			wrap  = required_bool(fields, "wrap", &ok),
 		}
 
+	case .hex:
+		ok = has_names(fields, {"orientation", "label", "color"}, {"label_at"})
+		props = core.Hex_Props {
+			orientation = required_enum(core.Hex_Orientation, fields, "orientation", &ok),
+			label       = required_string(fields, "label", &ok),
+			color       = required_string(fields, "color", &ok),
+			label_at    = parse_label_offset(fields, &ok),
+		}
+
 	case .room:
 		ok = has_names(fields, OUTLINE_PROPS, OPTIONAL_OUTLINE_PROPS)
 		props = core.Room_Props {

@@ -30,7 +30,7 @@
     const palette = paletteOf((property) => style.getPropertyValue(property));
     const images = createImageCache(`${chamber.chamberPath}/img`, () => paint());
 
-    const scene = (): Scene => ({ pixelRatio: devicePixelRatio, view: chamber.board.view, palette, renderList: chamber.board.renderList, objects: chamber.board.shown, images, unconfirmed: chamber.marks() });
+    const scene = (): Scene => ({ pixelRatio: devicePixelRatio, grid: chamber.interaction.guide, view: chamber.board.view, palette, renderList: chamber.board.renderList, objects: chamber.board.shown, images, unconfirmed: chamber.marks() });
 
     const overlays = (now: number): Overlays => ({ selection: chamber.selection.ids, beckons: beckonGlow(chamber.beckons.lights, now), ...chamber.interaction.overlay });
 
@@ -109,7 +109,7 @@
   });
 
   $effect(() => {
-    void [chamber.board.view, chamber.board.renderList, chamber.board.shown, chamber.selection.ids, chamber.interaction.overlay, chamber.beckons.lights, chamber.unconfirmedOps.ops, chamber.pendingImages.count];
+    void [chamber.board.view, chamber.board.renderList, chamber.board.shown, chamber.selection.ids, chamber.interaction.overlay, chamber.interaction.guide, chamber.beckons.lights, chamber.unconfirmedOps.ops, chamber.pendingImages.count];
     paint();
   });
 </script>

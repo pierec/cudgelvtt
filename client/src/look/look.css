@@ -919,6 +919,10 @@
   column-gap: 8px;
 }
 
+.board #popover .inspector-orientation {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
 .board #popover .inspector-text {
   display: block;
   min-height: 28px;

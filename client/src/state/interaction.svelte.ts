@@ -2,8 +2,11 @@
 // its release, and the polygon being drawn. It gives the tools a `ToolContext` over the board, the selection and the
 // edits.
 
-import { GRID_PERIOD } from "../domain/geometry";
+import { GRID_PERIOD, SQUARE_GUIDE } from "../domain/geometry";
+import type { GridGuide } from "../domain/geometry";
+import { hexGuideOf } from "../domain/hex";
 import type { ImageSize } from "../domain/image-add";
+import { hexToolGuide } from "../domain/model";
 import type { Style } from "../domain/model";
 import type { BeckonTarget, ObjectOpDraft, Point } from "../domain/wire";
 import type { Handle } from "../render/handles";
@@ -120,6 +123,30 @@ export class Interaction {
   // have snapping off ([UI-8]).
   grid(): number {
     return this.snapping ? GRID_PERIOD : 0;
+  }
+
+  get guide(): GridGuide {
+    const gestureGuide = this.#gesture?.guide?.();
+    if (gestureGuide) {
+      return gestureGuide;
+    }
+
+    if (this.#tool === "hex") {
+      return hexToolGuide(this.toolStyle());
+    }
+
+    if (this.#tool !== "beckon" && ONE_SHOT_TOOLS.includes(this.#tool)) {
+      return SQUARE_GUIDE;
+    }
+
+    for (const id of this.pieces.selection.ids) {
+      const object = this.pieces.board.shown.get(id);
+      if (object?.kind === "hex") {
+        return hexGuideOf(object);
+      }
+    }
+
+    return SQUARE_GUIDE;
   }
 
   // Changing tool abandons the polygon being drawn ([UI-27d]).

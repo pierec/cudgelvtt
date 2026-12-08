@@ -1235,6 +1235,7 @@ projected_objects_load_back_with_their_props :: proc(t: ^testing.T) {
 		{id = "statue", kind = .poi, x = 15, y = 5, z = 7, props = core.Poi_Props{shape = .point, label = "Statue", color = "#c9a66b", icon = .cross}},
 		{id = "pool", kind = .poi, x = 20, y = 10, w = 30, h = 20, z = 8, props = core.Poi_Props{shape = .ellipse, label = "Pool", color = "#9fc5e8"}},
 		{id = "keep", kind = .frame, x = 0, y = 0, w = 200, h = 150, z = 9, props = core.Frame_Props{.hair, .dotted, "#4a4036", "Keep", core.Label_Offset{4, 2}}},
+		{id = "tile", kind = .hex, parent = "keep", x = 10.125, y = 20.25, w = 34.64101615137754, h = 40, z = 10, props = core.Hex_Props{orientation = .pointy, label = "Tile", color = "#d9d2c3", label_at = core.Label_Offset{2.125, -3.25}}},
 	}
 	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(1, {upserted = written}))
 
@@ -1296,6 +1297,9 @@ expect_same_object :: proc(t: ^testing.T, loaded: core.Object, expected: core.Ob
 
 	case core.Note_Props:
 		testing.expect_value(t, loaded.props.(core.Note_Props), props)
+
+	case core.Hex_Props:
+		testing.expect_value(t, loaded.props.(core.Hex_Props), props)
 
 	case core.Frame_Props:
 		frame := loaded.props.(core.Frame_Props)

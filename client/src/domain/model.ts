@@ -4,6 +4,8 @@ import { appliedOps } from "./batch";
 import type { AppliedOp } from "./batch";
 import { GRID_PERIOD, MIN_POLYGON_POINTS, fittedPolygon, gridPoint, presetPoints, worldAnchor } from "./geometry";
 import type { Objects } from "./geometry";
+import { hexSize, isHexOrientation, isHexToolSize } from "./hex";
+import type { HexGuide } from "./hex";
 import { LINE_PROPS, lineStyle } from "./lines";
 import { PX_PER_UNIT } from "./view";
 import type {
@@ -12,6 +14,7 @@ import type {
   Effect,
   FrameProps,
   NewObject,
+  ObjectKind,
   ObjectPatch,
   OpEvent,
   PatchField,
@@ -78,8 +81,12 @@ const IMAGE_LONGER_SIDE = 10 * GRID_PERIOD;
 // A new frame's border and label ([FRAME-10]).
 const FRAME_PROPS = { weight: "fine", dash: "dashed", color: "#4a4036", label: "" } as const satisfies FrameProps;
 
-export function defaultColorOf(kind: "room" | "note" | "line" | "poi" | "frame"): string {
+const HEX_STYLE = { orientation: "flat", size: 40, color: "#d9d2c3" } as const;
+
+export function defaultColorOf(kind: "room" | "hex" | "note" | "line" | "poi" | "frame"): string {
   switch (kind) {
+    case "hex":
+      return HEX_STYLE.color;
     case "frame":
       return FRAME_PROPS.color;
     case "room":
@@ -93,8 +100,10 @@ export function defaultColorOf(kind: "room" | "note" | "line" | "poi" | "frame")
 }
 
 // The options a placing tool starts with, the fields its popover shows ([UI-33]).
-export function defaultStyleOf(kind: "room" | "poi" | "line" | "frame"): Style {
+export function defaultStyleOf(kind: "room" | "hex" | "poi" | "line" | "frame"): Style {
   switch (kind) {
+    case "hex":
+      return { ...HEX_STYLE };
     case "room":
     case "poi": {
       const { shape, color } = BOX_PROPS[kind]();
@@ -118,7 +127,7 @@ export function roomShapeOf(style: Style): RoomProps["shape"] {
   return optionedProps("room", style).shape;
 }
 
-const RESIZABLE_KINDS = ["note", "image", "room", "poi", "frame"];
+const RESIZABLE_KINDS = ["note", "image", "room", "hex", "poi", "frame"];
 
 // Where and how large an object is. `rot` must join once a gesture rotates.
 const PLACEMENT = ["parent", "x", "y", "w", "h"] as const;
@@ -288,6 +297,20 @@ export function placedSizeOf(kind: BoxKind, style: Style): { w: number; h: numbe
   return { w: positiveOr(style.w, placed.w), h: positiveOr(style.h, placed.h) };
 }
 
+export function hexToolGuide(style: Style): HexGuide {
+  const orientation = isHexOrientation(style.orientation) ? style.orientation : HEX_STYLE.orientation;
+
+  return { kind: "hex", orientation, size: isHexToolSize(style.size, orientation) ? style.size : HEX_STYLE.size };
+}
+
+export function newHex(id: string, center: Point, style: Style): NewOf<"hex"> {
+  const { orientation, size } = hexToolGuide(style);
+  const { w, h } = hexSize(orientation, size);
+  const color = typeof style.color === "string" ? style.color : HEX_STYLE.color;
+
+  return { id, kind: "hex", parent: "", x: center.x - w / 2, y: center.y - h / 2, w, h, rot: 0, props: { orientation, color, label: "" } };
+}
+
 // A room placed by a click centered on `center` ([UI-60]): of the tool's shape and size, its top-left corner then
 // snapped to the nearest intersection of `grid` (0 without snapping), keeping its size.
 export function newClickedRoom(id: string, center: Point, grid: number, style: Style = {}): NewOf<"room"> {
@@ -390,9 +413,9 @@ export function reframed<T extends BoardObject | NewObject>(object: T, pressAnch
 // changes meanwhile. The exceptions keep it whole:
 // - `held`, the placement an op still pending had given the object at the press ([pendingPlacement]), goes
 //   with it, so the gesture's outcome holds whether that earlier op lands or is refused;
-// - a position is one value, so `x` and `y` travel together, and with a new parent, whose frame they
-//   are in ([ROOM-4]).
-export function gesturePatch(object: BoardObject | NewObject, values: ObjectPatch, held: readonly PatchField[]): ObjectPatch {
+// - a position is one value, so `x` and `y` travel together and with a new parent ([ROOM-4]).
+//   A hex and its children always name the parent their coordinates are in, even if unchanged.
+export function gesturePatch(object: BoardObject | NewObject, values: ObjectPatch, held: readonly PatchField[], parentKind?: ObjectKind): ObjectPatch {
   const fieldsOf = (patch: ObjectPatch): PatchField[] => Object.keys(patch) as PatchField[];
   const changed = fieldsOf(values).filter((field) => values[field] !== object[field]);
   if (changed.length === 0) {
@@ -402,6 +425,9 @@ export function gesturePatch(object: BoardObject | NewObject, values: ObjectPatc
   const fields = new Set<PatchField>([...changed, ...held]);
   if ((["parent", "x", "y"] as const).some((field) => fields.has(field))) {
     fields.add("x").add("y");
+    if (object.kind === "hex" || parentKind === "hex") {
+      fields.add("parent");
+    }
   }
 
   const reached: ObjectPatch = { ...object, ...values };

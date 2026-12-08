@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { isHexToolSize } from "../domain/hex";
   import { decorationsWith, LINE_DASHES, LINE_DECORATIONS, LINE_WEIGHTS, orderedDecorations, withDecorations } from "../domain/lines";
   import type { LineDecoration, PoiIcon } from "../domain/wire";
   import { LINE_WEIGHT_PIXELS } from "../render/style";
-  import { defaultColorOf, defaultStyleOf, placedSizeOf, POI_ICONS, shapePatch, withIcon } from "../domain/model";
+  import { defaultColorOf, defaultStyleOf, hexToolGuide, placedSizeOf, POI_ICONS, shapePatch, withIcon } from "../domain/model";
   import { iconOutline } from "../render/icons";
   import type { Chamber } from "../state/chamber.svelte";
   import { selectedObjects } from "../state/selected";
@@ -35,7 +36,7 @@
     dashed: { dash: "7 5", cap: "butt", width: 1.5 },
     dotted: { dash: "0 6", cap: "round", width: 2 },
   };
-  const TOOL_KINDS = ["room", "frame", "poi", "line"] as const;
+  const TOOL_KINDS = ["room", "hex", "frame", "poi", "line"] as const;
   const NO_ICON = "none";
   const ICON_CHOICES = [NO_ICON, ...POI_ICONS] as const;
   const PLACED_SHAPES: Record<string, readonly string[]> = { room: ["rect", "ellipse"], poi: ["rect", "ellipse"] };
@@ -44,7 +45,7 @@
 
   const selected = $derived(selectedObjects(chamber.board.shown, chamber.selection.ids));
   const only = $derived(selected.length === 1 ? selected[0] : undefined);
-  const current = $derived(only && (BOXED_KINDS.includes(only.kind) || only.kind === "line" || only.kind === "frame" || only.kind === "image") ? only : undefined);
+  const current = $derived(only && (BOXED_KINDS.includes(only.kind) || only.kind === "hex" || only.kind === "line" || only.kind === "frame" || only.kind === "image") ? only : undefined);
   const toolKind = $derived(TOOL_KINDS.find((kind) => kind === chamber.interaction.tool));
   const shownKind = $derived(toolKind ?? current?.kind);
   const fields = $derived(
@@ -90,6 +91,17 @@
       }
     } else {
       input.value = String(size[field]);
+    }
+  }
+
+  function commitHexSize(input: HTMLInputElement): void {
+    const value = Number(input.value);
+    const { orientation, size } = hexToolGuide(fields);
+
+    if (isHexToolSize(value, orientation)) {
+      chamber.interaction.setToolStyle("hex", { size: value });
+    } else {
+      input.value = String(size);
     }
   }
 
@@ -219,7 +231,20 @@
       <input id="popover-h" data-part="h" type="text" inputmode="decimal" size="6" use:typedValue={String(size.h)} onchange={(event) => commitSize("h", event.currentTarget)} /></span
     >{/key}
   </div>
-  <div class="inspector-row" hidden={!shownFor("room poi line frame")}>
+  {#if toolKind === "hex"}
+    <div class="inspector-row inspector-orientation">
+      <label class="inspector-label" for="popover-orientation">orientation</label>
+      <select id="popover-orientation" data-part="orientation" use:shownValue={propText("orientation")} onchange={(event) => commitProp("orientation", event.currentTarget.value)}>
+        <option value="flat">flat-top</option>
+        <option value="pointy">pointy-top</option>
+      </select>
+    </div>
+    <div class="inspector-row">
+      <label class="inspector-label" for="popover-hex-size">size</label>
+      <input id="popover-hex-size" data-part="size" type="text" inputmode="decimal" size="6" use:typedValue={propText("size")} onchange={(event) => commitHexSize(event.currentTarget)} />
+    </div>
+  {/if}
+  <div class="inspector-row" hidden={!shownFor("room hex poi line frame")}>
     <span class="inspector-label">{colorName}</span>
     <div class="inspector-color">
       <span class="inspector-pick">
@@ -279,7 +304,7 @@
       />
     </div>
   {/each}
-  <div class="inspector-row" hidden={!shownFor("room poi line image frame", true)}>
+  <div class="inspector-row" hidden={!shownFor("room hex poi line image frame", true)}>
     <label class="inspector-label" for="popover-label">label</label>
     <textarea id="popover-label" class="inspector-text" data-part="label" rows="1" spellcheck="false" use:typedValue={propText("label")} use:cleansText use:growsToFit={propText("label")} onchange={(event) => commitProp("label", event.currentTarget.value)} onkeydown={commitLabelOnEnter}></textarea>
   </div>

@@ -7,6 +7,7 @@ import { sentOps } from "./batch";
 import type { Objects } from "./geometry";
 import type { StepObject } from "./history";
 import type { Preview } from "./model";
+import { isFilledContainer } from "./wire";
 import type { BoardObject, SubmittedOp } from "./wire";
 
 export interface UnconfirmedMarks {
@@ -58,7 +59,7 @@ export function unconfirmedMarks({ objects, previews, unconfirmed, held, imageAd
     }
   }
 
-  const goesWithParent = (object: BoardObject): boolean => deleted.has(object.parent) && objects.get(object.parent)?.kind === "room";
+  const goesWithParent = (object: BoardObject): boolean => deleted.has(object.parent) && isFilledContainer(objects.get(object.parent)?.kind);
   const deleting = new Set([...objects.values()].filter((object) => deleted.has(object.id) || goesWithParent(object)).map((object) => object.id));
   const marked = [...changed].filter((id) => objects.has(id) && !deleting.has(id));
 

@@ -1,5 +1,7 @@
 // What the popover is titled with: the placing tool's kind, or what is selected ([UI-61]).
 
+import { isFilledContainer } from "../domain/wire";
+
 const KIND_NAMES: Record<string, string> = { room: "room", poi: "POI", line: "line", note: "note", image: "image", frame: "frame" };
 
 export type Layer = "beneath" | "atop";
@@ -12,12 +14,12 @@ export interface InspectorTitle {
 
 // Rooms are the backdrop: they render beneath every other object whatever its z ([ROOM-8b]).
 export function layerOf(kind: string): Layer {
-  return kind === "room" ? "beneath" : "atop";
+  return isFilledContainer(kind) ? "beneath" : "atop";
 }
 
 export const LAYER_TOOLTIPS: Record<Layer, string> = {
   beneath: "drawn beneath every POI, note, line, image and frame",
-  atop: "drawn atop every room",
+  atop: "drawn atop every room and hex",
 };
 
 function kindName(kind: string): string {

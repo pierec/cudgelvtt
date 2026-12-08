@@ -1,8 +1,10 @@
 // World geometry of objects: anchors, outlines, grid snapping, resizing, dropping into rooms, and paths.
 
+import { hexGuideOf, hexVertices, snappedHexCenter } from "./hex";
+import type { HexGuide } from "./hex";
 import { byZThenId } from "./order";
 import type { BoardObject, ContainerObject, LabelOffset, LineEnd, NewObject, ObjectPatch, OutlineProps, Point, Props, RoomObject, Shape, UpdateOpDraft, Vertex } from "./wire";
-import { updateOf } from "./wire";
+import { isFilledContainer, updateOf } from "./wire";
 
 export type Objects = ReadonlyMap<string, BoardObject>;
 
@@ -50,6 +52,9 @@ const ELLIPSE_SAMPLES = 64;
 // The side of one grid square in world units, the same in every chamber; everything is measured in squares.
 export const GRID_PERIOD = 10;
 
+export type GridGuide = { kind: "square"; period: number } | HexGuide;
+export const SQUARE_GUIDE = { kind: "square", period: GRID_PERIOD } as const;
+
 export const MIN_POLYGON_POINTS = 3;
 export const MAX_POLYGON_POINTS = 64;
 
@@ -87,7 +92,14 @@ export function isFullyAttached(object: { kind: string; props: Props }): boolean
 }
 
 // A line without a Free end moves with the pointer, unsnapped ([UI-37g]).
-export function snappedCorner(object: { kind: string; w: number; h: number; props: Props }, corner: Point, grid: number): Point {
+export function snappedCorner(object: BoardObject | NewObject, corner: Point, grid: number): Point {
+  if (object.kind === "hex" && grid > 0) {
+    const center = { x: corner.x + object.w / 2, y: corner.y + object.h / 2 };
+    const snapped = snappedHexCenter(center, hexGuideOf(object));
+
+    return { x: snapped.x === center.x ? corner.x : snapped.x - object.w / 2, y: snapped.y === center.y ? corner.y : snapped.y - object.h / 2 };
+  }
+
   const period = isFullyAttached(object) ? 0 : snapPeriod(object.kind, grid);
   const centers = object.kind === "image" || (object.kind === "poi" && !("shape" in object.props && object.props.shape === "poly"));
   const snapAxis = (at: number, size: number): number => {
@@ -476,9 +488,9 @@ function insidePolygon(point: Point, polygon: readonly Point[]): boolean {
   return inside;
 }
 
-// Whether a world point lies within a room's outline, its boundary included ([ROOM-2]).
-export function roomContains(room: BoardObject | NewObject, point: Point, objects: Objects): boolean {
-  return outlineContains(worldOutline(room, objects), point);
+// Whether a world point lies within a container's outline, its boundary included ([ROOM-2]).
+function containerContains(container: BoardObject | NewObject, point: Point, objects: Objects): boolean {
+  return outlineContains(worldOutline(container, objects), point);
 }
 
 // The world points a line anchored at `anchor` in the world has its ends at: a Free end against that anchor, an
@@ -506,13 +518,12 @@ function containedPoints(object: BoardObject | NewObject, anchor: Point, objects
   return [{ x: anchor.x + object.w / 2, y: anchor.y + object.h / 2 }];
 }
 
-// The container an object dropped with its anchor at `anchor` belongs to: for a room, the smallest frame containing
-// it ([FRAME-3]); for any other child kind, the smallest room containing it, else the smallest frame ([ROOM-3b],
-// [FRAME-3b]). The topmost wins a tie ([ROOM-3c]). A frame takes no parent ([FRAME-3c]).
+// Rooms and hexes can only drop into frames; ordinary objects prefer the smallest containing room or hex
+// before checking frames. The topmost wins a tie ([FRAME-3], [ROOM-3b], [ROOM-3c]).
 export function dropParent(object: BoardObject | NewObject, anchor: Point, objects: Objects): ContainerObject | null {
   const points = containedPoints(object, anchor, objects);
 
-  if (object.kind === "room") {
+  if (isFilledContainer(object.kind)) {
     return smallestContaining("frame", object.id, points, objects);
   }
 
@@ -520,14 +531,18 @@ export function dropParent(object: BoardObject | NewObject, anchor: Point, objec
     return null;
   }
 
-  return smallestContaining("room", object.id, points, objects) ?? smallestContaining("frame", object.id, points, objects);
+  return smallestContaining("filled", object.id, points, objects) ?? smallestContaining("frame", object.id, points, objects);
 }
 
-function smallestContaining(kind: ContainerObject["kind"], self: string, points: readonly Point[], objects: Objects): ContainerObject | null {
+function smallestContaining(layer: "filled" | "frame", self: string, points: readonly Point[], objects: Objects): ContainerObject | null {
   let best: ContainerObject | null = null;
 
   for (const container of objects.values()) {
-    if (container.kind !== kind || container.id === self || !points.every((point) => roomContains(container, point, objects))) {
+    if (container.kind !== "room" && container.kind !== "hex" && container.kind !== "frame") {
+      continue;
+    }
+
+    if ((layer === "frame") !== (container.kind === "frame") || container.id === self || !points.every((point) => containerContains(container, point, objects))) {
       continue;
     }
 
@@ -551,7 +566,7 @@ export function adoptedBy(frame: NewObject, objects: Objects): BoardObject[] {
       object.parent === "" &&
       object.kind !== "frame" &&
       object.id !== frame.id &&
-      containedPoints(object, worldAnchor(object, objects), objects).every((point) => roomContains(frame, point, objects)),
+      containedPoints(object, worldAnchor(object, objects), objects).every((point) => containerContains(frame, point, objects)),
   );
 }
 
@@ -560,7 +575,7 @@ export function adoptedBy(frame: NewObject, objects: Objects): BoardObject[] {
 // if someone else reparents the child first ([ROOM-4]); none when the anchor stays or for any other kind ([ROOM-7b]).
 export function anchorKeepingPatches(container: BoardObject, patch: ObjectPatch, objects: Objects): Map<string, ObjectPatch> {
   const patches = new Map<string, ObjectPatch>();
-  if (container.kind !== "room" && container.kind !== "frame") {
+  if (!isFilledContainer(container.kind) && container.kind !== "frame") {
     return patches;
   }
 
@@ -742,7 +757,9 @@ export function worldOutline(object: BoardObject | NewObject, objects: Objects, 
     return dotOutline(center, dot, "icon" in props && props.icon !== undefined);
   }
 
-  const polygon = props ? outlinePolygon(props.shape, object.w, object.h, props.points) : outlinePolygon("rect", object.w, object.h);
+  const polygon = object.kind === "hex"
+    ? hexVertices(object.props.orientation, object)
+    : outlinePolygon(props?.shape, object.w, object.h, props?.points);
 
   if (!polygon) {
     return { center, rot, radii: { x: object.w / 2, y: object.h / 2 } };

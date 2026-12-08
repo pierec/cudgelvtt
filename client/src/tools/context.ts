@@ -3,7 +3,7 @@
 
 import type { Clipping } from "../domain/clipboard";
 import type { ImageSize } from "../domain/image-add";
-import type { Objects } from "../domain/geometry";
+import type { GridGuide, Objects } from "../domain/geometry";
 import type { Preview, Style } from "../domain/model";
 import type { AddingAction } from "../domain/selection-restore";
 import type { Upload } from "../domain/sync";
@@ -12,12 +12,12 @@ import type { BeckonTarget, NewObject, ObjectOpDraft, Point } from "../domain/wi
 import type { RenderItem } from "../render/layout";
 import type { Overlay } from "../render/overlay";
 
-export type Tool = "pan" | "select" | "room" | "frame" | "poi" | "note" | "line" | "beckon";
+export type Tool = "pan" | "select" | "room" | "hex" | "frame" | "poi" | "note" | "line" | "beckon";
 
-export const TOOLS: readonly Tool[] = ["pan", "select", "room", "poi", "note", "line", "frame", "beckon"];
+export const TOOLS: readonly Tool[] = ["pan", "select", "room", "hex", "poi", "note", "line", "frame", "beckon"];
 
 // The tools the select tool replaces once they have placed or selected an object, or beckoned.
-export const ONE_SHOT_TOOLS: readonly Tool[] = ["room", "frame", "line", "note", "poi", "beckon"];
+export const ONE_SHOT_TOOLS: readonly Tool[] = ["room", "hex", "frame", "line", "note", "poi", "beckon"];
 
 export interface PointerAt {
   world: Point;
@@ -82,6 +82,7 @@ export type GestureOverlay = Partial<Pick<Overlay, "marquee" | "stroke" | "sizeR
 // `reshow` restates the preview when the board changes under it; `overlay` is what it draws over the board. A
 // gesture without a preview takes over the press, which then does nothing else, unless it is `passive`.
 export interface Gesture {
+  guide?: () => GridGuide;
   preview?: Preview;
   passive?: boolean;
   reshow?: () => void;

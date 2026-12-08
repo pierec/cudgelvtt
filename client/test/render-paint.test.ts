@@ -1,20 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { SQUARE_GUIDE } from "../src/domain/geometry";
 import type { Objects } from "../src/domain/geometry";
+import { hexLattice, hexSize, hexVertices } from "../src/domain/hex";
+import type { HexOrientation } from "../src/domain/wire";
 import { STILL } from "../src/render/animation/frame";
 import { layout } from "../src/render/layout";
 import type { RenderItem } from "../src/render/layout";
 import { DEFAULT_PALETTE } from "../src/render/palette";
 import { CHANGED_ALPHA, DELETING_ALPHA, draw, markLook, needsIconHalo } from "../src/render/paint";
 import type { Overlays, Scene } from "../src/render/paint";
-import { PX_PER_UNIT } from "../src/domain/view";
+import { PX_PER_UNIT, worldToScreen } from "../src/domain/view";
 import { LINE_DASH_PIXELS, POI_LABEL_SIZE, SELECTION_COLOR } from "../src/render/style";
 import { line, objectsOf, poi, point, room } from "./domain-fixtures";
 
 const NO_OVERLAYS: Overlays = { selection: [], handles: [], drawing: null, sizeReadout: null, marquee: null, stroke: null };
 
 function sceneOf(renderList: readonly RenderItem[], objects: Objects, zoom = 1): Scene {
-  return { pixelRatio: 1, view: { x: 0, y: 0, zoom }, palette: DEFAULT_PALETTE, renderList, objects, images: { get: () => undefined } };
+  return { pixelRatio: 1, grid: SQUARE_GUIDE, view: { x: 0, y: 0, zoom }, palette: DEFAULT_PALETTE, renderList, objects, images: { get: () => undefined } };
 }
 
 interface Paint {
@@ -40,8 +43,8 @@ interface Recorder {
   setTransform(): void;
   fillRect(): void;
   beginPath(): void;
-  moveTo(): void;
-  lineTo(): void;
+  moveTo(x: number, y: number): void;
+  lineTo(x: number, y: number): void;
   closePath(): void;
   ellipse(): void;
   arc(): void;
@@ -110,6 +113,76 @@ function recorder(): { context: Recorder; fills: Paint[]; strokes: Paint[] } {
 
   return { context, fills, strokes };
 }
+
+describe("painting the active hex guide", () => {
+  const orientations: readonly HexOrientation[] = ["flat", "pointy"];
+
+  it.each(orientations)("strokes the %s world lattice after pan, zoom and pixel scaling", (orientation) => {
+    const view = { x: -101, y: -54, zoom: 0.75 };
+    const pixelRatio = 2;
+    const { context } = recorder();
+    const moveTo = vi.fn<(x: number, y: number) => void>();
+    context.canvas = { width: 500, height: 500 };
+    context.moveTo = moveTo;
+    const box = hexSize(orientation, 40);
+    const { neighbor } = hexLattice(orientation, box);
+    const first = hexVertices(orientation, box)[0]!;
+
+    draw(context as unknown as CanvasRenderingContext2D, {
+      ...sceneOf([], objectsOf()), grid: { kind: "hex", orientation, size: 40 }, view, pixelRatio,
+    }, NO_OVERLAYS, STILL);
+
+    const screen = worldToScreen(view, 3 * neighbor.x + first.x, 3 * neighbor.y + first.y);
+    expect(moveTo.mock.calls.some(([x, y]) => Math.abs(x - screen.x * pixelRatio) < 1e-9 && Math.abs(y - screen.y * pixelRatio) < 1e-9)).toBe(true);
+  });
+
+  it.each(orientations)("paints a bounded, world-aligned %s repeat for size 2.5 at desktop resolution", (orientation) => {
+    const { context } = recorder();
+    const { context: tileContext, strokes } = recorder();
+    const tile = { width: 0, height: 0, getContext: () => tileContext };
+    const setTransform = vi.fn<(transform: DOMMatrix2DInit) => void>();
+    const pattern = { setTransform };
+    const createPattern = vi.fn(() => pattern);
+    const fills: { style: unknown; bounds: number[] }[] = [];
+    const fillRect = (...bounds: number[]) => fills.push({ style: context.fillStyle, bounds });
+    const view = { x: -13, y: 7, zoom: 1 };
+    const box = hexSize(orientation, 10);
+    const { major, minor, inWorld } = hexLattice(orientation, box);
+    const repeat = inWorld(2 * major, minor);
+    const lineTo = vi.fn<(x: number, y: number) => void>();
+
+    tileContext.lineTo = lineTo;
+    Object.assign(context, { createPattern, fillRect, canvas: { width: 1920, height: 1080, ownerDocument: { createElement: () => tile } } });
+    const scene = { ...sceneOf([], objectsOf()), grid: { kind: "hex", orientation, size: 2.5 } as const, view };
+    draw(context as unknown as CanvasRenderingContext2D, scene, NO_OVERLAYS, STILL);
+    draw(context as unknown as CanvasRenderingContext2D, { ...scene, view: { ...view, x: view.x - 11 } }, NO_OVERLAYS, STILL);
+
+    const first = hexVertices(orientation, box)[1]!;
+    expect(lineTo).toHaveBeenCalledWith(first.x, first.y);
+    expect(strokes).toEqual([expect.objectContaining({ color: DEFAULT_PALETTE.grid, paths: expect.any(Number) })]);
+    expect(strokes[0]!.paths).toBeGreaterThan(0);
+    expect(strokes[0]!.paths).toBeLessThan(40);
+    expect(createPattern).toHaveBeenCalledExactlyOnceWith(tile, "repeat");
+    const transform = setTransform.mock.calls[0]![0];
+    expect(transform.a! * tile.width).toBeCloseTo(repeat.x);
+    expect(transform.d! * tile.height).toBeCloseTo(repeat.y);
+    expect(transform.e).toBe(view.x % repeat.x);
+    expect(transform.f).toBe(view.y % repeat.y);
+    expect(setTransform.mock.calls[1]![0].e).toBe((view.x - 11) % repeat.x);
+    expect(fills.filter((fill) => fill.style === pattern)).toEqual(Array(2).fill({ style: pattern, bounds: [0, 0, 1920, 1080] }));
+  });
+
+  it("paints the coverage of subpixel hex edges without tracing the cells", () => {
+    const { context, strokes } = recorder();
+    const colors: string[] = [];
+    context.fillRect = () => { colors.push(context.fillStyle); };
+    const scene = { ...sceneOf([], objectsOf(), 0.1), grid: { kind: "hex", orientation: "flat", size: 1e-200 } as const };
+    draw(context as unknown as CanvasRenderingContext2D, scene, NO_OVERLAYS, STILL);
+
+    expect(colors).toEqual([DEFAULT_PALETTE.background, DEFAULT_PALETTE.grid]);
+    expect(strokes).toEqual([]);
+  });
+});
 
 describe("canvas paint order", () => {
   it("paints room fills, then the grid, then outlines and non-room objects", () => {

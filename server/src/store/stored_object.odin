@@ -66,6 +66,9 @@ kind_from_stored :: proc(text: string) -> (kind: core.Object_Kind, ok: bool) {
 @(private = "file")
 props_from_stored :: proc(kind: core.Object_Kind, text: string, allocator: runtime.Allocator) -> (props: core.Props, ok: bool) {
 	switch kind {
+	case .hex:
+		return unmarshal_props(core.Hex_Props, text, allocator)
+
 	case .room:
 		return unmarshal_props(core.Room_Props, text, allocator)
 

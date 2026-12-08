@@ -1,21 +1,21 @@
 // Painting a render list onto a canvas; it positions nothing that layout has not.
 
-import { GRID_PERIOD } from "../domain/geometry";
-import type { Objects } from "../domain/geometry";
+import type { GridGuide, Objects } from "../domain/geometry";
 import { PX_PER_UNIT, viewScale } from "../domain/view";
 import type { View } from "../domain/view";
 import { NO_MARKS } from "../domain/unconfirmed";
 import type { UnconfirmedMarks } from "../domain/unconfirmed";
+import { isFilledContainer } from "../domain/wire";
 import type { BoardObject, Point } from "../domain/wire";
 import type { AnimationLooks, ObjectLook } from "./animation/frame";
 import type { BeckonGlow } from "./beckon";
 import { contrastRatio } from "./contrast";
-import { gridLines } from "./grid";
+import { gridLines, paintHexGrid } from "./grid";
 import type { Handle } from "./handles";
 import { placedIconOutline } from "./icons";
 import { noteLineAdvance, outlinePoints } from "./layout";
 import type { LabelLine } from "./label-text";
-import type { FrameItem, ItemIcon, ItemLabel, LineItem, NoteItem, OutlinedItem, RenderItem, TextMeasure } from "./layout";
+import type { FrameItem, ItemIcon, ItemLabel, LineItem, NoteItem, RenderItem, TextMeasure } from "./layout";
 import { lineSize, weightRuns } from "./note-text";
 import type { LabelText, Overlay, StrokeShown } from "./overlay";
 import type { Palette } from "./palette";
@@ -77,6 +77,7 @@ function setText(context: CanvasRenderingContext2D, at: Point, size: number, fac
 // What the board is: the objects laid out, and how and where they are viewed.
 export interface Scene {
   pixelRatio: number;
+  grid: GridGuide;
   view: View;
   palette: Palette;
   renderList: readonly RenderItem[];
@@ -96,7 +97,7 @@ export interface Overlays extends Overlay {
 }
 
 export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: Overlays, animated: AnimationLooks): void {
-  const { pixelRatio, view, palette, renderList, objects, images, unconfirmed = NO_MARKS } = scene;
+  const { pixelRatio, view, grid, palette, renderList, objects, images, unconfirmed = NO_MARKS } = scene;
   const { selection, handles, drawing, sizeReadout, marquee, stroke, beckons } = overlays;
   const canvas = context.canvas;
   const zoom = viewScale(view);
@@ -112,13 +113,13 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: 
 
   worldTransform();
   for (const item of shown) {
-    if (item.kind === "room") {
-      drawAnimated(context, item, animated, () => drawRoomFill(context, item, objects.get(item.id)), alphaOf(item));
+    if (isFilledContainer(item.kind)) {
+      drawAnimated(context, item, animated, () => drawContainerFill(context, item, objects.get(item.id)), alphaOf(item));
     }
   }
 
   context.setTransform(1, 0, 0, 1, 0, 0);
-  drawGrid(context, view, pixelRatio, GRID_PERIOD, palette.grid);
+  drawGrid(context, view, pixelRatio, grid, palette.grid);
 
   worldTransform();
   context.lineWidth = 1 / zoom;
@@ -208,7 +209,7 @@ function itemBounds(item: RenderItem): Bounds {
     include(corner.x, corner.y);
   }
 
-  if (item.kind === "room" || item.kind === "poi") {
+  if ("outline" in item) {
     for (const vertex of item.outline) {
       include(vertex.x, vertex.y);
     }
@@ -329,26 +330,30 @@ function drawMarquee(context: CanvasRenderingContext2D, [from, to]: readonly [Po
   context.restore();
 }
 
-// In device pixels, each line centered on a pixel so it stays one pixel wide and crisp.
-function drawGrid(context: CanvasRenderingContext2D, view: View, pixelRatio: number, period: number, color: string): void {
+function drawGrid(context: CanvasRenderingContext2D, view: View, pixelRatio: number, grid: GridGuide, color: string): void {
   const { width, height } = context.canvas;
-  const lines = gridLines(view, pixelRatio, width, height, period);
-
-  context.beginPath();
-  for (const x of lines.xs) {
-    context.moveTo(Math.floor(x) + 0.5, 0);
-    context.lineTo(Math.floor(x) + 0.5, height);
-  }
-  for (const y of lines.ys) {
-    context.moveTo(0, Math.floor(y) + 0.5);
-    context.lineTo(width, Math.floor(y) + 0.5);
-  }
-
   context.save();
   context.globalAlpha = GRID_ALPHA;
   context.lineWidth = 1;
-  context.strokeStyle = color;
-  context.stroke();
+
+  if (grid.kind === "hex") {
+    paintHexGrid(context, view, pixelRatio, grid, color);
+  } else {
+    const lines = gridLines(view, pixelRatio, width, height, grid.period);
+    context.beginPath();
+    // Square lines sit on pixel centers so they stay one pixel wide and crisp.
+    for (const x of lines.xs) {
+      context.moveTo(Math.floor(x) + 0.5, 0);
+      context.lineTo(Math.floor(x) + 0.5, height);
+    }
+    for (const y of lines.ys) {
+      context.moveTo(0, Math.floor(y) + 0.5);
+      context.lineTo(width, Math.floor(y) + 0.5);
+    }
+    context.strokeStyle = color;
+    context.stroke();
+  }
+
   context.restore();
 }
 
@@ -508,8 +513,8 @@ function colorOf(object: BoardObject | undefined): string | undefined {
   return object && "color" in object.props ? object.props.color : undefined;
 }
 
-// A room's fill is the backdrop, painted before the grid; its outline and label are painted with the objects after it ([UI-45]).
-function drawRoomFill(context: CanvasRenderingContext2D, item: OutlinedItem, object: BoardObject | undefined): void {
+// Filled containers are the backdrop; their outlines and labels are painted after the guide ([UI-45]).
+function drawContainerFill(context: CanvasRenderingContext2D, item: RenderItem, object: BoardObject | undefined): void {
   context.beginPath();
   traceOutline(context, item);
   context.fillStyle = colorOf(object) || FALLBACK_FILL;
@@ -537,7 +542,7 @@ function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: B
     context.beginPath();
     traceOutline(context, item);
 
-    if (item.kind !== "room") {
+    if (!isFilledContainer(item.kind)) {
       context.fillStyle = colorOf(object) || FALLBACK_FILL;
       context.fill();
     }
