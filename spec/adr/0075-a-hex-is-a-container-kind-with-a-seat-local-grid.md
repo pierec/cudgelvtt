@@ -1,6 +1,6 @@
 # 0075. A hex is a container kind with a seat-local grid
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-07
 
 ## Context
