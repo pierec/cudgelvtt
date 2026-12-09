@@ -58,6 +58,12 @@ function clickToSelect(ctx: ToolContext, point: Point, shift: boolean): void {
   }
 }
 
+function clearSelectionOnMiss(ctx: ToolContext, hit: RenderItem | undefined, shift: boolean): void {
+  if (!shift && ctx.selection.length > 0 && (!hit || !ctx.selection.includes(hit.id))) {
+    ctx.select([]);
+  }
+}
+
 // A polygon is drawn one click at a time: a click that does not select starts one, snapped as the kind snaps
 // ([UI-27], [UI-8c]), and each later click goes to the polygon being drawn. A click on an object that `selects`
 // selects it instead ([UI-24c], [UI-26b]).
@@ -68,6 +74,8 @@ function clickPolygonTool(ctx: ToolContext, kind: BoxKind, clicked: Point, shift
     selectWithTool(ctx, clicked, shift);
     return null;
   }
+
+  clearSelectionOnMiss(ctx, hit, shift);
 
   return drawnOn(ctx, { kind, vertices: [] }, clicked);
 }
@@ -181,7 +189,8 @@ export function clickWithTool(ctx: ToolContext, tool: Tool, clicked: Point, shif
     case "beckon":
       beckonAt(ctx, clicked);
       return null;
-    default:
+    case "pan":
+      clearSelectionOnMiss(ctx, entryUnder(ctx, clicked), shift);
       return null;
   }
 }

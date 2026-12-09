@@ -61,6 +61,12 @@ describe("the interaction", () => {
     interaction.release(pointer(to.x, to.y), mods);
   }
 
+  function click(at: PointerAt, mods: Modifiers = NO_MODIFIERS): void {
+    interaction.press(at, 0, mods);
+    interaction.release(at, mods);
+    interaction.click(at, mods);
+  }
+
   const sentTypes = (): string[][] => sync.actions.map(({ ops }) => ops.map((op) => op.type));
 
   async function selectionAfterPlacingThen(gesture: () => void): Promise<readonly string[]> {
@@ -92,13 +98,12 @@ describe("the interaction", () => {
   });
 
   it("beckons the object clicked with the beckon tool, then returns to select", () => {
+    sync.snapshotOf(room("r", 0, 0, 40, 40), room("s", 100, 100, 40, 40));
     selection.select(["r"]);
     interaction.selectTool("beckon");
-    interaction.press(pointer(10, 10), 0, NO_MODIFIERS);
-    interaction.release(pointer(10, 10), NO_MODIFIERS);
-    interaction.click(pointer(10, 10), NO_MODIFIERS);
+    click(pointer(110, 110));
 
-    expect(beckoned).toEqual([{ id: "r", x: 0, y: 0, w: 40, h: 40 }]);
+    expect(beckoned).toEqual([{ id: "s", x: 100, y: 100, w: 40, h: 40 }]);
     expect(interaction.tool).toBe("select");
     expect(selection.ids).toEqual(["r"]);
     expect(sync.actions).toEqual([]);
@@ -190,12 +195,87 @@ describe("the interaction", () => {
     expect(selection.ids).toEqual([]);
   });
 
-  it("pans from the first pixel with the pan tool", () => {
+  it("clears on a completed plain Pan click away, but not on the selection or with Shift", () => {
+    selection.select(["r"]);
     interaction.selectTool("pan");
-    interaction.press(pointer(10, 10), 0, NO_MODIFIERS);
-    interaction.move(pointer(10.25, 10));
+    const before = board.view;
+
+    click(pointer(10, 10));
+    expect(selection.ids).toEqual(["r"]);
+    click(pointer(100, 100), SHIFT);
+    expect(selection.ids).toEqual(["r"]);
+
+    const away = pointer(100, 100);
+    interaction.press(away, 0, NO_MODIFIERS);
+    expect(selection.ids).toEqual(["r"]);
+    interaction.release(away, NO_MODIFIERS);
+    interaction.abandon(); // Normal loss of pointer capture after release.
+    interaction.click(away, NO_MODIFIERS);
+
+    expect(selection.ids).toEqual([]);
+    expect(interaction.tool).toBe("pan");
+    expect(board.view).toEqual(before);
+    expect(sync.actions).toEqual([]);
+  });
+
+  it("pans from the first pixel without clearing, even if the pointer returns to the press", () => {
+    selection.select(["r"]);
+    interaction.selectTool("pan");
+    const away = pointer(100, 100);
+    interaction.press(away, 0, NO_MODIFIERS);
+    interaction.move(pointer(100.25, 100));
 
     expect(board.view.x).toBe(1);
+
+    interaction.release(away, NO_MODIFIERS);
+    interaction.click(away, NO_MODIFIERS);
+
+    expect(board.view.x).toBe(0);
+    expect(selection.ids).toEqual(["r"]);
+  });
+
+  it("does not clear on an abandoned Pan press or on a Space pan after Space is released", () => {
+    selection.select(["r"]);
+    interaction.selectTool("pan");
+    const away = pointer(100, 100);
+
+    interaction.press(away, 0, NO_MODIFIERS);
+    interaction.abandon();
+    interaction.click(away, NO_MODIFIERS);
+    expect(selection.ids).toEqual(["r"]);
+
+    interaction.press(away, 0, { shift: false, space: true });
+    interaction.release(away, NO_MODIFIERS);
+    interaction.click(away, NO_MODIFIERS);
+    expect(selection.ids).toEqual(["r"]);
+  });
+
+  it.each(["line", "frame"] as const)("clears on a %s click away without placing or switching tools", (tool) => {
+    selection.select(["r"]);
+    interaction.selectTool(tool);
+
+    click(pointer(100, 100), SHIFT);
+    expect(selection.ids).toEqual(["r"]);
+    click(pointer(100, 100));
+
+    expect(selection.ids).toEqual([]);
+    expect(interaction.tool).toBe(tool);
+    expect(sync.actions).toEqual([]);
+  });
+
+  it.each(["room", "poi"] as const)("clears only on the first outside click of a %s polygon", (tool) => {
+    selection.select(["r"]);
+    interaction.selectTool(tool);
+    interaction.setToolStyle(tool, { shape: "poly" });
+
+    click(pointer(100, 100));
+    expect(selection.ids).toEqual([]);
+    selection.select(["r"]);
+    click(pointer(150, 100));
+
+    expect(selection.ids).toEqual(["r"]);
+    expect(interaction.drawing?.vertices).toEqual([{ x: 100, y: 100 }, { x: 150, y: 100 }]);
+    expect(sync.actions).toEqual([]);
   });
 
   it("takes no click from a press dragged past the threshold when its tool has no gesture", () => {

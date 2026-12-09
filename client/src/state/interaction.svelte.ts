@@ -71,9 +71,9 @@ export class Interaction {
   private readonly toolChanges = createEmitter<ToolChanged>();
   private readonly presses = createEmitter<void>();
   private readonly noteRequests = createEmitter<NoteRequested>();
-  // Where the press began, on screen and in the world, and whether it has latched into a drag, which keeps the click
-  // from acting ([UI-67d]).
+  // Where the press began, and whether it can still become a click ([UI-67d], [UI-97b]).
   private pressedAt: PointerAt | null = null;
+  private panning = false;
   private moved = false;
 
   readonly toolChanged: Listenable<ToolChanged> = this.toolChanges;
@@ -174,12 +174,13 @@ export class Interaction {
     }
 
     this.presses.emit();
-    const pans = button === 1 || button === 2 || (button === 0 && (mods.space || this.#tool === "pan"));
-    this.moved = pans;
+    const panShortcut = button === 1 || button === 2 || (button === 0 && mods.space);
+    this.panning = panShortcut || (button === 0 && this.#tool === "pan");
+    this.moved = panShortcut;
     this.pressedAt = at;
 
     const ctx = this.context(mods);
-    const gesture = pans ? panGesture(ctx, at) : button === 0 ? toolGesture(ctx, this.#tool, at) : null;
+    const gesture = this.panning ? panGesture(ctx, at) : button === 0 ? toolGesture(ctx, this.#tool, at) : null;
     if (!gesture) {
       return "none";
     }
@@ -216,8 +217,9 @@ export class Interaction {
 
   private beyondThreshold(at: PointerAt): boolean {
     const pressed = this.pressedAt;
+    const threshold = this.panning ? 0 : DRAG_THRESHOLD;
 
-    return pressed !== null && Math.max(Math.abs(at.client.x - pressed.client.x), Math.abs(at.client.y - pressed.client.y)) > DRAG_THRESHOLD;
+    return pressed !== null && Math.max(Math.abs(at.client.x - pressed.client.x), Math.abs(at.client.y - pressed.client.y)) > threshold;
   }
 
   release(at: PointerAt, mods: Modifiers): void {
@@ -233,14 +235,15 @@ export class Interaction {
 
   abandon(): void {
     if (this.#gesture) {
+      this.moved ||= this.panning;
       this.endGesture([], NO_MODIFIERS);
     }
   }
 
-  // A click acts where its press began, unless the press became a drag or Space held it for panning; while a polygon
-  // is being drawn, it goes to the polygon ([UI-27c], [UI-67b]).
+  // A click acts where its press began, unless the press was taken by another gesture; while a polygon is being
+  // drawn, it goes to the polygon ([UI-27c], [UI-67b]).
   click(released: PointerAt, mods: Modifiers): void {
-    if (this.moved || mods.space) {
+    if (this.moved || mods.space || (this.panning && this.#tool !== "pan")) {
       return;
     }
 
@@ -270,7 +273,7 @@ export class Interaction {
   // A double click acts where its second press began, unless that press became a drag; it finishes the polygon being
   // drawn ([UI-27b]), and with the select tool acts on what it hits.
   doubleClick(dblclicked: PointerAt, mods: Modifiers): void {
-    if (this.moved) {
+    if (this.moved || this.panning) {
       return;
     }
 

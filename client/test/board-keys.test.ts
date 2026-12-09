@@ -4,7 +4,7 @@ import { keyDown } from "../src/board/keys";
 import type { KeyPress } from "../src/board/keys";
 
 function press(overrides: Partial<KeyPress>): KeyPress {
-  return { code: "", key: "", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false, inTextEntry: false, inSpaceControl: false, ...overrides };
+  return { code: "", key: "", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false, inTextEntry: false, inSpaceControl: false, inNotePage: false, ...overrides };
 }
 
 const idle = { drawing: false, tool: "select", noteSelected: false, noteFocusPending: false };
@@ -33,12 +33,20 @@ describe("keyDown", () => {
     expect(keyDown(press({ key: "Enter", inSpaceControl: true }), noted).command).toBeNull();
   });
 
-  it("finishes a placed note's edit with Esc before its text field takes the focus", () => {
+  it("cancels pending note focus with Esc instead of clearing the selection", () => {
     const pending = { ...idle, noteFocusPending: true };
 
     expect(keyDown(press({ key: "Escape" }), pending)).toEqual({ command: "skip-note-edit", preventDefault: true });
     expect(keyDown(press({ key: "Escape", inTextEntry: true }), pending).command).toBeNull();
+    expect(keyDown(press({ key: "Escape", inNotePage: true }), pending).command).toBe("skip-note-edit");
     expect(keyDown(press({ key: "Escape" }), { ...pending, drawing: true, tool: "room" }).command).toBe("abandon-polygon");
+  });
+
+  it("clears the selection on a new idle Esc press, unless the note page or a text field has focus", () => {
+    expect(keyDown(press({ key: "Escape" }), idle)).toEqual({ command: "clear-selection", preventDefault: true });
+    expect(keyDown(press({ key: "Escape", inTextEntry: true }), idle).command).toBeNull();
+    expect(keyDown(press({ key: "Escape", inNotePage: true }), idle).command).toBeNull();
+    expect(keyDown(press({ key: "Escape", repeat: true }), idle).command).toBeNull();
   });
 
   it("deletes the selection with Del once per press, never from a text field", () => {

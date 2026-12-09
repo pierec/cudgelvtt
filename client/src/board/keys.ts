@@ -14,6 +14,8 @@ export interface KeyPress {
   inTextEntry: boolean;
   // The key went to a control that Space presses, so Space does not mean pan there.
   inSpaceControl: boolean;
+  // The note editor keeps its selection even when focus moves to another control on its page.
+  inNotePage: boolean;
 }
 
 export const TOOL_KEYS: readonly { tool: Tool; code: string; label: string }[] = [
@@ -45,6 +47,7 @@ export const BOARD_SHORTCUTS: readonly { keys: readonly string[]; action: string
   { keys: ["Esc"], action: "abandon the polygon being drawn" },
   { keys: ["Enter"], action: "open the note page" },
   { keys: ["Esc"], action: "finish editing the note" },
+  { keys: ["Esc"], action: "clear the selection" },
   { keys: ["Ctrl/Cmd+Z"], action: "undo" },
   { keys: ["Ctrl/Cmd+Shift+Z"], action: "redo" },
   { keys: ["Ctrl/Cmd+C"], action: "copy the selection" },
@@ -61,7 +64,7 @@ export interface BoardKeyState {
   noteFocusPending: boolean;
 }
 
-export type KeyCommand = "hold-space" | "finish-polygon" | "abandon-polygon" | "edit-note" | "skip-note-edit" | "choose-tool" | "toggle-snapping" | "delete" | "undo" | "redo" | "duplicate";
+export type KeyCommand = "hold-space" | "finish-polygon" | "abandon-polygon" | "edit-note" | "skip-note-edit" | "clear-selection" | "choose-tool" | "toggle-snapping" | "delete" | "undo" | "redo" | "duplicate";
 
 export interface KeyAction {
   command: KeyCommand | null;
@@ -80,8 +83,14 @@ export function keyDown(press: KeyPress, state: BoardKeyState): KeyAction {
     return { command: press.key === "Enter" ? "finish-polygon" : "abandon-polygon", preventDefault: true };
   }
 
-  if (press.key === "Escape" && state.noteFocusPending && !press.inTextEntry) {
-    return { command: "skip-note-edit", preventDefault: true };
+  if (press.key === "Escape" && !press.inTextEntry) {
+    if (state.noteFocusPending) {
+      return { command: "skip-note-edit", preventDefault: true };
+    }
+
+    if (!press.inNotePage && !press.repeat) {
+      return { command: "clear-selection", preventDefault: true };
+    }
   }
 
   if (press.key === "Enter" && state.noteSelected && !state.drawing && !press.inSpaceControl) {

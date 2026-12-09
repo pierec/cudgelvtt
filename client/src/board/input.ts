@@ -160,6 +160,9 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
       case "skip-note-edit":
         chamber.notes.cancelRequest();
         break;
+      case "clear-selection":
+        chamber.selection.clear();
+        break;
       case "choose-tool":
         if (tool) {
           interaction.selectTool(tool);
@@ -212,6 +215,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
         repeat: event.repeat,
         inTextEntry: matches(event.target, TEXT_ENTRY),
         inSpaceControl: matches(event.target, SPACE_ACTIVATED),
+        inNotePage: matches(event.target, ".note-page"),
       },
       { drawing: interaction.drawing !== null, tool: interaction.tool, noteSelected: selectedNote() !== null, noteFocusPending: chamber.notes.pending !== null },
     );
