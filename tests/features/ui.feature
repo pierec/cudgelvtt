@@ -450,6 +450,24 @@ Feature: User interface
     When Alice clicks "A"
     Then the selection is "A"
 
+  @UI-97b @ui
+  Scenario: A click on another object replaces the selection
+    Given a note "A" at (10, 10) sized 40 by 40
+    And a note "B" at (100, 10) sized 40 by 40
+    And Alice selected "A"
+    When Alice clicks "B" with the select tool
+    Then the selection is "B"
+
+  @UI-97b @ui
+  Scenario: A click with the pan tool clears the selection
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice selected the pan tool
+    When Alice clicks (150, 100) with the pan tool
+    Then nothing is selected
+    And Alice sent no op during the gesture
+    And the pan tool is active
+
   @UI-7 @ui
   Scenario: Shift-click extends the selection
     Given a note "A" at (10, 10) sized 40 by 40
@@ -2489,6 +2507,14 @@ Feature: User interface
     When Alice drags a box with the room tool from (100, 100) to (200, 160)
     Then the selection is the new room
 
+  @UI-97b @ui
+  Scenario: A click placement replaces the selection
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice selected the room tool
+    When Alice clicks (150, 150) with the room tool
+    Then the selection is the new room
+
   @UI-24b @mapping @ui
   Scenario: A drawn line becomes the selection
     When Alice drags with the line tool from (10, 10) to (50, 60)
@@ -4345,11 +4371,24 @@ Feature: User interface
     When Alice clicks the help button
     Then the help explains that pasting an image adds it
 
-  @UI-35 @ui
+  @UI-97 @ui
+  Scenario: Esc clears selection without changing the active tool
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice selected the room tool
+    When Alice presses Esc
+    Then nothing is selected
+    And the room tool is active
+    And Alice sent no op during the gesture
+
+  @UI-35 @UI-97 @ui
   Scenario: Esc closes the help
-    Given Alice opened the help
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice opened the help
     When Alice presses Esc
     Then the help is closed
+    And the selection is still "A"
 
   @UI-35 @ui
   Scenario: The close button closes the help
@@ -4362,7 +4401,7 @@ Feature: User interface
     When Alice clicks the help button
     Then the help shows the server's version
 
-  @UI-35b @ui
+  @UI-35b @UI-97 @ui
   Scenario Outline: The help lists a shortcut
     When Alice clicks the help button
     Then the help lists <keys> for <action>
@@ -4389,6 +4428,7 @@ Feature: User interface
       | Esc              | abandon the polygon      |
       | Enter            | open the note page       |
       | Esc              | finish editing the note  |
+      | Esc              | clear the selection      |
       | Ctrl/Cmd+Z       | undo                     |
       | Ctrl/Cmd+Shift+Z | redo                     |
       | Ctrl/Cmd+C       | copy                     |
