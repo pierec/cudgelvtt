@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 760/760. Scenarios passing: 1482/1482.
+IDs green: 762/762. Scenarios passing: 1486/1486.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -764,6 +764,8 @@ IDs green: 760/760. Scenarios passing: 1482/1482.
 | UI-96g | GREEN | 1 | ui |
 | UI-96h | GREEN | 1 | ui |
 | UI-96i | GREEN | 2 | ui |
+| UI-97 | GREEN | 3 | ui |
+| UI-97b | GREEN | 3 | ui |
 
 ## Scenarios
 
@@ -1648,6 +1650,8 @@ IDs green: 760/760. Scenarios passing: 1482/1482.
 | ui.feature | A pasted image becomes the selection | PASS |
 | ui.feature | A dropped image becomes the selection | PASS |
 | ui.feature | A click selects an object | PASS |
+| ui.feature | A click on another object replaces the selection | PASS |
+| ui.feature | A click with the pan tool clears the selection | PASS |
 | ui.feature | Shift-click extends the selection | PASS |
 | ui.feature | Shift-click on a selected object deselects it | PASS |
 | ui.feature | A click in an ellipse's box corner selects nothing | PASS |
@@ -1927,6 +1931,7 @@ IDs green: 760/760. Scenarios passing: 1482/1482.
 | ui.feature | A polygon finished with Shift held keeps the room tool | PASS |
 | ui.feature | A shift-click that selects with a placing tool keeps the tool | PASS |
 | ui.feature | A placed room becomes the selection | PASS |
+| ui.feature | A click placement replaces the selection | PASS |
 | ui.feature | A drawn line becomes the selection | PASS |
 | ui.feature | A plain click with the room tool selects an object | PASS |
 | ui.feature | A click on an object while drawing a polygon adds a vertex | PASS |
@@ -2156,6 +2161,7 @@ IDs green: 760/760. Scenarios passing: 1482/1482.
 | ui.feature | The help button opens the help | PASS |
 | ui.feature | The help explains dropping an image | PASS |
 | ui.feature | The help explains pasting an image | PASS |
+| ui.feature | Esc clears selection without changing the active tool | PASS |
 | ui.feature | Esc closes the help | PASS |
 | ui.feature | The close button closes the help | PASS |
 | ui.feature | The help shows the build's version | PASS |
