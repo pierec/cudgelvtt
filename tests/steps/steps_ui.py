@@ -3102,7 +3102,7 @@ def _(vtt: Vtt):
 
 
 HELP_KEYS = ENUM("keys", "1", "2", "3", "R", "Q", "W", "E", "A", "Space-drag", "middle-drag", "right-drag", "wheel", "Delete", "Backspace", "Shift", "Enter", "Esc", "Ctrl/Cmd+Z", "Ctrl/Cmd+Shift+Z", "Ctrl/Cmd+C", "Ctrl/Cmd+V", "Ctrl/Cmd+D", SNAP_KEY)
-HELP_ACTIONS = ENUM("action", "pan tool", "select tool", "room tool", "frame tool", "POI tool", "note tool", "line tool", "beckon tool", "pan the view", "zoom", "delete the selection", "keep the tool", "finish the polygon", "abandon the polygon", "open the note page", "finish editing the note", "undo", "redo", "copy", "paste", "duplicate", "snap to grid")
+HELP_ACTIONS = ENUM("action", "pan tool", "select tool", "room tool", "frame tool", "POI tool", "note tool", "line tool", "beckon tool", "pan the view", "zoom", "delete the selection", "clear the selection", "keep the tool", "finish the polygon", "abandon the polygon", "open the note page", "finish editing the note", "undo", "redo", "copy", "paste", "duplicate", "snap to grid")
 
 
 @then(rx("the help lists {keys} for {action}", keys=HELP_KEYS, action=HELP_ACTIONS))
