@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.123.
+Status: v0.124.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -1065,7 +1065,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-34o] A pasted line end that was Attached, when copied, to an object in the copy, descendants of copied containers included, is attached to that object's pasted copy.
 - [UI-34p] A selected object whose room, hex or frame, or whose room's or hex's frame, is also selected is copied only as that container's descendant. Removing a descendant from the copied roots leaves the other candidates in selection order; its ancestor does not take its place. In the copy, lines follow the other objects to preserve attachments ([UI-34o]).
 - [UI-35] A help button in the top bar opens a dialog that lists the keyboard shortcuts and explains that dropping an image file on the canvas or pasting an image adds it to the board ([UI-5], [UI-5b]); Esc or its close button dismisses it.
-- [UI-35b] The help lists the tool keys ([UI-1d]), `X` to toggle snap to grid ([UI-62b]), Space-, middle- and right-drag to pan and the wheel to zoom ([UI-1b], [UI-1c]), Delete or Backspace to delete, Shift held to keep the tool ([UI-24j]), Enter and Esc to finish and abandon a polygon, Enter to open the selected note's page ([UI-42c]) and Esc to finish editing it ([UI-42d]), Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo ([UNDO-13]), Ctrl/Cmd+C and Ctrl/Cmd+V to copy and paste ([UI-34], [UI-34d]), and Ctrl/Cmd+D to duplicate ([UI-48]).
+- [UI-35b] The help lists the tool keys ([UI-1d]), `X` to toggle snap to grid ([UI-62b]), Space-, middle- and right-drag to pan and the wheel to zoom ([UI-1b], [UI-1c]), Delete or Backspace to delete, Shift held to keep the tool ([UI-24j]), Enter and Esc to finish and abandon a polygon, Enter to open the selected note's page ([UI-42c]) and Esc to finish editing it ([UI-42d]) or clear the selection when the board handles the key ([UI-97]), Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z to undo and redo ([UNDO-13]), Ctrl/Cmd+C and Ctrl/Cmd+V to copy and paste ([UI-34], [UI-34d]), and Ctrl/Cmd+D to duplicate ([UI-48]).
 - [UI-36] With the select tool, a drag that starts where a click would hit no object ([UI-7c]), or would hit an unselected frame only through its interior ([FRAME-11b]), selects exactly the objects whose drawn outline, or a line's drawn path, lies wholly inside the dragged rectangle.
 - [UI-36b] Such a drag with Shift held adds those objects to the selection.
 - [UI-37] Dragging a selected object moves every selected object by the offset the dragged object moves.
@@ -1251,6 +1251,8 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-96g] Animated playback requires a secure context, a WebCodecs `ImageDecoder` whose `isTypeSupported("image/gif")` succeeds, a successful candidate-byte fetch, and successful decoding of the first frame. If any of these is absent or fails, the ordinary static image remains.
 - [UI-96h] If GIF decoding fails after the first decoded frame, the seat stops playback, retains the last decoded frame still, and shows no notice.
 - [UI-96i] Within one seat, every image object referencing the same canonical GIF file shares one playback run, its current frame and its finite-run progress. An object added while that file's run is visible joins it at the current frame instead of starting another run.
+- [UI-97] Outside text entry and modal dialogs, when no polygon is being drawn, Esc cancels any pending note-focus request; the note page stays open without taking text-field focus and the selection stays unchanged. If no note-focus request is pending, Esc clears the selection instead. Neither action changes the active tool or sends an op. Escape in a note editor retains its behavior ([UI-42d]).
+- [UI-97b] A completed plain click on the board outside the current selection clears it unless the active tool selects an object or places objects, in which case that object or those objects become the only selection ([UI-7], [UI-24k]); a Beckon click leaves the selection unchanged ([BECKON-3]). Shift-clicks, drags and clicks while drawing a polygon keep their existing behavior.
 
 ## TRACE — Traceability
 
@@ -1272,6 +1274,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.124: Esc clears the selection while the board handles an otherwise idle key; a plain click away clears it unless its tool selects or places objects, with Beckon preserving selection and Shift-click, drag, polygon, note-edit and modal precedence unchanged. The help lists idle Esc deselection. This is seat-local and creates no op or undo step. Reworded [UI-35b]; added [UI-97], [UI-97b].
 - v0.123: hexes are regular, labelled containers stamped with their own tool (4), in flat-top or pointy-top orientation. The board shows one seat-local guide for the current action or selection; stamps and moves honor snap and use a world-fixed hex lattice. Hexes share the room layer and its child behavior without nesting inside rooms or one another. Resize is free and leaves children in place. Hex-led copies use the copied geometry and step one hex cell for a snapped duplicate or off-board paste. Rooms and hexes compete for new children by box area, making the existing room comparison explicit. The new kind extends the existing object format without a schema or chamber-meta change (ADR 0075). Added [OBJ-19], [OBJ-19b], §HEX and [UI-13c]; extended the existing containment, tool, label, sync, copy and undo rules.
 
 - v0.122: animated GIF ownership and test scope are clarified. Within one seat, duplicate objects referencing one canonical file share the current frame, finite-run progress, decoder/current/next retention and queue identity. A duplicate added during a visible run joins its current frame. Off-screen release and fresh-run restart happen only when the file's last visible object leaves; one duplicate leaving does not interrupt another. Many-GIF cadence is normatively best effort: independent deadlines can each cause a full-board paint, with no visible-animation cap, dirty-rectangle renderer or numerical cadence or latency gate. The finite scenario now observes the complete repeated sequence, the visibility scenario consumes a known part of a frame before hiding, and the cache scenario waits for actual decoded playback before counting requests; these strengthen evidence without changing the approved behavior. Added [ARCH-16f], [UI-96i]; reworded [ARCH-16c], [ARCH-16d], [UI-96e].
