@@ -108,6 +108,103 @@ The server limits how long one request may take to arrive and one reply to leave
 
 The server refuses writes from pages on other origins. Browsers tell it where a page comes from with `Sec-Fetch-Site` over HTTPS, but over plain http, and in browsers that don't send it, it compares the page's `Origin` with the `Host` it was asked for. Pass `Host` through unchanged (Caddy does; nginx needs `proxy_set_header Host $http_host;`) or set `public_base_url`, or such writes are refused with `cross_origin`.
 
+## Deploying to a VPS
+
+Cudgel VTT can run on a small Linux VPS. The release build is a single static
+binary with the browser client embedded; the VPS does not need Odin, Node.js,
+or a separate web root. A typical deployment has:
+
+1. A Linux host with a dedicated, unprivileged service account.
+2. The release binary at `/usr/local/bin/cudgelvtt`, supervised by systemd.
+3. A persistent data directory owned by the service account, outside the
+   application directory.
+4. A reverse proxy that terminates HTTPS and forwards requests to the app on
+   `127.0.0.1:8080`. Keep the app port off the public network.
+5. Backups of the complete data directory, stored somewhere other than the VPS.
+
+Build the binary on a compatible Linux system with `make release`, then copy
+`out/cudgelvtt` to the VPS. Check it with `./cudgelvtt --version`. Keep the
+binary and its data directory separate so an upgrade replaces only the binary;
+restart the service after deploying a new release. Take a backup before an
+upgrade.
+
+For example, a systemd unit can look like this (adjust the account and paths
+for your host):
+
+```ini
+[Unit]
+Description=Cudgel VTT
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cudgelvtt
+Group=cudgelvtt
+ExecStart=/usr/local/bin/cudgelvtt
+Restart=on-failure
+RestartSec=2s
+Environment=VTT_LISTEN_HOST=127.0.0.1
+Environment=VTT_LISTEN_PORT=8080
+Environment=VTT_DATA_DIR=/var/lib/cudgelvtt/data
+Environment=VTT_PUBLIC_BASE_URL=https://vtt.example.com
+Environment=VTT_CREATION_MODE=danake
+EnvironmentFile=/etc/cudgelvtt/secrets.env
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/cudgelvtt/data
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Create `/var/lib/cudgelvtt/data` and make it writable by `cudgelvtt`. Keep
+`/etc/cudgelvtt/secrets.env` readable only by root and the service account; it
+can hold `VTT_CREATION_DANAKE=...`. Use a long, private danake and do not put it
+in a public config file or commit it. With `creation.mode = danake`, anyone who
+knows the danake can open a chamber; joining an existing chamber still only
+needs its obol. See [How to configure](#how-to-configure) for all settings.
+
+A reverse proxy must preserve the request `Host` header and must not buffer or
+close the long-lived event stream. For nginx, the essential parts are:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header Connection "";
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+
+location ~ ^/c/[^/]+/events$ {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header Connection "";
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+}
+```
+
+Configure TLS at the proxy, and set `VTT_PUBLIC_BASE_URL` to the public HTTPS
+URL. Restrict the VPS firewall to SSH and the proxy's public ports; do not expose
+port 8080. Since the app sees the proxy's address, configure per-client
+connection and request-rate limits at the proxy. Do not set a short server-wide
+proxy write timeout: it will cut off open event streams. See
+[Behind a reverse proxy](#behind-a-reverse-proxy) for the Host, origin-check,
+and timeout details.
+
+The data directory contains the server's secret, chamber databases, and images.
+Back up all of it and keep the backup off the VPS. The server uses SQLite, so do
+not copy live database files with a plain file copy: stop the service for a
+simple filesystem backup, or use SQLite's online backup API. Keep the server
+secret with the chamber data; losing it invalidates existing member sessions.
+Test that you can restore a backup before relying on it.
+
 ## How to develop
 
 Development is driven by the acceptance suite. The scenarios in `tests/features/` decide what the product does, the spec explains why, and accepted ADRs record the decisions that bind it.
