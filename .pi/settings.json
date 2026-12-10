@@ -1,7 +1,7 @@
 {
   "subagents": {
     "agentOverrides": {
-      "spec-writer": { "model": "openai/gpt-5.2", "thinking": "high" },
+      "spec-writer": { "model": "openai/gpt-6.2-sol", "thinking": "high" },
       "implementer": { "model": "openai/gpt-6-luna" },
       "reviewer": { "model": "openai/gpt-6.2-sol" },
       "experimenter": { "model": "openai/gpt-6-luna" }
