@@ -21,9 +21,14 @@ Feature: User interface
       | line       |
       | beckon     |
 
-  @UI-1 @hex @ui
+    @ruler
+    Examples: Ruler
+      | tool  |
+      | ruler |
+
+  @UI-1 @ruler @UI-98 @hex @ui
   Scenario: The tool bar orders the tools
-    Then Alice's tool bar shows the tools pan, select, room, hex, POI, note, line, frame, beckon in that order
+    Then Alice's tool bar shows the tools pan, select, room, hex, POI, note, line, frame, beckon, ruler in that order
 
   @UI-1b @ui
   Scenario: The wheel zooms the view
@@ -75,6 +80,11 @@ Feature: User interface
       | E   | line   |
       | A   | beckon |
 
+    @ruler
+    Examples: Ruler shortcut
+      | key | tool  |
+      | Z   | ruler |
+
   @UI-1d @ui
   Scenario: A tool key typed into a note leaves the tool unchanged
     Given a note "A" at (10, 10) sized 40 by 40
@@ -102,6 +112,11 @@ Feature: User interface
       | note   | W   |
       | line   | E   |
       | beckon | A   |
+
+    @ruler
+    Examples: Ruler key
+      | tool  | key |
+      | ruler | Z   |
 
   @UI-2 @ui
   Scenario Outline: Dragging out a box creates one object
@@ -608,7 +623,7 @@ Feature: User interface
   Scenario: The snap toggle reads snap
     Then Alice's snap to grid toggle reads "snap"
 
-  @UI-62d @ui
+  @UI-62d @ruler @UI-98 @ui
   Scenario: Each tool bar control holds its label and key
     Then every control of Alice's tool bar holds its label and key
 
@@ -4435,6 +4450,11 @@ Feature: User interface
       | Ctrl/Cmd+V       | paste                    |
       | Ctrl/Cmd+D       | duplicate                |
 
+    @ruler
+    Examples: Ruler shortcut
+      | keys | action     |
+      | Z    | ruler tool |
+
   @UI-34d @ui
   Scenario: Pasting several objects keeps their arrangement
     Given a note "A" at (20, 20) sized 20 by 20
@@ -4811,3 +4831,224 @@ Feature: User interface
     And Alice deletes the selection
     Then Alice's board marks only "Scrap"
     And Alice's unconfirmed chip reads "1 unconfirmed"
+
+  @ruler @UI-98b @ui
+  Scenario: Bare Z chooses the ruler
+    Given Alice selected the select tool
+    When Alice presses the Z key
+    Then the ruler tool is active
+
+  @ruler @UI-98 @UI-1e @ui
+  Scenario: The ruler button shows the Z key
+    Then the ruler tool button shows the key Z
+
+  @ruler @UI-98 @UI-35b @ui
+  Scenario: The help lists Z for the ruler
+    When Alice clicks the help button
+    Then the help lists Z for ruler tool
+
+  @ruler @UI-98 @ui
+  Scenario: The ruler button shows its pressed state
+    When Alice selects the ruler tool
+    Then Alice's ruler button is pressed
+    When Alice selects the select tool
+    Then Alice's ruler button is unpressed
+
+  @ruler @UI-98b @ui
+  Scenario Outline: A modified Z does not choose the ruler
+    Given Alice selected the select tool
+    When Alice presses <modifier>+Z
+    Then the select tool is active
+
+    Examples:
+      | modifier |
+      | Shift    |
+      | Alt      |
+      | Cmd      |
+
+  @UI-1d @ruler @UI-98b @ui
+  Scenario: Z typed in a note leaves the tool unchanged
+    Given Alice selected the select tool
+    And a note "A" at (10, 10) sized 40 by 40
+    And Alice opened "A" for editing
+    When Alice presses the Z key
+    Then the select tool is active
+
+  @ruler @UI-98b @ui
+  Scenario: A repeated Z does not choose the ruler
+    Given Alice selected the select tool
+    When Alice holds the Z key down
+    Then the ruler tool is active
+    When Alice selects the select tool
+    And Alice repeats the held Z key
+    And Alice releases the Z key
+    Then the select tool is active
+
+  @ruler @UI-98c @ui
+  Scenario: The ruler tracks a live measurement
+    Given Alice selected the ruler tool
+    When Alice clicks (100, 100) with the ruler tool
+    And Alice moves the pointer to (143, 124)
+    Then Alice's ruler measurement runs from (105, 105) to (145, 125) and reads "44.73"
+
+  @ruler @UI-98c @ui
+  Scenario: A completed measure returns to Select
+    Given Alice selected the ruler tool
+    When Alice clicks (100, 100) with the ruler tool
+    And Alice moves the pointer to (140, 100)
+    When Alice clicks (140, 100) with the ruler tool
+    Then the select tool is active
+    And Alice has no active ruler measurement
+
+  @ruler @UI-98c @ui
+  Scenario: Shift keeps the ruler ready
+    Given Alice selected the ruler tool
+    When Alice clicks (100, 100) with the ruler tool
+    And Alice moves the pointer to (140, 100)
+    When Alice shift-clicks (140, 100) with the ruler tool
+    Then the ruler tool is active
+    And Alice has no active ruler measurement
+
+  @ruler @UI-98d @LINE-5 @ui
+  Scenario: The topmost object wins for a ruler endpoint
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (110, 100) sized 40 by 40
+    And Alice selected the ruler tool
+    When Alice clicks (115, 120) with the ruler tool
+    And Alice moves the pointer to (115, 120)
+    Then Alice's ruler anchor is the center of "B"
+    And Alice's moving ruler endpoint is the center of "B"
+
+  @ruler @UI-98d @LINE-5 @LINE-5b @ui
+  Scenario Outline: A ruler endpoint snaps only within five world units of an outline
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected the ruler tool
+    When Alice clicks (200, 150) with the ruler tool
+    When Alice moves the pointer to <pointer>
+    Then Alice's moving ruler endpoint is <endpoint>
+
+    Examples:
+      | pointer  | endpoint     |
+      | (96, 120) | (120, 120)   |
+      | (95, 120) | (120, 120)   |
+      | (94, 120) | (95, 125)    |
+
+  @ruler @UI-98d @LINE-5 @ui
+  Scenario: The nearest eligible outline wins
+    Given a note "A" at (100, 100) sized 40 by 40
+    And a note "B" at (145, 100) sized 40 by 40
+    And Alice selected the ruler tool
+    When Alice clicks (200, 150) with the ruler tool
+    And Alice moves the pointer to (142, 120)
+    Then Alice's moving ruler endpoint is the center of "A"
+
+  @ruler @UI-98d @LINE-5 @ui
+  Scenario: A line does not capture a ruler endpoint
+    Given a line "Rope" from (100, 105) to (200, 105)
+    And Alice selected the ruler tool
+    When Alice clicks (50, 50) with the ruler tool
+    When Alice moves the pointer to (151, 107)
+    Then Alice's moving ruler endpoint is (155, 105)
+
+  @ruler @UI-98d @LINE-5 @ui
+  Scenario: A frame does not capture a ruler endpoint
+    Given a frame "Keep" at (100, 100) sized 40 by 40
+    And Alice selected the ruler tool
+    When Alice clicks (50, 50) with the ruler tool
+    When Alice moves the pointer to (139, 121)
+    Then Alice's moving ruler endpoint is (135, 125)
+
+  @ruler @UI-98d @ui
+  Scenario: A free ruler endpoint snaps to the square guide
+    Given Alice selected the ruler tool
+    When Alice clicks (50, 50) with the ruler tool
+    When Alice moves the pointer to (103, 104)
+    Then Alice's moving ruler endpoint is (105, 105)
+
+  @ruler @UI-98d @UI-8 @ui
+  Scenario: Snapping off leaves a ruler endpoint at the pointer
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice turned snapping off
+    And Alice selected the ruler tool
+    When Alice clicks (50, 50) with the ruler tool
+    When Alice moves the pointer to (117, 113)
+    Then Alice's moving ruler endpoint is (117, 113)
+
+  @ruler @UI-98e @UI-97b @HEX-5b @ui
+  Scenario: Click-away clears a selected hex between ruler guides
+    Given a flat hex "Tile" at (100, 100) with size 40
+    And Alice selected "Tile"
+    And Alice selected the ruler tool
+    When Alice clicks (51, 38) with the ruler tool
+    And Alice moves the pointer to (203, 154)
+    Then nothing is selected
+    And Alice's ruler measurement runs from (50, 34.6410) to (205, 155) and reads "196.25"
+
+  @ruler @UI-98e @UI-62 @UI-62b @ui
+  Scenario Outline: A snap toggle re-evaluates the moving endpoint
+    Given Alice selected the ruler tool
+    When Alice clicks (100, 100) with the ruler tool
+    And Alice moves the pointer to (113, 117)
+    When Alice toggles snap using <control>
+    Then Alice's ruler measurement runs from (105, 105) to (113, 117) and reads "14.43"
+
+    Examples:
+      | control    |
+      | snap button |
+      | X key       |
+
+  @ruler @UI-98f @ui
+  Scenario Outline: Ruler distance rounds upward to hundredths
+    Given Alice turned snapping off
+    And Alice selected the ruler tool
+    When Alice clicks the "zoom +" button 10 times
+    And Alice clicks (142, 80) with the ruler tool
+    And Alice moves the pointer to <end>
+    Then Alice's ruler distance reads "<distance>"
+
+    Examples:
+      | end                   | distance |
+      | (179.25, 83.5625)      | 37.42    |
+      | (174.5625, 98.4375)   | 37.43    |
+
+  @ruler @UI-98g @UI-97 @ui
+  Scenario: Esc cancels a ruler measure before idle deselection
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice selected "A"
+    And Alice selected the ruler tool
+    When Alice clicks (120, 120) with the ruler tool
+    When Alice presses Esc
+    Then Alice has no active ruler measurement
+    And the ruler tool is active
+    And the selection is "A"
+
+  @ruler @UI-98g @ui
+  Scenario: Changing tools cancels a ruler measure
+    Given Alice selected the ruler tool
+    When Alice clicks (100, 100) with the ruler tool
+    And Alice moves the pointer to (140, 100)
+    When Alice selects the pan tool
+    Then Alice has no active ruler measurement
+    And the pan tool is active
+
+  @ruler @UI-98i @UI-42 @ui
+  Scenario: A ruler double-click does not open a note
+    Given a note "A" at (50, 50) sized 40 by 40
+    And Alice selected the ruler tool
+    When Alice double-clicks the canvas at (70, 70)
+    Then the select tool is active
+    And Alice has no active ruler measurement
+    And no note page is open
+
+  @ruler @UI-98h @ui
+  Scenario: A ruler measurement is transient to its seat
+    Given a board open for Bob in the same chamber
+    And Alice noted her model and undo depth
+    And Alice selected the ruler tool
+    When Alice clicks (100, 100) with the ruler tool
+    And Alice moves the pointer to (140, 100)
+    Then Alice's model and undo depth are unchanged
+    And Alice sent no op during the gesture
+    And Bob has no active ruler measurement
+    When Alice reloads the page
+    Then Alice has no active ruler measurement
