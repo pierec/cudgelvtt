@@ -49,7 +49,7 @@ Then check that the contract stands on its own. Start a fresh child with no inhe
 
 ## 4. Implement
 
-Dispatch the `implementer` agent with the selector and the spec IDs. Say which model it runs under. Model choices live in `subagents.agentOverrides` in `.pi/settings.json`; agent files deliberately leave `model` unset so children inherit this session's model until you choose an override. Do not use pi-subagents' Claude Code adapters here. Prefer a stronger model when the change:
+Dispatch the `implementer` agent with the selector and the spec IDs. Say which model it runs under. Project role defaults live in `subagents.agentOverrides` in `.pi/settings.json`; agent files deliberately leave `model` unset. Use `/subagents-models <role>` to check the active mapping. A per-run model choice overrides the role default for a new child; a retained child resumes with its original model. Do not use pi-subagents' Claude Code adapters here. Prefer a stronger model when the change:
 
 - sets a pattern later changes will copy
 - crosses a package boundary or touches the persistence port
