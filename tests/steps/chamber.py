@@ -125,7 +125,7 @@ def _name(role: Any, name: str) -> Callable[[Page], Locator]:
 
 LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "canvas": lambda page: page.locator("canvas").first,
-    **{f"tool.{tool}": _name("button", "POI" if tool == "poi" else tool) for tool in ("pan", "select", "room", "hex", "frame", "poi", "note", "line", "beckon")},
+    **{f"tool.{tool}": _name("button", "POI" if tool == "poi" else tool) for tool in ("pan", "select", "room", "hex", "frame", "poi", "note", "line", "beckon", "ruler")},
     "help": _name("button", "help"),
     "help_dialog": _name("dialog", "help"),
     "help_close": lambda page: page.get_by_role("dialog", name="help", exact=True).get_by_role("button", name="close", exact=True),
@@ -765,6 +765,26 @@ class Chamber:
         exposed, value = self.nullable_seam("drawing")
         return exposed, None if value is None else [_point(vertex) for vertex in value]
 
+    def ruler_measurement(self) -> JSON | None:
+        """The live ruler measurement from the read-only test seam; fail clearly until the feature exposes it."""
+        exposed, value = self.nullable_seam("ruler")
+        assert exposed, (
+            "UI-98 observability is missing: expose read-only window.__vtt.ruler as null or "
+            "{from: {x, y}, to: {x, y}, text: string}"
+        )
+        if value is None:
+            return None
+        assert isinstance(value, dict) and {"from", "to", "text"} <= value.keys(), (
+            f"UI-98: window.__vtt.ruler must be null or {{from, to, text}}, found {value!r}"
+        )
+        for endpoint in ("from", "to"):
+            point = value[endpoint]
+            assert isinstance(point, dict) and isinstance(point.get("x"), (int, float)) and isinstance(point.get("y"), (int, float)), (
+                f"UI-98: window.__vtt.ruler.{endpoint} must be a world point {{x, y}}, found {point!r}"
+            )
+        assert isinstance(value["text"], str), f"UI-98: window.__vtt.ruler.text must be text, found {value['text']!r}"
+        return value
+
     def size_readout(self) -> tuple[bool, JSON | None]:
         return self.nullable_seam("sizeReadout")
 
@@ -1324,6 +1344,12 @@ class Chamber:
     def press_key(self, key: str) -> None:
         self.page.keyboard.press(key)
 
+    def key_down(self, key: str) -> None:
+        self.page.keyboard.down(key)
+
+    def key_up(self, key: str) -> None:
+        self.page.keyboard.up(key)
+
     def hold_key(self, key: str, downs: int) -> None:
         """Press `key` and send `downs` keydowns before releasing it, every one after the first marked as a repeat."""
         for _ in range(downs):
@@ -1335,6 +1361,8 @@ class Chamber:
 
     def select_tool(self, tool: str) -> None:
         button = self.loc(f"tool.{tool}")
+        if tool == "ruler" and button.count() != 1:
+            raise AssertionError("UI-98 missing feature: the ruler tool button is absent")
         expect_eventually(button.is_visible, ECHO_SECONDS, f"the {tool} tool button being visible")
         button.click()
 
@@ -1974,7 +2002,7 @@ class Chamber:
         """Whether the tool bar's one `snap to grid` toggle is visible and is the next control after the last tool button."""
         toolbar = self.page.get_by_role("toolbar", name="tools", exact=True)
         snap = toolbar.get_by_role("button", name="snap to grid", exact=True)
-        last_tool = toolbar.get_by_role("button", name="beckon", exact=True)
+        last_tool = toolbar.get_by_role("button", name="ruler", exact=True)
         if toolbar.count() != 1 or snap.count() != 1 or last_tool.count() != 1:
             return False
         if not snap.is_visible():

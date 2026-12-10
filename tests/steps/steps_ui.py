@@ -37,8 +37,8 @@ GENERATED_CHAMBER_NAME = re.compile(r"The \S+( \S+)+")
 CHAMBER_TITLE = re.compile(r'<h1 class="chamber-title">(.*?)</h1>', re.DOTALL)
 # A path the server serves nothing at, so a browser there is shown the 404 error page ([UI-94]).
 MISSING_PAGE = "/nowhere"
-TOOLS = ("pan", "select", "room", "hex", "frame", "poi", "note", "line", "beckon")
-TOOL_KEY_CODES = ("1", "2", "3", "4", "Q", "W", "E", "R", "A")
+TOOLS = ("pan", "select", "room", "hex", "frame", "poi", "note", "line", "beckon", "ruler")
+TOOL_KEY_CODES = ("1", "2", "3", "4", "Q", "W", "E", "R", "A", "Z")
 SNAP_KEY = "X"
 BOARD_KEY_CODES = (*TOOL_KEY_CODES, SNAP_KEY)
 TOOL_NAMES = Fragment(r"(?P<names>[A-Za-z]+(?:, [A-Za-z]+)*)")
@@ -526,6 +526,21 @@ def _(vtt: Vtt, who: str, key: str):
     page_of(vtt, who).hold_key(key.lower(), REPEATED_KEY_DOWNS)
 
 
+@when(rx("{who} holds the Z key down", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).key_down("z")
+
+
+@when(rx("{who} repeats the held Z key", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).key_down("z")
+
+
+@when(rx("{who} releases the Z key", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).key_up("z")
+
+
 @when(rx("{who} presses Shift+Enter", who=WHO()))
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
@@ -540,7 +555,10 @@ def _(vtt: Vtt, who: str):
 
 @then(rx("the {tool} tool button shows the key {key}", tool=TOOL, key=ENUM("key", *TOOL_KEY_CODES)))
 def _(vtt: Vtt, tool: str, key: str):
-    chip, shortcut = sole_page(vtt).button_chip(f"tool.{tool}")
+    page = sole_page(vtt)
+    if tool == "ruler" and page.loc("tool.ruler").count() != 1:
+        raise AssertionError("UI-98 missing feature: the ruler tool button and Z key chip are absent")
+    chip, shortcut = page.button_chip(f"tool.{tool}")
     assert chip == key, f"the {tool} tool button shows {chip!r}, expected {key!r}"
     assert shortcut == key, f"the {tool} tool button has aria-keyshortcuts {shortcut!r}, expected {key!r}"
 
@@ -1024,6 +1042,8 @@ def _(vtt: Vtt, who: str, key: str):
 def _(vtt: Vtt, who: str, names: str):
     page = page_of(vtt, who)
     expected = names.split(", ")
+    if "ruler" in expected and page.loc("tool.ruler").count() != 1:
+        raise AssertionError("UI-98 missing feature: the ruler is absent from the tool bar")
     expect_eventually(lambda: page.tool_order(expected) == expected, RECEIVE_SECONDS, f"{who}'s tool bar showing {names} in that order")
 
 
@@ -3101,8 +3121,8 @@ def _(vtt: Vtt):
     assert "drop an image file on the canvas to add it" in text, f"the help does not explain dropping an image: {text!r}"
 
 
-HELP_KEYS = ENUM("keys", "1", "2", "3", "R", "Q", "W", "E", "A", "Space-drag", "middle-drag", "right-drag", "wheel", "Delete", "Backspace", "Shift", "Enter", "Esc", "Ctrl/Cmd+Z", "Ctrl/Cmd+Shift+Z", "Ctrl/Cmd+C", "Ctrl/Cmd+V", "Ctrl/Cmd+D", SNAP_KEY)
-HELP_ACTIONS = ENUM("action", "pan tool", "select tool", "room tool", "frame tool", "POI tool", "note tool", "line tool", "beckon tool", "pan the view", "zoom", "delete the selection", "clear the selection", "keep the tool", "finish the polygon", "abandon the polygon", "open the note page", "finish editing the note", "undo", "redo", "copy", "paste", "duplicate", "snap to grid")
+HELP_KEYS = ENUM("keys", "1", "2", "3", "R", "Q", "W", "E", "A", "Z", "Space-drag", "middle-drag", "right-drag", "wheel", "Delete", "Backspace", "Shift", "Enter", "Esc", "Ctrl/Cmd+Z", "Ctrl/Cmd+Shift+Z", "Ctrl/Cmd+C", "Ctrl/Cmd+V", "Ctrl/Cmd+D", SNAP_KEY)
+HELP_ACTIONS = ENUM("action", "pan tool", "select tool", "room tool", "frame tool", "POI tool", "note tool", "line tool", "beckon tool", "ruler tool", "pan the view", "zoom", "delete the selection", "clear the selection", "keep the tool", "finish the polygon", "abandon the polygon", "open the note page", "finish editing the note", "undo", "redo", "copy", "paste", "duplicate", "snap to grid")
 
 
 @then(rx("the help lists {keys} for {action}", keys=HELP_KEYS, action=HELP_ACTIONS))
@@ -3811,3 +3831,113 @@ def _(vtt: Vtt, who: str, kinds: list[str]):
 
     expect_eventually(in_order, RECEIVE_SECONDS, f"{who}'s notices reading {kinds} from top to bottom")
 
+@when(rx("{who} presses {modifier}+Z", who=WHO(), modifier=ENUM("modifier", "Shift", "Alt", "Cmd")))
+def _(vtt: Vtt, who: str, modifier: str):
+    key = {"Shift": "Shift+z", "Alt": "Alt+z", "Cmd": "Meta+z"}[modifier]
+    page_of(vtt, who).press_key(key)
+
+
+@when(rx("{who} moves the pointer to {at}", who=WHO(), at=POINT()))
+def _(vtt: Vtt, who: str, x: float, y: float):
+    page_of(vtt, who).move((x, y))
+
+
+@when(rx("{who} toggles snap using {control}", who=WHO(), control=ENUM("control", "snap button", "X key")))
+def _(vtt: Vtt, who: str, control: str):
+    page = page_of(vtt, who)
+    before = page.snapping()
+    if control == "snap button":
+        page.set_snapping(not before)
+    else:
+        page.press_key("x")
+    expect_eventually(lambda: page.snapping() != before, RECEIVE_SECONDS, f"{who}'s snap preference toggling with {control}")
+
+
+@when(rx("{who} double-clicks the canvas at {at}", who=WHO(), at=POINT()))
+def _(vtt: Vtt, who: str, x: float, y: float):
+    page_of(vtt, who).double_click((x, y))
+
+
+@given(rx("{who} noted her model and undo depth", who=WHO()))
+def _(vtt: Vtt, ui_memo: JSON, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    ui_memo["ruler model"] = page.model_objects()
+    ui_memo["ruler undo depth"] = page.undo_depth()
+
+
+@then(rx("{who}'s ruler button is {pressed}", who=WHO(), pressed=ENUM("pressed", "pressed", "unpressed")))
+def _(vtt: Vtt, who: str, pressed: str):
+    page = page_of(vtt, who)
+    button = page.loc("tool.ruler")
+    if button.count() != 1:
+        raise AssertionError("UI-98 missing feature: the ruler tool button is absent")
+    expect_eventually(lambda: button.get_attribute("aria-pressed") == ("true" if pressed == "pressed" else "false"), RECEIVE_SECONDS, f"{who}'s ruler button being {pressed}")
+
+
+def _ruler_measurement(page: Chamber) -> JSON:
+    measurement = page.ruler_measurement()
+    assert measurement is not None, f"{page.name} has no active ruler measurement"
+    return measurement
+
+
+def expect_ruler_point(page: Chamber, endpoint: str, expected: Point) -> None:
+    measurement = _ruler_measurement(page)
+    actual = measurement[endpoint]
+    assert approx(actual["x"], expected[0], TOLERANCE) and approx(actual["y"], expected[1], TOLERANCE), (
+        f"{page.name}'s ruler {endpoint} is ({actual['x']}, {actual['y']}), expected {expected}"
+    )
+
+
+@then(rx("{who}'s ruler measurement runs from {start} to {end} and reads {distance}", who=WHO(), start=POINT("sx", "sy"), end=POINT("ex", "ey"), distance=QUOTED("distance")))
+def _(vtt: Vtt, who: str, sx: float, sy: float, ex: float, ey: float, distance: str):
+    page = page_of(vtt, who)
+    measurement = _ruler_measurement(page)
+    expect_ruler_point(page, "from", (sx, sy))
+    expect_ruler_point(page, "to", (ex, ey))
+    assert measurement["text"] == distance, f"{who}'s ruler reads {measurement['text']!r}, expected {distance!r}"
+
+
+@then(rx("{who}'s ruler distance reads {distance}", who=WHO(), distance=QUOTED("distance")))
+def _(vtt: Vtt, who: str, distance: str):
+    measurement = _ruler_measurement(page_of(vtt, who))
+    assert measurement["text"] == distance, f"{who}'s ruler reads {measurement['text']!r}, expected {distance!r}"
+
+
+@then(rx("{who} has an active ruler measurement", who=WHO()))
+def _(vtt: Vtt, who: str):
+    assert _ruler_measurement(page_of(vtt, who)) is not None, f"{who} has no active ruler measurement"
+
+
+@then(rx("{who} has no active ruler measurement", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    assert page.ruler_measurement() is None, f"{who}'s ruler measurement remains active: {page.ruler_measurement()!r}"
+
+
+@then(rx("{who}'s moving ruler endpoint is {at}", who=WHO(), at=POINT()))
+def _(vtt: Vtt, who: str, x: float, y: float):
+    expect_ruler_point(page_of(vtt, who), "to", (x, y))
+
+
+@then(rx("{who}'s moving ruler endpoint is the center of {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = page_of(vtt, who)
+    expected = page.render_center(vtt.objects.id_of(nick))
+    expect_ruler_point(page, "to", expected)
+
+
+@then(rx("{who}'s ruler anchor is the center of {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, who: str, nick: str):
+    page = page_of(vtt, who)
+    expected = page.render_center(vtt.objects.id_of(nick))
+    expect_ruler_point(page, "from", expected)
+
+
+@then(rx("{who}'s model and undo depth are unchanged", who=WHO()))
+def _(vtt: Vtt, ui_memo: JSON, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    model = page.model_objects()
+    assert model == ui_memo["ruler model"], f"{who}'s model changed during a ruler measurement"
+    assert page.undo_depth() == ui_memo["ruler undo depth"], f"{who}'s undo depth changed during a ruler measurement"
