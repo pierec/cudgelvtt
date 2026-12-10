@@ -190,6 +190,7 @@ export function clickWithTool(ctx: ToolContext, tool: Tool, clicked: Point, shif
       beckonAt(ctx, clicked);
       return null;
     case "pan":
+    case "ruler":
       clearSelectionOnMiss(ctx, entryUnder(ctx, clicked), shift);
       return null;
   }

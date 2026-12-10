@@ -722,6 +722,23 @@
   color: var(--bone);
 }
 
+/* Eleven controls fit one row at 800 px only at a tighter common width; the columns and the key column stay. */
+@media (max-width: 59rem) {
+  .board [role="toolbar"] {
+    --bar-control: 4.2rem;
+    gap: 2px;
+  }
+
+  .board [role="toolbar"] button {
+    gap: 3px;
+    padding: 0 4px;
+  }
+
+  .board [role="toolbar"] kbd {
+    padding: 1px 2px;
+  }
+}
+
 .board :focus-visible {
   outline: 2px solid var(--flame);
   outline-offset: 2px;
@@ -1154,8 +1171,19 @@
   max-width: 26rem;
 }
 
+.board .ruler-readout {
+  border: 1px solid var(--hairline);
+  background: var(--void);
+  color: var(--bone);
+  font: 1rem/1 var(--obol-face);
+  font-variant-numeric: tabular-nums;
+}
+
 .board #help {
-  max-width: 30rem;
+  box-sizing: border-box;
+  max-width: min(30rem, calc(100vw - 16px));
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
 }
 
 .board #help table {
@@ -1181,7 +1209,8 @@
 }
 
 .board #help kbd {
-  margin-right: 4px;
+  display: inline-block;
+  margin: 0 4px 2px 0;
   padding: 1px 4px;
   border: 1px solid var(--hairline);
   color: var(--ash);

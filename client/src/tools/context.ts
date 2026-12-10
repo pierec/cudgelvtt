@@ -12,12 +12,12 @@ import type { BeckonTarget, NewObject, ObjectOpDraft, Point } from "../domain/wi
 import type { RenderItem } from "../render/layout";
 import type { Overlay } from "../render/overlay";
 
-export type Tool = "pan" | "select" | "room" | "hex" | "frame" | "poi" | "note" | "line" | "beckon";
+export type Tool = "pan" | "select" | "room" | "hex" | "frame" | "poi" | "note" | "line" | "beckon" | "ruler";
 
-export const TOOLS: readonly Tool[] = ["pan", "select", "room", "hex", "poi", "note", "line", "frame", "beckon"];
+export const TOOLS: readonly Tool[] = ["pan", "select", "room", "hex", "poi", "note", "line", "frame", "beckon", "ruler"];
 
-// The tools the select tool replaces once they have placed or selected an object, or beckoned.
-export const ONE_SHOT_TOOLS: readonly Tool[] = ["room", "hex", "frame", "line", "note", "poi", "beckon"];
+// The tools the select tool replaces once their one-shot action is complete.
+export const ONE_SHOT_TOOLS: readonly Tool[] = ["room", "hex", "frame", "line", "note", "poi", "beckon", "ruler"];
 
 export interface PointerAt {
   world: Point;

@@ -13,10 +13,18 @@ export interface StrokeShown {
   color: string;
 }
 
+// The ruler's live measurement: its two ends in the world and the distance text between them.
+export interface RulerShown {
+  from: Point;
+  to: Point;
+  text: string;
+}
+
 export interface Overlay {
   handles: readonly Handle[];
   drawing: readonly Point[] | null;
   sizeReadout: LabelText | null;
   marquee: readonly [Point, Point] | null;
   stroke: StrokeShown | null;
+  ruler: RulerShown | null;
 }

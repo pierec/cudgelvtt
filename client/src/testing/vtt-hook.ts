@@ -54,6 +54,11 @@ export function installVttHook(chamber: Chamber): void {
     get sizeReadout() {
       return chamber.interaction.sizeReadout();
     },
+    get ruler() {
+      const shown = chamber.interaction.ruler();
+
+      return shown ? structuredClone(shown) : null;
+    },
     get drawing() {
       const drawing = chamber.interaction.drawing;
 

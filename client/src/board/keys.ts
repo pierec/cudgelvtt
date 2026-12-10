@@ -28,6 +28,7 @@ export const TOOL_KEYS: readonly { tool: Tool; code: string; label: string }[] =
   { tool: "line", code: "KeyE", label: "E" },
   { tool: "frame", code: "KeyR", label: "R" },
   { tool: "beckon", code: "KeyA", label: "A" },
+  { tool: "ruler", code: "KeyZ", label: "Z" },
 ];
 
 export const SNAP_KEY = { code: "KeyX", label: "X" } as const;
@@ -45,6 +46,7 @@ export const BOARD_SHORTCUTS: readonly { keys: readonly string[]; action: string
   { keys: ["Shift"], action: "hold to keep the tool after placing or selecting" },
   { keys: ["Enter"], action: "finish the polygon being drawn" },
   { keys: ["Esc"], action: "abandon the polygon being drawn" },
+  { keys: ["Esc"], action: "cancel the ruler measurement" },
   { keys: ["Enter"], action: "open the note page" },
   { keys: ["Esc"], action: "finish editing the note" },
   { keys: ["Esc"], action: "clear the selection" },
@@ -62,9 +64,11 @@ export interface BoardKeyState {
   noteSelected: boolean;
   // A note's text field is to take the focus once its page shows.
   noteFocusPending: boolean;
+  // The ruler holds a measurement the pointer is completing.
+  measuring?: boolean;
 }
 
-export type KeyCommand = "hold-space" | "finish-polygon" | "abandon-polygon" | "edit-note" | "skip-note-edit" | "clear-selection" | "choose-tool" | "toggle-snapping" | "delete" | "undo" | "redo" | "duplicate";
+export type KeyCommand = "hold-space" | "finish-polygon" | "abandon-polygon" | "cancel-ruler" | "edit-note" | "skip-note-edit" | "clear-selection" | "choose-tool" | "toggle-snapping" | "delete" | "undo" | "redo" | "duplicate";
 
 export interface KeyAction {
   command: KeyCommand | null;
@@ -84,6 +88,10 @@ export function keyDown(press: KeyPress, state: BoardKeyState): KeyAction {
   }
 
   if (press.key === "Escape" && !press.inTextEntry) {
+    if (state.measuring) {
+      return { command: "cancel-ruler", preventDefault: true };
+    }
+
     if (state.noteFocusPending) {
       return { command: "skip-note-edit", preventDefault: true };
     }
@@ -102,7 +110,7 @@ export function keyDown(press: KeyPress, state: BoardKeyState): KeyAction {
   }
 
   const chosen = TOOL_KEYS.find((entry) => entry.code === press.code);
-  if (chosen && !press.ctrlKey && !press.metaKey && !press.altKey && !press.repeat && !press.inTextEntry) {
+  if (chosen && !press.ctrlKey && !press.metaKey && !press.altKey && !(chosen.tool === "ruler" && press.shiftKey) && !press.repeat && !press.inTextEntry) {
     return { command: "choose-tool", tool: chosen.tool, preventDefault: true };
   }
 

@@ -14,7 +14,7 @@ import { PX_PER_UNIT, worldToScreen } from "../src/domain/view";
 import { LINE_DASH_PIXELS, POI_LABEL_SIZE, SELECTION_COLOR } from "../src/render/style";
 import { line, objectsOf, poi, point, room } from "./domain-fixtures";
 
-const NO_OVERLAYS: Overlays = { selection: [], handles: [], drawing: null, sizeReadout: null, marquee: null, stroke: null };
+const NO_OVERLAYS: Overlays = { selection: [], handles: [], drawing: null, sizeReadout: null, marquee: null, stroke: null, ruler: null };
 
 function sceneOf(renderList: readonly RenderItem[], objects: Objects, zoom = 1): Scene {
   return { pixelRatio: 1, grid: SQUARE_GUIDE, view: { x: 0, y: 0, zoom }, palette: DEFAULT_PALETTE, renderList, objects, images: { get: () => undefined } };
@@ -49,8 +49,8 @@ interface Recorder {
   ellipse(): void;
   arc(): void;
   strokeRect(): void;
-  strokeText(): void;
-  fillText(): void;
+  strokeText(text: string, x: number, y: number): void;
+  fillText(text: string, x: number, y: number): void;
   drawImage(): void;
   translate(): void;
   scale(): void;
@@ -389,5 +389,20 @@ describe("canvas paint of POI icons", () => {
     expect(needsIconHalo("#6f8fa6", DEFAULT_PALETTE.text)).toBe(false);
     expect(needsIconHalo("#ffffff", DEFAULT_PALETTE.text)).toBe(false);
     expect(needsIconHalo("tomato", DEFAULT_PALETTE.text)).toBe(true);
+  });
+});
+
+describe("painting the ruler's measure", () => {
+  const ruler = { from: { x: 0, y: 0 }, to: { x: 30, y: 40 }, text: "50.00" };
+
+  it("keeps the line and its dash the same CSS pixels at every zoom", () => {
+    const { context, strokes } = recorder();
+
+    draw(context as unknown as CanvasRenderingContext2D, sceneOf([], objectsOf(), 2), { ...NO_OVERLAYS, ruler }, STILL);
+
+    const ink = strokes.find((stroke) => stroke.color === DEFAULT_PALETTE.text && stroke.dash.length === 2);
+    expect(ink?.width).toBeCloseTo(1 / 8);
+    expect(ink?.alpha).toBeLessThan(1);
+    expect(ink?.dash[0]).toBeCloseTo(6 / 8);
   });
 });

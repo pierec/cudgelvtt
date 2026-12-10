@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Measure straight across the board without leaving a mark.
+
 ### Changed
 
 - Let go of your selection with Esc or a plain click away, without putting down the Pan tool.

@@ -2,14 +2,16 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { UPLOAD_UNANSWERED } from "../src/domain/sync";
 import type { Upload } from "../src/domain/sync";
-import type { BeckonTarget, Point } from "../src/domain/wire";
+import { SQUARE_GUIDE } from "../src/domain/geometry";
+import { screenToWorld, zoomByFactor } from "../src/domain/view";
+import type { BeckonTarget, HexObject, Point } from "../src/domain/wire";
 import { Board } from "../src/state/board.svelte";
 import { Edits } from "../src/state/edits";
 import { Interaction } from "../src/state/interaction.svelte";
 import { PendingImages } from "../src/state/pending-images.svelte";
 import { Selection } from "../src/state/selection.svelte";
 import type { Modifiers, PointerAt } from "../src/tools/context";
-import { room } from "./domain-fixtures";
+import { note, room } from "./domain-fixtures";
 import { fakeSync } from "./state-fake-sync";
 import type { FakeSync } from "./state-fake-sync";
 import { NO_MODIFIERS, SHIFT } from "./tools-fake-context";
@@ -438,7 +440,7 @@ describe("the interaction", () => {
       ]);
 
       interaction.release(pointer(150, 150), NO_MODIFIERS);
-      expect(interaction.overlay).toEqual({ handles: [], drawing: null, sizeReadout: null, marquee: null, stroke: null });
+      expect(interaction.overlay).toEqual({ handles: [], drawing: null, sizeReadout: null, marquee: null, stroke: null, ruler: null });
     });
 
     it("shows the size of a room being drawn until the gesture ends", () => {
@@ -460,6 +462,152 @@ describe("the interaction", () => {
       interaction.move(pointer(150, 100));
 
       expect(interaction.overlay.stroke).toEqual({ points: [{ x: 100, y: 100 }, { x: 150, y: 100 }], color: "#123456" });
+    });
+  });
+
+  describe("the ruler", () => {
+    function clickAt(x: number, y: number, mods: Modifiers = NO_MODIFIERS, clickCount = 1): void {
+      interaction.click(pointer(x, y), mods, clickCount);
+    }
+
+    it("anchors on the first click, then returns to select after the second", () => {
+      interaction.selectTool("ruler");
+      clickAt(100, 100);
+
+      expect(interaction.tool).toBe("ruler");
+      expect(interaction.ruler()?.from).toEqual({ x: 100, y: 100 });
+
+      interaction.move(pointer(130, 140));
+      expect(interaction.ruler()).toEqual({ from: { x: 100, y: 100 }, to: { x: 130, y: 140 }, text: "50.00" });
+      clickAt(130, 140);
+
+      expect(interaction.ruler()).toBeNull();
+      expect(interaction.tool).toBe("select");
+      expect(sync.actions).toEqual([]);
+    });
+
+    it("keeps the unsnapped end under the pointer through a middle drag and release", () => {
+      interaction.selectTool("ruler");
+      clickAt(100, 100);
+      const atScreen = (x: number, y: number): PointerAt => ({
+        world: screenToWorld(board.view, x, y),
+        client: { x, y },
+      });
+
+      interaction.press(atScreen(480, 400), 1, NO_MODIFIERS);
+      interaction.move(atScreen(520, 400));
+      expect(interaction.ruler()?.to).toEqual({ x: 120, y: 100 });
+
+      interaction.release(atScreen(560, 400), NO_MODIFIERS);
+      expect(interaction.ruler()).toEqual({ from: { x: 100, y: 100 }, to: { x: 120, y: 100 }, text: "20.00" });
+    });
+
+    it("reprojects the unsnapped end when zoom changes without a pointer move", () => {
+      interaction.selectTool("ruler");
+      clickAt(100, 100);
+      interaction.move(pointer(140, 100));
+
+      board.changeView((view) => zoomByFactor(view, 400, 400, 2));
+
+      expect(interaction.ruler()).toEqual({ from: { x: 100, y: 100 }, to: { x: 120, y: 100 }, text: "20.00" });
+    });
+
+    it("snaps the moving end to a cell center, and re-snaps it when snapping toggles mid-measure", () => {
+      interaction.selectTool("ruler");
+      interaction.snapping = true;
+      clickAt(102, 102);
+      interaction.move(pointer(132, 142));
+
+      expect(interaction.ruler()?.to).toEqual({ x: 135, y: 145 });
+
+      interaction.snapping = false;
+
+      expect(interaction.ruler()?.to).toEqual({ x: 132, y: 142 });
+      expect(interaction.ruler()?.from).toEqual({ x: 105, y: 105 });
+    });
+
+    it("takes an object's center as the reference when one is under the click", () => {
+      interaction.selectTool("ruler");
+      interaction.snapping = true;
+      clickAt(10, 10);
+
+      expect(interaction.ruler()?.from).toEqual({ x: 20, y: 20 });
+    });
+
+    it("keeps the ruler on Shift completion and lets another measure begin", () => {
+      interaction.selectTool("ruler");
+      clickAt(100, 100);
+      clickAt(130, 140, SHIFT);
+
+      expect(interaction.ruler()).toBeNull();
+      expect(interaction.tool).toBe("ruler");
+      expect(sync.actions).toEqual([]);
+
+      clickAt(200, 200);
+      expect(interaction.ruler()?.from).toEqual({ x: 200, y: 200 });
+    });
+
+    it("cancels on Esc without changing tools, and a manual tool switch still cancels", () => {
+      interaction.selectTool("ruler");
+      clickAt(100, 100);
+      interaction.cancelRuler();
+
+      expect(interaction.ruler()).toBeNull();
+      expect(interaction.tool).toBe("ruler");
+      expect(sync.actions).toEqual([]);
+
+      clickAt(100, 100);
+      interaction.selectTool("select");
+
+      expect(interaction.ruler()).toBeNull();
+      expect(interaction.tool).toBe("select");
+      expect(sync.actions).toEqual([]);
+    });
+
+    it("does not run a select double-click action after a fast ruler completion", () => {
+      sync.snapshotOf(note("n", 0, 0));
+      interaction.selectTool("ruler");
+      clickAt(20, 20);
+      clickAt(25, 25, NO_MODIFIERS, 2);
+      interaction.doubleClick(pointer(25, 25), NO_MODIFIERS);
+
+      expect(interaction.tool).toBe("select");
+      expect(heard).not.toContain("request n");
+      expect(sync.actions).toEqual([]);
+    });
+
+    it("fixes the anchor under the hex guide before click-away switches to square", () => {
+      const hex: HexObject = {
+        id: "h",
+        kind: "hex",
+        parent: "",
+        x: 0,
+        y: 0,
+        w: 40,
+        h: 40 * Math.sqrt(3) / 2,
+        rot: 0,
+        z: 1,
+        props: { orientation: "flat", label: "", color: "#d9d2c3" },
+      };
+      sync.snapshotOf(hex);
+      selection.select([hex.id]);
+      interaction.selectTool("ruler");
+
+      expect(interaction.guide).toEqual({ kind: "hex", orientation: "flat", size: 40 });
+
+      interaction.snapping = true;
+      clickAt(51, 38);
+
+      expect(selection.ids).toEqual([]);
+      expect(interaction.guide).toEqual(SQUARE_GUIDE);
+      expect(interaction.ruler()?.from.x).toBe(50);
+      expect(interaction.ruler()?.from.y).toBeCloseTo(20 * Math.sqrt(3));
+      expect(interaction.ruler()?.to).toEqual({ x: 55, y: 35 });
+
+      selection.select([hex.id]);
+      clickAt(100, 100);
+      expect(selection.ids).toEqual([]);
+      expect(interaction.ruler()).toBeNull();
     });
   });
 

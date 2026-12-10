@@ -111,7 +111,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
 
   function click(event: MouseEvent): void {
     if (event.button === 0) {
-      interaction.click(pointerAt(event), modifiers(event));
+      interaction.click(pointerAt(event), modifiers(event), event.detail);
     }
   }
 
@@ -153,6 +153,9 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
         break;
       case "abandon-polygon":
         interaction.abandonPolygon();
+        break;
+      case "cancel-ruler":
+        interaction.cancelRuler();
         break;
       case "edit-note":
         editSelectedNote();
@@ -217,7 +220,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
         inSpaceControl: matches(event.target, SPACE_ACTIVATED),
         inNotePage: matches(event.target, ".note-page"),
       },
-      { drawing: interaction.drawing !== null, tool: interaction.tool, noteSelected: selectedNote() !== null, noteFocusPending: chamber.notes.pending !== null },
+      { drawing: interaction.drawing !== null, tool: interaction.tool, noteSelected: selectedNote() !== null, noteFocusPending: chamber.notes.pending !== null, measuring: interaction.measuring },
     );
 
     if (action.preventDefault) {

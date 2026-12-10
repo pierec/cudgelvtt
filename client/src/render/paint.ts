@@ -17,7 +17,7 @@ import { noteLineAdvance, outlinePoints } from "./layout";
 import type { LabelLine } from "./label-text";
 import type { FrameItem, ItemIcon, ItemLabel, LineItem, NoteItem, RenderItem, TextMeasure } from "./layout";
 import { lineSize, weightRuns } from "./note-text";
-import type { LabelText, Overlay, StrokeShown } from "./overlay";
+import type { LabelText, Overlay, RulerShown, StrokeShown } from "./overlay";
 import type { Palette } from "./palette";
 import { FALLBACK_FILL, LINE_DASH_PIXELS, NOTE_FONT, NOTE_PADDING, POI_LABEL_SIZE, SELECTION_COLOR, SIZE_READOUT_PIXELS } from "./style";
 
@@ -98,7 +98,7 @@ export interface Overlays extends Overlay {
 
 export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: Overlays, animated: AnimationLooks): void {
   const { pixelRatio, view, grid, palette, renderList, objects, images, unconfirmed = NO_MARKS } = scene;
-  const { selection, handles, drawing, sizeReadout, marquee, stroke, beckons } = overlays;
+  const { selection, handles, drawing, sizeReadout, marquee, stroke, ruler, beckons } = overlays;
   const canvas = context.canvas;
   const zoom = viewScale(view);
   const scale = pixelRatio * zoom;
@@ -162,6 +162,31 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: 
   if (stroke) {
     drawStroke(context, stroke, zoom);
   }
+
+  if (ruler) {
+    drawRuler(context, ruler, zoom, palette);
+  }
+}
+
+function drawRuler(context: CanvasRenderingContext2D, { from, to }: RulerShown, zoom: number, palette: Palette): void {
+  context.save();
+  context.globalAlpha = 0.65;
+  context.strokeStyle = palette.text;
+  context.lineWidth = 1 / zoom;
+  context.setLineDash([6 / zoom, 4 / zoom]);
+  context.beginPath();
+  context.moveTo(from.x, from.y);
+  context.lineTo(to.x, to.y);
+  context.stroke();
+  context.setLineDash([]);
+
+  for (const at of [from, to]) {
+    context.beginPath();
+    context.arc(at.x, at.y, 2 / zoom, 0, 2 * Math.PI);
+    context.stroke();
+  }
+
+  context.restore();
 }
 
 interface Bounds {

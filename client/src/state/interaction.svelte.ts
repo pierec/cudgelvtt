@@ -8,9 +8,12 @@ import { hexGuideOf } from "../domain/hex";
 import type { ImageSize } from "../domain/image-add";
 import { hexToolGuide } from "../domain/model";
 import type { Style } from "../domain/model";
+import { rulerDistance, rulerEnd, rulerText } from "../domain/ruler";
+import type { RulerMeasure } from "../domain/ruler";
+import { screenToWorld, worldToScreen } from "../domain/view";
 import type { BeckonTarget, ObjectOpDraft, Point } from "../domain/wire";
 import type { Handle } from "../render/handles";
-import type { LabelText, Overlay } from "../render/overlay";
+import type { LabelText, Overlay, RulerShown } from "../render/overlay";
 import { clickWithTool, doubleClickToSelect, pasteImage, placeImage } from "../tools/clicks";
 import { ONE_SHOT_TOOLS } from "../tools/context";
 import type { Gesture, GestureOverlay, Modifiers, PointerAt, Tool, ToolContext } from "../tools/context";
@@ -44,7 +47,7 @@ export interface NoteRequested {
 export interface InteractionPieces {
   chamberPath: string;
   sync: Pick<Sync, "model" | "refuse" | "upload">;
-  board: Pick<Board, "shown" | "renderList" | "entryOf" | "scale" | "dotRadius" | "changeView" | "boardWithout" | "holdPreview" | "refresh">;
+  board: Pick<Board, "shown" | "renderList" | "entryOf" | "view" | "scale" | "dotRadius" | "changeView" | "boardWithout" | "holdPreview" | "refresh">;
   selection: Pick<Selection, "ids" | "select" | "toggle" | "beginAdding" | "placed">;
   edits: Pick<Edits, "submit" | "paste" | "submitGesture">;
   images: Pick<PendingImages, "begin" | "isPlaceholder" | "move" | "objectOf" | "end">;
@@ -61,6 +64,7 @@ export class Interaction {
   #tool = $state<Tool>("select");
   #toolStyles = $state.raw<Partial<Record<Tool, Style>>>({});
   #drawing = $state.raw<Drawing | null>(null);
+  #ruler = $state.raw<RulerMeasure | null>(null);
   #gesture = $state.raw<Gesture | null>(null);
   // Counts the gesture's moves, so what it draws over the board is read again after each.
   #gestureMoves = $state(0);
@@ -75,6 +79,7 @@ export class Interaction {
   private pressedAt: PointerAt | null = null;
   private panning = false;
   private moved = false;
+  private skipDoubleClickAfterRuler = false;
 
   readonly toolChanged: Listenable<ToolChanged> = this.toolChanges;
   // A press on the board, announced before it starts any gesture.
@@ -98,6 +103,11 @@ export class Interaction {
     return this.#drawing;
   }
 
+  // The ruler holds a measurement the pointer is completing.
+  get measuring(): boolean {
+    return this.#ruler !== null;
+  }
+
   // What the interaction draws over the board.
   get overlay(): Overlay {
     const shown = this.gestureOverlay();
@@ -108,7 +118,26 @@ export class Interaction {
       sizeReadout: shown?.sizeReadout ?? null,
       marquee: shown?.marquee ?? null,
       stroke: shown?.stroke ?? null,
+      ruler: this.ruler(),
     };
+  }
+
+  // The ruler's live measurement, its moving end snapped under the current preference and guide; the reference
+  // point stays where it was clicked. Client-only: nothing is stored or sent.
+  ruler(): RulerShown | null {
+    const measure = this.#ruler;
+    if (!measure) {
+      return null;
+    }
+
+    const { x, y } = measure.screen;
+    const to = this.rulerEnd(screenToWorld(this.pieces.board.view, x, y));
+
+    return { from: measure.from, to, text: rulerText(rulerDistance(measure.from, to)) };
+  }
+
+  private rulerEnd(pointer: Point): Point {
+    return this.snapping ? rulerEnd(pointer, this.pieces.board.shown, this.guide, this.pieces.board.dotRadius()) : pointer;
   }
 
   toolStyle(): Style {
@@ -135,7 +164,7 @@ export class Interaction {
       return hexToolGuide(this.toolStyle());
     }
 
-    if (this.#tool !== "beckon" && ONE_SHOT_TOOLS.includes(this.#tool)) {
+    if (this.#tool !== "beckon" && this.#tool !== "ruler" && ONE_SHOT_TOOLS.includes(this.#tool)) {
       return SQUARE_GUIDE;
     }
 
@@ -149,11 +178,16 @@ export class Interaction {
     return SQUARE_GUIDE;
   }
 
-  // Changing tool abandons the polygon being drawn ([UI-27d]).
+  // Changing tool abandons the polygon being drawn ([UI-27d]) and cancels the ruler's measurement.
   selectTool(tool: Tool): void {
     this.toolChanges.emit({ tool });
     this.abandonPolygon();
+    this.cancelRuler();
     this.#tool = tool;
+  }
+
+  cancelRuler(): void {
+    this.#ruler = null;
   }
 
   // The handles of the one selected object, as drawn and as grabbed.
@@ -169,6 +203,8 @@ export class Interaction {
 
   // A press starts the gesture of its button and tool: the middle or right button, or the left with Space held, pans.
   press(at: PointerAt, button: number, mods: Modifiers): Pressed {
+    this.skipDoubleClickAfterRuler = false;
+
     if (this.#gesture) {
       return "none";
     }
@@ -197,6 +233,10 @@ export class Interaction {
   // The gesture follows the pointer once it has gone beyond the drag threshold from the press, from the press point
   // on ([UI-67c], [UI-67d]); panning follows from the first pixel ([UI-67e]).
   move(at: PointerAt): void {
+    if (this.#ruler) {
+      this.#ruler = { ...this.#ruler, screen: worldToScreen(this.pieces.board.view, at.world.x, at.world.y) };
+    }
+
     const gesture = this.#gesture;
     if (!this.moved && !this.beyondThreshold(at)) {
       return;
@@ -242,12 +282,27 @@ export class Interaction {
 
   // A click acts where its press began, unless the press was taken by another gesture; while a polygon is being
   // drawn, it goes to the polygon ([UI-27c], [UI-67b]).
-  click(released: PointerAt, mods: Modifiers): void {
+  click(released: PointerAt, mods: Modifiers, clickCount = 1): void {
     if (this.moved || mods.space || (this.panning && this.#tool !== "pan")) {
       return;
     }
 
     const at = this.pressedAt ?? released;
+
+    if (this.#tool === "ruler") {
+      if (this.#ruler) {
+        clickWithTool(this.context(mods), "ruler", at.world, mods.shift);
+        this.#ruler = null;
+        this.skipDoubleClickAfterRuler = clickCount > 1;
+        this.returnToSelect(mods);
+      } else {
+        const from = this.rulerEnd(at.world);
+        clickWithTool(this.context(mods), "ruler", at.world, mods.shift);
+        this.#ruler = { from, screen: worldToScreen(this.pieces.board.view, released.world.x, released.world.y) };
+      }
+
+      return;
+    }
 
     const ctx = this.context(mods);
     const drawing = this.#drawing;
@@ -273,6 +328,11 @@ export class Interaction {
   // A double click acts where its second press began, unless that press became a drag; it finishes the polygon being
   // drawn ([UI-27b]), and with the select tool acts on what it hits.
   doubleClick(dblclicked: PointerAt, mods: Modifiers): void {
+    if (this.skipDoubleClickAfterRuler) {
+      this.skipDoubleClickAfterRuler = false;
+      return;
+    }
+
     if (this.moved || this.panning) {
       return;
     }
@@ -331,8 +391,7 @@ export class Interaction {
     }
   }
 
-  // A placing tool or the beckon tool is one-shot: the select tool comes back once it has placed or selected an object,
-  // or beckoned, unless Shift is held ([UI-24g], [UI-24h], [UI-24j], [BECKON-4]).
+  // A one-shot tool returns to select once its action is complete, unless Shift is held ([UI-24g], [UI-24h], [UI-24j], [BECKON-4]).
   private returnToSelect(mods: Modifiers): void {
     if (!mods.shift && ONE_SHOT_TOOLS.includes(this.#tool)) {
       this.selectTool("select");
