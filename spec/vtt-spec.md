@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.124.
+Status: v0.125.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -92,6 +92,7 @@ Non-goals for v1 (the explicit cut line):
 | image placeholder | A client-only preview of an image add from its drop or Ctrl+V until the add is echoed or refused; it carries the id and box the add will use |
 | signal | A member's ephemeral input relayed to the other members: never sequenced, stored, retried or undone; a beckon is one |
 | beckon | One member's signal calling the other members' attention to one object or world point |
+| ruler | A seat-local straight-line measurement between two board points; it is not a chamber object |
 
 ---
 
@@ -889,10 +890,10 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 
 ### Behaviors
 
-- [UI-1] Tools, in toolbar order, are pan, select/move, room, hex, POI, note, line, frame, beckon.
+- [UI-1] Tools, in toolbar order, are pan, select/move, room, hex, POI, note, line, frame, beckon and ruler.
 - [UI-1b] The wheel zooms and a control resets the zoom to 100%, where one world unit is 4 CSS pixels, so a square ([OBJ-3]) is 40; a new view starts at 100% with integer screen offsets.
 - [UI-1c] Space-drag, middle-drag and right-drag pan the view; a right press on the canvas opens no context menu.
-- [UI-1d] Outside a text field and without Ctrl, Cmd or Alt, the keys `1`, `2`, `3`, `4`, `Q`, `W`, `E`, `R` and `A` choose the pan, select, room, hex, POI, note, line, frame and beckon tool, by key position rather than the character typed.
+- [UI-1d] Outside a text field and without Ctrl, Cmd or Alt, the keys `1`, `2`, `3`, `4`, `Q`, `W`, `E`, `R` and `A` choose the pan, select, room, hex, POI, note, line, frame and beckon tool, by key position rather than the character typed; the unmodified physical `KeyZ` chooses the ruler tool ([UI-98b]).
 - [UI-1e] Each tool button with a key, and the `snap to grid` toggle ([UI-62b]), shows its key.
 - [UI-2] Dragging a rectangle with the room tool, or with the POI tool set to `rect`, `ellipse` or `polygon`, emits one `add` on release.
 - [UI-2b] The selected room, or `rect`, `ellipse` or `poly` POI, exposes typed `w/h` inputs, a shape picker and a fill color in its popover; a selected `point` POI exposes a shape picker and a fill color; a selected POI of any shape also exposes an icon picker ([UI-92]).
@@ -1253,6 +1254,15 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-96i] Within one seat, every image object referencing the same canonical GIF file shares one playback run, its current frame and its finite-run progress. An object added while that file's run is visible joins it at the current frame instead of starting another run.
 - [UI-97] Outside text entry and modal dialogs, when no polygon is being drawn, Esc cancels any pending note-focus request; the note page stays open without taking text-field focus and the selection stays unchanged. If no note-focus request is pending, Esc clears the selection instead. Neither action changes the active tool or sends an op. Escape in a note editor retains its behavior ([UI-42d]).
 - [UI-97b] A completed plain click on the board outside the current selection clears it unless the active tool selects an object or places objects, in which case that object or those objects become the only selection ([UI-7], [UI-24k]); a Beckon click leaves the selection unchanged ([BECKON-3]). Shift-clicks, drags and clicks while drawing a polygon keep their existing behavior.
+- [UI-98] The tool bar presents the ruler as a normal tool button with its pressed state and a `Z` key chip; the help lists `Z` for the ruler tool ([UI-35b]).
+- [UI-98b] Outside text entry and modal dialogs, an unmodified physical `KeyZ` press selects the ruler; Shift+Z, other modified Z presses and repeated Z presses do not select it, and Ctrl/Cmd+Z retains its undo behavior ([UNDO-13]).
+- [UI-98c] The ruler measures only between clicks, not by dragging: the first click fixes an anchor, pointer movement shows a straight line and live distance, and the second click clears the measurement and returns to Select unless Shift is held, when the ruler remains selected and ready for another measurement.
+- [UI-98d] With snapping on, each ruler endpoint snaps to the center of the topmost eligible object whose drawn outline contains the pointer, or else to the center of the eligible object whose outline is nearest within five world units; lines and frames are ineligible. With no such object, it snaps to the center of the active square or hex guide cell. With snapping off, it stays at the pointer ([LINE-5], [HEX-5b]).
+- [UI-98e] If a plain first ruler click outside a selected hex clears that selection and changes the guide to square ([UI-97b]), the anchor uses the selected hex guide active at the click and stays fixed; the moving endpoint uses the newly active square guide. Object snapping still takes priority over guide snapping. Toggling snap with its control or X immediately re-evaluates the moving endpoint without pointer movement and leaves the anchor fixed ([UI-62b]).
+- [UI-98f] The ruler displays Euclidean distance in world units, rounded up to two decimal places and without a suffix: 37.421 reads `37.43`, while exact 37.42 reads `37.42`.
+- [UI-98g] When the board handles Esc during an active ruler measurement, it cancels that measurement before idle Esc can clear the selection and leaves Ruler selected; changing tools also cancels the measurement. Note-editor, polygon and modal key handling stay unchanged ([UI-97], [UI-42d]).
+- [UI-98h] A ruler measurement is seat-local and transient: it creates no op or undo entry, is not synchronized or persisted, does not affect another member's board, and is gone after reload.
+- [UI-98i] The native double-click that completes a ruler measurement does not trigger the newly active Select tool's double-click action.
 
 ## TRACE — Traceability
 
@@ -1274,6 +1284,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.125: the board gains a seat-local two-click straight-line ruler, with a live world-unit distance, endpoint snapping to eligible object centers or the active square/hex guide, and upward rounding to hundredths. Plain click-away still clears selection under [UI-97b]; when that clears a selected hex, the fixed anchor uses the guide active at its click and the moving end follows the newly active guide. A snap toggle immediately re-evaluates only the moving end. The second click returns to Select unless Shift is held; Esc cancels an active measure before idle deselection, and tool changes cancel it. Bare physical Z selects the ruler; a native completing double-click does not leak into Select's double-click action. Measurements have no op, undo, persistence or peer effect. No wire, storage or dependency change. Reworded [UI-1], [UI-1d]; added §TERM ruler and [UI-98] to [UI-98i].
 - v0.124: Esc clears the selection while the board handles an otherwise idle key; a plain click away clears it unless its tool selects or places objects, with Beckon preserving selection and Shift-click, drag, polygon, note-edit and modal precedence unchanged. The help lists idle Esc deselection. This is seat-local and creates no op or undo step. Reworded [UI-35b]; added [UI-97], [UI-97b].
 - v0.123: hexes are regular, labelled containers stamped with their own tool (4), in flat-top or pointy-top orientation. The board shows one seat-local guide for the current action or selection; stamps and moves honor snap and use a world-fixed hex lattice. Hexes share the room layer and its child behavior without nesting inside rooms or one another. Resize is free and leaves children in place. Hex-led copies use the copied geometry and step one hex cell for a snapped duplicate or off-board paste. Rooms and hexes compete for new children by box area, making the existing room comparison explicit. The new kind extends the existing object format without a schema or chamber-meta change (ADR 0075). Added [OBJ-19], [OBJ-19b], §HEX and [UI-13c]; extended the existing containment, tool, label, sync, copy and undo rules.
 
