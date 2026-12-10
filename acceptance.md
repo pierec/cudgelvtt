@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 762/762. Scenarios passing: 1486/1486.
+IDs green: 771/771. Scenarios passing: 1510/1510.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -198,7 +198,7 @@ IDs green: 762/762. Scenarios passing: 1486/1486.
 | HEX-3 | GREEN | 4 | ui |
 | HEX-4 | GREEN | 2 | ui |
 | HEX-5 | GREEN | 3 | ui |
-| HEX-5b | GREEN | 2 | ui |
+| HEX-5b | GREEN | 3 | ui |
 | HEX-6 | GREEN | 1 | ui |
 | HEX-7 | GREEN | 4 | ui |
 | HEX-8 | GREEN | 2 | ui |
@@ -212,8 +212,8 @@ IDs green: 762/762. Scenarios passing: 1486/1486.
 | LINE-4c | GREEN | 2 | http, ui |
 | LINE-4d | GREEN | 1 | http |
 | LINE-4e | GREEN | 1 | http |
-| LINE-5 | GREEN | 11 | ui |
-| LINE-5b | GREEN | 3 | ui |
+| LINE-5 | GREEN | 16 | ui |
+| LINE-5b | GREEN | 4 | ui |
 | LINE-5c | GREEN | 4 | ui |
 | LINE-6 | GREEN | 2 | ui |
 | LINE-7 | GREEN | 2 | ui |
@@ -462,8 +462,8 @@ IDs green: 762/762. Scenarios passing: 1486/1486.
 | UI-1 | GREEN | 3 | ui |
 | UI-1b | GREEN | 3 | ui |
 | UI-1c | GREEN | 2 | ui |
-| UI-1d | GREEN | 4 | ui |
-| UI-1e | GREEN | 2 | ui |
+| UI-1d | GREEN | 5 | ui |
+| UI-1e | GREEN | 3 | ui |
 | UI-2 | GREEN | 2 | ui |
 | UI-2b | GREEN | 3 | ui |
 | UI-2c | GREEN | 3 | ui |
@@ -491,7 +491,7 @@ IDs green: 762/762. Scenarios passing: 1486/1486.
 | UI-68b | GREEN | 1 | ui |
 | UI-68c | GREEN | 1 | ui |
 | UI-7b | GREEN | 7 | ui |
-| UI-8 | GREEN | 2 | ui |
+| UI-8 | GREEN | 3 | ui |
 | UI-8b | GREEN | 13 | ui |
 | UI-8c | GREEN | 7 | ui |
 | UI-8d | GREEN | 3 | ui |
@@ -613,7 +613,7 @@ IDs green: 762/762. Scenarios passing: 1486/1486.
 | UI-34o | GREEN | 2 | ui |
 | UI-34p | GREEN | 2 | ui |
 | UI-35 | GREEN | 6 | ui |
-| UI-35b | GREEN | 2 | ui |
+| UI-35b | GREEN | 3 | ui |
 | UI-36 | GREEN | 6 | ui |
 | UI-36b | GREEN | 1 | ui |
 | UI-37 | GREEN | 1 | ui |
@@ -629,7 +629,7 @@ IDs green: 762/762. Scenarios passing: 1486/1486.
 | UI-39 | GREEN | 3 | ui |
 | UI-41 | GREEN | 2 | ui |
 | UI-41b | GREEN | 1 | ui |
-| UI-42 | GREEN | 2 | ui |
+| UI-42 | GREEN | 3 | ui |
 | UI-42b | GREEN | 2 | ui |
 | UI-42c | GREEN | 1 | ui |
 | UI-42d | GREEN | 1 | ui |
@@ -682,8 +682,8 @@ IDs green: 762/762. Scenarios passing: 1486/1486.
 | UI-85 | GREEN | 5 | ui |
 | UI-85b | GREEN | 1 | ui |
 | UI-85c | GREEN | 1 | ui |
-| UI-62 | GREEN | 3 | ui |
-| UI-62b | GREEN | 6 | ui |
+| UI-62 | GREEN | 4 | ui |
+| UI-62b | GREEN | 7 | ui |
 | UI-62c | GREEN | 2 | ui |
 | UI-62d | GREEN | 1 | ui |
 | UI-63 | GREEN | 2 | ui |
@@ -764,8 +764,17 @@ IDs green: 762/762. Scenarios passing: 1486/1486.
 | UI-96g | GREEN | 1 | ui |
 | UI-96h | GREEN | 1 | ui |
 | UI-96i | GREEN | 2 | ui |
-| UI-97 | GREEN | 3 | ui |
-| UI-97b | GREEN | 3 | ui |
+| UI-97 | GREEN | 4 | ui |
+| UI-97b | GREEN | 4 | ui |
+| UI-98 | GREEN | 5 | ui |
+| UI-98b | GREEN | 4 | ui |
+| UI-98c | GREEN | 3 | ui |
+| UI-98d | GREEN | 7 | ui |
+| UI-98e | GREEN | 2 | ui |
+| UI-98f | GREEN | 1 | ui |
+| UI-98g | GREEN | 2 | ui |
+| UI-98h | GREEN | 1 | ui |
+| UI-98i | GREEN | 1 | ui |
 
 ## Scenarios
 
@@ -2210,6 +2219,30 @@ IDs green: 762/762. Scenarios passing: 1486/1486.
 | ui.feature | A touch tap on zoom + zooms the view | PASS |
 | ui.feature | Repeated taps clamp the zoom at both limits | PASS |
 | ui.feature | A discarded add leaves no mark | PASS |
+| ui.feature | Bare Z chooses the ruler | PASS |
+| ui.feature | The ruler button shows the Z key | PASS |
+| ui.feature | The help lists Z for the ruler | PASS |
+| ui.feature | The ruler button shows its pressed state | PASS |
+| ui.feature | A modified Z does not choose the ruler | PASS |
+| ui.feature | Z typed in a note leaves the tool unchanged | PASS |
+| ui.feature | A repeated Z does not choose the ruler | PASS |
+| ui.feature | The ruler tracks a live measurement | PASS |
+| ui.feature | A completed measure returns to Select | PASS |
+| ui.feature | Shift keeps the ruler ready | PASS |
+| ui.feature | The topmost object wins for a ruler endpoint | PASS |
+| ui.feature | A ruler endpoint snaps only within five world units of an outline | PASS |
+| ui.feature | The nearest eligible outline wins | PASS |
+| ui.feature | A line does not capture a ruler endpoint | PASS |
+| ui.feature | A frame does not capture a ruler endpoint | PASS |
+| ui.feature | A free ruler endpoint snaps to the square guide | PASS |
+| ui.feature | Snapping off leaves a ruler endpoint at the pointer | PASS |
+| ui.feature | Click-away clears a selected hex between ruler guides | PASS |
+| ui.feature | A snap toggle re-evaluates the moving endpoint | PASS |
+| ui.feature | Ruler distance rounds upward to hundredths | PASS |
+| ui.feature | Esc cancels a ruler measure before idle deselection | PASS |
+| ui.feature | Changing tools cancels a ruler measure | PASS |
+| ui.feature | A ruler double-click does not open a note | PASS |
+| ui.feature | A ruler measurement is transient to its seat | PASS |
 | undo.feature | A reload empties the history | PASS |
 | undo.feature | A second tab has its own history | PASS |
 | undo.feature | An echoed op enters the history | PASS |
