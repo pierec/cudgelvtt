@@ -35,7 +35,7 @@ PICTURE_TYPES = {
 }
 
 THRESHOLD_VIEWPORT = {"width": 1024, "height": 1024}
-BOARD_VIEWPORT = {"width": 1300, "height": 1300}
+BOARD_VIEWPORT = {"width": 1500, "height": 1300}
 MEMBER_NAME = "Brother Anselm"
 CALLER_NAME = "Sister Agnes"
 
@@ -89,7 +89,6 @@ def character_sheet() -> objs.JSON:
             "**WIL**: 15/15",
             "",
             "[x] Deprived",
-            "[ ] Panic",
             "---",
             "**Inventory**",
             " 1. Mace (d6)",
@@ -300,6 +299,35 @@ def handout(picture: objs.JSON, cistern: objs.JSON) -> list[objs.JSON]:
     ]
 
 
+def hexmap() -> list[objs.JSON]:
+    """A small hexmap of woodland, marshes, a lake, and a few landmarks."""
+    size = 22.5
+    height = size * 3**0.5 / 2
+    terrain = [
+        [MOSS, MOSS, MOSS, "#87917a", "#87917a"],
+        [MOSS, MOSS, "#87917a", WATER, WATER],
+        [MOSS, "#87917a", "#87917a", WATER, WATER],
+        [MOSS, "#87917a", "#87917a", WATER, WATER],
+    ]
+    tiles = [
+        {
+            "id": objs.new_id(), "kind": "hex", "parent": "", "rot": 0,
+            "x": 250 + column * size * 0.75,
+            "y": 85 + row * height + (column % 2) * height / 2,
+            "w": size, "h": height, "z": 0,
+            "props": {"orientation": "flat", "label": "", "color": terrain[row][column]},
+        }
+        for column in range(len(terrain[0]))
+        for row in range(len(terrain))
+    ]
+    landmarks = [
+        place("Old watchtower", 278.125, 123.97),
+        place("Witch's ford", 311.875, 143.2, color=BLOOD),
+        place("Reed shrine", 328.75, 162.94),
+    ]
+    return [*tiles, *landmarks]
+
+
 def reminder() -> objs.JSON:
     return objs.note(
         x=12.5,
@@ -323,6 +351,7 @@ def stage_board(page: Page, base: str, chamber: dict[str, str], picture: Path) -
         character_sheet(),
         reminder(),
         *overland(),
+        *hexmap(),
         *rooms,
         *handout(upload_picture(page, base, chamber, picture), cistern),
     ]
