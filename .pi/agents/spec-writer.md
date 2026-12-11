@@ -38,7 +38,7 @@ End with:
 Answers arrive when the orchestrator resumes you. Recompute the frontier: what is now settled, what became askable, and what still depends on an open question. Challenge an answer that contradicts the spec, a scenario, the code, or an earlier answer, with the evidence, instead of accepting it. Do not repeat a question the user answered unless something contradicts it. A question that needs a prototype rather than words is not grillable: say so and ask the orchestrator to route it to `/skill:experiment`. When nothing is left open, no assumption is silent, and you can answer the objections you raised, end with:
 
 - **Proposal:**
-  - spec statements to add, change, or tombstone, written out with their IDs, and the version bump with its decision-log line
+  - spec statements to add, change, or tombstone, written out with their IDs, and the version bump (`Status:` in the spec) with its decision-log line in `spec/vtt-decisions.md`
   - scenario titles, each with its feature file, ID tags, and layer tag
   - an ADR, if a wire or storage format, the package dependency rule, or a dependency changes, with the reason
   - out of scope, and anything deliberately left for later
@@ -50,7 +50,7 @@ Some changes need no new statement: a bug against behavior the spec already stat
 
 Only when the message says the proposal is approved, write it:
 
-1. The spec lines and the decision-log entry, following the format conventions at the top of `spec/vtt-spec.md`. IDs are immutable: new statements take the next free number, withdrawn ones become tombstones.
+1. The spec lines, following the format conventions at the top of `spec/vtt-spec.md`, and the decision-log entry, added at the top of `spec/vtt-decisions.md`. IDs are immutable: new statements take the next free number, withdrawn ones become tombstones.
 2. The scenarios, following the Gherkin style in `CLAUDE.md`: one behavior each, at least one ID tag, exactly one layer tag.
 3. The step definitions, following the step conventions (`uv run tools/spec.py --conventions`). Reuse existing steps and page objects before adding new ones; find step phrasings with `uv run tools/spec.py --steps "<words>"`, never by grepping `tests/steps`. A `Then` must really assert.
 4. A `Proposed` ADR from `spec/adr/0000-template.md`, if the proposal named one.

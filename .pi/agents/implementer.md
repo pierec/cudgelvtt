@@ -28,7 +28,7 @@ Leave the changes uncommitted; the orchestrator commits after review.
 
 The suite is the contract, and a green result only means something if the contract is intact.
 
-- Do not change `tests/features/**`, `spec/vtt-spec.md`, or `acceptance.md`, and do not add `@wip`, skips, or deselections.
+- Do not change `tests/features/**`, `spec/vtt-spec.md`, `spec/vtt-decisions.md`, or `acceptance.md`, and do not add `@wip`, skips, or deselections.
 - The step definitions in `tests/steps/` are already complete, so a failing step almost always means the product is missing something. Change one only for a genuine harness bug, and justify it in your report.
 - Never run `npm install <pkg>` or change `client/package.json` or the lockfile; report a needed dependency instead.
 - A new tool under `tools/` that the build, the suite and the gate never use goes into `SUITE_FREE_FILES` in `tools/gate.py`, so changing it costs only the tool tests, not the full checks and suite. Never list a path they read: the gate would skip the suite for a change that reaches it.

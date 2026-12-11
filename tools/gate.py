@@ -30,7 +30,7 @@ ScenarioKey = tuple[str, str]
 Statuses = dict[ScenarioKey, str]
 Fingerprint = tuple[int, int, int]
 
-PROTECTED = ("tests/features", "spec/vtt-spec.md")
+PROTECTED = ("tests/features", "spec/vtt-spec.md", "spec/vtt-decisions.md")
 FEATURE_ESCAPE_RE = re.compile(r"(?<!\S)@(wip|skip|xfail)\b")
 PYTHON_ESCAPE_RE = re.compile(r"pytest\.(skip|xfail|importorskip)|mark\.(skip|skipif|xfail)|collect_ignore|--deselect|--ignore\b")
 SCENARIO_ROW_RE = re.compile(r"^\| (\S+\.feature) \| (.+) \| (PASS|FAIL|NOT RUN) \|$", re.M)
@@ -39,6 +39,7 @@ WORKERS = os.environ.get("BDD_WORKERS", "3")
 SUITE_FREE_DIRS = (".claude/", ".pi/", ".githooks/", "doc/", "spec/adr/")
 SUITE_FREE_FILES = frozenset({
     "spec/vtt-testing.md",
+    "spec/vtt-decisions.md",
     "spec/vtt-defects.md",
     "spec/vtt-backlog.md",
     "spec/vtt-visual-design.md",

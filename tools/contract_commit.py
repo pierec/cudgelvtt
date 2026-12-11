@@ -10,9 +10,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACT_ENV = "CUDGEL_CONTRACT_COMMIT"
-PATHS = {
-    "spec": "spec/vtt-spec.md",
-    "scenarios": "tests/features",
+PATHS: dict[str, tuple[str, ...]] = {
+    "spec": ("spec/vtt-spec.md", "spec/vtt-decisions.md"),
+    "scenarios": ("tests/features",),
 }
 MESSAGE_TYPE = {"spec": "doc", "scenarios": "test"}
 REBASE_STATES = ("rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD")
@@ -40,8 +40,8 @@ def require_branch() -> None:
             raise ContractError(f"cannot commit during an in-progress {state}")
 
 
-def changed_entries(pathspec: str) -> list[tuple[str, str]]:
-    raw = git("status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames", "--", pathspec)
+def changed_entries(pathspecs: tuple[str, ...]) -> list[tuple[str, str]]:
+    raw = git("status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames", "--", *pathspecs)
     return [(record[:2], record[3:]) for record in raw.split("\0") if record]
 
 

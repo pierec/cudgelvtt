@@ -271,6 +271,7 @@ function resolvePath(raw: string, cwd: string): string {
 	if (
 		expanded.startsWith("/tests/features/") ||
 		expanded === "/spec/vtt-spec.md" ||
+		expanded === "/spec/vtt-decisions.md" ||
 		expanded === "/acceptance.md"
 	) {
 		return resolve(cwd, `.${expanded}`);
@@ -287,6 +288,7 @@ function protectedDisplay(candidate: string, cwd: string): string | undefined {
 	const targets = [
 		resolve(cwd, "tests", "features"),
 		resolve(cwd, "spec", "vtt-spec.md"),
+		resolve(cwd, "spec", "vtt-decisions.md"),
 		resolve(cwd, "acceptance.md"),
 	];
 	return targets.find((target) => isWithin(target, candidate));

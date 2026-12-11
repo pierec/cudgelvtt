@@ -36,9 +36,9 @@ Show the proposal to the user. Relay any changes they want, the same way. When t
 
 ## 3. Commit the contract
 
-The user's approval of the proposal is the authorization for its protected files. Check `git diff -- spec/vtt-spec.md tests/features` against what they approved; stop and ask if it adds or weakens anything else. Check that the spec message's `Decisions:` body matches the answers the user gave. Then commit the pieces yourself, using the agent's suggested messages:
+The user's approval of the proposal is the authorization for its protected files. Check `git diff -- spec/vtt-spec.md spec/vtt-decisions.md tests/features` against what they approved; stop and ask if it adds or weakens anything else. Check that the spec message's `Decisions:` body matches the answers the user gave. Then commit the pieces yourself, using the agent's suggested messages:
 
-- `uv run tools/contract_commit.py --kind spec --message "doc: ..."` for `spec/vtt-spec.md`.
+- `uv run tools/contract_commit.py --kind spec --message "doc: ..."` for `spec/vtt-spec.md` and `spec/vtt-decisions.md`.
 - `uv run tools/contract_commit.py --kind scenarios --message "test: ..."` for `tests/features/**`.
 
 The helper stages only those paths and sets a one-shot marker so the fast gate still checks them; it leaves the index as it found it if the gate refuses. Never run `git commit --no-verify` or set `CUDGEL_CONTRACT_COMMIT` yourself.

@@ -14,7 +14,7 @@ For UI work, run `make build` and capture the relevant surfaces with `uv run too
 
 ## Boundaries
 
-Work only in this worktree. Do not switch branches, commit, push, or alter the main checkout. Do not change `tests/features/**`, `spec/vtt-spec.md`, `acceptance.md`, or `spec/adr/**`; the proper change owns those. Do not write spec statements, scenarios, ADRs, or defect entries.
+Work only in this worktree. Do not switch branches, commit, push, or alter the main checkout. Do not change `tests/features/**`, `spec/vtt-spec.md`, `spec/vtt-decisions.md`, `acceptance.md`, or `spec/adr/**`; the proper change owns those. Do not write spec statements, scenarios, ADRs, or defect entries.
 
 Do not change `client/package.json` or the lockfile, or install a dependency; report the need instead. Keep dependencies pointing inward, use §TERM names, and follow the code style in `CLAUDE.md`. Never fake behavior for a screenshot, branch on test conditions, or let a debug seam change what a member sees. Run builds and unit tests in the foreground; never run `make gate`, `make test-bdd`, or the full acceptance suite. Leave no server or other background process behind.
 
