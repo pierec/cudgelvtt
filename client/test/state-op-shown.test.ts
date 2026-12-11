@@ -35,6 +35,7 @@ describe("the chamber's shown ops", () => {
       clock: () => 0,
       navigate: () => {},
       imageSize: async () => ({ width: 40, height: 20 }),
+      motion: () => true,
       clip: () => ({ addEventListener: () => {}, play: () => Promise.resolve(), pause: () => {} }),
       storage: { get: () => null, set: () => true },
     };

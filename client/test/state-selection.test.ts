@@ -214,3 +214,73 @@ describe("the selection", () => {
     expect(changes).toEqual([["r"], ["a"], ["r"]]);
   });
 });
+
+describe("a placing action whose objects show later", () => {
+  it("takes the selection when they show, keeping what it replaced", () => {
+    const { selection } = watched();
+    selection.select(["r"]);
+    const since = selection.placing();
+
+    selection.placedLater(["i"], since);
+    expect(selection.ids).toEqual(["i"]);
+
+    selection.prune(objectsOf(room("r", 0, 0, 10, 10)));
+    expect(selection.ids).toEqual(["r"]);
+  });
+
+  it("leaves the selection the member changed since it began", () => {
+    const { selection } = watched();
+    const since = selection.placing();
+    selection.select(["r"]);
+
+    selection.placedLater(["i"], since);
+
+    expect(selection.ids).toEqual(["r"]);
+  });
+
+  it("counts a selection of the ids already selected as no change", () => {
+    const { selection } = watched();
+    selection.select(["r"]);
+    const since = selection.placing();
+    selection.select(["r"]);
+
+    selection.placedLater(["i"], since);
+
+    expect(selection.ids).toEqual(["i"]);
+  });
+
+  it("leaves the selection to a placing action begun since", () => {
+    const { selection } = watched();
+    const since = selection.placing();
+    selection.placed(["a"]);
+
+    selection.placedLater(["i"], since);
+
+    expect(selection.ids).toEqual(["a"]);
+  });
+
+  it("leaves the selection to a later one whose objects show first", () => {
+    const { selection } = watched();
+    const earlier = selection.placing();
+    const later = selection.placing();
+
+    selection.placedLater(["b"], later);
+    selection.placedLater(["a"], earlier);
+
+    expect(selection.ids).toEqual(["b"]);
+  });
+
+  it("counts neither a restore nor a prune as the member's change", () => {
+    const { selection } = watched();
+    selection.select(["r", "gone"]);
+    selection.placed(["a"]);
+    const since = selection.placing();
+
+    selection.settle(adding("a"), REFUSED);
+    selection.prune(objectsOf(room("r", 0, 0, 10, 10)));
+    expect(selection.ids).toEqual(["r"]);
+    selection.placedLater(["i"], since);
+
+    expect(selection.ids).toEqual(["i"]);
+  });
+});

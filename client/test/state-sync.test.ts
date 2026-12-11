@@ -213,6 +213,18 @@ describe("sync", () => {
     await vi.waitFor(() => expect(server.posted.map((op) => op.type)).toContain("revert"), { timeout: 2000 });
   });
 
+  it("does nothing on undo or redo while an edit is yet to be issued, with no notice", async () => {
+    await placed();
+
+    sync.undo(true);
+    sync.redo(true);
+    await new Promise((resume) => setTimeout(resume, 0));
+
+    expect(server.posted).toHaveLength(1);
+    expect(sync.undoDepth()).toBe(1);
+    expect(heard.filter((each) => each.startsWith("refused"))).toEqual([]);
+  });
+
   it("announces each op it issues as it is queued, an undo's too, and none once closed", async () => {
     await synced();
     const issued: string[] = [];

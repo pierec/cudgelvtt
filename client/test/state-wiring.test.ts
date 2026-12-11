@@ -119,6 +119,7 @@ function seat() {
     clock: () => 0,
     navigate: () => {},
     imageSize: async () => ({ width: 40, height: 20 }),
+    motion: () => true,
     clip: () => {
       const clip = { playing: false };
       clips.push(clip);

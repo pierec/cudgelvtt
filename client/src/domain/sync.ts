@@ -628,10 +628,10 @@ export type Upload = { uploaded: UploadedImage } | { refusal: string } | { unrea
 export const UPLOAD_UNANSWERED = "upload_unanswered";
 
 // Uploads an image's bytes ([API-1]): what the server stored, its refusal's error code, or `unreachable` when it
-// never answered.
-export async function uploadImage(url: string, file: Blob, fetch: Fetch = globalFetch): Promise<Upload> {
+// never answered or `signal` aborted it.
+export async function uploadImage(url: string, file: Blob, fetch: Fetch = globalFetch, signal?: AbortSignal): Promise<Upload> {
   try {
-    const response = await fetch(url, { method: "POST", headers: { "Content-Type": file.type }, body: file });
+    const response = await fetch(url, { method: "POST", headers: { "Content-Type": file.type }, body: file, signal });
     if (response.ok) {
       return { uploaded: (await response.json()) as UploadedImage };
     }

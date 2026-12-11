@@ -48,6 +48,13 @@ describe("handles of a box", () => {
 
     expect(handlesOf(item!, undefined)).toEqual([]);
   });
+
+  it("offers none on a drop-point marker", () => {
+    const marker: BoardObject = { id: "i", kind: "image", parent: "", x: 0, y: 0, w: 0, h: 0, rot: 0, z: 1, props: { file: "", natural_w: 0, natural_h: 0, label: "" } };
+    const [item] = layout(objectsOf(marker), textMeasure, undefined, () => ({ placement: "drop", pulsing: false }));
+
+    expect(handlesOf(item!, marker)).toEqual([]);
+  });
 });
 
 describe("handles of a polygon", () => {

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { createAnimator } from "../render/animation/animator";
   import { beckonGlow } from "../render/beckon";
+  import { pulsingMarkerIn } from "../render/layout";
   import { createImageCache, draw } from "../render/paint";
   import type { Overlays, Scene } from "../render/paint";
   import { paletteOf } from "../render/palette";
@@ -30,7 +31,7 @@
     const palette = paletteOf((property) => style.getPropertyValue(property));
     const images = createImageCache(`${chamber.chamberPath}/img`, () => paint());
 
-    const scene = (): Scene => ({ pixelRatio: devicePixelRatio, grid: chamber.interaction.guide, view: chamber.board.view, palette, renderList: chamber.board.renderList, objects: chamber.board.shown, images, unconfirmed: chamber.marks() });
+    const scene = (now: number): Scene => ({ pixelRatio: devicePixelRatio, grid: chamber.interaction.guide, view: chamber.board.view, palette, renderList: chamber.board.renderList, objects: chamber.board.shown, images, unconfirmed: chamber.marks(), now });
 
     const overlays = (now: number): Overlays => ({ selection: chamber.selection.ids, beckons: beckonGlow(chamber.beckons.lights, now), ...chamber.interaction.overlay });
 
@@ -53,10 +54,15 @@
     const ticker = createTicker((now) => {
       const { frame, running } = animator.tick(now);
       images.tick(now);
-      draw(context, scene(), overlays(now), frame);
+      draw(context, scene(now), overlays(now), frame);
       const nextAt = images.reconcile(now, liveImageFiles());
-      return { immediate: running || chamber.beckons.lights.length > 0, nextAt };
+      return { immediate: running || chamber.beckons.lights.length > 0 || pulsingMarkerIn(chamber.board.renderList), nextAt };
     });
+
+    // A drop-point marker pulses or holds still as the browser's motion preference changes ([UI-99l]).
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const motionChanged = (): void => chamber.board.refresh();
+    reducedMotion.addEventListener("change", motionChanged);
     const unsubscribe = animator.onStart(ticker.request);
     const stopAnimating = animateShownOps(chamber.board, animator, documentVisibility);
     const stopHidingImages = documentVisibility.onHide(images.pause);
@@ -103,13 +109,14 @@
       stopHidingImages();
       stopShowingImages();
       viewport.current = null;
+      reducedMotion.removeEventListener("change", motionChanged);
       resized.disconnect();
       canvas.removeEventListener("wheel", wheel);
     };
   });
 
   $effect(() => {
-    void [chamber.board.view, chamber.board.renderList, chamber.board.shown, chamber.selection.ids, chamber.interaction.overlay, chamber.interaction.guide, chamber.beckons.lights, chamber.unconfirmedOps.ops, chamber.imageAdds.count];
+    void [chamber.board.view, chamber.board.renderList, chamber.board.shown, chamber.selection.ids, chamber.interaction.overlay, chamber.interaction.guide, chamber.beckons.lights, chamber.unconfirmedOps.ops, chamber.imageAdds.count, chamber.imageAdds.ids];
     paint();
   });
   const ruler = $derived(chamber.interaction.ruler());

@@ -7,9 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- An image that takes its time to read shows a small marker you can move, label or delete while it arrives.
+- A picture still uploading can be labelled, sent to the back or called off with Delete, and undo politely waits until it lands.
+
+### Changed
+
+- A file the board cannot take now says so instead of vanishing.
+
 ### Fixed
 
 - A picture that arrives while the connection is down no longer haunts the board as an empty placeholder.
+- A dropped or pasted image lands on the board at once, and a slow file no longer snatches the selection back.
 
 ## [1.9.0] - 2026-12-10
 

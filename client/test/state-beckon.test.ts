@@ -46,6 +46,7 @@ async function seat() {
     clock: time.clock,
     navigate: () => {},
     imageSize: async () => ({ width: 40, height: 20 }),
+    motion: () => true,
     clip: () => ({ addEventListener: () => {}, play: () => Promise.resolve(), pause: () => {} }),
     storage: { get: () => null, set: () => true },
   });

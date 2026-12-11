@@ -15,7 +15,7 @@ import type { Handle } from "./handles";
 import { placedIconOutline } from "./icons";
 import { noteLineAdvance, outlinePoints } from "./layout";
 import type { LabelLine } from "./label-text";
-import type { FrameItem, ItemIcon, ItemLabel, LineItem, NoteItem, RenderItem, TextMeasure } from "./layout";
+import type { FrameItem, ImageItem, ItemIcon, ItemLabel, LineItem, NoteItem, RenderItem, TextMeasure } from "./layout";
 import { lineSize, weightRuns } from "./note-text";
 import type { LabelText, Overlay, RulerShown, StrokeShown } from "./overlay";
 import type { Palette } from "./palette";
@@ -51,6 +51,8 @@ const MARK_DASH_PIXELS = [6, 4];
 const MARK_GAP_PIXELS = 3;
 const SPOT_RADIUS = 9;
 const SPOT_LINE_WIDTH = 2;
+const MARKER_PULSE_MS = 1600;
+const MARKER_GLYPH_WIDTH = 1.5;
 
 export { createImageCache } from "./image-cache";
 export type { ImageSource } from "./image-cache";
@@ -85,6 +87,8 @@ export interface Scene {
   images: ImageSource;
   // The objects marked for work the server has not confirmed; none when absent.
   unconfirmed?: UnconfirmedMarks;
+  // The moment painted, which a pulsing drop-point marker follows.
+  now?: number;
 }
 
 // What this seat alone shows over the board, never moved by an animation: the selection, and the interaction's overlay.
@@ -97,7 +101,7 @@ export interface Overlays extends Overlay {
 }
 
 export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: Overlays, animated: AnimationLooks): void {
-  const { pixelRatio, view, grid, palette, renderList, objects, images, unconfirmed = NO_MARKS } = scene;
+  const { pixelRatio, view, grid, palette, renderList, objects, images, unconfirmed = NO_MARKS, now = 0 } = scene;
   const { selection, handles, drawing, sizeReadout, marquee, stroke, ruler, beckons } = overlays;
   const canvas = context.canvas;
   const zoom = viewScale(view);
@@ -109,7 +113,11 @@ export function draw(context: CanvasRenderingContext2D, scene: Scene, overlays: 
   context.fillRect(0, 0, canvas.width, canvas.height);
 
   const shown = renderList.filter(onScreen(visibleWorld(view, pixelRatio, canvas), zoom, animated));
-  const alphaOf = (item: RenderItem): number => markLook(unconfirmed, item.id).alpha;
+  const alphaOf = (item: RenderItem): number => {
+    const { alpha } = markLook(unconfirmed, item.id);
+
+    return item.kind === "image" && item.marker?.pulsing ? pulsedAlpha(alpha, now) : alpha;
+  };
 
   worldTransform();
   for (const item of shown) {
@@ -546,6 +554,13 @@ function drawContainerFill(context: CanvasRenderingContext2D, item: RenderItem, 
   context.fill();
 }
 
+// A pulsing drop-point marker breathes between its `alpha` and full strength ([UI-99l]).
+export function pulsedAlpha(alpha: number, now: number): number {
+  const wave = (1 + Math.cos((2 * Math.PI * now) / MARKER_PULSE_MS)) / 2;
+
+  return alpha + (1 - alpha) * wave;
+}
+
 function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: BoardObject | undefined, images: ImageSource, palette: Palette, zoom: number): void {
   if (item.kind === "line") {
     drawLine(context, item, object, palette, 1 / zoom);
@@ -555,6 +570,11 @@ function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: B
   if (item.kind === "frame") {
     drawFrameBorder(context, item, object, palette, 1 / zoom);
     drawFrameLabel(context, item, object, palette, 1 / zoom);
+    return;
+  }
+
+  if (item.kind === "image" && item.marker) {
+    drawImageMarker(context, item, palette, zoom);
     return;
   }
 
@@ -587,6 +607,45 @@ function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: B
   }
 
   if (item.kind !== "note" && item.label) {
+    drawItemLabel(context, item.label, palette, 1 / zoom);
+  }
+}
+
+// A drop-point marker is a small card boxed like a room or a POI, holding a picture glyph (a frame, a hill and a sun) in
+// label ink, as a POI holds its icon; its label hangs below it.
+function drawImageMarker(context: CanvasRenderingContext2D, item: ImageItem, palette: Palette, zoom: number): void {
+  const [topLeft, topRight] = item.corners;
+  const side = topRight.x - topLeft.x;
+  const at = (u: number, v: number): Point => ({ x: topLeft.x + u * side, y: topLeft.y + v * side });
+
+  context.save();
+  context.beginPath();
+  tracePolygon(context, item.corners);
+  context.fillStyle = FALLBACK_FILL;
+  context.fill();
+  context.strokeStyle = palette.outline;
+  context.lineWidth = 1 / zoom;
+  context.stroke();
+
+  context.beginPath();
+  tracePolygon(context, [at(0.2, 0.24), at(0.8, 0.24), at(0.8, 0.76), at(0.2, 0.76)]);
+  context.strokeStyle = palette.text;
+  context.lineWidth = MARKER_GLYPH_WIDTH / zoom;
+  context.lineJoin = "round";
+  context.stroke();
+
+  context.beginPath();
+  tracePolygon(context, [at(0.2, 0.76), at(0.41, 0.46), at(0.54, 0.6), at(0.63, 0.53), at(0.8, 0.76)]);
+  context.fillStyle = palette.text;
+  context.fill();
+
+  const sun = at(0.65, 0.4);
+  context.beginPath();
+  context.arc(sun.x, sun.y, side * 0.065, 0, 2 * Math.PI);
+  context.fill();
+  context.restore();
+
+  if (item.label) {
     drawItemLabel(context, item.label, palette, 1 / zoom);
   }
 }

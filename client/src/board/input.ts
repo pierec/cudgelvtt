@@ -137,9 +137,9 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
   function drop(event: DragEvent): void {
     event.preventDefault();
 
-    const file = [...(event.dataTransfer?.files ?? [])].find((candidate) => candidate.type.startsWith("image/"));
-    if (file) {
-      void interaction.dropImage(file, worldPosition(event));
+    const files = [...(event.dataTransfer?.files ?? [])];
+    if (files.length > 0) {
+      void interaction.dropImage(files, worldPosition(event));
     }
   }
 
@@ -178,10 +178,10 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
         chamber.edits.deleteSelection();
         break;
       case "undo":
-        chamber.sync.undo();
+        chamber.undo();
         break;
       case "redo":
-        chamber.sync.redo();
+        chamber.redo();
         break;
       case "duplicate":
         chamber.edits.duplicateSelection();
@@ -272,10 +272,10 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
       return;
     }
 
-    const file = [...data.files].find((candidate) => candidate.type.startsWith("image/"));
-    if (file) {
+    const files = [...data.files];
+    if (files.length > 0) {
       event.preventDefault();
-      void interaction.pasteImage(file, pointer.over ?? viewCentre());
+      void interaction.pasteImage(files, pointer.over ?? viewCentre());
     }
   }
 

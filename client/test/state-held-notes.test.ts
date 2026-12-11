@@ -19,7 +19,7 @@ describe("held note text", () => {
   beforeEach(() => {
     sync = fakeSync();
     board = new Board(sync, textMeasure);
-    const edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection: new Selection(), images: { isPlaceholder: () => false }, grid: () => 20 });
+    const edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection: new Selection(), images: { isPlaceholder: () => false, cancel: () => {}, edit: () => {} }, grid: () => 20 });
     held = new HeldNotes({ sync, board, edits });
     sync.snapshotOf(note("n", 0, 0), room("r", 100, 0, 40, 40));
   });

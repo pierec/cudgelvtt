@@ -3,13 +3,14 @@
 
 import type { Clipping } from "../src/domain/clipboard";
 import type { Objects } from "../src/domain/geometry";
+import type { ImagePlacement } from "../src/domain/image-add";
 import { createPreview, previewedObjects } from "../src/domain/model";
 import type { Preview, Style } from "../src/domain/model";
 import { createView, viewScale } from "../src/domain/view";
 import type { View } from "../src/domain/view";
 import type { BeckonTarget, BoardObject, NewObject, ObjectOpDraft, Point } from "../src/domain/wire";
 import { layout } from "../src/render/layout";
-import type { RenderItem } from "../src/render/layout";
+import type { MarkerLook, RenderItem } from "../src/render/layout";
 import { POINT_DOT_RADIUS } from "../src/render/style";
 import type { ToolContext } from "../src/tools/context";
 import { objectsOf } from "./domain-fixtures";
@@ -39,9 +40,20 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
   let selected = [...selection];
   let view: View = createView();
   const imageAdds = new Set<string>();
+  const markers = new Map<string, MarkerLook>();
 
   const shown = (): Objects => previewedObjects(committed, previews);
-  const renderList = (): RenderItem[] => layout(shown(), textMeasure, viewScale(view));
+  const renderList = (): RenderItem[] => layout(shown(), textMeasure, viewScale(view), (id) => markers.get(id));
+
+  function holdImageAdd(placeholder: NewObject): Preview {
+    const preview = createPreview();
+    preview.adds.set(placeholder.id, placeholder);
+    previews.push(preview);
+    imageAdds.add(placeholder.id);
+    selected = [placeholder.id];
+
+    return preview;
+  }
 
   const ctx: ToolContext = {
     get shown() {
@@ -96,12 +108,19 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
     // Shows `preview` over the board, as the board shows a gesture's.
     show: (preview: Preview) => void previews.push(preview),
     // Shows `placeholder` as an image still uploading, selected.
-    holdImageAdd(placeholder: NewObject) {
-      const preview = createPreview();
-      preview.adds.set(placeholder.id, placeholder);
-      previews.push(preview);
-      imageAdds.add(placeholder.id);
-      selected = [placeholder.id];
+    holdImageAdd: (placeholder: NewObject): void => void holdImageAdd(placeholder),
+    // Shows `marker` as the drop-point marker of an image whose size is still unread, selected; `read` turns it into
+    // `box`, as its size arriving would.
+    holdImageMarker(marker: NewObject, placement: ImagePlacement) {
+      const preview = holdImageAdd(marker);
+      markers.set(marker.id, { placement, pulsing: false });
+
+      return {
+        read(box: NewObject) {
+          markers.delete(box.id);
+          preview.adds.set(box.id, box);
+        },
+      };
     },
     submitted: (): ObjectOpDraft[][] => commands.flatMap((command) => (command.name === "submit" ? [[...command.ops]] : [])),
   };

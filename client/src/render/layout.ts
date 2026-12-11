@@ -3,6 +3,7 @@
 import { endTicks, offsetPath } from "../domain/curve";
 import { labelAnchor, offsetLabel, pathLength, pointAlong, rotatedAround, worldAnchor, worldOutline } from "../domain/geometry";
 import type { Objects, Outline } from "../domain/geometry";
+import type { ImagePlacement } from "../domain/image-add";
 import { lineShape, orderedDecorations } from "../domain/lines";
 import { drawOrder } from "../domain/order";
 import { PX_PER_UNIT } from "../domain/view";
@@ -12,7 +13,7 @@ import type { LabelLine } from "./label-text";
 import { headingSize, layoutNoteText } from "./note-text";
 import type { HeadingLevel } from "./note-text";
 import type { NoteLine } from "./note-text";
-import { DEFAULT_NOTE_SIZE, FRAME_LABEL_INSET_RATIO, FRAME_LABEL_SIZE, fontSize, IMAGE_LABEL_GAP_RATIO, IMAGE_LABEL_SIZE, POI_ICON_MAX_SIZE, POI_ICON_RATIO, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_DECORATION_PIXELS, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, LINE_TICK_ALONG, LINE_WEIGHT_PIXELS, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
+import { DEFAULT_NOTE_SIZE, FRAME_LABEL_INSET_RATIO, FRAME_LABEL_SIZE, fontSize, IMAGE_LABEL_GAP_RATIO, IMAGE_LABEL_SIZE, IMAGE_MARKER_SIZE, POI_ICON_MAX_SIZE, POI_ICON_RATIO, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_DECORATION_PIXELS, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, LINE_TICK_ALONG, LINE_WEIGHT_PIXELS, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
 
 // `mono` measures in the note font ([OBJ-9e]); otherwise in the label font, `bold` in its bold weight.
 export type TextMeasure = (text: string, size: number, face?: "mono" | "bold") => number;
@@ -63,9 +64,27 @@ export interface OutlinedItem extends ItemBase, Labelled {
   icon?: ItemIcon;
 }
 
+// An image whose size is still unread is drawn as its drop-point marker: `marker` is the world point it marks and
+// whether it pulses, and its corners are the square it is drawn as ([UI-13d]).
 export interface ImageItem extends ItemBase, Labelled {
   kind: "image";
+  marker?: ImageMarker;
 }
+
+export interface ImageMarker extends Point {
+  pulsing: boolean;
+}
+
+// How the image `id` is drawn as a drop-point marker: from its top-left corner at a drop's point or centred on a
+// paste's, and whether it pulses ([UI-99e], [UI-99l]); undefined for any image that is not one.
+export interface MarkerLook {
+  placement: ImagePlacement;
+  pulsing: boolean;
+}
+
+export type MarkerLooks = (id: string) => MarkerLook | undefined;
+
+const NO_MARKERS: MarkerLooks = () => undefined;
 
 export interface NoteItem extends ItemBase, NoteText {
   kind: "note";
@@ -102,12 +121,17 @@ export type RenderItem = OutlinedItem | ImageItem | NoteItem | LineItem | FrameI
 
 export type BoxItem = Exclude<RenderItem, LineItem>;
 
-// Laid out at `scale`, the CSS pixels per world unit, which sets how large a `point` POI's dot and a line's width are
-// in the world ([UI-31]).
-export function layout(objects: Objects, textMeasure: TextMeasure, scale = PX_PER_UNIT): RenderItem[] {
+// Laid out at `scale`, the CSS pixels per world unit, which sets how large a `point` POI's dot, a line's width and a
+// drop-point marker are in the world ([UI-31], [UI-99d]).
+export function layout(objects: Objects, textMeasure: TextMeasure, scale = PX_PER_UNIT, markers: MarkerLooks = NO_MARKERS): RenderItem[] {
   const dot = POINT_DOT_RADIUS / scale;
 
-  return drawOrder(objects).map((object) => renderItem(object, objects, textMeasure, dot, scale));
+  return drawOrder(objects).map((object) => renderItem(object, objects, textMeasure, dot, scale, markers));
+}
+
+// Whether a drop-point marker is drawn pulsing, so the board keeps painting frames ([ARCH-16]).
+export function pulsingMarkerIn(renderList: readonly RenderItem[]): boolean {
+  return renderList.some((item) => item.kind === "image" && item.marker?.pulsing === true);
 }
 
 // Lays the board out again at `scale`, as `layout` does.
@@ -123,7 +147,8 @@ interface LaidOut {
 
 // `layout`, reusing each object's item for as long as neither the object, nor any object its layout read, nor the
 // scale where it matters, nor what `textMeasure` measures has changed, so a gesture or a zoom lays out only what it moved.
-export function createLayout(textMeasure: TextMeasure): Layout {
+// A drop-point marker, whose look `markers` gives, is laid out afresh each time.
+export function createLayout(textMeasure: TextMeasure, markers: MarkerLooks = NO_MARKERS): Layout {
   let laidOut = new Map<string, LaidOut>();
   let measured = "";
 
@@ -143,8 +168,8 @@ export function createLayout(textMeasure: TextMeasure): Layout {
       }
 
       const reads = new RecordedReads(objects);
-      const item = renderItem(object, reads, textMeasure, dot, scale);
-      if (!reads.whole) {
+      const item = renderItem(object, reads, textMeasure, dot, scale, markers);
+      if (!reads.whole && !(item.kind === "image" && item.marker)) {
         laidOut.set(object.id, { object, read: reads.read, scale: scaleDependent(object) ? scale : undefined, item });
       }
 
@@ -232,12 +257,17 @@ export function outlinePoints(item: BoxItem): Point[] {
   return "outline" in item ? item.outline : item.corners;
 }
 
-function renderItem(object: BoardObject, objects: Objects, textMeasure: TextMeasure, dot: number, scale: number): RenderItem {
+function renderItem(object: BoardObject, objects: Objects, textMeasure: TextMeasure, dot: number, scale: number, markers: MarkerLooks): RenderItem {
   if (object.kind === "line") {
     return lineItem(object, objects, textMeasure, dot, scale);
   }
 
   const anchor = worldAnchor(object, objects);
+  const look = object.kind === "image" ? markers(object.id) : undefined;
+  if (object.kind === "image" && look) {
+    return markerItem(object, anchor, look, scale, textMeasure);
+  }
+
   const center = { x: anchor.x + object.w / 2, y: anchor.y + object.h / 2 };
 
   const unrotated: Corners = [
@@ -279,6 +309,24 @@ function imageItem(base: ItemBase, object: ImageObject, textMeasure: TextMeasure
   const below = { x: base.center.x, y: bottom + IMAGE_LABEL_SIZE * IMAGE_LABEL_GAP_RATIO };
 
   return { ...base, kind: object.kind, ...labelOf(object.props, below, IMAGE_LABEL_SIZE, textMeasure, "hanging") };
+}
+
+// A drop-point marker is a square of one size on screen at every zoom at the point it marks, guessing nothing of the
+// box: hanging from a drop's point or centred on a paste's, as the box will ([UI-99d], [UI-99e]). Its label hangs below
+// it as an image's does ([UI-99j]).
+function markerItem(object: ImageObject, at: Point, look: MarkerLook, scale: number, textMeasure: TextMeasure): ImageItem {
+  const side = IMAGE_MARKER_SIZE / scale;
+  const left = look.placement === "drop" ? at.x : at.x - side / 2;
+  const top = look.placement === "drop" ? at.y : at.y - side / 2;
+  const corners: Corners = [
+    { x: left, y: top },
+    { x: left + side, y: top },
+    { x: left + side, y: top + side },
+    { x: left, y: top + side },
+  ];
+  const base: ItemBase = { id: object.id, center: { x: left + side / 2, y: top + side / 2 }, corners };
+
+  return { ...imageItem(base, object, textMeasure), marker: { x: at.x, y: at.y, pulsing: look.pulsing } };
 }
 
 function outlinedItem(base: ItemBase, object: RoomObject | HexObject | PoiObject, outline: Outline, label: Labelled): OutlinedItem {

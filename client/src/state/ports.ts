@@ -13,8 +13,11 @@ export type Clock = () => number;
 
 export type Navigate = (path: string) => void;
 
-// The natural pixels of a local image file, before it is uploaded ([UI-5d]).
+// The size of a local image file, before it is uploaded ([UI-5d]); it rejects when that cannot be read ([UI-5j]).
 export type ImageSizeOf = (file: Blob) => Promise<ImageSize>;
+
+// Whether the board may animate: false while the browser asks for reduced motion ([UI-99l]).
+export type Motion = () => boolean;
 
 // Strings kept in the browser across visits; a storage that cannot be read reads as empty and one that cannot be
 // written reports false.
@@ -30,6 +33,7 @@ export interface ChamberPorts {
   clock: Clock;
   navigate: Navigate;
   imageSize: ImageSizeOf;
+  motion: Motion;
   clip: ClipFactory;
   storage: Storage;
 }

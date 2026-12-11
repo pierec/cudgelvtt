@@ -10,7 +10,7 @@ import { unconfirmedMarks } from "../domain/unconfirmed";
 import type { UnconfirmedMarks, UnconfirmedWork } from "../domain/unconfirmed";
 import type { OpEvent } from "../domain/wire";
 import { createLayout } from "../render/layout";
-import type { Layout, RenderItem, TextMeasure } from "../render/layout";
+import type { Layout, MarkerLooks, RenderItem, TextMeasure } from "../render/layout";
 import { POINT_DOT_RADIUS } from "../render/style";
 import { createEmitter, unsubscribeAll } from "./emitter";
 import type { Listenable, Unsubscribe } from "./emitter";
@@ -62,9 +62,10 @@ export class Board {
   readonly opShown: Listenable<OpShown> = this.opsShown;
   readonly reset: Listenable<void> = this.resets;
 
-  constructor(sync: BoardSync, textMeasure: TextMeasure) {
+  // `markers` gives how each image shown as a drop-point marker is laid out.
+  constructor(sync: BoardSync, textMeasure: TextMeasure, markers?: MarkerLooks) {
     this.sync = sync;
-    this.layout = createLayout(textMeasure);
+    this.layout = createLayout(textMeasure, markers);
 
     this.unsubscribe = unsubscribeAll([
       sync.opApplied.on(({ event, before, after, own }) => this.showOp({ event, before, after, own })),

@@ -5,7 +5,7 @@ import { screenToWorld, zoomByFactor } from "../src/domain/view";
 import type { BeckonTarget, HexObject, Point } from "../src/domain/wire";
 import { Board } from "../src/state/board.svelte";
 import { Edits } from "../src/state/edits";
-import { ImageAdds } from "../src/state/image-adds.svelte";
+import { IMAGE_UNSUPPORTED, ImageAdds } from "../src/state/image-adds.svelte";
 import { Interaction } from "../src/state/interaction.svelte";
 import { Selection } from "../src/state/selection.svelte";
 import type { Modifiers, PointerAt } from "../src/tools/context";
@@ -37,6 +37,7 @@ describe("the interaction", () => {
       board,
       selection,
       imageSize: async () => ({ width: 400, height: 200 }),
+      timer: () => () => {},
       submit: (ops, selected) => edits.submit(ops, selected),
     });
     edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, images, grid: () => interaction.grid() });
@@ -613,14 +614,29 @@ describe("the interaction", () => {
   });
 
   it("adds a dropped image at the drop", async () => {
-    await interaction.dropImage(new Blob(), { x: 20, y: 30 });
+    await interaction.dropImage([new Blob([], { type: "image/png" })], { x: 20, y: 30 });
 
     expect(sync.actions.map(({ ops }) => ops)).toMatchObject([[{ type: "add", object: { kind: "image", x: 20, y: 30, w: 100, h: 50 } }]]);
   });
 
   it("adds a pasted image centered on the point", async () => {
-    await interaction.pasteImage(new Blob(), { x: 20, y: 30 });
+    await interaction.pasteImage([new Blob([], { type: "image/png" })], { x: 20, y: 30 });
 
     expect(sync.actions.map(({ ops }) => ops)).toMatchObject([[{ type: "add", object: { kind: "image", x: -30, y: 5, w: 100, h: 50 } }]]);
+  });
+
+  it("adds only the first file the board can take", async () => {
+    await interaction.dropImage([new Blob([], { type: "application/pdf" }), new Blob([], { type: "image/webp" }), new Blob([], { type: "image/png" })], { x: 20, y: 30 });
+
+    expect(sync.actions).toHaveLength(1);
+    expect(sync.refusals).toEqual([]);
+  });
+
+  it("refuses a drop with no file the board can take, adding nothing", async () => {
+    await interaction.dropImage([new Blob([], { type: "image/svg+xml" }), new Blob([], { type: "image/heic" })], { x: 20, y: 30 });
+
+    expect(sync.refusals).toEqual([IMAGE_UNSUPPORTED]);
+    expect(sync.actions).toEqual([]);
+    expect(images.count).toBe(0);
   });
 });

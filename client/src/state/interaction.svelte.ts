@@ -5,7 +5,6 @@
 import { GRID_PERIOD, SQUARE_GUIDE } from "../domain/geometry";
 import type { GridGuide } from "../domain/geometry";
 import { hexGuideOf } from "../domain/hex";
-import { droppedImageAdd, pastedImageAdd } from "../domain/image-add";
 import { hexToolGuide } from "../domain/model";
 import type { Style } from "../domain/model";
 import { rulerDistance, rulerEnd, rulerText } from "../domain/ruler";
@@ -361,13 +360,14 @@ export class Interaction {
     this.#drawing = null;
   }
 
-  // A dropped image lands at the drop ([UI-5]), a pasted one centered on `at` ([UI-5b]).
-  dropImage(file: Blob, at: Point): Promise<void> {
-    return this.pieces.images.add(file, (size) => droppedImageAdd(newId(), size, at, this.pieces.board.shown, this.grid()));
+  // The first image of `files` the board can take: dropped, it lands at the drop ([UI-5]); pasted, centered on `at`
+  // ([UI-5b]).
+  dropImage(files: readonly Blob[], at: Point): Promise<void> {
+    return this.pieces.images.add(files, { id: newId(), at, placement: "drop", grid: () => this.grid() });
   }
 
-  pasteImage(file: Blob, at: Point): Promise<void> {
-    return this.pieces.images.add(file, (size) => pastedImageAdd(newId(), size, at, this.pieces.board.shown, this.grid()));
+  pasteImage(files: readonly Blob[], at: Point): Promise<void> {
+    return this.pieces.images.add(files, { id: newId(), at, placement: "paste", grid: () => this.grid() });
   }
 
   private gestureOverlay(): GestureOverlay | null {

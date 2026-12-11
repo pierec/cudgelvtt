@@ -1,6 +1,7 @@
 // What a refusal code says to the member.
 
 import { UPLOAD_UNANSWERED } from "../domain/sync";
+import { IMAGE_UNREADABLE, IMAGE_UNSUPPORTED } from "./image-adds.svelte";
 import { BECKON_FAILED, EDITS_PAUSED, SESSION_REFUSAL } from "./sync.svelte";
 
 const REFUSAL_MESSAGES: Record<string, string> = {
@@ -17,6 +18,8 @@ const REFUSAL_MESSAGES: Record<string, string> = {
   revert_superseded: "Cannot undo.",
   revert_expired: "That is too old to undo.",
   [UPLOAD_UNANSWERED]: "The image did not reach the server; try again.",
+  [IMAGE_UNREADABLE]: "That image could not be read.",
+  [IMAGE_UNSUPPORTED]: "Only PNG, JPEG, WebP and GIF images can be added.",
   [BECKON_FAILED]: "Beckon failed.",
 };
 

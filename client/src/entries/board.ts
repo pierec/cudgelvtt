@@ -1,6 +1,7 @@
 import { flushSync, mount } from "svelte";
 import ChamberPage from "../board/ChamberPage.svelte";
 import "../board/board.css";
+import { readImageSize } from "../domain/image-header";
 import { globalFetch } from "../domain/sync";
 import type { TextMeasure } from "../render/layout";
 import { noteMeasurer } from "../render/paint";
@@ -28,6 +29,8 @@ const browserStorage: Storage = {
   },
 };
 
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
 function browserPorts(textMeasure: TextMeasure): ChamberPorts {
   return {
     textMeasure,
@@ -39,11 +42,8 @@ function browserPorts(textMeasure: TextMeasure): ChamberPorts {
     },
     clock: () => performance.now(),
     navigate: (path) => location.assign(path),
-    imageSize: async (file) => {
-      const bitmap = await createImageBitmap(file);
-
-      return { width: bitmap.width, height: bitmap.height };
-    },
+    imageSize: readImageSize,
+    motion: () => !reducedMotion.matches,
     clip: (name) => new Audio(`${import.meta.env.BASE_URL}${name}`),
     storage: browserStorage,
   };

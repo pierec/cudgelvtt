@@ -11,6 +11,7 @@ import { createSkullSound } from "../domain/skull-sound";
 import type { SkullSound } from "../domain/skull-sound";
 import type { UnconfirmedMarks } from "../domain/unconfirmed";
 import type { BeckonTarget } from "../domain/wire";
+import type { MarkerLook } from "../render/layout";
 import { Beckons } from "./beckons.svelte";
 import { Board } from "./board.svelte";
 import { Edits } from "./edits";
@@ -54,12 +55,13 @@ export class Chamber {
     this.ports = ports;
     this.storage = ports.storage;
     this.sync = new Sync(chamberPath, ports.fetch);
-    this.board = new Board(this.sync, ports.textMeasure);
+    this.board = new Board(this.sync, ports.textMeasure, (id) => this.markerLook(id));
     this.imageAdds = new ImageAdds({
       sync: this.sync,
       board: this.board,
       selection: this.selection,
       imageSize: ports.imageSize,
+      timer: ports.timer,
       submit: (ops, selected) => this.edits.submit(ops, selected),
     });
     this.edits = new Edits({ chamberPath, sync: this.sync, board: this.board, selection: this.selection, images: this.imageAdds, grid: () => this.interaction.grid() });
@@ -152,6 +154,15 @@ export class Chamber {
     this.playful.dismiss(notice);
   }
 
+  // Undo and redo wait while an image add's op is not yet issued, as they wait for an unanswered op ([UNDO-21]).
+  undo(): void {
+    this.sync.undo(this.imageAdds.unissued);
+  }
+
+  redo(): void {
+    this.sync.redo(this.imageAdds.unissued);
+  }
+
   // The objects marked for this seat's work the server has not confirmed.
   marks(): UnconfirmedMarks {
     return this.board.marks({
@@ -165,6 +176,13 @@ export class Chamber {
   // Without a valid session the chamber page is the join form, which leads back to the board once joined.
   rejoin(): void {
     this.ports.navigate(this.chamberPath);
+  }
+
+  // An image add shown as a drop-point marker pulses unless the browser asks for reduced motion ([UI-99l]).
+  private markerLook(id: string): MarkerLook | undefined {
+    const placement = this.imageAdds.markerPlacement(id);
+
+    return placement && { placement, pulsing: this.ports.motion() };
   }
 }
 

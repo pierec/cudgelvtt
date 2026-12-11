@@ -24,7 +24,7 @@ describe("the edits", () => {
     sync = fakeSync();
     board = new Board(sync, textMeasure);
     selection = new Selection();
-    edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, images: { isPlaceholder: () => false }, grid: () => 20 });
+    edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, images: { isPlaceholder: () => false, cancel: () => {}, edit: () => {} }, grid: () => 20 });
     sync.snapshotOf(room("r", 0, 0, 40, 40), room("s", 100, 0, 40, 40), note("n", 0, 100));
   });
 

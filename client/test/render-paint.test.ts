@@ -3,15 +3,15 @@ import { describe, expect, it, vi } from "vitest";
 import { SQUARE_GUIDE } from "../src/domain/geometry";
 import type { Objects } from "../src/domain/geometry";
 import { hexLattice, hexSize, hexVertices } from "../src/domain/hex";
-import type { HexOrientation } from "../src/domain/wire";
+import type { HexOrientation, ImageObject } from "../src/domain/wire";
 import { STILL } from "../src/render/animation/frame";
 import { layout } from "../src/render/layout";
 import type { RenderItem } from "../src/render/layout";
 import { DEFAULT_PALETTE } from "../src/render/palette";
-import { CHANGED_ALPHA, DELETING_ALPHA, draw, markLook, needsIconHalo } from "../src/render/paint";
+import { CHANGED_ALPHA, DELETING_ALPHA, draw, markLook, needsIconHalo, pulsedAlpha } from "../src/render/paint";
 import type { Overlays, Scene } from "../src/render/paint";
 import { PX_PER_UNIT, worldToScreen } from "../src/domain/view";
-import { LINE_DASH_PIXELS, POI_LABEL_SIZE, SELECTION_COLOR } from "../src/render/style";
+import { FALLBACK_FILL, LINE_DASH_PIXELS, POI_LABEL_SIZE, SELECTION_COLOR } from "../src/render/style";
 import { line, objectsOf, poi, point, room } from "./domain-fixtures";
 
 const NO_OVERLAYS: Overlays = { selection: [], handles: [], drawing: null, sizeReadout: null, marquee: null, stroke: null, ruler: null };
@@ -319,6 +319,38 @@ describe("canvas paint of a beckon", () => {
 
     const flame = strokes.filter((stroke) => stroke.color === DEFAULT_PALETTE.highlight);
     expect(flame.map((stroke) => stroke.alpha)).toEqual([0.3, 1]);
+  });
+});
+
+describe("canvas paint of a drop-point marker", () => {
+  const marker = (): ImageObject => ({ id: "i", kind: "image", parent: "", x: 2, y: 2, w: 0, h: 0, rot: 0, z: 1, props: { file: "", natural_w: 0, natural_h: 0, label: "" } });
+
+  function paintedAt(now: number, pulsing: boolean) {
+    const objects = objectsOf(marker());
+    const items = layout(objects, (text) => text.length * 5, PX_PER_UNIT, () => ({ placement: "drop", pulsing }));
+    const { context, fills, strokes } = recorder();
+
+    draw(context as unknown as CanvasRenderingContext2D, { ...sceneOf(items, objects), unconfirmed: { changed: new Set(["i"]), deleting: new Set() }, now }, NO_OVERLAYS, STILL);
+
+    return { fills, strokes };
+  }
+
+  it("paints a card outlined in ink with a picture glyph in label ink, never a picture", () => {
+    const { fills, strokes } = paintedAt(0, false);
+
+    expect(fills.map((fill) => fill.color)).toEqual([FALLBACK_FILL, DEFAULT_PALETTE.text, DEFAULT_PALETTE.text]);
+    expect(strokes.map((stroke) => stroke.color)).toContain(DEFAULT_PALETTE.outline);
+  });
+
+  it("holds still at its mark's alpha without motion", () => {
+    expect(paintedAt(0, false).fills[0]!.alpha).toBeCloseTo(CHANGED_ALPHA);
+    expect(paintedAt(800, false).fills[0]!.alpha).toBeCloseTo(CHANGED_ALPHA);
+  });
+
+  it("pulses between its mark's alpha and full strength", () => {
+    expect(paintedAt(0, true).fills[0]!.alpha).toBeCloseTo(1);
+    expect(paintedAt(800, true).fills[0]!.alpha).toBeCloseTo(CHANGED_ALPHA);
+    expect(pulsedAlpha(CHANGED_ALPHA, 400)).toBeCloseTo((1 + CHANGED_ALPHA) / 2);
   });
 });
 

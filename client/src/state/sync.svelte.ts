@@ -140,15 +140,16 @@ export class Sync {
   }
 
   // Undo and redo send a revert ([UNDO-4]), but do nothing while this seat's outbox holds an op other than a `meta`,
-  // which the server would count as a later change to the step's objects ([UNDO-19]).
-  undo(): void {
-    if (!this.refusedWhilePaused() && !this.outboxHoldsEdit()) {
+  // which the server would count as a later change to the step's objects ([UNDO-19]), or while `unissued` says this
+  // seat holds an edit it has yet to issue ([UNDO-21]).
+  undo(unissued = false): void {
+    if (!this.refusedWhilePaused() && !unissued && !this.outboxHoldsEdit()) {
       this.history.undo();
     }
   }
 
-  redo(): void {
-    if (!this.refusedWhilePaused() && !this.outboxHoldsEdit()) {
+  redo(unissued = false): void {
+    if (!this.refusedWhilePaused() && !unissued && !this.outboxHoldsEdit()) {
       this.history.redo();
     }
   }
@@ -192,13 +193,13 @@ export class Sync {
   }
 
   // Uploads an image's bytes to the chamber ([API-1]); while edits are paused nothing is sent and the upload is
-  // refused, for the caller to announce.
-  upload(file: Blob): Promise<Upload> {
+  // refused, for the caller to announce. `signal` aborts the request ([UI-5i]).
+  upload(file: Blob, signal?: AbortSignal): Promise<Upload> {
     if (this.editsPaused) {
       return Promise.resolve({ refusal: EDITS_PAUSED });
     }
 
-    return uploadImage(`${this.chamberPath}/img`, file, this.fetch);
+    return uploadImage(`${this.chamberPath}/img`, file, this.fetch, signal);
   }
 
   // A refusal is announced, and a refused session ends this seat's session ([CHAM-6b]).

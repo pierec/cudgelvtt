@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { GRID_PERIOD, worldAnchor } from "../src/domain/geometry";
 import { HEX_RATIO } from "../src/domain/hex";
 import { applyToObjects, newHex } from "../src/domain/model";
-import { droppedImageAdd } from "../src/domain/image-add";
+import { droppedImageAdd, imageMarker } from "../src/domain/image-add";
 import type { LineProps, Point, RoomProps } from "../src/domain/wire";
 import type { Gesture, Tool } from "../src/tools/context";
 import { toolGesture } from "../src/tools/gestures";
@@ -147,6 +147,27 @@ describe("the select tool's gestures", () => {
     expect(gesture.overlay?.()).toBeUndefined();
     expect(gesture.release(NO_MODIFIERS)).toEqual([]);
     expect(fake.commands).toEqual([]);
+  });
+
+  it("moves a drop-point marker as a point in the world, snapped to the image half-grid", () => {
+    const fake = fakeContext([room("r", 0, 0, 200, 200)], { grid: 20 });
+    fake.holdImageMarker(imageMarker("i", { x: 100, y: 60 }, 20), "drop");
+
+    const gesture = drag(fake, "select", { x: 102, y: 62 }, { x: 133, y: 93 });
+
+    expect(fake.commands).toMatchObject([{ name: "moveImageAdd", id: "i", object: { parent: "", x: 130, y: 90, w: 0, h: 0 } }]);
+    expect(gesture.release(NO_MODIFIERS)).toEqual([]);
+  });
+
+  it("carries on a drag begun on a marker with the box that replaced it, from the box's own grab", () => {
+    const fake = fakeContext([]);
+    const held = fake.holdImageMarker(imageMarker("i", { x: 100, y: 60 }, 0), "drop");
+    const gesture = drag(fake, "select", { x: 102, y: 62 }, { x: 112, y: 72 });
+
+    held.read(droppedImageAdd("i", { width: 400, height: 200 }, { x: 100, y: 60 }, objectsOf(), 0));
+    gesture.move(at(122, 82));
+
+    expect(fake.commands.at(-1)).toMatchObject({ name: "moveImageAdd", id: "i", object: { x: 110, y: 70, w: 100, h: 50 } });
   });
 
   it("moves every selected object with the one dragged", () => {

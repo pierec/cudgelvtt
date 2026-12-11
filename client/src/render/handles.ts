@@ -23,8 +23,13 @@ function handlesAt(points: readonly Point[], role: HandleRole): Handle[] {
   return points.map((at, index) => ({ at, role, index }));
 }
 
-// A turned polygon offers none; a polygon or line already at its most vertices or bends offers no handle inserting one.
+// A turned polygon offers none, nor does a drop-point marker ([UI-99k]); a polygon or line already at its most vertices
+// or bends offers no handle inserting one.
 export function handlesOf(item: RenderItem, object: BoardObject | undefined): Handle[] {
+  if (item.kind === "image" && item.marker) {
+    return [];
+  }
+
   if (isPolygon(object)) {
     if (object.rot || (item.kind !== "room" && item.kind !== "poi")) {
       return [];

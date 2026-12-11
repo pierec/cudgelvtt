@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { layout, noteText } from "../src/render/layout";
-import type { ImageItem, LineItem, NoteItem, OutlinedItem, RenderItem } from "../src/render/layout";
+import { layout, noteText, pulsingMarkerIn } from "../src/render/layout";
+import type { ImageItem, LineItem, MarkerLook, MarkerLooks, NoteItem, OutlinedItem, RenderItem } from "../src/render/layout";
 import type { ImageObject, Point } from "../src/domain/wire";
 import { PX_PER_UNIT } from "../src/domain/view";
-import { fontSize, LINE_DECORATION_PIXELS, NOTE_PADDING, POI_ICON_MAX_SIZE, POI_LABEL_SIZE, ROOM_LABEL_SIZE } from "../src/render/style";
+import { fontSize, IMAGE_MARKER_SIZE, LINE_DECORATION_PIXELS, NOTE_PADDING, POI_ICON_MAX_SIZE, POI_LABEL_SIZE, ROOM_LABEL_SIZE } from "../src/render/style";
 import { poi, line, note, objectsOf, point, room } from "./domain-fixtures";
 
 const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
@@ -369,5 +369,48 @@ describe("layout of images", () => {
 
     expect(offset.label!.x).toBeCloseTo(plain.label!.x + 5);
     expect(offset.label!.y).toBeCloseTo(plain.label!.y - 3);
+  });
+});
+
+describe("layout of a drop-point marker", () => {
+  const marker = (label = ""): ImageObject => ({ id: "i", kind: "image", parent: "", x: 100, y: 60, w: 0, h: 0, rot: 0, z: 1, props: { file: "", natural_w: 0, natural_h: 0, label } });
+  const looks =
+    (look: MarkerLook): MarkerLooks =>
+    (id) =>
+      id === "i" ? look : undefined;
+
+  it("hangs a drop's square from its top-left corner at the point, a fixed size on screen", () => {
+    const item = only<ImageItem>(layout(objectsOf(marker()), textMeasure, PX_PER_UNIT * 2, looks({ placement: "drop", pulsing: true })));
+    const side = IMAGE_MARKER_SIZE / (PX_PER_UNIT * 2);
+
+    expect(item.corners).toEqual([
+      { x: 100, y: 60 },
+      { x: 100 + side, y: 60 },
+      { x: 100 + side, y: 60 + side },
+      { x: 100, y: 60 + side },
+    ]);
+    expect(item.marker).toEqual({ x: 100, y: 60, pulsing: true });
+  });
+
+  it("centres a paste's square on the point", () => {
+    const item = only<ImageItem>(layout(objectsOf(marker()), textMeasure, PX_PER_UNIT, looks({ placement: "paste", pulsing: false })));
+
+    expect(item.center).toEqual({ x: 100, y: 60 });
+    expect(item.marker).toEqual({ x: 100, y: 60, pulsing: false });
+  });
+
+  it("puts its label below the square", () => {
+    const item = only<ImageItem>(layout(objectsOf(marker("Crypt map")), textMeasure, PX_PER_UNIT, looks({ placement: "drop", pulsing: false })));
+
+    expect(item.label).toMatchObject({ text: "Crypt map", x: item.center.x });
+    expect(item.label!.y).toBeGreaterThan(item.corners[2].y);
+  });
+
+  it("is told apart from a still one in the render list", () => {
+    const objects = objectsOf(marker());
+
+    expect(pulsingMarkerIn(layout(objects, textMeasure, PX_PER_UNIT, looks({ placement: "drop", pulsing: true })))).toBe(true);
+    expect(pulsingMarkerIn(layout(objects, textMeasure, PX_PER_UNIT, looks({ placement: "drop", pulsing: false })))).toBe(false);
+    expect(pulsingMarkerIn(layout(objects, textMeasure))).toBe(false);
   });
 });

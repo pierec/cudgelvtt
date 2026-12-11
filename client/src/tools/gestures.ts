@@ -12,6 +12,7 @@ import { panBy } from "../domain/view";
 import { newId } from "../domain/sync";
 import type { BoardObject, ImageProps, LabelOffset, LineObject, LineProps, NewObject, ObjectOpDraft, ObjectPatch, OutlineProps, PatchField, Point, UpdateOpDraft } from "../domain/wire";
 import { updateOf } from "../domain/wire";
+import type { RenderItem } from "../render/layout";
 import { HANDLE_REACH } from "../render/pick";
 import type { Gesture, GestureOverlay, PointerAt, Tool, ToolContext } from "./context";
 import { entryUnder, labelEntryUnder, lineBendUnder, lineEndUnder, polygonHandleUnder, resizeHandleUnder, selectedFrameInteriorUnder, selectedLabelUnder } from "./handles";
@@ -331,28 +332,54 @@ function moveGesture(ctx: ToolContext, pressed: Point): Gesture | null {
 }
 
 // Moving an image placeholder before its add op is issued changes its preview and its final box, and sends no op
-// ([UI-5e]). Once the op is issued the ordinary move gesture takes over, whose edits are updates ([UI-24q]).
+// ([UI-5e]). Once the op is issued the ordinary move gesture takes over, whose edits are updates ([UI-24q]). A
+// drop-point marker moves its point, snapped as an image's corner snaps ([UI-99g]); if its box arrives mid-drag, the box
+// goes on from where it appeared, keeping the point it holds under the pointer ([UI-99i]).
 function imageAddGesture(ctx: ToolContext, pressed: Point): Gesture | null {
   const hit = entryUnder(ctx, pressed);
-  const shown = hit ? ctx.shown.get(hit.id) : undefined;
-  if (!shown || !ctx.isImageAdd(shown.id)) {
+  const id = hit && ctx.isImageAdd(hit.id) ? hit.id : undefined;
+  const pressedOn = id === undefined ? undefined : ctx.shown.get(id);
+  if (id === undefined || !pressedOn) {
     return null;
   }
 
-  const { z: _z, ...object } = shown;
-  const anchor = worldAnchor(object, ctx.shown);
-  const grab = { x: pressed.x - anchor.x, y: pressed.y - anchor.y };
+  const grabOf = (object: BoardObject, at: Point): Point => {
+    const anchor = worldAnchor(object, ctx.shown);
+
+    return { x: at.x - anchor.x, y: at.y - anchor.y };
+  };
+
+  let marker = isMarkerEntry(hit);
+  let pointer = pressed;
+  let grab = grabOf(pressedOn, pressed);
 
   return {
     guide: () => SQUARE_GUIDE,
     move(moved) {
-      const to = { x: moved.world.x - grab.x, y: moved.world.y - grab.y };
+      const shown = ctx.shown.get(id);
+      if (!shown) {
+        return;
+      }
 
-      ctx.moveImageAdd(object.id, { ...object, ...dropPatch(object, to, ctx.shown, ctx.grid()) } as NewObject);
+      if (marker && !isMarkerEntry(ctx.entryOf(id))) {
+        marker = false;
+        grab = grabOf(shown, pointer);
+      }
+
+      pointer = moved.world;
+      const { z: _z, ...object } = shown;
+      const to = { x: pointer.x - grab.x, y: pointer.y - grab.y };
+      const landed = marker ? gridPoint(to, snapPeriod("image", ctx.grid())) : dropPatch(object, to, ctx.shown, ctx.grid());
+
+      ctx.moveImageAdd(id, { ...object, ...landed } as NewObject);
     },
 
     release: () => [],
   };
+}
+
+function isMarkerEntry(entry: RenderItem | undefined): boolean {
+  return entry?.kind === "image" && entry.marker !== undefined;
 }
 
 // A drag that starts where a click hits no object selects the objects it encloses, or with Shift held adds them to

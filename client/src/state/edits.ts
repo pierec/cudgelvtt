@@ -34,7 +34,7 @@ export interface EditsPieces {
   sync: EditsSync;
   board: EditsBoard;
   selection: Selection;
-  images: Pick<ImageAdds, "isPlaceholder">;
+  images: Pick<ImageAdds, "isPlaceholder" | "cancel" | "edit">;
   // The grid period what this member places now snaps to ([UI-8b]).
   grid: () => number;
 }
@@ -78,9 +78,12 @@ export class Edits {
     this.patches([{ object, patch }]);
   }
 
-  // Patches several objects as one action ([SYNC-12]).
+  // Patches several objects as one action ([SYNC-12]). An image add whose op is not yet issued takes its patch itself,
+  // to carry in that op, and nothing is sent for it ([UI-5l]).
   patches(changes: readonly Patching[]): void {
-    this.submit(changes.map(({ object, patch }) => updateOf(object, patch)));
+    const sent = changes.filter(({ object, patch }) => !this.editedImageAdd(object.id, patch));
+
+    this.submit(sent.map(({ object, patch }) => updateOf(object, patch)));
   }
 
   commitProps(id: string, change: object): void {
@@ -145,10 +148,19 @@ export class Edits {
     this.patches(reordered.map(({ id, z }) => ({ object: selected.find((object) => object.id === id)!, patch: { z } })));
   }
 
-  // Deletes the selection with one `delete` per object, in one action ([UI-7b], [SYNC-12]).
+  // Deletes the selection with one `delete` per object, in one action ([UI-7b], [SYNC-12]); an image add whose op is
+  // not yet issued is cancelled instead, sending nothing ([UI-5h]).
   deleteSelection(): void {
-    const ids = this.selection.ids.filter((selected) => !this.pendingDeletes.has(selected) && !this.images.isPlaceholder(selected));
-    if (this.sync.submitAction(ids.map((id) => ({ type: "delete", id }))) === null) {
+    const selected = this.selection.ids.filter((id) => !this.pendingDeletes.has(id));
+    const cancelled = selected.filter((id) => this.images.isPlaceholder(id));
+    const ids = selected.filter((id) => !cancelled.includes(id));
+    const opId = this.sync.submitAction(ids.map((id) => ({ type: "delete", id })));
+
+    for (const id of cancelled) {
+      this.images.cancel(id);
+    }
+
+    if (opId === null) {
       return;
     }
 
@@ -157,9 +169,13 @@ export class Edits {
     }
   }
 
-  // The selected objects as a copy; with nothing selected there is none and the clipboard stays ([UI-34], [UI-34c]).
+  // The selected objects as a copy, leaving out every image add whose op is not yet issued, selected or inside a
+  // copied room or frame; with nothing else selected there is none and the clipboard stays ([UI-34], [UI-34c],
+  // [UI-5m], [UI-5n]).
   copySelection(): Clipping | null {
-    return copyOf(this.selection.ids, this.board.shown);
+    const issued = new Map([...this.board.shown].filter(([id]) => !this.images.isPlaceholder(id)));
+
+    return copyOf(this.selection.ids, issued);
   }
 
   // Duplicates the selection as a paste with no pointer: one grid step right and down, one undo step, and the
@@ -190,8 +206,10 @@ export class Edits {
   }
 
   // Sends what a gesture came to as one action, selecting its adds at the gesture's end and keeping the gesture's
-  // preview until it settles ([UI-24k], [SYNC-8], [SYNC-12], [SYNC-7b]); the op's id, or null when it sent nothing.
-  submitGesture(drafts: readonly ObjectOpDraft[], preview: Preview | null): string | null {
+  // preview until it settles ([UI-24k], [SYNC-8], [SYNC-12], [SYNC-7b]); the op's id, or null when it sent nothing. An
+  // image add whose op is not yet issued takes its update itself, as `patches` gives it ([UI-5l]).
+  submitGesture(issued: readonly ObjectOpDraft[], preview: Preview | null): string | null {
+    const drafts = issued.filter((op) => op.type !== "update" || !this.editedImageAdd(op.id, op.patch));
     const opId = this.sync.submitAction(drafts);
 
     if (preview) {
@@ -207,5 +225,16 @@ export class Edits {
     }
 
     return opId;
+  }
+
+  // Gives `patch` to the image add `id` when its op is not yet issued: whether it took it.
+  private editedImageAdd(id: string, patch: ObjectPatch): boolean {
+    if (!this.images.isPlaceholder(id)) {
+      return false;
+    }
+
+    this.images.edit(id, patch);
+
+    return true;
   }
 }
