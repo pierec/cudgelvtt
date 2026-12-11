@@ -3586,6 +3586,28 @@ def _(vtt: Vtt, who: str):
     page.settle()
 
 
+EDITS_PAUSED_NOTICE = "Edits are paused until the connection returns."
+
+
+@when(rx("{who}'s held upload is answered", who=WHO()))
+def _(vtt: Vtt, who: str):
+    """Lets the held upload reach the server and waits for its answer and the paused notice its refused add shows ([SYNC-15])."""
+    page = page_of(vtt, who)
+    expect_eventually(lambda: page.held_uploads() > 0, RECEIVE_SECONDS, f"{who}'s upload waiting to be sent")
+    page.release_uploads()
+
+    def answered() -> bool:
+        uploads = page.upload_requests(since_mark=False)
+        return bool(uploads) and all(upload["end"] is not None for upload in uploads)
+
+    expect_eventually(answered, RECEIVE_SECONDS, f"{who}'s held upload being answered")
+
+    def paused_notice() -> bool:
+        return any(EDITS_PAUSED_NOTICE.casefold() in message.casefold() for message in page.notice_messages())
+
+    expect_eventually(paused_notice, RECEIVE_SECONDS, f"{who} seeing the paused notice; shown: {page.notice_messages()}")
+
+
 @when(rx("{who} drops a {width} by {height} image at {at}", who=WHO(), width=INT("width"), height=INT("height"), at=POINT()))
 @given(rx("{who} dropped a {width} by {height} image at {at}", who=WHO(), width=INT("width"), height=INT("height"), at=POINT()))
 def _(vtt: Vtt, who: str, width: int, height: int, x: float, y: float):
