@@ -1443,6 +1443,43 @@ Feature: User interface
     When Alice's held upload goes through
     Then the selection is still "A"
 
+  @UI-5g @ui
+  Scenario: A pasted image finished while edits are paused leaves no placeholder
+    Given Alice has a 400 by 200 image on the clipboard
+    And Alice's next upload is held
+    And Alice pressed Ctrl+V with the pointer at (150, 100)
+    And Alice's connection was lost
+    When Alice's held upload is answered
+    Then Alice's render list holds no image
+
+  @UI-5g @ui
+  Scenario: A dropped image finished while edits are paused leaves no placeholder
+    Given Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's connection was lost
+    When Alice's held upload is answered
+    Then Alice's render list holds no image
+
+  @UI-5g @UI-24n @ui
+  Scenario: An image finished while edits are paused restores the earlier selection
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice has a 400 by 200 image on the clipboard
+    And Alice's next upload is held
+    And Alice pressed Ctrl+V with the pointer at (150, 100)
+    And Alice's connection was lost
+    When Alice's held upload is answered
+    Then the selection is still "A"
+
+  @UI-74e @UI-70c @ui
+  Scenario: An image finished while edits are paused leaves no unconfirmed chip
+    Given Alice has a 400 by 200 image on the clipboard
+    And Alice's next upload is held
+    And Alice pressed Ctrl+V with the pointer at (150, 100)
+    And Alice's connection was lost
+    When Alice's held upload is answered
+    Then Alice's top bar shows no unconfirmed chip
+
   @UI-24l @ui
   Scenario: A click after a placement keeps its own selection
     Given a note "A" at (10, 10) sized 40 by 40
