@@ -4,7 +4,6 @@ import { createPreview, newImage } from "../src/domain/model";
 import type { ObjectOpDraft } from "../src/domain/wire";
 import { Board } from "../src/state/board.svelte";
 import { Edits } from "../src/state/edits";
-import { PendingImages } from "../src/state/pending-images.svelte";
 import { Selection } from "../src/state/selection.svelte";
 import { EDITS_PAUSED } from "../src/state/sync.svelte";
 import { note, objectsOf, room } from "./domain-fixtures";
@@ -19,15 +18,13 @@ describe("the edits", () => {
   let sync: FakeSync;
   let board: Board;
   let selection: Selection;
-  let images: PendingImages;
   let edits: Edits;
 
   beforeEach(() => {
     sync = fakeSync();
     board = new Board(sync, textMeasure);
     selection = new Selection();
-    images = new PendingImages(board, sync);
-    edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, images, grid: () => 20 });
+    edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, images: { isPlaceholder: () => false }, grid: () => 20 });
     sync.snapshotOf(room("r", 0, 0, 40, 40), room("s", 100, 0, 40, 40), note("n", 0, 100));
   });
 
@@ -236,12 +233,11 @@ describe("the edits", () => {
     expect(selection.ids).toEqual(["d"]);
   });
 
-  it("leaves the selection alone for an add under an action begun before it", () => {
+  it("leaves the selection alone for an add that takes none of it", () => {
     const placed = room("p", 200, 0, 40, 40);
-    const action = selection.beginAdding();
     selection.select(["r"]);
 
-    edits.submit([{ type: "add", object: placed }], action);
+    edits.submit([{ type: "add", object: placed }], []);
 
     expect(selection.ids).toEqual(["r"]);
   });

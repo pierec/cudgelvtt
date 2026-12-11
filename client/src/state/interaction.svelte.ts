@@ -5,16 +5,17 @@
 import { GRID_PERIOD, SQUARE_GUIDE } from "../domain/geometry";
 import type { GridGuide } from "../domain/geometry";
 import { hexGuideOf } from "../domain/hex";
-import type { ImageSize } from "../domain/image-add";
+import { droppedImageAdd, pastedImageAdd } from "../domain/image-add";
 import { hexToolGuide } from "../domain/model";
 import type { Style } from "../domain/model";
 import { rulerDistance, rulerEnd, rulerText } from "../domain/ruler";
 import type { RulerMeasure } from "../domain/ruler";
+import { newId } from "../domain/sync";
 import { screenToWorld, worldToScreen } from "../domain/view";
 import type { BeckonTarget, ObjectOpDraft, Point } from "../domain/wire";
 import type { Handle } from "../render/handles";
 import type { LabelText, Overlay, RulerShown } from "../render/overlay";
-import { clickWithTool, doubleClickToSelect, pasteImage, placeImage } from "../tools/clicks";
+import { clickWithTool, doubleClickToSelect } from "../tools/clicks";
 import { ONE_SHOT_TOOLS } from "../tools/context";
 import type { Gesture, GestureOverlay, Modifiers, PointerAt, Tool, ToolContext } from "../tools/context";
 import { panGesture, toolGesture } from "../tools/gestures";
@@ -23,7 +24,7 @@ import { drawnOn, finishPolygon } from "../tools/polygon";
 import type { Drawing } from "../tools/polygon";
 import type { Board } from "./board.svelte";
 import type { Edits } from "./edits";
-import type { PendingImages } from "./pending-images.svelte";
+import type { ImageAdds } from "./image-adds.svelte";
 import type { Selection } from "./selection.svelte";
 import { createEmitter } from "./emitter";
 import type { Listenable } from "./emitter";
@@ -46,12 +47,11 @@ export interface NoteRequested {
 
 export interface InteractionPieces {
   chamberPath: string;
-  sync: Pick<Sync, "model" | "refuse" | "upload">;
+  sync: Pick<Sync, "model">;
   board: Pick<Board, "shown" | "renderList" | "entryOf" | "view" | "scale" | "dotRadius" | "changeView" | "boardWithout" | "holdPreview" | "refresh">;
-  selection: Pick<Selection, "ids" | "select" | "toggle" | "beginAdding" | "placed">;
+  selection: Pick<Selection, "ids" | "select" | "toggle">;
   edits: Pick<Edits, "submit" | "paste" | "submitGesture">;
-  images: Pick<PendingImages, "hold" | "isPlaceholder" | "move" | "objectOf">;
-  imageSize: (file: Blob) => Promise<ImageSize>;
+  images: Pick<ImageAdds, "add" | "isPlaceholder" | "move">;
   beckon: (target: BeckonTarget) => void;
 }
 
@@ -361,12 +361,13 @@ export class Interaction {
     this.#drawing = null;
   }
 
+  // A dropped image lands at the drop ([UI-5]), a pasted one centered on `at` ([UI-5b]).
   dropImage(file: Blob, at: Point): Promise<void> {
-    return placeImage(this.context(NO_MODIFIERS), file, at);
+    return this.pieces.images.add(file, (size) => droppedImageAdd(newId(), size, at, this.pieces.board.shown, this.grid()));
   }
 
   pasteImage(file: Blob, at: Point): Promise<void> {
-    return pasteImage(this.context(NO_MODIFIERS), file, at);
+    return this.pieces.images.add(file, (size) => pastedImageAdd(newId(), size, at, this.pieces.board.shown, this.grid()));
   }
 
   private gestureOverlay(): GestureOverlay | null {
@@ -399,7 +400,7 @@ export class Interaction {
   }
 
   private context(mods: Modifiers): ToolContext {
-    const { chamberPath, sync, board, selection, edits, images, imageSize, beckon } = this.pieces;
+    const { chamberPath, sync, board, selection, edits, images, beckon } = this.pieces;
 
     return {
       get shown() {
@@ -423,23 +424,12 @@ export class Interaction {
       toggle: (id) => selection.toggle(id),
       beckon,
       changeView: (change) => board.changeView(change),
-      beginAdding: () => selection.beginAdding(),
-      submit: (ops, action) => edits.submit(ops, action),
+      submit: (ops) => void edits.submit(ops),
       paste: (clipping, at) => edits.paste(clipping, chamberPath, at),
-      imageSize,
-      holdImageAdd: (placeholder, upload, send) => {
-        const held = images.hold(placeholder, upload, send);
-        selection.placed([placeholder.id]);
-
-        return held;
-      },
       isImageAdd: (id) => images.isPlaceholder(id),
       moveImageAdd: (id, object) => images.move(id, object),
-      imageAddObject: (id) => images.objectOf(id),
       boardWithout: (preview) => board.boardWithout(preview),
       requestNote: (id, caret) => this.noteRequests.emit({ id, caret }),
-      upload: (file) => sync.upload(file),
-      refused: (code) => sync.refuse(code),
       toolDone: () => this.returnToSelect(mods),
     };
   }

@@ -15,11 +15,11 @@ import { Beckons } from "./beckons.svelte";
 import { Board } from "./board.svelte";
 import { Edits } from "./edits";
 import { HeldNotes } from "./held-notes";
+import { ImageAdds } from "./image-adds.svelte";
 import { Interaction } from "./interaction.svelte";
 import { Naming } from "./naming.svelte";
 import { NoteEditor } from "./note-editor.svelte";
 import { NoticeArrivals, Notices } from "./notices.svelte";
-import { PendingImages } from "./pending-images.svelte";
 import type { Notice } from "./notices.svelte";
 import type { ChamberPorts, Storage } from "./ports";
 import { Selection } from "./selection.svelte";
@@ -32,7 +32,7 @@ export class Chamber {
   readonly chamberPath: string;
   readonly sync: Sync;
   readonly board: Board;
-  readonly pendingImages: PendingImages;
+  readonly imageAdds: ImageAdds;
   readonly edits: Edits;
   readonly notices: Notices<Notice>;
   readonly playful: Notices<PlayfulNotice>;
@@ -55,8 +55,14 @@ export class Chamber {
     this.storage = ports.storage;
     this.sync = new Sync(chamberPath, ports.fetch);
     this.board = new Board(this.sync, ports.textMeasure);
-    this.pendingImages = new PendingImages(this.board, this.sync);
-    this.edits = new Edits({ chamberPath, sync: this.sync, board: this.board, selection: this.selection, images: this.pendingImages, grid: () => this.interaction.grid() });
+    this.imageAdds = new ImageAdds({
+      sync: this.sync,
+      board: this.board,
+      selection: this.selection,
+      imageSize: ports.imageSize,
+      submit: (ops, selected) => this.edits.submit(ops, selected),
+    });
+    this.edits = new Edits({ chamberPath, sync: this.sync, board: this.board, selection: this.selection, images: this.imageAdds, grid: () => this.interaction.grid() });
     this.naming = new Naming({
       rename: (name) => this.sync.rename(name),
       storage: ports.storage,
@@ -77,8 +83,7 @@ export class Chamber {
       board: this.board,
       selection: this.selection,
       edits: this.edits,
-      images: this.pendingImages,
-      imageSize: ports.imageSize,
+      images: this.imageAdds,
       beckon: (target) => this.beckon(target),
     });
     this.unconfirmedOps = new UnconfirmedOps(this.sync, ports.timer);
@@ -114,7 +119,7 @@ export class Chamber {
     this.sync.close();
     this.unwire();
     this.board.dispose();
-    this.pendingImages.dispose();
+    this.imageAdds.dispose();
     this.edits.dispose();
     this.unconfirmedOps.dispose();
     this.notices.dispose();
@@ -152,7 +157,7 @@ export class Chamber {
     return this.board.marks({
       unconfirmed: this.unconfirmedOps.ops,
       held: this.heldNotes.ids(),
-      imageAdds: this.pendingImages.ids,
+      imageAdds: this.imageAdds.ids,
       reverting: (opId) => this.sync.reverting(opId),
     });
   }

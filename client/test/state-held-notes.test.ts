@@ -4,7 +4,6 @@ import type { NoteObject } from "../src/domain/wire";
 import { Board } from "../src/state/board.svelte";
 import { Edits } from "../src/state/edits";
 import { HeldNotes } from "../src/state/held-notes";
-import { PendingImages } from "../src/state/pending-images.svelte";
 import { Selection } from "../src/state/selection.svelte";
 import { note, room } from "./domain-fixtures";
 import { fakeSync } from "./state-fake-sync";
@@ -20,7 +19,7 @@ describe("held note text", () => {
   beforeEach(() => {
     sync = fakeSync();
     board = new Board(sync, textMeasure);
-    const edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection: new Selection(), images: new PendingImages(board, sync), grid: () => 20 });
+    const edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection: new Selection(), images: { isPlaceholder: () => false }, grid: () => 20 });
     held = new HeldNotes({ sync, board, edits });
     sync.snapshotOf(note("n", 0, 0), room("r", 100, 0, 40, 40));
   });

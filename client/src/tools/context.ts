@@ -2,13 +2,10 @@
 // commands a tool may give. `Interaction` builds it; a tool never reaches past it.
 
 import type { Clipping } from "../domain/clipboard";
-import type { ImageSize } from "../domain/image-add";
 import type { GridGuide, Objects } from "../domain/geometry";
 import type { Preview, Style } from "../domain/model";
-import type { AddingAction } from "../domain/selection-restore";
-import type { Upload } from "../domain/sync";
 import type { View } from "../domain/view";
-import type { BeckonTarget, NewObject, ObjectOpDraft, Point, UploadedImage } from "../domain/wire";
+import type { BeckonTarget, NewObject, ObjectOpDraft, Point } from "../domain/wire";
 import type { RenderItem } from "../render/layout";
 import type { Overlay } from "../render/overlay";
 
@@ -48,28 +45,16 @@ export interface ToolContext {
   // Calls the other members' attention to `target`; no edit ([BECKON-14]).
   beckon(target: BeckonTarget): void;
   changeView(change: (view: View) => void): void;
-  // An adding action begins now, though its ops go later, as an image's do after its upload ([UI-5b], [UI-5c]).
-  beginAdding(): AddingAction;
-  // Sends `ops` as one action, shown until it settles; `action` marks adds selected when it began earlier. The op's
-  // id, or null when it sent nothing.
-  submit(ops: readonly ObjectOpDraft[], action?: AddingAction): string | null;
+  // Sends `ops` as one action, shown until it settles.
+  submit(ops: readonly ObjectOpDraft[]): void;
   paste(clipping: Clipping, at: Point): void;
-  // The natural pixels of a local image file, before its upload ([UI-5d]).
-  imageSize(file: Blob): Promise<ImageSize>;
-  // Shows `placeholder` and selects it from this action ([UI-5c], [UI-24k]) while `upload` runs, then `send` issues its
-  // add. It stays until that op settles, or goes at once when either gives null ([UI-5g]).
-  holdImageAdd(placeholder: NewObject, upload: () => Promise<UploadedImage | null>, send: (image: UploadedImage) => string | null): Promise<void>;
   // The placeholder still editable before the add op is issued.
   isImageAdd(id: string): boolean;
   // Restates the placeholder's box and parent as a move before issue ([UI-5e]).
   moveImageAdd(id: string, object: NewObject): void;
-  // The placeholder's current box and id, which the add op uses ([UI-5e], [UI-24q]).
-  imageAddObject(id: string): NewObject | undefined;
   boardWithout(preview: Preview): Objects;
   // The note's text field is to take the focus once its page shows, with the caret at `caret`.
   requestNote(id: string, caret?: number): void;
-  upload(file: Blob): Promise<Upload>;
-  refused(code: string): void;
   // The tool placed or selected an object, or beckoned, which ends a one-shot tool's turn.
   toolDone(): void;
 }

@@ -1,15 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { UPLOAD_UNANSWERED } from "../src/domain/sync";
-import type { Upload } from "../src/domain/sync";
-import { clickWithTool, doubleClickToSelect, pasteImage, placeImage } from "../src/tools/clicks";
-import type { ToolContext } from "../src/tools/context";
+import { clickWithTool, doubleClickToSelect } from "../src/tools/clicks";
 import { drawnOn, finishPolygon } from "../src/tools/polygon";
 import type { Drawing } from "../src/tools/polygon";
 import { note, poi, room } from "./domain-fixtures";
 import { fakeContext } from "./tools-fake-context";
-
-const IMAGE = { file: "a.png", natural_w: 40, natural_h: 20 };
 
 describe("a click with a tool", () => {
   it("selects the object it hits with the select tool", () => {
@@ -167,99 +162,5 @@ describe("a double click with the select tool", () => {
     doubleClickToSelect(fake.ctx, { x: 10, y: 10 });
 
     expect(fake.commands).toEqual([]);
-  });
-});
-
-describe("an image", () => {
-  it("dropped shows a placeholder from the local pixels before uploading, then adds it there", async () => {
-    const fake = fakeContext([], { upload: { uploaded: IMAGE }, imageSize: { width: 400, height: 200 } });
-
-    await placeImage(fake.ctx, new Blob(), { x: 20, y: 30 });
-
-    expect(fake.commands[0]).toMatchObject({ name: "holdImageAdd", object: { kind: "image", x: 20, y: 30, w: 100, h: 50 } });
-    expect(fake.submitted()).toMatchObject([[{ type: "add", object: { kind: "image", x: 20, y: 30, w: 100, h: 50 } }]]);
-  });
-
-  it("pasted shows a placeholder centered on the point before uploading, then adds it there", async () => {
-    const fake = fakeContext([], { upload: { uploaded: IMAGE }, imageSize: { width: 400, height: 200 } });
-    const dropping = pasteImage(fake.ctx, new Blob(), { x: 20, y: 30 });
-
-    await dropping;
-
-    expect(fake.commands[0]).toMatchObject({ name: "holdImageAdd", object: { kind: "image", x: -30, y: 5, w: 100, h: 50 } });
-    expect(fake.submitted()).toMatchObject([[{ type: "add", object: { kind: "image", x: -30, y: 5, w: 100, h: 50 } }]]);
-  });
-
-  it("dropped is added under the adding action begun at the drop", async () => {
-    const fake = fakeContext([], { upload: { uploaded: IMAGE } });
-    const dropping = placeImage(fake.ctx, new Blob(), { x: 20, y: 30 });
-    const placedMeanwhile = fake.ctx.beginAdding();
-
-    await dropping;
-
-    expect(fake.commands.at(-1)).toMatchObject({ name: "submit", action: placedMeanwhile - 1 });
-  });
-
-  it("pasted is added under the adding action begun at the keypress", async () => {
-    const fake = fakeContext([], { upload: { uploaded: IMAGE } });
-    const pasting = pasteImage(fake.ctx, new Blob(), { x: 20, y: 30 });
-    const placedMeanwhile = fake.ctx.beginAdding();
-
-    await pasting;
-
-    expect(fake.commands.at(-1)).toMatchObject({ name: "submit", action: placedMeanwhile - 1 });
-  });
-
-  it("keeps the shown box when the upload reports different pixels", async () => {
-    const fake = fakeContext([], { upload: { uploaded: { file: "b.png", natural_w: 800, natural_h: 400 } }, imageSize: { width: 400, height: 200 } });
-
-    await placeImage(fake.ctx, new Blob(), { x: 20, y: 30 });
-
-    expect(fake.submitted()).toMatchObject([[{ type: "add", object: { w: 100, h: 50, props: { file: "b.png", natural_w: 800, natural_h: 400 } } }]]);
-  });
-
-  it("uses the placeholder's moved box for the add", async () => {
-    const fake = fakeContext([], { upload: { uploaded: IMAGE }, imageSize: { width: 400, height: 200 } });
-    let answer!: (upload: Upload) => void;
-    const ctx: ToolContext = { ...fake.ctx, upload: () => new Promise((resolve) => void (answer = resolve)) };
-
-    const dropping = placeImage(ctx, new Blob(), { x: 150, y: 100 });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    const [id] = fake.ctx.selection;
-    fake.ctx.moveImageAdd(id!, { ...fake.ctx.imageAddObject(id!)!, x: 170, y: 130 });
-
-    answer({ uploaded: IMAGE });
-    await dropping;
-
-    expect(fake.submitted()).toMatchObject([[{ type: "add", object: { id, x: 170, y: 130, w: 100, h: 50 } }]]);
-  });
-
-  it("ends the placeholder when the upload fails", async () => {
-    const fake = fakeContext([], { upload: { refusal: "image_too_large" } });
-
-    await placeImage(fake.ctx, new Blob(), { x: 20, y: 30 });
-
-    expect(fake.commands).toContainEqual({ name: "holdImageAdd", object: expect.objectContaining({ kind: "image" }) });
-    expect([...fake.ctx.shown.keys()]).toEqual([]);
-    expect(fake.submitted()).toEqual([]);
-  });
-
-  it("whose upload is refused is reported refused", async () => {
-    const fake = fakeContext([], { upload: { refusal: "image_too_large" } });
-
-    await placeImage(fake.ctx, new Blob(), { x: 20, y: 30 });
-
-    expect(fake.commands).toContainEqual({ name: "refused", code: "image_too_large" });
-    expect([...fake.ctx.shown.keys()]).toEqual([]);
-  });
-
-  it("whose upload went unanswered is reported unanswered", async () => {
-    const fake = fakeContext([], { upload: { unreachable: true } });
-
-    await pasteImage(fake.ctx, new Blob(), { x: 20, y: 30 });
-
-    expect(fake.commands).toContainEqual({ name: "refused", code: UPLOAD_UNANSWERED });
-    expect([...fake.ctx.shown.keys()]).toEqual([]);
   });
 });

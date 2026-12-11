@@ -125,7 +125,7 @@
     onkeydown={revertName}
   />
   <span class="member-controls">
-    <UnconfirmedChip count={chamber.unconfirmedOps.count + chamber.pendingImages.count} />
+    <UnconfirmedChip count={chamber.unconfirmedOps.count + chamber.imageAdds.count} />
     <button type="button" data-part="help" aria-haspopup="dialog" use:keepsKeyboard onclick={() => (helping = true)}>help</button>
     <button type="button" id="rename" onclick={() => chamber.naming.renameSelf(ownName(chamber.sync.model))}>rename</button>
     <Roster peers={chamber.sync.peers} />

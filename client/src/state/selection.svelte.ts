@@ -4,7 +4,6 @@
 
 import { sentOps } from "../domain/batch";
 import type { Objects } from "../domain/geometry";
-import type { AddingAction } from "../domain/selection-restore";
 import { SelectionRestore } from "../domain/selection-restore";
 import type { Outcome } from "../domain/sync";
 import type { SubmittedOp } from "../domain/wire";
@@ -20,7 +19,6 @@ export class Selection {
 
   private readonly changes = createEmitter<SelectionChanged>();
   private readonly restore = new SelectionRestore();
-  private actions = 0;
 
   readonly changed: Listenable<SelectionChanged> = this.changes;
 
@@ -41,13 +39,6 @@ export class Selection {
 
   clear(): void {
     this.select([]);
-  }
-
-  // Marks an adding action that begins before its objects can be sent, as an image's does at its drop.
-  beginAdding(): AddingAction {
-    this.actions += 1;
-
-    return this.actions;
   }
 
   // A placing action takes the selection, keeping what it replaced for as long as its adds are selected.

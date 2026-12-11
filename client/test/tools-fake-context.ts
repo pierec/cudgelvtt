@@ -2,21 +2,15 @@
 // shows over it, and every command the tools give recorded in order.
 
 import type { Clipping } from "../src/domain/clipboard";
-import type { ImageSize } from "../src/domain/image-add";
 import type { Objects } from "../src/domain/geometry";
 import { createPreview, previewedObjects } from "../src/domain/model";
 import type { Preview, Style } from "../src/domain/model";
-import type { AddingAction } from "../src/domain/selection-restore";
-import type { Upload } from "../src/domain/sync";
 import { createView, viewScale } from "../src/domain/view";
 import type { View } from "../src/domain/view";
 import type { BeckonTarget, BoardObject, NewObject, ObjectOpDraft, Point } from "../src/domain/wire";
 import { layout } from "../src/render/layout";
 import type { RenderItem } from "../src/render/layout";
 import { POINT_DOT_RADIUS } from "../src/render/style";
-import { createEmitter } from "../src/state/emitter";
-import { PendingImages } from "../src/state/pending-images.svelte";
-import type { Settled } from "../src/state/sync.svelte";
 import type { ToolContext } from "../src/tools/context";
 import { objectsOf } from "./domain-fixtures";
 
@@ -26,37 +20,25 @@ export interface FakeContextOptions {
   selection?: readonly string[];
   grid?: number;
   style?: Style;
-  upload?: Upload;
-  imageSize?: ImageSize;
 }
 
 export type Command =
   | { name: "select"; ids: readonly string[] }
   | { name: "toggle"; id: string }
   | { name: "beckon"; target: BeckonTarget }
-  | { name: "submit"; ops: readonly ObjectOpDraft[]; action?: AddingAction }
+  | { name: "submit"; ops: readonly ObjectOpDraft[] }
   | { name: "paste"; clipping: Clipping; at: Point }
-  | { name: "holdImageAdd"; object: NewObject }
   | { name: "moveImageAdd"; id: string; object: NewObject }
   | { name: "requestNote"; id: string; caret?: number }
-  | { name: "refused"; code: string }
   | { name: "toolDone" };
 
-export function fakeContext(objects: readonly BoardObject[], { selection = [], grid = 0, style = {}, upload = { unreachable: true }, imageSize = { width: 40, height: 20 } }: FakeContextOptions = {}) {
+export function fakeContext(objects: readonly BoardObject[], { selection = [], grid = 0, style = {} }: FakeContextOptions = {}) {
   const committed = objectsOf(...objects);
   const previews: Preview[] = [];
   const commands: Command[] = [];
   let selected = [...selection];
   let view: View = createView();
-  let actions = 0;
-  const images = new PendingImages(
-    {
-      keepPreview: (preview) => void previews.push(preview),
-      dropPreview: (preview) => void previews.splice(previews.indexOf(preview), 1),
-      refresh: () => {},
-    },
-    { settled: createEmitter<Settled>() },
-  );
+  const imageAdds = new Set<string>();
 
   const shown = (): Objects => previewedObjects(committed, previews);
   const renderList = (): RenderItem[] => layout(shown(), textMeasure, viewScale(view));
@@ -93,40 +75,16 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
       change(changed);
       view = changed;
     },
-    beginAdding() {
-      actions += 1;
-
-      return actions;
-    },
-    submit(ops, action) {
-      commands.push(action === undefined ? { name: "submit", ops } : { name: "submit", ops, action });
-
-      return `op-${commands.length}`;
-    },
+    submit: (ops) => void commands.push({ name: "submit", ops }),
     paste: (clipping, at) => void commands.push({ name: "paste", clipping, at }),
-    imageSize: () => Promise.resolve(imageSize),
-    holdImageAdd(placeholder, upload, send) {
-      const held = images.hold(placeholder, upload, send);
-      selected = [placeholder.id];
-      commands.push({ name: "holdImageAdd", object: placeholder });
-      commands.push({ name: "select", ids: [placeholder.id] });
-
-      return held;
-    },
-    isImageAdd: (id) => images.isPlaceholder(id),
-    moveImageAdd: (id, object) => {
-      images.move(id, object);
-      commands.push({ name: "moveImageAdd", id, object });
-    },
-    imageAddObject: (id) => images.objectOf(id),
+    isImageAdd: (id) => imageAdds.has(id),
+    moveImageAdd: (id, object) => void commands.push({ name: "moveImageAdd", id, object }),
     boardWithout: (preview) =>
       previewedObjects(
         committed,
         previews.filter((each) => each !== preview),
       ),
     requestNote: (id, caret) => void commands.push({ name: "requestNote", id, caret }),
-    upload: () => Promise.resolve(upload),
-    refused: (code) => void commands.push({ name: "refused", code }),
     toolDone: () => void commands.push({ name: "toolDone" }),
   };
 
@@ -137,6 +95,14 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
     receive: (object: BoardObject) => void committed.set(object.id, object),
     // Shows `preview` over the board, as the board shows a gesture's.
     show: (preview: Preview) => void previews.push(preview),
+    // Shows `placeholder` as an image still uploading, selected.
+    holdImageAdd(placeholder: NewObject) {
+      const preview = createPreview();
+      preview.adds.set(placeholder.id, placeholder);
+      previews.push(preview);
+      imageAdds.add(placeholder.id);
+      selected = [placeholder.id];
+    },
     submitted: (): ObjectOpDraft[][] => commands.flatMap((command) => (command.name === "submit" ? [[...command.ops]] : [])),
   };
 }

@@ -1,14 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { UPLOAD_UNANSWERED } from "../src/domain/sync";
-import type { Upload } from "../src/domain/sync";
 import { SQUARE_GUIDE } from "../src/domain/geometry";
 import { screenToWorld, zoomByFactor } from "../src/domain/view";
 import type { BeckonTarget, HexObject, Point } from "../src/domain/wire";
 import { Board } from "../src/state/board.svelte";
 import { Edits } from "../src/state/edits";
+import { ImageAdds } from "../src/state/image-adds.svelte";
 import { Interaction } from "../src/state/interaction.svelte";
-import { PendingImages } from "../src/state/pending-images.svelte";
 import { Selection } from "../src/state/selection.svelte";
 import type { Modifiers, PointerAt } from "../src/tools/context";
 import { note, room } from "./domain-fixtures";
@@ -24,30 +22,33 @@ describe("the interaction", () => {
   let sync: FakeSync;
   let board: Board;
   let selection: Selection;
-  let images: PendingImages;
+  let images: ImageAdds;
   let edits: Edits;
   let interaction: Interaction;
   let heard: string[];
   let beckoned: BeckonTarget[];
-  let upload: Upload;
 
   beforeEach(() => {
     sync = fakeSync();
     board = new Board(sync, textMeasure);
     selection = new Selection();
-    images = new PendingImages(board, sync);
+    images = new ImageAdds({
+      sync: { settled: sync.settled, refuse: sync.refuse, upload: async () => ({ uploaded: { file: "a.png", natural_w: 400, natural_h: 200 } }) },
+      board,
+      selection,
+      imageSize: async () => ({ width: 400, height: 200 }),
+      submit: (ops, selected) => edits.submit(ops, selected),
+    });
     edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, images, grid: () => interaction.grid() });
     heard = [];
     beckoned = [];
-    upload = { unreachable: true };
     interaction = new Interaction({
       chamberPath: "/c/crypt",
-      sync: { model: sync.model, refuse: sync.refuse, upload: () => Promise.resolve(upload) },
+      sync,
       board,
       selection,
       edits,
       images,
-      imageSize: async () => ({ width: 400, height: 200 }),
       beckon: (target) => void beckoned.push(target),
     });
     interaction.noteRequested.on(({ id }) => void heard.push(`request ${id}`));
@@ -611,17 +612,15 @@ describe("the interaction", () => {
     });
   });
 
-  it("reports a refused image upload", async () => {
-    upload = { refusal: "image_too_large" };
+  it("adds a dropped image at the drop", async () => {
+    await interaction.dropImage(new Blob(), { x: 20, y: 30 });
 
-    await interaction.dropImage(new Blob(), { x: 0, y: 0 });
-
-    expect(sync.refusals).toEqual(["image_too_large"]);
+    expect(sync.actions.map(({ ops }) => ops)).toMatchObject([[{ type: "add", object: { kind: "image", x: 20, y: 30, w: 100, h: 50 } }]]);
   });
 
-  it("reports an image upload that went unanswered, which is not retried", async () => {
-    await interaction.pasteImage(new Blob(), { x: 0, y: 0 });
+  it("adds a pasted image centered on the point", async () => {
+    await interaction.pasteImage(new Blob(), { x: 20, y: 30 });
 
-    expect(sync.refusals).toEqual([UPLOAD_UNANSWERED]);
+    expect(sync.actions.map(({ ops }) => ops)).toMatchObject([[{ type: "add", object: { kind: "image", x: -30, y: 5, w: 100, h: 50 } }]]);
   });
 });

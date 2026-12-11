@@ -5,12 +5,11 @@ import { copyOf, holdsImage, pasted } from "../domain/clipboard";
 import type { Clipping } from "../domain/clipboard";
 import { changedProps, createPreview } from "../domain/model";
 import type { Preview } from "../domain/model";
-import type { AddingAction } from "../domain/selection-restore";
 import { newId } from "../domain/sync";
 import type { BoardObject, NewObject, ObjectOpDraft, ObjectPatch, Point, Props } from "../domain/wire";
 import { updateOf } from "../domain/wire";
 import type { Board } from "./board.svelte";
-import type { PendingImages } from "./pending-images.svelte";
+import type { ImageAdds } from "./image-adds.svelte";
 import { reorderedZ } from "./reorder";
 import { selectedObjects } from "./selected";
 import type { Selection } from "./selection.svelte";
@@ -35,7 +34,7 @@ export interface EditsPieces {
   sync: EditsSync;
   board: EditsBoard;
   selection: Selection;
-  images: Pick<PendingImages, "isPlaceholder">;
+  images: Pick<ImageAdds, "isPlaceholder">;
   // The grid period what this member places now snaps to ([UI-8b]).
   grid: () => number;
 }
@@ -107,10 +106,9 @@ export class Edits {
 
   // Sends adds and updates as one action, each shown until the op is echoed or refused, and takes the adds into the
   // selection at the action, before its answer or any echo ([UI-24k], [UI-24r]); the op's id, or null when it sent
-  // nothing. An adding action begun earlier, before its objects can be sent, is given as `action`: those objects were
-  // selected at its beginning, not here ([UI-5b], [UI-5c]). `selected` narrows the adds that take the selection, as when
-  // a pasted room carries its children ([UI-34i]).
-  submit(ops: readonly ObjectOpDraft[], action?: AddingAction, selected?: readonly string[]): string | null {
+  // nothing. `selected` narrows the adds that take the selection, as when a pasted room carries its children
+  // ([UI-34i]), or when they were selected before they could be sent ([UI-5b], [UI-5c]).
+  submit(ops: readonly ObjectOpDraft[], selected?: readonly string[]): string | null {
     const preview = createPreview();
 
     for (const op of ops) {
@@ -130,7 +128,7 @@ export class Edits {
 
     const adds = selected ?? ops.flatMap((op) => (op.type === "add" ? [op.object.id] : []));
 
-    if (action === undefined && adds.length > 0) {
+    if (adds.length > 0) {
       this.selection.placed(adds);
     }
 
@@ -187,7 +185,6 @@ export class Edits {
 
     this.submit(
       paste.objects.map((object) => ({ type: "add", object })),
-      undefined,
       paste.selection,
     );
   }

@@ -136,9 +136,9 @@ describe("the select tool's gestures", () => {
   });
 
   it("leaves a pending image's corner drag inert", () => {
-    const fake = fakeContext([], { imageSize: { width: 400, height: 200 } });
+    const fake = fakeContext([]);
     const placeholder = droppedImageAdd("i", { width: 400, height: 200 }, { x: 0, y: 0 }, objectsOf(), 0);
-    void fake.ctx.holdImageAdd(placeholder, () => new Promise(() => {}), () => null);
+    fake.holdImageAdd(placeholder);
     const corner = handleAt(fake, "corner", 2);
 
     const gesture = drag(fake, "select", corner, { x: corner.x + 20, y: corner.y + 10 });
@@ -146,8 +146,7 @@ describe("the select tool's gestures", () => {
     expect(gesture.preview).toBeUndefined();
     expect(gesture.overlay?.()).toBeUndefined();
     expect(gesture.release(NO_MODIFIERS)).toEqual([]);
-    expect(fake.ctx.imageAddObject("i")).toMatchObject({ x: 0, y: 0, w: 100, h: 50 });
-    expect(fake.commands.filter((command) => command.name === "submit")).toEqual([]);
+    expect(fake.commands).toEqual([]);
   });
 
   it("moves every selected object with the one dragged", () => {

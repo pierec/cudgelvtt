@@ -1,7 +1,4 @@
 // The selection a placing action replaced, held until its adds go away or the member selects again ([UI-24n]).
-// An action begun before its objects are sent, as an image's is at its drop, is marked with an `AddingAction`.
-
-export type AddingAction = number;
 
 export class SelectionRestore {
   private readonly byAdd = new Map<string, readonly string[]>();

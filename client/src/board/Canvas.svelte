@@ -109,7 +109,7 @@
   });
 
   $effect(() => {
-    void [chamber.board.view, chamber.board.renderList, chamber.board.shown, chamber.selection.ids, chamber.interaction.overlay, chamber.interaction.guide, chamber.beckons.lights, chamber.unconfirmedOps.ops, chamber.pendingImages.count];
+    void [chamber.board.view, chamber.board.renderList, chamber.board.shown, chamber.selection.ids, chamber.interaction.overlay, chamber.interaction.guide, chamber.beckons.lights, chamber.unconfirmedOps.ops, chamber.imageAdds.count];
     paint();
   });
   const ruler = $derived(chamber.interaction.ruler());

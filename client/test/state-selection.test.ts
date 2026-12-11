@@ -93,16 +93,6 @@ describe("the selection", () => {
     expect(changes).toEqual([["r"], ["a", "b"]]);
   });
 
-  it("leaves the selection alone while an adding action only begins", () => {
-    const { selection, changes } = watched();
-    selection.select(["r"]);
-
-    selection.beginAdding();
-
-    expect(selection.ids).toEqual(["r"]);
-    expect(changes).toHaveLength(1);
-  });
-
   it("keeps the placed selection when its op is echoed", () => {
     const { selection } = watched();
     selection.select(["r"]);
