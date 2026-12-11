@@ -1383,15 +1383,171 @@ Feature: User interface
     Then the pending image is the new image
     And the new image is at (170, 130) in Alice's model
 
-  @UI-5f @ui
-  Scenario: Delete leaves a placeholder alone
+  @UI-5h @UI-70c @ui
+  Scenario: Deleting a pending image sends nothing
     Given Alice's next upload is held
     And Alice dropped a 400 by 200 image at (150, 100)
     And Alice's selection holds the pending image
     When Alice presses Backspace
-    Then the selection is "the pending image"
-    And Alice sent no op during the gesture
-    And Alice's render list includes "the pending image"
+    Then Alice sent no op during the gesture
+    And Alice's render list holds no image
+    And Alice has no notices
+    And Alice's top bar shows no unconfirmed chip
+
+  @UI-5h @UI-24n @ui
+  Scenario: Deleting a pending image restores the earlier selection
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice presses Backspace
+    Then the selection is still "A"
+
+  @UI-5h @ui
+  Scenario: A marker deleted before its read finishes leaves nothing
+    Given Alice's image file reads are held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice presses Backspace
+    And Alice's held image reads finish
+    Then Alice sent no upload during the gesture
+    And Alice's render list holds no image
+
+  @UI-5i @ui
+  Scenario: Deleting a pending image cancels its upload
+    Given Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice presses Backspace
+    Then Alice's held upload was cancelled
+
+  @UI-5j @ui
+  Scenario: An unreadable image shows a notice
+    When Alice drops a text file named map.png on the canvas
+    Then Alice sees a notice saying "That image could not be read."
+    And Alice sent no upload during the gesture
+    And Alice's render list holds no image
+    And Alice's top bar shows no unconfirmed chip
+
+  @UI-5j @UI-24n @ui
+  Scenario: A failed image read restores the earlier selection
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice's image file reads are held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice's held image reads fail
+    Then the selection is still "A"
+
+  @UI-5k @ui
+  Scenario Outline: A photo turned by its orientation keeps its upright box
+    Given Alice's next upload is held
+    When Alice drops a 300 by 200 <format> turned a quarter turn at (150, 100)
+    Then Alice's selection holds the pending image
+    And Alice's pending image is at (150, 100) sized 50 by 75
+
+    Examples:
+      | format |
+      | JPEG   |
+      | PNG    |
+
+  @UI-5l @UI-29 @ui
+  Scenario: A label typed on a pending image travels in its add
+    Given Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice types label "Cellar" in the popover
+    And Alice's held upload goes through
+    Then "the pending image" has label "Cellar" in Alice's model
+    And Alice sent exactly 1 op during the gesture
+
+  @UI-5l @UI-30 @ui
+  Scenario: A label dragged on a pending image travels in its add
+    Given Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    And Alice typed label "Cellar" in the popover
+    When Alice drags the label of "the pending image" by (20, 10)
+    And Alice's held upload goes through
+    Then "the pending image" has label offset (20, 10) in Alice's model
+    And Alice sent exactly 1 op during the gesture
+
+  @UI-5l @ui
+  Scenario: Sending a pending image to the back travels in its add
+    Given a note "A" at (100, 100) sized 40 by 40
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice clicks back in the popover
+    And Alice's held upload goes through
+    Then Alice's draw order is "the pending image, A"
+    And Alice sent exactly 1 op during the gesture
+
+  @UI-5m @ui
+  Scenario: Copying a pending image keeps the earlier copy
+    Given a note "A" at (40, 40) sized 40 by 40
+    And Alice selected "A"
+    And Alice pressed Ctrl+C
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    And Alice pressed Ctrl+C
+    When Alice presses Ctrl+V with the pointer at (300, 100)
+    Then the new note has size 40 by 40 in Alice's model
+
+  @UI-5m @ui
+  Scenario: Copying a pending image with a note copies only the note
+    Given a note "A" at (40, 40) sized 40 by 40
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    And Alice selected "A, the pending image"
+    When Alice presses Ctrl+C
+    And Alice presses Ctrl+V with the pointer at (300, 150)
+    Then Alice's model holds 2 objects
+    And Alice has no notices
+
+  @UI-5n @ui
+  Scenario: Duplicating a pending image adds nothing
+    Given Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice presses Ctrl+D
+    Then Alice sent no op during the gesture
+    And Alice has no notices
+
+  @UI-5o @ui
+  Scenario Outline: A dropped file the board cannot take is refused
+    When Alice drops <file> on the canvas
+    Then Alice sees a notice saying "Only PNG, JPEG, WebP and GIF images can be added."
+    And Alice sent no upload during the gesture
+    And Alice's render list holds no image
+    And Alice's board showed nothing unconfirmed during the gesture
+
+    Examples:
+      | file           |
+      | an SVG drawing |
+      | a HEIC photo   |
+      | a PDF document |
+
+  @UI-5o @ui
+  Scenario: A pasted file the board cannot take is refused
+    When Alice pastes a PDF document on the board
+    Then Alice sees a notice saying "Only PNG, JPEG, WebP and GIF images can be added."
+    And Alice sent no upload during the gesture
+    And Alice's render list holds no image
+
+  @UI-5p @ui
+  Scenario: A drop adds only the first image the board can take
+    When Alice drops these files at (150, 100):
+      | file               |
+      | a PDF document     |
+      | a 300 by 200 image |
+      | a 400 by 200 image |
+    Then one upload was sent before exactly 1 op
+    And the new image has size 75 by 50 in Alice's model
+    And Alice has no notices
 
   @UI-70c @UI-71f @UI-74e @ui
   Scenario: A placeholder counts from the drop
@@ -1598,6 +1754,66 @@ Feature: User interface
     And Alice deleted the selection
     When the event stream resumes
     Then the selection is still "A"
+
+  @UI-24s @ui
+  Scenario: A selection made before an image shows keeps it
+    Given a note "A" at (10, 10) sized 40 by 40
+    And a note "B" at (200, 10) sized 40 by 40
+    And Alice selected "A"
+    And the clock is held for Alice's next image add
+    And Alice's image file reads are held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice selected "B"
+    When 120 ms pass on the held clock
+    Then Alice's board shows an image marker at (150, 100)
+    And the selection is still "B"
+
+  @UI-24s @ui
+  Scenario: A selection made during a slow image read keeps it
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice's next upload is held
+    And Alice's image file reads are held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    And Alice selected "A"
+    When Alice's held image reads finish
+    Then Alice's pending image is at (150, 100) sized 100 by 50
+    And the selection is still "A"
+
+  @UI-24s @UI-24r @ui
+  Scenario: The later of two image pastes begun together owns the selection
+    Given the clock is held for Alice's next 2 image adds
+    And Alice has a 400 by 200 image on the clipboard
+    And Alice's image file reads are held
+    And Alice pressed Ctrl+V with the pointer at (150, 100)
+    And Alice pressed Ctrl+V with the pointer at (300, 100)
+    When 120 ms pass on the held clock
+    Then Alice's selection is the image marker at (300, 100)
+
+  @UI-24s @UI-24n @ui
+  Scenario: A restored selection does not keep an image from it
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice's op requests are held
+    And the server will reject Alice's next op
+    And Alice clicked (300, 150) with the POI tool
+    And the clock is held for Alice's next image add
+    And Alice's image file reads are held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    When Alice's held ops go through
+    And 120 ms pass on the held clock
+    Then Alice's selection holds the pending image
+
+  @UI-24s @ui
+  Scenario: An image takes the selection when the selected object goes
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And the clock is held for Alice's next image add
+    And Alice's image file reads are held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    When another member deletes "A"
+    And 120 ms pass on the held clock
+    Then Alice's selection holds the pending image
 
   @UI-11 @MEM-2 @ui
   Scenario: A rejected op shows a transient notice
@@ -5089,3 +5305,182 @@ Feature: User interface
     And Bob has no active ruler measurement
     When Alice reloads the page
     Then Alice has no active ruler measurement
+
+  @UI-99 @UI-13d @ui
+  Scenario: A slow image read shows a marker at the drop
+    Given Alice's image file reads are held
+    When Alice drops a 400 by 200 image at (150, 100)
+    Then Alice's selection holds the pending image
+    And Alice's board shows an image marker at (150, 100)
+
+  @UI-99 @ui
+  Scenario: A marker shows 120 ms after the drop
+    Given the clock is held for Alice's next image add
+    And Alice's image file reads are held
+    When Alice drops a 400 by 200 image at (150, 100)
+    And 119 ms pass on the held clock
+    Then Alice's board shows no image marker
+    When 1 ms passes on the held clock
+    Then Alice's board shows an image marker at (150, 100)
+
+  @UI-99b @ui
+  Scenario: A quick image read shows no marker
+    Given Alice's next upload is held
+    And the clock is held for Alice's next image add
+    And Alice's image file reads are held
+    When Alice drops a 400 by 200 image at (150, 100)
+    And 119 ms pass on the held clock
+    And Alice's held image reads finish
+    And 1000 ms pass on the held clock
+    Then Alice's selection holds the pending image
+    And Alice's board showed no image marker during the gesture
+
+  @UI-99 @UI-99c @ui
+  Scenario: A slow image paste shows a marker at the pointer
+    Given Alice has a 400 by 200 image on the clipboard
+    And Alice's image file reads are held
+    When Alice presses Ctrl+V with the pointer at (150, 100)
+    Then Alice's selection holds the pending image
+    And Alice's board shows an image marker at (150, 100)
+
+  @UI-99c @UI-8d @ui
+  Scenario: A marker snaps to the half-grid
+    Given Alice's image file reads are held
+    When Alice drops a 400 by 200 image at (153, 102)
+    Then Alice's selection holds the pending image
+    And Alice's board shows an image marker at (155, 100)
+
+  @UI-99d @ui
+  Scenario: A marker keeps its size on screen when the view zooms
+    Given Alice's image file reads are held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    And Alice recorded the on-screen size of "the pending image"
+    When Alice clicks the "zoom +" button 3 times
+    Then "the pending image" is as large on Alice's screen as before
+
+  @UI-99e @ui
+  Scenario: A dropped image's marker hangs from its point
+    Given Alice's image file reads are held
+    When Alice drops a 400 by 200 image at (150, 100)
+    Then Alice's selection holds the pending image
+    And Alice's image marker has its top-left corner at (150, 100)
+
+  @UI-99e @ui
+  Scenario: A pasted image's marker is centered on its point
+    Given Alice has a 400 by 200 image on the clipboard
+    And Alice's image file reads are held
+    When Alice presses Ctrl+V with the pointer at (150, 100)
+    Then Alice's selection holds the pending image
+    And Alice's image marker is centered at (150, 100)
+
+  @UI-99f @ui
+  Scenario: A click selects a marker
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice's image file reads are held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    And Alice selected "A"
+    When Alice clicks "the pending image"
+    Then the selection is "the pending image"
+
+  @UI-99g @ui
+  Scenario: Dragging a marker moves its point
+    Given Alice's image file reads are held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice drags the pending image by (22, 31)
+    Then Alice's board shows an image marker at (170, 130)
+    And Alice sent no op during the gesture
+
+  @UI-99i @ui
+  Scenario: A box arriving mid-drag keeps following the pointer
+    Given Alice's next upload is held
+    And Alice's image file reads are held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice holds the pending image dragged by (20, 30) without releasing
+    And Alice's held image reads finish
+    And Alice moves the held pointer by (10, 10)
+    And Alice releases the mouse
+    Then Alice's pending image is at (180, 140) sized 100 by 50
+
+  @UI-99j @ui
+  Scenario: A marker shows its label below it
+    Given Alice's image file reads are held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice types label "Cellar" in the popover
+    Then Alice's render list hangs the label block of "the pending image" below its box
+
+  @UI-99k @ui
+  Scenario: A selected marker shows no handles
+    Given Alice's image file reads are held
+    When Alice drops a 400 by 200 image at (150, 100)
+    Then Alice's selection holds the pending image
+    And Alice's board shows no handles
+
+  @UI-99l @UI-13d @ui
+  Scenario: A marker pulses
+    Given Alice's image file reads are held
+    When Alice drops a 400 by 200 image at (150, 100)
+    Then Alice's selection holds the pending image
+    And Alice's image marker pulses
+
+  @UI-99l @ui
+  Scenario: A marker holds still under reduced motion
+    Given Alice's browser asks for reduced motion
+    And Alice's image file reads are held
+    When Alice drops a 400 by 200 image at (150, 100)
+    Then Alice's selection holds the pending image
+    And Alice's image marker holds still
+
+  @UI-70c @UI-71f @UI-74e @ui
+  Scenario: A marker counts as unconfirmed
+    Given Alice's image file reads are held
+    When Alice drops a 300 by 200 image at (150, 100)
+    Then Alice's selection holds the pending image
+    And Alice's unconfirmed chip reads "1 unconfirmed"
+    And Alice's board marks "the pending image" as changed
+
+  @UI-99h @ui
+  Scenario: A slow image read ends in its box
+    Given Alice's next upload is held
+    And Alice's image file reads are held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice's held image reads finish
+    Then Alice's pending image is at (150, 100) sized 100 by 50
+    And the selection is "the pending image"
+
+  @UI-99h @ui
+  Scenario: A slow image paste ends centered on the pointer
+    Given Alice has a 400 by 200 image on the clipboard
+    And Alice's next upload is held
+    And Alice's image file reads are held
+    And Alice pressed Ctrl+V with the pointer at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice's held image reads finish
+    Then Alice's pending image is at (100, 75) sized 100 by 50
+
+  @UI-99h @UI-99g @ui
+  Scenario: A moved marker's image lands at its new point
+    Given Alice's next upload is held
+    And Alice's image file reads are held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice drags the pending image by (20, 30)
+    And Alice's held image reads finish
+    Then Alice's pending image is at (170, 130) sized 100 by 50
+
+  @UI-5l @UI-99h @ui
+  Scenario: A label typed on a marker stays with its box
+    Given Alice's next upload is held
+    And Alice's image file reads are held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice types label "Cellar" in the popover
+    And Alice's held image reads finish
+    And Alice's held upload goes through
+    Then "the pending image" has label "Cellar" in Alice's model
+    And Alice sent exactly 1 op during the gesture

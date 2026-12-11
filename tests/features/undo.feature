@@ -371,6 +371,16 @@ Feature: Undo and redo
     And "Scrap" is at (150, 120) in Alice's model
     And Alice's undo depth is 2
 
+  @UNDO-21 @ui
+  Scenario: Undo waits for a pending image
+    Given Alice placed a note "Scrap"
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    When Alice requests undo
+    Then Alice sent no op during the gesture
+    And Alice's undo depth is 1
+    And Alice has no notices
+
   @UNDO-20 @ui
   Scenario: Undo after a resync reverts the step
     Given Alice placed a note "Scrap"
