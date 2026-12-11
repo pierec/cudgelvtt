@@ -4,7 +4,7 @@
 import { sentOps } from "../domain/batch";
 import { createPreview } from "../domain/model";
 import type { Preview } from "../domain/model";
-import type { NewObject, SubmittedOp } from "../domain/wire";
+import type { NewObject, SubmittedOp, UploadedImage } from "../domain/wire";
 import type { Board } from "./board.svelte";
 import { unsubscribeAll } from "./emitter";
 import type { Unsubscribe } from "./emitter";
@@ -49,16 +49,19 @@ export class PendingImages {
     return this.#units.find((unit) => unit.object.id === id)?.object;
   }
 
-  begin(object: NewObject): void {
-    if (this.#units.some((unit) => unit.object.id === object.id)) {
-      return;
+  // A placeholder's whole life: it shows at once and through `upload`, and outlasts this call only when `send` issued
+  // the add of the uploaded image, until that op settles. Every other way out ends it ([UI-5g]).
+  async hold(placeholder: NewObject, upload: () => Promise<UploadedImage | null>, send: (image: UploadedImage) => string | null): Promise<void> {
+    const unit = this.begin(placeholder);
+
+    try {
+      const image = await upload();
+      unit.opId = image && send(image);
+    } finally {
+      if (unit.opId === null) {
+        this.end(placeholder.id);
+      }
     }
-
-    const preview = createPreview();
-    preview.adds.set(object.id, object);
-
-    this.#units = [...this.#units, { object, preview, opId: null }];
-    this.board.keepPreview(preview);
   }
 
   move(id: string, object: NewObject): void {
@@ -70,14 +73,22 @@ export class PendingImages {
     }
   }
 
-  issued(id: string, opId: string): void {
-    const unit = this.#units.find((each) => each.object.id === id);
-    if (unit) {
-      unit.opId = opId;
-    }
+  dispose(): void {
+    this.unsubscribe();
   }
 
-  end(id: string): void {
+  private begin(object: NewObject): ImageAdd {
+    const preview = createPreview();
+    preview.adds.set(object.id, object);
+    const unit: ImageAdd = { object, preview, opId: null };
+
+    this.#units = [...this.#units, unit];
+    this.board.keepPreview(preview);
+
+    return unit;
+  }
+
+  private end(id: string): void {
     const unit = this.#units.find((each) => each.object.id === id);
     if (!unit) {
       return;
@@ -85,10 +96,6 @@ export class PendingImages {
 
     this.#units = this.#units.filter((each) => each !== unit);
     this.board.dropPreview(unit.preview);
-  }
-
-  dispose(): void {
-    this.unsubscribe();
   }
 
   private settled(op: SubmittedOp): void {

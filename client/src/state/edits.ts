@@ -35,7 +35,7 @@ export interface EditsPieces {
   sync: EditsSync;
   board: EditsBoard;
   selection: Selection;
-  images: Pick<PendingImages, "isPlaceholder" | "issued">;
+  images: Pick<PendingImages, "isPlaceholder">;
   // The grid period what this member places now snaps to ([UI-8b]).
   grid: () => number;
 }
@@ -106,11 +106,11 @@ export class Edits {
   }
 
   // Sends adds and updates as one action, each shown until the op is echoed or refused, and takes the adds into the
-  // selection at the action, before its answer or any echo ([UI-24k], [UI-24r]). An adding action begun earlier, before
-  // its objects can be sent, is given as `action`: those objects were selected at its beginning, not here ([UI-5b],
-  // [UI-5c]). `selected` narrows the adds that take the selection, as when a pasted room carries its children
-  // ([UI-34i]).
-  submit(ops: readonly ObjectOpDraft[], action?: AddingAction, selected?: readonly string[]): void {
+  // selection at the action, before its answer or any echo ([UI-24k], [UI-24r]); the op's id, or null when it sent
+  // nothing. An adding action begun earlier, before its objects can be sent, is given as `action`: those objects were
+  // selected at its beginning, not here ([UI-5b], [UI-5c]). `selected` narrows the adds that take the selection, as when
+  // a pasted room carries its children ([UI-34i]).
+  submit(ops: readonly ObjectOpDraft[], action?: AddingAction, selected?: readonly string[]): string | null {
     const preview = createPreview();
 
     for (const op of ops) {
@@ -123,25 +123,18 @@ export class Edits {
 
     const opId = this.sync.submitAction(ops);
     if (opId === null) {
-      return;
+      return null;
     }
 
     this.board.addPreview(preview, opId);
 
     const adds = selected ?? ops.flatMap((op) => (op.type === "add" ? [op.object.id] : []));
 
-    if (action === undefined) {
-      if (adds.length > 0) {
-        this.selection.placed(adds);
-      }
-
-      return;
+    if (action === undefined && adds.length > 0) {
+      this.selection.placed(adds);
     }
 
-    // An image add was selected at its drop or keypress; the placeholder stays as its own unit until this op settles.
-    if (adds.length === 1) {
-      this.images.issued(adds[0]!, opId);
-    }
+    return opId;
   }
 
   // Brings the selection above everything else, or sends it below, with a `z` patch per object in one action
@@ -183,8 +176,8 @@ export class Edits {
 
   // Adds a copy made in chamber `from` as new objects, one undo step shown and selecting the pasted objects
   // ([UI-34h], [UI-34k], [UI-24p]); a copy holding an image is refused in any other chamber, whose images it cannot
-  // reach ([UI-34n]). An adding action begun earlier, at an image's keypress before its upload, is given as `action`.
-  paste(clipping: Clipping, from: string, at: Point | null, action?: AddingAction): void {
+  // reach ([UI-34n]).
+  paste(clipping: Clipping, from: string, at: Point | null): void {
     if (from !== this.chamberPath && holdsImage(clipping)) {
       this.sync.refuse("image_from_another_chamber");
       return;
@@ -194,7 +187,7 @@ export class Edits {
 
     this.submit(
       paste.objects.map((object) => ({ type: "add", object })),
-      action,
+      undefined,
       paste.selection,
     );
   }

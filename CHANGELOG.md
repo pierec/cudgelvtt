@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A picture that arrives while the connection is down no longer haunts the board as an empty placeholder.
+
 ## [1.9.0] - 2026-12-10
 
 ### Added

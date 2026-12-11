@@ -176,7 +176,7 @@ describe("an image", () => {
 
     await placeImage(fake.ctx, new Blob(), { x: 20, y: 30 });
 
-    expect(fake.commands[0]).toMatchObject({ name: "beginImageAdd", object: { kind: "image", x: 20, y: 30, w: 100, h: 50 } });
+    expect(fake.commands[0]).toMatchObject({ name: "holdImageAdd", object: { kind: "image", x: 20, y: 30, w: 100, h: 50 } });
     expect(fake.submitted()).toMatchObject([[{ type: "add", object: { kind: "image", x: 20, y: 30, w: 100, h: 50 } }]]);
   });
 
@@ -186,7 +186,7 @@ describe("an image", () => {
 
     await dropping;
 
-    expect(fake.commands[0]).toMatchObject({ name: "beginImageAdd", object: { kind: "image", x: -30, y: 5, w: 100, h: 50 } });
+    expect(fake.commands[0]).toMatchObject({ name: "holdImageAdd", object: { kind: "image", x: -30, y: 5, w: 100, h: 50 } });
     expect(fake.submitted()).toMatchObject([[{ type: "add", object: { kind: "image", x: -30, y: 5, w: 100, h: 50 } }]]);
   });
 
@@ -240,8 +240,8 @@ describe("an image", () => {
 
     await placeImage(fake.ctx, new Blob(), { x: 20, y: 30 });
 
-    expect(fake.commands).toContainEqual({ name: "beginImageAdd", object: expect.objectContaining({ kind: "image" }) });
-    expect(fake.commands).toContainEqual({ name: "endImageAdd", id: expect.any(String) });
+    expect(fake.commands).toContainEqual({ name: "holdImageAdd", object: expect.objectContaining({ kind: "image" }) });
+    expect([...fake.ctx.shown.keys()]).toEqual([]);
     expect(fake.submitted()).toEqual([]);
   });
 
@@ -251,7 +251,7 @@ describe("an image", () => {
     await placeImage(fake.ctx, new Blob(), { x: 20, y: 30 });
 
     expect(fake.commands).toContainEqual({ name: "refused", code: "image_too_large" });
-    expect(fake.commands).toContainEqual({ name: "endImageAdd", id: expect.any(String) });
+    expect([...fake.ctx.shown.keys()]).toEqual([]);
   });
 
   it("whose upload went unanswered is reported unanswered", async () => {
@@ -260,6 +260,6 @@ describe("an image", () => {
     await pasteImage(fake.ctx, new Blob(), { x: 20, y: 30 });
 
     expect(fake.commands).toContainEqual({ name: "refused", code: UPLOAD_UNANSWERED });
-    expect(fake.commands).toContainEqual({ name: "endImageAdd", id: expect.any(String) });
+    expect([...fake.ctx.shown.keys()]).toEqual([]);
   });
 });

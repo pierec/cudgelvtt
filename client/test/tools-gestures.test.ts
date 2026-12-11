@@ -137,7 +137,8 @@ describe("the select tool's gestures", () => {
 
   it("leaves a pending image's corner drag inert", () => {
     const fake = fakeContext([], { imageSize: { width: 400, height: 200 } });
-    fake.ctx.beginImageAdd(droppedImageAdd("i", { width: 400, height: 200 }, { x: 0, y: 0 }, objectsOf(), 0));
+    const placeholder = droppedImageAdd("i", { width: 400, height: 200 }, { x: 0, y: 0 }, objectsOf(), 0);
+    void fake.ctx.holdImageAdd(placeholder, () => new Promise(() => {}), () => null);
     const corner = handleAt(fake, "corner", 2);
 
     const gesture = drag(fake, "select", corner, { x: corner.x + 20, y: corner.y + 10 });

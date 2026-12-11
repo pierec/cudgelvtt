@@ -50,7 +50,7 @@ export interface InteractionPieces {
   board: Pick<Board, "shown" | "renderList" | "entryOf" | "view" | "scale" | "dotRadius" | "changeView" | "boardWithout" | "holdPreview" | "refresh">;
   selection: Pick<Selection, "ids" | "select" | "toggle" | "beginAdding" | "placed">;
   edits: Pick<Edits, "submit" | "paste" | "submitGesture">;
-  images: Pick<PendingImages, "begin" | "isPlaceholder" | "move" | "objectOf" | "end">;
+  images: Pick<PendingImages, "hold" | "isPlaceholder" | "move" | "objectOf">;
   imageSize: (file: Blob) => Promise<ImageSize>;
   beckon: (target: BeckonTarget) => void;
 }
@@ -425,16 +425,17 @@ export class Interaction {
       changeView: (change) => board.changeView(change),
       beginAdding: () => selection.beginAdding(),
       submit: (ops, action) => edits.submit(ops, action),
-      paste: (clipping, at, action) => edits.paste(clipping, chamberPath, at, action),
+      paste: (clipping, at) => edits.paste(clipping, chamberPath, at),
       imageSize,
-      beginImageAdd: (object) => {
-        images.begin(object);
-        selection.placed([object.id]);
+      holdImageAdd: (placeholder, upload, send) => {
+        const held = images.hold(placeholder, upload, send);
+        selection.placed([placeholder.id]);
+
+        return held;
       },
       isImageAdd: (id) => images.isPlaceholder(id),
       moveImageAdd: (id, object) => images.move(id, object),
       imageAddObject: (id) => images.objectOf(id),
-      endImageAdd: (id) => images.end(id),
       boardWithout: (preview) => board.boardWithout(preview),
       requestNote: (id, caret) => this.noteRequests.emit({ id, caret }),
       upload: (file) => sync.upload(file),

@@ -14,6 +14,9 @@ import type { BeckonTarget, BoardObject, NewObject, ObjectOpDraft, Point } from 
 import { layout } from "../src/render/layout";
 import type { RenderItem } from "../src/render/layout";
 import { POINT_DOT_RADIUS } from "../src/render/style";
+import { createEmitter } from "../src/state/emitter";
+import { PendingImages } from "../src/state/pending-images.svelte";
+import type { Settled } from "../src/state/sync.svelte";
 import type { ToolContext } from "../src/tools/context";
 import { objectsOf } from "./domain-fixtures";
 
@@ -32,10 +35,9 @@ export type Command =
   | { name: "toggle"; id: string }
   | { name: "beckon"; target: BeckonTarget }
   | { name: "submit"; ops: readonly ObjectOpDraft[]; action?: AddingAction }
-  | { name: "paste"; clipping: Clipping; at: Point; action?: AddingAction }
-  | { name: "beginImageAdd"; object: NewObject }
+  | { name: "paste"; clipping: Clipping; at: Point }
+  | { name: "holdImageAdd"; object: NewObject }
   | { name: "moveImageAdd"; id: string; object: NewObject }
-  | { name: "endImageAdd"; id: string }
   | { name: "requestNote"; id: string; caret?: number }
   | { name: "refused"; code: string }
   | { name: "toolDone" };
@@ -47,8 +49,14 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
   let selected = [...selection];
   let view: View = createView();
   let actions = 0;
-  const imageAdds = new Map<string, NewObject>();
-  const imagePreviews = new Map<string, Preview>();
+  const images = new PendingImages(
+    {
+      keepPreview: (preview) => void previews.push(preview),
+      dropPreview: (preview) => void previews.splice(previews.indexOf(preview), 1),
+      refresh: () => {},
+    },
+    { settled: createEmitter<Settled>() },
+  );
 
   const shown = (): Objects => previewedObjects(committed, previews);
   const renderList = (): RenderItem[] => layout(shown(), textMeasure, viewScale(view));
@@ -90,36 +98,27 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
 
       return actions;
     },
-    submit: (ops, action) => void commands.push(action === undefined ? { name: "submit", ops } : { name: "submit", ops, action }),
-    paste: (clipping, at, action) => void commands.push(action === undefined ? { name: "paste", clipping, at } : { name: "paste", clipping, at, action }),
-    imageSize: () => Promise.resolve(imageSize),
-    beginImageAdd: (object) => {
-      imageAdds.set(object.id, object);
-      const preview = createPreview();
-      preview.adds.set(object.id, object);
-      imagePreviews.set(object.id, preview);
-      previews.push(preview);
-      selected = [object.id];
-      commands.push({ name: "beginImageAdd", object });
-      commands.push({ name: "select", ids: [object.id] });
+    submit(ops, action) {
+      commands.push(action === undefined ? { name: "submit", ops } : { name: "submit", ops, action });
+
+      return `op-${commands.length}`;
     },
-    isImageAdd: (id) => imageAdds.has(id),
+    paste: (clipping, at) => void commands.push({ name: "paste", clipping, at }),
+    imageSize: () => Promise.resolve(imageSize),
+    holdImageAdd(placeholder, upload, send) {
+      const held = images.hold(placeholder, upload, send);
+      selected = [placeholder.id];
+      commands.push({ name: "holdImageAdd", object: placeholder });
+      commands.push({ name: "select", ids: [placeholder.id] });
+
+      return held;
+    },
+    isImageAdd: (id) => images.isPlaceholder(id),
     moveImageAdd: (id, object) => {
-      imageAdds.set(id, object);
-      imagePreviews.get(id)?.adds.set(id, object);
+      images.move(id, object);
       commands.push({ name: "moveImageAdd", id, object });
     },
-    imageAddObject: (id) => imageAdds.get(id),
-    endImageAdd: (id) => {
-      imageAdds.delete(id);
-      const preview = imagePreviews.get(id);
-      if (preview) {
-        previews.splice(previews.indexOf(preview), 1);
-        imagePreviews.delete(id);
-      }
-
-      commands.push({ name: "endImageAdd", id });
-    },
+    imageAddObject: (id) => images.objectOf(id),
     boardWithout: (preview) =>
       previewedObjects(
         committed,

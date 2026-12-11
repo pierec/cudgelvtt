@@ -255,42 +255,33 @@ async function uploaded(ctx: ToolContext, file: Blob): Promise<UploadedImage | n
   return null;
 }
 
+// The image goes in as `placeholder` shows it, moved or not by the time its upload succeeds ([UI-5e]).
+function addImage(ctx: ToolContext, file: Blob, placeholder: NewObject, action: AddingAction): Promise<void> {
+  return ctx.holdImageAdd(
+    placeholder,
+    () => uploaded(ctx, file),
+    (image) => {
+      const current = ctx.imageAddObject(placeholder.id) ?? placeholder;
+
+      return ctx.submit([{ type: "add", object: issuedImageAdd(current, image) }], action);
+    },
+  );
+}
+
 // A dropped image shows a placeholder with its final id and box at the drop, then uploads and adds it if it can
 // ([UI-5], [UI-5c], [UI-5d]). The placeholder is selected from the drop ([UI-24k]).
 export async function placeImage(ctx: ToolContext, file: Blob, dropped: Point): Promise<void> {
   const action = ctx.beginAdding();
-  const id = newId();
-  const placeholder = droppedImageAdd(id, await ctx.imageSize(file), dropped, ctx.shown, ctx.grid());
+  const placeholder = droppedImageAdd(newId(), await ctx.imageSize(file), dropped, ctx.shown, ctx.grid());
 
-  ctx.beginImageAdd(placeholder);
-
-  const image = await uploaded(ctx, file);
-  if (!image) {
-    ctx.endImageAdd(id);
-    return;
-  }
-
-  const current = ctx.imageAddObject(id) ?? placeholder;
-
-  ctx.submit([{ type: "add", object: issuedImageAdd(current, image) }], action);
+  await addImage(ctx, file, placeholder, action);
 }
 
 // A pasted image shows a placeholder centered on `at` with its final id and box, then uploads and adds it if it can
 // ([UI-5b], [UI-5d]). The placeholder is selected from the keypress ([UI-24k]).
 export async function pasteImage(ctx: ToolContext, file: Blob, at: Point): Promise<void> {
   const action = ctx.beginAdding();
-  const id = newId();
-  const placeholder = pastedImageAdd(id, await ctx.imageSize(file), at, ctx.shown, ctx.grid());
+  const placeholder = pastedImageAdd(newId(), await ctx.imageSize(file), at, ctx.shown, ctx.grid());
 
-  ctx.beginImageAdd(placeholder);
-
-  const image = await uploaded(ctx, file);
-  if (!image) {
-    ctx.endImageAdd(id);
-    return;
-  }
-
-  const current = ctx.imageAddObject(id) ?? placeholder;
-
-  ctx.submit([{ type: "add", object: issuedImageAdd(current, image) }], action);
+  await addImage(ctx, file, placeholder, action);
 }
