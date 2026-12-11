@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.125.
+Status: v0.126.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -916,7 +916,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-5d] An image placeholder is a client-only preview with the id and box the eventual `add` will carry: its size comes from the local file's pixels per [OBJ-10b], and it is snapped and parented as a dropped or pasted image ([UI-8b], [UI-8e], [ROOM-3]); it sends no op until the upload succeeds.
 - [UI-5e] Moving an image placeholder before its add op is issued moves it with the same snapping and parenting as an image ([UI-8b], [UI-8e], [ROOM-3]), and the add uses the placeholder's final box and id ([UI-24q]); the selection stays on that id ([UI-24k]).
 - [UI-5f] Delete/Backspace on a selected image placeholder sends no op, aborts no upload and leaves the placeholder and selection alone.
-- [UI-5g] If an image upload fails, is refused, is never answered, or its add op settles without applying, its placeholder goes, its unconfirmed units go ([UI-70c], [UI-74e]), and the selection returns to what the action replaced ([UI-24n]); the sync rules give the notice ([SYNC-14d], [SYNC-15]).
+- [UI-5g] If an image upload fails, is refused or is never answered, if edits are paused when its upload succeeds so its add is never sent ([SYNC-15]), or if its add op settles without applying, its placeholder goes, its unconfirmed units go ([UI-70c], [UI-74e]), and the selection returns to what the action replaced ([UI-24n]); the sync rules give the notice ([SYNC-14d], [SYNC-15]).
 - [UI-6] (tombstone) withdrawn: doors are replaced by features ([UI-26]).
 - [UI-6b] (tombstone) withdrawn: a feature is deleted like any object ([UI-7b]).
 - [UI-6c] (tombstone) withdrawn: doors are replaced by features, which need no preview.
@@ -1284,6 +1284,7 @@ Trace invariants, enforced by `make spec-coverage`:
 
 ## Decision log
 
+- v0.126: an image whose upload succeeds after the event stream drops no longer leaves its placeholder on the board for good. Its add is never sent, since edits are paused; the placeholder and its unconfirmed unit go, the selection returns to what the drop or paste replaced, and the paused notice says why. The member drops or pastes the image again once the connection returns. Sending the add after the resync was rejected: it contradicts [SYNC-15] and would hold an edit across a snapshot that may have moved or removed its room. No op, wire or storage change. Reworded [UI-5g].
 - v0.125: the board gains a seat-local two-click straight-line ruler, with a live world-unit distance, endpoint snapping to eligible object centers or the active square/hex guide, and upward rounding to hundredths. Plain click-away still clears selection under [UI-97b]; when that clears a selected hex, the fixed anchor uses the guide active at its click and the moving end follows the newly active guide. A snap toggle immediately re-evaluates only the moving end. The second click returns to Select unless Shift is held; Esc cancels an active measure before idle deselection, and tool changes cancel it. Bare physical Z selects the ruler; a native completing double-click does not leak into Select's double-click action. Measurements have no op, undo, persistence or peer effect. No wire, storage or dependency change. Reworded [UI-1], [UI-1d]; added §TERM ruler and [UI-98] to [UI-98i].
 - v0.124: Esc clears the selection while the board handles an otherwise idle key; a plain click away clears it unless its tool selects or places objects, with Beckon preserving selection and Shift-click, drag, polygon, note-edit and modal precedence unchanged. The help lists idle Esc deselection. This is seat-local and creates no op or undo step. Reworded [UI-35b]; added [UI-97], [UI-97b].
 - v0.123: hexes are regular, labelled containers stamped with their own tool (4), in flat-top or pointy-top orientation. The board shows one seat-local guide for the current action or selection; stamps and moves honor snap and use a world-fixed hex lattice. Hexes share the room layer and its child behavior without nesting inside rooms or one another. Resize is free and leaves children in place. Hex-led copies use the copied geometry and step one hex cell for a snapped duplicate or off-board paste. Rooms and hexes compete for new children by box area, making the existing room comparison explicit. The new kind extends the existing object format without a schema or chamber-meta change (ADR 0075). Added [OBJ-19], [OBJ-19b], §HEX and [UI-13c]; extended the existing containment, tool, label, sync, copy and undo rules.
