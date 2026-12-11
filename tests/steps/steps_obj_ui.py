@@ -11,7 +11,6 @@ from steps.rx import ENUM, INT, POINT, QUOTED, SIZE, WHO, S, rx
 from steps.steps_common import RECEIVE_SECONDS, object_fields, post_by_another_member, sole_page
 from steps.vtt import Vtt
 
-FIT_TOLERANCE = 0.01  # the client computes the fit-within-100 size, which can be fractional
 NOTE_ORIGIN = (50.0, 50.0)
 NOTE_SPACING = 40.0
 FIT_SLACK = 0.01  # keeps a box that fits its body lines exactly from clipping on float rounding
@@ -86,13 +85,6 @@ def _(vtt: Vtt, who: str, nick: str):
     page.settle()
 
 
-@when(rx("{who} clicks front in the popover", who=WHO()))
-def _(vtt: Vtt, who: str):
-    page = vtt.chamber_page(who)
-    page.popover_front()
-    page.settle()
-
-
 @when(rx("{who} sends {nick} to the back", who=WHO(), nick=QUOTED("nick")))
 def _(vtt: Vtt, who: str, nick: str):
     page = vtt.chamber_page(who)
@@ -129,18 +121,6 @@ def _(vtt: Vtt, nick: str):
     entry = note_entry(vtt, nick)
     assert entry.get("lines"), f"{nick!r} renders no text lines, so its clipping is meaningless: {entry}"
     assert entry.get("clipped") is False, f"{nick!r} renders as clipped: {entry.get('clipped')!r}"
-
-
-@then(rx("the new image has size {size} in {who}'s model", size=SIZE(), who=WHO()))
-def _(vtt: Vtt, w: float, h: float, who: str):
-    page = vtt.chamber_page(who)
-    image = page.new_object_id()
-
-    def sized() -> bool:
-        found = page.model_object(image) or {}
-        return approx(found.get("w", float("nan")), w, FIT_TOLERANCE) and approx(found.get("h", float("nan")), h, FIT_TOLERANCE)
-
-    expect_eventually(sized, RECEIVE_SECONDS, f"the new image at {w} by {h} in {who}'s model")
 
 
 @then(rx("the new {kind} is at {at} in {who}'s model", kind=ENUM("kind", "image", "room", "note"), at=POINT(), who=WHO()))

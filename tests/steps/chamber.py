@@ -324,6 +324,22 @@ _SCREEN_POINT = """([x, y]) => {
 # Lets the handlers a step's input queued run, and anything they send reach the probe, before `settle` reads it again.
 _FLUSH = """() => new Promise((done) => { requestAnimationFrame(() => setTimeout(done, 0)); setTimeout(done, 100); })"""
 
+# Builds a `DataTransfer` holding `[base64, name, type]` files, in order.
+_DATA_TRANSFER = """(files) => {
+  const transfer = new DataTransfer();
+  for (const [data, name, type] of files) {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    transfer.items.add(new File([bytes], name, { type }));
+  }
+  return transfer;
+}"""
+
+CLOCK_DISARM_SECONDS = 1.0
+
+
+def _encoded_files(files: list[tuple[bytes, str, str]]) -> list[list[str]]:
+    return [[base64.b64encode(content).decode(), name, mime] for content, name, mime in files]
+
 _CANVAS_PIXEL = """(canvas, [x, y]) => {
   const screen = window.__vtt.worldToScreen(x, y);
   const ratio = window.devicePixelRatio || 1;
@@ -436,6 +452,7 @@ class Chamber:
         self._sound_mark = 0
         self._snapshot_mark = 0
         self._unconfirmed_mark = 0.0
+        self._held_pointer: Point | None = None
         self._note_slot = 0
         self._canvas_checked = False
         self._dialog: Dialog | None = None
@@ -1111,6 +1128,53 @@ class Chamber:
 
     def held_uploads(self) -> int:
         return int(self._eval("() => window.__probe.heldUploads.length"))
+
+    def aborted_uploads(self) -> int:
+        """The uploads whose request was aborted, held or in flight."""
+        return int(self._eval("() => window.__probe.abortedUploads"))
+
+    def hold_image_reads(self) -> None:
+        """Every script read of a file's bytes waits, unrecorded, until `finish_image_reads()` or `fail_image_reads()`."""
+        self._eval("() => window.__probe.holdImageReads()")
+
+    def finish_image_reads(self) -> None:
+        """Let the held reads go, and wait until every file read has landed and the page acted on it."""
+        self._eval("() => window.__probe.finishImageReads()")
+        self._await_reads_landed()
+
+    def fail_image_reads(self) -> None:
+        self._eval("() => window.__probe.failImageReads()")
+        self._await_reads_landed()
+
+    def _await_reads_landed(self) -> None:
+        expect_eventually(lambda: self._eval("() => window.__probe.readsInFlight") == 0, ECHO_SECONDS, f"{self.name}'s file reads landing")
+        self._eval(_FLUSH)
+
+    def held_image_reads(self) -> int:
+        return int(self._eval("() => window.__probe.heldImageReads.length"))
+
+    def hold_clock_for_image_adds(self, n: int) -> None:
+        """The timers the next `n` drops or pastes schedule wait on a held clock that only `advance_clock` moves."""
+        self._eval("(n) => window.__probe.holdClockForImageAdds(n)", n)
+
+    def advance_clock(self, milliseconds: float) -> None:
+        self._eval("(ms) => window.__probe.advanceClock(ms)", milliseconds)
+
+    def held_timers(self) -> int:
+        return int(self._eval("() => window.__probe.heldTimers.length"))
+
+    def marker_samples(self, since_mark: bool = True) -> list[JSON]:
+        """The drop-point markers the page drew, sampled each frame while an image-add hold was set, with the probe's `at` time."""
+        assert self._eval("() => window.__probe.markerSampling"), f"{self.name}'s markers are sampled only under an image-add hold"
+        samples = self._eval("() => window.__probe.markerSamples")
+        return [sample for sample in samples if not since_mark or sample["at"] >= self._unconfirmed_mark]
+
+    def ask_for_reduced_motion(self) -> None:
+        self.page.emulate_media(reduced_motion="reduce")
+
+    def marker_entries(self) -> list[JSON]:
+        """The render-list entries drawn as drop-point markers ([UI-13d])."""
+        return [entry for entry in self.render_list() if isinstance(entry.get("marker"), dict)]
 
     def delay_beckon_responses(self, milliseconds: int) -> None:
         self._eval("(ms) => window.__probe.delayBeckons(ms)", milliseconds)
@@ -1826,18 +1890,52 @@ class Chamber:
 
     def drop_image_file(self, content: bytes, filename: str, mime: str, at: Point | None = None) -> None:
         """A synthetic `DataTransfer` drop on the canvas; `at` is a world point, default the canvas center."""
+        self.drop_files([(content, filename, mime)], at)
+
+    def drop_files(self, files: list[tuple[bytes, str, str]], at: Point | None = None) -> None:
+        """A synthetic drop of `(content, name, type)` files, in order, on the canvas at world point `at`, default its center."""
         x, y = self.screen_point(at) if at is not None else self.canvas_center()
-        transfer = self.page.evaluate_handle(
-            """([data, name, type]) => {
-              const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-              const transfer = new DataTransfer();
-              transfer.items.add(new File([bytes], name, { type }));
-              return transfer;
-            }""",
-            [base64.b64encode(content).decode(), filename, mime],
-        )
+        transfer = self.page.evaluate_handle(_DATA_TRANSFER, _encoded_files(files))
         for kind in ("dragenter", "dragover", "drop"):
             self.loc("canvas").dispatch_event(kind, {"dataTransfer": transfer, "clientX": x, "clientY": y, "bubbles": True, "cancelable": True})
+        self.await_clock_disarm()
+
+    def paste_files(self, files: list[tuple[bytes, str, str]]) -> None:
+        """A synthetic paste of `(content, name, type)` files onto the board, as a paste of files copied in the system's
+        file manager; the browser's clipboard API cannot hold arbitrary file types."""
+        self.page.evaluate(
+            f"""(files) => {{
+              const transfer = ({_DATA_TRANSFER})(files);
+              document.body.dispatchEvent(new ClipboardEvent("paste", {{ clipboardData: transfer, bubbles: true, cancelable: true }}));
+            }}""",
+            _encoded_files(files),
+        )
+        self.await_clock_disarm()
+
+    def await_clock_disarm(self) -> None:
+        """Wait until the task of a drop or paste under a clock hold is over, so no timer of the harness's own in-page
+        waits lands on the held clock."""
+        deadline = time.monotonic() + CLOCK_DISARM_SECONDS
+        while self._eval("() => window.__probe.clockArmed"):
+            assert time.monotonic() < deadline, f"{self.name}'s held clock stayed armed after the drop or paste"
+            time.sleep(0.005)
+
+    def hold_drag_by(self, object_id: str, delta: Point, intermediate: int = 0) -> None:
+        """Press on the object and move it by a world `delta` without releasing; `move_held_pointer` carries on from there."""
+        center = self.render_center(object_id)
+        target = (center[0] + delta[0], center[1] + delta[1])
+        grab = self.pick_point(object_id)
+        self.drag_object(object_id, center_to=target, intermediate=intermediate, hold=True)
+        self._held_pointer = (grab[0] + delta[0], grab[1] + delta[1])
+
+    def move_held_pointer(self, delta: Point, intermediate: int = 0) -> None:
+        start = self._held_pointer
+        assert start is not None, f"{self.name} holds no drag to carry on"
+        end = (start[0] + delta[0], start[1] + delta[1])
+        for step in range(1, intermediate + 1):
+            self.move(_lerp(start, end, step / (intermediate + 1)))
+        self.move(end)
+        self._held_pointer = end
 
     def reset_zoom(self) -> None:
         self.loc("zoom_reset").click()

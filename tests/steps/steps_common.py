@@ -1364,6 +1364,44 @@ def _(vtt: Vtt, who: str, width: int, height: int, x: float, y: float):
     page.settle()
 
 
+@given(rx("{who}'s next upload is held", who=WHO()))
+def _(vtt: Vtt, who: str):
+    vtt.chamber_page(who).hold_next_upload()
+
+
+@when(rx("{who} drops a {width} by {height} image at {at}", who=WHO(), width=INT("width"), height=INT("height"), at=POINT()))
+@given(rx("{who} dropped a {width} by {height} image at {at}", who=WHO(), width=INT("width"), height=INT("height"), at=POINT()))
+def _(vtt: Vtt, who: str, width: int, height: int, x: float, y: float):
+    page = vtt.chamber_page(who)
+    page.drop_image_file(images.png(width, height), "dropped.png", "image/png", (x, y))
+    page.settle()
+
+
+FIT_TOLERANCE = 0.01  # the client computes the fit-within-100 size, which can be fractional
+
+
+@then(rx("the new image has size {size} in {who}'s model", size=SIZE(), who=WHO()))
+def _(vtt: Vtt, w: float, h: float, who: str):
+    page = vtt.chamber_page(who)
+    image = page.new_object_id()
+
+    def sized() -> bool:
+        found = page.model_object(image) or {}
+        return approx(found.get("w", float("nan")), w, FIT_TOLERANCE) and approx(found.get("h", float("nan")), h, FIT_TOLERANCE)
+
+    expect_eventually(sized, RECEIVE_SECONDS, f"the new image at {w} by {h} in {who}'s model")
+
+
+@when(rx("{who} clicks {layer} in the popover", who=WHO(), layer=ENUM("layer", "front", "back")))
+def _(vtt: Vtt, who: str, layer: str):
+    page = vtt.chamber_page(who)
+    if layer == "front":
+        page.popover_front()
+    else:
+        page.popover_back()
+    page.settle()
+
+
 END_WORD = ENUM("which", "first", "last")
 
 

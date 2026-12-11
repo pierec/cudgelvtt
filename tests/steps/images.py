@@ -67,6 +67,44 @@ def jpeg(width: int, height: int) -> bytes:
     return b"\xff\xd8" + app0 + sof0 + b"\xff\xd9"
 
 
+def _exif_turned(byte_order: bytes) -> bytes:
+    """A TIFF block whose only IFD0 entry is an Orientation of 6, a quarter turn clockwise."""
+    pack = "<" if byte_order == b"II" else ">"
+    header = byte_order + struct.pack(f"{pack}HI", 42, 8)
+    entry = struct.pack(f"{pack}HHIHH", 0x0112, 3, 1, 6, 0)
+    return header + struct.pack(f"{pack}H", 1) + entry + struct.pack(f"{pack}I", 0)
+
+
+def jpeg_turned(width: int, height: int) -> bytes:
+    """The `jpeg` fixture with an EXIF segment turning it a quarter turn: it is drawn `height` wide. Not decodable."""
+    payload = b"Exif\x00\x00" + _exif_turned(b"II")
+    app1 = b"\xff\xe1" + struct.pack(">H", len(payload) + 2) + payload
+    plain = jpeg(width, height)
+    return plain[:2] + app1 + plain[2:]
+
+
+def png_turned(width: int, height: int) -> bytes:
+    """A valid PNG with an `eXIf` chunk turning it a quarter turn: it is drawn `height` wide."""
+    plain = png(width, height)
+    after_header = 8 + 12 + 13
+    return plain[:after_header] + _png_chunk(b"eXIf", _exif_turned(b"MM")) + plain[after_header:]
+
+
+TURNED_FORMATS = {"JPEG": (jpeg_turned, "image/jpeg", "turned.jpg"), "PNG": (png_turned, "image/png", "turned.png")}
+
+
+# Files a drop or paste carries that the board cannot add ([UI-5o], [UI-5j]): content, file name and declared type.
+SVG_DRAWING = b'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40"/></svg>'
+HEIC_PHOTO = struct.pack(">I", 24) + b"ftypheic" + struct.pack(">I", 0) + b"mif1heic"
+PDF_DOCUMENT = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"
+OTHER_FILES: dict[str, tuple[bytes, str, str]] = {
+    "an SVG drawing": (SVG_DRAWING, "drawing.svg", "image/svg+xml"),
+    "a HEIC photo": (HEIC_PHOTO, "photo.heic", "image/heic"),
+    "a PDF document": (PDF_DOCUMENT, "notes.pdf", "application/pdf"),
+    "a text file named map.png": (b"These are the notes for the cellar, not a picture.\n", "map.png", "image/png"),
+}
+
+
 def webp(width: int, height: int) -> bytes:
     """WebP header-level fixture: a lossless `VP8L` chunk carrying the size in its header. Not decodable."""
     assert 1 <= width <= 1 << 14 and 1 <= height <= 1 << 14, "VP8L stores each dimension in 14 bits"

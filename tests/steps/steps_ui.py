@@ -2521,6 +2521,7 @@ def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
 
 
 @when(rx("{who} types label {text} in the popover", who=WHO(), text=QUOTED("text")))
+@given(rx("{who} typed label {text} in the popover", who=WHO(), text=QUOTED("text")))
 def _(vtt: Vtt, who: str, text: str):
     page = page_of(vtt, who)
     page.set_popover_label(text)
@@ -2838,6 +2839,7 @@ def press_paste(vtt: Vtt, who: str, at: Point | None) -> None:
     if at is not None:
         page.move(at)
     page.press_key("Control+v")
+    page.await_clock_disarm()
     page.settle()
     for op in objs.flattened(page.sent_ops(since_mark=False)[before:]):
         if op["type"] == "add":
@@ -3565,11 +3567,6 @@ def _(vtt: Vtt, who: str):
     page_of(vtt, who).hold_ops_after(0)
 
 
-@given(rx("{who}'s next upload is held", who=WHO()))
-def _(vtt: Vtt, who: str):
-    page_of(vtt, who).hold_next_upload()
-
-
 @given(rx("{who} deleted the selection", who=WHO()))
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
@@ -3606,14 +3603,6 @@ def _(vtt: Vtt, who: str):
         return any(EDITS_PAUSED_NOTICE.casefold() in message.casefold() for message in page.notice_messages())
 
     expect_eventually(paused_notice, RECEIVE_SECONDS, f"{who} seeing the paused notice; shown: {page.notice_messages()}")
-
-
-@when(rx("{who} drops a {width} by {height} image at {at}", who=WHO(), width=INT("width"), height=INT("height"), at=POINT()))
-@given(rx("{who} dropped a {width} by {height} image at {at}", who=WHO(), width=INT("width"), height=INT("height"), at=POINT()))
-def _(vtt: Vtt, who: str, width: int, height: int, x: float, y: float):
-    page = page_of(vtt, who)
-    page.drop_image_file(images.png(width, height), "dropped.png", "image/png", (x, y))
-    page.settle()
 
 
 @given(rx("{who} placed a POI at {at}", who=WHO(), at=POINT()))
@@ -3739,6 +3728,227 @@ def _(vtt: Vtt, ui_memo: JSON):
     object_id = ui_memo.get("pending_image") or vtt.objects.id_of("the pending image")
     added = page.new_object_id_of_kind("image")
     assert object_id == added, f"the pending image {object_id!r} became {added!r} instead"
+
+
+@given(rx("{who}'s image file reads are held", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).hold_image_reads()
+
+
+@when(rx("{who}'s held image reads finish", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).finish_image_reads()
+
+
+@when(rx("{who}'s held image reads fail", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).fail_image_reads()
+
+
+@given(rx("the clock is held for {who}'s next image add", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).hold_clock_for_image_adds(1)
+
+
+@given(rx("the clock is held for {who}'s next {n} image adds", who=WHO(), n=INT("n")))
+def _(vtt: Vtt, who: str, n: int):
+    page_of(vtt, who).hold_clock_for_image_adds(n)
+
+
+@when(rx("{ms} ms {verb} on the held clock", ms=INT("ms"), verb=ENUM("verb", "pass", "passes")))
+def _(vtt: Vtt, ms: int, verb: str):
+    sole_page(vtt).advance_clock(ms)
+
+
+@given(rx("{who}'s browser asks for reduced motion", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).ask_for_reduced_motion()
+
+
+OTHER_FILE = ENUM("file", *images.OTHER_FILES)
+TURNED_FORMAT = ENUM("format", *images.TURNED_FORMATS)
+LISTED_IMAGE = re.compile(r"a (?P<width>\d+) by (?P<height>\d+) image")
+
+
+@when(rx("{who} drops {file} on the canvas", who=WHO(), file=OTHER_FILE))
+def _(vtt: Vtt, who: str, file: str):
+    page = page_of(vtt, who)
+    page.drop_files([images.OTHER_FILES[file]])
+    page.settle()
+
+
+@when(rx("{who} pastes {file} on the board", who=WHO(), file=OTHER_FILE))
+def _(vtt: Vtt, who: str, file: str):
+    page = page_of(vtt, who)
+    page.paste_files([images.OTHER_FILES[file]])
+    page.settle()
+
+
+@when(rx("{who} drops a {width} by {height} {format} turned a quarter turn at {at}", who=WHO(), width=INT("width"), height=INT("height"), format=TURNED_FORMAT, at=POINT()))
+def _(vtt: Vtt, who: str, width: int, height: int, format: str, x: float, y: float):
+    page = page_of(vtt, who)
+    make, mime, name = images.TURNED_FORMATS[format]
+    page.drop_files([(make(width, height), name, mime)], (x, y))
+    page.settle()
+
+
+def listed_file(index: int, description: str) -> tuple[bytes, str, str]:
+    """A file a table row names: one of the files the board cannot take, or `a W by H image`, a PNG."""
+    if description in images.OTHER_FILES:
+        return images.OTHER_FILES[description]
+    listed = LISTED_IMAGE.fullmatch(description)
+    assert listed, f"no file fixture for {description!r}"
+    return images.png(int(listed["width"]), int(listed["height"])), f"image-{index}.png", "image/png"
+
+
+@when(rx("{who} drops these files at {at}:", who=WHO(), at=POINT()))
+def _(vtt: Vtt, who: str, x: float, y: float, datatable: list[list[str]]):
+    header, *rows = datatable
+    assert header == ["file"], f"the table of dropped files has the header {header}, not file"
+    page = page_of(vtt, who)
+    page.drop_files([listed_file(index, row[0]) for index, row in enumerate(rows)], (x, y))
+    page.settle()
+
+
+@then(rx("{who}'s held upload was cancelled", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    expect_eventually(lambda: page.aborted_uploads() > 0, RECEIVE_SECONDS, f"{who}'s held upload being cancelled")
+    assert page.held_uploads() == 0, f"{who} still holds {page.held_uploads()} upload(s) after the cancel"
+
+
+def marker_of(entry: JSON) -> Point | None:
+    """The world point a render entry drawn as a drop-point marker marks ([UI-13d]), or None for any other entry."""
+    marker = entry.get("marker")
+    return (float(marker["x"]), float(marker["y"])) if isinstance(marker, dict) else None
+
+
+def pending_marker(page: Chamber, object_id: str) -> JSON:
+    """The render entry of the pending image, which must be drawn as a drop-point marker."""
+    entry = page.render_entry(object_id)
+    assert marker_of(entry) is not None, f"{object_id} is drawn without a drop-point marker: {entry}"
+    return entry
+
+
+def corner_bounds(entry: JSON) -> tuple[float, float, float, float]:
+    xs = [float(corner["x"]) for corner in entry["corners"]]
+    ys = [float(corner["y"]) for corner in entry["corners"]]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+@then(rx("{who}'s board shows an image marker at {at}", who=WHO(), at=POINT()))
+def _(vtt: Vtt, who: str, x: float, y: float):
+    page = page_of(vtt, who)
+
+    def shown() -> bool:
+        points = [marker_of(entry) for entry in page.marker_entries()]
+        assert any(approx(px, x) and approx(py, y) for px, py in points), f"{who}'s board shows image markers at {points}, none at ({x}, {y})"
+        return True
+
+    expect_eventually(shown, RECEIVE_SECONDS, f"{who}'s board showing an image marker at ({x}, {y})")
+
+
+@then(rx("{who}'s board shows no image marker", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    shown = [marker_of(entry) for entry in page.marker_entries()]
+    assert not shown, f"{who}'s board shows image markers at {shown}"
+
+
+@then(rx("{who}'s board showed no image marker during the gesture", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    seen = page.marker_samples()
+    assert not seen, f"{who}'s board showed image markers during the gesture: {seen[:3]}"
+    shown = [marker_of(entry) for entry in page.marker_entries()]
+    assert not shown, f"{who}'s board shows image markers at {shown}"
+
+
+@then(rx("{who}'s selection is the image marker at {at}", who=WHO(), at=POINT()))
+def _(vtt: Vtt, who: str, x: float, y: float):
+    page = page_of(vtt, who)
+
+    def selected() -> bool:
+        ids = page.selection()
+        drawn = {entry["id"]: marker_of(entry) for entry in page.marker_entries()}
+        point = drawn.get(ids[0]) if len(ids) == 1 else None
+        assert point is not None and approx(point[0], x) and approx(point[1], y), f"{who}'s selection is {described_selection(page)} with markers drawn at {drawn}, not only the image marker at ({x}, {y})"
+        return True
+
+    expect_eventually(selected, RECEIVE_SECONDS, f"{who}'s selection being the image marker at ({x}, {y})")
+    page.barrier()
+    selected()
+
+
+@then(rx("{who}'s image marker has its top-left corner at {at}", who=WHO(), at=POINT()))
+def _(vtt: Vtt, who: str, x: float, y: float):
+    page = page_of(vtt, who)
+    left, top, _, _ = corner_bounds(pending_marker(page, vtt.objects.id_of("the pending image")))
+    assert approx(left, x) and approx(top, y), f"{who}'s image marker has its top-left corner at ({left}, {top}), not ({x}, {y})"
+
+
+@then(rx("{who}'s image marker is centered at {at}", who=WHO(), at=POINT()))
+def _(vtt: Vtt, who: str, x: float, y: float):
+    page = page_of(vtt, who)
+    left, top, right, bottom = corner_bounds(pending_marker(page, vtt.objects.id_of("the pending image")))
+    center = ((left + right) / 2, (top + bottom) / 2)
+    assert approx(center[0], x) and approx(center[1], y), f"{who}'s image marker is centered at {center}, not ({x}, {y})"
+
+
+@then(rx("{who}'s image marker {motion}", who=WHO(), motion=ENUM("motion", "pulses", "holds still")))
+def _(vtt: Vtt, who: str, motion: str):
+    page = page_of(vtt, who)
+    object_id = vtt.objects.id_of("the pending image")
+    page.barrier()
+    pulsing = pending_marker(page, object_id)["marker"].get("pulsing")
+    assert pulsing is (motion == "pulses"), f"{who}'s image marker has pulsing {pulsing!r}, expected it to be drawn as one that {motion}"
+
+
+SCREEN_SIZE_TOLERANCE = 0.5
+
+
+def screen_size(page: Chamber, object_id: str) -> tuple[float, float]:
+    left, top, right, bottom = corner_bounds(page.render_entry(object_id))
+    scale = page.pixels_per_unit()
+    return (right - left) * scale, (bottom - top) * scale
+
+
+@given(rx("{who} recorded the on-screen size of {nick}", who=WHO(), nick=QUOTED("nick")))
+def _(vtt: Vtt, ui_memo: JSON, who: str, nick: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    ui_memo["screen_size"] = screen_size(page, vtt.objects.id_of(nick))
+    ui_memo["pixels_per_unit"] = page.pixels_per_unit()
+
+
+@then(rx("{nick} is as large on {who}'s screen as before", nick=QUOTED("nick"), who=WHO()))
+def _(vtt: Vtt, ui_memo: JSON, nick: str, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    scale = page.pixels_per_unit()
+    assert not approx(scale, ui_memo["pixels_per_unit"]), f"{who}'s view still draws {scale} pixels per unit, so the zoom changed nothing"
+    (width, height), (was_width, was_height) = screen_size(page, vtt.objects.id_of(nick)), ui_memo["screen_size"]
+    assert approx(width, was_width, SCREEN_SIZE_TOLERANCE) and approx(height, was_height, SCREEN_SIZE_TOLERANCE), f"{nick!r} is {width} by {height} pixels on {who}'s screen, not {was_width} by {was_height} as before"
+
+
+@then(rx("{who}'s board shows no handles", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    shown = page.handles()
+    assert not shown, f"{who}'s board shows handles at {shown}"
+
+
+@when(rx("{who} holds the pending image dragged by {delta} without releasing", who=WHO(), delta=POINT("dx", "dy")))
+def _(vtt: Vtt, who: str, dx: float, dy: float):
+    page_of(vtt, who).hold_drag_by(vtt.objects.id_of("the pending image"), (dx, dy), intermediate=DRAG_INTERMEDIATE)
+
+
+@when(rx("{who} moves the held pointer by {delta}", who=WHO(), delta=POINT("dx", "dy")))
+def _(vtt: Vtt, who: str, dx: float, dy: float):
+    page_of(vtt, who).move_held_pointer((dx, dy), intermediate=DRAG_INTERMEDIATE)
 
 
 @then(rx("{who}'s render list holds no image", who=WHO()))

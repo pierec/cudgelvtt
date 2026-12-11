@@ -2,8 +2,10 @@
   if (window.__probe) return;
 
   const realFetch = window.fetch.bind(window);
+  const realSetTimeout = window.setTimeout.bind(window);
+  const realClearTimeout = window.clearTimeout.bind(window);
   const epoch = () => performance.timeOrigin + performance.now();
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const sleep = (ms) => new Promise((resolve) => realSetTimeout(resolve, ms));
 
   const probe = (window.__probe = {
     instance: `${epoch()}-${Math.random()}`,
@@ -30,9 +32,22 @@
     restoredAt: null,
     streams: new Set(),
     unconfirmedSamples: [],
+    imageReadsHeld: false,
+    heldImageReads: [],
+    readsInFlight: 0,
+    abortedUploads: 0,
+    clockHoldsLeft: 0,
+    clockArmed: false,
+    heldTimers: [],
+    heldClockNow: 0,
+    markerSampling: false,
+    markerSamples: [],
   });
 
   const UNCONFIRMED_SAMPLES_KEPT = 5000;
+  const MARKER_SAMPLES_KEPT = 5000;
+  const HELD_TIMER_BASE = 1e9;
+  let heldTimerCount = 0;
 
   // Each frame, records what the page shows as unconfirmed whenever it shows anything: the [UI-13] seam's
   // `unconfirmed` and the top bar's unconfirmed chip, so a step can tell whether anything was ever shown.
@@ -51,6 +66,137 @@
     requestAnimationFrame(sampleUnconfirmed);
   }
   requestAnimationFrame(sampleUnconfirmed);
+
+  // While an image-add hold is set, each frame records the render-list ids drawn as drop-point markers ([UI-13d]), so
+  // a step can tell whether a marker was ever shown. Off otherwise, since the render list is copied on every read.
+  function sampleMarkers() {
+    try {
+      const list = probe.markerSampling && window.__vtt ? window.__vtt.renderList : undefined;
+      const ids = Array.isArray(list) ? list.filter((entry) => entry && entry.marker).map((entry) => entry.id) : [];
+      if (ids.length) {
+        probe.markerSamples.push({ at: epoch(), ids });
+        if (probe.markerSamples.length > MARKER_SAMPLES_KEPT) probe.markerSamples.shift();
+      }
+    } catch (error) {}
+    requestAnimationFrame(sampleMarkers);
+  }
+  requestAnimationFrame(sampleMarkers);
+
+  // Holding image reads: while held, every script read of a Blob's bytes waits until the reads finish or fail. The
+  // board reads an image's size from its file this way; uploads send the file through `fetch`, which is not held.
+  // `readsInFlight` counts the reads begun and not yet settled, held or not, so a step can wait for them to land.
+  function heldRead(read) {
+    if (!probe.imageReadsHeld) return read();
+    return new Promise((resolve, reject) => probe.heldImageReads.push({ resolve, reject })).then(read);
+  }
+
+  function trackedRead(read) {
+    probe.readsInFlight += 1;
+    const settled = () => {
+      probe.readsInFlight -= 1;
+    };
+    const result = heldRead(read);
+    result.then(settled, settled);
+    return result;
+  }
+
+  for (const name of ["arrayBuffer", "bytes", "text"]) {
+    const original = Blob.prototype[name];
+    if (typeof original !== "function") continue;
+    Blob.prototype[name] = function (...args) {
+      return trackedRead(() => original.apply(this, args));
+    };
+  }
+
+  const originalStream = Blob.prototype.stream;
+  Blob.prototype.stream = function () {
+    if (!probe.imageReadsHeld) return originalStream.call(this);
+    const opened = heldRead(() => originalStream.call(this).getReader());
+    return new ReadableStream({
+      async pull(controller) {
+        const { value, done } = await (await opened).read();
+        if (done) controller.close();
+        else controller.enqueue(value);
+      },
+    });
+  };
+
+  for (const name of ["readAsArrayBuffer", "readAsBinaryString", "readAsDataURL", "readAsText"]) {
+    const original = FileReader.prototype[name];
+    if (typeof original !== "function") continue;
+    FileReader.prototype[name] = function (...args) {
+      probe.readsInFlight += 1;
+      this.addEventListener("loadend", () => (probe.readsInFlight -= 1), { once: true });
+      if (!probe.imageReadsHeld) return original.apply(this, args);
+      heldRead(() => original.apply(this, args)).catch(() => {
+        this.dispatchEvent(new ProgressEvent("error"));
+        this.dispatchEvent(new ProgressEvent("loadend"));
+      });
+    };
+  }
+
+  const originalBitmap = window.createImageBitmap;
+  if (typeof originalBitmap === "function") {
+    window.createImageBitmap = function (source, ...rest) {
+      return source instanceof Blob ? trackedRead(() => originalBitmap.call(window, source, ...rest)) : originalBitmap.call(window, source, ...rest);
+    };
+  }
+
+  // Holding the clock of an image add: the timers with a delay that a drop's or paste's task schedules, microtasks
+  // included, wait on a held clock that only `advanceClock` moves; every other timer runs in real time.
+  function armClock() {
+    if (probe.clockHoldsLeft <= 0) return;
+    probe.clockHoldsLeft -= 1;
+    probe.clockArmed = true;
+    realSetTimeout(() => {
+      probe.clockArmed = false;
+    }, 0);
+  }
+  window.addEventListener("drop", armClock, true);
+  window.addEventListener("paste", armClock, true);
+
+  window.setTimeout = function (handler, delay, ...args) {
+    const ms = Number(delay) || 0;
+    if (!probe.clockArmed || ms <= 0 || typeof handler !== "function") return realSetTimeout(handler, delay, ...args);
+    heldTimerCount += 1;
+    const id = HELD_TIMER_BASE + heldTimerCount;
+    probe.heldTimers.push({ id, due: probe.heldClockNow + ms, run: () => handler(...args) });
+    return id;
+  };
+
+  window.clearTimeout = function (id) {
+    const index = probe.heldTimers.findIndex((timer) => timer.id === id);
+    if (index >= 0) probe.heldTimers.splice(index, 1);
+    else realClearTimeout(id);
+  };
+
+  // An upload's abort, held or in flight, is counted; a held upload that is aborted leaves the hold.
+  function watchAbort(kind, init) {
+    const signal = init && init.signal;
+    if (kind !== "upload" || !signal) return;
+    if (signal.aborted) {
+      probe.abortedUploads += 1;
+      return;
+    }
+    signal.addEventListener("abort", () => (probe.abortedUploads += 1), { once: true });
+  }
+
+  function heldRequest(held, init) {
+    return new Promise((release, reject) => {
+      held.push(release);
+      const signal = init && init.signal;
+      if (!signal) return;
+      signal.addEventListener(
+        "abort",
+        () => {
+          const index = held.indexOf(release);
+          if (index >= 0) held.splice(index, 1);
+          reject(new DOMException("The request was aborted.", "AbortError"));
+        },
+        { once: true },
+      );
+    });
+  }
 
   function classify(url, method) {
     const path = new URL(url, location.href).pathname;
@@ -280,8 +426,9 @@
     if (kind === "events") return fetchEvents(input, init);
     if (!kind) return realFetch(input, init);
 
+    watchAbort(kind, init);
     const held = holds(kind);
-    if (held) return new Promise((release) => held.push(release)).then(() => fetchRecorded(kind, input, init, url, method));
+    if (held) return heldRequest(held, init).then(() => fetchRecorded(kind, input, init, url, method));
     return fetchRecorded(kind, input, init, url, method);
   };
 
@@ -346,6 +493,33 @@
   probe.releaseUploads = () => {
     probe.uploadsToHold = 0;
     probe.heldUploads.splice(0).forEach((release) => release());
+  };
+  probe.holdImageReads = () => {
+    probe.imageReadsHeld = true;
+    probe.markerSampling = true;
+  };
+  probe.finishImageReads = () => {
+    probe.imageReadsHeld = false;
+    probe.heldImageReads.splice(0).forEach(({ resolve }) => resolve());
+  };
+  probe.failImageReads = () => {
+    probe.imageReadsHeld = false;
+    probe.heldImageReads.splice(0).forEach(({ reject }) => reject(new DOMException("The held read failed.", "NotReadableError")));
+  };
+  probe.holdClockForImageAdds = (n) => {
+    probe.clockHoldsLeft += n;
+    probe.markerSampling = true;
+  };
+  probe.advanceClock = (ms) => {
+    const until = probe.heldClockNow + ms;
+    for (;;) {
+      const due = probe.heldTimers.filter((timer) => timer.due <= until).sort((a, b) => a.due - b.due || a.id - b.id)[0];
+      if (!due) break;
+      probe.heldTimers.splice(probe.heldTimers.indexOf(due), 1);
+      probe.heldClockNow = due.due;
+      due.run();
+    }
+    probe.heldClockNow = until;
   };
   probe.drain = () => probe.requests.splice(0, probe.requests.length);
 })();
