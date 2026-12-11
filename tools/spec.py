@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run
-"""Print spec entries by ID or glob, find or outline them by topic, and show their scenarios, the testing notes and the last failures."""
+"""Print spec entries by ID or glob, find or outline them by topic, find step definitions, and show their scenarios, the testing notes and the last failures."""
 
 import argparse
 import fnmatch
@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import spec_coverage as sc
+import step_lint
 
 TESTING = sc.ROOT / "spec" / "vtt-testing.md"
 CONVENTION_HEADINGS = ("Adding steps", "Step conventions")
@@ -74,6 +75,20 @@ def find_entries(query: str, entries: list[sc.SpecEntry]) -> list[sc.SpecEntry]:
     return [e for e in entries if all(p.search(e.text) for p in patterns)]
 
 
+def match_words(query: str, text: str) -> bool:
+    return all(re.search(rf"\b{re.escape(w)}", text, re.I) for w in query.split())
+
+
+def step_lines(query: str, definitions: list[step_lint.Definition]) -> list[str]:
+    lines = []
+    for d in sorted(definitions, key=lambda d: (d.file, d.line)):
+        if match_words(query, d.pattern):
+            kind = f"@{d.type}" if d.type else "@step"
+            where = f"{Path(d.file).relative_to(step_lint.ROOT)}:{d.line}"
+            lines.append(f"{where}  {kind}  {d.pattern}")
+    return lines
+
+
 def outline_entries(prefix: str, entries: list[sc.SpecEntry]) -> list[sc.SpecEntry]:
     return [e for e in entries if e.id.startswith(prefix.upper() + "-")]
 
@@ -102,6 +117,7 @@ def main() -> int:
     parser.add_argument("--scenarios", action="store_true", help="list the scenarios tagged with each ID")
     parser.add_argument("--conventions", action="store_true", help="print the step conventions")
     parser.add_argument("--find", metavar="WORDS", help="one line per entry whose text has every word, with its scenario count")
+    parser.add_argument("--steps", metavar="WORDS", help="one line per step definition whose pattern has every word")
     parser.add_argument("--outline", metavar="SECTION", help="one line per entry of a section, such as UI or ROOM")
     parser.add_argument(
         "--testing",
@@ -127,6 +143,10 @@ def main() -> int:
         scenarios = sc.load_scenarios()
         found = find_entries(args.find, all_entries) if args.find else outline_entries(args.outline, all_entries)
         blocks.append("\n".join(summary_line(e, scenarios) for e in found) or "no entries")
+
+    if args.steps:
+        definitions = [d for d, _ in step_lint.load_definitions()]
+        blocks.append("\n".join(step_lines(args.steps, definitions)) or "no steps")
 
     if args.failed:
         if not sc.RESULTS.exists():

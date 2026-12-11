@@ -51,7 +51,7 @@ Only when the message says the proposal is approved, write it:
 
 1. The spec lines and the decision-log entry, following the format conventions at the top of `spec/vtt-spec.md`. IDs are immutable: new statements take the next free number, withdrawn ones become tombstones.
 2. The scenarios, following the Gherkin style in `CLAUDE.md`: one behavior each, at least one ID tag, exactly one layer tag.
-3. The step definitions, following the step conventions (`uv run tools/spec.py --conventions`). Reuse existing steps and page objects before adding new ones. A `Then` must really assert.
+3. The step definitions, following the step conventions (`uv run tools/spec.py --conventions`). Reuse existing steps and page objects before adding new ones; find step phrasings with `uv run tools/spec.py --steps "<words>"`, never by grepping `tests/steps`. A `Then` must really assert.
 4. A `Proposed` ADR from `spec/adr/0000-template.md`, if the proposal named one.
 
 Then run `make build && make test-bdd ARGS='-m "<selector>"'` for the new and changed scenarios, in the foreground, and confirm each one fails because the behavior is missing, not because of an undefined step or harness noise. Run `make step-lint` and `uv run tools/spec_coverage.py`, and fix what they report. Leave everything uncommitted and no process running.

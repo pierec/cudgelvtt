@@ -1,5 +1,6 @@
 import spec
 import spec_coverage as sc
+import step_lint
 
 SPEC_TEXT = """## ROOM
 
@@ -118,3 +119,37 @@ def test_testing_sections_list_headings_or_print_a_match() -> None:
 def test_find_entries_match_word_starts_not_inner_text() -> None:
     assert spec.find_entries("ntinues", entries()) == []
     assert [e.id for e in spec.find_entries("contin", entries())] == ["ROOM-1b"]
+
+
+def step_definitions() -> list[step_lint.Definition]:
+    root = str(step_lint.ROOT)
+    return [
+        step_lint.Definition("when", "{who} adds a note {nick} at {at}", f"{root}/tests/steps/steps_b.py", 20),
+        step_lint.Definition("given", "a Chamber with a note", f"{root}/tests/steps/steps_a.py", 5),
+        step_lint.Definition("then", "the board shows no notes", f"{root}/tests/steps/steps_a.py", 9),
+        step_lint.Definition(None, "everything is fine", f"{root}/tests/steps/steps_a.py", 30),
+    ]
+
+
+def test_step_lines_match_every_word_at_word_start_ignoring_case() -> None:
+    lines = spec.step_lines("CHAMBER note", step_definitions())
+
+    assert lines == ["tests/steps/steps_a.py:5  @given  a Chamber with a note"]
+
+
+def test_step_lines_ignore_word_endings_inside_words() -> None:
+    assert spec.step_lines("otes", step_definitions()) == []
+
+
+def test_step_lines_list_by_file_and_line_with_the_keyword() -> None:
+    lines = spec.step_lines("note", step_definitions())
+
+    assert lines == [
+        "tests/steps/steps_a.py:5  @given  a Chamber with a note",
+        "tests/steps/steps_a.py:9  @then  the board shows no notes",
+        "tests/steps/steps_b.py:20  @when  {who} adds a note {nick} at {at}",
+    ]
+
+
+def test_step_lines_mark_a_definition_of_any_keyword() -> None:
+    assert spec.step_lines("fine", step_definitions()) == ["tests/steps/steps_a.py:30  @step  everything is fine"]
