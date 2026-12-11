@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 771/771. Scenarios passing: 1510/1510.
+IDs green: 771/771. Scenarios passing: 1514/1514.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -483,7 +483,7 @@ IDs green: 771/771. Scenarios passing: 1510/1510.
 | UI-5d | GREEN | 2 | ui |
 | UI-5e | GREEN | 1 | ui |
 | UI-5f | GREEN | 1 | ui |
-| UI-5g | GREEN | 2 | ui |
+| UI-5g | GREEN | 5 | ui |
 | UI-7 | GREEN | 2 | ui |
 | UI-7d | GREEN | 2 | ui |
 | UI-7c | GREEN | 7 | ui |
@@ -547,7 +547,7 @@ IDs green: 771/771. Scenarios passing: 1510/1510.
 | UI-24k | GREEN | 8 | ui |
 | UI-24l | GREEN | 5 | ui |
 | UI-24m | GREEN | 1 | ui |
-| UI-24n | GREEN | 7 | ui |
+| UI-24n | GREEN | 8 | ui |
 | UI-24o | GREEN | 1 | ui |
 | UI-24p | GREEN | 1 | ui |
 | UI-24q | GREEN | 1 | ui |
@@ -702,7 +702,7 @@ IDs green: 771/771. Scenarios passing: 1510/1510.
 | UI-69 | GREEN | 2 | ui |
 | UI-70 | GREEN | 1 | ui |
 | UI-70b | GREEN | 1 | ui |
-| UI-70c | GREEN | 1 | ui |
+| UI-70c | GREEN | 2 | ui |
 | UI-70d | GREEN | 1 | ui |
 | UI-71 | GREEN | 2 | ui |
 | UI-71b | GREEN | 2 | ui |
@@ -718,7 +718,7 @@ IDs green: 771/771. Scenarios passing: 1510/1510.
 | UI-74b | GREEN | 1 | ui |
 | UI-74c | GREEN | 1 | ui |
 | UI-74d | GREEN | 1 | ui |
-| UI-74e | GREEN | 1 | ui |
+| UI-74e | GREEN | 2 | ui |
 | UI-76 | GREEN | 6 | ui |
 | UI-77b | GREEN | 2 | ui |
 | UI-77c | GREEN | 1 | ui |
@@ -1801,6 +1801,10 @@ IDs green: 771/771. Scenarios passing: 1510/1510.
 | ui.feature | Two causes show one changed mark | PASS |
 | ui.feature | A lost image upload restores the earlier selection | PASS |
 | ui.feature | A refused image add restores the earlier selection | PASS |
+| ui.feature | A pasted image finished while edits are paused leaves no placeholder | PASS |
+| ui.feature | A dropped image finished while edits are paused leaves no placeholder | PASS |
+| ui.feature | An image finished while edits are paused restores the earlier selection | PASS |
+| ui.feature | An image finished while edits are paused leaves no unconfirmed chip | PASS |
 | ui.feature | A click after a placement keeps its own selection | PASS |
 | ui.feature | A click after a paste keeps nothing selected | PASS |
 | ui.feature | A click after a duplicate keeps its own selection | PASS |
