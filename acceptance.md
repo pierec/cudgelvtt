@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 771/771. Scenarios passing: 1514/1514.
+IDs green: 794/794. Scenarios passing: 1555/1555.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -350,6 +350,7 @@ IDs green: 771/771. Scenarios passing: 1514/1514.
 | UNDO-18 | GREEN | 1 | ui |
 | UNDO-19 | GREEN | 2 | ui |
 | UNDO-20 | GREEN | 2 | ui |
+| UNDO-21 | GREEN | 1 | ui |
 | PER-1 | GREEN | 2 | http |
 | PER-2 | GREEN | 1 | http |
 | PER-2b | GREEN | 3 | http |
@@ -482,8 +483,16 @@ IDs green: 771/771. Scenarios passing: 1514/1514.
 | UI-5c | GREEN | 3 | ui |
 | UI-5d | GREEN | 2 | ui |
 | UI-5e | GREEN | 1 | ui |
-| UI-5f | GREEN | 1 | ui |
 | UI-5g | GREEN | 5 | ui |
+| UI-5h | GREEN | 3 | ui |
+| UI-5i | GREEN | 1 | ui |
+| UI-5j | GREEN | 2 | ui |
+| UI-5k | GREEN | 1 | ui |
+| UI-5l | GREEN | 4 | ui |
+| UI-5m | GREEN | 2 | ui |
+| UI-5n | GREEN | 1 | ui |
+| UI-5o | GREEN | 2 | ui |
+| UI-5p | GREEN | 1 | ui |
 | UI-7 | GREEN | 2 | ui |
 | UI-7d | GREEN | 2 | ui |
 | UI-7c | GREEN | 7 | ui |
@@ -494,7 +503,7 @@ IDs green: 771/771. Scenarios passing: 1514/1514.
 | UI-8 | GREEN | 3 | ui |
 | UI-8b | GREEN | 13 | ui |
 | UI-8c | GREEN | 7 | ui |
-| UI-8d | GREEN | 3 | ui |
+| UI-8d | GREEN | 4 | ui |
 | UI-8e | GREEN | 8 | ui |
 | UI-9 | GREEN | 1 | ui |
 | UI-10b | GREEN | 1 | ui |
@@ -517,6 +526,7 @@ IDs green: 771/771. Scenarios passing: 1514/1514.
 | UI-13 | GREEN | 15 | ui |
 | UI-13b | GREEN | 1 | ui |
 | UI-13c | GREEN | 5 | ui |
+| UI-13d | GREEN | 2 | ui |
 | UI-14 | GREEN | 3 | ui |
 | UI-14b | GREEN | 2 | ui |
 | UI-14d | GREEN | 1 | ui |
@@ -547,11 +557,12 @@ IDs green: 771/771. Scenarios passing: 1514/1514.
 | UI-24k | GREEN | 8 | ui |
 | UI-24l | GREEN | 5 | ui |
 | UI-24m | GREEN | 1 | ui |
-| UI-24n | GREEN | 8 | ui |
+| UI-24n | GREEN | 11 | ui |
 | UI-24o | GREEN | 1 | ui |
 | UI-24p | GREEN | 1 | ui |
 | UI-24q | GREEN | 1 | ui |
-| UI-24r | GREEN | 1 | ui |
+| UI-24r | GREEN | 2 | ui |
+| UI-24s | GREEN | 5 | ui |
 | UI-25 | GREEN | 3 | ui |
 | UI-25b | GREEN | 4 | ui |
 | UI-25c | GREEN | 2 | ui |
@@ -572,8 +583,8 @@ IDs green: 771/771. Scenarios passing: 1514/1514.
 | UI-28b | GREEN | 2 | ui |
 | UI-28c | GREEN | 5 | ui |
 | UI-28d | GREEN | 2 | ui |
-| UI-29 | GREEN | 3 | ui |
-| UI-30 | GREEN | 5 | ui |
+| UI-29 | GREEN | 4 | ui |
+| UI-30 | GREEN | 6 | ui |
 | UI-30b | GREEN | 1 | ui |
 | UI-30c | GREEN | 1 | ui |
 | UI-31 | GREEN | 10 | ui |
@@ -702,14 +713,14 @@ IDs green: 771/771. Scenarios passing: 1514/1514.
 | UI-69 | GREEN | 2 | ui |
 | UI-70 | GREEN | 1 | ui |
 | UI-70b | GREEN | 1 | ui |
-| UI-70c | GREEN | 2 | ui |
+| UI-70c | GREEN | 4 | ui |
 | UI-70d | GREEN | 1 | ui |
 | UI-71 | GREEN | 2 | ui |
 | UI-71b | GREEN | 2 | ui |
 | UI-71c | GREEN | 1 | ui |
 | UI-71d | GREEN | 1 | ui |
 | UI-71e | GREEN | 1 | ui |
-| UI-71f | GREEN | 1 | ui |
+| UI-71f | GREEN | 2 | ui |
 | UI-71g | GREEN | 1 | ui |
 | UI-71h | GREEN | 2 | ui |
 | UI-72 | GREEN | 1 | ui |
@@ -718,7 +729,7 @@ IDs green: 771/771. Scenarios passing: 1514/1514.
 | UI-74b | GREEN | 1 | ui |
 | UI-74c | GREEN | 1 | ui |
 | UI-74d | GREEN | 1 | ui |
-| UI-74e | GREEN | 2 | ui |
+| UI-74e | GREEN | 3 | ui |
 | UI-76 | GREEN | 6 | ui |
 | UI-77b | GREEN | 2 | ui |
 | UI-77c | GREEN | 1 | ui |
@@ -775,6 +786,18 @@ IDs green: 771/771. Scenarios passing: 1514/1514.
 | UI-98g | GREEN | 2 | ui |
 | UI-98h | GREEN | 1 | ui |
 | UI-98i | GREEN | 1 | ui |
+| UI-99 | GREEN | 3 | ui |
+| UI-99b | GREEN | 1 | ui |
+| UI-99c | GREEN | 2 | ui |
+| UI-99d | GREEN | 1 | ui |
+| UI-99e | GREEN | 2 | ui |
+| UI-99f | GREEN | 1 | ui |
+| UI-99g | GREEN | 2 | ui |
+| UI-99h | GREEN | 4 | ui |
+| UI-99i | GREEN | 1 | ui |
+| UI-99j | GREEN | 1 | ui |
+| UI-99k | GREEN | 1 | ui |
+| UI-99l | GREEN | 2 | ui |
 
 ## Scenarios
 
@@ -1795,7 +1818,22 @@ IDs green: 771/771. Scenarios passing: 1514/1514.
 | ui.feature | An image drop selects the placeholder | PASS |
 | ui.feature | An image paste selects the placeholder | PASS |
 | ui.feature | Moving a placeholder moves its add | PASS |
-| ui.feature | Delete leaves a placeholder alone | PASS |
+| ui.feature | Deleting a pending image sends nothing | PASS |
+| ui.feature | Deleting a pending image restores the earlier selection | PASS |
+| ui.feature | A marker deleted before its read finishes leaves nothing | PASS |
+| ui.feature | Deleting a pending image cancels its upload | PASS |
+| ui.feature | An unreadable image shows a notice | PASS |
+| ui.feature | A failed image read restores the earlier selection | PASS |
+| ui.feature | A photo turned by its orientation keeps its upright box | PASS |
+| ui.feature | A label typed on a pending image travels in its add | PASS |
+| ui.feature | A label dragged on a pending image travels in its add | PASS |
+| ui.feature | Sending a pending image to the back travels in its add | PASS |
+| ui.feature | Copying a pending image keeps the earlier copy | PASS |
+| ui.feature | Copying a pending image with a note copies only the note | PASS |
+| ui.feature | Duplicating a pending image adds nothing | PASS |
+| ui.feature | A dropped file the board cannot take is refused | PASS |
+| ui.feature | A pasted file the board cannot take is refused | PASS |
+| ui.feature | A drop adds only the first image the board can take | PASS |
 | ui.feature | A placeholder counts from the drop | PASS |
 | ui.feature | Two units count while an image add waits | PASS |
 | ui.feature | Two causes show one changed mark | PASS |
@@ -1818,6 +1856,11 @@ IDs green: 771/771. Scenarios passing: 1514/1514.
 | ui.feature | A peer delete restores the selection before a placement | PASS |
 | ui.feature | Redo leaves the selection alone | PASS |
 | ui.feature | Deleting a just-placed object restores the earlier selection | PASS |
+| ui.feature | A selection made before an image shows keeps it | PASS |
+| ui.feature | A selection made during a slow image read keeps it | PASS |
+| ui.feature | The later of two image pastes begun together owns the selection | PASS |
+| ui.feature | A restored selection does not keep an image from it | PASS |
+| ui.feature | An image takes the selection when the selected object goes | PASS |
 | ui.feature | A rejected op shows a transient notice | PASS |
 | ui.feature | Refusals and playful notices stack in arrival order | PASS |
 | ui.feature | The client renders user text literally | PASS |
@@ -2247,6 +2290,26 @@ IDs green: 771/771. Scenarios passing: 1514/1514.
 | ui.feature | Changing tools cancels a ruler measure | PASS |
 | ui.feature | A ruler double-click does not open a note | PASS |
 | ui.feature | A ruler measurement is transient to its seat | PASS |
+| ui.feature | A slow image read shows a marker at the drop | PASS |
+| ui.feature | A marker shows 120 ms after the drop | PASS |
+| ui.feature | A quick image read shows no marker | PASS |
+| ui.feature | A slow image paste shows a marker at the pointer | PASS |
+| ui.feature | A marker snaps to the half-grid | PASS |
+| ui.feature | A marker keeps its size on screen when the view zooms | PASS |
+| ui.feature | A dropped image's marker hangs from its point | PASS |
+| ui.feature | A pasted image's marker is centered on its point | PASS |
+| ui.feature | A click selects a marker | PASS |
+| ui.feature | Dragging a marker moves its point | PASS |
+| ui.feature | A box arriving mid-drag keeps following the pointer | PASS |
+| ui.feature | A marker shows its label below it | PASS |
+| ui.feature | A selected marker shows no handles | PASS |
+| ui.feature | A marker pulses | PASS |
+| ui.feature | A marker holds still under reduced motion | PASS |
+| ui.feature | A marker counts as unconfirmed | PASS |
+| ui.feature | A slow image read ends in its box | PASS |
+| ui.feature | A slow image paste ends centered on the pointer | PASS |
+| ui.feature | A moved marker's image lands at its new point | PASS |
+| ui.feature | A label typed on a marker stays with its box | PASS |
 | undo.feature | A reload empties the history | PASS |
 | undo.feature | A second tab has its own history | PASS |
 | undo.feature | An echoed op enters the history | PASS |
@@ -2289,6 +2352,7 @@ IDs green: 771/771. Scenarios passing: 1514/1514.
 | undo.feature | A group move by someone else blocks the undo | PASS |
 | undo.feature | A cancelled action leaves no undo step | PASS |
 | undo.feature | Undo during an unanswered edit does nothing | PASS |
+| undo.feature | Undo waits for a pending image | PASS |
 | undo.feature | Undo after a resync reverts the step | PASS |
 | undo.feature | An action whose echo a reconnect lost becomes a step | PASS |
 | undo.feature | An undo whose echo a reconnect lost can be redone | PASS |
