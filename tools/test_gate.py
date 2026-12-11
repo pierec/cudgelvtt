@@ -572,3 +572,41 @@ def test_a_final_run_that_does_not_pass_forgets_the_recorded_pass(tmp_path: Path
 
     assert judged == [True]
     assert not gate.FINAL_RECORD.exists()
+
+
+@pytest.fixture
+def queues(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
+    backlog, defects = tmp_path / "vtt-backlog.md", tmp_path / "vtt-defects.md"
+    backlog.write_text("# Backlog\n\n## Entries\n\n")
+    defects.write_text("# Parked\n\n## Entries\n")
+    monkeypatch.setattr(gate, "BACKLOG", backlog)
+    monkeypatch.setattr(gate, "DEFECTS", defects)
+    return backlog, defects
+
+
+def test_a_first_and_second_flake_go_to_the_backlog_and_do_not_block(queues: tuple[Path, Path]) -> None:
+    backlog, defects = queues
+
+    gate.record_flake(("sync.feature", "The echo applies the op"))
+    gate.record_flake(("sync.feature", "The echo applies the op"))
+
+    assert backlog.read_text().count("| flake |") == 2
+    assert gate.open_defects() == []
+    assert "open" not in defects.read_text()
+
+
+def test_the_third_flake_of_a_scenario_opens_a_defect_once(queues: tuple[Path, Path]) -> None:
+    _, defects = queues
+
+    for _ in range(4):
+        gate.record_flake(("sync.feature", "The echo applies the op"))
+
+    assert len(gate.open_defects()) == 1
+    assert "flaked 3 times" in defects.read_text()
+
+
+def test_flakes_of_different_scenarios_are_counted_apart(queues: tuple[Path, Path]) -> None:
+    for name in ("One", "Two", "Three"):
+        gate.record_flake(("sync.feature", name))
+
+    assert gate.open_defects() == []

@@ -1,12 +1,12 @@
 # VTT — Parked Work
 
-Work the agents could not finish without a human decision: suspected defects in a scenario or the spec, slices that used up their attempts, and scenarios that passed only on retry. A parked scenario stays red, and an open entry fails `make gate FINAL=1`, so a branch cannot merge until its entries here are resolved.
+Work the agents could not finish without a human decision: suspected defects in a scenario or the spec, slices that used up their attempts, and scenarios that passed only on retry three times. A parked scenario stays red, and an open entry fails `make gate FINAL=1`, so a branch cannot merge until its entries here are resolved.
 
 Each entry is one line, newest last:
 
 `- date | kind | scenario or IDs | reasoning and proposed fix | status`
 
-`kind` is `defect`, `stuck`, or `flake`. `status` is `open` or how it was resolved.
+`kind` is `defect`, `stuck`, or `flake`; the gate logs a first or second flake in `spec/vtt-backlog.md` and opens a `defect` here on the third. `status` is `open` or how it was resolved.
 
 ## Entries
 

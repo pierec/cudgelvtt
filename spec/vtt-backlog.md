@@ -6,7 +6,7 @@ Each entry is one line, newest last:
 
 `- date | kind | where | what and why | status`
 
-`kind` is `refactor`, `bug`, or `chore`. `where` is a path, scenario or ID, or `no scenario`. `status` is `todo` or `done <date>`; delete a finished entry once its commit is on `main`.
+`kind` is `refactor`, `bug`, `chore`, or `flake`. The gate adds a `flake` line each time a scenario fails and then passes on retry; the third sighting of one scenario also opens a `defect` in `spec/vtt-defects.md`, which blocks the gate. Delete a scenario's `flake` lines when its cause is fixed. `where` is a path, scenario or ID, or `no scenario`. `status` is `todo` or `done <date>`; delete a finished entry once its commit is on `main`.
 
 List what is left with `grep '| todo$' spec/vtt-backlog.md`.
 

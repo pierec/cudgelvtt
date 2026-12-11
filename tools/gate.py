@@ -23,6 +23,8 @@ RESULTS = ROOT / "out" / "bdd-results.json"
 FINAL_RECORD = ROOT / "out" / "gate-final-tree"
 LOCK = ROOT / "out" / ".bdd.lock"
 DEFECTS = ROOT / "spec" / "vtt-defects.md"
+BACKLOG = ROOT / "spec" / "vtt-backlog.md"
+FLAKE_ESCALATION = 3
 
 ScenarioKey = tuple[str, str]
 Statuses = dict[ScenarioKey, str]
@@ -254,13 +256,26 @@ def open_defects() -> list[str]:
     return [line for line in DEFECTS.read_text().splitlines() if line.startswith("- ") and line.rstrip().endswith("| open")]
 
 
+def flake_sightings(label: str) -> int:
+    if not BACKLOG.exists():
+        return 0
+    return sum(1 for line in BACKLOG.read_text().splitlines() if line.startswith("- ") and "| flake |" in line and label in line)
+
+
+def append_entry(path: Path, entry: str) -> None:
+    text = path.read_text() if path.exists() else ""
+    separator = "" if text.endswith("\n") or not text else "\n"
+    path.write_text(f"{text}{separator}{entry}\n")
+
+
 def record_flake(key: ScenarioKey) -> None:
     file, name = key
     label = f"`{file}`: {name}"
+    append_entry(BACKLOG, f"- {date.today()} | flake | {label} | failed, then passed on retry | todo")
 
-    if not any(label in entry for entry in open_defects()):
-        with DEFECTS.open("a") as queue:
-            queue.write(f"\n- {date.today()} | flake | {label} | failed, then passed on retry | open\n")
+    sightings = flake_sightings(label)
+    if sightings >= FLAKE_ESCALATION and not any(label in entry for entry in open_defects()):
+        append_entry(DEFECTS, f"\n- {date.today()} | defect | {label} | flaked {sightings} times, see spec/vtt-backlog.md; find the cause | open")
 
 
 def require_no_regressions(built: Fingerprint) -> None:
