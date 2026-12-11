@@ -88,3 +88,33 @@ def test_scenario_lines_report_status_and_location() -> None:
 
     assert spec.scenario_lines("OPS-1", scenarios, {}) == ["  NOT RUN tests/features/a.feature:7 Bad"]
     assert spec.scenario_lines("OPS-9", scenarios, {}) == ["  (no scenarios)"]
+
+
+def test_find_entries_requires_every_word_in_any_case() -> None:
+    assert [e.id for e in spec.find_entries("SECOND continues", entries())] == ["ROOM-1b"]
+    assert spec.find_entries("second nope", entries()) == []
+
+
+def test_outline_entries_match_the_section_prefix() -> None:
+    assert [e.id for e in spec.outline_entries("room", entries())] == ["ROOM-1", "ROOM-1b", "ROOM-6"]
+
+
+def test_summary_line_counts_scenarios_and_truncates() -> None:
+    entry = sc.SpecEntry("ROOM-1", 3, "- [ROOM-1] " + "word " * 50)
+    scenarios = [sc.Scenario("a.feature", "A", ["ROOM-1", "http"], 1)]
+    line = spec.summary_line(entry, scenarios)
+
+    assert line.startswith("ROOM-1  [1]  word word")
+    assert line.endswith("…")
+    assert len(line) < 170
+
+
+def test_testing_sections_list_headings_or_print_a_match() -> None:
+    assert spec.testing_sections(TESTING_TEXT, "").splitlines() == ["Adding steps", "Step conventions", "Browser harness"]
+    assert "- three" in spec.testing_sections(TESTING_TEXT, "harness")
+    assert spec.testing_sections(TESTING_TEXT, "nope") == ""
+
+
+def test_find_entries_match_word_starts_not_inner_text() -> None:
+    assert spec.find_entries("ntinues", entries()) == []
+    assert [e.id for e in spec.find_entries("contin", entries())] == ["ROOM-1b"]

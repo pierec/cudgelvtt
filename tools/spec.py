@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run
-"""Print spec entries by ID or glob, with their scenarios, the step conventions and the last failures."""
+"""Print spec entries by ID or glob, find or outline them by topic, and show their scenarios, the testing notes and the last failures."""
 
 import argparse
 import fnmatch
@@ -47,6 +47,37 @@ def scenario_lines(
     ] or ["  (no scenarios)"]
 
 
+def headings(text: str) -> list[str]:
+    return re.findall(r"^## (.+)$", text, re.M)
+
+
+def testing_sections(text: str, query: str) -> str:
+    if not query:
+        return "\n".join(headings(text))
+
+    wanted = [h for h in headings(text) if query.lower() in h.lower()]
+    return "\n".join(section(text, h) for h in wanted)
+
+
+def summary(entry: sc.SpecEntry, width: int = 140) -> str:
+    body = re.sub(r"^- \[[^\]]+\]\s*", "", " ".join(entry.text.split()))
+    return body if len(body) <= width else body[: width - 1] + "…"
+
+
+def summary_line(entry: sc.SpecEntry, scenarios: list[sc.Scenario]) -> str:
+    count = sum(1 for s in scenarios if entry.id in s.ids)
+    return f"{entry.id}  [{count}]  {summary(entry)}"
+
+
+def find_entries(query: str, entries: list[sc.SpecEntry]) -> list[sc.SpecEntry]:
+    patterns = [re.compile(rf"\b{re.escape(w)}", re.I) for w in query.split()]
+    return [e for e in entries if all(p.search(e.text) for p in patterns)]
+
+
+def outline_entries(prefix: str, entries: list[sc.SpecEntry]) -> list[sc.SpecEntry]:
+    return [e for e in entries if e.id.startswith(prefix.upper() + "-")]
+
+
 def format_entry(entry: sc.SpecEntry) -> str:
     return f"spec/vtt-spec.md:{entry.line}\n{entry.text}"
 
@@ -70,6 +101,15 @@ def main() -> int:
     parser.add_argument("ids", nargs="*", metavar="ID", help="spec ID or glob, such as ROOM-7b or FRAME-*")
     parser.add_argument("--scenarios", action="store_true", help="list the scenarios tagged with each ID")
     parser.add_argument("--conventions", action="store_true", help="print the step conventions")
+    parser.add_argument("--find", metavar="WORDS", help="one line per entry whose text has every word, with its scenario count")
+    parser.add_argument("--outline", metavar="SECTION", help="one line per entry of a section, such as UI or ROOM")
+    parser.add_argument(
+        "--testing",
+        nargs="?",
+        const="",
+        metavar="HEADING",
+        help="print the vtt-testing.md section whose heading contains HEADING; without one, list the headings",
+    )
     parser.add_argument("--failed", action="store_true", help="list scenarios that failed in the last run")
     args = parser.parse_args()
 
@@ -78,6 +118,15 @@ def main() -> int:
 
     if args.conventions:
         blocks.append(conventions(TESTING.read_text()))
+
+    if args.testing is not None:
+        blocks.append(testing_sections(TESTING.read_text(), args.testing) or "no such section")
+
+    if args.find or args.outline:
+        all_entries = sc.parse_entries(sc.SPEC.read_text())
+        scenarios = sc.load_scenarios()
+        found = find_entries(args.find, all_entries) if args.find else outline_entries(args.outline, all_entries)
+        blocks.append("\n".join(summary_line(e, scenarios) for e in found) or "no entries")
 
     if args.failed:
         if not sc.RESULTS.exists():

@@ -24,7 +24,7 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 | `make test-bdd` | Acceptance suite; narrow with `ARGS='-m "ops and http"'` |
 | `make spec-coverage` | Check traceability and regenerate `acceptance.md` from the last run; after a narrow run, use `make gate` before committing it |
 | `uv run tools/spec_coverage.py --todo` | List spec IDs that are not green |
-| `uv run tools/spec.py <ID…>` | Print spec entries by ID or glob (`FRAME-*`); `--scenarios` adds their scenarios and status, `--conventions` the step conventions, `--failed` the last run's failures |
+| `uv run tools/spec.py <ID…>` | Print spec entries by ID or glob (`FRAME-*`); `--scenarios` adds their scenarios and status, `--find "words"` and `--outline UI` list entries by topic or section, `--conventions` the step conventions, `--testing [heading]` one `vtt-testing.md` section, `--failed` the last run's failures |
 | `make check` / `make check-arch` | Type-check / verify package dependencies |
 | `make gate` | Decide whether the tree may be committed: no scenario lost since `HEAD`, running only the checks and the suite a changed path reaches; `FULL=1` forces them |
 | `make gate FINAL=1` | Decide whether a branch may merge: also every scenario green and nothing open in `spec/vtt-defects.md`, judged on the branch's diff from `main` |

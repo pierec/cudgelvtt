@@ -14,7 +14,7 @@ Work only in the worktree the orchestrator named: begin each Bash command with a
 
 ## Round 1: explore and grill
 
-Read the change description, the spec entries and scenarios it touches (`uv run tools/spec.py <IDs or globs> --scenarios`, then the feature files around them), their steps, and the code that implements the behavior today. Read the step conventions with `uv run tools/spec.py --conventions`, and the Gherkin style in `CLAUDE.md`; open the rest of `spec/vtt-testing.md` only when a question needs it. Edit nothing in this round.
+Read the change description, the spec entries and scenarios it touches (find them by topic with `uv run tools/spec.py --find "<words>"` or list a section with `--outline <SECTION>`, then print full entries with `uv run tools/spec.py <IDs or globs> --scenarios`; open a feature file only at a line range), their steps, and the code that implements the behavior today. Read the step conventions with `uv run tools/spec.py --conventions`, and the Gherkin style in `CLAUDE.md`; read other parts of `spec/vtt-testing.md` one section at a time with `uv run tools/spec.py --testing <HEADING>` (no heading lists them), never the whole file, and grep the spec only for text `--find` cannot match. Edit nothing in this round.
 
 Then think about the change the way a designer would: what the member actually sees, the edge cases, how it interacts with sync, undo, persistence, and other members, and what it costs to implement and test.
 
