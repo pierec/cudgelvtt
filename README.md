@@ -239,6 +239,7 @@ Run every Python script and pytest through `uv run` (for example `uv run tools/c
 | `spec/vtt-testing.md` | Test decisions and step conventions |
 | `spec/adr/` | Records of hard-to-reverse decisions |
 | `spec/vtt-defects.md` | Work parked for a human decision |
+| `spec/vtt-backlog.md` | Follow-ups noticed along the way; never blocks the gate |
 | `acceptance.md` | Generated status matrix; never edit it by hand |
 | `.pi/` | `pi`-specific skill, agents, and guard extension; mirrors `.claude/` for `Claude Code` |
 

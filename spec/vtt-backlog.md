@@ -1,0 +1,14 @@
+# VTT — Backlog
+
+Work noticed along the way that does not belong in the current change and needs no human decision to start: a refactoring follow-up, a bug found next to the one being fixed, a cleanup left for later. It never blocks the gate. What does block a branch goes in `spec/vtt-defects.md`.
+
+Each entry is one line, newest last:
+
+`- date | kind | where | what and why | status`
+
+`kind` is `refactor`, `bug`, or `chore`. `where` is a path, scenario or ID, or `no scenario`. `status` is `todo` or `done <date>`; delete a finished entry once its commit is on `main`.
+
+List what is left with `grep '| todo$' spec/vtt-backlog.md`.
+
+## Entries
+

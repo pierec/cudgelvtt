@@ -80,6 +80,7 @@ Run `make gate FINAL=1`: no scenario lost since `HEAD`, every scenario green, an
 - whether `FINAL=1` passed
 - `Proposed` ADRs, which the user accepts before the merge
 - parked entries awaiting triage
+- backlog lines added on the branch
 
 If `FINAL=1` passed and no ADR is still `Proposed`, ask the user whether to land the branch now; otherwise stop. On yes, run `uv run tools/land.py <branch>` from any checkout: it rebases onto `main` and re-runs `make gate FINAL=1` unless that gate already passed on this exact tree, fast-forwards `main`, then removes the worktree and deletes the branch. If it stops on a rebase conflict or a failed gate, report that and do not land by hand. Never push.
 
@@ -104,5 +105,7 @@ Acceptance runs in one worktree hold a lock (`out/.bdd.lock`), and the gate hold
 ## When the change cannot pass
 
 Park it rather than forcing it. Do this when the implementer reports a suspected defect in the new scenarios or the spec, or when a slice fails after two fix rounds. First undo the slice's uncommitted changes, after checking they contain nothing else worth keeping. Then add an entry to `spec/vtt-defects.md`, commit it with a `doc` message, and report. Never add `@wip`, skip the scenario, or edit it; a parked scenario stays red so the branch cannot pass `FINAL=1` without a human decision. A defect in the contract usually means going back to step 2 with the spec-writer.
+
+Work that is merely noticed, such as a refactoring follow-up or a bug beside the one in hand, is not parked: add one line to `spec/vtt-backlog.md`, which the gate ignores, commit it with a `doc` message, and carry on.
 
 If the working tree becomes unusable, or the gate fails for a reason unrelated to the change, stop and report it.

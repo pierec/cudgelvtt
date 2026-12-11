@@ -20,6 +20,7 @@ import spec_coverage
     "spec/adr/0060-version-names-the-release-and-the-build-stamps-its-commit.md",
     "spec/vtt-testing.md",
     "spec/vtt-defects.md",
+    "spec/vtt-backlog.md",
     "tools/gate.py",
     "tools/test_gate.py",
     "tools/release_tag.py",

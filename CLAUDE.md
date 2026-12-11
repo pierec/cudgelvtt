@@ -10,7 +10,7 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 - `tests/features/` — **the executable spec.** One Gherkin file per spec section.
 - `tests/steps/` — pytest-bdd step definitions and fixtures.
 - `spec/vtt-spec.md` — intent, rationale, architecture (§ARCH), and the ID registry. `spec/vtt-testing.md` — test decisions and step conventions.
-- `spec/adr/` — why a hard-to-reverse choice was made. `spec/vtt-defects.md` — work parked for a human decision.
+- `spec/adr/` — why a hard-to-reverse choice was made. `spec/vtt-defects.md` — work parked for a human decision. `spec/vtt-backlog.md` — follow-ups for later; never blocks the gate.
 - `acceptance.md` — generated status matrix. Never edit it by hand.
 
 ## Commands
@@ -44,6 +44,8 @@ A self-hosted, single-binary shared board for theatre-of-the-mind RPGs. Join wit
 Scenarios decide what the product does. The spec explains why and owns the IDs. If they disagree, one of them has a defect: stop and raise it, don't silently pick one.
 
 **Protected without explicit user approval:** `tests/features/**` and `spec/vtt-spec.md`. Do not edit, weaken, skip, or delete a scenario to make progress, and do not add `@wip` to hide one. If a scenario looks wrong or unimplementable, park it in `spec/vtt-defects.md` with your reasoning and continue with other work; stop when nothing else can progress. Spec IDs are immutable; withdraw with a tombstone.
+
+Something noticed that is not part of the current change and needs no decision, such as a refactoring follow-up or a neighbouring bug, goes in `spec/vtt-backlog.md` as one line. Only what must stop the branch goes in `spec/vtt-defects.md`.
 
 Step definitions in `tests/steps/` are ordinary code that may change, but a `Then` must really assert. Follow the step conventions in `spec/vtt-testing.md`.
 
