@@ -51,7 +51,7 @@ Step definitions in `tests/steps/` are ordinary code that may change, but a `The
 
 ## Development loop
 
-v1's milestones are done. Work arrives as small, independent changes, with no tracked backlog.
+v1's milestones are done. Work arrives as small, independent changes, with no planned backlog; follow-ups noticed along the way go in `spec/vtt-backlog.md`.
 
 Every change, chores and docs included, is made in a linked worktree on its own branch off `main`: `git worktree add -b <type>/<slug> ../cudgelvtt-<slug> main`, where `<type>` is a commit type. The main checkout stays on `main` and only receives merges; a guard (`tools/worktree_guard.py`, `.pi/extensions/agent-guard.ts`) refuses agent edits to tracked files and commits there.
 
