@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.128.
+Status: v0.129.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -930,6 +930,9 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-5n] Ctrl/Cmd+D duplicates the selected objects other than an image placeholder whose add op is not yet issued ([UI-48]); with only such placeholders selected, it sends no op and shows no notice.
 - [UI-5o] A drop on the canvas, or a Ctrl/Cmd+V on the board with no copied objects to paste ([UI-34d]), that carries files but none declared as PNG, JPEG, WebP or GIF adds, uploads and counts nothing and shows the notice "Only PNG, JPEG, WebP and GIF images can be added."
 - [UI-5p] A drop or image paste carrying several files adds only the first one declared as PNG, JPEG, WebP or GIF.
+- [UI-5q] When a resize or a polygon edit ([ROOM-7b]) moves the anchor of the room, hex or frame an image placeholder sits in before its add op is issued, the placeholder stays where it is in the world: the edit's batch carries no `update` for it, and its add op carries its offset against the moved anchor ([UI-5l]).
+- [UI-5r] While edits are paused ([SYNC-15]), an edit that would change an image placeholder whose add op is not yet issued is refused whole with the paused notice and leaves the placeholder as it was, whether made on the placeholder itself ([UI-5e], [UI-5l], [UI-99g]), on a room, hex or frame holding it ([UI-5q]), or on a selection including it; cancelling the add is not such an edit ([UI-5s]).
+- [UI-5s] Cancelling an image add whose add op is not yet issued ([UI-5h]) is not an edit: it works while edits are paused ([SYNC-15]) with no notice of its own, and a delete that also names other objects cancels such adds while the rest of it is refused with the paused notice.
 - [UI-6] (tombstone) withdrawn: doors are replaced by features ([UI-26]).
 - [UI-6b] (tombstone) withdrawn: a feature is deleted like any object ([UI-7b]).
 - [UI-6c] (tombstone) withdrawn: doors are replaced by features, which need no preview.
