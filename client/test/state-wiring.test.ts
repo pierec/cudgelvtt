@@ -6,7 +6,7 @@ import { RECONNECT_DELAYS_MS } from "../src/domain/sync";
 import type { BeckonEvent, Peer, Presence } from "../src/domain/wire";
 import { createChamber } from "../src/state/chamber.svelte";
 import { Beckons } from "../src/state/beckons.svelte";
-import type { BoardChanged, OpShown } from "../src/state/board.svelte";
+import type { BoardChanged } from "../src/state/board.svelte";
 import type { NoteRequested, ToolChanged } from "../src/state/interaction.svelte";
 import { Naming } from "../src/state/naming.svelte";
 import { NoteEditor } from "../src/state/note-editor.svelte";
@@ -30,7 +30,6 @@ function wired() {
   const beckoned = createEmitter<BeckonEvent>();
   const snapshot = createEmitter<SnapshotApplied>();
   const settled = createEmitter<Settled>();
-  const opShown = createEmitter<OpShown>();
   const boardChanged = createEmitter<BoardChanged>();
   const settledOps: string[] = [];
   const toolChanged = createEmitter<ToolChanged>();
@@ -76,7 +75,7 @@ function wired() {
     settled,
     snapshot,
     beckoned,
-    board: { changed: boardChanged, opShown, settle: (opId) => void settledOps.push(opId), shown },
+    board: { changed: boardChanged, settle: (opId) => void settledOps.push(opId), shown },
     interaction: { toolChanged, pressed, noteRequested },
     selection,
     notes,
@@ -88,14 +87,11 @@ function wired() {
     sound: { playing: false, play: () => void plays++, stop: () => {} },
   });
 
-  return { refused, presence, beckoned, beckons, opApplied, settled, snapshot, opShown, boardChanged, toolChanged, pressed, noteRequested, selection, notes, commits, naming, notices, playful, settledOps, plays: () => plays, releases: () => releases, unwire };
+  return { refused, presence, beckoned, beckons, opApplied, settled, snapshot, boardChanged, toolChanged, pressed, noteRequested, selection, notes, commits, naming, notices, playful, settledOps, plays: () => plays, releases: () => releases, unwire };
 }
 
-function ownAdd(id: string): OpShown {
-  const object = room(id, 0, 0, 10, 10);
-  const event = opEvent(2, { op_id: `add-${id}`, type: "add", object }, [], "alice");
-
-  return { event, before: new Map(), after: objectsOf(object), renderListBefore: [], own: true };
+function ownAdd(id: string) {
+  return opEvent(2, { op_id: `add-${id}`, type: "add", object: room(id, 0, 0, 10, 10) }, [], "alice");
 }
 
 function joined(peer: Peer): Presence {
@@ -384,34 +380,32 @@ describe("wiring", () => {
   });
 
   it("leaves the selection alone when this seat's add is echoed", () => {
-    const { opShown, settled, selection } = wired();
+    const { settled, selection } = wired();
     selection.select(["old"]);
     selection.placed(["a"]);
-    const applied = ownAdd("a");
+    const { op } = ownAdd("a");
 
-    opShown.emit(applied);
-    settled.emit({ op: applied.event.op, outcome: { refusal: null, unsent: false, ignored: false, seq: null } });
+    settled.emit({ op, outcome: { refusal: null, unsent: false, ignored: false, seq: null } });
 
     expect(selection.ids).toEqual(["a"]);
   });
 
   it("restores the earlier selection when an add's op is refused", () => {
-    const { opShown, settled, selection } = wired();
+    const { settled, selection } = wired();
     selection.select(["old"]);
     selection.placed(["a"]);
-    const applied = ownAdd("a");
+    const { op } = ownAdd("a");
 
-    settled.emit({ op: applied.event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false, seq: null } });
-    opShown.emit(applied);
+    settled.emit({ op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false, seq: null } });
 
     expect(selection.ids).toEqual(["old"]);
   });
 
   it("settles the op on the board once it is echoed or refused", () => {
     const { settled, settledOps } = wired();
-    const { event } = ownAdd("a");
+    const { op } = ownAdd("a");
 
-    settled.emit({ op: event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false, seq: null } });
+    settled.emit({ op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false, seq: null } });
 
     expect(settledOps).toEqual(["add-a"]);
   });
@@ -532,10 +526,9 @@ describe("disposing", () => {
     wiring.boardChanged.emit({ shown: objectsOf(room("b", 0, 0, 10, 10)) });
     wiring.toolChanged.emit({ tool: "room" });
     wiring.pressed.emit();
-    const applied = ownAdd("a");
+    const { op } = ownAdd("a");
     wiring.selection.placed(["a"]);
-    wiring.opShown.emit(applied);
-    wiring.settled.emit({ op: applied.event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false, seq: null } });
+    wiring.settled.emit({ op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false, seq: null } });
 
     expect(wiring.notices.items).toEqual([]);
     expect(wiring.playful.items).toEqual([]);
@@ -550,12 +543,12 @@ describe("disposing", () => {
 
   it("restores no selection once the wiring is removed", () => {
     const { settled, selection, unwire } = wired();
-    const applied = ownAdd("a");
+    const { op } = ownAdd("a");
     selection.select(["old"]);
     selection.placed(["a"]);
 
     unwire();
-    settled.emit({ op: applied.event.op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false, seq: null } });
+    settled.emit({ op, outcome: { refusal: "object_quota_exceeded", unsent: false, ignored: false, seq: null } });
 
     expect(selection.ids).toEqual(["a"]);
   });

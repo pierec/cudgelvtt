@@ -31,7 +31,7 @@ export interface Wiring {
   settled: Listenable<Settled>;
   snapshot: Listenable<SnapshotApplied>;
   beckoned: Listenable<BeckonEvent>;
-  board: Pick<Board, "changed" | "opShown" | "settle" | "shown">;
+  board: Pick<Board, "changed" | "settle" | "shown">;
   interaction: Pick<Interaction, "toolChanged" | "pressed" | "noteRequested">;
   selection: Pick<Selection, "changed" | "prune" | "settle">;
   notes: Pick<NoteEditor, "request" | "finish" | "cancelRequest" | "finishUnlessOnly" | "cancelRequestUnlessFor" | "dropIfGone">;
