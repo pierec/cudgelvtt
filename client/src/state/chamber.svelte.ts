@@ -3,14 +3,10 @@
 // rules in `wiring/`; the browser comes in through its ports. Widgets read the pieces' runes. A discarded chamber is
 // disposed, which leaves nothing of it running or reacting.
 
-import { beckonSubject, centreViewOn, ownBeckonText } from "../domain/beckon";
-import type { BeckonNotice } from "../domain/beckon";
-import { ownName } from "../domain/model";
 import type { PlayfulNotice } from "../domain/skull-notices";
 import { createSkullSound } from "../domain/skull-sound";
 import type { SkullSound } from "../domain/skull-sound";
 import type { UnconfirmedMarks } from "../domain/unconfirmed";
-import type { BeckonTarget } from "../domain/wire";
 import type { MarkerLook } from "../render/layout";
 import { Beckons } from "./beckons.svelte";
 import { Board } from "./board.svelte";
@@ -79,20 +75,20 @@ export class Chamber {
       },
       commitText: (id, text) => this.heldNotes.commitText(id, text),
     });
+    const arrivals = new NoticeArrivals();
+    this.notices = new Notices<Notice>(ports.timer, arrivals);
+    this.playful = new Notices<PlayfulNotice>(ports.timer, arrivals);
+    this.beckons = new Beckons({ sync: this.sync, board: this.board, playful: this.playful, timer: ports.timer, clock: ports.clock });
     this.interaction = new Interaction({
       sync: this.sync,
       board: this.board,
       selection: this.selection,
       edits: this.edits,
       images: this.imageAdds,
-      beckon: (target) => this.beckon(target),
+      beckons: this.beckons,
     });
     this.unconfirmedOps = new UnconfirmedOps(this.sync, ports.timer);
-    const arrivals = new NoticeArrivals();
-    this.notices = new Notices<Notice>(ports.timer, arrivals);
     this.sound = createSkullSound(ports.clip);
-    this.playful = new Notices<PlayfulNotice>(ports.timer, arrivals);
-    this.beckons = new Beckons(ports.timer, ports.clock);
 
     this.unwire = installWiring({
       refused: this.sync.refused,
@@ -127,30 +123,6 @@ export class Chamber {
     this.playful.dispose();
     this.beckons.dispose();
     this.sound.stop();
-  }
-
-  // Lights the target at once, and confirms the beckon once the server accepts it ([BECKON-9b], [BECKON-9c]).
-  beckon(target: BeckonTarget): void {
-    const name = ownName(this.sync.model);
-    const text = ownBeckonText(beckonSubject(target, this.board.shown));
-
-    this.beckons.light(name, target, true, this.board.shown);
-    void this.sync.beckon(target).then((accepted) => {
-      if (accepted) {
-        this.playful.add({ status: "beckon", name, text, own: true, target });
-      }
-    });
-  }
-
-  // Pans a canvas `width` by `height` to a received beckon's sent box at the same zoom, and dismisses its notice
-  // alone ([BECKON-11], [BECKON-11b]).
-  follow(notice: BeckonNotice, width: number, height: number): void {
-    if (notice.own) {
-      return;
-    }
-
-    this.board.changeView((view) => centreViewOn(view, notice.target, width, height));
-    this.playful.dismiss(notice);
   }
 
   // Undo and redo wait while an image add's op is not yet issued, as they wait for an unanswered op ([UNDO-21]).

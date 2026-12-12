@@ -25,7 +25,7 @@
   function follow(notice: BeckonNotice): void {
     const size = viewport.current?.size();
     if (size) {
-      chamber.follow(notice, size.width, size.height);
+      chamber.beckons.follow(notice, size.width, size.height);
     }
   }
 </script>

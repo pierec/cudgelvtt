@@ -7,7 +7,7 @@ import type { GridGuide } from "../domain/geometry";
 import { hexGuideOf } from "../domain/hex";
 import type { Style } from "../domain/model";
 import { newId } from "../domain/sync";
-import type { BeckonTarget, ObjectOpDraft, Point } from "../domain/wire";
+import type { ObjectOpDraft, Point } from "../domain/wire";
 import type { Handle } from "../render/handles";
 import type { LabelText, Overlay, RulerShown } from "../render/overlay";
 import { TOOL_BEHAVIORS } from "../tools/behaviors";
@@ -15,6 +15,7 @@ import type { Gesture, GestureOverlay, Mode, ModeOverlay, Modifiers, PointerAt, 
 import { selectedHandles } from "../tools/handles";
 import { panGesture } from "../tools/pan";
 import type { ToolBehavior } from "../tools/tool";
+import type { Beckons } from "./beckons.svelte";
 import type { Board } from "./board.svelte";
 import type { Edits } from "./edits";
 import type { ImageAdds } from "./image-adds.svelte";
@@ -44,7 +45,7 @@ export interface InteractionPieces {
   selection: Pick<Selection, "ids" | "select" | "toggle">;
   edits: Pick<Edits, "submit" | "submitGesture">;
   images: Pick<ImageAdds, "add" | "isPlaceholder" | "move">;
-  beckon: (target: BeckonTarget) => void;
+  beckons: Pick<Beckons, "send">;
 }
 
 // A left press within this many CSS pixels of where it began, on each axis, at any zoom, is still a click ([UI-67]).
@@ -371,7 +372,7 @@ export class Interaction {
   }
 
   private context(mods: Modifiers): ToolContext {
-    const { sync, board, selection, edits, images, beckon } = this.pieces;
+    const { sync, board, selection, edits, images, beckons } = this.pieces;
 
     return {
       get shown() {
@@ -397,7 +398,7 @@ export class Interaction {
       dotRadius: () => board.dotRadius(),
       select: (ids) => selection.select(ids),
       toggle: (id) => selection.toggle(id),
-      beckon,
+      beckon: (target) => beckons.send(target),
       changeView: (change) => board.changeView(change),
       submit: (ops) => void edits.submit(ops),
       isImageAdd: (id) => images.isPlaceholder(id),

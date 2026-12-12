@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createPreview } from "../src/domain/model";
+import { createModel, createPreview } from "../src/domain/model";
 import type { PlayfulNotice } from "../src/domain/skull-notices";
 import { RECONNECT_DELAYS_MS } from "../src/domain/sync";
 import type { BeckonEvent, Peer, Presence } from "../src/domain/wire";
@@ -59,7 +59,13 @@ function wired() {
   });
   const notices = new Notices<Notice>(() => () => {});
   const playful = new Notices<PlayfulNotice>(() => () => {});
-  const beckons = new Beckons(() => () => {}, () => 0);
+  const beckons = new Beckons({
+    sync: { model: createModel(), beckon: async () => true },
+    board: { shown, changeView: () => {} },
+    playful,
+    timer: () => () => {},
+    clock: () => 0,
+  });
   let plays = 0;
   let releases = 0;
 

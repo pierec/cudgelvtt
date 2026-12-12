@@ -49,7 +49,7 @@ describe("the interaction", () => {
       selection,
       edits,
       images,
-      beckon: (target) => void beckoned.push(target),
+      beckons: { send: (target) => void beckoned.push(target) },
     });
     interaction.noteRequested.on(({ id }) => void heard.push(`request ${id}`));
     interaction.toolChanged.on(({ tool }) => void heard.push(`tool ${tool}`));

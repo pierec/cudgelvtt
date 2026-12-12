@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { BeckonNotice } from "../src/domain/beckon";
+import { createModel } from "../src/domain/model";
+import type { PlayfulNotice } from "../src/domain/skull-notices";
 import { PX_PER_UNIT } from "../src/domain/view";
 import { Beckons } from "../src/state/beckons.svelte";
 import { createChamber } from "../src/state/chamber.svelte";
@@ -70,7 +72,7 @@ describe("a seat's own beckon", () => {
   it("lights the target at once and confirms it once the server accepts", async () => {
     const { server, chamber } = await seat();
 
-    chamber.beckon(WELL);
+    chamber.beckons.send(WELL);
 
     expect(chamber.beckons.lights).toEqual([{ name: "Alice", target: WELL, own: true, since: 0 }]);
     expect(chamber.playful.items).toEqual([]);
@@ -85,7 +87,7 @@ describe("a seat's own beckon", () => {
     const { server, chamber } = await seat();
     server.answerBeckons({ status: 400, body: { error: "invalid_payload" } });
 
-    chamber.beckon(WELL);
+    chamber.beckons.send(WELL);
 
     await vi.waitFor(() => expect(chamber.notices.items).toEqual([{ code: "beckon_failed", message: "Beckon failed." }]));
     expect(chamber.playful.items).toEqual([]);
@@ -95,7 +97,7 @@ describe("a seat's own beckon", () => {
     const { server, chamber } = await seat();
     server.answerBeckons({ status: 401, body: { error: "invalid_session" } });
 
-    chamber.beckon(WELL);
+    chamber.beckons.send(WELL);
 
     await vi.waitFor(() => expect(chamber.sync.sessionEnded).toBe(true));
     expect(chamber.notices.items).toEqual([{ code: "beckon_failed", message: "Beckon failed." }]);
@@ -106,7 +108,7 @@ describe("a seat's own beckon", () => {
     const { server, chamber } = await seat();
     server.answerBeckons({ status: 409, body: { error: "not_connected" } });
 
-    chamber.beckon(WELL);
+    chamber.beckons.send(WELL);
 
     await vi.waitFor(() => expect(chamber.notices.items).toHaveLength(1));
     expect(chamber.sync.sessionEnded).toBe(false);
@@ -116,10 +118,23 @@ describe("a seat's own beckon", () => {
     const { server, chamber } = await seat();
     server.answerBeckons("unreachable");
 
-    chamber.beckon(WELL);
+    chamber.beckons.send(WELL);
 
     await vi.waitFor(() => expect(chamber.notices.items.map((notice) => notice.message)).toEqual(["Beckon failed."]));
     expect(chamber.playful.items).toEqual([]);
+  });
+
+  it("neither pans nor is dismissed when followed", async () => {
+    const { chamber } = await seat();
+    chamber.beckons.send(WELL);
+    await vi.waitFor(() => expect(chamber.playful.items).toHaveLength(1));
+    const view = { ...chamber.board.view };
+    const own = chamber.playful.items[0] as BeckonNotice;
+
+    chamber.beckons.follow(own, 800, 600);
+
+    expect(chamber.board.view).toEqual(view);
+    expect(chamber.playful.items).toEqual([own]);
   });
 
   it("is sent while edits are paused", async () => {
@@ -127,7 +142,7 @@ describe("a seat's own beckon", () => {
     server.end();
     await vi.waitFor(() => expect(chamber.sync.editsPaused).toBe(true));
 
-    chamber.beckon(WELL);
+    chamber.beckons.send(WELL);
 
     await vi.waitFor(() => expect(server.beckoned).toEqual([WELL]));
     expect(chamber.notices.items).toEqual([]);
@@ -149,7 +164,7 @@ describe("a received beckon", () => {
     chamber.board.changeView((view) => void (view.zoom = 1.5));
     const [ghost, well] = chamber.playful.items as BeckonNotice[];
 
-    chamber.follow(ghost!, 800, 600);
+    chamber.beckons.follow(ghost!, 800, 600);
 
     const scale = 1.5 * PX_PER_UNIT;
     expect(chamber.board.view).toEqual({ x: 400 - 400 * scale, y: 300 - 300 * scale, zoom: 1.5 });
@@ -172,7 +187,7 @@ describe("a received beckon", () => {
   it("keeps the lights' timers when its notice is dismissed", async () => {
     const { time, chamber } = await received();
 
-    chamber.follow(chamber.playful.items[0] as BeckonNotice, 800, 600);
+    chamber.beckons.follow(chamber.playful.items[0] as BeckonNotice, 800, 600);
     time.advance(NOTICE_MS);
 
     expect(chamber.beckons.lights).toEqual([]);
@@ -183,7 +198,13 @@ describe("a received beckon", () => {
 describe("beckon lights and notices", () => {
   it("each go on their own timer", () => {
     const time = fakeTime();
-    const beckons = new Beckons(time.timer, time.clock);
+    const beckons = new Beckons({
+      sync: { model: createModel(), beckon: async () => true },
+      board: { shown: new Map(), changeView: () => {} },
+      playful: new Notices<PlayfulNotice>(time.timer),
+      timer: time.timer,
+      clock: time.clock,
+    });
 
     beckons.light("Bob", { x: 1, y: 2, w: 0, h: 0 }, false, new Map());
     time.advance(1000);
