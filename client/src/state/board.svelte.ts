@@ -4,7 +4,7 @@
 import type { Objects } from "../domain/geometry";
 import { previewedObjects } from "../domain/model";
 import type { Preview } from "../domain/model";
-import { createView, viewScale } from "../domain/view";
+import { createView, resetZoom, viewScale, zoomByFactor } from "../domain/view";
 import type { View } from "../domain/view";
 import { unconfirmedMarks } from "../domain/unconfirmed";
 import type { UnconfirmedMarks, UnconfirmedWork } from "../domain/unconfirmed";
@@ -38,6 +38,12 @@ export type BoardSync = Pick<Sync, "model" | "opApplied" | "snapshot">;
 interface HeldPreview {
   preview: Preview;
   reshow?: () => void;
+}
+
+// The size in CSS pixels of the canvas the view is drawn in.
+interface CanvasSize {
+  width: number;
+  height: number;
 }
 
 export class Board {
@@ -179,6 +185,16 @@ export class Board {
     if (view.zoom !== zoom) {
       this.refresh();
     }
+  }
+
+  // Back to 100% around the middle of the canvas ([UI-1b]).
+  resetZoom({ width, height }: CanvasSize): void {
+    this.changeView((view) => resetZoom(view, width / 2, height / 2));
+  }
+
+  // Zoom around the middle of the canvas by a fixed factor ([UI-77b], [UI-77c]).
+  zoomByFactor({ width, height }: CanvasSize, factor: number): void {
+    this.changeView((view) => zoomByFactor(view, width / 2, height / 2, factor));
   }
 
   scale(): number {

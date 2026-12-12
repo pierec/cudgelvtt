@@ -1,14 +1,13 @@
 // Pointer, wheel, drop and keyboard input on the board, turned into tools and gestures.
 
 import { CLIPPING_TYPE, clippingFrom, clippingText } from "../domain/clipboard";
-import { resetZoom, screenToWorld, zoomAt, zoomByFactor } from "../domain/view";
+import { screenToWorld, zoomAt } from "../domain/view";
 import type { Point } from "../domain/wire";
 import type { Chamber } from "../state/chamber.svelte";
 import { selectedObjects } from "../state/selected";
 import type { Modifiers, PointerAt, Tool } from "../tools/context";
 import { keyDown } from "./keys";
 import type { BoardKeyState, KeyCommand } from "./keys";
-import type { Viewport } from "./viewport";
 
 const WHEEL_LINE_PIXELS = 40;
 const TEXT_ENTRY = "input, textarea, select, [contenteditable]";
@@ -46,20 +45,6 @@ function modalOpen(): boolean {
 
 function matches(target: EventTarget | null, selector: string): boolean {
   return target instanceof Element && target.closest(selector) !== null;
-}
-
-// Back to 100% around the middle of the canvas ([UI-1b]).
-export function resetZoomOf(chamber: Chamber, viewport: Viewport): void {
-  const { width, height } = viewport.size();
-
-  chamber.board.changeView((view) => resetZoom(view, width / 2, height / 2));
-}
-
-// Zoom around the middle of the canvas by a fixed factor ([UI-77b], [UI-77c]).
-export function zoomByFactorOf(chamber: Chamber, viewport: Viewport, factor: number): void {
-  const { width, height } = viewport.size();
-
-  chamber.board.changeView((view) => zoomByFactor(view, width / 2, height / 2, factor));
 }
 
 export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardInput {

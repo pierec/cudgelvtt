@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Chamber } from "../state/chamber.svelte";
   import { keepsKeyboard } from "./fields";
-  import { resetZoomOf, zoomByFactorOf } from "./input";
   import type { ViewportSlot } from "./viewport";
 
   // The zoom group over the canvas's lower-left corner, with the view's zoom as a whole percentage ([UI-88b]–[UI-88d]).
@@ -14,13 +13,13 @@
 
   function zoom(factor: number): void {
     if (viewport.current) {
-      zoomByFactorOf(chamber, viewport.current, factor);
+      chamber.board.zoomByFactor(viewport.current.size(), factor);
     }
   }
 
   function resetZoom(): void {
     if (viewport.current) {
-      resetZoomOf(chamber, viewport.current);
+      chamber.board.resetZoom(viewport.current.size());
     }
   }
 </script>

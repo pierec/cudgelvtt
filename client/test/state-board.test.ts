@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { createPreview } from "../src/domain/model";
 import type { Preview } from "../src/domain/model";
+import { screenToWorld } from "../src/domain/view";
 import type { ObjectPatch } from "../src/domain/wire";
 import { Board } from "../src/state/board.svelte";
 import type { OpShown } from "../src/state/board.svelte";
@@ -32,6 +33,27 @@ describe("the board", () => {
   });
 
   const shownX = (): number | undefined => board.shown.get("r")?.x;
+
+  it("zooms by a factor around the middle of the canvas and lays out again", () => {
+    const middle = screenToWorld(board.view, 400, 300);
+
+    board.zoomByFactor({ width: 800, height: 600 }, 2);
+
+    expect(board.view.zoom).toBe(2);
+    expect(screenToWorld(board.view, 400, 300)).toEqual(middle);
+    expect(layouts).toBe(1);
+  });
+
+  it("resets to full zoom around the middle of the canvas", () => {
+    const size = { width: 800, height: 600 };
+    const middle = screenToWorld(board.view, 400, 300);
+    board.zoomByFactor(size, 2);
+
+    board.resetZoom(size);
+
+    expect(board.view.zoom).toBe(1);
+    expect(screenToWorld(board.view, 400, 300)).toEqual(middle);
+  });
 
   it("shows a snapshot laid out, then resets", () => {
     const heard: string[] = [];
