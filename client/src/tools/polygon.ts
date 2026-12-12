@@ -1,15 +1,16 @@
 // The polygon being drawn with the room or POI tool, one click at a time ([UI-27], [UI-27b], [UI-27c]).
 
-import { MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, dropPatch, gridPoint, snapPeriod } from "../domain/geometry";
+import { MAX_POLYGON_POINTS, MIN_POLYGON_POINTS, gridPoint, snapPeriod } from "../domain/geometry";
 import { newPolygon } from "../domain/model";
 import type { BoxKind } from "../domain/model";
 import { newId } from "../domain/sync";
-import type { NewObject, Point } from "../domain/wire";
+import type { Point } from "../domain/wire";
 import type { RenderItem } from "../render/layout";
 import { HANDLE_REACH } from "../render/pick";
 import { clearSelectionOnMiss, selectWithTool } from "./clicks";
 import type { Mode, ToolContext } from "./context";
 import { entryUnder } from "./handles";
+import { landed } from "./landing";
 
 export interface Drawing {
   kind: BoxKind;
@@ -92,6 +93,6 @@ export function finishPolygon(ctx: ToolContext, drawing: Drawing): void {
     return;
   }
 
-  ctx.submit([{ type: "add", object: { ...polygon, ...dropPatch(polygon, { x: polygon.x, y: polygon.y }, ctx.shown) } as NewObject }]);
+  ctx.submit([{ type: "add", object: landed(ctx, polygon) }]);
   ctx.toolDone();
 }

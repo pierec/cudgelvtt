@@ -1,13 +1,14 @@
 // The room tool: a drag draws a room, and a click places one or starts a polygon.
 
-import { SQUARE_GUIDE, dropPatch } from "../domain/geometry";
+import { SQUARE_GUIDE } from "../domain/geometry";
 import { newClickedRoom, roomShapeOf } from "../domain/model";
 import { newId } from "../domain/sync";
-import type { NewObject, Point } from "../domain/wire";
+import type { Point } from "../domain/wire";
 import { place, selectWithTool } from "./clicks";
 import type { Mode, ToolContext } from "./context";
 import { boxGesture } from "./gestures";
 import { entryUnder } from "./handles";
+import { landed } from "./landing";
 import { clickPolygonTool } from "./polygon";
 import type { ToolBehavior } from "./tool";
 
@@ -25,7 +26,7 @@ function clickRoomTool(ctx: ToolContext, clicked: Point, shift: boolean): Mode |
 
   const room = newClickedRoom(newId(), clicked, ctx.grid(), ctx.toolStyle());
 
-  place(ctx, { ...room, ...dropPatch(room, { x: room.x, y: room.y }, ctx.shown) } as NewObject);
+  place(ctx, landed(ctx, room));
   ctx.toolDone();
 
   return null;

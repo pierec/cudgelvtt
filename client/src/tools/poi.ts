@@ -1,14 +1,15 @@
 // The POI tool: a click places a POI or starts a polygon, and a drag draws a `rect` or `ellipse` POI.
 
-import { SQUARE_GUIDE, dropPatch, gridPoint, snapPeriod, wallSnap } from "../domain/geometry";
+import { SQUARE_GUIDE, gridPoint, snapPeriod, wallSnap } from "../domain/geometry";
 import { newPoi, poiShapeOf } from "../domain/model";
 import { newId } from "../domain/sync";
-import type { NewObject, Point } from "../domain/wire";
+import type { Point } from "../domain/wire";
 import type { RenderItem } from "../render/layout";
 import { place, selectWithTool } from "./clicks";
 import type { Mode, ToolContext } from "./context";
 import { boxGesture } from "./gestures";
 import { entryUnder } from "./handles";
+import { landed } from "./landing";
 import { clickPolygonTool } from "./polygon";
 import type { ToolBehavior } from "./tool";
 
@@ -39,7 +40,7 @@ function placePoiOrSelect(ctx: ToolContext, clicked: Point, shift: boolean): voi
   const center = wall?.point ?? gridPoint(clicked, snapPeriod("poi", grid));
   const poi = newPoi(newId(), center, ctx.toolStyle());
 
-  place(ctx, { ...poi, ...dropPatch(poi, { x: poi.x, y: poi.y }, ctx.shown, 0, wall?.room ?? null) } as NewObject);
+  place(ctx, landed(ctx, poi, { wallRoom: wall?.room }));
   ctx.toolDone();
 }
 

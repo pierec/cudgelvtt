@@ -1,12 +1,13 @@
 // The note tool: a click places a note and opens its page.
 
-import { SQUARE_GUIDE, dropPatch, gridPoint } from "../domain/geometry";
+import { SQUARE_GUIDE, gridPoint } from "../domain/geometry";
 import { newNote } from "../domain/model";
 import { newId } from "../domain/sync";
-import type { NewObject, Point } from "../domain/wire";
+import type { Point } from "../domain/wire";
 import { place, selectWithTool } from "./clicks";
 import type { ToolContext } from "./context";
 import { entryUnder } from "./handles";
+import { landed } from "./landing";
 import type { ToolBehavior } from "./tool";
 
 function placeNoteOrSelect(ctx: ToolContext, clicked: Point, shift: boolean): void {
@@ -17,7 +18,7 @@ function placeNoteOrSelect(ctx: ToolContext, clicked: Point, shift: boolean): vo
 
   const at = gridPoint(clicked, ctx.grid());
   const note = newNote(newId(), at.x, at.y);
-  const placed = { ...note, ...dropPatch(note, at, ctx.shown) } as NewObject;
+  const placed = landed(ctx, note);
 
   place(ctx, placed);
   ctx.toolDone();

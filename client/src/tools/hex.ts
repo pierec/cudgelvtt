@@ -1,12 +1,12 @@
 // The hex tool: a click places a hex on the tool's lattice.
 
-import { dropPatch } from "../domain/geometry";
 import { hexToolGuide, newHex } from "../domain/model";
 import { newId } from "../domain/sync";
-import type { NewObject, Point } from "../domain/wire";
+import type { Point } from "../domain/wire";
 import { place, selectWithTool } from "./clicks";
 import type { ToolContext } from "./context";
 import { entryUnder } from "./handles";
+import { landed } from "./landing";
 import type { ToolBehavior } from "./tool";
 
 function clickHexTool(ctx: ToolContext, clicked: Point, shift: boolean): void {
@@ -16,7 +16,7 @@ function clickHexTool(ctx: ToolContext, clicked: Point, shift: boolean): void {
   }
 
   const hex = newHex(newId(), clicked, ctx.toolStyle());
-  place(ctx, { ...hex, ...dropPatch(hex, hex, ctx.shown, ctx.grid()) } as NewObject);
+  place(ctx, landed(ctx, hex, { grid: ctx.grid() }));
   ctx.toolDone();
 }
 

@@ -1,12 +1,13 @@
 // The line tool: a drag draws a line through the stroke.
 
-import { SQUARE_GUIDE, dropPatch } from "../domain/geometry";
+import { SQUARE_GUIDE } from "../domain/geometry";
 import { ATTACH_REACH, lineStyle, newLine } from "../domain/lines";
 import { createPreview } from "../domain/model";
 import { newId } from "../domain/sync";
-import type { NewObject, Point } from "../domain/wire";
+import type { Point } from "../domain/wire";
 import { selectWithTool } from "./clicks";
 import type { Gesture, ToolContext } from "./context";
+import { landed } from "./landing";
 import type { ToolBehavior } from "./tool";
 
 // How far, in CSS pixels, a drawn stroke may stray from the line it comes down to.
@@ -36,7 +37,7 @@ function lineGesture(ctx: ToolContext, pressed: Point): Gesture {
         return [];
       }
 
-      const line = { ...drawn, ...dropPatch(drawn, { x: drawn.x, y: drawn.y }, ctx.shown) } as NewObject;
+      const line = landed(ctx, drawn);
       preview.adds.set(id, line);
 
       return [{ type: "add", object: line }];

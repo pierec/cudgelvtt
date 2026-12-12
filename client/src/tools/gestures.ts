@@ -1,13 +1,14 @@
 // What the tools' gestures share: the gesture that edits an object by carrying one of its points, the box a placing
 // tool draws, and the size readout shown while drawing or resizing.
 
-import { dropPatch, gridPoint, snapPeriod, worldAnchor } from "../domain/geometry";
+import { gridPoint, snapPeriod, worldAnchor } from "../domain/geometry";
 import { createPreview, gesturePatch, hasArea, newBox, pendingPlacement, reframed } from "../domain/model";
 import type { BoxKind, Preview } from "../domain/model";
 import { newId } from "../domain/sync";
 import type { BoardObject, NewObject, ObjectPatch, PatchField, Point } from "../domain/wire";
 import { updateOf } from "../domain/wire";
 import type { Gesture, GestureOverlay, ToolContext } from "./context";
+import { landed } from "./landing";
 
 // The gap between the size readout and the object it measures, in CSS pixels at every zoom.
 const SIZE_READOUT_GAP = 16;
@@ -134,7 +135,7 @@ export function boxGesture(ctx: ToolContext, kind: BoxKind, pressed: Point): Ges
         return [];
       }
 
-      const placed = { ...box, ...dropPatch(box, { x: box.x, y: box.y }, ctx.shown) } as NewObject;
+      const placed = landed(ctx, box);
       preview.adds.set(id, placed);
 
       return [{ type: "add", object: placed }];

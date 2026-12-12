@@ -9,13 +9,14 @@ import { ATTACH_REACH, bendAt, lineEndAt, lineParentPatch, sameLineEnd, withBend
 import { objectsInside } from "../domain/marquee";
 import { createPreview } from "../domain/model";
 import type { Preview } from "../domain/model";
-import type { BoardObject, ImageProps, LabelOffset, LineObject, LineProps, NewObject, ObjectPatch, OutlineProps, Point, UpdateOpDraft } from "../domain/wire";
+import type { BoardObject, ImageProps, LabelOffset, LineObject, LineProps, ObjectPatch, OutlineProps, Point, UpdateOpDraft } from "../domain/wire";
 import { updateOf } from "../domain/wire";
 import type { RenderItem } from "../render/layout";
 import { HANDLE_REACH } from "../render/pick";
 import type { Gesture, ToolContext } from "./context";
 import { editGesture, selectUnlessSelected, sizeShown } from "./gestures";
 import { entryUnder, labelEntryUnder, lineBendUnder, lineEndUnder, polygonHandleUnder, resizeHandleUnder, selectedFrameInteriorUnder, selectedLabelUnder } from "./handles";
+import { landed } from "./landing";
 
 // Dragging an end of the selected line attaches it to the object it is released over or near, or leaves it Free
 // where it is dropped ([LINE-5], [LINE-5b], [LINE-5c]); the release parents the line by where its ends then lie
@@ -269,9 +270,9 @@ function imageAddGesture(ctx: ToolContext, pressed: Point): Gesture | null {
       pointer = moved.world;
       const { z: _z, ...object } = shown;
       const to = { x: pointer.x - grab.x, y: pointer.y - grab.y };
-      const landed = marker ? gridPoint(to, snapPeriod("image", ctx.grid())) : dropPatch(object, to, ctx.shown, ctx.grid());
+      const placed = marker ? { ...object, ...gridPoint(to, snapPeriod("image", ctx.grid())) } : landed(ctx, object, { at: to, grid: ctx.grid() });
 
-      ctx.moveImageAdd(id, { ...object, ...landed } as NewObject);
+      ctx.moveImageAdd(id, placed);
     },
 
     release: () => [],
