@@ -5,16 +5,15 @@ import { newClickedRoom, roomShapeOf } from "../domain/model";
 import { newId } from "../domain/sync";
 import type { NewObject, Point } from "../domain/wire";
 import { place, selectWithTool } from "./clicks";
-import type { ToolContext } from "./context";
+import type { Mode, ToolContext } from "./context";
 import { boxGesture } from "./gestures";
 import { entryUnder } from "./handles";
 import { clickPolygonTool } from "./polygon";
-import type { Drawing } from "./polygon";
 import type { ToolBehavior } from "./tool";
 
 // With the room tool, a click on an object selects it ([UI-24c]); on empty board it places a room of the tool's size
 // centered on the click ([UI-60]), or set to `polygon`, starts one ([UI-27]).
-function clickRoomTool(ctx: ToolContext, clicked: Point, shift: boolean): Drawing | null {
+function clickRoomTool(ctx: ToolContext, clicked: Point, shift: boolean): Mode | null {
   if (roomShapeOf(ctx.toolStyle()) === "poly") {
     return clickPolygonTool(ctx, "room", clicked, shift, () => true);
   }

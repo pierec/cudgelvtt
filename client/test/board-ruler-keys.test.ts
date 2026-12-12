@@ -7,7 +7,7 @@ function press(overrides: Partial<KeyPress>): KeyPress {
   return { code: "KeyZ", key: "z", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false, inTextEntry: false, inSpaceControl: false, inNotePage: false, ...overrides };
 }
 
-const idle = { drawing: false, tool: "ruler", noteSelected: false, noteFocusPending: false, measuring: false };
+const idle = { mode: null, tool: "ruler", noteSelected: false, noteFocusPending: false };
 
 describe("the ruler key", () => {
   it("chooses the ruler by key position, bare and unheld", () => {
@@ -20,10 +20,17 @@ describe("the ruler key", () => {
     }
   });
 
-  it("cancels the measurement on Esc, but not in a text field", () => {
-    const measuring = { ...idle, measuring: true };
+  it("leaves Enter to the selected note and Ctrl+D to duplicating while measuring", () => {
+    const measuring = { ...idle, mode: { confirms: false }, noteSelected: true };
 
-    expect(keyDown(press({ key: "Escape", code: "Escape" }), measuring)).toEqual({ command: "cancel-ruler", preventDefault: true });
+    expect(keyDown(press({ key: "Enter", code: "Enter" }), measuring).command).toBe("edit-note");
+    expect(keyDown(press({ key: "d", code: "KeyD", ctrlKey: true }), measuring).command).toBe("duplicate");
+  });
+
+  it("cancels the measurement on Esc, but not in a text field", () => {
+    const measuring = { ...idle, mode: { confirms: false } };
+
+    expect(keyDown(press({ key: "Escape", code: "Escape" }), measuring)).toEqual({ command: "cancel-mode", preventDefault: true });
     expect(keyDown(press({ key: "Escape", code: "Escape", inTextEntry: true }), measuring).command).toBeNull();
     expect(keyDown(press({ key: "Escape", code: "Escape" }), idle).command).toBe("clear-selection");
   });

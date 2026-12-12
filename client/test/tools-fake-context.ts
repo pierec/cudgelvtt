@@ -2,6 +2,7 @@
 // shows over it, and every command the tools give recorded in order.
 
 import type { Clipping } from "../src/domain/clipboard";
+import { SQUARE_GUIDE } from "../src/domain/geometry";
 import type { Objects } from "../src/domain/geometry";
 import type { ImagePlacement } from "../src/domain/image-add";
 import { createPreview, previewedObjects } from "../src/domain/model";
@@ -69,8 +70,12 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
       return selected;
     },
     entryOf: (id) => renderList().find((entry) => entry.id === id),
+    get view() {
+      return view;
+    },
     toolStyle: () => style,
     grid: () => grid,
+    guide: () => SQUARE_GUIDE,
     reach: (pixels) => pixels / viewScale(view),
     dotRadius: () => POINT_DOT_RADIUS / viewScale(view),
     select(ids) {

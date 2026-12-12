@@ -60,9 +60,9 @@ export function installVttHook(chamber: Chamber): void {
       return shown ? structuredClone(shown) : null;
     },
     get drawing() {
-      const drawing = chamber.interaction.drawing;
+      const drawing = chamber.interaction.drawing();
 
-      return drawing ? structuredClone(drawing.vertices) : null;
+      return drawing ? structuredClone(drawing) : null;
     },
     get unconfirmed() {
       const { changed, deleting } = chamber.marks();

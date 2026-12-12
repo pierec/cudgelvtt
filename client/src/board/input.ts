@@ -7,7 +7,7 @@ import type { Chamber } from "../state/chamber.svelte";
 import { selectedObjects } from "../state/selected";
 import type { Modifiers, PointerAt, Tool } from "../tools/context";
 import { keyDown } from "./keys";
-import type { KeyCommand } from "./keys";
+import type { BoardKeyState, KeyCommand } from "./keys";
 import type { Viewport } from "./viewport";
 
 const WHEEL_LINE_PIXELS = 40;
@@ -148,14 +148,11 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
       case "hold-space":
         pointer.spaceHeld = true;
         break;
-      case "finish-polygon":
-        interaction.finishPolygon(mods);
+      case "confirm-mode":
+        interaction.confirmMode(mods);
         break;
-      case "abandon-polygon":
-        interaction.abandonPolygon();
-        break;
-      case "cancel-ruler":
-        interaction.cancelRuler();
+      case "cancel-mode":
+        interaction.cancelMode();
         break;
       case "edit-note":
         editSelectedNote();
@@ -202,6 +199,12 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
     return only?.kind === "note" && others.length === 0 ? only.id : null;
   }
 
+  function modeKeys(): BoardKeyState["mode"] {
+    const mode = interaction.mode;
+
+    return mode && { confirms: mode.confirm !== undefined };
+  }
+
   function keydown(event: KeyboardEvent): void {
     if (modalOpen()) {
       return;
@@ -220,7 +223,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
         inSpaceControl: matches(event.target, SPACE_ACTIVATED),
         inNotePage: matches(event.target, ".note-page"),
       },
-      { drawing: interaction.drawing !== null, tool: interaction.tool, noteSelected: selectedNote() !== null, noteFocusPending: chamber.notes.pending !== null, measuring: interaction.measuring },
+      { mode: modeKeys(), tool: interaction.tool, noteSelected: selectedNote() !== null, noteFocusPending: chamber.notes.pending !== null },
     );
 
     if (action.preventDefault) {

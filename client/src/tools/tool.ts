@@ -3,8 +3,7 @@
 
 import type { GridGuide } from "../domain/geometry";
 import type { Point } from "../domain/wire";
-import type { Gesture, Modifiers, PointerAt, ToolContext } from "./context";
-import type { Drawing } from "./polygon";
+import type { Gesture, Mode, Modifiers, PointerAt, ToolContext } from "./context";
 
 // The kinds whose options the inspector shows while their placing tool is active ([UI-33]).
 export type InspectedKind = "room" | "hex" | "poi" | "line" | "frame";
@@ -25,13 +24,11 @@ export interface ToolBehavior {
   // A left press pans the view, following the pointer from the first pixel ([UI-67e]); one released in place is still
   // a click.
   pans?: boolean;
-  // A click starts a measurement and the next one ends it ([UI-98c]).
-  measures?: boolean;
   inspects?: InspectedKind;
   // The gesture a left press starts, if any.
   press?(ctx: ToolContext, at: PointerAt): Gesture | null;
-  // What a click does while no polygon is being drawn; the polygon it starts, if any.
-  click(ctx: ToolContext, at: Point, mods: Modifiers): Drawing | null;
+  // What a click does while no mode is under way; the mode it starts, if any.
+  click(ctx: ToolContext, at: Point, mods: Modifiers): Mode | null;
   doubleClick?(ctx: ToolContext, at: Point): void;
   // The guide what the tool places snaps to; without one, the guide follows the selection.
   guide?(ctx: ToolContext): GridGuide;

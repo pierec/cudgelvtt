@@ -6,18 +6,17 @@ import { newId } from "../domain/sync";
 import type { NewObject, Point } from "../domain/wire";
 import type { RenderItem } from "../render/layout";
 import { place, selectWithTool } from "./clicks";
-import type { ToolContext } from "./context";
+import type { Mode, ToolContext } from "./context";
 import { boxGesture } from "./gestures";
 import { entryUnder } from "./handles";
 import { clickPolygonTool } from "./polygon";
-import type { Drawing } from "./polygon";
 import type { ToolBehavior } from "./tool";
 
 const isPoi = (entry: RenderItem): boolean => entry.kind === "poi";
 
 // With the POI tool, a click on a POI selects it; anywhere else it places a POI, or set to `polygon`, starts one
 // ([UI-26b]).
-function clickPoiTool(ctx: ToolContext, clicked: Point, shift: boolean): Drawing | null {
+function clickPoiTool(ctx: ToolContext, clicked: Point, shift: boolean): Mode | null {
   if (poiShapeOf(ctx.toolStyle()) === "poly") {
     return clickPolygonTool(ctx, "poi", clicked, shift, isPoi);
   }

@@ -7,7 +7,7 @@ function press(overrides: Partial<KeyPress>): KeyPress {
   return { code: "", key: "", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false, inTextEntry: false, inSpaceControl: false, inNotePage: false, ...overrides };
 }
 
-const idle = { drawing: false, tool: "select", noteSelected: false, noteFocusPending: false };
+const idle = { mode: null, tool: "select", noteSelected: false, noteFocusPending: false };
 
 describe("keyDown", () => {
   it("holds Space for panning on the board but not on a control it presses", () => {
@@ -16,10 +16,10 @@ describe("keyDown", () => {
   });
 
   it("finishes or abandons the polygon being drawn with Enter or Esc, outside text fields", () => {
-    const drawing = { drawing: true, tool: "room", noteSelected: false, noteFocusPending: false };
+    const drawing = { mode: { confirms: true }, tool: "room", noteSelected: false, noteFocusPending: false };
 
-    expect(keyDown(press({ key: "Enter" }), drawing)).toEqual({ command: "finish-polygon", preventDefault: true });
-    expect(keyDown(press({ key: "Escape" }), drawing)).toEqual({ command: "abandon-polygon", preventDefault: true });
+    expect(keyDown(press({ key: "Enter" }), drawing)).toEqual({ command: "confirm-mode", preventDefault: true });
+    expect(keyDown(press({ key: "Escape" }), drawing)).toEqual({ command: "cancel-mode", preventDefault: true });
     expect(keyDown(press({ key: "Enter", inTextEntry: true }), drawing).command).toBeNull();
     expect(keyDown(press({ key: "Enter" }), idle).command).toBeNull();
   });
@@ -28,7 +28,7 @@ describe("keyDown", () => {
     const noted = { ...idle, noteSelected: true };
 
     expect(keyDown(press({ key: "Enter" }), noted)).toEqual({ command: "edit-note", preventDefault: true });
-    expect(keyDown(press({ key: "Enter" }), { ...noted, drawing: true, tool: "room" }).command).toBe("finish-polygon");
+    expect(keyDown(press({ key: "Enter" }), { ...noted, mode: { confirms: true }, tool: "room" }).command).toBe("confirm-mode");
     expect(keyDown(press({ key: "Enter", inTextEntry: true, inSpaceControl: true }), noted).command).toBeNull();
     expect(keyDown(press({ key: "Enter", inSpaceControl: true }), noted).command).toBeNull();
   });
@@ -39,7 +39,7 @@ describe("keyDown", () => {
     expect(keyDown(press({ key: "Escape" }), pending)).toEqual({ command: "skip-note-edit", preventDefault: true });
     expect(keyDown(press({ key: "Escape", inTextEntry: true }), pending).command).toBeNull();
     expect(keyDown(press({ key: "Escape", inNotePage: true }), pending).command).toBe("skip-note-edit");
-    expect(keyDown(press({ key: "Escape" }), { ...pending, drawing: true, tool: "room" }).command).toBe("abandon-polygon");
+    expect(keyDown(press({ key: "Escape" }), { ...pending, mode: { confirms: true }, tool: "room" }).command).toBe("cancel-mode");
   });
 
   it("clears the selection on a new idle Esc press, unless the note page or a text field has focus", () => {
@@ -83,7 +83,7 @@ describe("keyDown", () => {
   });
 
   it("finishes the polygon with Shift+Enter", () => {
-    expect(keyDown(press({ key: "Enter", shiftKey: true }), { drawing: true, tool: "room", noteSelected: false, noteFocusPending: false }).command).toBe("finish-polygon");
+    expect(keyDown(press({ key: "Enter", shiftKey: true }), { mode: { confirms: true }, tool: "room", noteSelected: false, noteFocusPending: false }).command).toBe("confirm-mode");
   });
 
   it("undoes with Ctrl+Z or Cmd+Z and redoes with Shift, leaving text fields their own undo", () => {
@@ -113,7 +113,7 @@ describe("keyDown", () => {
   it("leaves Ctrl+D to text fields, held repeats and polygons being drawn", () => {
     expect(keyDown(press({ code: "KeyD", key: "d", ctrlKey: true, inTextEntry: true }), idle)).toEqual({ command: null, preventDefault: false });
     expect(keyDown(press({ code: "KeyD", key: "d", ctrlKey: true, repeat: true }), idle)).toEqual({ command: null, preventDefault: true });
-    expect(keyDown(press({ code: "KeyD", key: "d", ctrlKey: true }), { ...idle, drawing: true, tool: "room" })).toEqual({ command: null, preventDefault: true });
+    expect(keyDown(press({ code: "KeyD", key: "d", ctrlKey: true }), { ...idle, mode: { confirms: true }, tool: "room" })).toEqual({ command: null, preventDefault: true });
   });
 
   it("duplicates only on an unmodified Ctrl+D press", () => {

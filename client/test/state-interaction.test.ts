@@ -278,7 +278,7 @@ describe("the interaction", () => {
     click(pointer(150, 100));
 
     expect(selection.ids).toEqual(["r"]);
-    expect(interaction.drawing?.vertices).toEqual([{ x: 100, y: 100 }, { x: 150, y: 100 }]);
+    expect(interaction.drawing()).toEqual([{ x: 100, y: 100 }, { x: 150, y: 100 }]);
     expect(sync.actions).toEqual([]);
   });
 
@@ -375,12 +375,12 @@ describe("the interaction", () => {
     it("takes each click as a vertex, even one on an object", () => {
       interaction.click(pointer(10, 10), NO_MODIFIERS);
 
-      expect(interaction.drawing?.vertices).toEqual([
+      expect(interaction.drawing()).toEqual([
         { x: 100, y: 100 },
         { x: 200, y: 100 },
         { x: 10, y: 10 },
       ]);
-      expect(interaction.overlay.drawing).toEqual(interaction.drawing?.vertices);
+      expect(interaction.overlay.drawing).toEqual(interaction.drawing());
       expect(selection.ids).toEqual([]);
     });
 
@@ -389,7 +389,7 @@ describe("the interaction", () => {
       interaction.click(pointer(100, 100), NO_MODIFIERS);
 
       expect(sentTypes()).toEqual([["add"]]);
-      expect(interaction.drawing).toBeNull();
+      expect(interaction.drawing()).toBeNull();
       expect(interaction.tool).toBe("select");
     });
 
@@ -403,15 +403,15 @@ describe("the interaction", () => {
 
     it("adds it when finished with enough vertices", () => {
       interaction.click(pointer(200, 200), NO_MODIFIERS);
-      interaction.finishPolygon(NO_MODIFIERS);
+      interaction.confirmMode(NO_MODIFIERS);
 
       expect(sentTypes()).toEqual([["add"]]);
     });
 
     it("is abandoned, adding nothing, keeping the tool", () => {
-      interaction.abandonPolygon();
+      interaction.cancelMode();
 
-      expect(interaction.drawing).toBeNull();
+      expect(interaction.drawing()).toBeNull();
       expect(sync.actions).toEqual([]);
       expect(interaction.tool).toBe("room");
     });
@@ -419,8 +419,34 @@ describe("the interaction", () => {
     it("is abandoned by a tool change", () => {
       interaction.selectTool("poi");
 
-      expect(interaction.drawing).toBeNull();
+      expect(interaction.drawing()).toBeNull();
       expect(sync.actions).toEqual([]);
+    });
+
+    it("is over before its add is sent", () => {
+      const submit = sync.submitAction.bind(sync);
+      const drawnAtSubmit: unknown[] = [];
+      sync.submitAction = (ops) => {
+        drawnAtSubmit.push(interaction.drawing());
+        return submit(ops);
+      };
+
+      interaction.click(pointer(200, 200), NO_MODIFIERS);
+      interaction.confirmMode(NO_MODIFIERS);
+
+      expect(sentTypes()).toEqual([["add"]]);
+      expect(drawnAtSubmit).toEqual([null]);
+    });
+
+    it("leaves the double click of its finishing click to the select tool", () => {
+      interaction.click(pointer(200, 200), NO_MODIFIERS);
+      sync.snapshotOf(room("r", 0, 0, 40, 40), note("n", 90, 90));
+      interaction.click(pointer(100, 100), NO_MODIFIERS, 2);
+      interaction.doubleClick(pointer(120, 140), NO_MODIFIERS);
+
+      expect(sentTypes()).toEqual([["add"]]);
+      expect(interaction.tool).toBe("select");
+      expect(heard).toContain("request n");
     });
   });
 
@@ -552,7 +578,7 @@ describe("the interaction", () => {
     it("cancels on Esc without changing tools, and a manual tool switch still cancels", () => {
       interaction.selectTool("ruler");
       clickAt(100, 100);
-      interaction.cancelRuler();
+      interaction.cancelMode();
 
       expect(interaction.ruler()).toBeNull();
       expect(interaction.tool).toBe("ruler");
@@ -576,6 +602,29 @@ describe("the interaction", () => {
       expect(interaction.tool).toBe("select");
       expect(heard).not.toContain("request n");
       expect(sync.actions).toEqual([]);
+    });
+
+    it("ignores a double click while measuring", () => {
+      sync.snapshotOf(note("n", 0, 0));
+      interaction.selectTool("ruler");
+      clickAt(20, 20);
+      interaction.doubleClick(pointer(25, 25), NO_MODIFIERS);
+
+      expect(interaction.ruler()?.from).toEqual({ x: 20, y: 20 });
+      expect(interaction.tool).toBe("ruler");
+      expect(heard).not.toContain("request n");
+    });
+
+    it("lets the next press's double click act after a fast ruler completion", () => {
+      sync.snapshotOf(note("n", 0, 0));
+      interaction.selectTool("ruler");
+      clickAt(20, 20);
+      clickAt(25, 25, NO_MODIFIERS, 2);
+      interaction.press(pointer(25, 25), 0, NO_MODIFIERS);
+      interaction.release(pointer(25, 25), NO_MODIFIERS);
+      interaction.doubleClick(pointer(25, 25), NO_MODIFIERS);
+
+      expect(heard).toContain("request n");
     });
 
     it("fixes the anchor under the hex guide before click-away switches to square", () => {

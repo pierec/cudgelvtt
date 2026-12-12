@@ -33,8 +33,11 @@ export interface ToolContext {
   readonly renderList: readonly RenderItem[];
   readonly selection: readonly string[];
   entryOf(id: string): RenderItem | undefined;
+  readonly view: View;
   toolStyle(): Style;
   grid(): number;
+  // The guide what is placed, moved or measured now snaps to.
+  guide(): GridGuide;
   // A distance in CSS pixels, in world units at the current zoom.
   reach(pixels: number): number;
   dotRadius(): number;
@@ -53,7 +56,7 @@ export interface ToolContext {
   boardWithout(preview: Preview): Objects;
   // The note's text field is to take the focus once its page shows, with the caret at `caret`.
   requestNote(id: string, caret?: number): void;
-  // The tool placed or selected an object, or beckoned, which ends a one-shot tool's turn.
+  // The tool placed or selected an object, beckoned or measured, which ends a one-shot tool's turn.
   toolDone(): void;
 }
 
@@ -72,4 +75,20 @@ export interface Gesture {
   move(at: PointerAt): void;
   release(mods: Modifiers): ObjectOpDraft[];
   overlay?(): GestureOverlay | null;
+}
+
+// What a mode draws of itself over the board.
+export type ModeOverlay = Partial<Pick<Overlay, "drawing" | "ruler">>;
+
+// A mode spans several clicks, such as the polygon being drawn or the ruler's measurement; Esc or a tool change
+// cancels it. Each step returns the mode that follows, or null once it has ended. `hover` follows the pointer from
+// the click that started the mode on, pressed or not; `confirm` is what Enter does, a mode without one leaving Enter
+// to the board. A mode that `absorbsDoubleClick` ends on a click whose double click then does nothing more.
+export interface Mode {
+  absorbsDoubleClick?: boolean;
+  click(ctx: ToolContext, at: Point, mods: Modifiers): Mode | null;
+  hover?(ctx: ToolContext, at: PointerAt): Mode;
+  doubleClick?(ctx: ToolContext): Mode | null;
+  confirm?(ctx: ToolContext): Mode | null;
+  overlay(ctx: ToolContext): ModeOverlay;
 }

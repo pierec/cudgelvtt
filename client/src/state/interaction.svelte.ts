@@ -1,24 +1,19 @@
 // What this seat's pointer and tools are doing: the tool and its style, snapping, the gesture under way from a press to
-// its release, and the polygon being drawn. It gives the tools a `ToolContext` over the board, the selection and the
+// its release, and the mode under way across clicks. It gives the tools a `ToolContext` over the board, the selection and the
 // edits.
 
 import { GRID_PERIOD, SQUARE_GUIDE } from "../domain/geometry";
 import type { GridGuide } from "../domain/geometry";
 import { hexGuideOf } from "../domain/hex";
 import type { Style } from "../domain/model";
-import { rulerDistance, rulerEnd, rulerText } from "../domain/ruler";
-import type { RulerMeasure } from "../domain/ruler";
 import { newId } from "../domain/sync";
-import { screenToWorld, worldToScreen } from "../domain/view";
 import type { BeckonTarget, ObjectOpDraft, Point } from "../domain/wire";
 import type { Handle } from "../render/handles";
 import type { LabelText, Overlay, RulerShown } from "../render/overlay";
 import { TOOL_BEHAVIORS } from "../tools/behaviors";
-import type { Gesture, GestureOverlay, Modifiers, PointerAt, Tool, ToolContext } from "../tools/context";
+import type { Gesture, GestureOverlay, Mode, ModeOverlay, Modifiers, PointerAt, Tool, ToolContext } from "../tools/context";
 import { selectedHandles } from "../tools/handles";
 import { panGesture } from "../tools/pan";
-import { drawnOn, finishPolygon } from "../tools/polygon";
-import type { Drawing } from "../tools/polygon";
 import type { ToolBehavior } from "../tools/tool";
 import type { Board } from "./board.svelte";
 import type { Edits } from "./edits";
@@ -64,8 +59,7 @@ const DEFAULT_TOOL: Tool = "select";
 export class Interaction {
   #tool = $state<Tool>(DEFAULT_TOOL);
   #toolStyles = $state.raw<Partial<Record<Tool, Style>>>({});
-  #drawing = $state.raw<Drawing | null>(null);
-  #ruler = $state.raw<RulerMeasure | null>(null);
+  #mode = $state.raw<Mode | null>(null);
   #gesture = $state.raw<Gesture | null>(null);
   // Counts the gesture's moves, so what it draws over the board is read again after each.
   #gestureMoves = $state(0);
@@ -80,7 +74,7 @@ export class Interaction {
   private pressedAt: PointerAt | null = null;
   private panning = false;
   private moved = false;
-  private skipDoubleClickAfterRuler = false;
+  private doubleClickAbsorbed = false;
 
   readonly toolChanged: Listenable<ToolChanged> = this.toolChanges;
   // A press on the board, announced before it starts any gesture.
@@ -99,46 +93,34 @@ export class Interaction {
     return TOOL_BEHAVIORS[this.#tool];
   }
 
-  // The polygon being drawn, if any.
-  get drawing(): Drawing | null {
-    return this.#drawing;
-  }
-
-  // The ruler holds a measurement the pointer is completing.
-  get measuring(): boolean {
-    return this.#ruler !== null;
+  // The mode under way across clicks, such as the polygon being drawn or the ruler's measurement, if any.
+  get mode(): Mode | null {
+    return this.#mode;
   }
 
   // What the interaction draws over the board.
   get overlay(): Overlay {
     const shown = this.gestureOverlay();
+    const mode = this.modeOverlay();
 
     return {
       handles: this.handles(),
-      drawing: this.#drawing?.vertices ?? null,
+      drawing: mode?.drawing ?? null,
       sizeReadout: shown?.sizeReadout ?? null,
       marquee: shown?.marquee ?? null,
       stroke: shown?.stroke ?? null,
-      ruler: this.ruler(),
+      ruler: mode?.ruler ?? null,
     };
   }
 
-  // The ruler's live measurement, its moving end snapped under the current preference and guide; the reference
-  // point stays where it was clicked. Client-only: nothing is stored or sent.
-  ruler(): RulerShown | null {
-    const measure = this.#ruler;
-    if (!measure) {
-      return null;
-    }
-
-    const { x, y } = measure.screen;
-    const to = this.rulerEnd(screenToWorld(this.pieces.board.view, x, y));
-
-    return { from: measure.from, to, text: rulerText(rulerDistance(measure.from, to)) };
+  // The vertices of the polygon being drawn, if any.
+  drawing(): readonly Point[] | null {
+    return this.modeOverlay()?.drawing ?? null;
   }
 
-  private rulerEnd(pointer: Point): Point {
-    return this.snapping ? rulerEnd(pointer, this.pieces.board.shown, this.guide, this.pieces.board.dotRadius()) : pointer;
+  // The ruler's live measurement, if any.
+  ruler(): RulerShown | null {
+    return this.modeOverlay()?.ruler ?? null;
   }
 
   toolStyle(): Style {
@@ -176,16 +158,27 @@ export class Interaction {
     return SQUARE_GUIDE;
   }
 
-  // Changing tool abandons the polygon being drawn ([UI-27d]) and cancels the ruler's measurement.
+  // Changing tool cancels the mode under way: the polygon being drawn is abandoned ([UI-27d]) and the ruler's
+  // measurement cancelled ([UI-98g]).
   selectTool(tool: Tool): void {
     this.toolChanges.emit({ tool });
-    this.abandonPolygon();
-    this.cancelRuler();
+    this.cancelMode();
     this.#tool = tool;
   }
 
-  cancelRuler(): void {
-    this.#ruler = null;
+  // Esc cancels the mode under way: the polygon being drawn adds nothing ([UI-27d]) and the measurement is gone
+  // ([UI-98g]); the tool stays.
+  cancelMode(): void {
+    this.#mode = null;
+  }
+
+  // Enter confirms the mode under way, if it can be confirmed, as finishing the polygon being drawn ([UI-27b]).
+  confirmMode(mods: Modifiers): void {
+    const mode = this.#mode;
+
+    if (mode?.confirm) {
+      this.stepMode((ctx) => mode.confirm?.(ctx) ?? null, mods);
+    }
   }
 
   // The handles of the one selected object, as drawn and as grabbed.
@@ -201,7 +194,7 @@ export class Interaction {
 
   // A press starts the gesture of its button and tool: the middle or right button, or the left with Space held, pans.
   press(at: PointerAt, button: number, mods: Modifiers): Pressed {
-    this.skipDoubleClickAfterRuler = false;
+    this.doubleClickAbsorbed = false;
 
     if (this.#gesture) {
       return "none";
@@ -230,10 +223,11 @@ export class Interaction {
   }
 
   // The gesture follows the pointer once it has gone beyond the drag threshold from the press, from the press point
-  // on ([UI-67c], [UI-67d]); panning follows from the first pixel ([UI-67e]).
+  // on ([UI-67c], [UI-67d]); panning follows from the first pixel ([UI-67e]). The mode under way follows every move.
   move(at: PointerAt): void {
-    if (this.#ruler) {
-      this.#ruler = { ...this.#ruler, screen: worldToScreen(this.pieces.board.view, at.world.x, at.world.y) };
+    const mode = this.#mode;
+    if (mode?.hover) {
+      this.#mode = mode.hover(this.context(NO_MODIFIERS), at);
     }
 
     const gesture = this.#gesture;
@@ -279,8 +273,8 @@ export class Interaction {
     }
   }
 
-  // A click acts where its press began, unless the press was taken by another gesture; while a polygon is being
-  // drawn, it goes to the polygon ([UI-27c], [UI-67b]).
+  // A click acts where its press began, unless the press was taken by another gesture; while a mode is under way, it
+  // goes to the mode ([UI-27c], [UI-67b]), and otherwise to the tool, which may start one.
   click(released: PointerAt, mods: Modifiers, clickCount = 1): void {
     const behavior = this.behavior;
     if (this.moved || mods.space || (this.panning && !behavior.pans)) {
@@ -288,48 +282,19 @@ export class Interaction {
     }
 
     const at = this.pressedAt ?? released;
+    const mode = this.#mode;
+    const next = this.stepMode((ctx) => (mode ? mode.click(ctx, at.world, mods) : behavior.click(ctx, at.world, mods)), mods, released);
 
-    if (behavior.measures) {
-      if (this.#ruler) {
-        behavior.click(this.context(mods), at.world, mods);
-        this.#ruler = null;
-        this.skipDoubleClickAfterRuler = clickCount > 1;
-        this.returnToSelect(mods);
-      } else {
-        const from = this.rulerEnd(at.world);
-        behavior.click(this.context(mods), at.world, mods);
-        this.#ruler = { from, screen: worldToScreen(this.pieces.board.view, released.world.x, released.world.y) };
-      }
-
-      return;
-    }
-
-    const ctx = this.context(mods);
-    const drawing = this.#drawing;
-
-    if (drawing) {
-      const drawn = drawnOn(ctx, drawing, at.world);
-
-      if (drawn) {
-        this.#drawing = drawn;
-      } else {
-        this.finishPolygon(mods);
-      }
-
-      return;
-    }
-
-    const started = behavior.click(ctx, at.world, mods);
-    if (started) {
-      this.#drawing = started;
+    if (mode?.absorbsDoubleClick && !next) {
+      this.doubleClickAbsorbed = clickCount > 1;
     }
   }
 
-  // A double click acts where its second press began, unless that press became a drag; it finishes the polygon being
-  // drawn ([UI-27b]), and otherwise does what the tool does with one.
+  // A double click acts where its second press began, unless that press became a drag; while a mode is under way it
+  // goes to the mode, finishing the polygon being drawn ([UI-27b]), and otherwise does what the tool does with one.
   doubleClick(dblclicked: PointerAt, mods: Modifiers): void {
-    if (this.skipDoubleClickAfterRuler) {
-      this.skipDoubleClickAfterRuler = false;
+    if (this.doubleClickAbsorbed) {
+      this.doubleClickAbsorbed = false;
       return;
     }
 
@@ -338,27 +303,13 @@ export class Interaction {
     }
 
     const at = this.pressedAt ?? dblclicked;
+    const mode = this.#mode;
 
-    if (this.#drawing) {
-      this.finishPolygon(mods);
-    } else {
+    if (!mode) {
       this.behavior.doubleClick?.(this.context(mods), at.world);
+    } else if (mode.doubleClick) {
+      this.stepMode((ctx) => mode.doubleClick?.(ctx) ?? null, mods);
     }
-  }
-
-  finishPolygon(mods: Modifiers): void {
-    const drawing = this.#drawing;
-    if (!drawing) {
-      return;
-    }
-
-    this.#drawing = null;
-    finishPolygon(this.context(mods), drawing);
-  }
-
-  // The polygon being drawn is dropped, adding nothing ([UI-27d]).
-  abandonPolygon(): void {
-    this.#drawing = null;
   }
 
   // The first image of `files` the board can take: dropped, it lands at the drop ([UI-5]); pasted, centered on `at`
@@ -369,6 +320,22 @@ export class Interaction {
 
   pasteImage(files: readonly Blob[], at: Point): Promise<void> {
     return this.pieces.images.add(files, { id: newId(), at, placement: "paste", grid: () => this.grid() });
+  }
+
+  // The mode is set aside while it takes a step, so what the step sends, or a tool change it makes, finds none under
+  // way. The mode that follows follows the pointer from `pointer` on, where the click was released.
+  private stepMode(step: (ctx: ToolContext) => Mode | null, mods: Modifiers, pointer?: PointerAt): Mode | null {
+    this.#mode = null;
+
+    const ctx = this.context(mods);
+    const next = step(ctx);
+    this.#mode = (pointer && next?.hover?.(ctx, pointer)) || next;
+
+    return next;
+  }
+
+  private modeOverlay(): ModeOverlay | null {
+    return this.#mode?.overlay(this.context(NO_MODIFIERS)) ?? null;
   }
 
   private gestureOverlay(): GestureOverlay | null {
@@ -417,8 +384,12 @@ export class Interaction {
         return selection.ids;
       },
       entryOf: (id) => board.entryOf(id),
+      get view() {
+        return board.view;
+      },
       toolStyle: () => this.toolStyle(),
       grid: () => this.grid(),
+      guide: () => this.guide,
       reach: (pixels) => pixels / board.scale(),
       dotRadius: () => board.dotRadius(),
       select: (ids) => selection.select(ids),

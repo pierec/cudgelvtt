@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import type { Point } from "../src/domain/wire";
 import { TOOL_BEHAVIORS } from "../src/tools/behaviors";
-import type { Tool, ToolContext } from "../src/tools/context";
+import type { Mode, Tool, ToolContext } from "../src/tools/context";
 import { drawnOn, finishPolygon } from "../src/tools/polygon";
 import type { Drawing } from "../src/tools/polygon";
 import { note, poi, room } from "./domain-fixtures";
-import { NO_MODIFIERS, SHIFT, fakeContext } from "./tools-fake-context";
+import { NO_MODIFIERS, SHIFT, at, fakeContext } from "./tools-fake-context";
 
-function clickWith(ctx: ToolContext, tool: Tool, clicked: Point, shift: boolean): Drawing | null {
+function clickWith(ctx: ToolContext, tool: Tool, clicked: Point, shift: boolean): Mode | null {
   return TOOL_BEHAVIORS[tool].click(ctx, clicked, shift ? SHIFT : NO_MODIFIERS);
 }
 
@@ -110,8 +110,26 @@ describe("a click with a tool", () => {
 
     const started = clickWith(fake.ctx, "room", { x: 12, y: 18 }, false);
 
-    expect(started).toEqual({ kind: "room", vertices: [{ x: 12, y: 18 }] });
+    expect(started?.overlay(fake.ctx)).toEqual({ drawing: [{ x: 12, y: 18 }] });
     expect(fake.commands).toEqual([]);
+
+    const drawn = started?.click(fake.ctx, { x: 112, y: 18 }, NO_MODIFIERS)?.click(fake.ctx, { x: 112, y: 118 }, NO_MODIFIERS);
+    expect(drawn?.confirm?.(fake.ctx)).toBeNull();
+    expect(fake.submitted()).toMatchObject([[{ type: "add", object: { kind: "room", props: { shape: "poly" } } }]]);
+  });
+
+  it("starts a measurement with the ruler, ending it on the next click", () => {
+    const fake = fakeContext([room("r", 0, 0, 40, 40)], { selection: ["r"] });
+
+    const measuring = clickWith(fake.ctx, "ruler", { x: 100, y: 100 }, false);
+    expect(fake.ctx.selection).toEqual([]);
+    expect(measuring?.overlay(fake.ctx)).toEqual({ ruler: { from: { x: 100, y: 100 }, to: { x: 100, y: 100 }, text: "0.00" } });
+
+    const moved = measuring?.hover?.(fake.ctx, at(130, 140));
+    expect(moved?.overlay(fake.ctx)).toEqual({ ruler: { from: { x: 100, y: 100 }, to: { x: 130, y: 140 }, text: "50.00" } });
+    expect(moved?.click(fake.ctx, { x: 130, y: 140 }, NO_MODIFIERS)).toBeNull();
+    expect(fake.commands.at(-1)).toEqual({ name: "toolDone" });
+    expect(fake.submitted()).toEqual([]);
   });
 });
 

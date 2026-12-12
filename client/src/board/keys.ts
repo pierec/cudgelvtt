@@ -50,17 +50,17 @@ export const BOARD_SHORTCUTS: readonly { keys: readonly string[]; action: string
 ];
 
 export interface BoardKeyState {
-  drawing: boolean;
+  // A mode is under way across clicks, which Esc cancels; Enter confirms one that `confirms`, such as the polygon
+  // being drawn, which also keeps Enter from the note and Ctrl+D from duplicating.
+  mode: { confirms: boolean } | null;
   tool: string;
   // One note is selected, and nothing else.
   noteSelected: boolean;
   // A note's text field is to take the focus once its page shows.
   noteFocusPending: boolean;
-  // The ruler holds a measurement the pointer is completing.
-  measuring?: boolean;
 }
 
-export type KeyCommand = "hold-space" | "finish-polygon" | "abandon-polygon" | "cancel-ruler" | "edit-note" | "skip-note-edit" | "clear-selection" | "choose-tool" | "toggle-snapping" | "delete" | "undo" | "redo" | "duplicate";
+export type KeyCommand = "hold-space" | "confirm-mode" | "cancel-mode" | "edit-note" | "skip-note-edit" | "clear-selection" | "choose-tool" | "toggle-snapping" | "delete" | "undo" | "redo" | "duplicate";
 
 export interface KeyAction {
   command: KeyCommand | null;
@@ -75,13 +75,13 @@ export function keyDown(press: KeyPress, state: BoardKeyState): KeyAction {
     return press.inSpaceControl ? NOTHING : { command: "hold-space", preventDefault: true };
   }
 
-  if (state.drawing && (press.key === "Enter" || press.key === "Escape") && !press.inTextEntry) {
-    return { command: press.key === "Enter" ? "finish-polygon" : "abandon-polygon", preventDefault: true };
+  if (state.mode?.confirms && press.key === "Enter" && !press.inTextEntry) {
+    return { command: "confirm-mode", preventDefault: true };
   }
 
   if (press.key === "Escape" && !press.inTextEntry) {
-    if (state.measuring) {
-      return { command: "cancel-ruler", preventDefault: true };
+    if (state.mode) {
+      return { command: "cancel-mode", preventDefault: true };
     }
 
     if (state.noteFocusPending) {
@@ -93,7 +93,7 @@ export function keyDown(press: KeyPress, state: BoardKeyState): KeyAction {
     }
   }
 
-  if (press.key === "Enter" && state.noteSelected && !state.drawing && !press.inSpaceControl) {
+  if (press.key === "Enter" && state.noteSelected && !state.mode?.confirms && !press.inSpaceControl) {
     return { command: "edit-note", preventDefault: true };
   }
 
@@ -119,7 +119,7 @@ export function keyDown(press: KeyPress, state: BoardKeyState): KeyAction {
       return NOTHING;
     }
 
-    return { command: press.repeat || state.drawing ? null : "duplicate", preventDefault: true };
+    return { command: press.repeat || state.mode?.confirms ? null : "duplicate", preventDefault: true };
   }
 
   return NOTHING;
