@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.127.
+Status: v0.128.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -1064,6 +1064,8 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-33f] With `polygon` chosen for the room or POI tool, a dragged rectangle places a `poly` through the four corners of its box.
 - [UI-33g] A tool's size is in world units. Its default is 40 by 30 for the room tool and 5 by 5 for the POI tool; a typed size holds as [UI-33d] says.
 - [UI-33h] A tool size that is not a positive number is refused, and the field shows the tool's size again.
+- [UI-100] A tool option typed in the popover and not yet committed when the member chooses another tool is committed to the tool it was typed for.
+- [UI-100b] A size or label typed in the popover of a selected object and not yet committed when the member chooses another tool is committed to that object as one `update`, as leaving the field would.
 - [UI-34] Ctrl/Cmd+C with one or more objects selected copies a snapshot of the selected objects as they are then to the system clipboard, replacing what the clipboard held; copying sends no op.
 - [UI-34b] (tombstone) withdrawn: the copy lives on the system clipboard, so a reload keeps it ([UI-34m]).
 - [UI-34c] Ctrl/Cmd+C with nothing selected leaves the clipboard unchanged.
