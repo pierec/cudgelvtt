@@ -44,7 +44,6 @@ describe("the interaction", () => {
     heard = [];
     beckoned = [];
     interaction = new Interaction({
-      chamberPath: "/c/crypt",
       sync,
       board,
       selection,
@@ -74,7 +73,7 @@ describe("the interaction", () => {
   const sentTypes = (): string[][] => sync.actions.map(({ ops }) => ops.map((op) => op.type));
 
   async function selectionAfterPlacingThen(gesture: () => void): Promise<readonly string[]> {
-    edits.place(room("p", 200, 200, 40, 40));
+    edits.submit([{ type: "add", object: room("p", 200, 200, 40, 40) }]);
     gesture();
     await Promise.resolve();
 

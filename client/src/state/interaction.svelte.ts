@@ -39,11 +39,10 @@ export interface NoteRequested {
 }
 
 export interface InteractionPieces {
-  chamberPath: string;
   sync: Pick<Sync, "model">;
   board: Pick<Board, "shown" | "renderList" | "entryOf" | "view" | "scale" | "dotRadius" | "changeView" | "boardWithout" | "holdPreview" | "refresh">;
   selection: Pick<Selection, "ids" | "select" | "toggle">;
-  edits: Pick<Edits, "submit" | "paste" | "submitGesture">;
+  edits: Pick<Edits, "submit" | "submitGesture">;
   images: Pick<ImageAdds, "add" | "isPlaceholder" | "move">;
   beckon: (target: BeckonTarget) => void;
 }
@@ -368,7 +367,7 @@ export class Interaction {
   }
 
   private context(mods: Modifiers): ToolContext {
-    const { chamberPath, sync, board, selection, edits, images, beckon } = this.pieces;
+    const { sync, board, selection, edits, images, beckon } = this.pieces;
 
     return {
       get shown() {
@@ -397,7 +396,6 @@ export class Interaction {
       beckon,
       changeView: (change) => board.changeView(change),
       submit: (ops) => void edits.submit(ops),
-      paste: (clipping, at) => edits.paste(clipping, chamberPath, at),
       isImageAdd: (id) => images.isPlaceholder(id),
       moveImageAdd: (id, object) => images.move(id, object),
       boardWithout: (preview) => board.boardWithout(preview),

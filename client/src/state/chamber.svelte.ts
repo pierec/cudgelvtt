@@ -80,7 +80,6 @@ export class Chamber {
       commitText: (id, text) => this.heldNotes.commitText(id, text),
     });
     this.interaction = new Interaction({
-      chamberPath,
       sync: this.sync,
       board: this.board,
       selection: this.selection,

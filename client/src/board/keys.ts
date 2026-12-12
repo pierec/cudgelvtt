@@ -53,7 +53,6 @@ export interface BoardKeyState {
   // A mode is under way across clicks, which Esc cancels; Enter confirms one that `confirms`, such as the polygon
   // being drawn, which also keeps Enter from the note and Ctrl+D from duplicating.
   mode: { confirms: boolean } | null;
-  tool: string;
   // One note is selected, and nothing else.
   noteSelected: boolean;
   // A note's text field is to take the focus once its page shows.

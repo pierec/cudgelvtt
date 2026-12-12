@@ -6,7 +6,7 @@ import type { Clipping } from "../domain/clipboard";
 import { changedProps, createPreview } from "../domain/model";
 import type { Preview } from "../domain/model";
 import { newId } from "../domain/sync";
-import type { BoardObject, NewObject, ObjectOpDraft, ObjectPatch, Point, Props } from "../domain/wire";
+import type { BoardObject, ObjectOpDraft, ObjectPatch, Point, Props } from "../domain/wire";
 import { updateOf } from "../domain/wire";
 import type { Board } from "./board.svelte";
 import type { ImageAdds } from "./image-adds.svelte";
@@ -100,11 +100,6 @@ export class Edits {
     if (object) {
       this.patch(object, { [field]: value });
     }
-  }
-
-  // Adds `object`, shown where it lands until its `add` is echoed or refused, and selected at the placing action.
-  place(object: NewObject): void {
-    this.submit([{ type: "add", object }]);
   }
 
   // Sends adds and updates as one action, each shown until the op is echoed or refused, and takes the adds into the

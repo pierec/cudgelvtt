@@ -223,7 +223,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
         inSpaceControl: matches(event.target, SPACE_ACTIVATED),
         inNotePage: matches(event.target, ".note-page"),
       },
-      { mode: modeKeys(), tool: interaction.tool, noteSelected: selectedNote() !== null, noteFocusPending: chamber.notes.pending !== null },
+      { mode: modeKeys(), noteSelected: selectedNote() !== null, noteFocusPending: chamber.notes.pending !== null },
     );
 
     if (action.preventDefault) {

@@ -1,7 +1,6 @@
 // A fake `ToolContext` for the tools' tests: a board of the given objects laid out at 100%, with the previews the test
 // shows over it, and every command the tools give recorded in order.
 
-import type { Clipping } from "../src/domain/clipboard";
 import { SQUARE_GUIDE } from "../src/domain/geometry";
 import type { Objects } from "../src/domain/geometry";
 import type { ImagePlacement } from "../src/domain/image-add";
@@ -29,7 +28,6 @@ export type Command =
   | { name: "toggle"; id: string }
   | { name: "beckon"; target: BeckonTarget }
   | { name: "submit"; ops: readonly ObjectOpDraft[] }
-  | { name: "paste"; clipping: Clipping; at: Point }
   | { name: "moveImageAdd"; id: string; object: NewObject }
   | { name: "requestNote"; id: string; caret?: number }
   | { name: "toolDone" };
@@ -93,7 +91,6 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
       view = changed;
     },
     submit: (ops) => void commands.push({ name: "submit", ops }),
-    paste: (clipping, at) => void commands.push({ name: "paste", clipping, at }),
     isImageAdd: (id) => imageAdds.has(id),
     moveImageAdd: (id, object) => void commands.push({ name: "moveImageAdd", id, object }),
     boardWithout: (preview) =>

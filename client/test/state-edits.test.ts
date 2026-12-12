@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { createPreview, newImage } from "../src/domain/model";
-import type { ObjectOpDraft } from "../src/domain/wire";
+import type { NewObject, ObjectOpDraft } from "../src/domain/wire";
 import { Board } from "../src/state/board.svelte";
 import { Edits } from "../src/state/edits";
 import { Selection } from "../src/state/selection.svelte";
@@ -27,6 +27,11 @@ describe("the edits", () => {
     edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, images: { isPlaceholder: () => false, cancel: () => {}, edit: () => {} }, grid: () => 20 });
     sync.snapshotOf(room("r", 0, 0, 40, 40), room("s", 100, 0, 40, 40), note("n", 0, 100));
   });
+
+  // Submits the one add a placing tool's click comes to.
+  function place(object: NewObject): void {
+    edits.submit([{ type: "add", object }]);
+  }
 
   it("patches an object in one action, shown until its op settles", () => {
     edits.patch(board.shown.get("r")!, { x: 50 });
@@ -72,7 +77,7 @@ describe("the edits", () => {
   it("places an object in one action, shown and selected at the action", () => {
     const placed = room("p", 200, 0, 40, 40);
 
-    edits.place(placed);
+    place(placed);
 
     expect(sync.actions.map(({ ops }) => types(ops))).toEqual([["add"]]);
     expect(board.shown.has("p")).toBe(true);
@@ -82,7 +87,7 @@ describe("the edits", () => {
   it("keeps the placement's selection until it vanishes", () => {
     selection.select(["r"]);
 
-    edits.place(room("p", 200, 0, 40, 40));
+    place(room("p", 200, 0, 40, 40));
     expect(selection.ids).toEqual(["p"]);
 
     sync.settle(sync.actions[0]!.opId);
@@ -93,8 +98,8 @@ describe("the edits", () => {
   });
 
   it("takes a later placement's adds while an earlier op is unanswered", () => {
-    edits.place(room("p", 200, 0, 40, 40));
-    edits.place(room("q", 300, 0, 40, 40));
+    place(room("p", 200, 0, 40, 40));
+    place(room("q", 300, 0, 40, 40));
 
     expect(selection.ids).toEqual(["q"]);
   });
@@ -244,7 +249,7 @@ describe("the edits", () => {
 
   it("leaves the selection alone for an action of updates only", () => {
     const placed = room("p", 200, 0, 40, 40);
-    edits.place(placed);
+    place(placed);
 
     edits.patch(sync.model.objects.get("r")!, { x: 10 });
 
@@ -273,7 +278,7 @@ describe("the edits", () => {
     it("shows and selects no refused placement", () => {
       selection.select(["r"]);
 
-      edits.place(room("p", 300, 0, 40, 40));
+      place(room("p", 300, 0, 40, 40));
 
       expect(board.shown.has("p")).toBe(false);
       expect(selection.ids).toEqual(["r"]);
@@ -304,10 +309,10 @@ describe("the edits", () => {
     it("leaves an earlier placement's selection alone when a later one is refused", () => {
       sync.editsPaused = false;
       const placed = room("p", 200, 0, 40, 40);
-      edits.place(placed);
+      place(placed);
       sync.editsPaused = true;
 
-      edits.place(room("q", 300, 0, 40, 40));
+      place(room("q", 300, 0, 40, 40));
 
       expect(selection.ids).toEqual(["p"]);
     });

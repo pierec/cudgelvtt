@@ -1,7 +1,6 @@
 // What a tool sees of the chamber: the board as this seat shows it, the selection, the tool's style, and the few
 // commands a tool may give. `Interaction` builds it; a tool never reaches past it.
 
-import type { Clipping } from "../domain/clipboard";
 import type { GridGuide, Objects } from "../domain/geometry";
 import type { Preview, Style } from "../domain/model";
 import type { View } from "../domain/view";
@@ -48,7 +47,6 @@ export interface ToolContext {
   changeView(change: (view: View) => void): void;
   // Sends `ops` as one action, shown until it settles.
   submit(ops: readonly ObjectOpDraft[]): void;
-  paste(clipping: Clipping, at: Point): void;
   // The placeholder still editable before the add op is issued.
   isImageAdd(id: string): boolean;
   // Restates the placeholder's box and parent as a move before issue ([UI-5e]).
