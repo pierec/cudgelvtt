@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 794/794. Scenarios passing: 1555/1555.
+IDs green: 796/796. Scenarios passing: 1563/1563.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -194,7 +194,7 @@ IDs green: 794/794. Scenarios passing: 1555/1555.
 | FRAME-15 | GREEN | 3 | ui |
 | FRAME-16 | GREEN | 1 | ui |
 | HEX-1 | GREEN | 4 | ui |
-| HEX-2 | GREEN | 1 | ui |
+| HEX-2 | GREEN | 2 | ui |
 | HEX-3 | GREEN | 4 | ui |
 | HEX-4 | GREEN | 2 | ui |
 | HEX-5 | GREEN | 3 | ui |
@@ -466,7 +466,7 @@ IDs green: 794/794. Scenarios passing: 1555/1555.
 | UI-1d | GREEN | 5 | ui |
 | UI-1e | GREEN | 3 | ui |
 | UI-2 | GREEN | 2 | ui |
-| UI-2b | GREEN | 3 | ui |
+| UI-2b | GREEN | 5 | ui |
 | UI-2c | GREEN | 3 | ui |
 | UI-2d | GREEN | 3 | ui |
 | UI-2e | GREEN | 1 | ui |
@@ -583,7 +583,7 @@ IDs green: 794/794. Scenarios passing: 1555/1555.
 | UI-28b | GREEN | 2 | ui |
 | UI-28c | GREEN | 5 | ui |
 | UI-28d | GREEN | 2 | ui |
-| UI-29 | GREEN | 4 | ui |
+| UI-29 | GREEN | 5 | ui |
 | UI-30 | GREEN | 6 | ui |
 | UI-30b | GREEN | 1 | ui |
 | UI-30c | GREEN | 1 | ui |
@@ -603,11 +603,13 @@ IDs green: 794/794. Scenarios passing: 1555/1555.
 | UI-33 | GREEN | 9 | ui |
 | UI-33b | GREEN | 3 | ui |
 | UI-33c | GREEN | 12 | ui |
-| UI-33d | GREEN | 9 | ui |
-| UI-33e | GREEN | 1 | ui |
+| UI-33d | GREEN | 11 | ui |
+| UI-33e | GREEN | 2 | ui |
 | UI-33f | GREEN | 2 | ui |
 | UI-33g | GREEN | 4 | ui |
 | UI-33h | GREEN | 1 | ui |
+| UI-100 | GREEN | 4 | ui |
+| UI-100b | GREEN | 4 | ui |
 | UI-34 | GREEN | 2 | ui |
 | UI-34c | GREEN | 1 | ui |
 | UI-34d | GREEN | 2 | ui |
@@ -2187,6 +2189,14 @@ IDs green: 794/794. Scenarios passing: 1555/1555.
 | ui.feature | A dragged room ignores the room tool's size | PASS |
 | ui.feature | A non-positive tool size is refused | PASS |
 | ui.feature | Resizing a selected room leaves the room tool's size | PASS |
+| ui.feature | An unsent tool size leaves the next tool's size | PASS |
+| ui.feature | An unsent tool size stays with its tool | PASS |
+| ui.feature | An unsent tool size leaves the selected room unchanged | PASS |
+| ui.feature | An unsent hex size stays with the hex tool | PASS |
+| ui.feature | An unsent size reaches its room when a tool is chosen | PASS |
+| ui.feature | An unsent size reaches its room when the pan tool is chosen | PASS |
+| ui.feature | An unsent room size leaves the room tool's size | PASS |
+| ui.feature | An unsent label reaches its object when a tool is chosen | PASS |
 | ui.feature | A tool shape without a box hides the size | PASS |
 | ui.feature | A color chosen for a tool joins the recent colors | PASS |
 | ui.feature | The tool options' default swatch restores the kind's default color | PASS |
