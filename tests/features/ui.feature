@@ -4404,6 +4404,8 @@ Feature: User interface
     And Alice typed width 99 in the popover without committing
     When Alice selects the select tool
     Then Alice sent no op during the gesture
+    When Alice selects the room tool
+    Then the popover shows w "99"
 
   @HEX-2 @UI-100 @mapping @hex @ui
   Scenario: An unsent hex size stays with the hex tool
@@ -4420,6 +4422,16 @@ Feature: User interface
     And Alice typed width 80 in the popover without committing
     When Alice selects the room tool
     Then "Hall" has size 80 by 20 in Alice's model
+    And Alice sent exactly 1 op during the gesture
+
+  @UI-2b @UI-100b @mapping @ui
+  Scenario: An unsent size reaches its room when the pan tool is chosen
+    Given a rect room "Hall" at (100, 100) sized 40 by 20
+    And Alice selected "Hall"
+    And Alice typed width 80 in the popover without committing
+    When Alice selects the pan tool
+    Then "Hall" has size 80 by 20 in Alice's model
+    And Alice sent exactly 1 op during the gesture
 
   @UI-33d @UI-100b @mapping @ui
   Scenario: An unsent room size leaves the room tool's size
@@ -4436,6 +4448,7 @@ Feature: User interface
     And Alice filled label "Gate" in the popover without committing
     When Alice selects the room tool
     Then "Thing" has label "Gate" in Alice's model
+    And Alice sent exactly 1 op during the gesture
 
   @UI-33b @poiicons @mapping @ui
   Scenario Outline: A tool shape without a box hides the size
