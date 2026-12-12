@@ -13,4 +13,3 @@ List what is left with `grep '| todo$' spec/vtt-backlog.md`.
 ## Entries
 
 - 2026-12-12 | flake | `ui.feature`: A ten-millisecond GIF frame lasts 100 ms | failed, then passed on retry | todo
-- 2026-12-12 | bug | `client/src/board/Popover.svelte` | a tool option typed but not committed, then a click on another tool's button, is written to the newly chosen tool's style | todo

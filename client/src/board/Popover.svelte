@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { isHexToolSize } from "../domain/hex";
   import { decorationsWith, LINE_DASHES, LINE_DECORATIONS, LINE_WEIGHTS, orderedDecorations, withDecorations } from "../domain/lines";
   import type { LineDecoration, PoiIcon } from "../domain/wire";
@@ -9,6 +10,7 @@
   import type { Chamber } from "../state/chamber.svelte";
   import { selectedObjects } from "../state/selected";
   import { TOOL_BEHAVIORS } from "../tools/behaviors";
+  import type { Tool } from "../tools/context";
   import { colorGroupOf, colorsKey, isHexColor, loadColors, presetsOf, rememberColor, swatchColors } from "../state/colors";
   import { cleansText, growsToFit, keepsKeyboard, keepsLabelKeyboard, shownValue, typedValue } from "./fields";
   import { inspectorTitle, LAYER_TOOLTIPS } from "./inspector";
@@ -42,6 +44,7 @@
   const ICON_CHOICES = [NO_ICON, ...POI_ICONS] as const;
   const PLACED_SHAPES: Record<string, readonly string[]> = { room: ["rect", "ellipse"], poi: ["rect", "ellipse"] };
 
+  let form: HTMLFormElement;
   let colorField: HTMLInputElement;
 
   const selected = $derived(selectedObjects(chamber.board.shown, chamber.selection.ids));
@@ -75,6 +78,18 @@
     chamber.interaction.setToolStyle(chamber.interaction.tool, change);
   }
 
+  // Choosing another tool first leaves the text field being typed in, while the popover still shows what it was typed
+  // for, so its `change` commits there, once, as leaving the field would ([UI-100], [UI-100b]).
+  function leaveTypedField(next: Tool): void {
+    const field = document.activeElement;
+
+    if (next !== chamber.interaction.tool && field instanceof HTMLElement && form.contains(field) && field.matches("input[type='text'], textarea")) {
+      field.blur();
+    }
+  }
+
+  onMount(() => chamber.interaction.toolChanged.on(({ tool }) => leaveTypedField(tool)));
+
   function shownFor(kinds: string, objectOnly = false): boolean {
     return shownKind !== undefined && !(objectOnly && toolKind) && kinds.split(" ").includes(shownKind);
   }
@@ -104,8 +119,7 @@
     const { orientation, size } = hexToolGuide(fields);
 
     if (isHexToolSize(value, orientation)) {
-      // A field removed by a tool change still fires `change`, after the tool is no longer the hex tool.
-      chamber.interaction.setToolStyle("hex", { size: value });
+      styleTool({ size: value });
     } else {
       input.value = String(size);
     }
@@ -200,7 +214,7 @@
   }
 </script>
 
-<form id="popover" class="dr" class:bare={!toolKind && !current} aria-label="properties" hidden={!toolKind && selected.length === 0} onsubmit={(event) => event.preventDefault()}>
+<form bind:this={form} id="popover" class="dr" class:bare={!toolKind && !current} aria-label="properties" hidden={!toolKind && selected.length === 0} onsubmit={(event) => event.preventDefault()}>
   <div class="inspector-head">
     <h2 class="inspector-title" class:placing={toolKind !== undefined}>
       <span class="inspector-mode">{title.mode}</span>
