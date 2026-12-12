@@ -5,8 +5,8 @@ import { HEX_RATIO } from "../src/domain/hex";
 import { applyToObjects, newHex } from "../src/domain/model";
 import { droppedImageAdd, imageMarker } from "../src/domain/image-add";
 import type { LineProps, Point, RoomProps } from "../src/domain/wire";
+import { TOOL_BEHAVIORS } from "../src/tools/behaviors";
 import type { Gesture, Tool } from "../src/tools/context";
-import { toolGesture } from "../src/tools/gestures";
 import { selectedHandles } from "../src/tools/handles";
 import { frame, line, note, objectsOf, poi, room } from "./domain-fixtures";
 import { NO_MODIFIERS, SHIFT, at, fakeContext } from "./tools-fake-context";
@@ -15,7 +15,7 @@ type Fake = ReturnType<typeof fakeContext>;
 
 // Presses with `tool` at `from`, showing the gesture's preview as the board would, and moves through `path`.
 function drag(fake: Fake, tool: Tool, from: Point, ...path: Point[]): Gesture {
-  const gesture = toolGesture(fake.ctx, tool, at(from.x, from.y));
+  const gesture = TOOL_BEHAVIORS[tool].press?.(fake.ctx, at(from.x, from.y));
   if (!gesture) {
     throw new Error("no gesture");
   }

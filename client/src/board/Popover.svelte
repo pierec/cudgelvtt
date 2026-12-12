@@ -4,9 +4,11 @@
   import type { LineDecoration, PoiIcon } from "../domain/wire";
   import { LINE_WEIGHT_PIXELS } from "../render/style";
   import { defaultColorOf, defaultStyleOf, hexToolGuide, placedSizeOf, POI_ICONS, shapePatch, withIcon } from "../domain/model";
+  import type { Style } from "../domain/model";
   import { iconOutline } from "../render/icons";
   import type { Chamber } from "../state/chamber.svelte";
   import { selectedObjects } from "../state/selected";
+  import { TOOL_BEHAVIORS } from "../tools/behaviors";
   import { colorGroupOf, colorsKey, isHexColor, loadColors, presetsOf, rememberColor, swatchColors } from "../state/colors";
   import { cleansText, growsToFit, keepsKeyboard, keepsLabelKeyboard, shownValue, typedValue } from "./fields";
   import { inspectorTitle, LAYER_TOOLTIPS } from "./inspector";
@@ -36,7 +38,6 @@
     dashed: { dash: "7 5", cap: "butt", width: 1.5 },
     dotted: { dash: "0 6", cap: "round", width: 2 },
   };
-  const TOOL_KINDS = ["room", "hex", "frame", "poi", "line"] as const;
   const NO_ICON = "none";
   const ICON_CHOICES = [NO_ICON, ...POI_ICONS] as const;
   const PLACED_SHAPES: Record<string, readonly string[]> = { room: ["rect", "ellipse"], poi: ["rect", "ellipse"] };
@@ -46,10 +47,10 @@
   const selected = $derived(selectedObjects(chamber.board.shown, chamber.selection.ids));
   const only = $derived(selected.length === 1 ? selected[0] : undefined);
   const current = $derived(only && (BOXED_KINDS.includes(only.kind) || only.kind === "hex" || only.kind === "line" || only.kind === "frame" || only.kind === "image") ? only : undefined);
-  const toolKind = $derived(TOOL_KINDS.find((kind) => kind === chamber.interaction.tool));
+  const toolKind = $derived(TOOL_BEHAVIORS[chamber.interaction.tool].inspects);
   const shownKind = $derived(toolKind ?? current?.kind);
   const fields = $derived(
-    (toolKind ? { ...defaultStyleOf(toolKind), ...chamber.interaction.toolStyles[toolKind] } : (current?.props ?? {})) as unknown as Record<string, unknown>,
+    (toolKind ? { ...defaultStyleOf(toolKind), ...chamber.interaction.toolStyle() } : (current?.props ?? {})) as unknown as Record<string, unknown>,
   );
 
   const colorGroup = $derived(colorGroupOf(shownKind ?? ""));
@@ -70,6 +71,10 @@
   const colorName = $derived(shownKind === "line" || shownKind === "frame" ? "ink" : "fill");
   const title = $derived(inspectorTitle(toolKind, selected.map((object) => object.kind)));
 
+  function styleTool(change: Style): void {
+    chamber.interaction.setToolStyle(chamber.interaction.tool, change);
+  }
+
   function shownFor(kinds: string, objectOnly = false): boolean {
     return shownKind !== undefined && !(objectOnly && toolKind) && kinds.split(" ").includes(shownKind);
   }
@@ -84,7 +89,7 @@
     const valid = Number.isFinite(value) && value > 0;
 
     if (toolKind && valid) {
-      chamber.interaction.setToolStyle(toolKind, { [field]: value });
+      styleTool({ [field]: value });
     } else if (!toolKind && object && valid) {
       if (value !== object[field]) {
         chamber.edits.commitSize(object.id, field, value);
@@ -99,7 +104,7 @@
     const { orientation, size } = hexToolGuide(fields);
 
     if (isHexToolSize(value, orientation)) {
-      chamber.interaction.setToolStyle("hex", { size: value });
+      styleTool({ size: value });
     } else {
       input.value = String(size);
     }
@@ -109,7 +114,7 @@
     const object = current;
 
     if (toolKind) {
-      chamber.interaction.setToolStyle(toolKind, { [name]: value });
+      styleTool({ [name]: value });
     } else if (object && value !== propText(name)) {
       chamber.edits.commitProps(object.id, { [name]: value });
     }
@@ -132,7 +137,7 @@
     const decorations = decorationsWith(fields.decorations, decoration, on);
 
     if (toolKind) {
-      chamber.interaction.setToolStyle(toolKind, { decorations });
+      styleTool({ decorations });
     } else if (object?.kind === "line" && on !== decorated(decoration)) {
       chamber.edits.patch(object, { props: withDecorations(object.props, decorations) });
     }
@@ -142,7 +147,7 @@
     const object = current;
 
     if (toolKind) {
-      chamber.interaction.setToolStyle(toolKind, { shape: value });
+      styleTool({ shape: value });
     } else if (object && value !== propText("shape")) {
       chamber.edits.patch(object, shapePatch(object, value));
     }
@@ -156,7 +161,7 @@
     const object = current;
 
     if (toolKind) {
-      chamber.interaction.setToolStyle(toolKind, { icon });
+      styleTool({ icon });
     } else if (object?.kind === "poi" && icon !== shownIcon()) {
       chamber.edits.patch(object, { props: withIcon(object.props, icon) });
     }
@@ -182,7 +187,7 @@
     committedColors = rememberColor(chamber.storage, colorKey, color, presets);
 
     if (toolKind) {
-      chamber.interaction.setToolStyle(toolKind, { color });
+      styleTool({ color });
     } else if (object && color !== stored) {
       chamber.edits.commitProps(object.id, { color });
     }

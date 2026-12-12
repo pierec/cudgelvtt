@@ -5,8 +5,11 @@ import { newPolygon } from "../domain/model";
 import type { BoxKind } from "../domain/model";
 import { newId } from "../domain/sync";
 import type { NewObject, Point } from "../domain/wire";
+import type { RenderItem } from "../render/layout";
 import { HANDLE_REACH } from "../render/pick";
+import { clearSelectionOnMiss, selectWithTool } from "./clicks";
 import type { ToolContext } from "./context";
+import { entryUnder } from "./handles";
 
 export interface Drawing {
   kind: BoxKind;
@@ -34,6 +37,22 @@ export function polygonClick(vertices: readonly Point[], clicked: Point, reach: 
   }
 
   return { finish: false, vertices: [...vertices, vertex] };
+}
+
+// A polygon is drawn one click at a time: a click that does not select starts one, snapped as the kind snaps
+// ([UI-27], [UI-8c]), and each later click goes to the polygon being drawn. A click on an object that `selects`
+// selects it instead ([UI-24c], [UI-26b]).
+export function clickPolygonTool(ctx: ToolContext, kind: BoxKind, clicked: Point, shift: boolean, selects: (entry: RenderItem) => boolean): Drawing | null {
+  const hit = entryUnder(ctx, clicked);
+
+  if (hit && selects(hit)) {
+    selectWithTool(ctx, clicked, shift);
+    return null;
+  }
+
+  clearSelectionOnMiss(ctx, hit, shift);
+
+  return drawnOn(ctx, { kind, vertices: [] }, clicked);
 }
 
 // The polygon being drawn after a click, snapped as its kind snaps ([UI-8c]), or null when the click finishes it.

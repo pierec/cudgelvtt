@@ -1,6 +1,9 @@
 // What a key pressed on the board does, apart from where it was pressed.
 
+import { TOOL_BEHAVIORS } from "../tools/behaviors";
+import { TOOLS } from "../tools/context";
 import type { Tool } from "../tools/context";
+import type { ToolKey } from "../tools/tool";
 
 export interface KeyPress {
   code: string;
@@ -18,23 +21,12 @@ export interface KeyPress {
   inNotePage: boolean;
 }
 
-export const TOOL_KEYS: readonly { tool: Tool; code: string; label: string }[] = [
-  { tool: "pan", code: "Digit1", label: "1" },
-  { tool: "select", code: "Digit2", label: "2" },
-  { tool: "room", code: "Digit3", label: "3" },
-  { tool: "hex", code: "Digit4", label: "4" },
-  { tool: "poi", code: "KeyQ", label: "Q" },
-  { tool: "note", code: "KeyW", label: "W" },
-  { tool: "line", code: "KeyE", label: "E" },
-  { tool: "frame", code: "KeyR", label: "R" },
-  { tool: "beckon", code: "KeyA", label: "A" },
-  { tool: "ruler", code: "KeyZ", label: "Z" },
-];
+export const TOOL_KEYS: readonly (ToolKey & { tool: Tool })[] = TOOLS.map((tool) => ({ tool, ...TOOL_BEHAVIORS[tool].key }));
 
 export const SNAP_KEY = { code: "KeyX", label: "X" } as const;
 
 export function toolLabel(tool: Tool): string {
-  return tool === "poi" ? "POI" : tool;
+  return TOOL_BEHAVIORS[tool].name;
 }
 
 // The shortcuts the help lists ([UI-35b]) besides the tool keys, each with the keys that do it.
@@ -110,7 +102,7 @@ export function keyDown(press: KeyPress, state: BoardKeyState): KeyAction {
   }
 
   const chosen = TOOL_KEYS.find((entry) => entry.code === press.code);
-  if (chosen && !press.ctrlKey && !press.metaKey && !press.altKey && !(chosen.tool === "ruler" && press.shiftKey) && !press.repeat && !press.inTextEntry) {
+  if (chosen && !press.ctrlKey && !press.metaKey && !press.altKey && !(chosen.refusesShift && press.shiftKey) && !press.repeat && !press.inTextEntry) {
     return { command: "choose-tool", tool: chosen.tool, preventDefault: true };
   }
 

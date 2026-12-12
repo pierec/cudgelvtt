@@ -1,16 +1,31 @@
 import { describe, expect, it } from "vitest";
 
-import { clickWithTool, doubleClickToSelect } from "../src/tools/clicks";
+import type { Point } from "../src/domain/wire";
+import { TOOL_BEHAVIORS } from "../src/tools/behaviors";
+import type { Tool, ToolContext } from "../src/tools/context";
 import { drawnOn, finishPolygon } from "../src/tools/polygon";
 import type { Drawing } from "../src/tools/polygon";
 import { note, poi, room } from "./domain-fixtures";
-import { fakeContext } from "./tools-fake-context";
+import { NO_MODIFIERS, SHIFT, fakeContext } from "./tools-fake-context";
+
+function clickWith(ctx: ToolContext, tool: Tool, clicked: Point, shift: boolean): Drawing | null {
+  return TOOL_BEHAVIORS[tool].click(ctx, clicked, shift ? SHIFT : NO_MODIFIERS);
+}
+
+function doubleClickWithSelect(ctx: ToolContext, at: Point): void {
+  const { doubleClick } = TOOL_BEHAVIORS.select;
+  if (!doubleClick) {
+    throw new Error("the select tool takes no double click");
+  }
+
+  doubleClick(ctx, at);
+}
 
 describe("a click with a tool", () => {
   it("selects the object it hits with the select tool", () => {
     const fake = fakeContext([room("r", 0, 0, 40, 40)], { selection: ["x"] });
 
-    clickWithTool(fake.ctx, "select", { x: 10, y: 10 }, false);
+    clickWith(fake.ctx, "select", { x: 10, y: 10 }, false);
 
     expect(fake.ctx.selection).toEqual(["r"]);
   });
@@ -18,27 +33,27 @@ describe("a click with a tool", () => {
   it("toggles the object it hits with Shift held", () => {
     const fake = fakeContext([room("r", 0, 0, 40, 40), room("s", 100, 0, 40, 40)], { selection: ["s"] });
 
-    clickWithTool(fake.ctx, "select", { x: 10, y: 10 }, true);
+    clickWith(fake.ctx, "select", { x: 10, y: 10 }, true);
     expect(fake.ctx.selection).toEqual(["s", "r"]);
 
-    clickWithTool(fake.ctx, "select", { x: 110, y: 10 }, true);
+    clickWith(fake.ctx, "select", { x: 110, y: 10 }, true);
     expect(fake.ctx.selection).toEqual(["r"]);
   });
 
   it("clears the selection on empty board, unless Shift is held", () => {
     const fake = fakeContext([room("r", 0, 0, 40, 40)], { selection: ["r"] });
 
-    clickWithTool(fake.ctx, "select", { x: 500, y: 500 }, true);
+    clickWith(fake.ctx, "select", { x: 500, y: 500 }, true);
     expect(fake.ctx.selection).toEqual(["r"]);
 
-    clickWithTool(fake.ctx, "select", { x: 500, y: 500 }, false);
+    clickWith(fake.ctx, "select", { x: 500, y: 500 }, false);
     expect(fake.ctx.selection).toEqual([]);
   });
 
   it("beckons the object it hits without selecting it, which ends the tool's turn", () => {
     const fake = fakeContext([room("r", 10, 20, 30, 40)], { selection: ["x"] });
 
-    clickWithTool(fake.ctx, "beckon", { x: 15, y: 25 }, false);
+    clickWith(fake.ctx, "beckon", { x: 15, y: 25 }, false);
 
     expect(fake.commands).toEqual([{ name: "beckon", target: { id: "r", x: 10, y: 20, w: 30, h: 40 } }, { name: "toolDone" }]);
     expect(fake.ctx.selection).toEqual(["x"]);
@@ -47,7 +62,7 @@ describe("a click with a tool", () => {
   it("beckons the world point clicked on empty board", () => {
     const fake = fakeContext([room("r", 10, 20, 30, 40)]);
 
-    clickWithTool(fake.ctx, "beckon", { x: 250.5, y: -60 }, false);
+    clickWith(fake.ctx, "beckon", { x: 250.5, y: -60 }, false);
 
     expect(fake.commands).toEqual([{ name: "beckon", target: { x: 250.5, y: -60, w: 0, h: 0 } }, { name: "toolDone" }]);
   });
@@ -55,7 +70,7 @@ describe("a click with a tool", () => {
   it("places a room with the room tool on empty board, which ends the tool's turn", () => {
     const fake = fakeContext([]);
 
-    clickWithTool(fake.ctx, "room", { x: 100, y: 100 }, false);
+    clickWith(fake.ctx, "room", { x: 100, y: 100 }, false);
 
     expect(fake.submitted()).toMatchObject([[{ type: "add", object: { kind: "room" } }]]);
     expect(fake.commands.at(-1)).toEqual({ name: "toolDone" });
@@ -64,7 +79,7 @@ describe("a click with a tool", () => {
   it("selects an object with the room tool instead of placing one", () => {
     const fake = fakeContext([room("r", 0, 0, 40, 40)]);
 
-    clickWithTool(fake.ctx, "room", { x: 10, y: 10 }, false);
+    clickWith(fake.ctx, "room", { x: 10, y: 10 }, false);
 
     expect(fake.submitted()).toEqual([]);
     expect(fake.commands).toEqual([{ name: "select", ids: ["r"] }, { name: "toolDone" }]);
@@ -73,7 +88,7 @@ describe("a click with a tool", () => {
   it("ends the note tool's turn before asking for the placed note's focus", () => {
     const fake = fakeContext([]);
 
-    clickWithTool(fake.ctx, "note", { x: 10, y: 10 }, false);
+    clickWith(fake.ctx, "note", { x: 10, y: 10 }, false);
 
     const [added] = fake.submitted()[0] ?? [];
     expect(added).toMatchObject({ type: "add", object: { kind: "note" } });
@@ -83,8 +98,8 @@ describe("a click with a tool", () => {
   it("selects a POI with the POI tool, and places one anywhere else", () => {
     const fake = fakeContext([poi("p", 0, 0), room("r", 100, 100, 40, 40)]);
 
-    clickWithTool(fake.ctx, "poi", { x: 5, y: 5 }, false);
-    clickWithTool(fake.ctx, "poi", { x: 120, y: 120 }, false);
+    clickWith(fake.ctx, "poi", { x: 5, y: 5 }, false);
+    clickWith(fake.ctx, "poi", { x: 120, y: 120 }, false);
 
     expect(fake.commands[0]).toEqual({ name: "select", ids: ["p"] });
     expect(fake.submitted()).toMatchObject([[{ type: "add", object: { kind: "poi" } }]]);
@@ -93,7 +108,7 @@ describe("a click with a tool", () => {
   it("starts a polygon with the room tool set to polygon", () => {
     const fake = fakeContext([], { style: { shape: "poly" } });
 
-    const started = clickWithTool(fake.ctx, "room", { x: 12, y: 18 }, false);
+    const started = clickWith(fake.ctx, "room", { x: 12, y: 18 }, false);
 
     expect(started).toEqual({ kind: "room", vertices: [{ x: 12, y: 18 }] });
     expect(fake.commands).toEqual([]);
@@ -142,7 +157,7 @@ describe("a double click with the select tool", () => {
   it("asks for a note's focus with the caret where it was clicked", () => {
     const fake = fakeContext([note("n", 0, 0)]);
 
-    doubleClickToSelect(fake.ctx, { x: 10, y: 10 });
+    doubleClickWithSelect(fake.ctx, { x: 10, y: 10 });
 
     expect(fake.commands).toMatchObject([{ name: "requestNote", id: "n" }]);
   });
@@ -151,7 +166,7 @@ describe("a double click with the select tool", () => {
     const points = [{ x: 0, y: 0 }, { x: 1, y: 0.5 }, { x: 0.5, y: 1 }, { x: 0, y: 0.5 }];
     const fake = fakeContext([room("r", 40, 40, 100, 100, {}, { shape: "poly", points }), note("n", 20, 20, { parent: "r", w: 10, h: 10 })], { selection: ["r"] });
 
-    doubleClickToSelect(fake.ctx, { x: 40, y: 40 });
+    doubleClickWithSelect(fake.ctx, { x: 40, y: 40 });
 
     expect(fake.submitted()).toMatchObject([[{ type: "update", id: "r", patch: { x: 40, y: 90 } }, { type: "update", id: "n", patch: { x: 20, y: -30 } }]]);
   });
@@ -159,7 +174,7 @@ describe("a double click with the select tool", () => {
   it("does nothing on empty board", () => {
     const fake = fakeContext([]);
 
-    doubleClickToSelect(fake.ctx, { x: 10, y: 10 });
+    doubleClickWithSelect(fake.ctx, { x: 10, y: 10 });
 
     expect(fake.commands).toEqual([]);
   });

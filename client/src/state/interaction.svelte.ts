@@ -5,7 +5,6 @@
 import { GRID_PERIOD, SQUARE_GUIDE } from "../domain/geometry";
 import type { GridGuide } from "../domain/geometry";
 import { hexGuideOf } from "../domain/hex";
-import { hexToolGuide } from "../domain/model";
 import type { Style } from "../domain/model";
 import { rulerDistance, rulerEnd, rulerText } from "../domain/ruler";
 import type { RulerMeasure } from "../domain/ruler";
@@ -14,13 +13,13 @@ import { screenToWorld, worldToScreen } from "../domain/view";
 import type { BeckonTarget, ObjectOpDraft, Point } from "../domain/wire";
 import type { Handle } from "../render/handles";
 import type { LabelText, Overlay, RulerShown } from "../render/overlay";
-import { clickWithTool, doubleClickToSelect } from "../tools/clicks";
-import { ONE_SHOT_TOOLS } from "../tools/context";
+import { TOOL_BEHAVIORS } from "../tools/behaviors";
 import type { Gesture, GestureOverlay, Modifiers, PointerAt, Tool, ToolContext } from "../tools/context";
-import { panGesture, toolGesture } from "../tools/gestures";
 import { selectedHandles } from "../tools/handles";
+import { panGesture } from "../tools/pan";
 import { drawnOn, finishPolygon } from "../tools/polygon";
 import type { Drawing } from "../tools/polygon";
+import type { ToolBehavior } from "../tools/tool";
 import type { Board } from "./board.svelte";
 import type { Edits } from "./edits";
 import type { ImageAdds } from "./image-adds.svelte";
@@ -59,8 +58,11 @@ export const DRAG_THRESHOLD = 4;
 
 const NO_MODIFIERS: Modifiers = { shift: false, space: false };
 
+// The tool the interaction starts on, and that a one-shot tool returns to.
+const DEFAULT_TOOL: Tool = "select";
+
 export class Interaction {
-  #tool = $state<Tool>("select");
+  #tool = $state<Tool>(DEFAULT_TOOL);
   #toolStyles = $state.raw<Partial<Record<Tool, Style>>>({});
   #drawing = $state.raw<Drawing | null>(null);
   #ruler = $state.raw<RulerMeasure | null>(null);
@@ -93,8 +95,8 @@ export class Interaction {
     return this.#tool;
   }
 
-  get toolStyles(): Partial<Record<Tool, Style>> {
-    return this.#toolStyles;
+  private get behavior(): ToolBehavior {
+    return TOOL_BEHAVIORS[this.#tool];
   }
 
   // The polygon being drawn, if any.
@@ -159,12 +161,9 @@ export class Interaction {
       return gestureGuide;
     }
 
-    if (this.#tool === "hex") {
-      return hexToolGuide(this.toolStyle());
-    }
-
-    if (this.#tool !== "beckon" && this.#tool !== "ruler" && ONE_SHOT_TOOLS.includes(this.#tool)) {
-      return SQUARE_GUIDE;
+    const toolGuide = this.behavior.guide?.(this.context(NO_MODIFIERS));
+    if (toolGuide) {
+      return toolGuide;
     }
 
     for (const id of this.pieces.selection.ids) {
@@ -210,12 +209,13 @@ export class Interaction {
 
     this.presses.emit();
     const panShortcut = button === 1 || button === 2 || (button === 0 && mods.space);
-    this.panning = panShortcut || (button === 0 && this.#tool === "pan");
+    const behavior = this.behavior;
+    this.panning = panShortcut || (button === 0 && behavior.pans === true);
     this.moved = panShortcut;
     this.pressedAt = at;
 
     const ctx = this.context(mods);
-    const gesture = this.panning ? panGesture(ctx, at) : button === 0 ? toolGesture(ctx, this.#tool, at) : null;
+    const gesture = panShortcut ? panGesture(ctx, at) : button === 0 ? (behavior.press?.(ctx, at) ?? null) : null;
     if (!gesture) {
       return "none";
     }
@@ -282,21 +282,22 @@ export class Interaction {
   // A click acts where its press began, unless the press was taken by another gesture; while a polygon is being
   // drawn, it goes to the polygon ([UI-27c], [UI-67b]).
   click(released: PointerAt, mods: Modifiers, clickCount = 1): void {
-    if (this.moved || mods.space || (this.panning && this.#tool !== "pan")) {
+    const behavior = this.behavior;
+    if (this.moved || mods.space || (this.panning && !behavior.pans)) {
       return;
     }
 
     const at = this.pressedAt ?? released;
 
-    if (this.#tool === "ruler") {
+    if (behavior.measures) {
       if (this.#ruler) {
-        clickWithTool(this.context(mods), "ruler", at.world, mods.shift);
+        behavior.click(this.context(mods), at.world, mods);
         this.#ruler = null;
         this.skipDoubleClickAfterRuler = clickCount > 1;
         this.returnToSelect(mods);
       } else {
         const from = this.rulerEnd(at.world);
-        clickWithTool(this.context(mods), "ruler", at.world, mods.shift);
+        behavior.click(this.context(mods), at.world, mods);
         this.#ruler = { from, screen: worldToScreen(this.pieces.board.view, released.world.x, released.world.y) };
       }
 
@@ -318,14 +319,14 @@ export class Interaction {
       return;
     }
 
-    const started = clickWithTool(ctx, this.#tool, at.world, mods.shift);
+    const started = behavior.click(ctx, at.world, mods);
     if (started) {
       this.#drawing = started;
     }
   }
 
   // A double click acts where its second press began, unless that press became a drag; it finishes the polygon being
-  // drawn ([UI-27b]), and with the select tool acts on what it hits.
+  // drawn ([UI-27b]), and otherwise does what the tool does with one.
   doubleClick(dblclicked: PointerAt, mods: Modifiers): void {
     if (this.skipDoubleClickAfterRuler) {
       this.skipDoubleClickAfterRuler = false;
@@ -340,8 +341,8 @@ export class Interaction {
 
     if (this.#drawing) {
       this.finishPolygon(mods);
-    } else if (this.#tool === "select") {
-      doubleClickToSelect(this.context(mods), at.world);
+    } else {
+      this.behavior.doubleClick?.(this.context(mods), at.world);
     }
   }
 
@@ -394,8 +395,8 @@ export class Interaction {
 
   // A one-shot tool returns to select once its action is complete, unless Shift is held ([UI-24g], [UI-24h], [UI-24j], [BECKON-4]).
   private returnToSelect(mods: Modifiers): void {
-    if (!mods.shift && ONE_SHOT_TOOLS.includes(this.#tool)) {
-      this.selectTool("select");
+    if (!mods.shift && this.behavior.oneShot) {
+      this.selectTool(DEFAULT_TOOL);
     }
   }
 
