@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { inspectorTitle } from "../src/board/inspector";
+import { inspectorTitle, showsRow, showsSize } from "../src/board/inspector";
+import type { Inspected } from "../src/state/inspected";
 
 describe("inspector title", () => {
   it("names a placing frame tool and puts it atop", () => {
@@ -38,5 +39,41 @@ describe("inspector title", () => {
 
   it("names no layer for a selection spanning both", () => {
     expect(inspectorTitle(undefined, ["room", "poi"]).layer).toBeUndefined();
+  });
+});
+
+const inspecting = (kind: Inspected["kind"], placing = false, fields: Record<string, unknown> = {}): Inspected => ({
+  placing,
+  kind,
+  target: kind,
+  fields,
+  size: { w: "", h: "" },
+  set: () => {},
+  resize: () => true,
+});
+
+describe("inspector rows", () => {
+  it("shows none with nothing inspected", () => {
+    expect(showsRow("color", undefined)).toBe(false);
+    expect(showsSize(undefined)).toBe(false);
+  });
+
+  it("shows a row for the kinds that have it", () => {
+    expect(showsRow("decorations", inspecting("line"))).toBe(true);
+    expect(showsRow("decorations", inspecting("frame"))).toBe(false);
+    expect(showsRow("color", inspecting("image"))).toBe(false);
+  });
+
+  it("shows the label of an object only", () => {
+    expect(showsRow("label", inspecting("room"))).toBe(true);
+    expect(showsRow("label", inspecting("room", true))).toBe(false);
+  });
+
+  it("shows a size for a box, placed or selected", () => {
+    expect(showsSize(inspecting("poi", false, { shape: "poly" }))).toBe(true);
+    expect(showsSize(inspecting("poi", false, { shape: "point" }))).toBe(false);
+    expect(showsSize(inspecting("poi", true, { shape: "poly" }))).toBe(false);
+    expect(showsSize(inspecting("room", true, { shape: "rect" }))).toBe(true);
+    expect(showsSize(inspecting("line", false, { shape: "rect" }))).toBe(false);
   });
 });

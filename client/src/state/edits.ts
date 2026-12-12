@@ -101,13 +101,6 @@ export class Edits {
     this.patch(object, { props: changedProps<Props>(object.props, change) });
   }
 
-  commitSize(id: string, field: "w" | "h", value: number): void {
-    const object = this.board.shown.get(id);
-    if (object) {
-      this.patch(object, { [field]: value });
-    }
-  }
-
   // Sends the ops of one action as one op ([SYNC-12]), shown until it is echoed or refused ([SYNC-7b]); its adds take
   // the selection at the action, before its answer or any echo ([UI-24k], [UI-24r]), unless `select` narrows them, as
   // when a pasted room carries its children ([UI-34i]), or when they were selected before they could be sent ([UI-5b],

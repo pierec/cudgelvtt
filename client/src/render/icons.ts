@@ -46,6 +46,19 @@ export function placedIconOutline(icon: PoiIcon, center: Point, half: number): I
   return { polygon: outline.polygon.map((vertex) => ({ x: center.x + vertex.x * half, y: center.y + vertex.y * half })) };
 }
 
+// An icon's sample as an SVG path in the unit circle around its centre.
+export function iconPath(icon: PoiIcon): string {
+  const outline = iconOutline(icon);
+
+  if ("radius" in outline) {
+    const r = outline.radius;
+
+    return `M ${-r} 0 A ${r} ${r} 0 1 0 ${r} 0 A ${r} ${r} 0 1 0 ${-r} 0 Z`;
+  }
+
+  return `M ${outline.polygon.map((point) => `${point.x.toFixed(3)} ${point.y.toFixed(3)}`).join(" L ")} Z`;
+}
+
 function square(half: number): Point[] {
   return [{ x: -half, y: -half }, { x: half, y: -half }, { x: half, y: half }, { x: -half, y: half }];
 }

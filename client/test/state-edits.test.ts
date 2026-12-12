@@ -79,16 +79,8 @@ describe("the edits", () => {
 
   it("commits nothing for an object the board does not show", () => {
     edits.commitProps("gone", { text: "hello" });
-    edits.commitSize("gone", "w", 10);
 
     expect(sync.actions).toEqual([]);
-  });
-
-  it("commits a size in one action", () => {
-    edits.commitSize("r", "w", 80);
-
-    expect(sync.actions.map(({ ops }) => ops)).toMatchObject([[{ type: "update", id: "r", patch: { w: 80 } }]]);
-    expect(board.shown.get("r")?.w).toBe(80);
   });
 
   it("places an object in one action, shown and selected at the action", () => {
