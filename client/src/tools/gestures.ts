@@ -3,9 +3,9 @@
 
 import { gridPoint, snapPeriod, worldAnchor } from "../domain/geometry";
 import { createPreview, gesturePatch, hasArea, newBox, pendingPlacement, reframed } from "../domain/model";
-import type { BoxKind, Preview } from "../domain/model";
+import type { BoxKind, Preview, Style } from "../domain/model";
 import { newId } from "../domain/sync";
-import type { BoardObject, NewObject, ObjectPatch, PatchField, Point } from "../domain/wire";
+import type { BoardObject, NewObject, ObjectOpDraft, ObjectPatch, PatchField, Point } from "../domain/wire";
 import { updateOf } from "../domain/wire";
 import type { Gesture, GestureOverlay, ToolContext } from "./context";
 import { landed } from "./landing";
@@ -109,19 +109,26 @@ export function sizeShown(ctx: ToolContext, id: string, preview: Preview): Gestu
   return { sizeReadout: { text: `${Math.round(object.w)} × ${Math.round(object.h)}`, x: entry.center.x, y: bottom + ctx.reach(SIZE_READOUT_GAP) } };
 }
 
-export function boxGesture(ctx: ToolContext, kind: BoxKind, pressed: Point): Gesture {
+// The box a drag draws from the press to the pointer, both snapped to `grid`, previewed once it has area. `draw`
+// makes the object the box becomes, and `released` gives the ops a release over an area sends.
+export function dragBoxGesture<T extends NewObject>(
+  ctx: ToolContext,
+  pressed: Point,
+  grid: number,
+  draw: (id: string, from: Point, to: Point, style: Style) => T,
+  released: (box: T, preview: Preview) => ObjectOpDraft[],
+): Gesture {
   const id = newId();
-  const grid = snapPeriod(kind, ctx.grid());
   const corner = gridPoint(pressed, grid);
   const preview = createPreview();
-  let box: NewObject = newBox(kind, id, corner, corner, ctx.toolStyle());
+  let box = draw(id, corner, corner, ctx.toolStyle());
 
   return {
     preview,
     overlay: () => sizeShown(ctx, id, preview),
 
     move(moved) {
-      box = newBox(kind, id, corner, gridPoint(moved.world, grid), ctx.toolStyle());
+      box = draw(id, corner, gridPoint(moved.world, grid), ctx.toolStyle());
 
       if (hasArea(box)) {
         preview.adds.set(id, box);
@@ -130,15 +137,22 @@ export function boxGesture(ctx: ToolContext, kind: BoxKind, pressed: Point): Ges
       }
     },
 
-    release() {
-      if (!hasArea(box)) {
-        return [];
-      }
+    release: () => (hasArea(box) ? released(box, preview) : []),
+  };
+}
 
+// The room or POI a drag draws, parented on release by where it lands.
+export function boxGesture(ctx: ToolContext, kind: BoxKind, pressed: Point): Gesture {
+  return dragBoxGesture(
+    ctx,
+    pressed,
+    snapPeriod(kind, ctx.grid()),
+    (id, from, to, style) => newBox(kind, id, from, to, style),
+    (box, preview) => {
       const placed = landed(ctx, box);
-      preview.adds.set(id, placed);
+      preview.adds.set(placed.id, placed);
 
       return [{ type: "add", object: placed }];
     },
-  };
+  );
 }
