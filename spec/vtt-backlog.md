@@ -13,3 +13,4 @@ List what is left with `grep '| todo$' spec/vtt-backlog.md`.
 ## Entries
 
 - 2026-12-12 | flake | `ui.feature`: A ten-millisecond GIF frame lasts 100 ms | failed, then passed on retry | todo
+- 2026-12-12 | bug | `tests/test_harness_readiness.py` | `test_harness_allocates_distinct_ports` failed once in a full run with no listening ports seen for the server; passed in the run before | todo
