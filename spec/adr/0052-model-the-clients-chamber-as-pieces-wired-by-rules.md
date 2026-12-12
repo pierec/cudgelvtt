@@ -1,6 +1,6 @@
 # 0052. Model the client's chamber as pieces wired by rules
 
-- **Status:** Accepted
+- **Status:** Superseded by 0076
 - **Date:** 2026-11-22
 
 ## Context

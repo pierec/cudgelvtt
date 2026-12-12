@@ -1,6 +1,6 @@
 # 0076. Structure the client as layers, with a chamber of pieces
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 
 ## Context
