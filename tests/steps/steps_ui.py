@@ -3708,6 +3708,7 @@ def _(vtt: Vtt, ui_memo: JSON, who: str):
     ui_memo["pending_image"] = object_id
 
 
+@given(rx("{who}'s pending image is at {at} sized {size}", who=WHO(), at=POINT(), size=SIZE()))
 @then(rx("{who}'s pending image is at {at} sized {size}", who=WHO(), at=POINT(), size=SIZE()))
 def _(vtt: Vtt, who: str, x: float, y: float, w: float, h: float):
     page = page_of(vtt, who)
