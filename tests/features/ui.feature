@@ -1484,6 +1484,74 @@ Feature: User interface
     Then Alice's draw order is "the pending image, A"
     And Alice sent exactly 1 op during the gesture
 
+  @UI-5q @UI-28c @ui
+  Scenario: Removing a polygon room's vertex leaves a pending image in place
+    Given a poly room "Hall" at (40, 40) sized 100 by 100 with points (0, 0.5) (0.2, 0) (1, 0) (1, 1) (0.2, 1)
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (60, 60)
+    And Alice's selection holds the pending image
+    And Alice's pending image is at (60, 60) sized 100 by 50
+    And Alice selected "Hall"
+    When Alice double-clicks the vertex of "Hall" at (40, 90)
+    And Alice's held upload goes through
+    Then Alice's render list has the center of "the pending image" at (110, 85)
+
+  @UI-5r @SYNC-15 @ui
+  Scenario: A resize refused while edits are paused leaves a pending image in place
+    Given a rect room "Hall" at (40, 40) sized 100 by 80
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (60, 60)
+    And Alice's selection holds the pending image
+    And Alice's pending image is at (60, 60) sized 100 by 50
+    And Alice selected "Hall"
+    And Alice's connection was lost
+    When Alice drags the top-left handle of "Hall" to (20, 30)
+    Then Alice's pending image is at (60, 60) sized 100 by 50
+
+  @UI-5r @SYNC-15 @ui
+  Scenario: A label typed on a pending image while edits are paused is refused
+    Given Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    And Alice typed label "Cellar" in the popover
+    And Alice's connection was lost
+    When Alice types label "Crypt" in the popover
+    Then Alice sees a notice saying "Edits are paused until the connection returns."
+    And Alice's render list labels "the pending image" with "Cellar"
+
+  @UI-5r @SYNC-15 @ui
+  Scenario: A pending image dragged while edits are paused snaps back
+    Given Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    And Alice's pending image is at (150, 100) sized 100 by 50
+    And Alice's connection was lost
+    When Alice drags the pending image by (20, 30)
+    Then Alice's pending image is at (150, 100) sized 100 by 50
+
+  @UI-5s @UI-5h @ui
+  Scenario: A pending image deleted while edits are paused is cancelled
+    Given Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    And Alice's connection was lost
+    When Alice presses Backspace
+    Then Alice's render list holds no image
+    And Alice has no notices
+
+  @UI-5s @SYNC-15 @ui
+  Scenario: Deleting a pending image with a note while edits are paused cancels only the image
+    Given a note "A" at (10, 10) sized 40 by 40
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    And Alice selected "A, the pending image"
+    And Alice's connection was lost
+    When Alice presses Backspace
+    Then Alice's render list holds no image
+    And Alice's render list includes "A"
+    And Alice sees a notice saying "Edits are paused until the connection returns."
+
   @UI-5m @ui
   Scenario: Copying a pending image keeps the earlier copy
     Given a note "A" at (40, 40) sized 40 by 40
@@ -2694,6 +2762,16 @@ Feature: User interface
   Scenario: Placing a POI returns to the select tool
     When Alice clicks (150, 150) with the POI tool
     Then the select tool is active
+
+  @UI-24g @ui
+  Scenario Outline: Placing an object by a click returns to the select tool
+    When Alice clicks (150, 150) with the <tool> tool
+    Then the select tool is active
+
+    Examples:
+      | tool |
+      | note |
+      | hex  |
 
   @UI-24g @mapping @ui
   Scenario: Finishing a polygon returns to the select tool
