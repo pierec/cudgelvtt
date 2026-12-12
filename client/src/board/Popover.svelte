@@ -104,7 +104,8 @@
     const { orientation, size } = hexToolGuide(fields);
 
     if (isHexToolSize(value, orientation)) {
-      styleTool({ size: value });
+      // A field removed by a tool change still fires `change`, after the tool is no longer the hex tool.
+      chamber.interaction.setToolStyle("hex", { size: value });
     } else {
       input.value = String(size);
     }
