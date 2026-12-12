@@ -5,35 +5,27 @@ import { newNote } from "../domain/model";
 import { newId } from "../domain/sync";
 import type { Point } from "../domain/wire";
 import { place, selectWithTool } from "./clicks";
-import type { ToolContext } from "./context";
+import type { ToolContext, ToolOutcome } from "./context";
 import { entryUnder } from "./handles";
 import { landed } from "./landing";
 import type { ToolBehavior } from "./tool";
 
-function placeNoteOrSelect(ctx: ToolContext, clicked: Point, shift: boolean): void {
+function placeNoteOrSelect(ctx: ToolContext, clicked: Point, shift: boolean): ToolOutcome {
   if (entryUnder(ctx, clicked)?.kind === "note") {
-    selectWithTool(ctx, clicked, shift);
-    return;
+    return selectWithTool(ctx, clicked, shift);
   }
 
   const at = gridPoint(clicked, ctx.grid());
   const note = newNote(newId(), at.x, at.y);
   const placed = landed(ctx, note);
 
-  place(ctx, placed);
-  ctx.toolDone();
-  ctx.requestNote(placed.id);
+  return { ...place(placed), editNote: { id: placed.id } };
 }
 
 export const NOTE_TOOL: ToolBehavior = {
   name: "note",
   key: { code: "KeyW", label: "W" },
   oneShot: true,
-
-  click(ctx, at, { shift }) {
-    placeNoteOrSelect(ctx, at, shift);
-    return null;
-  },
-
+  click: (ctx, at, { shift }) => placeNoteOrSelect(ctx, at, shift),
   guide: () => SQUARE_GUIDE,
 };

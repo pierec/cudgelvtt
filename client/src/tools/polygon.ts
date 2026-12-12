@@ -7,8 +7,8 @@ import { newId } from "../domain/sync";
 import type { Point } from "../domain/wire";
 import type { RenderItem } from "../render/layout";
 import { HANDLE_REACH } from "../render/pick";
-import { clearSelectionOnMiss, selectWithTool } from "./clicks";
-import type { Mode, ToolContext } from "./context";
+import { clearSelectionOnMiss, place, selectWithTool } from "./clicks";
+import type { Mode, ToolContext, ToolOutcome } from "./context";
 import { entryUnder } from "./handles";
 import { landed } from "./landing";
 
@@ -43,33 +43,27 @@ export function polygonClick(vertices: readonly Point[], clicked: Point, reach: 
 // A polygon is drawn one click at a time: a click that does not select starts one, snapped as the kind snaps
 // ([UI-27], [UI-8c]), and each later click goes to the polygon being drawn. A click on an object that `selects`
 // selects it instead ([UI-24c], [UI-26b]).
-export function clickPolygonTool(ctx: ToolContext, kind: BoxKind, clicked: Point, shift: boolean, selects: (entry: RenderItem) => boolean): Mode | null {
+export function clickPolygonTool(ctx: ToolContext, kind: BoxKind, clicked: Point, shift: boolean, selects: (entry: RenderItem) => boolean): ToolOutcome {
   const hit = entryUnder(ctx, clicked);
 
   if (hit && selects(hit)) {
-    selectWithTool(ctx, clicked, shift);
-    return null;
+    return selectWithTool(ctx, clicked, shift);
   }
-
-  clearSelectionOnMiss(ctx, hit, shift);
 
   const started = drawnOn(ctx, { kind, vertices: [] }, clicked);
 
-  return started && polygonMode(started);
+  return { ...clearSelectionOnMiss(ctx, hit, shift), mode: started ? polygonMode(started) : undefined };
 }
 
 // While a polygon is being drawn, a click goes to it ([UI-27c]); a double click or Enter finishes it ([UI-27b]).
 function polygonMode(drawing: Drawing): Mode {
-  function finish(ctx: ToolContext): null {
-    finishPolygon(ctx, drawing);
-    return null;
-  }
+  const finish = (ctx: ToolContext): ToolOutcome => finishPolygon(ctx, drawing);
 
   return {
     click(ctx, clicked) {
       const drawn = drawnOn(ctx, drawing, clicked);
 
-      return drawn ? polygonMode(drawn) : finish(ctx);
+      return drawn ? { mode: polygonMode(drawn) } : finish(ctx);
     },
 
     doubleClick: finish,
@@ -85,14 +79,10 @@ export function drawnOn(ctx: ToolContext, drawing: Drawing, clicked: Point): Dra
   return step.finish ? null : { kind: drawing.kind, vertices: step.vertices };
 }
 
-// The polygon drawn becomes one `add`, parented like any room or POI; fewer than three vertices add nothing
-// ([UI-27b]).
-export function finishPolygon(ctx: ToolContext, drawing: Drawing): void {
+// The polygon drawn becomes one `add`, parented like any room or POI; fewer than three vertices add nothing and leave
+// the tool's turn going ([UI-27b], [UI-24g]).
+export function finishPolygon(ctx: ToolContext, drawing: Drawing): ToolOutcome {
   const polygon = newPolygon(drawing.kind, newId(), drawing.vertices, ctx.toolStyle());
-  if (!polygon) {
-    return;
-  }
 
-  ctx.submit([{ type: "add", object: landed(ctx, polygon) }]);
-  ctx.toolDone();
+  return polygon ? place(landed(ctx, polygon)) : {};
 }

@@ -58,7 +58,7 @@ export class Chamber {
       selection: this.selection,
       imageSize: ports.imageSize,
       timer: ports.timer,
-      submit: (ops, selected) => this.edits.submit(ops, selected),
+      send: (ops, sending) => this.edits.send(ops, sending),
     });
     this.edits = new Edits({ chamberPath, sync: this.sync, board: this.board, selection: this.selection, images: this.imageAdds, grid: () => this.interaction.grid() });
     this.naming = new Naming({

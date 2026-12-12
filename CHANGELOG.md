@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A picture that arrives while the connection is down no longer haunts the board as an empty placeholder.
 - A dropped or pasted image lands on the board at once, and a slow file no longer snatches the selection back.
 - A half-typed size or label now stays with what you typed it for when you grab another tool.
+- A picture still uploading stays put when you trim a corner off the room it sits in, and stays put while the connection is down.
 
 ## [1.9.0] - 2026-12-10
 

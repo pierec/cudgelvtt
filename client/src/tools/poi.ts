@@ -6,7 +6,7 @@ import { newId } from "../domain/sync";
 import type { Point } from "../domain/wire";
 import type { RenderItem } from "../render/layout";
 import { place, selectWithTool } from "./clicks";
-import type { Mode, ToolContext } from "./context";
+import type { ToolContext, ToolOutcome } from "./context";
 import { boxGesture } from "./gestures";
 import { entryUnder } from "./handles";
 import { landed } from "./landing";
@@ -17,22 +17,19 @@ const isPoi = (entry: RenderItem): boolean => entry.kind === "poi";
 
 // With the POI tool, a click on a POI selects it; anywhere else it places a POI, or set to `polygon`, starts one
 // ([UI-26b]).
-function clickPoiTool(ctx: ToolContext, clicked: Point, shift: boolean): Mode | null {
+function clickPoiTool(ctx: ToolContext, clicked: Point, shift: boolean): ToolOutcome {
   if (poiShapeOf(ctx.toolStyle()) === "poly") {
     return clickPolygonTool(ctx, "poi", clicked, shift, isPoi);
   }
 
-  placePoiOrSelect(ctx, clicked, shift);
-
-  return null;
+  return placePoiOrSelect(ctx, clicked, shift);
 }
 
 // A `point`, `rect` or `ellipse` POI lands on a room's wall within reach, or else on the half-grid ([UI-26], [UI-26c], [UI-26h]).
-function placePoiOrSelect(ctx: ToolContext, clicked: Point, shift: boolean): void {
+function placePoiOrSelect(ctx: ToolContext, clicked: Point, shift: boolean): ToolOutcome {
   const hit = entryUnder(ctx, clicked);
   if (hit && isPoi(hit)) {
-    selectWithTool(ctx, clicked, shift);
-    return;
+    return selectWithTool(ctx, clicked, shift);
   }
 
   const grid = ctx.grid();
@@ -40,8 +37,7 @@ function placePoiOrSelect(ctx: ToolContext, clicked: Point, shift: boolean): voi
   const center = wall?.point ?? gridPoint(clicked, snapPeriod("poi", grid));
   const poi = newPoi(newId(), center, ctx.toolStyle());
 
-  place(ctx, landed(ctx, poi, { wallRoom: wall?.room }));
-  ctx.toolDone();
+  return place(landed(ctx, poi, { wallRoom: wall?.room }));
 }
 
 export const POI_TOOL: ToolBehavior = {

@@ -6,7 +6,7 @@ import type { RulerMeasure } from "../domain/ruler";
 import { screenToWorld, worldToScreen } from "../domain/view";
 import type { Point } from "../domain/wire";
 import { clearSelectionOnMiss } from "./clicks";
-import type { Mode, ToolContext } from "./context";
+import type { Mode, ToolContext, ToolOutcome } from "./context";
 import { entryUnder } from "./handles";
 import type { ToolBehavior } from "./tool";
 
@@ -22,12 +22,7 @@ function rulerMode(measure: RulerMeasure): Mode {
   return {
     absorbsDoubleClick: true,
 
-    click(ctx, clicked, { shift }) {
-      clearSelectionOnMiss(ctx, entryUnder(ctx, clicked), shift);
-      ctx.toolDone();
-
-      return null;
-    },
+    click: (ctx, clicked, { shift }) => ({ ...clearSelectionOnMiss(ctx, entryUnder(ctx, clicked), shift), done: true }),
 
     hover: (ctx, at) => rulerMode({ from: measure.from, screen: worldToScreen(ctx.view, at.world.x, at.world.y) }),
 
@@ -41,11 +36,11 @@ function rulerMode(measure: RulerMeasure): Mode {
 }
 
 // The anchor is fixed under the guide in force before the click clears the selection ([UI-98e]).
-function startMeasure(ctx: ToolContext, clicked: Point, shift: boolean): Mode {
+function startMeasure(ctx: ToolContext, clicked: Point, shift: boolean): ToolOutcome {
   const from = measuredEnd(ctx, clicked);
-  clearSelectionOnMiss(ctx, entryUnder(ctx, clicked), shift);
+  const measuring = rulerMode({ from, screen: worldToScreen(ctx.view, clicked.x, clicked.y) });
 
-  return rulerMode({ from, screen: worldToScreen(ctx.view, clicked.x, clicked.y) });
+  return { ...clearSelectionOnMiss(ctx, entryUnder(ctx, clicked), shift), mode: measuring };
 }
 
 export const RULER_TOOL: ToolBehavior = {

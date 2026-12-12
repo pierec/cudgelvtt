@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SQUARE_GUIDE } from "../src/domain/geometry";
+import type { Upload } from "../src/domain/sync";
 import { screenToWorld, zoomByFactor } from "../src/domain/view";
 import type { BeckonTarget, HexObject, Point } from "../src/domain/wire";
 import { Board } from "../src/state/board.svelte";
@@ -8,6 +9,7 @@ import { Edits } from "../src/state/edits";
 import { IMAGE_UNSUPPORTED, ImageAdds } from "../src/state/image-adds.svelte";
 import { Interaction } from "../src/state/interaction.svelte";
 import { Selection } from "../src/state/selection.svelte";
+import { EDITS_PAUSED } from "../src/state/sync.svelte";
 import type { Modifiers, PointerAt } from "../src/tools/context";
 import { note, room } from "./domain-fixtures";
 import { fakeSync } from "./state-fake-sync";
@@ -27,18 +29,20 @@ describe("the interaction", () => {
   let interaction: Interaction;
   let heard: string[];
   let beckoned: BeckonTarget[];
+  let upload: () => Promise<Upload>;
 
   beforeEach(() => {
     sync = fakeSync();
     board = new Board(sync, textMeasure);
     selection = new Selection();
+    upload = async () => ({ uploaded: { file: "a.png", natural_w: 400, natural_h: 200 } });
     images = new ImageAdds({
-      sync: { settled: sync.settled, refuse: sync.refuse, upload: async () => ({ uploaded: { file: "a.png", natural_w: 400, natural_h: 200 } }) },
+      sync: { settled: sync.settled, refuse: sync.refuse, upload: () => upload() },
       board,
       selection,
       imageSize: async () => ({ width: 400, height: 200 }),
       timer: () => () => {},
-      submit: (ops, selected) => edits.submit(ops, selected),
+      send: (ops, sending) => edits.send(ops, sending),
     });
     edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, images, grid: () => interaction.grid() });
     heard = [];
@@ -73,7 +77,7 @@ describe("the interaction", () => {
   const sentTypes = (): string[][] => sync.actions.map(({ ops }) => ops.map((op) => op.type));
 
   async function selectionAfterPlacingThen(gesture: () => void): Promise<readonly string[]> {
-    edits.submit([{ type: "add", object: room("p", 200, 200, 40, 40) }]);
+    edits.send([{ type: "add", object: room("p", 200, 200, 40, 40) }]);
     gesture();
     await Promise.resolve();
 
@@ -369,6 +373,97 @@ describe("the interaction", () => {
     interaction.click(pointer(200, 200), NO_MODIFIERS);
 
     expect(heard).toEqual(["tool select", expect.stringMatching(/^request /)]);
+  });
+
+  describe("carrying out what a step comes to", () => {
+    let events: string[];
+
+    beforeEach(() => {
+      events = [];
+      const submit = sync.submitAction.bind(sync);
+      sync.submitAction = (ops) => {
+        const opId = submit(ops);
+        if (opId !== null) {
+          events.push(`sent ${ops.map((op) => op.type).join(" ")}`);
+        }
+
+        return opId;
+      };
+      selection.changed.on(({ ids }) => void events.push(`selected ${ids.length}`));
+      interaction.toolChanged.on(({ tool }) => void events.push(`tool ${tool}`));
+      interaction.noteRequested.on(() => void events.push("note page"));
+    });
+
+    it("sends a placed note, selects it, returns to select, then asks for its page", () => {
+      interaction.selectTool("note");
+      events = [];
+
+      interaction.click(pointer(200, 200), NO_MODIFIERS);
+
+      expect(events).toEqual(["sent add", "selected 1", "tool select", "note page"]);
+    });
+
+    it("clears the selection before a measurement's end returns to select", () => {
+      interaction.selectTool("ruler");
+      interaction.click(pointer(100, 100), NO_MODIFIERS);
+      selection.select(["r"]);
+      events = [];
+
+      interaction.click(pointer(130, 140), NO_MODIFIERS);
+
+      expect(events).toEqual(["selected 0", "tool select"]);
+    });
+
+    it("sends a drawn room, selects it, then returns to select", () => {
+      interaction.selectTool("room");
+      events = [];
+
+      drag({ x: 100, y: 100 }, { x: 140, y: 130 });
+
+      expect(events).toEqual(["sent add", "selected 1", "tool select"]);
+    });
+
+    it("sends a finished polygon, selects it, then returns to select with no mode under way", () => {
+      interaction.setToolStyle("room", { shape: "poly" });
+      interaction.selectTool("room");
+      interaction.click(pointer(100, 100), NO_MODIFIERS);
+      interaction.click(pointer(200, 100), NO_MODIFIERS);
+      interaction.click(pointer(200, 200), NO_MODIFIERS);
+      events = [];
+
+      interaction.confirmMode(NO_MODIFIERS);
+
+      expect(events).toEqual(["sent add", "selected 1", "tool select"]);
+      expect(interaction.mode).toBeNull();
+    });
+  });
+
+  describe("with an image add whose upload is under way", () => {
+    let id: string;
+
+    beforeEach(async () => {
+      upload = () => new Promise(() => {});
+      void interaction.dropImage([new Blob([], { type: "image/png" })], { x: 100, y: 100 });
+      await vi.waitFor(() => expect(images.ids).toHaveLength(1));
+      id = images.ids[0]!;
+    });
+
+    it("moves the placeholder a drag carries, sending nothing", () => {
+      drag({ x: 110, y: 110 }, { x: 140, y: 130 });
+
+      expect(board.shown.get(id)).toMatchObject({ x: 130, y: 120, w: 100, h: 50 });
+      expect(sync.actions).toEqual([]);
+      expect(sync.refusals).toEqual([]);
+    });
+
+    it("puts a placeholder dragged while edits are paused back where the drag began, with the paused notice", () => {
+      sync.editsPaused = true;
+
+      drag({ x: 110, y: 110 }, { x: 140, y: 130 });
+
+      expect(board.shown.get(id)).toMatchObject({ x: 100, y: 100, w: 100, h: 50 });
+      expect(sync.refusals).toEqual([EDITS_PAUSED]);
+    });
   });
 
   describe("drawing a polygon", () => {

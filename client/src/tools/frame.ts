@@ -33,11 +33,6 @@ export const FRAME_TOOL: ToolBehavior = {
   oneShot: true,
   inspects: "frame",
   press: (ctx, at) => frameGesture(ctx, at.world),
-
-  click(ctx, at, { shift }) {
-    selectWithTool(ctx, at, shift);
-    return null;
-  },
-
+  click: (ctx, at, { shift }) => selectWithTool(ctx, at, shift),
   guide: () => SQUARE_GUIDE,
 };

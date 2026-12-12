@@ -34,7 +34,7 @@ function seated() {
     selection,
     imageSize: async () => ({ width: 400, height: 200 }),
     timer: () => () => {},
-    submit: (ops, selected) => edits.submit(ops, selected),
+    send: (ops, sending) => edits.send(ops, sending),
   });
   const edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, images, grid: () => 0 });
 
@@ -203,7 +203,7 @@ describe("a pending image add", () => {
       selection: new Selection(),
       imageSize: async () => ({ width: 400, height: 200 }),
       timer: () => () => {},
-      submit: () => "op",
+      send: () => "op",
     });
 
     await expect(images.add([png()], WHERE)).rejects.toThrow("broken");
@@ -275,7 +275,7 @@ function seatedSlow(grid = 0) {
 
       return () => void (timer.stopped = true);
     },
-    submit: (ops, selected) => edits.submit(ops, selected),
+    send: (ops, sending) => edits.send(ops, sending),
   });
   const edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, images, grid: () => grid });
 
@@ -649,7 +649,7 @@ describe("a gesture's update to an image add before its op is issued", () => {
     edits.commitProps("i", { label: "Hall" });
     const marker = board.shown.get("i")!;
 
-    edits.submitGesture([{ type: "update", id: "i", kind: "image", patch: { props: { ...marker.props, label_at: { dx: 4, dy: 6 } } as never } }], null);
+    edits.send([{ type: "update", id: "i", kind: "image", patch: { props: { ...marker.props, label_at: { dx: 4, dy: 6 } } as never } }]);
     expect(sync.actions).toEqual([]);
 
     await read();
@@ -665,7 +665,7 @@ describe("a gesture's update to an image add before its op is issued", () => {
     void images.add([png()], where());
     waited();
 
-    edits.submitGesture([{ type: "update", id: "i", kind: "image", patch: { parent: "r", x: 10, y: 20 } }], null);
+    edits.send([{ type: "update", id: "i", kind: "image", patch: { parent: "r", x: 10, y: 20 } }]);
 
     expect(sync.actions).toEqual([]);
     expect(board.shown.get("i")).toMatchObject({ parent: "", x: 10, y: 20, w: 0 });

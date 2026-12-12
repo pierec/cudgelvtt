@@ -38,11 +38,6 @@ export class Selection {
     this.replace(ids);
   }
 
-  // Adds the object to the selection, or removes it when it is already selected ([UI-7d]).
-  toggle(id: string): void {
-    this.select(this.ids.includes(id) ? this.ids.filter((selected) => selected !== id) : [...this.ids, id]);
-  }
-
   clear(): void {
     this.select([]);
   }

@@ -153,10 +153,38 @@ describe("the select tool's gestures", () => {
     const fake = fakeContext([room("r", 0, 0, 200, 200)], { grid: 20 });
     fake.holdImageMarker(imageMarker("i", { x: 100, y: 60 }, 20), "drop");
 
-    const gesture = drag(fake, "select", { x: 102, y: 62 }, { x: 133, y: 93 });
+    drag(fake, "select", { x: 102, y: 62 }, { x: 133, y: 93 });
 
     expect(fake.commands).toMatchObject([{ name: "moveImageAdd", id: "i", object: { parent: "", x: 130, y: 90, w: 0, h: 0 } }]);
+  });
+
+  it("puts a dragged marker back at the release, coming to its move as an update of it", () => {
+    const fake = fakeContext([room("r", 0, 0, 200, 200)], { grid: 20 });
+    fake.holdImageMarker(imageMarker("i", { x: 100, y: 60 }, 20), "drop");
+    const gesture = drag(fake, "select", { x: 102, y: 62 }, { x: 133, y: 93 });
+
+    expect(gesture.release(NO_MODIFIERS)).toEqual([{ type: "update", id: "i", kind: "image", patch: { parent: "", x: 130, y: 90 } }]);
+    expect(fake.commands.at(-1)).toMatchObject({ name: "moveImageAdd", id: "i", object: { x: 100, y: 60 } });
+    expect(fake.ctx.shown.get("i")).toMatchObject({ x: 100, y: 60 });
+  });
+
+  it("puts a dragged placeholder back at the release, coming to its move as an update of it", () => {
+    const fake = fakeContext([room("r", 0, 0, 200, 200)]);
+    fake.holdImageAdd(droppedImageAdd("i", { width: 400, height: 200 }, { x: 300, y: 100 }, objectsOf(), 0));
+    const gesture = drag(fake, "select", { x: 310, y: 110 }, { x: 60, y: 70 });
+
+    expect(gesture.release(NO_MODIFIERS)).toEqual([{ type: "update", id: "i", kind: "image", patch: { parent: "r", x: 50, y: 60 } }]);
+    expect(fake.ctx.shown.get("i")).toMatchObject({ parent: "", x: 300, y: 100, w: 100, h: 50 });
+  });
+
+  it("comes to nothing for a placeholder dragged back to where it began", () => {
+    const fake = fakeContext([]);
+    fake.holdImageAdd(droppedImageAdd("i", { width: 400, height: 200 }, { x: 300, y: 100 }, objectsOf(), 0));
+    const gesture = drag(fake, "select", { x: 310, y: 110 }, { x: 60, y: 70 }, { x: 310, y: 110 });
+    const moves = fake.commands.length;
+
     expect(gesture.release(NO_MODIFIERS)).toEqual([]);
+    expect(fake.commands).toHaveLength(moves);
   });
 
   it("carries on a drag begun on a marker with the box that replaced it, from the box's own grab", () => {
@@ -204,7 +232,7 @@ describe("the select tool's gestures", () => {
 
     drag(fake, "select", { x: 10, y: 10 }, { x: 25, y: 30 }, { x: 30, y: 35 }).release(NO_MODIFIERS);
 
-    expect(fake.commands.filter((command) => command.name === "select" || command.name === "toggle")).toEqual([]);
+    expect(fake.commands.filter((command) => command.name === "select")).toEqual([]);
   });
 
   it("leaves the selection unchanged for a Shift marquee enclosing nothing", () => {

@@ -5,13 +5,13 @@
 import { GRID_PERIOD, SQUARE_GUIDE } from "../domain/geometry";
 import type { GridGuide } from "../domain/geometry";
 import { hexGuideOf } from "../domain/hex";
-import type { Style } from "../domain/model";
+import type { Preview, Style } from "../domain/model";
 import { newId } from "../domain/sync";
 import type { ObjectOpDraft, Point } from "../domain/wire";
 import type { Handle } from "../render/handles";
 import type { LabelText, Overlay, RulerShown } from "../render/overlay";
 import { TOOL_BEHAVIORS } from "../tools/behaviors";
-import type { Gesture, GestureOverlay, Mode, ModeOverlay, Modifiers, PointerAt, Tool, ToolContext } from "../tools/context";
+import type { Gesture, GestureOverlay, Mode, ModeOverlay, Modifiers, NoteRequest, PointerAt, Tool, ToolContext, ToolOutcome } from "../tools/context";
 import { selectedHandles } from "../tools/handles";
 import { panGesture } from "../tools/pan";
 import type { ToolBehavior } from "../tools/tool";
@@ -34,16 +34,13 @@ export interface ToolChanged {
 export type Pressed = "none" | "held" | "taken";
 
 // A tool asked that note `id`'s text field take the focus once its page shows, with the caret at `caret` when given.
-export interface NoteRequested {
-  id: string;
-  caret?: number;
-}
+export type NoteRequested = NoteRequest;
 
 export interface InteractionPieces {
   sync: Pick<Sync, "model">;
   board: Pick<Board, "shown" | "renderList" | "entryOf" | "view" | "scale" | "dotRadius" | "changeView" | "boardWithout" | "holdPreview" | "refresh">;
-  selection: Pick<Selection, "ids" | "select" | "toggle">;
-  edits: Pick<Edits, "submit" | "submitGesture">;
+  selection: Pick<Selection, "ids" | "select">;
+  edits: Pick<Edits, "send">;
   images: Pick<ImageAdds, "add" | "isPlaceholder" | "move">;
   beckons: Pick<Beckons, "send">;
 }
@@ -147,7 +144,7 @@ export class Interaction {
       return gestureGuide;
     }
 
-    const toolGuide = this.behavior.guide?.(this.context(NO_MODIFIERS));
+    const toolGuide = this.behavior.guide?.(this.context());
     if (toolGuide) {
       return toolGuide;
     }
@@ -181,13 +178,13 @@ export class Interaction {
     const mode = this.#mode;
 
     if (mode?.confirm) {
-      this.stepMode((ctx) => mode.confirm?.(ctx) ?? null, mods);
+      this.step((ctx) => mode.confirm?.(ctx) ?? {}, mods);
     }
   }
 
   // The handles of the one selected object, as drawn and as grabbed.
   handles(): Handle[] {
-    return selectedHandles(this.context(NO_MODIFIERS));
+    return selectedHandles(this.context());
   }
 
   // The size of the object being drawn or resized, shown just below it, or null when no such gesture is under way
@@ -211,7 +208,7 @@ export class Interaction {
     this.moved = panShortcut;
     this.pressedAt = at;
 
-    const ctx = this.context(mods);
+    const ctx = this.context();
     const gesture = panShortcut ? panGesture(ctx, at) : button === 0 ? (behavior.press?.(ctx, at) ?? null) : null;
     if (!gesture) {
       return "none";
@@ -231,7 +228,7 @@ export class Interaction {
   move(at: PointerAt): void {
     const mode = this.#mode;
     if (mode?.hover) {
-      this.#mode = mode.hover(this.context(NO_MODIFIERS), at);
+      this.#mode = mode.hover(this.context(), at);
     }
 
     const gesture = this.#gesture;
@@ -287,7 +284,7 @@ export class Interaction {
 
     const at = this.pressedAt ?? released;
     const mode = this.#mode;
-    const next = this.stepMode((ctx) => (mode ? mode.click(ctx, at.world, mods) : behavior.click(ctx, at.world, mods)), mods, released);
+    const next = this.step((ctx) => (mode ? mode.click(ctx, at.world, mods) : behavior.click(ctx, at.world, mods)), mods, released);
 
     if (mode?.absorbsDoubleClick && !next) {
       this.doubleClickAbsorbed = clickCount > 1;
@@ -308,11 +305,12 @@ export class Interaction {
 
     const at = this.pressedAt ?? dblclicked;
     const mode = this.#mode;
+    const behavior = this.behavior;
 
     if (!mode) {
-      this.behavior.doubleClick?.(this.context(mods), at.world);
+      this.step((ctx) => behavior.doubleClick?.(ctx, at.world) ?? {}, mods);
     } else if (mode.doubleClick) {
-      this.stepMode((ctx) => mode.doubleClick?.(ctx) ?? null, mods);
+      this.step((ctx) => mode.doubleClick?.(ctx) ?? {}, mods);
     }
   }
 
@@ -326,20 +324,43 @@ export class Interaction {
     return this.pieces.images.add(files, { id: newId(), at, placement: "paste", grid: () => this.grid() });
   }
 
-  // The mode is set aside while it takes a step, so what the step sends, or a tool change it makes, finds none under
-  // way. The mode that follows follows the pointer from `pointer` on, where the click was released.
-  private stepMode(step: (ctx: ToolContext) => Mode | null, mods: Modifiers, pointer?: PointerAt): Mode | null {
+  // A click, a double click or Enter takes a step of the tool or the mode under way, which is set aside meanwhile, so
+  // what the step sends finds none under way. The mode that follows follows the pointer from `pointer` on, where the
+  // click was released, and is under way before the outcome is carried out, so a tool change cancels it.
+  private step(take: (ctx: ToolContext) => ToolOutcome, mods: Modifiers, pointer?: PointerAt): Mode | null {
     this.#mode = null;
 
-    const ctx = this.context(mods);
-    const next = step(ctx);
+    const ctx = this.context();
+    const outcome = take(ctx);
+    const next = outcome.mode ?? null;
+
     this.#mode = (pointer && next?.hover?.(ctx, pointer)) || next;
+    this.carryOut(outcome, mods);
 
     return next;
   }
 
+  // Carries out what a step or a gesture came to, in a fixed order: its ops go as one action, shown by the gesture's
+  // `preview` when it held one, then the member's selection, then the end of a one-shot tool's turn, and last the
+  // request for a note's page, which a tool change would drop.
+  private carryOut({ ops = [], select, done, editNote }: ToolOutcome, mods: Modifiers, preview?: Preview): void {
+    this.pieces.edits.send(ops, { preview });
+
+    if (select) {
+      this.pieces.selection.select(select);
+    }
+
+    if (done) {
+      this.returnToSelect(mods);
+    }
+
+    if (editNote) {
+      this.noteRequests.emit(editNote);
+    }
+  }
+
   private modeOverlay(): ModeOverlay | null {
-    return this.#mode?.overlay(this.context(NO_MODIFIERS)) ?? null;
+    return this.#mode?.overlay(this.context()) ?? null;
   }
 
   private gestureOverlay(): GestureOverlay | null {
@@ -348,16 +369,13 @@ export class Interaction {
     return this.#gesture?.overlay?.() ?? null;
   }
 
-  // The gesture's ops go as one action; its preview stays until that op settles, and the board is laid out again.
+  // The gesture's ops go as one action; its preview stays until that op settles, and the board is laid out again. A
+  // gesture that adds an object ends a one-shot tool's turn.
   private endGesture(issued: ObjectOpDraft[], mods: Modifiers): void {
     const preview = this.#gesture?.preview;
     this.#gesture = null;
 
-    this.pieces.edits.submitGesture(issued, preview ?? null);
-
-    if (issued.some((op) => op.type === "add")) {
-      this.returnToSelect(mods);
-    }
+    this.carryOut({ ops: issued, done: issued.some((op) => op.type === "add") }, mods, preview);
 
     if (!preview) {
       this.pieces.board.refresh();
@@ -371,8 +389,8 @@ export class Interaction {
     }
   }
 
-  private context(mods: Modifiers): ToolContext {
-    const { sync, board, selection, edits, images, beckons } = this.pieces;
+  private context(): ToolContext {
+    const { sync, board, selection, images, beckons } = this.pieces;
 
     return {
       get shown() {
@@ -397,15 +415,11 @@ export class Interaction {
       reach: (pixels) => pixels / board.scale(),
       dotRadius: () => board.dotRadius(),
       select: (ids) => selection.select(ids),
-      toggle: (id) => selection.toggle(id),
       beckon: (target) => beckons.send(target),
       changeView: (change) => board.changeView(change),
-      submit: (ops) => void edits.submit(ops),
       isImageAdd: (id) => images.isPlaceholder(id),
       moveImageAdd: (id, object) => images.move(id, object),
       boardWithout: (preview) => board.boardWithout(preview),
-      requestNote: (id, caret) => this.noteRequests.emit({ id, caret }),
-      toolDone: () => this.returnToSelect(mods),
     };
   }
 }

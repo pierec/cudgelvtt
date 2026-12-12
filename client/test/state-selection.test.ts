@@ -41,18 +41,6 @@ describe("the selection", () => {
     expect(changes).toEqual([["a", "b"], ["a", "b"]]);
   });
 
-  it("toggles an object in and out of the selection", () => {
-    const { selection, changes } = watched();
-    selection.select(["a"]);
-
-    selection.toggle("b");
-    expect(selection.ids).toEqual(["a", "b"]);
-
-    selection.toggle("a");
-    expect(selection.ids).toEqual(["b"]);
-    expect(changes).toEqual([["a"], ["a", "b"], ["b"]]);
-  });
-
   it("clears the selection, announcing it even when nothing was selected", () => {
     const { selection, changes } = watched();
 

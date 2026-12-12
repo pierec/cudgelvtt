@@ -6,7 +6,7 @@ import type { Clipping } from "../domain/clipboard";
 import { changedProps, createPreview } from "../domain/model";
 import type { Preview } from "../domain/model";
 import { newId } from "../domain/sync";
-import type { BoardObject, ObjectOpDraft, ObjectPatch, Point, Props } from "../domain/wire";
+import type { BoardObject, ObjectOpDraft, ObjectPatch, Point, Props, UpdateOpDraft } from "../domain/wire";
 import { updateOf } from "../domain/wire";
 import type { Board } from "./board.svelte";
 import type { ImageAdds } from "./image-adds.svelte";
@@ -15,6 +15,7 @@ import { selectedObjects } from "./selected";
 import type { Selection } from "./selection.svelte";
 import { unsubscribeAll } from "./emitter";
 import type { Unsubscribe } from "./emitter";
+import { EDITS_PAUSED } from "./sync.svelte";
 import type { Sync } from "./sync.svelte";
 
 // An object and the patch a change gives it.
@@ -23,8 +24,16 @@ export interface Patching {
   patch: ObjectPatch;
 }
 
-// What the edits need of `Sync`: sending an action, reporting a refusal, and hearing when an op settles.
-export type EditsSync = Pick<Sync, "submitAction" | "refuse" | "settled">;
+// How an action is sent besides its ops: `preview` is the gesture's own preview, held since its press, which shows the
+// action instead of one made from its ops; `select` names the adds that take the selection instead of all of them.
+export interface Sending {
+  preview?: Preview;
+  select?: readonly string[];
+}
+
+// What the edits need of `Sync`: whether edits are paused, sending an action, reporting a refusal, and hearing when an
+// op settles.
+export type EditsSync = Pick<Sync, "editsPaused" | "submitAction" | "refuse" | "settled">;
 
 // What the edits need of the board: what it shows, and showing an op's effect until it settles.
 export type EditsBoard = Pick<Board, "shown" | "addPreview" | "releasePreview">;
@@ -78,12 +87,9 @@ export class Edits {
     this.patches([{ object, patch }]);
   }
 
-  // Patches several objects as one action ([SYNC-12]). An image add whose op is not yet issued takes its patch itself,
-  // to carry in that op, and nothing is sent for it ([UI-5l]).
+  // Patches several objects as one action ([SYNC-12]).
   patches(changes: readonly Patching[]): void {
-    const sent = changes.filter(({ object, patch }) => !this.editedImageAdd(object.id, patch));
-
-    this.submit(sent.map(({ object, patch }) => updateOf(object, patch)));
+    this.send(changes.map(({ object, patch }) => updateOf(object, patch)));
   }
 
   commitProps(id: string, change: object): void {
@@ -102,31 +108,27 @@ export class Edits {
     }
   }
 
-  // Sends adds and updates as one action, each shown until the op is echoed or refused, and takes the adds into the
-  // selection at the action, before its answer or any echo ([UI-24k], [UI-24r]); the op's id, or null when it sent
-  // nothing. `selected` narrows the adds that take the selection, as when a pasted room carries its children
-  // ([UI-34i]), or when they were selected before they could be sent ([UI-5b], [UI-5c]).
-  submit(ops: readonly ObjectOpDraft[], selected?: readonly string[]): string | null {
-    const preview = createPreview();
+  // Sends the ops of one action as one op ([SYNC-12]), shown until it is echoed or refused ([SYNC-7b]); its adds take
+  // the selection at the action, before its answer or any echo ([UI-24k], [UI-24r]), unless `select` narrows them, as
+  // when a pasted room carries its children ([UI-34i]), or when they were selected before they could be sent ([UI-5b],
+  // [UI-5c]). An update of an image add whose op is not yet issued is given to that add, to carry in its op, and nothing
+  // is sent for it ([UI-5l], [UI-5q]). While edits are paused, an action with any op is refused whole, its image adds'
+  // updates included, and its preview discarded ([SYNC-15], [SYNC-15d], [UI-5r]); an action of none stays silent. The
+  // op's id, or null when it sent nothing.
+  send(ops: readonly ObjectOpDraft[], { preview, select }: Sending = {}): string | null {
+    const imageAddEdits = ops.filter((op): op is UpdateOpDraft => op.type === "update" && this.images.isPlaceholder(op.id));
+    const drafts = ops.filter((op) => !imageAddEdits.includes(op as UpdateOpDraft));
+    const opId = this.refusedWhilePaused(ops) ? null : this.issue(drafts, imageAddEdits);
 
-    for (const op of ops) {
-      if (op.type === "add") {
-        preview.adds.set(op.object.id, op.object);
-      } else if (op.type === "update") {
-        preview.patches.set(op.id, op.patch);
-      }
+    if (preview) {
+      this.board.releasePreview(preview, opId);
+    } else if (opId !== null) {
+      this.board.addPreview(previewOf(drafts), opId);
     }
 
-    const opId = this.sync.submitAction(ops);
-    if (opId === null) {
-      return null;
-    }
+    const adds = select ?? drafts.flatMap((op) => (op.type === "add" ? [op.object.id] : []));
 
-    this.board.addPreview(preview, opId);
-
-    const adds = selected ?? ops.flatMap((op) => (op.type === "add" ? [op.object.id] : []));
-
-    if (adds.length > 0) {
+    if (opId !== null && adds.length > 0) {
       this.selection.placed(adds);
     }
 
@@ -144,18 +146,18 @@ export class Edits {
   }
 
   // Deletes the selection with one `delete` per object, in one action ([UI-7b], [SYNC-12]); an image add whose op is
-  // not yet issued is cancelled instead, sending nothing ([UI-5h]).
+  // not yet issued is cancelled instead, sending nothing, which is no edit and so goes ahead while the rest is refused
+  // ([UI-5h], [UI-5s]).
   deleteSelection(): void {
     const selected = this.selection.ids.filter((id) => !this.pendingDeletes.has(id));
     const cancelled = selected.filter((id) => this.images.isPlaceholder(id));
     const ids = selected.filter((id) => !cancelled.includes(id));
-    const opId = this.sync.submitAction(ids.map((id) => ({ type: "delete", id })));
 
     for (const id of cancelled) {
       this.images.cancel(id);
     }
 
-    if (opId === null) {
+    if (this.send(ids.map((id) => ({ type: "delete", id }))) === null) {
       return;
     }
 
@@ -194,42 +196,44 @@ export class Edits {
 
     const paste = pasted(clipping, at, this.board.shown, this.grid(), newId);
 
-    this.submit(
+    this.send(
       paste.objects.map((object) => ({ type: "add", object })),
-      paste.selection,
+      { select: paste.selection },
     );
   }
 
-  // Sends what a gesture came to as one action, selecting its adds at the gesture's end and keeping the gesture's
-  // preview until it settles ([UI-24k], [SYNC-8], [SYNC-12], [SYNC-7b]); the op's id, or null when it sent nothing. An
-  // image add whose op is not yet issued takes its update itself, as `patches` gives it ([UI-5l]).
-  submitGesture(issued: readonly ObjectOpDraft[], preview: Preview | null): string | null {
-    const drafts = issued.filter((op) => op.type !== "update" || !this.editedImageAdd(op.id, op.patch));
-    const opId = this.sync.submitAction(drafts);
-
-    if (preview) {
-      this.board.releasePreview(preview, opId);
-    }
-
-    if (opId !== null) {
-      const adds = drafts.flatMap((op) => (op.type === "add" ? [op.object.id] : []));
-
-      if (adds.length > 0) {
-        this.selection.placed(adds);
-      }
-    }
-
-    return opId;
-  }
-
-  // Gives `patch` to the image add `id` when its op is not yet issued: whether it took it.
-  private editedImageAdd(id: string, patch: ObjectPatch): boolean {
-    if (!this.images.isPlaceholder(id)) {
+  // Whether edits are paused for an action of `ops`, announcing the refusal when they are.
+  private refusedWhilePaused(ops: readonly ObjectOpDraft[]): boolean {
+    if (ops.length === 0 || !this.sync.editsPaused) {
       return false;
     }
 
-    this.images.edit(id, patch);
+    this.sync.refuse(EDITS_PAUSED);
 
     return true;
   }
+
+  // Gives each image add its update, then sends the rest: the op's id, or null when there was none.
+  private issue(drafts: readonly ObjectOpDraft[], imageAddEdits: readonly UpdateOpDraft[]): string | null {
+    for (const { id, patch } of imageAddEdits) {
+      this.images.edit(id, patch);
+    }
+
+    return drafts.length > 0 ? this.sync.submitAction(drafts) : null;
+  }
+}
+
+// The preview that shows the ops of an action until its op settles.
+function previewOf(ops: readonly ObjectOpDraft[]): Preview {
+  const preview = createPreview();
+
+  for (const op of ops) {
+    if (op.type === "add") {
+      preview.adds.set(op.object.id, op.object);
+    } else if (op.type === "update") {
+      preview.patches.set(op.id, op.patch);
+    }
+  }
+
+  return preview;
 }

@@ -1,5 +1,6 @@
 // A fake `ToolContext` for the tools' tests: a board of the given objects laid out at 100%, with the previews the test
-// shows over it, and every command the tools give recorded in order.
+// shows over it, and every command the tools give recorded in order. A placeholder moved before issue is shown where
+// it was moved, as the image adds would show it.
 
 import { SQUARE_GUIDE } from "../src/domain/geometry";
 import type { Objects } from "../src/domain/geometry";
@@ -8,7 +9,7 @@ import { createPreview, previewedObjects } from "../src/domain/model";
 import type { Preview, Style } from "../src/domain/model";
 import { createView, viewScale } from "../src/domain/view";
 import type { View } from "../src/domain/view";
-import type { BeckonTarget, BoardObject, NewObject, ObjectOpDraft, Point } from "../src/domain/wire";
+import type { BeckonTarget, BoardObject, NewObject, Point } from "../src/domain/wire";
 import { layout } from "../src/render/layout";
 import type { MarkerLook, RenderItem } from "../src/render/layout";
 import { POINT_DOT_RADIUS } from "../src/render/style";
@@ -25,12 +26,8 @@ export interface FakeContextOptions {
 
 export type Command =
   | { name: "select"; ids: readonly string[] }
-  | { name: "toggle"; id: string }
   | { name: "beckon"; target: BeckonTarget }
-  | { name: "submit"; ops: readonly ObjectOpDraft[] }
-  | { name: "moveImageAdd"; id: string; object: NewObject }
-  | { name: "requestNote"; id: string; caret?: number }
-  | { name: "toolDone" };
+  | { name: "moveImageAdd"; id: string; object: NewObject };
 
 export function fakeContext(objects: readonly BoardObject[], { selection = [], grid = 0, style = {} }: FakeContextOptions = {}) {
   const committed = objectsOf(...objects);
@@ -38,7 +35,7 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
   const commands: Command[] = [];
   let selected = [...selection];
   let view: View = createView();
-  const imageAdds = new Set<string>();
+  const imageAdds = new Map<string, Preview>();
   const markers = new Map<string, MarkerLook>();
 
   const shown = (): Objects => previewedObjects(committed, previews);
@@ -48,7 +45,7 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
     const preview = createPreview();
     preview.adds.set(placeholder.id, placeholder);
     previews.push(preview);
-    imageAdds.add(placeholder.id);
+    imageAdds.set(placeholder.id, preview);
     selected = [placeholder.id];
 
     return preview;
@@ -80,26 +77,22 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
       selected = [...ids];
       commands.push({ name: "select", ids: [...ids] });
     },
-    toggle(id) {
-      selected = selected.includes(id) ? selected.filter((each) => each !== id) : [...selected, id];
-      commands.push({ name: "toggle", id });
-    },
     beckon: (target) => void commands.push({ name: "beckon", target }),
     changeView(change) {
       const changed = { ...view };
       change(changed);
       view = changed;
     },
-    submit: (ops) => void commands.push({ name: "submit", ops }),
     isImageAdd: (id) => imageAdds.has(id),
-    moveImageAdd: (id, object) => void commands.push({ name: "moveImageAdd", id, object }),
+    moveImageAdd(id, object) {
+      imageAdds.get(id)?.adds.set(id, object);
+      commands.push({ name: "moveImageAdd", id, object });
+    },
     boardWithout: (preview) =>
       previewedObjects(
         committed,
         previews.filter((each) => each !== preview),
       ),
-    requestNote: (id, caret) => void commands.push({ name: "requestNote", id, caret }),
-    toolDone: () => void commands.push({ name: "toolDone" }),
   };
 
   return {
@@ -124,7 +117,6 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
         },
       };
     },
-    submitted: (): ObjectOpDraft[][] => commands.flatMap((command) => (command.name === "submit" ? [[...command.ops]] : [])),
   };
 }
 

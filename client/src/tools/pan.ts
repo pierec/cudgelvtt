@@ -25,9 +25,5 @@ export const PAN_TOOL: ToolBehavior = {
   oneShot: false,
   pans: true,
   press: panGesture,
-
-  click(ctx, at, { shift }) {
-    clearSelectionOnMiss(ctx, entryUnder(ctx, at), shift);
-    return null;
-  },
+  click: (ctx, at, { shift }) => clearSelectionOnMiss(ctx, entryUnder(ctx, at), shift),
 };

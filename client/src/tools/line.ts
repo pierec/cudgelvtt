@@ -53,11 +53,6 @@ export const LINE_TOOL: ToolBehavior = {
   oneShot: true,
   inspects: "line",
   press: (ctx, at) => lineGesture(ctx, at.world),
-
-  click(ctx, at, { shift }) {
-    selectWithTool(ctx, at, shift);
-    return null;
-  },
-
+  click: (ctx, at, { shift }) => selectWithTool(ctx, at, shift),
   guide: () => SQUARE_GUIDE,
 };

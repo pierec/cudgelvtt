@@ -26,7 +26,7 @@ export interface ImageAddsPieces {
   selection: Pick<Selection, "placing" | "placedLater">;
   imageSize: ImageSizeOf;
   timer: Timer;
-  submit: Edits["submit"];
+  send: Edits["send"];
 }
 
 // Where the member put an image add: the id its add will carry, the drop or paste point, how its box sits against that
@@ -139,7 +139,7 @@ export class ImageAdds {
 
       const image = await this.upload(file, unit);
       if (image && unit.object) {
-        unit.opId = this.pieces.submit([{ type: "add", object: issuedImageAdd(unit.object, image) }], []);
+        unit.opId = this.pieces.send([{ type: "add", object: issuedImageAdd(unit.object, image) }], { select: [] });
         this.#units = [...this.#units];
       }
     } finally {

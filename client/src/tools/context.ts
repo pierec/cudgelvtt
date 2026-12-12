@@ -1,5 +1,6 @@
 // What a tool sees of the chamber: the board as this seat shows it, the selection, the tool's style, and the few
-// commands a tool may give. `Interaction` builds it; a tool never reaches past it.
+// commands a tool may give; and what a tool's step comes to. `Interaction` builds the context and carries out the
+// outcome; a tool never reaches past them.
 
 import type { GridGuide, Objects } from "../domain/geometry";
 import type { Preview, Style } from "../domain/model";
@@ -40,22 +41,34 @@ export interface ToolContext {
   // A distance in CSS pixels, in world units at the current zoom.
   reach(pixels: number): number;
   dotRadius(): number;
+  // Selects `ids` while a gesture is under way.
   select(ids: readonly string[]): void;
-  toggle(id: string): void;
   // Calls the other members' attention to `target`; no edit ([BECKON-14]).
   beckon(target: BeckonTarget): void;
   changeView(change: (view: View) => void): void;
-  // Sends `ops` as one action, shown until it settles.
-  submit(ops: readonly ObjectOpDraft[]): void;
   // The placeholder still editable before the add op is issued.
   isImageAdd(id: string): boolean;
   // Restates the placeholder's box and parent as a move before issue ([UI-5e]).
   moveImageAdd(id: string, object: NewObject): void;
   boardWithout(preview: Preview): Objects;
-  // The note's text field is to take the focus once its page shows, with the caret at `caret`.
-  requestNote(id: string, caret?: number): void;
-  // The tool placed or selected an object, beckoned or measured, which ends a one-shot tool's turn.
-  toolDone(): void;
+}
+
+// Note `id`'s text field is to take the focus once its page shows, with the caret at `caret` when given.
+export interface NoteRequest {
+  id: string;
+  caret?: number;
+}
+
+// What a click, a double click or a mode's step comes to, carried out in this order: `ops` go as one action
+// ([SYNC-12]), the member's selection becomes `select`, `done` ends a one-shot tool's turn, as placing or selecting an
+// object, beckoning or measuring does, and `editNote` asks for a note's page last, since a tool change drops such a
+// request. `mode` is the mode under way after the step, if any.
+export interface ToolOutcome {
+  ops?: readonly ObjectOpDraft[];
+  select?: readonly string[];
+  done?: boolean;
+  editNote?: NoteRequest;
+  mode?: Mode;
 }
 
 // What a gesture draws of itself over the board.
@@ -79,14 +92,14 @@ export interface Gesture {
 export type ModeOverlay = Partial<Pick<Overlay, "drawing" | "ruler">>;
 
 // A mode spans several clicks, such as the polygon being drawn or the ruler's measurement; Esc or a tool change
-// cancels it. Each step returns the mode that follows, or null once it has ended. `hover` follows the pointer from
+// cancels it. Each step's outcome holds the mode that follows, none once it has ended. `hover` follows the pointer from
 // the click that started the mode on, pressed or not; `confirm` is what Enter does, a mode without one leaving Enter
 // to the board. A mode that `absorbsDoubleClick` ends on a click whose double click then does nothing more.
 export interface Mode {
   absorbsDoubleClick?: boolean;
-  click(ctx: ToolContext, at: Point, mods: Modifiers): Mode | null;
+  click(ctx: ToolContext, at: Point, mods: Modifiers): ToolOutcome;
   hover?(ctx: ToolContext, at: PointerAt): Mode;
-  doubleClick?(ctx: ToolContext): Mode | null;
-  confirm?(ctx: ToolContext): Mode | null;
+  doubleClick?(ctx: ToolContext): ToolOutcome;
+  confirm?(ctx: ToolContext): ToolOutcome;
   overlay(ctx: ToolContext): ModeOverlay;
 }

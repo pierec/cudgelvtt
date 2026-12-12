@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { createPreview, newImage } from "../src/domain/model";
-import type { NewObject, ObjectOpDraft } from "../src/domain/wire";
+import type { BoardObject, NewObject, ObjectOpDraft, ObjectPatch } from "../src/domain/wire";
 import { Board } from "../src/state/board.svelte";
 import { Edits } from "../src/state/edits";
 import { Selection } from "../src/state/selection.svelte";
@@ -14,23 +14,40 @@ const textMeasure = (text: string, size: number): number => text.length * size *
 
 const types = (ops: readonly ObjectOpDraft[]): string[] => ops.map((op) => op.type);
 
+// The image add "i" as its placeholder shows it.
+const pending = (): BoardObject => ({ ...newImage("i", 0, 0, { file: "", natural_w: 10, natural_h: 10 }), z: 1 });
+
+// Image adds whose ops are not yet issued, recording what the edits give them in order.
+function fakeImageAdds(...placeholders: string[]) {
+  const given: string[] = [];
+
+  return {
+    given,
+    isPlaceholder: (id: string) => placeholders.includes(id),
+    cancel: (id: string) => void given.push(`cancel ${id}`),
+    edit: (id: string, patch: ObjectPatch) => void given.push(`edit ${id} ${JSON.stringify(patch)}`),
+  };
+}
+
 describe("the edits", () => {
   let sync: FakeSync;
   let board: Board;
   let selection: Selection;
+  let images: ReturnType<typeof fakeImageAdds>;
   let edits: Edits;
 
   beforeEach(() => {
     sync = fakeSync();
     board = new Board(sync, textMeasure);
     selection = new Selection();
-    edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, images: { isPlaceholder: () => false, cancel: () => {}, edit: () => {} }, grid: () => 20 });
+    images = fakeImageAdds("i");
+    edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, images, grid: () => 20 });
     sync.snapshotOf(room("r", 0, 0, 40, 40), room("s", 100, 0, 40, 40), note("n", 0, 100));
   });
 
-  // Submits the one add a placing tool's click comes to.
+  // Sends the one add a placing tool's click comes to.
   function place(object: NewObject): void {
-    edits.submit([{ type: "add", object }]);
+    edits.send([{ type: "add", object }]);
   }
 
   it("patches an object in one action, shown until its op settles", () => {
@@ -207,7 +224,7 @@ describe("the edits", () => {
     preview.patches.set("r", { x: 50 });
     board.holdPreview(preview);
 
-    const opId = edits.submitGesture([{ type: "update", id: "r", kind: "room", patch: { x: 50 } }], preview);
+    const opId = edits.send([{ type: "update", id: "r", kind: "room", patch: { x: 50 } }], { preview });
 
     expect(opId).toBe(sync.actions[0]!.opId);
     expect(sync.actions).toHaveLength(1);
@@ -223,17 +240,18 @@ describe("the edits", () => {
     board.holdPreview(preview);
     board.refresh();
 
-    const opId = edits.submitGesture([], preview);
+    const opId = edits.send([], { preview });
 
     expect(opId).toBeNull();
     expect(sync.actions).toEqual([]);
+    expect(sync.refusals).toEqual([]);
     expect(board.shown.get("r")?.x).toBe(0);
   });
 
   it("selects a gesture's adds at the gesture's end", () => {
     const drawn = room("d", 300, 0, 40, 40);
 
-    edits.submitGesture([{ type: "add", object: drawn }], null);
+    edits.send([{ type: "add", object: drawn }]);
 
     expect(selection.ids).toEqual(["d"]);
   });
@@ -242,9 +260,37 @@ describe("the edits", () => {
     const placed = room("p", 200, 0, 40, 40);
     selection.select(["r"]);
 
-    edits.submit([{ type: "add", object: placed }], []);
+    edits.send([{ type: "add", object: placed }], { select: [] });
 
     expect(selection.ids).toEqual(["r"]);
+  });
+
+  it("gives an image add its update and sends the rest of the action", () => {
+    const opId = edits.send([
+      { type: "update", id: "r", kind: "room", patch: { x: 10 } },
+      { type: "update", id: "i", kind: "image", patch: { parent: "r", x: 5, y: 5 } },
+    ]);
+
+    expect(images.given).toEqual([`edit i ${JSON.stringify({ parent: "r", x: 5, y: 5 })}`]);
+    expect(sync.actions.map(({ ops }) => ops)).toEqual([[{ type: "update", id: "r", kind: "room", patch: { x: 10 } }]]);
+    expect(opId).toBe(sync.actions[0]!.opId);
+  });
+
+  it("sends nothing for an action that only changes an image add, giving the add its patch", () => {
+    edits.patch(pending(), { z: 5 });
+
+    expect(images.given).toEqual([`edit i ${JSON.stringify({ z: 5 })}`]);
+    expect(sync.actions).toEqual([]);
+    expect(sync.refusals).toEqual([]);
+  });
+
+  it("cancels an image add the selection holds, deleting the rest in one action", () => {
+    selection.select(["r", "i"]);
+
+    edits.deleteSelection();
+
+    expect(images.given).toEqual(["cancel i"]);
+    expect(sync.actions.map(({ ops }) => ops)).toEqual([[{ type: "delete", id: "r" }]]);
   });
 
   it("leaves the selection alone for an action of updates only", () => {
@@ -267,12 +313,66 @@ describe("the edits", () => {
       board.holdPreview(preview);
       board.refresh();
 
-      const opId = edits.submitGesture([{ type: "update", id: "r", kind: "room", patch: { x: 50 } }], preview);
+      const opId = edits.send([{ type: "update", id: "r", kind: "room", patch: { x: 50 } }], { preview });
 
       expect(opId).toBeNull();
       expect(sync.actions).toEqual([]);
       expect(sync.refusals).toEqual([EDITS_PAUSED]);
       expect(board.shown.get("r")?.x).toBe(0);
+    });
+
+    it("refuses an action that changes an image add whole, giving the add nothing", () => {
+      const preview = createPreview();
+      preview.patches.set("r", { x: 50 });
+      preview.patches.set("i", { x: 5 });
+      board.holdPreview(preview);
+      board.refresh();
+
+      const opId = edits.send(
+        [
+          { type: "update", id: "r", kind: "room", patch: { x: 50 } },
+          { type: "update", id: "i", kind: "image", patch: { x: 5 } },
+        ],
+        { preview },
+      );
+
+      expect(opId).toBeNull();
+      expect(images.given).toEqual([]);
+      expect(sync.refusals).toEqual([EDITS_PAUSED]);
+      expect(board.shown.get("r")?.x).toBe(0);
+    });
+
+    it("refuses an action that only changes an image add", () => {
+      const image = pending();
+
+      edits.patch(image, { props: { ...image.props, label: "Crypt" } });
+
+      expect(images.given).toEqual([]);
+      expect(sync.refusals).toEqual([EDITS_PAUSED]);
+    });
+
+    it("stays silent for an action that changes nothing", () => {
+      expect(edits.send([])).toBeNull();
+      expect(sync.refusals).toEqual([]);
+    });
+
+    it("cancels an image add the selection holds before refusing the rest of the delete", () => {
+      selection.select(["r", "i"]);
+
+      edits.deleteSelection();
+
+      expect(images.given).toEqual(["cancel i"]);
+      expect(sync.refusals).toEqual([EDITS_PAUSED]);
+      expect(sync.actions).toEqual([]);
+    });
+
+    it("cancels an image add deleted alone without a notice", () => {
+      selection.select(["i"]);
+
+      edits.deleteSelection();
+
+      expect(images.given).toEqual(["cancel i"]);
+      expect(sync.refusals).toEqual([]);
     });
 
     it("shows and selects no refused placement", () => {
@@ -300,7 +400,7 @@ describe("the edits", () => {
       const drawn = room("d", 300, 0, 40, 40);
 
       edits.paste(clipping, "/c/crypt", { x: 300, y: 300 });
-      edits.submitGesture([{ type: "add", object: drawn }], null);
+      edits.send([{ type: "add", object: drawn }]);
 
       expect(selection.ids).toEqual(["r"]);
       expect([...board.shown.keys()]).toEqual(["r", "s", "n"]);
