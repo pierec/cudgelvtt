@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 796/796. Scenarios passing: 1563/1563.
+IDs green: 799/799. Scenarios passing: 1570/1570.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -309,7 +309,7 @@ IDs green: 796/796. Scenarios passing: 1563/1563.
 | SYNC-14b | GREEN | 1 | ui |
 | SYNC-14c | GREEN | 1 | ui |
 | SYNC-14d | GREEN | 1 | ui |
-| SYNC-15 | GREEN | 8 | ui |
+| SYNC-15 | GREEN | 12 | ui |
 | SYNC-15b | GREEN | 1 | ui |
 | SYNC-15c | GREEN | 2 | ui |
 | SYNC-15d | GREEN | 1 | ui |
@@ -484,7 +484,7 @@ IDs green: 796/796. Scenarios passing: 1563/1563.
 | UI-5d | GREEN | 2 | ui |
 | UI-5e | GREEN | 1 | ui |
 | UI-5g | GREEN | 5 | ui |
-| UI-5h | GREEN | 3 | ui |
+| UI-5h | GREEN | 4 | ui |
 | UI-5i | GREEN | 1 | ui |
 | UI-5j | GREEN | 2 | ui |
 | UI-5k | GREEN | 1 | ui |
@@ -493,6 +493,9 @@ IDs green: 796/796. Scenarios passing: 1563/1563.
 | UI-5n | GREEN | 1 | ui |
 | UI-5o | GREEN | 2 | ui |
 | UI-5p | GREEN | 1 | ui |
+| UI-5q | GREEN | 1 | ui |
+| UI-5r | GREEN | 3 | ui |
+| UI-5s | GREEN | 2 | ui |
 | UI-7 | GREEN | 2 | ui |
 | UI-7d | GREEN | 2 | ui |
 | UI-7c | GREEN | 7 | ui |
@@ -551,7 +554,7 @@ IDs green: 796/796. Scenarios passing: 1563/1563.
 | UI-24d | GREEN | 1 | ui |
 | UI-24e | GREEN | 4 | ui |
 | UI-24f | GREEN | 3 | ui |
-| UI-24g | GREEN | 8 | ui |
+| UI-24g | GREEN | 9 | ui |
 | UI-24h | GREEN | 3 | ui |
 | UI-24j | GREEN | 7 | ui |
 | UI-24k | GREEN | 8 | ui |
@@ -581,7 +584,7 @@ IDs green: 796/796. Scenarios passing: 1563/1563.
 | UI-27d | GREEN | 2 | ui |
 | UI-28 | GREEN | 4 | ui |
 | UI-28b | GREEN | 2 | ui |
-| UI-28c | GREEN | 5 | ui |
+| UI-28c | GREEN | 6 | ui |
 | UI-28d | GREEN | 2 | ui |
 | UI-29 | GREEN | 5 | ui |
 | UI-30 | GREEN | 6 | ui |
@@ -1830,6 +1833,12 @@ IDs green: 796/796. Scenarios passing: 1563/1563.
 | ui.feature | A label typed on a pending image travels in its add | PASS |
 | ui.feature | A label dragged on a pending image travels in its add | PASS |
 | ui.feature | Sending a pending image to the back travels in its add | PASS |
+| ui.feature | Removing a polygon room's vertex leaves a pending image in place | PASS |
+| ui.feature | A resize refused while edits are paused leaves a pending image in place | PASS |
+| ui.feature | A label typed on a pending image while edits are paused is refused | PASS |
+| ui.feature | A pending image dragged while edits are paused snaps back | PASS |
+| ui.feature | A pending image deleted while edits are paused is cancelled | PASS |
+| ui.feature | Deleting a pending image with a note while edits are paused cancels only the image | PASS |
 | ui.feature | Copying a pending image keeps the earlier copy | PASS |
 | ui.feature | Copying a pending image with a note copies only the note | PASS |
 | ui.feature | Duplicating a pending image adds nothing | PASS |
@@ -1978,6 +1987,7 @@ IDs green: 796/796. Scenarios passing: 1563/1563.
 | ui.feature | Placing a room returns to the select tool | PASS |
 | ui.feature | Drawing a frame returns to the select tool | PASS |
 | ui.feature | Placing a POI returns to the select tool | PASS |
+| ui.feature | Placing an object by a click returns to the select tool | PASS |
 | ui.feature | Finishing a polygon returns to the select tool | PASS |
 | ui.feature | Abandoning a polygon keeps the room tool | PASS |
 | ui.feature | A click with the line tool that adds nothing keeps the line tool | PASS |
