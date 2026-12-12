@@ -1,16 +1,14 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { ownName } from "../domain/model";
-  import { cleanName } from "../domain/text-cleaning";
   import type { Chamber } from "../state/chamber.svelte";
+  import { ChamberNameEdit } from "../state/chamber-name-edit";
   import { cleansName, keepsKeyboard, typedValueKept } from "./fields";
   import HelpDialog from "./HelpDialog.svelte";
   import Roster from "./Roster.svelte";
   import UnconfirmedChip from "./UnconfirmedChip.svelte";
 
   let { chamber }: { chamber: Chamber } = $props();
-
-  const MAX_CHAMBER_NAME_LENGTH = 120;
 
   let helping = $state(false);
   let field: HTMLInputElement;
@@ -65,39 +63,11 @@
     };
   });
 
-  // A name refused while edits are paused stays in the field until it is sent or Esc reverts it ([SYNC-15h]).
-  let nameKept = false;
-  let changedSinceFocus = false;
+  const nameEdit = $derived(new ChamberNameEdit(chamber.sync));
 
-  // An invalid or unchanged edit snaps back to the committed value.
-  function commitName(field: HTMLInputElement): void {
-    const name = cleanName(field.value).trim();
-
-    if (name === "" || [...name].length > MAX_CHAMBER_NAME_LENGTH || name === chamber.sync.meta.name) {
-      nameKept = false;
-      field.value = chamber.sync.meta.name;
-      fitField();
-    } else {
-      nameKept = !chamber.sync.submitMeta({ name });
-    }
-  }
-
-  function nameChanged(event: Event & { currentTarget: HTMLInputElement }): void {
-    changedSinceFocus = true;
-    commitName(event.currentTarget);
-  }
-
-  // A kept name left unchanged is committed again when the field is left, as edits may have resumed.
-  function nameLeft(event: FocusEvent & { currentTarget: HTMLInputElement }): void {
-    if (nameKept && !changedSinceFocus) {
-      commitName(event.currentTarget);
-    }
-  }
-
-  function revertName(event: KeyboardEvent & { currentTarget: HTMLInputElement }): void {
-    if (event.key === "Escape") {
-      nameKept = false;
-      event.currentTarget.value = chamber.sync.meta.name;
+  function showName(name: string | null): void {
+    if (name !== null) {
+      field.value = name;
       fitField();
     }
   }
@@ -115,14 +85,16 @@
     bind:this={field}
     oninput={fitField}
     use:cleansName
-    use:typedValueKept={{ value: String(chamber.sync.meta.name), keeps: () => nameKept }}
-    onfocus={() => (changedSinceFocus = false)}
-    onchange={nameChanged}
+    use:typedValueKept={{ value: String(chamber.sync.meta.name), keeps: () => nameEdit.keeps() }}
+    onfocus={() => nameEdit.focused()}
+    onchange={(event) => showName(nameEdit.changed(event.currentTarget.value))}
     onblur={(event) => {
-      nameLeft(event);
+      showName(nameEdit.left(event.currentTarget.value));
       void tick().then(fitField);
     }}
-    onkeydown={revertName}
+    onkeydown={(event) => {
+      if (event.key === "Escape") showName(nameEdit.revert());
+    }}
   />
   <span class="member-controls">
     <UnconfirmedChip count={chamber.unconfirmedOps.count + chamber.imageAdds.count} />
