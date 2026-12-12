@@ -232,6 +232,7 @@ def _(vtt: Vtt, nick: str, who: str, docstring: str):
 
 
 @when(rx("{who} fills label {text} in the popover without committing", who=WHO(), text=QUOTED("text")))
+@given(rx("{who} filled label {text} in the popover without committing", who=WHO(), text=QUOTED("text")))
 def _(vtt: Vtt, who: str, text: str):
     page_of(vtt, who).fill_popover_label_uncommitted(text)
 
@@ -603,6 +604,15 @@ def _(vtt: Vtt, who: str):
 @given(rx("{who} typed width {width} in the popover", who=WHO(), width=NUM("width")))
 def _(vtt: Vtt, who: str, width: float):
     page_of(vtt, who).set_popover_size("w", width)
+
+
+UNCOMMITTED_FIELD_PARTS = {"width": "w", "height": "h", "size": "size"}
+
+
+@when(rx("{who} types {field} {value} in the popover without committing", who=WHO(), field=ENUM("field", *UNCOMMITTED_FIELD_PARTS), value=NUM("value")))
+@given(rx("{who} typed {field} {value} in the popover without committing", who=WHO(), field=ENUM("field", *UNCOMMITTED_FIELD_PARTS), value=NUM("value")))
+def _(vtt: Vtt, who: str, field: str, value: float):
+    page_of(vtt, who).fill_popover_field_uncommitted(UNCOMMITTED_FIELD_PARTS[field], f"{value:g}")
 
 
 @when(rx("{who} types height {height} in the popover", who=WHO(), height=NUM("height")))

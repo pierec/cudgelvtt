@@ -2361,6 +2361,10 @@ class Chamber:
         box.fill(f"{value:g}")
         box.press("Enter")
 
+    def fill_popover_field_uncommitted(self, part: Literal["w", "h", "size"], value: str) -> None:
+        """Leaves `value` typed in the field, focused, with neither Enter nor a blur to commit it."""
+        self.loc(f"popover.{part}").fill(value)
+
     def pick_popover_shape(self, shape: str) -> None:
         """Works with a native `<select>`, or with a custom combobox whose options are clicked."""
         self.pick_popover_option("shape", shape, by_label=False)
