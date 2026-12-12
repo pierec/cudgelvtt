@@ -136,6 +136,14 @@ describe("the interaction", () => {
     expect(interaction.grid()).toBe(10);
   });
 
+  it("toggles snapping on and off", () => {
+    interaction.toggleSnapping();
+    expect(interaction.snapping).toBe(true);
+
+    interaction.toggleSnapping();
+    expect(interaction.snapping).toBe(false);
+  });
+
   it("announces a press before the press starts its gesture", () => {
     board.changed.on(() => void heard.push("laid out"));
 

@@ -154,7 +154,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
         }
         break;
       case "toggle-snapping":
-        interaction.snapping = !interaction.snapping;
+        interaction.toggleSnapping();
         break;
       case "delete":
         chamber.edits.deleteSelection();

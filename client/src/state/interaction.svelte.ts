@@ -136,6 +136,10 @@ export class Interaction {
     return this.snapping ? GRID_PERIOD : 0;
   }
 
+  toggleSnapping(): void {
+    this.snapping = !this.snapping;
+  }
+
   get guide(): GridGuide {
     const gestureGuide = this.#gesture?.guide?.();
     if (gestureGuide) {
