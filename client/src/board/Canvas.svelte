@@ -65,7 +65,7 @@
     reducedMotion.addEventListener("change", motionChanged);
     const unsubscribe = animator.onStart(ticker.request);
     const stopAnimating = animateShownOps(chamber.board, animator, documentVisibility);
-    const stopHidingImages = documentVisibility.onHide(images.pause);
+    const stopHidingImages = documentVisibility.onHide(() => images.pause(performance.now()));
     const stopShowingImages = documentVisibility.onShow(() => {
       images.resume();
       paint();

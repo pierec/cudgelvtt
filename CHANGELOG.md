@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A GIF you look away from picks up its frame where it left off, instead of holding it too long.
 - A line aimed at an image still on its way now says so, instead of vanishing.
 - A picture that arrives while the connection is down no longer haunts the board as an empty placeholder.
 - A dropped or pasted image lands on the board at once, and a slow file no longer snatches the selection back.

@@ -76,7 +76,7 @@ export interface ImageSource {
 export interface ImageCache extends ImageSource {
   tick(now: number): void;
   reconcile(now: number, liveFiles: ReadonlySet<string>): number | undefined;
-  pause(): void;
+  pause(now: number): void;
   resume(): void;
   close(): void;
 }
@@ -192,9 +192,9 @@ export function createImageCache(directory: string, onLoad: () => void, environm
     return entry.dueAt;
   };
 
-  const rememberRemaining = (entry: Entry): void => {
+  const rememberRemaining = (entry: Entry, now: number): void => {
     if (entry.dueAt !== undefined) {
-      entry.remaining = Math.max(0, entry.dueAt - entry.clockNow);
+      entry.remaining = Math.max(0, entry.dueAt - now);
     }
   };
 
@@ -694,11 +694,11 @@ export function createImageCache(directory: string, onLoad: () => void, environm
           entry.active = awake;
           if (entry.active) {
             ensureDeadline(entry, now);
-            rememberRemaining(entry);
+            rememberRemaining(entry, now);
             ensureNextDecoded(entry);
           } else {
             // Paused: keep the remaining delay.
-            rememberRemaining(entry);
+            rememberRemaining(entry, now);
           }
           continue;
         }
@@ -722,11 +722,11 @@ export function createImageCache(directory: string, onLoad: () => void, environm
       return nextAt;
     },
 
-    pause() {
+    pause(now) {
       awake = false;
       for (const entry of loaded.values()) {
         if (isUnfinishedPlayback(entry)) {
-          rememberRemaining(entry);
+          rememberRemaining(entry, now);
           entry.dueAt = undefined;
         }
         entry.active = false;
