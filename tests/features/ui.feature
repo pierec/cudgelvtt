@@ -2306,8 +2306,8 @@ Feature: User interface
     Then Alice's canvas shows red at the center of "Motion"
     And Alice's canvas shows green at the center of "Motion"
     And Alice's canvas shows blue at the center of "Motion"
-    And Alice's first decoded GIF frame interval is at least 75 ms
-    And Alice's second decoded GIF frame interval is at least 75 ms
+    And Alice's second decoded GIF frame is painted at least 75 ms after the first
+    And Alice's third decoded GIF frame is painted at least 175 ms after the first
 
   @UI-96c @ui
   Scenario: A finite GIF rests after its repeats
