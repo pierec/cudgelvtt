@@ -1283,6 +1283,7 @@ def _(vtt: Vtt, who: str):
     assert page.notices() == [], f"{who} has notices: {page.notices()}"
 
 
+@given(rx("{who} pressed {key}", who=WHO(), key=ENUM("key", "Enter", "Esc")))
 @when(rx("{who} presses {key}", who=WHO(), key=ENUM("key", "Enter", "Esc")))
 def _(vtt: Vtt, who: str, key: str):
     page = vtt.chamber_page(who)
