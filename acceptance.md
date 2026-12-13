@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 802/802. Scenarios passing: 1590/1590.
+IDs green: 803/803. Scenarios passing: 1593/1593.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -214,7 +214,7 @@ IDs green: 802/802. Scenarios passing: 1590/1590.
 | LINE-4c | GREEN | 2 | http, ui |
 | LINE-4d | GREEN | 1 | http |
 | LINE-4e | GREEN | 1 | http |
-| LINE-5 | GREEN | 16 | ui |
+| LINE-5 | GREEN | 19 | ui |
 | LINE-5b | GREEN | 4 | ui |
 | LINE-5c | GREEN | 4 | ui |
 | LINE-6 | GREEN | 2 | ui |
@@ -498,6 +498,7 @@ IDs green: 802/802. Scenarios passing: 1590/1590.
 | UI-5q | GREEN | 13 | ui |
 | UI-5r | GREEN | 4 | ui |
 | UI-5s | GREEN | 3 | ui |
+| UI-5t | GREEN | 3 | ui |
 | UI-7 | GREEN | 2 | ui |
 | UI-7d | GREEN | 2 | ui |
 | UI-7c | GREEN | 7 | ui |
@@ -565,7 +566,7 @@ IDs green: 802/802. Scenarios passing: 1590/1590.
 | UI-24n | GREEN | 11 | ui |
 | UI-24o | GREEN | 1 | ui |
 | UI-24p | GREEN | 1 | ui |
-| UI-24q | GREEN | 1 | ui |
+| UI-24q | GREEN | 2 | ui |
 | UI-24r | GREEN | 2 | ui |
 | UI-24s | GREEN | 5 | ui |
 | UI-25 | GREEN | 3 | ui |
@@ -1861,6 +1862,9 @@ IDs green: 802/802. Scenarios passing: 1590/1590.
 | ui.feature | A marker drag refused while edits are paused keeps the paste point | PASS |
 | ui.feature | A pending image deleted while edits are paused is cancelled | PASS |
 | ui.feature | Deleting a pending image with a note while edits are paused cancels only the image | PASS |
+| ui.feature | A line drawn onto a pending image is refused | PASS |
+| ui.feature | A line end dragged onto a pending image is refused | PASS |
+| ui.feature | A line end released on an issued image attaches to it | PASS |
 | ui.feature | Copying a pending image keeps the earlier copy | PASS |
 | ui.feature | Copying a pending image with a note copies only the note | PASS |
 | ui.feature | Duplicating a pending image adds nothing | PASS |
