@@ -1507,6 +1507,18 @@ Feature: User interface
     And Alice's held upload goes through
     Then Alice's render list has the center of "the pending image" at (110, 85)
 
+  @UI-5q @SYNC-15 @ui
+  Scenario: A resize seen in a resync snapshot leaves a pending image in place
+    Given a rect room "Hall" at (40, 40) sized 100 by 80
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (60, 60)
+    And Alice's selection holds the pending image
+    And Alice's pending image is at (60, 60) sized 100 by 50
+    And Alice's connection was lost
+    When another member resizes "Hall" to (20, 30) sized 120 by 90 meanwhile
+    And the connection returns
+    Then Alice's pending image is at (60, 60) sized 100 by 50
+
   @UI-5q @ROOM-5 @ui
   Scenario: Another member's move carries a pending image
     Given a rect room "Hall" at (40, 40) sized 100 by 80
@@ -1538,6 +1550,20 @@ Feature: User interface
     And Alice's pending image is at (60, 60) sized 100 by 50
     And Alice selected "Hall"
     When Alice deletes the selection
+    Then Alice's held upload was cancelled
+    And Alice's render list holds no image
+
+  @UI-5q @UI-5s @ui
+  Scenario: A refused room delete leaves a pending image cancelled
+    Given a rect room "Hall" at (40, 40) sized 100 by 80
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (60, 60)
+    And Alice's selection holds the pending image
+    And Alice's pending image is at (60, 60) sized 100 by 50
+    And Alice selected "Hall"
+    And the server will reject Alice's next op
+    When Alice deletes the selection
+    And the refusal reaches Alice
     Then Alice's held upload was cancelled
     And Alice's render list holds no image
 
