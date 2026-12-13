@@ -64,6 +64,17 @@ the_signature_covers_every_field_and_the_chamber :: proc(t: ^testing.T) {
 	testing.expect(t, base != signature_of(session_value([]byte{9}, test_client(), 1000, context.temp_allocator)))
 }
 
+@(test)
+a_session_issued_within_a_second_lasts_its_whole_lifetime :: proc(t: ^testing.T) {
+	cookie := session_cookie(test_config(), test_client(), time.unix(1000, 1), context.temp_allocator)
+
+	_, still_valid := verify_session(SECRET, "ABCDEFGH", cookie.value, time.unix(1060, 1), context.temp_allocator)
+	_, outlived := verify_session(SECRET, "ABCDEFGH", cookie.value, time.unix(1061, 0), context.temp_allocator)
+
+	testing.expect(t, still_valid)
+	testing.expect(t, !outlived)
+}
+
 @(private = "file")
 signature_of :: proc(value: string) -> string {
 	return value[strings.last_index_byte(value, '.') + 1:]

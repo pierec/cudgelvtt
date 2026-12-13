@@ -28,7 +28,7 @@ Session_Cookie :: struct {
 }
 
 session_cookie :: proc(config: Web_Config, client: core.Client, now: time.Time, allocator: runtime.Allocator) -> Session_Cookie {
-	expires_at := time.to_unix_seconds(now) + i64(config.session_ttl_seconds)
+	expires_at := whole_second_not_before(now) + i64(config.session_ttl_seconds)
 
 	return Session_Cookie {
 		name = strings.concatenate({SESSION_COOKIE_PREFIX, client.chamber_id}, allocator),
@@ -37,6 +37,12 @@ session_cookie :: proc(config: Web_Config, client: core.Client, now: time.Time, 
 		max_age_seconds = config.session_ttl_seconds,
 		secure = strings.has_prefix(config.public_base_url, HTTPS_PREFIX),
 	}
+}
+
+// Expiry is signed in whole seconds, so a session never ends before the cookie's Max-Age.
+@(private = "file")
+whole_second_not_before :: proc(moment: time.Time) -> i64 {
+	return time.to_unix_seconds(time.time_add(moment, time.Second - time.Nanosecond))
 }
 
 // Scripts never read the cookie, and it is not sent on cross-site subrequests.
