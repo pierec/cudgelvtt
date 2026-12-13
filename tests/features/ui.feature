@@ -4796,6 +4796,16 @@ Feature: User interface
     And the room tool is active
     And Alice sent no op during the gesture
 
+  @UI-97c @PRES-2d @ui
+  Scenario: Holding Esc over the open roster keeps the polygon being drawn
+    Given Alice selected the room tool
+    And Alice picked shape "poly" in the popover
+    And Alice clicked points (40, 40), (140, 40), and (90, 140) with the room tool
+    And Alice opened the roster
+    When Alice holds the Esc key down until it repeats
+    Then Alice's roster is closed
+    And Alice is drawing a polygon through (40, 40) (140, 40) (90, 140)
+
   @UI-35 @UI-97 @ui
   Scenario: Esc closes the help
     Given a note "A" at (10, 10) sized 40 by 40

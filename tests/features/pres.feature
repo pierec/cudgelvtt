@@ -42,6 +42,53 @@ Feature: Presence
     When Alice presses Esc
     Then Alice's roster is closed
 
+  @PRES-2d @UI-97 @ui
+  Scenario: Esc that closes the roster keeps the selection
+    Given a board open for Alice containing a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice opened the roster
+    When Alice presses Esc
+    Then Alice's roster is closed
+    And the selection is still "A"
+
+  @PRES-2d @UI-27d @ui
+  Scenario: Esc that closes the roster keeps the polygon being drawn
+    Given a board open for Alice
+    And Alice selected the room tool
+    And Alice picked shape "poly" in the popover
+    And Alice clicked points (40, 40), (140, 40), and (90, 140) with the room tool
+    And Alice opened the roster
+    When Alice presses Esc
+    Then Alice's roster is closed
+    And Alice is drawing a polygon through (40, 40) (140, 40) (90, 140)
+
+  @PRES-2d @UI-98g @ui
+  Scenario: Esc that closes the roster keeps the ruler measurement
+    Given a board open for Alice
+    And Alice selected the ruler tool
+    And Alice clicked (100, 100) with the ruler tool
+    And Alice opened the roster
+    When Alice presses Esc
+    Then Alice's roster is closed
+    And Alice has an active ruler measurement
+
+  @PRES-2e @ui
+  Scenario: Esc in the chamber name field leaves the roster open
+    Given a board open for Alice
+    And Alice opened the roster
+    And Alice moved the keyboard focus to the chamber name field
+    When Alice presses Esc
+    Then Alice's roster is open
+
+  @PRES-2e @UI-35 @ui
+  Scenario: Esc in the help leaves the roster open
+    Given a board open for Alice
+    And Alice opened the roster
+    And Alice opened the help from the keyboard
+    When Alice presses Esc
+    Then the help is closed
+    And Alice's roster is open
+
   @PRES-3 @SYNC-4 @http
   Scenario: A new connection announces a join
     Given a chamber with Alice connected
