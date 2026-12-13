@@ -7,7 +7,7 @@ function press(overrides: Partial<KeyPress>): KeyPress {
   return { code: "", key: "", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false, inTextEntry: false, inSpaceControl: false, inNotePage: false, ...overrides };
 }
 
-const idle = { mode: null, noteSelected: false, noteFocusPending: false };
+const idle = { dismissible: false, mode: null, noteSelected: false, noteFocusPending: false };
 
 describe("keyDown", () => {
   it("holds Space for panning on the board but not on a control it presses", () => {
@@ -16,7 +16,7 @@ describe("keyDown", () => {
   });
 
   it("finishes or abandons the polygon being drawn with Enter or Esc, outside text fields", () => {
-    const drawing = { mode: { confirms: true }, noteSelected: false, noteFocusPending: false };
+    const drawing = { dismissible: false, mode: { confirms: true }, noteSelected: false, noteFocusPending: false };
 
     expect(keyDown(press({ key: "Enter" }), drawing)).toEqual({ command: "confirm-mode", preventDefault: true });
     expect(keyDown(press({ key: "Escape" }), drawing)).toEqual({ command: "cancel-mode", preventDefault: true });
@@ -47,6 +47,33 @@ describe("keyDown", () => {
     expect(keyDown(press({ key: "Escape", inTextEntry: true }), idle).command).toBeNull();
     expect(keyDown(press({ key: "Escape", inNotePage: true }), idle).command).toBeNull();
     expect(keyDown(press({ key: "Escape", repeat: true }), idle).command).toBeNull();
+  });
+
+  it("dismisses what is open with Esc and does nothing else, keeping a pending note focus, a mode and the selection", () => {
+    const open = { ...idle, dismissible: true };
+
+    expect(keyDown(press({ key: "Escape" }), open)).toEqual({ command: "dismiss", preventDefault: true });
+    expect(keyDown(press({ key: "Escape" }), { ...open, noteFocusPending: true }).command).toBe("dismiss");
+    expect(keyDown(press({ key: "Escape" }), { ...open, mode: { confirms: true } }).command).toBe("dismiss");
+    expect(keyDown(press({ key: "Escape", inNotePage: true }), { ...open, noteFocusPending: true }).command).toBe("dismiss");
+  });
+
+  it("leaves what is open to a text field's Esc", () => {
+    expect(keyDown(press({ key: "Escape", inTextEntry: true }), { ...idle, dismissible: true }).command).toBeNull();
+  });
+
+  it("ignores every repeated keydown of a held Esc", () => {
+    const states = [
+      { ...idle, dismissible: true },
+      { ...idle, mode: { confirms: true } },
+      { ...idle, mode: { confirms: false } },
+      { ...idle, noteFocusPending: true },
+      idle,
+    ];
+
+    for (const state of states) {
+      expect(keyDown(press({ key: "Escape", repeat: true }), state).command).toBeNull();
+    }
   });
 
   it("deletes the selection with Del once per press, never from a text field", () => {
@@ -83,7 +110,7 @@ describe("keyDown", () => {
   });
 
   it("finishes the polygon with Shift+Enter", () => {
-    expect(keyDown(press({ key: "Enter", shiftKey: true }), { mode: { confirms: true }, noteSelected: false, noteFocusPending: false }).command).toBe("confirm-mode");
+    expect(keyDown(press({ key: "Enter", shiftKey: true }), { dismissible: false, mode: { confirms: true }, noteSelected: false, noteFocusPending: false }).command).toBe("confirm-mode");
   });
 
   it("undoes with Ctrl+Z or Cmd+Z and redoes with Shift, leaving text fields their own undo", () => {

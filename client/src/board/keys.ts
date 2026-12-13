@@ -50,6 +50,8 @@ export const BOARD_SHORTCUTS: readonly { keys: readonly string[]; action: string
 ];
 
 export interface BoardKeyState {
+  // Something is open that Esc closes before anything else, such as the roster.
+  dismissible: boolean;
   // A mode is under way across clicks, which Esc cancels; Enter confirms one that `confirms`, such as the polygon
   // being drawn, which also keeps Enter from the note and Ctrl+D from duplicating.
   mode: { confirms: boolean } | null;
@@ -59,7 +61,7 @@ export interface BoardKeyState {
   noteFocusPending: boolean;
 }
 
-export type KeyCommand = "hold-space" | "confirm-mode" | "cancel-mode" | "edit-note" | "skip-note-edit" | "clear-selection" | "choose-tool" | "toggle-snapping" | "delete" | "undo" | "redo" | "duplicate";
+export type KeyCommand = "hold-space" | "confirm-mode" | "dismiss" | "cancel-mode" | "edit-note" | "skip-note-edit" | "clear-selection" | "choose-tool" | "toggle-snapping" | "delete" | "undo" | "redo" | "duplicate";
 
 export interface KeyAction {
   command: KeyCommand | null;
@@ -78,7 +80,13 @@ export function keyDown(press: KeyPress, state: BoardKeyState): KeyAction {
     return { command: "confirm-mode", preventDefault: true };
   }
 
-  if (press.key === "Escape" && !press.inTextEntry) {
+  // Only the first keydown of an Esc press acts, and while something is open to dismiss, dismissing it is all it does
+  // ([UI-97c], [PRES-2d]).
+  if (press.key === "Escape" && !press.inTextEntry && !press.repeat) {
+    if (state.dismissible) {
+      return { command: "dismiss", preventDefault: true };
+    }
+
     if (state.mode) {
       return { command: "cancel-mode", preventDefault: true };
     }
@@ -87,7 +95,7 @@ export function keyDown(press: KeyPress, state: BoardKeyState): KeyAction {
       return { command: "skip-note-edit", preventDefault: true };
     }
 
-    if (!press.inNotePage && !press.repeat) {
+    if (!press.inNotePage) {
       return { command: "clear-selection", preventDefault: true };
     }
   }

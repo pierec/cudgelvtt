@@ -1,31 +1,34 @@
 <script lang="ts">
   import type { Peer } from "../domain/wire";
+  import { Dismissible } from "../state/dismissals.svelte";
+  import type { Dismissals } from "../state/dismissals.svelte";
 
-  // The member count opens and closes the roster of connected members ([PRES-2] to [PRES-2c]).
+  // The member count opens and closes the roster of connected members ([PRES-2] to [PRES-2c]); while it is open, the
+  // board's first Esc closes it and does nothing else ([PRES-2d]).
 
-  let { peers }: { peers: readonly Peer[] } = $props();
+  let { peers, dismissals }: { peers: readonly Peer[]; dismissals: Dismissals } = $props();
 
-  let open = $state(false);
+  const roster = $derived(new Dismissible(dismissals));
   let container: HTMLElement | undefined = $state();
 
-  function closeOnEscape(event: KeyboardEvent): void {
-    if (open && event.key === "Escape") {
-      open = false;
-    }
-  }
+  $effect(() => {
+    const shown = roster;
+
+    return () => shown.hide();
+  });
 
   function closeOutside(event: PointerEvent): void {
-    if (open && container && event.target instanceof Node && !container.contains(event.target)) {
-      open = false;
+    if (roster.open && container && event.target instanceof Node && !container.contains(event.target)) {
+      roster.hide();
     }
   }
 </script>
 
-<svelte:window onkeydown={closeOnEscape} onpointerdown={closeOutside} />
+<svelte:window onpointerdown={closeOutside} />
 
 <div class="roster" bind:this={container}>
-  <button type="button" id="roster-count" aria-expanded={open} aria-controls="roster" onclick={() => (open = !open)}>{peers.length} connected</button>
-  {#if open}
+  <button type="button" id="roster-count" aria-expanded={roster.open} aria-controls="roster" onclick={() => roster.toggle()}>{peers.length} connected</button>
+  {#if roster.open}
     <ul id="roster" aria-label="roster">
       {#each peers as peer}
         <li>{peer.name}</li>

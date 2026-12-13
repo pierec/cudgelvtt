@@ -7,7 +7,7 @@ function press(overrides: Partial<KeyPress>): KeyPress {
   return { code: "KeyZ", key: "z", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false, inTextEntry: false, inSpaceControl: false, inNotePage: false, ...overrides };
 }
 
-const idle = { mode: null, noteSelected: false, noteFocusPending: false };
+const idle = { dismissible: false, mode: null, noteSelected: false, noteFocusPending: false };
 
 describe("the ruler key", () => {
   it("chooses the ruler by key position, bare and unheld", () => {

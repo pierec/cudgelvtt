@@ -10,6 +10,7 @@ import type { UnconfirmedMarks } from "../domain/unconfirmed";
 import type { MarkerLook } from "../render/layout";
 import { Beckons } from "./beckons.svelte";
 import { Board } from "./board.svelte";
+import { Dismissals } from "./dismissals.svelte";
 import { Edits } from "./edits";
 import { HeldNotes } from "./held-notes";
 import { ImageAdds } from "./image-adds.svelte";
@@ -36,6 +37,7 @@ export class Chamber {
   readonly beckons: Beckons;
   readonly naming: Naming;
   readonly selection = new Selection();
+  readonly dismissals = new Dismissals();
   readonly notes: NoteEditor;
   readonly heldNotes: HeldNotes;
   readonly interaction: Interaction;

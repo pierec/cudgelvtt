@@ -136,6 +136,9 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
       case "confirm-mode":
         interaction.confirmMode(mods);
         break;
+      case "dismiss":
+        chamber.dismissals.dismissLatest();
+        break;
       case "cancel-mode":
         interaction.cancelMode();
         break;
@@ -208,7 +211,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
         inSpaceControl: matches(event.target, SPACE_ACTIVATED),
         inNotePage: matches(event.target, ".note-page"),
       },
-      { mode: modeKeys(), noteSelected: selectedNote() !== null, noteFocusPending: chamber.notes.pending !== null },
+      { dismissible: !chamber.dismissals.empty, mode: modeKeys(), noteSelected: selectedNote() !== null, noteFocusPending: chamber.notes.pending !== null },
     );
 
     if (action.preventDefault) {
