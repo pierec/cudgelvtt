@@ -3471,6 +3471,20 @@ def _(vtt: Vtt, who: str, seconds: int):
     page_of(vtt, who).reject_next_op_after(seconds * 1000)
 
 
+@when(rx("the refusal reaches {who}", who=WHO()))
+def _(vtt: Vtt, who: str):
+    """Waits until the op armed for rejection is refused and its notice shows, so what follows sees the board after it."""
+    page = page_of(vtt, who)
+    expect_eventually(lambda: not page.rejection_armed(), RECEIVE_SECONDS, f"{who}'s next op being refused")
+    expect_eventually(lambda: len(page.notices()) > 0, RECEIVE_SECONDS, f"{who} seeing the refusal's notice")
+    page.barrier()
+
+
+@when(rx("another member resizes {nick} to {at} sized {size}", nick=QUOTED("nick"), at=POINT(), size=SIZE()))
+def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float):
+    post_by_another_member(vtt, vtt.objects.update_of(nick, {"x": x, "y": y, "w": w, "h": h}))
+
+
 @given(rx("{who} placed an unconfirmed note {nick}", who=WHO(), nick=QUOTED("nick")))
 def _(vtt: Vtt, who: str, nick: str):
     page_of(vtt, who).place_note(nick)
@@ -3732,7 +3746,9 @@ def _(vtt: Vtt, who: str, x: float, y: float, w: float, h: float):
         corners = [(corner["x"], corner["y"]) for corner in entries[0]["corners"]]
         left, top = min(c[0] for c in corners), min(c[1] for c in corners)
         right, bottom = max(c[0] for c in corners), max(c[1] for c in corners)
-        return approx(left, x) and approx(top, y) and approx(right - left, w) and approx(bottom - top, h)
+        shown = f"({left}, {top}) sized {right - left} by {bottom - top}"
+        assert approx(left, x) and approx(top, y) and approx(right - left, w) and approx(bottom - top, h), f"{who}'s pending image is at {shown}, expected ({x}, {y}) sized {w} by {h}"
+        return True
 
     expect_eventually(fits, RECEIVE_SECONDS, f"{who}'s pending image being at ({x}, {y}) sized {w} by {h}")
 

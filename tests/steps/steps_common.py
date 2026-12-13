@@ -1239,7 +1239,8 @@ def _(vtt: Vtt, who: str, order: str):
 def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
     def centered() -> bool:
         cx, cy = vtt.chamber_page(who).render_center(vtt.objects.id_of(nick))
-        return approx(cx, x) and approx(cy, y)
+        assert approx(cx, x) and approx(cy, y), f"{who}'s render list has the center of {nick!r} at ({cx}, {cy}), expected ({x}, {y})"
+        return True
 
     expect_eventually(centered, RECEIVE_SECONDS, f"center of {nick!r} at ({x}, {y}) in {who}'s render list")
 
