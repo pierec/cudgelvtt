@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.129.
+Status: v0.130.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -188,7 +188,9 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [PRES-1] Presence is ephemeral: held in memory only, and empty after a server restart.
 - [PRES-2] The top bar shows the count of connected members.
 - [PRES-2b] Clicking the count opens the roster: the display names of the connected members.
-- [PRES-2c] Clicking the count again, or pressing Esc, closes the roster.
+- [PRES-2c] Clicking the count again, or pressing Esc outside text entry and modal dialogs, closes the roster.
+- [PRES-2d] Esc that closes the roster does nothing else: the polygon being drawn ([UI-27d]), a ruler measurement ([UI-98g]), a pending note-focus request and the selection ([UI-97]) stay as they were.
+- [PRES-2e] Esc in a text field or a modal dialog leaves the roster open.
 - [PRES-3] A client's first connection broadcasts a `join` presence event and its last connection's end broadcasts a `leave` presence event, to all other connections.
 - [PRES-3b] (tombstone) withdrawn: which events the server logs, and their names, levels and fields, live in the code and its unit tests, not in the spec (ADR 0043).
 - [PRES-3c] (tombstone) withdrawn: which events the server logs, and their names, levels and fields, live in the code and its unit tests, not in the spec (ADR 0043).
@@ -1037,7 +1039,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-27] With the room tool set to `polygon`, a click on empty board, or with the POI tool set to `polygon`, a click anywhere but on a POI, starts a polygon: that click and each later one add a vertex.
 - [UI-27b] Clicking the first vertex, double-clicking, or pressing Enter finishes the polygon as one `add` of a `poly` room or POI whose box fits its vertices; a polygon with fewer than 3 vertices adds nothing.
 - [UI-27c] While a polygon is being drawn, a click on an object adds a vertex there instead of selecting it.
-- [UI-27d] Esc or choosing another tool abandons the polygon being drawn, adding nothing.
+- [UI-27d] Esc, unless it closes the roster ([PRES-2d]), or choosing another tool abandons the polygon being drawn, adding nothing.
 - [UI-28] Dragging a vertex handle of the one selected `poly` room or POI moves that vertex, emitting one `update` of its `x`, `y`, `w`, `h` and `props` with the box refitted to its vertices; when the refit moves a room's anchor, its children's offsets join that update in one batch ([ROOM-7b]).
 - [UI-28b] Dragging the handle at the middle of an edge of the one selected `poly` room or POI inserts a vertex there and moves it, emitting one `update`; when that moves a room's anchor, its children's offsets join it in one batch ([ROOM-7b]).
 - [UI-28c] Double-clicking a vertex handle removes that vertex, emitting one `update`; when that moves a room's anchor, its children's offsets join it in one batch ([ROOM-7b]); a polygon with 3 vertices keeps them all.
@@ -1272,15 +1274,16 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-96g] Animated playback requires a secure context, a WebCodecs `ImageDecoder` whose `isTypeSupported("image/gif")` succeeds, a successful candidate-byte fetch, and successful decoding of the first frame. If any of these is absent or fails, the ordinary static image remains.
 - [UI-96h] If GIF decoding fails after the first decoded frame, the seat stops playback, retains the last decoded frame still, and shows no notice.
 - [UI-96i] Within one seat, every image object referencing the same canonical GIF file shares one playback run, its current frame and its finite-run progress. An object added while that file's run is visible joins it at the current frame instead of starting another run.
-- [UI-97] Outside text entry and modal dialogs, when no polygon is being drawn, Esc cancels any pending note-focus request; the note page stays open without taking text-field focus and the selection stays unchanged. If no note-focus request is pending, Esc clears the selection instead. Neither action changes the active tool or sends an op. Escape in a note editor retains its behavior ([UI-42d]).
+- [UI-97] Outside text entry and modal dialogs, when the roster is closed ([PRES-2d]) and no polygon is being drawn, Esc cancels any pending note-focus request; the note page stays open without taking text-field focus and the selection stays unchanged. If no note-focus request is pending, Esc clears the selection instead. Neither action changes the active tool or sends an op. Escape in a note editor retains its behavior ([UI-42d]).
 - [UI-97b] A completed plain click on the board outside the current selection clears it unless the active tool selects an object or places objects, in which case that object or those objects become the only selection ([UI-7], [UI-24k]); a Beckon click leaves the selection unchanged ([BECKON-3]). Shift-clicks, drags and clicks while drawing a polygon keep their existing behavior.
+- [UI-97c] The board acts only on the first keydown of an Esc press: the repeated keydowns of a held Esc do not close the roster ([PRES-2d]), abandon the polygon being drawn ([UI-27d]), cancel a ruler measurement ([UI-98g]), drop a pending note-focus request or clear the selection ([UI-97]).
 - [UI-98] The tool bar presents the ruler as a normal tool button with its pressed state and a `Z` key chip; the help lists `Z` for the ruler tool ([UI-35b]).
 - [UI-98b] Outside text entry and modal dialogs, an unmodified physical `KeyZ` press selects the ruler; Shift+Z, other modified Z presses and repeated Z presses do not select it, and Ctrl/Cmd+Z retains its undo behavior ([UNDO-13]).
 - [UI-98c] The ruler measures only between clicks, not by dragging: the first click fixes an anchor, pointer movement shows a straight line and live distance, and the second click clears the measurement and returns to Select unless Shift is held, when the ruler remains selected and ready for another measurement.
 - [UI-98d] With snapping on, each ruler endpoint snaps to the center of the topmost eligible object whose drawn outline contains the pointer, or else to the center of the eligible object whose outline is nearest within five world units; lines and frames are ineligible. With no such object, it snaps to the center of the active square or hex guide cell. With snapping off, it stays at the pointer ([LINE-5], [HEX-5b]).
 - [UI-98e] If a plain first ruler click outside a selected hex clears that selection and changes the guide to square ([UI-97b]), the anchor uses the selected hex guide active at the click and stays fixed; the moving endpoint uses the newly active square guide. Object snapping still takes priority over guide snapping. Toggling snap with its control or X immediately re-evaluates the moving endpoint without pointer movement and leaves the anchor fixed ([UI-62b]).
 - [UI-98f] The ruler displays Euclidean distance in world units, rounded up to two decimal places and without a suffix: 37.421 reads `37.43`, while exact 37.42 reads `37.42`.
-- [UI-98g] When the board handles Esc during an active ruler measurement, it cancels that measurement before idle Esc can clear the selection and leaves Ruler selected; changing tools also cancels the measurement. Note-editor, polygon and modal key handling stay unchanged ([UI-97], [UI-42d]).
+- [UI-98g] When the board handles Esc during an active ruler measurement and the roster is closed ([PRES-2d]), it cancels that measurement before idle Esc can clear the selection and leaves Ruler selected; changing tools also cancels the measurement. Note-editor, polygon and modal key handling stay unchanged ([UI-97], [UI-42d]).
 - [UI-98h] A ruler measurement is seat-local and transient: it creates no op or undo entry, is not synchronized or persisted, does not affect another member's board, and is gone after reload.
 - [UI-98i] The native double-click that completes a ruler measurement does not trigger the newly active Select tool's double-click action.
 - [UI-99] An image add whose size is not yet read from its file 120 ms after its drop or keypress shows its placeholder as a drop-point marker from then until the size is read ([UI-99h]).
