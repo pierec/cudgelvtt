@@ -3,6 +3,8 @@
 Not a scenario: this is the acceptance harness itself, so no feature file or spec ID covers it.
 """
 
+import os
+import socket
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -70,3 +72,21 @@ def test_harness_allocates_distinct_ports(tmp_path: Path, monkeypatch: pytest.Mo
         assert {server.port, server.metrics_port} <= listening_ports(server.proc.pid)
     finally:
         server.close()
+
+
+def test_port_read_survives_a_descriptor_closing_under_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    readlink = os.readlink
+
+    with socket.socket() as listener, socket.socket() as closing:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        gone = str(closing.fileno())
+
+        def readlink_after_close(path: Path) -> str:
+            if path.name == gone:
+                raise FileNotFoundError(path)
+            return readlink(path)
+
+        monkeypatch.setattr("os.readlink", readlink_after_close)
+
+        assert listener.getsockname()[1] in listening_ports(os.getpid())

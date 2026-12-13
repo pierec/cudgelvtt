@@ -1,5 +1,6 @@
 """Process control and polling helpers shared by every step module."""
 
+import contextlib
 import functools
 import os
 import re
@@ -119,14 +120,24 @@ def proc_address(hex_address: str) -> str:
     return socket.inet_ntop(socket.AF_INET if len(packed) == 4 else socket.AF_INET6, packed)
 
 
+def descriptor_targets(proc: Path) -> list[str]:
+    """What each descriptor under `proc` points at; one closed between listing and reading is skipped."""
+    try:
+        descriptors = list((proc / "fd").iterdir())
+    except OSError:
+        return []
+
+    targets: list[str] = []
+    for descriptor in descriptors:
+        with contextlib.suppress(OSError):
+            targets.append(os.readlink(descriptor))
+    return targets
+
+
 def listening_sockets(pid: int) -> set[tuple[str, int]]:
     """(address, port) of every TCP socket owned by process `pid` that listens, read from /proc."""
     proc = Path("/proc") / str(pid)
-    try:
-        links = [os.readlink(fd) for fd in (proc / "fd").iterdir()]
-    except OSError:
-        return set()
-
+    links = descriptor_targets(proc)
     inodes = {link[len("socket:["):-1] for link in links if link.startswith("socket:[")}
     found: set[tuple[str, int]] = set()
 
