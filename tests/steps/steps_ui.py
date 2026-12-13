@@ -1957,6 +1957,20 @@ def _(vtt: Vtt, who: str, which: str, milliseconds: int):
     assert interval >= milliseconds, f"{who}'s {which} decoded GIF frame interval was {interval:.0f} ms, before {milliseconds} ms"
 
 
+@then(rx("{who}'s {which} decoded GIF frame is painted at least {milliseconds} ms after the first", who=WHO(), which=ENUM("which", "second", "third"), milliseconds=INT("milliseconds")))
+def _(vtt: Vtt, who: str, which: str, milliseconds: int):
+    page = page_of(vtt, who)
+    index = 1 if which == "second" else 2
+
+    def enough_paints() -> list[JSON] | None:
+        paints = page.gif_frame_paints()
+        return paints if len(paints) > index else None
+
+    paints = expect_eventually(enough_paints, RECEIVE_SECONDS, f"{who}'s {which} decoded GIF frame")
+    elapsed = paints[index]["at"] - paints[0]["at"]
+    assert elapsed >= milliseconds, f"{who}'s {which} decoded GIF frame was painted {elapsed:.0f} ms after the first, before {milliseconds} ms"
+
+
 @then(rx("{who}'s decoded GIF frames show two full red-green-blue sequences", who=WHO()))
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
