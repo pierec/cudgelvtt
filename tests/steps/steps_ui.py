@@ -18,7 +18,7 @@ from steps.chamber import VIEWPORT, Chamber
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, binary_version, expect_eventually
 from steps.members import ChamberAccess
 from steps.rx import CAST, CHARACTERS, CLICKED, ENUM, INT, NAMES, NUM, OBJECT_WORD, POINT, QUOTED, SIZE, VERTICES, WHO, S, Fragment, parse_points, rx, split_names
-from steps.steps_common import DRAG_INTERMEDIATE, END_WORD, LOST_SOUL, RECEIVE_SECONDS, decorations_of, expect_line_end, is_attached_to, is_free, label_offset_of, object_fields, points_match, post_by_another_member, sole_page
+from steps.steps_common import DRAG_INTERMEDIATE, END_WORD, LOST_SOUL, RECEIVE_SECONDS, decorations_of, expect_applied, expect_line_end, is_attached_to, is_free, label_offset_of, object_fields, points_match, post_by_another_member, sole_page
 from steps.vtt import VISITOR, Vtt
 
 JSON = dict[str, Any]
@@ -3483,6 +3483,12 @@ def _(vtt: Vtt, who: str):
 @when(rx("another member resizes {nick} to {at} sized {size}", nick=QUOTED("nick"), at=POINT(), size=SIZE()))
 def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float):
     post_by_another_member(vtt, vtt.objects.update_of(nick, {"x": x, "y": y, "w": w, "h": h}))
+
+
+@when(rx("another member resizes {nick} to {at} sized {size} meanwhile", nick=QUOTED("nick"), at=POINT(), size=SIZE()))
+def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float):
+    """Applies the resize without waiting for its echo, which a disconnected board cannot receive."""
+    expect_applied(vtt.post_op(vtt.helper.name, vtt.objects.update_of(nick, {"x": x, "y": y, "w": w, "h": h})))
 
 
 @given(rx("{who} placed an unconfirmed note {nick}", who=WHO(), nick=QUOTED("nick")))
