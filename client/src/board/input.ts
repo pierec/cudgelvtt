@@ -5,9 +5,9 @@ import { screenToWorld, zoomAt } from "../domain/view";
 import type { Point } from "../domain/wire";
 import type { Chamber } from "../state/chamber.svelte";
 import { selectedObjects } from "../state/selected";
-import type { Modifiers, PointerAt, Tool } from "../tools/context";
+import type { Modifiers, PointerAt } from "../tools/context";
 import { keyDown } from "./keys";
-import type { BoardKeyState, KeyCommand } from "./keys";
+import type { BoardKeyState, KeyAction } from "./keys";
 
 const WHEEL_LINE_PIXELS = 40;
 const TEXT_ENTRY = "input, textarea, select, [contenteditable]";
@@ -128,8 +128,8 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
     }
   }
 
-  function run(command: KeyCommand, tool: Tool | undefined, mods: Modifiers): void {
-    switch (command) {
+  function run(action: KeyAction, mods: Modifiers): void {
+    switch (action.command) {
       case "hold-space":
         pointer.spaceHeld = true;
         break;
@@ -152,9 +152,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
         chamber.selection.clear();
         break;
       case "choose-tool":
-        if (tool) {
-          interaction.selectTool(tool);
-        }
+        interaction.selectTool(action.tool);
         break;
       case "toggle-snapping":
         interaction.toggleSnapping();
@@ -171,6 +169,8 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
       case "duplicate":
         chamber.edits.duplicateSelection();
         break;
+      default:
+        action satisfies never;
     }
   }
 
@@ -198,7 +198,7 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
       return;
     }
 
-    const action = keyDown(
+    const outcome = keyDown(
       {
         code: event.code,
         key: event.key,
@@ -214,12 +214,12 @@ export function createInput(chamber: Chamber, canvas: HTMLCanvasElement): BoardI
       { dismissible: !chamber.dismissals.empty, mode: modeKeys(), noteSelected: selectedNote() !== null, noteFocusPending: chamber.notes.pending !== null },
     );
 
-    if (action.preventDefault) {
+    if (outcome.preventDefault) {
       event.preventDefault();
     }
 
-    if (action.command) {
-      run(action.command, action.tool, modifiers(event));
+    if (outcome.action) {
+      run(outcome.action, modifiers(event));
     }
   }
 
