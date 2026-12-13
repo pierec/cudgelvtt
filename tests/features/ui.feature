@@ -2341,12 +2341,12 @@ Feature: User interface
     And Alice uploaded the hidden-page red-green-blue GIF fixture
     And an image "Motion" referencing that upload at (40, 40) sized 64 by 64
     Then Alice's canvas shows red at the center of "Motion"
-    When 500 ms of Alice's first decoded GIF frame has passed
+    When 1500 ms of Alice's first decoded GIF frame has passed
     And Alice hides her document
     And 1 second passes
     And Alice shows her document
-    Then Alice's canvas keeps red at the center of "Motion" for 0.3 seconds
-    And Alice's canvas shows green at the center of "Motion" within 400 ms
+    Then Alice's canvas keeps red at the center of "Motion" for 0.8 seconds
+    And Alice's canvas shows green at the center of "Motion" within 1400 ms
 
   @UI-96g @ui
   Scenario Outline: GIF animation keeps its static fallback
