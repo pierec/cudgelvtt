@@ -51,6 +51,15 @@ Feature: Presence
     Then Alice's roster is closed
     And the selection is still "A"
 
+  @PRES-2d @UI-97 @ui
+  Scenario: The next Esc after the roster closes clears the selection
+    Given a board open for Alice containing a note "A" at (10, 10) sized 40 by 40
+    And Alice selected "A"
+    And Alice opened the roster
+    And Alice pressed Esc
+    When Alice presses Esc
+    Then nothing is selected
+
   @PRES-2d @UI-27d @ui
   Scenario: Esc that closes the roster keeps the polygon being drawn
     Given a board open for Alice
