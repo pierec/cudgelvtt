@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.131.
+Status: v0.132.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -935,6 +935,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-5q] Until its add op is issued, an image placeholder's box goes where the image would go had it been added at its drop or keypress: a move, resize, polygon edit or delete of the room, hex or frame holding it, by any member, and this seat's group moves and drawn frames carry it, leave it in place, take it in, release it to the world or delete it as they would that image, and an action of this seat that is refused leaves it as if that action had not been made ([ROOM-5], [ROOM-6c], [ROOM-7b], [FRAME-4], [FRAME-5], [FRAME-7], [UI-37]). No op names it: its add op carries what these give it ([UI-5l]), and a delete that would take it cancels the add as [UI-5h] says, with no notice; this seat's delete cancels it as the delete is sent, and the add stays cancelled if the server refuses that delete ([UI-5s]).
 - [UI-5r] While edits are paused ([SYNC-15]), an edit that would change an image placeholder whose add op is not yet issued is refused whole with the paused notice and leaves the placeholder as it was, whether made on the placeholder itself ([UI-5e], [UI-5l], [UI-99g]), on a room, hex or frame holding it ([UI-5q]), or on a selection including it; cancelling the add is not such an edit ([UI-5s]).
 - [UI-5s] Cancelling an image add whose add op is not yet issued ([UI-5h]) is not an edit: it works while edits are paused ([SYNC-15]) with no notice of its own, and a delete that also names other objects cancels such adds while the rest of it is refused with the paused notice.
+- [UI-5t] Releasing a dragged or freshly drawn line end where [LINE-5] would attach it to an image placeholder whose add op is not yet issued is refused: no op is sent and no undo step is left, a freshly drawn line is not added, a dragged end goes back to where it was, the selection stays as it was, and a transient notice reads "The image is still uploading."; while edits are paused the paused notice shows instead ([SYNC-15d]). Once the image's add op is issued, an end released on it attaches to it as [LINE-5] says ([UI-24q], [SYNC-10]).
 - [UI-6] (tombstone) withdrawn: doors are replaced by features ([UI-26]).
 - [UI-6b] (tombstone) withdrawn: a feature is deleted like any object ([UI-7b]).
 - [UI-6c] (tombstone) withdrawn: doors are replaced by features, which need no preview.
