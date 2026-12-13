@@ -1496,6 +1496,126 @@ Feature: User interface
     And Alice's held upload goes through
     Then Alice's render list has the center of "the pending image" at (110, 85)
 
+  @UI-5q @ROOM-7b @ui
+  Scenario: Another member's resize leaves a pending image in place
+    Given a rect room "Hall" at (40, 40) sized 100 by 80
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (60, 60)
+    And Alice's selection holds the pending image
+    And Alice's pending image is at (60, 60) sized 100 by 50
+    When another member resizes "Hall" to (20, 30) sized 120 by 90
+    And Alice's held upload goes through
+    Then Alice's render list has the center of "the pending image" at (110, 85)
+
+  @UI-5q @ROOM-5 @ui
+  Scenario: Another member's move carries a pending image
+    Given a rect room "Hall" at (40, 40) sized 100 by 80
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (60, 60)
+    And Alice's selection holds the pending image
+    And Alice's pending image is at (60, 60) sized 100 by 50
+    When another member moves "Hall" to (70, 60)
+    Then Alice's pending image is at (90, 80) sized 100 by 50
+
+  @UI-5q @ROOM-6c @UI-5h @ui
+  Scenario: Another member's delete of a room cancels a pending image in it
+    Given a rect room "Hall" at (40, 40) sized 100 by 80
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (60, 60)
+    And Alice's selection holds the pending image
+    And Alice's pending image is at (60, 60) sized 100 by 50
+    When another member deletes "Hall"
+    Then Alice's held upload was cancelled
+    And Alice's render list holds no image
+    And Alice has no notices
+
+  @UI-5q @UI-7b @ui
+  Scenario: Deleting a room cancels a pending image in it
+    Given a rect room "Hall" at (40, 40) sized 100 by 80
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (60, 60)
+    And Alice's selection holds the pending image
+    And Alice's pending image is at (60, 60) sized 100 by 50
+    And Alice selected "Hall"
+    When Alice deletes the selection
+    Then Alice's held upload was cancelled
+    And Alice's render list holds no image
+
+  @UI-5q @FRAME-7 @ui
+  Scenario: Another member's delete of a frame leaves a pending image in place
+    Given a frame "Map" at (40, 40) sized 200 by 150
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (60, 60)
+    And Alice's selection holds the pending image
+    And Alice's pending image is at (60, 60) sized 100 by 50
+    When another member deletes "Map"
+    And Alice's held upload goes through
+    Then "the pending image" has no parent in Alice's model
+    And Alice's pending image is at (60, 60) sized 100 by 50
+
+  @UI-5q @ROOM-7b @ui
+  Scenario: A resize the server refuses leaves a pending image in place
+    Given a rect room "Hall" at (40, 40) sized 100 by 80
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (60, 60)
+    And Alice's selection holds the pending image
+    And Alice's pending image is at (60, 60) sized 100 by 50
+    And Alice selected "Hall"
+    And the server will reject Alice's next op
+    When Alice drags the top-left handle of "Hall" to (20, 30)
+    And the refusal reaches Alice
+    Then Alice's pending image is at (60, 60) sized 100 by 50
+
+  @UI-5q @UI-37 @ui
+  Scenario: A group move the server refuses puts a pending image back
+    Given a note "A" at (200, 100) sized 40 by 40
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (60, 60)
+    And Alice's selection holds the pending image
+    And Alice's pending image is at (60, 60) sized 100 by 50
+    And Alice selected "A, the pending image"
+    And the server will reject Alice's next op
+    When Alice drags "A" by (30, 20)
+    And the refusal reaches Alice
+    Then Alice's pending image is at (60, 60) sized 100 by 50
+
+  @UI-5q @FRAME-4 @ui
+  Scenario: A frame the server refuses leaves a pending image in place
+    Given Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (60, 60)
+    And Alice's selection holds the pending image
+    And Alice's pending image is at (60, 60) sized 100 by 50
+    And the server will reject Alice's next op
+    When Alice drags a box with the frame tool from (40, 40) to (240, 160)
+    And the refusal reaches Alice
+    And Alice's held upload goes through
+    Then "the pending image" has no parent in Alice's model
+    And Alice's pending image is at (60, 60) sized 100 by 50
+
+  @UI-5q @UI-37 @ui
+  Scenario: A pending image moved with a group travels in its add
+    Given a note "A" at (200, 100) sized 40 by 40
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (60, 60)
+    And Alice's selection holds the pending image
+    And Alice's pending image is at (60, 60) sized 100 by 50
+    And Alice selected "A, the pending image"
+    When Alice drags "A" by (30, 20)
+    And Alice's held upload goes through
+    Then Alice's pending image is at (90, 80) sized 100 by 50
+    And Alice sent exactly 2 ops during the gesture
+
+  @UI-5q @FRAME-4 @ui
+  Scenario: A frame drawn around a pending image takes it in its add
+    Given Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (60, 60)
+    And Alice's selection holds the pending image
+    And Alice's pending image is at (60, 60) sized 100 by 50
+    When Alice drags a box with the frame tool from (40, 40) to (240, 160)
+    And Alice's held upload goes through
+    Then "the pending image" is a child of the new frame in Alice's model
+    And Alice's pending image is at (60, 60) sized 100 by 50
+
   @UI-5r @SYNC-15 @ui
   Scenario: A resize refused while edits are paused leaves a pending image in place
     Given a rect room "Hall" at (40, 40) sized 100 by 80
@@ -1528,6 +1648,19 @@ Feature: User interface
     And Alice's connection was lost
     When Alice drags the pending image by (20, 30)
     Then Alice's pending image is at (150, 100) sized 100 by 50
+
+  @UI-5r @UI-99h @ui
+  Scenario: A marker drag refused while edits are paused keeps the paste point
+    Given Alice has a 300 by 200 image on the clipboard
+    And Alice's next upload is held
+    And Alice's image file reads are held
+    And Alice pressed Ctrl+V with the pointer at (148, 102)
+    And Alice's selection holds the pending image
+    And Alice's connection was lost
+    When Alice drags the pending image by (20, 30)
+    And the connection returns
+    And Alice's held image reads finish
+    Then Alice's pending image is at (110, 75) sized 75 by 50
 
   @UI-5s @UI-5h @ui
   Scenario: A pending image deleted while edits are paused is cancelled
