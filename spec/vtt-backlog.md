@@ -12,7 +12,6 @@ List what is left with `grep '| todo$' spec/vtt-backlog.md`.
 
 ## Entries
 
-- 2026-12-12 | bug | `tests/test_harness_readiness.py` | `test_harness_allocates_distinct_ports` failed once in a full run with no listening ports seen for the server; passed in the run before | todo
 - 2026-12-13 | flake | `cham.feature`: An expired session is refused | failed, then passed on retry | todo
 - 2026-12-13 | bug | [UI-5q] | An image upload that finishes while this seat's action touching its placeholder is still unanswered sends the add with that action's change, so if the action is then refused the image lands where the refused action put it, and for a refused drawn frame its add is refused too | todo
 - 2026-12-13 | bug | [UI-99h] | A drop-point marker holds a world point until its box shows, so a move of the room, hex or frame around it, by any member, does not carry it as [UI-5q] carries a placeholder's box | todo
