@@ -3616,6 +3616,7 @@ def _(vtt: Vtt, who: str):
     page.settle()
 
 
+@given(rx("{who}'s held upload goes through", who=WHO()))
 @when(rx("{who}'s held upload goes through", who=WHO()))
 def _(vtt: Vtt, who: str):
     page = page_of(vtt, who)
@@ -3996,12 +3997,12 @@ def _(vtt: Vtt, who: str, dx: float, dy: float):
     page_of(vtt, who).move_held_pointer((dx, dy), intermediate=DRAG_INTERMEDIATE)
 
 
-@then(rx("{who}'s render list holds no image", who=WHO()))
-def _(vtt: Vtt, who: str):
+@then(rx("{who}'s render list holds no {kind}", who=WHO(), kind=OBJECT_WORD("kind", "image", "line")))
+def _(vtt: Vtt, who: str, kind: str):
     page = page_of(vtt, who)
     page.barrier()
-    images_shown = [entry["id"] for entry in page.render_list() if entry.get("kind") == "image"]
-    assert not images_shown, f"{who}'s render list still holds images {images_shown}"
+    shown = [entry["id"] for entry in page.render_list() if entry.get("kind") == kind]
+    assert not shown, f"{who}'s render list still holds {kind}s {shown}"
 
 
 @then(rx("{who}'s board shows one changed mark on {nick}", who=WHO(), nick=QUOTED("nick")))

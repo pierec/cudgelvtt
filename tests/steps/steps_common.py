@@ -1476,6 +1476,11 @@ def _(vtt: Vtt, who: str, target: str, nick: str, which: str, dx: float, dy: flo
     assert is_free_at(end, dx, dy, TOLERANCE), f"the effect leaves the {which} end of {nick!r} as {end}, expected Free at dx {dx} and dy {dy}"
 
 
+@when(rx("{who} drags the {which} end of {nick} to {to}", who=WHO(), which=END_WORD, nick=QUOTED("nick"), to=POINT()))
+def _(vtt: Vtt, who: str, which: str, nick: str, x: float, y: float):
+    vtt.chamber_page(who).drag_line_end(vtt.objects.id_of(nick), which, (x, y), intermediate=DRAG_INTERMEDIATE)  # type: ignore[arg-type]
+
+
 @then(rx("the {which} end of {nick} is attached to {target} in {who}'s model", which=END_WORD, nick=QUOTED("nick"), target=QUOTED("target"), who=WHO()))
 def _(vtt: Vtt, which: str, nick: str, target: str, who: str):
     expected = vtt.objects.id_of(target)

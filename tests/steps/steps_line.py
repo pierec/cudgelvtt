@@ -8,16 +8,11 @@ from pytest_bdd import given, then, when
 from steps import curves
 from steps.harness import ECHO_TOLERANCE, TOLERANCE, approx, expect_eventually
 from steps.rx import NUM, POINT, QUOTED, WHO, rx
-from steps.steps_common import END_WORD, DRAG_INTERMEDIATE, RECEIVE_SECONDS, expect_line_conversion, expect_snapshot_object, is_free, model_of
+from steps.steps_common import RECEIVE_SECONDS, expect_line_conversion, expect_snapshot_object, is_free, model_of
 from steps.vtt import Vtt
 
 RIGHT_ANGLE_TOLERANCE = 2.0
 RAIL_SPREAD = 0.2
-
-
-@when(rx("{who} drags the {which} end of {nick} to {to}", who=WHO(), which=END_WORD, nick=QUOTED("nick"), to=POINT()))
-def _(vtt: Vtt, who: str, which: str, nick: str, x: float, y: float):
-    vtt.chamber_page(who).drag_line_end(vtt.objects.id_of(nick), which, (x, y), intermediate=DRAG_INTERMEDIATE)  # type: ignore[arg-type]
 
 
 @then(rx("{who}'s delete event for {target} has an effect on {nick} carrying only its ends", who=WHO(), target=QUOTED("target"), nick=QUOTED("nick")))
