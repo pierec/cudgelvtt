@@ -235,9 +235,10 @@ function moveGesture(ctx: ToolContext, pressed: Point): Gesture | null {
 // Moving an image placeholder before its add op is issued changes its preview and its final box, and sends no op
 // ([UI-5e]). Once the op is issued the ordinary move gesture takes over, whose edits are updates ([UI-24q]). A
 // drop-point marker moves its point, snapped as an image's corner snaps ([UI-99g]); if its box arrives mid-drag, the box
-// goes on from where it appeared, keeping the point it holds under the pointer ([UI-99i]). The placeholder moves with
-// the pointer; the release puts it back and comes to the move as an update of it, which the send gives the placeholder,
-// or refuses while edits are paused, leaving it where the drag began ([UI-5r]).
+// goes on from where it appeared, keeping the point it holds under the pointer ([UI-99i]). The placeholder shows where
+// the pointer takes it; the release comes to an update of it to where the drag has it, unless that is where it rests
+// without the drag, which the send gives the placeholder, or refuses while edits are paused, leaving it where it was, a
+// marker at the very point it held ([UI-5r], [UI-99h]).
 function imageAddGesture(ctx: ToolContext, pressed: Point): Gesture | null {
   const hit = entryUnder(ctx, pressed);
   const id = hit && ctx.isImageAdd(hit.id) ? hit.id : undefined;
@@ -255,7 +256,6 @@ function imageAddGesture(ctx: ToolContext, pressed: Point): Gesture | null {
   let marker = isMarkerEntry(hit);
   let pointer = pressed;
   let grab = grabOf(pressedOn, pressed);
-  let began = withoutZ(pressedOn);
   let placed: NewObject | null = null;
 
   return {
@@ -269,7 +269,6 @@ function imageAddGesture(ctx: ToolContext, pressed: Point): Gesture | null {
       if (marker && !isMarkerEntry(ctx.entryOf(id))) {
         marker = false;
         grab = grabOf(shown, pointer);
-        began = withoutZ(shown);
       }
 
       pointer = moved.world;
@@ -277,17 +276,23 @@ function imageAddGesture(ctx: ToolContext, pressed: Point): Gesture | null {
       const to = { x: pointer.x - grab.x, y: pointer.y - grab.y };
       placed = marker ? { ...object, ...gridPoint(to, snapPeriod("image", ctx.grid())) } : landed(ctx, object, { at: to, grid: ctx.grid() });
 
-      ctx.moveImageAdd(id, placed);
+      ctx.dragImageAdd(id, placed);
     },
 
     release() {
-      if (!placed || !ctx.isImageAdd(id) || samePlace(placed, began)) {
+      const dragged = ctx.shown.get(id);
+      ctx.dragImageAdd(id, null);
+      const resting = ctx.shown.get(id);
+
+      if (!placed || !dragged || !resting || !ctx.isImageAdd(id) || samePlace(dragged, resting)) {
         return [];
       }
 
-      ctx.moveImageAdd(id, began);
+      return [updateOf(dragged, { parent: dragged.parent, x: dragged.x, y: dragged.y })];
+    },
 
-      return [updateOf(placed, { parent: placed.parent, x: placed.x, y: placed.y })];
+    abandon() {
+      ctx.dragImageAdd(id, null);
     },
   };
 }
@@ -302,7 +307,7 @@ function withoutZ(object: BoardObject): NewObject {
   return rest as NewObject;
 }
 
-function samePlace(object: NewObject, other: NewObject): boolean {
+function samePlace(object: BoardObject, other: BoardObject): boolean {
   return object.parent === other.parent && object.x === other.x && object.y === other.y;
 }
 

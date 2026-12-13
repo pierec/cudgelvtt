@@ -192,6 +192,21 @@ describe("sync", () => {
     expect(server.posted[1]).toMatchObject({ type: "revert", seq: 2 });
   });
 
+  it("announces the objects a resync snapshot replaced before the action it settled settles", async () => {
+    await synced(room("a", 0, 0, 10, 10));
+    sync.replaced.on(({ before, after }) => void heard.push(`replaced ${before.get("a")?.x} ${after.get("a")?.x}`));
+    const opId = sync.submitAction([{ type: "update", id: "a", kind: "room", patch: { x: 5 } }]);
+    await vi.waitFor(() => expect(server.posted).toHaveLength(1));
+    await new Promise((resume) => setTimeout(resume, 0));
+
+    server.end();
+    await vi.waitFor(() => expect(sync.connection).toBe("resyncing"), { timeout: 2000 });
+    server.send("snapshot", snapshotOf(2, room("a", 5, 0, 10, 10)));
+    await received(2);
+
+    expect(heard.slice(1)).toEqual(["replaced 0 5", `settled ${opId}`, "snapshot Alda"]);
+  });
+
   it("does nothing on undo or redo while the outbox holds an edit, but undoes behind a meta", async () => {
     await placed();
     server.answerOps({ status: 503, body: {} });

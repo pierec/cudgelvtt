@@ -6,7 +6,7 @@ import { Board } from "../src/state/board.svelte";
 import { Edits } from "../src/state/edits";
 import { Selection } from "../src/state/selection.svelte";
 import { EDITS_PAUSED } from "../src/state/sync.svelte";
-import { note, objectsOf, room } from "./domain-fixtures";
+import { frame, note, objectsOf, room } from "./domain-fixtures";
 import { fakeSync } from "./state-fake-sync";
 import type { FakeSync } from "./state-fake-sync";
 
@@ -25,7 +25,7 @@ function fakeImageAdds(...placeholders: string[]) {
     given,
     isPlaceholder: (id: string) => placeholders.includes(id),
     cancel: (id: string) => void given.push(`cancel ${id}`),
-    edit: (id: string, patch: ObjectPatch) => void given.push(`edit ${id} ${JSON.stringify(patch)}`),
+    edit: (id: string, patch: ObjectPatch, opId: string | null = null) => void given.push(`edit ${id} ${JSON.stringify(patch)}${opId === null ? "" : ` once ${opId}`}`),
   };
 }
 
@@ -257,13 +257,13 @@ describe("the edits", () => {
     expect(selection.ids).toEqual(["r"]);
   });
 
-  it("gives an image add its update and sends the rest of the action", () => {
+  it("sends the rest of the action, giving an image add its update once that action applies", () => {
     const opId = edits.send([
       { type: "update", id: "r", kind: "room", patch: { x: 10 } },
       { type: "update", id: "i", kind: "image", patch: { parent: "r", x: 5, y: 5 } },
     ]);
 
-    expect(images.given).toEqual([`edit i ${JSON.stringify({ parent: "r", x: 5, y: 5 })}`]);
+    expect(images.given).toEqual([`edit i ${JSON.stringify({ parent: "r", x: 5, y: 5 })} once ${opId}`]);
     expect(sync.actions.map(({ ops }) => ops)).toEqual([[{ type: "update", id: "r", kind: "room", patch: { x: 10 } }]]);
     expect(opId).toBe(sync.actions[0]!.opId);
   });
@@ -283,6 +283,26 @@ describe("the edits", () => {
 
     expect(images.given).toEqual(["cancel i"]);
     expect(sync.actions.map(({ ops }) => ops)).toEqual([[{ type: "delete", id: "r" }]]);
+  });
+
+  // Shows image adds `i` in room "r" and `j` in frame "f", whose ops are not yet issued.
+  function holdImageAdds(): void {
+    sync.snapshotOf(room("r", 0, 0, 40, 40), frame("f", 100, 0, 100, 100));
+    const placeholders = createPreview();
+    placeholders.adds.set("i", { ...pending(), parent: "r" }).set("j", { ...pending(), id: "j", parent: "f" });
+    board.keepPreview(placeholders);
+    images = fakeImageAdds("i", "j");
+    edits = new Edits({ chamberPath: "/c/crypt", sync, board, selection, images, grid: () => 20 });
+    selection.select(["r", "f"]);
+  }
+
+  it("cancels an image add held by a deleted room as the delete is sent, leaving one held by a deleted frame", () => {
+    holdImageAdds();
+
+    edits.deleteSelection();
+
+    expect(sync.actions.map(({ ops }) => ops)).toEqual([[{ type: "delete", id: "r" }, { type: "delete", id: "f" }]]);
+    expect(images.given).toEqual(["cancel i"]);
   });
 
   it("leaves the selection alone for an action of updates only", () => {
@@ -374,6 +394,16 @@ describe("the edits", () => {
 
       expect(board.shown.has("p")).toBe(false);
       expect(selection.ids).toEqual(["r"]);
+    });
+
+    it("cancels no image add held by a room whose delete is refused", () => {
+      holdImageAdds();
+      sync.editsPaused = true;
+
+      edits.deleteSelection();
+
+      expect(sync.refusals).toEqual([EDITS_PAUSED]);
+      expect(images.given).toEqual([]);
     });
 
     it("records no delete in flight, so the selection is deleted once edits resume", () => {

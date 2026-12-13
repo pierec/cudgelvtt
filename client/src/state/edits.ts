@@ -7,7 +7,7 @@ import { changedProps, createPreview } from "../domain/model";
 import type { Preview } from "../domain/model";
 import { newId } from "../domain/sync";
 import type { BoardObject, ObjectOpDraft, ObjectPatch, Point, Props, UpdateOpDraft } from "../domain/wire";
-import { updateOf } from "../domain/wire";
+import { isFilledContainer, updateOf } from "../domain/wire";
 import type { Board } from "./board.svelte";
 import type { ImageAdds } from "./image-adds.svelte";
 import { reorderedZ } from "./reorder";
@@ -104,10 +104,11 @@ export class Edits {
   // Sends the ops of one action as one op ([SYNC-12]), shown until it is echoed or refused ([SYNC-7b]); its adds take
   // the selection at the action, before its answer or any echo ([UI-24k], [UI-24r]), unless `select` narrows them, as
   // when a pasted room carries its children ([UI-34i]), or when they were selected before they could be sent ([UI-5b],
-  // [UI-5c]). An update of an image add whose op is not yet issued is given to that add, to carry in its op, and nothing
-  // is sent for it ([UI-5l], [UI-5q]). While edits are paused, an action with any op is refused whole, its image adds'
-  // updates included, and its preview discarded ([SYNC-15], [SYNC-15d], [UI-5r]); an action of none stays silent. The
-  // op's id, or null when it sent nothing.
+  // [UI-5c]). An update of an image add whose op is not yet issued is given to that add, to carry in its op, once the
+  // rest of the action applies, or at once when there is no rest, and nothing is sent for it ([UI-5l], [UI-5q]). While
+  // edits are paused, an action with any op is refused whole, its image adds' updates included, and its preview
+  // discarded ([SYNC-15], [SYNC-15d], [UI-5r]); an action of none stays silent. The op's id, or null when it sent
+  // nothing.
   send(ops: readonly ObjectOpDraft[], { preview, select }: Sending = {}): string | null {
     const imageAddEdits = ops.filter((op): op is UpdateOpDraft => op.type === "update" && this.images.isPlaceholder(op.id));
     const drafts = ops.filter((op) => !imageAddEdits.includes(op as UpdateOpDraft));
@@ -140,11 +141,13 @@ export class Edits {
 
   // Deletes the selection with one `delete` per object, in one action ([UI-7b], [SYNC-12]); an image add whose op is
   // not yet issued is cancelled instead, sending nothing, which is no edit and so goes ahead while the rest is refused
-  // ([UI-5h], [UI-5s]).
+  // ([UI-5h], [UI-5s]). Such an add held by a deleted room or hex is cancelled as the delete is sent, as the delete
+  // would take the image ([ROOM-6c], [UI-5q]).
   deleteSelection(): void {
     const selected = this.selection.ids.filter((id) => !this.pendingDeletes.has(id));
     const cancelled = selected.filter((id) => this.images.isPlaceholder(id));
     const ids = selected.filter((id) => !cancelled.includes(id));
+    const held = this.imageAddsHeldBy(ids);
 
     for (const id of cancelled) {
       this.images.cancel(id);
@@ -152,6 +155,10 @@ export class Edits {
 
     if (this.send(ids.map((id) => ({ type: "delete", id }))) === null) {
       return;
+    }
+
+    for (const id of held) {
+      this.images.cancel(id);
     }
 
     for (const id of ids) {
@@ -195,6 +202,14 @@ export class Edits {
     );
   }
 
+  // The image adds whose op is not yet issued that a room or hex among `ids` holds.
+  private imageAddsHeldBy(ids: readonly string[]): string[] {
+    const shown = this.board.shown;
+    const deletesChildren = (id: string): boolean => ids.includes(id) && isFilledContainer(shown.get(id)?.kind);
+
+    return [...shown.values()].filter((object) => deletesChildren(object.parent) && this.images.isPlaceholder(object.id)).map((object) => object.id);
+  }
+
   // Whether edits are paused for an action of `ops`, announcing the refusal when they are.
   private refusedWhilePaused(ops: readonly ObjectOpDraft[]): boolean {
     if (ops.length === 0 || !this.sync.editsPaused) {
@@ -206,13 +221,15 @@ export class Edits {
     return true;
   }
 
-  // Gives each image add its update, then sends the rest: the op's id, or null when there was none.
+  // Sends the rest, then gives each image add its update as part of that op: the op's id, or null when there was none.
   private issue(drafts: readonly ObjectOpDraft[], imageAddEdits: readonly UpdateOpDraft[]): string | null {
+    const opId = drafts.length > 0 ? this.sync.submitAction(drafts) : null;
+
     for (const { id, patch } of imageAddEdits) {
-      this.images.edit(id, patch);
+      this.images.edit(id, patch, opId);
     }
 
-    return drafts.length > 0 ? this.sync.submitAction(drafts) : null;
+    return opId;
   }
 }
 

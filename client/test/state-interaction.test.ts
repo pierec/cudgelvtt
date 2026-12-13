@@ -12,7 +12,7 @@ import { Selection } from "../src/state/selection.svelte";
 import { EDITS_PAUSED } from "../src/state/sync.svelte";
 import type { Modifiers, PointerAt } from "../src/tools/context";
 import { note, room } from "./domain-fixtures";
-import { fakeSync } from "./state-fake-sync";
+import { fakeSync, imageAddEvents } from "./state-fake-sync";
 import type { FakeSync } from "./state-fake-sync";
 import { NO_MODIFIERS, SHIFT } from "./tools-fake-context";
 
@@ -37,7 +37,7 @@ describe("the interaction", () => {
     selection = new Selection();
     upload = async () => ({ uploaded: { file: "a.png", natural_w: 400, natural_h: 200 } });
     images = new ImageAdds({
-      sync: { settled: sync.settled, refuse: sync.refuse, upload: () => upload() },
+      sync: { ...imageAddEvents(sync), refuse: sync.refuse, upload: () => upload() },
       board,
       selection,
       imageSize: async () => ({ width: 400, height: 200 }),

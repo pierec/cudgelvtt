@@ -155,20 +155,20 @@ describe("the select tool's gestures", () => {
 
     drag(fake, "select", { x: 102, y: 62 }, { x: 133, y: 93 });
 
-    expect(fake.commands).toMatchObject([{ name: "moveImageAdd", id: "i", object: { parent: "", x: 130, y: 90, w: 0, h: 0 } }]);
+    expect(fake.commands).toMatchObject([{ name: "dragImageAdd", id: "i", object: { parent: "", x: 130, y: 90, w: 0, h: 0 } }]);
   });
 
-  it("puts a dragged marker back at the release, coming to its move as an update of it", () => {
+  it("ends a marker's drag at the release, coming to its move as an update of it", () => {
     const fake = fakeContext([room("r", 0, 0, 200, 200)], { grid: 20 });
     fake.holdImageMarker(imageMarker("i", { x: 100, y: 60 }, 20), "drop");
     const gesture = drag(fake, "select", { x: 102, y: 62 }, { x: 133, y: 93 });
 
     expect(gesture.release(NO_MODIFIERS)).toEqual([{ type: "update", id: "i", kind: "image", patch: { parent: "", x: 130, y: 90 } }]);
-    expect(fake.commands.at(-1)).toMatchObject({ name: "moveImageAdd", id: "i", object: { x: 100, y: 60 } });
+    expect(fake.commands.at(-1)).toEqual({ name: "dragImageAdd", id: "i", object: null });
     expect(fake.ctx.shown.get("i")).toMatchObject({ x: 100, y: 60 });
   });
 
-  it("puts a dragged placeholder back at the release, coming to its move as an update of it", () => {
+  it("ends a placeholder's drag at the release, coming to its move as an update of it", () => {
     const fake = fakeContext([room("r", 0, 0, 200, 200)]);
     fake.holdImageAdd(droppedImageAdd("i", { width: 400, height: 200 }, { x: 300, y: 100 }, objectsOf(), 0));
     const gesture = drag(fake, "select", { x: 310, y: 110 }, { x: 60, y: 70 });
@@ -184,7 +184,30 @@ describe("the select tool's gestures", () => {
     const moves = fake.commands.length;
 
     expect(gesture.release(NO_MODIFIERS)).toEqual([]);
-    expect(fake.commands).toHaveLength(moves);
+    expect(fake.commands.slice(moves)).toEqual([{ name: "dragImageAdd", id: "i", object: null }]);
+  });
+
+  it("puts a placeholder back where it was when its drag is abandoned", () => {
+    const fake = fakeContext([]);
+    fake.holdImageAdd(droppedImageAdd("i", { width: 400, height: 200 }, { x: 300, y: 100 }, objectsOf(), 0));
+    const gesture = drag(fake, "select", { x: 310, y: 110 }, { x: 60, y: 70 });
+
+    gesture.abandon?.();
+
+    expect(fake.commands.at(-1)).toEqual({ name: "dragImageAdd", id: "i", object: null });
+    expect(fake.ctx.shown.get("i")).toMatchObject({ x: 300, y: 100 });
+  });
+
+  it("comes to the box's place when a marker's box arrives mid-drag and the pointer then holds still", () => {
+    const fake = fakeContext([]);
+    const held = fake.holdImageMarker(imageMarker("i", { x: 100, y: 60 }, 0), "drop");
+    const gesture = drag(fake, "select", { x: 102, y: 62 }, { x: 112, y: 72 });
+    const box = droppedImageAdd("i", { width: 400, height: 200 }, { x: 100, y: 60 }, objectsOf(), 0);
+
+    held.read(box, { ...box, x: 110, y: 70 });
+    gesture.move(at(112, 72));
+
+    expect(gesture.release(NO_MODIFIERS)).toEqual([{ type: "update", id: "i", kind: "image", patch: { parent: "", x: 110, y: 70 } }]);
   });
 
   it("carries on a drag begun on a marker with the box that replaced it, from the box's own grab", () => {
@@ -195,7 +218,7 @@ describe("the select tool's gestures", () => {
     held.read(droppedImageAdd("i", { width: 400, height: 200 }, { x: 100, y: 60 }, objectsOf(), 0));
     gesture.move(at(122, 82));
 
-    expect(fake.commands.at(-1)).toMatchObject({ name: "moveImageAdd", id: "i", object: { x: 110, y: 70, w: 100, h: 50 } });
+    expect(fake.commands.at(-1)).toMatchObject({ name: "dragImageAdd", id: "i", object: { x: 110, y: 70, w: 100, h: 50 } });
   });
 
   it("moves every selected object with the one dragged", () => {

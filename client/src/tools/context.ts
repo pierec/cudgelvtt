@@ -48,8 +48,8 @@ export interface ToolContext {
   changeView(change: (view: View) => void): void;
   // The placeholder still editable before the add op is issued.
   isImageAdd(id: string): boolean;
-  // Restates the placeholder's box and parent as a move before issue ([UI-5e]).
-  moveImageAdd(id: string, object: NewObject): void;
+  // Shows the placeholder where a drag before issue has it, until `null` ends the drag ([UI-5e]).
+  dragImageAdd(id: string, object: NewObject | null): void;
   boardWithout(preview: Preview): Objects;
 }
 
@@ -76,8 +76,9 @@ export type GestureOverlay = Partial<Pick<Overlay, "marquee" | "stroke" | "sizeR
 
 // A gesture runs from a press to its release. `move` follows the pointer and may fill `preview`; `release`
 // returns the ops the gesture comes to, none when it changed nothing, sent as one op ([SYNC-8], [SYNC-12]).
-// `reshow` restates the preview when the board changes under it; `overlay` is what it draws over the board. A
-// gesture without a preview takes over the press, which then does nothing else, unless it is `passive`.
+// `reshow` restates the preview when the board changes under it; `overlay` is what it draws over the board;
+// `abandon` takes back what it showed outside its preview when it ends without a release. A gesture without a preview
+// takes over the press, which then does nothing else, unless it is `passive`.
 export interface Gesture {
   guide?: () => GridGuide;
   preview?: Preview;
@@ -85,6 +86,7 @@ export interface Gesture {
   reshow?: () => void;
   move(at: PointerAt): void;
   release(mods: Modifiers): ObjectOpDraft[];
+  abandon?(): void;
   overlay?(): GestureOverlay | null;
 }
 

@@ -61,6 +61,12 @@ export interface SnapshotApplied {
   ownName: string;
 }
 
+// The committed objects a snapshot replaced, and those it brought.
+export interface ObjectsReplaced {
+  before: Objects;
+  after: Objects;
+}
+
 export class Sync {
   readonly model: Model = createModel();
 
@@ -71,6 +77,7 @@ export class Sync {
   sessionEnded = $state(false);
 
   private readonly snapshots = createEmitter<SnapshotApplied>();
+  private readonly objectsReplaced = createEmitter<ObjectsReplaced>();
   private readonly opsApplied = createEmitter<OpApplied>();
   private readonly opsIssued = createEmitter<SubmittedOp>();
   private readonly opsSettled = createEmitter<Settled>();
@@ -79,6 +86,8 @@ export class Sync {
   private readonly beckonsArrived = createEmitter<BeckonEvent>();
 
   readonly snapshot: Listenable<SnapshotApplied> = this.snapshots;
+  // Each snapshot's objects as they replace the model's, before any op of this seat it holds settles.
+  readonly replaced: Listenable<ObjectsReplaced> = this.objectsReplaced;
   readonly opApplied: Listenable<OpApplied> = this.opsApplied;
   // Each op this seat issues, as it joins the queue.
   readonly issued: Listenable<SubmittedOp> = this.opsIssued;
@@ -260,8 +269,10 @@ export class Sync {
 
   // A resync keeps the undo history: the server judges each step when it is undone or redone ([UNDO-20]).
   private snapshotArrived(snapshot: Snapshot): void {
+    const before = this.model.objects;
     applySnapshot(this.model, snapshot);
     this.meta = this.model.meta;
+    this.objectsReplaced.emit({ before, after: this.model.objects });
     this.outbox.resync(snapshot.seq);
     this.peers = this.model.peers;
     this.connection = "connected";

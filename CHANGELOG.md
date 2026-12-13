@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A half-typed size or label now stays with what you typed it for when you grab another tool.
 - A picture still uploading stays put when you trim a corner off the room it sits in, and stays put while the connection is down.
 - Esc on the open list of who's here just closes it, sparing your half-drawn room, ruler and selection, and Esc in a field or the help leaves it open.
+- A picture still uploading now behaves like any other: it stays put when anyone reshapes its room, leaves with the room that is deleted, and snaps back when the server turns down your move.
 
 ## [1.9.0] - 2026-12-10
 

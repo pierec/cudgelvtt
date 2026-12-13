@@ -6,7 +6,7 @@ import { applyOpEvent, createModel } from "../src/domain/model";
 import type { BoardObject, ObjectOpDraft, OpEvent, SubmittedOp } from "../src/domain/wire";
 import { createEmitter } from "../src/state/emitter";
 import { EDITS_PAUSED } from "../src/state/sync.svelte";
-import type { OpApplied, Settled, SnapshotApplied } from "../src/state/sync.svelte";
+import type { ObjectsReplaced, OpApplied, Settled, SnapshotApplied } from "../src/state/sync.svelte";
 
 export interface SentAction {
   opId: string;
@@ -18,6 +18,7 @@ export function fakeSync() {
   const model = createModel();
   const opApplied = createEmitter<OpApplied>();
   const snapshot = createEmitter<SnapshotApplied>();
+  const replaced = createEmitter<ObjectsReplaced>();
   const settled = createEmitter<Settled>();
   const actions: SentAction[] = [];
   const refusals: string[] = [];
@@ -28,6 +29,7 @@ export function fakeSync() {
     model,
     opApplied,
     snapshot,
+    replaced,
     settled,
     actions,
     refusals,
@@ -56,7 +58,9 @@ export function fakeSync() {
 
     // The chamber becomes `objects`, as a snapshot leaves it.
     snapshotOf(...objects: BoardObject[]): void {
+      const before = model.objects;
       model.objects = new Map(objects.map((object) => [object.id, object]));
+      replaced.emit({ before, after: model.objects });
       snapshot.emit({ ownName: "Alda" });
     },
 
@@ -75,3 +79,8 @@ export function fakeSync() {
 }
 
 export type FakeSync = ReturnType<typeof fakeSync>;
+
+// The model and the events of `sync` the image adds hear.
+export function imageAddEvents({ model, settled, opApplied, replaced }: FakeSync) {
+  return { model, settled, opApplied, replaced };
+}

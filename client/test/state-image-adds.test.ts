@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { droppedImageAdd } from "../src/domain/image-add";
+import { pastedImageAdd } from "../src/domain/image-add";
 import type { ImageSize } from "../src/domain/image-add";
 import { RECONNECT_DELAYS_MS, UPLOAD_UNANSWERED } from "../src/domain/sync";
 import type { Fetch, Upload } from "../src/domain/sync";
-import type { Snapshot, UploadedImage } from "../src/domain/wire";
+import type { ObjectOpDraft, OpEvent, Snapshot, UploadedImage } from "../src/domain/wire";
 import type { ImageItem } from "../src/render/layout";
 import { Board } from "../src/state/board.svelte";
 import { createChamber } from "../src/state/chamber.svelte";
@@ -13,12 +13,12 @@ import { IMAGE_UNREADABLE, IMAGE_UNSUPPORTED, ImageAdds, MARKER_DELAY_MS } from 
 import type { ImageAddAt } from "../src/state/image-adds.svelte";
 import { Selection } from "../src/state/selection.svelte";
 import { EDITS_PAUSED } from "../src/state/sync.svelte";
-import { objectsOf, room } from "./domain-fixtures";
-import { fakeSync } from "./state-fake-sync";
+import { frame, objectsOf, opEvent, room } from "./domain-fixtures";
+import { fakeSync, imageAddEvents } from "./state-fake-sync";
+import type { FakeSync } from "./state-fake-sync";
 import { fakeServer } from "./state-server";
 
 const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
-const placeAt = (size: ImageSize) => droppedImageAdd("i", size, { x: 150, y: 100 }, objectsOf(), 0);
 const WHERE: ImageAddAt = { id: "i", at: { x: 150, y: 100 }, placement: "drop", grid: () => 0 };
 const IMAGE: UploadedImage = { file: "a.png", natural_w: 400, natural_h: 200 };
 const png = (): Blob => new Blob([], { type: "image/png" });
@@ -29,7 +29,7 @@ function seated() {
   const selection = new Selection();
   const uploads: ((upload: Upload) => void)[] = [];
   const images: ImageAdds = new ImageAdds({
-    sync: { settled: sync.settled, refuse: sync.refuse, upload: () => new Promise((resolve) => void uploads.push(resolve)) },
+    sync: { ...imageAddEvents(sync), refuse: sync.refuse, upload: () => new Promise((resolve) => void uploads.push(resolve)) },
     board,
     selection,
     imageSize: async () => ({ width: 400, height: 200 }),
@@ -56,7 +56,7 @@ function seated() {
 
   const sentOps = () => sync.actions.map(({ ops }) => ops);
 
-  return { sync, board, images, selection, adding, sentOps };
+  return { sync, board, images, selection, edits, adding, sentOps };
 }
 
 // A whole chamber over a fake server, whose image uploads wait to be answered.
@@ -147,7 +147,7 @@ describe("a pending image add", () => {
     const { sync, board, images, adding } = seated();
     await adding();
 
-    images.move("i", { ...placeAt({ width: 400, height: 200 }), x: 170, y: 130 });
+    images.edit("i", { parent: "", x: 170, y: 130 });
 
     expect(board.shown.get("i")).toMatchObject({ x: 170, y: 130 });
     expect(sync.actions).toEqual([]);
@@ -157,7 +157,7 @@ describe("a pending image add", () => {
     const { images, adding, sentOps } = seated();
     const upload = await adding();
 
-    images.move("i", { ...placeAt({ width: 400, height: 200 }), x: 170, y: 130 });
+    images.edit("i", { parent: "", x: 170, y: 130 });
     await upload.answer({ uploaded: IMAGE });
 
     expect(sentOps()).toMatchObject([[{ type: "add", object: { id: "i", x: 170, y: 130, w: 100, h: 50 } }]]);
@@ -198,7 +198,7 @@ describe("a pending image add", () => {
   it("goes when its upload throws", async () => {
     const board = new Board(fakeSync(), textMeasure);
     const images = new ImageAdds({
-      sync: { settled: fakeSync().settled, refuse: () => {}, upload: () => Promise.reject(new Error("broken")) },
+      sync: { ...imageAddEvents(fakeSync()), refuse: () => {}, upload: () => Promise.reject(new Error("broken")) },
       board,
       selection: new Selection(),
       imageSize: async () => ({ width: 400, height: 200 }),
@@ -265,7 +265,7 @@ function seatedSlow(grid = 0) {
   const reads: { resolve: (size: ImageSize) => void; reject: (error: Error) => void }[] = [];
   const uploads: { resolve: (upload: Upload) => void; signal: AbortSignal | undefined }[] = [];
   const images: ImageAdds = new ImageAdds({
-    sync: { settled: sync.settled, refuse: sync.refuse, upload: (_file, signal) => new Promise((resolve) => void uploads.push({ resolve, signal })) },
+    sync: { ...imageAddEvents(sync), refuse: sync.refuse, upload: (_file, signal) => new Promise((resolve) => void uploads.push({ resolve, signal })) },
     board,
     selection,
     imageSize: () => new Promise((resolve, reject) => void reads.push({ resolve, reject })),
@@ -349,7 +349,7 @@ describe("an image add whose size is still unread", () => {
 
     void images.add([png()], where("paste"));
     waited();
-    images.move("i", { ...board.shown.get("i")!, x: 200, y: 200 });
+    images.edit("i", { parent: "", x: 200, y: 200 });
     await read();
 
     expect(board.shown.get("i")).toMatchObject({ x: 150, y: 175, w: 100, h: 50 });
@@ -504,7 +504,7 @@ describe("a copy made while an image add's op is not yet issued", () => {
     const { sync, board, images, selection, edits, where, read } = seatedSlow();
     void images.add([png()], where());
     await read();
-    images.move("i", { ...board.shown.get("i")!, parent: "r", x: 5, y: 5 });
+    images.edit("i", { parent: "r", x: 5, y: 5 });
     selection.select(["r"]);
 
     expect(edits.copySelection()?.objects.map(({ id }) => id)).toEqual(["r"]);
@@ -620,9 +620,8 @@ describe("an image add the member edits before its op is issued", () => {
     waited();
     edits.commitProps("i", { label: "Hall" });
     edits.reorderSelection(false);
-    const { z: _z, ...moved } = board.shown.get("i")!;
 
-    images.move("i", { ...moved, x: 300, y: 300 });
+    images.edit("i", { parent: "", x: 300, y: 300 });
 
     expect(board.shown.get("i")).toMatchObject({ x: 300, y: 300, props: { label: "Hall" } });
     expect(board.shown.get("i")!.z).toBeLessThan(board.shown.get("r")!.z);
@@ -669,5 +668,244 @@ describe("a gesture's update to an image add before its op is issued", () => {
 
     expect(sync.actions).toEqual([]);
     expect(board.shown.get("i")).toMatchObject({ parent: "", x: 10, y: 20, w: 0 });
+  });
+});
+
+// The action sent as `opId` was refused.
+function refuse(sync: FakeSync, opId: string): void {
+  const action = sync.actions.find((each) => each.opId === opId)!;
+  sync.settled.emit({ op: action.op, outcome: { refusal: "stale_object", unsent: false, ignored: false, seq: null } });
+}
+
+const RESIZE = { x: -10, y: -20, w: 60, h: 70 };
+const moveRoom = (patch: object): ObjectOpDraft => ({ type: "update", id: "r", kind: "room", patch });
+const moveImage = (patch: object): ObjectOpDraft => ({ type: "update", id: "i", kind: "image", patch });
+
+describe("an image add in a room before its op is issued", () => {
+  async function inRoom() {
+    const seat = seated();
+    const upload = await seat.adding();
+    seat.images.edit("i", { parent: "r", x: 5, y: 5 });
+
+    return { ...seat, upload };
+  }
+
+  it("stays in place in the world when another member resizes the room", async () => {
+    const { sync, board, upload, sentOps } = await inRoom();
+
+    sync.apply(opEvent(2, { op_id: "o", type: "update", id: "r", kind: "room", patch: RESIZE }));
+    expect(board.shown.get("i")).toMatchObject({ parent: "r", x: 15, y: 25 });
+
+    await upload.answer({ uploaded: IMAGE });
+    expect(sentOps()).toMatchObject([[{ type: "add", object: { parent: "r", x: 15, y: 25 } }]]);
+  });
+
+  it("stays in place when a resync snapshot shows the room resized", async () => {
+    const { sync, board } = await inRoom();
+
+    sync.snapshotOf(room("r", RESIZE.x, RESIZE.y, RESIZE.w, RESIZE.h));
+
+    expect(board.shown.get("i")).toMatchObject({ parent: "r", x: 15, y: 25 });
+  });
+
+  it("moves with the room another member moves", async () => {
+    const { sync, board } = await inRoom();
+
+    sync.apply(opEvent(2, { op_id: "o", type: "update", id: "r", kind: "room", patch: { x: 30, y: 30 } }));
+
+    expect(board.shown.get("i")).toMatchObject({ parent: "r", x: 5, y: 5 });
+  });
+
+  it("goes without a notice when another member deletes the room", async () => {
+    const { sync, board, images } = await inRoom();
+
+    sync.apply(opEvent(2, { op_id: "o", type: "delete", id: "r" }));
+
+    expect(images.count).toBe(0);
+    expect(board.shown.has("i")).toBe(false);
+    expect(sync.refusals).toEqual([]);
+  });
+
+  it("is released to the world where it is when another member deletes its frame", async () => {
+    const { sync, board, images } = await inRoom();
+    sync.snapshotOf(room("r", 0, 0, 40, 40), frame("f", 100, 50, 200, 200));
+    images.edit("i", { parent: "f", x: 5, y: 5 });
+
+    sync.apply(opEvent(2, { op_id: "o", type: "delete", id: "f" }));
+
+    expect(board.shown.get("i")).toMatchObject({ parent: "", x: 105, y: 55 });
+  });
+
+  it("shows an action's change until the action applies, then keeps it", async () => {
+    const { sync, board, edits, upload, sentOps } = await inRoom();
+
+    const opId = edits.send([moveRoom({ x: 50 }), moveImage({ parent: "", x: 300, y: 300 })])!;
+    expect(sentOps()).toEqual([[moveRoom({ x: 50 })]]);
+    expect(board.shown.get("i")).toMatchObject({ parent: "", x: 300, y: 300 });
+
+    sync.settle(opId);
+    expect(board.shown.get("i")).toMatchObject({ parent: "", x: 300, y: 300 });
+
+    await upload.answer({ uploaded: IMAGE });
+    expect(sentOps().at(-1)).toMatchObject([{ type: "add", object: { parent: "", x: 300, y: 300 } }]);
+  });
+
+  it("is left as it was when the action is refused, keeping a later change", async () => {
+    const { sync, board, edits, upload, sentOps } = await inRoom();
+    const opId = edits.send([moveRoom({ x: 50 }), moveImage({ parent: "", x: 300, y: 300 })])!;
+    edits.commitProps("i", { label: "Crypt map" });
+
+    refuse(sync, opId);
+    expect(board.shown.get("i")).toMatchObject({ parent: "r", x: 5, y: 5, props: { label: "Crypt map" } });
+
+    await upload.answer({ uploaded: IMAGE });
+    expect(sentOps().at(-1)).toMatchObject([{ type: "add", object: { parent: "r", x: 5, y: 5, props: { label: "Crypt map" } } }]);
+  });
+
+  it.each([
+    ["applied", (sync: FakeSync, opId: string) => sync.settle(opId)],
+    ["refused", refuse],
+  ])("keeps a drag made while an earlier action is unanswered, once that action is %s", async (_, answer) => {
+    const { sync, board, edits, upload, sentOps } = await inRoom();
+    const opId = edits.send([moveRoom({ x: 50 }), moveImage({ parent: "", x: 300, y: 300 })])!;
+
+    edits.send([moveImage({ parent: "", x: 400, y: 400, z: -1 })]);
+    expect(board.shown.get("i")).toMatchObject({ parent: "", x: 400, y: 400, z: -1 });
+
+    answer(sync, opId);
+    expect(board.shown.get("i")).toMatchObject({ parent: "", x: 400, y: 400, z: -1 });
+
+    await upload.answer({ uploaded: IMAGE });
+    expect(sentOps().at(-1)).toMatchObject([{ type: "add", object: { parent: "", x: 400, y: 400, z: -1 } }]);
+  });
+
+  it("gives a later action's change once an earlier one is answered, whatever order their answers come in", async () => {
+    const { sync, board, edits } = await inRoom();
+    const earlier = edits.send([moveRoom({ x: 50 }), moveImage({ parent: "", x: 300, y: 300 })])!;
+    const later = edits.send([moveRoom({ x: 60 }), moveImage({ parent: "", x: 400, y: 400 })])!;
+
+    sync.settle(later);
+    expect(board.shown.get("i")).toMatchObject({ x: 400, y: 400 });
+
+    refuse(sync, earlier);
+    expect(board.shown.get("i")).toMatchObject({ x: 400, y: 400 });
+  });
+
+  it("stays as it was when an applied action names a parent another member deleted first", async () => {
+    const { sync, board, edits, upload, sentOps } = await inRoom();
+    sync.snapshotOf(room("r", 0, 0, 40, 40), frame("f", 100, 50, 200, 200));
+    const opId = edits.send([moveRoom({ x: 50 }), moveImage({ parent: "f", x: 5, y: 5 })])!;
+
+    sync.apply(opEvent(2, { op_id: "o", type: "delete", id: "f" }));
+    sync.settle(opId);
+    expect(board.shown.get("i")).toMatchObject({ parent: "r", x: 5, y: 5 });
+
+    await upload.answer({ uploaded: IMAGE });
+    expect(sentOps().at(-1)).toMatchObject([{ type: "add", object: { parent: "r", x: 5, y: 5 } }]);
+  });
+
+  it("joins the frame this seat drew around it once the frame's add applies", async () => {
+    const { sync, board, edits } = await inRoom();
+    const drawn = frame("f", 100, 50, 200, 200);
+    const opId = edits.send([{ type: "add", object: drawn }, moveImage({ parent: "f", x: 5, y: 5 })])!;
+
+    sync.apply(opEvent(2, { op_id: opId, type: "add", object: drawn }, [], "me"), true);
+    sync.settle(opId);
+
+    expect(board.shown.get("i")).toMatchObject({ parent: "f", x: 5, y: 5 });
+  });
+
+  it("stays in place once, when this seat's resize is echoed before it settles", async () => {
+    const { sync, board, edits } = await inRoom();
+    const opId = edits.send([moveRoom(RESIZE), moveImage({ parent: "r", x: 15, y: 25 })])!;
+
+    sync.apply(opEvent(2, { op_id: opId, ...moveRoom(RESIZE) } as OpEvent["op"], [], "me"), true);
+    sync.settle(opId);
+
+    expect(board.shown.get("i")).toMatchObject({ parent: "r", x: 15, y: 25 });
+  });
+
+  it("goes as this seat's delete of the room is sent, and stays gone once it is refused", async () => {
+    const { sync, board, images, selection, edits } = await inRoom();
+    selection.select(["r"]);
+
+    edits.deleteSelection();
+    expect(images.count).toBe(0);
+    expect(board.shown.has("i")).toBe(false);
+
+    refuse(sync, sync.actions[0]!.opId);
+    expect(images.count).toBe(0);
+  });
+
+  it("stays when this seat's delete of the room is refused while edits are paused", async () => {
+    const { sync, board, images, selection, edits } = await inRoom();
+    selection.select(["r"]);
+    sync.editsPaused = true;
+
+    edits.deleteSelection();
+
+    expect(sync.refusals).toEqual([EDITS_PAUSED]);
+    expect(images.count).toBe(1);
+    expect(board.shown.get("i")).toMatchObject({ parent: "r", x: 5, y: 5 });
+  });
+});
+
+describe("a drag of an image add before its op is issued", () => {
+  it("shows the placeholder where the drag has it, which only the drag's update makes its own", async () => {
+    const { board, images, edits, adding } = seated();
+    await adding();
+    const box = board.shown.get("i")!;
+
+    images.drag("i", { ...box, x: 300, y: 300 });
+    expect(board.shown.get("i")).toMatchObject({ x: 300, y: 300 });
+
+    images.drag("i", null);
+    expect(board.shown.get("i")).toMatchObject({ x: 150, y: 100 });
+
+    edits.send([moveImage({ parent: "", x: 300, y: 300 })]);
+    expect(board.shown.get("i")).toMatchObject({ x: 300, y: 300 });
+  });
+
+  it("leaves a marker at its very paste point when the drag's update is refused while edits are paused", async () => {
+    const { sync, board, images, edits, where, waited, read } = seatedSlow(10);
+    void images.add([png()], where("paste"));
+    waited();
+
+    images.drag("i", { ...board.shown.get("i")!, x: 200, y: 200 });
+    images.drag("i", null);
+    sync.editsPaused = true;
+    edits.send([moveImage({ parent: "", x: 200, y: 200 })]);
+    sync.editsPaused = false;
+    await read();
+
+    const pasted = pastedImageAdd("i", { width: 400, height: 200 }, { x: 152, y: 103 }, objectsOf(room("r", 0, 0, 40, 40)), 10);
+    expect(board.shown.get("i")).toMatchObject({ x: pasted.x, y: pasted.y });
+  });
+});
+
+describe("an image add's marker in an action not yet answered", () => {
+  it("goes back to its point when the action is refused", () => {
+    const { sync, board, images, edits, where, waited } = seatedSlow();
+    void images.add([png()], where());
+    waited();
+
+    const opId = edits.send([moveRoom({ x: 50 }), moveImage({ parent: "", x: 200, y: 200 })])!;
+    expect(board.shown.get("i")).toMatchObject({ x: 200, y: 200 });
+
+    refuse(sync, opId);
+    expect(board.shown.get("i")).toMatchObject({ x: 152, y: 103 });
+  });
+
+  it("places its box from where the action takes it", async () => {
+    const { sync, board, images, edits, where, waited, read } = seatedSlow();
+    void images.add([png()], where());
+    waited();
+    const opId = edits.send([moveRoom({ x: 50 }), moveImage({ parent: "", x: 200, y: 200 })])!;
+
+    await read();
+    expect(board.shown.get("i")).toMatchObject({ x: 200, y: 200, w: 100, h: 50 });
+
+    sync.settle(opId);
+    expect(board.shown.get("i")).toMatchObject({ x: 200, y: 200, w: 100, h: 50 });
   });
 });

@@ -3,10 +3,10 @@
 // replace the local pixels in props, never in the shown box ([UI-24q]).
 
 import { pasted } from "./clipboard";
-import { dropPatch, gridPoint, snapPeriod } from "./geometry";
+import { anchorKeepingPatches, dropPatch, gridPoint, snapPeriod, worldAnchor } from "./geometry";
 import type { Objects } from "./geometry";
 import { newImage } from "./model";
-import type { NewObject, Point, UploadedImage } from "./wire";
+import type { BoardObject, NewObject, ObjectPatch, Point, UploadedImage } from "./wire";
 
 export interface ImageSize {
   width: number;
@@ -47,4 +47,41 @@ export function pastedImageAdd(id: string, size: ImageSize, at: Point | null, ob
 
 export function issuedImageAdd(placeholder: NewObject, uploaded: UploadedImage): NewObject {
   return { ...placeholder, props: { ...placeholder.props, file: uploaded.file, natural_w: uploaded.natural_w, natural_h: uploaded.natural_h } } as NewObject;
+}
+
+// What a change of the room, hex or frame holding a placeholder does to it: a patch, or its deletion.
+export type ContainerChange = { patch: ObjectPatch } | { deleted: true } | null;
+
+// What the committed objects going from `before` to `after` does to `placeholder` through the container holding it, as
+// it would do to the image had it been added, since no op can name it ([UI-5q]). A resize or polygon edit keeps it
+// where it is in the world, offset against the moved anchor ([ROOM-7b]); a container both moved and reshaped counts as
+// reshaped. A frame's delete releases it to the world where it is ([FRAME-7]), and a room's or hex's delete takes it
+// along ([ROOM-6c]). A move carries it through its parent and needs nothing, so neither does anything else: null.
+export function containerChange(placeholder: NewObject, before: Objects, after: Objects): ContainerChange {
+  const was = before.get(placeholder.parent);
+  if (!was) {
+    return null;
+  }
+
+  const now = after.get(was.id);
+  if (!now) {
+    return was.kind === "frame" ? { patch: { parent: "", ...worldAnchor(placeholder, before) } } : { deleted: true };
+  }
+
+  if (!reshaped(was, now)) {
+    return null;
+  }
+
+  const objects = new Map(before).set(placeholder.id, placeholder as BoardObject);
+  const patch = anchorKeepingPatches(was, { parent: now.parent, x: now.x, y: now.y }, objects).get(placeholder.id);
+
+  return patch ? { patch } : null;
+}
+
+function reshaped(was: BoardObject, now: BoardObject): boolean {
+  return was.w !== now.w || was.h !== now.h || JSON.stringify(pointsOf(was)) !== JSON.stringify(pointsOf(now));
+}
+
+function pointsOf(object: BoardObject): unknown {
+  return (object.props as { points?: unknown }).points;
 }

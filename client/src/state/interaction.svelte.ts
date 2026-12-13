@@ -41,7 +41,7 @@ export interface InteractionPieces {
   board: Pick<Board, "shown" | "renderList" | "entryOf" | "view" | "scale" | "dotRadius" | "changeView" | "boardWithout" | "holdPreview" | "refresh">;
   selection: Pick<Selection, "ids" | "select">;
   edits: Pick<Edits, "send">;
-  images: Pick<ImageAdds, "add" | "isPlaceholder" | "move">;
+  images: Pick<ImageAdds, "add" | "isPlaceholder" | "drag">;
   beckons: Pick<Beckons, "send">;
 }
 
@@ -270,6 +270,7 @@ export class Interaction {
   abandon(): void {
     if (this.#gesture) {
       this.moved ||= this.panning;
+      this.#gesture.abandon?.();
       this.endGesture([], NO_MODIFIERS);
     }
   }
@@ -418,7 +419,7 @@ export class Interaction {
       beckon: (target) => beckons.send(target),
       changeView: (change) => board.changeView(change),
       isImageAdd: (id) => images.isPlaceholder(id),
-      moveImageAdd: (id, object) => images.move(id, object),
+      dragImageAdd: (id, object) => images.drag(id, object),
       boardWithout: (preview) => board.boardWithout(preview),
     };
   }

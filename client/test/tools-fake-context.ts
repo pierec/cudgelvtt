@@ -1,6 +1,6 @@
 // A fake `ToolContext` for the tools' tests: a board of the given objects laid out at 100%, with the previews the test
-// shows over it, and every command the tools give recorded in order. A placeholder moved before issue is shown where
-// it was moved, as the image adds would show it.
+// shows over it, and every command the tools give recorded in order. A placeholder dragged before issue is shown where
+// the drag has it until the drag ends, as the image adds would show it.
 
 import { SQUARE_GUIDE } from "../src/domain/geometry";
 import type { Objects } from "../src/domain/geometry";
@@ -27,7 +27,7 @@ export interface FakeContextOptions {
 export type Command =
   | { name: "select"; ids: readonly string[] }
   | { name: "beckon"; target: BeckonTarget }
-  | { name: "moveImageAdd"; id: string; object: NewObject };
+  | { name: "dragImageAdd"; id: string; object: NewObject | null };
 
 export function fakeContext(objects: readonly BoardObject[], { selection = [], grid = 0, style = {} }: FakeContextOptions = {}) {
   const committed = objectsOf(...objects);
@@ -36,6 +36,7 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
   let selected = [...selection];
   let view: View = createView();
   const imageAdds = new Map<string, Preview>();
+  const placeholders = new Map<string, NewObject>();
   const markers = new Map<string, MarkerLook>();
 
   const shown = (): Objects => previewedObjects(committed, previews);
@@ -44,6 +45,7 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
   function holdImageAdd(placeholder: NewObject): Preview {
     const preview = createPreview();
     preview.adds.set(placeholder.id, placeholder);
+    placeholders.set(placeholder.id, placeholder);
     previews.push(preview);
     imageAdds.set(placeholder.id, preview);
     selected = [placeholder.id];
@@ -84,9 +86,9 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
       view = changed;
     },
     isImageAdd: (id) => imageAdds.has(id),
-    moveImageAdd(id, object) {
-      imageAdds.get(id)?.adds.set(id, object);
-      commands.push({ name: "moveImageAdd", id, object });
+    dragImageAdd(id, object) {
+      imageAdds.get(id)?.adds.set(id, object ?? placeholders.get(id)!);
+      commands.push({ name: "dragImageAdd", id, object });
     },
     boardWithout: (preview) =>
       previewedObjects(
@@ -105,15 +107,16 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
     // Shows `placeholder` as an image still uploading, selected.
     holdImageAdd: (placeholder: NewObject): void => void holdImageAdd(placeholder),
     // Shows `marker` as the drop-point marker of an image whose size is still unread, selected; `read` turns it into
-    // `box`, as its size arriving would.
+    // `box`, as its size arriving would, shown at `dragged` while a drag of it is under way.
     holdImageMarker(marker: NewObject, placement: ImagePlacement) {
       const preview = holdImageAdd(marker);
       markers.set(marker.id, { placement, pulsing: false });
 
       return {
-        read(box: NewObject) {
+        read(box: NewObject, dragged: NewObject = box) {
           markers.delete(box.id);
-          preview.adds.set(box.id, box);
+          placeholders.set(box.id, box);
+          preview.adds.set(box.id, dragged);
         },
       };
     },
