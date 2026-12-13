@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 799/799. Scenarios passing: 1570/1570.
+IDs green: 802/802. Scenarios passing: 1577/1577.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -45,6 +45,8 @@ IDs green: 799/799. Scenarios passing: 1570/1570.
 | PRES-2 | GREEN | 1 | ui |
 | PRES-2b | GREEN | 2 | ui |
 | PRES-2c | GREEN | 2 | ui |
+| PRES-2d | GREEN | 5 | ui |
+| PRES-2e | GREEN | 2 | ui |
 | PRES-3 | GREEN | 3 | http |
 | PRES-5 | GREEN | 3 | http |
 | PRES-6 | GREEN | 1 | http |
@@ -581,7 +583,7 @@ IDs green: 799/799. Scenarios passing: 1570/1570.
 | UI-27 | GREEN | 2 | ui |
 | UI-27b | GREEN | 6 | ui |
 | UI-27c | GREEN | 1 | ui |
-| UI-27d | GREEN | 2 | ui |
+| UI-27d | GREEN | 3 | ui |
 | UI-28 | GREEN | 4 | ui |
 | UI-28b | GREEN | 2 | ui |
 | UI-28c | GREEN | 6 | ui |
@@ -628,7 +630,7 @@ IDs green: 799/799. Scenarios passing: 1570/1570.
 | UI-34n | GREEN | 3 | ui |
 | UI-34o | GREEN | 2 | ui |
 | UI-34p | GREEN | 2 | ui |
-| UI-35 | GREEN | 6 | ui |
+| UI-35 | GREEN | 7 | ui |
 | UI-35b | GREEN | 3 | ui |
 | UI-36 | GREEN | 6 | ui |
 | UI-36b | GREEN | 1 | ui |
@@ -780,15 +782,16 @@ IDs green: 799/799. Scenarios passing: 1570/1570.
 | UI-96g | GREEN | 1 | ui |
 | UI-96h | GREEN | 1 | ui |
 | UI-96i | GREEN | 2 | ui |
-| UI-97 | GREEN | 4 | ui |
+| UI-97 | GREEN | 6 | ui |
 | UI-97b | GREEN | 4 | ui |
+| UI-97c | GREEN | 1 | ui |
 | UI-98 | GREEN | 5 | ui |
 | UI-98b | GREEN | 4 | ui |
 | UI-98c | GREEN | 3 | ui |
 | UI-98d | GREEN | 7 | ui |
 | UI-98e | GREEN | 2 | ui |
 | UI-98f | GREEN | 1 | ui |
-| UI-98g | GREEN | 2 | ui |
+| UI-98g | GREEN | 3 | ui |
 | UI-98h | GREEN | 1 | ui |
 | UI-98i | GREEN | 1 | ui |
 | UI-99 | GREEN | 3 | ui |
@@ -1473,6 +1476,12 @@ IDs green: 799/799. Scenarios passing: 1570/1570.
 | pres.feature | The roster lists connected members | PASS |
 | pres.feature | Clicking the count again closes the roster | PASS |
 | pres.feature | Esc closes the roster | PASS |
+| pres.feature | Esc that closes the roster keeps the selection | PASS |
+| pres.feature | The next Esc after the roster closes clears the selection | PASS |
+| pres.feature | Esc that closes the roster keeps the polygon being drawn | PASS |
+| pres.feature | Esc that closes the roster keeps the ruler measurement | PASS |
+| pres.feature | Esc in the chamber name field leaves the roster open | PASS |
+| pres.feature | Esc in the help leaves the roster open | PASS |
 | pres.feature | A new connection announces a join | PASS |
 | pres.feature | A closed connection announces a leave | PASS |
 | pres.feature | A second connection announces nothing | PASS |
@@ -2238,6 +2247,7 @@ IDs green: 799/799. Scenarios passing: 1570/1570.
 | ui.feature | The help explains dropping an image | PASS |
 | ui.feature | The help explains pasting an image | PASS |
 | ui.feature | Esc clears selection without changing the active tool | PASS |
+| ui.feature | Holding Esc over the open roster keeps the polygon being drawn | PASS |
 | ui.feature | Esc closes the help | PASS |
 | ui.feature | The close button closes the help | PASS |
 | ui.feature | The help shows the build's version | PASS |
