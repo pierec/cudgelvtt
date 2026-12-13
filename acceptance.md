@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 802/802. Scenarios passing: 1577/1577.
+IDs green: 802/802. Scenarios passing: 1590/1590.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -162,12 +162,12 @@ IDs green: 802/802. Scenarios passing: 1577/1577.
 | ROOM-3d | GREEN | 3 | ui |
 | ROOM-3e | GREEN | 4 | http, ui |
 | ROOM-4 | GREEN | 5 | http, ui |
-| ROOM-5 | GREEN | 5 | http, ui |
-| ROOM-6c | GREEN | 11 | http, ui |
+| ROOM-5 | GREEN | 6 | http, ui |
+| ROOM-6c | GREEN | 12 | http, ui |
 | ROOM-6d | GREEN | 4 | http, ui |
 | ROOM-6e | GREEN | 1 | http |
 | ROOM-7 | GREEN | 1 | http |
-| ROOM-7b | GREEN | 9 | ui |
+| ROOM-7b | GREEN | 11 | ui |
 | ROOM-8 | GREEN | 3 | ui |
 | ROOM-8b | GREEN | 3 | ui |
 | ROOM-10b | GREEN | 1 | ui |
@@ -177,12 +177,12 @@ IDs green: 802/802. Scenarios passing: 1577/1577.
 | FRAME-3 | GREEN | 3 | ui |
 | FRAME-3b | GREEN | 3 | ui |
 | FRAME-3c | GREEN | 1 | ui |
-| FRAME-4 | GREEN | 5 | ui |
+| FRAME-4 | GREEN | 7 | ui |
 | FRAME-4b | GREEN | 2 | ui |
 | FRAME-4c | GREEN | 1 | ui |
 | FRAME-5 | GREEN | 3 | ui |
 | FRAME-6 | GREEN | 2 | http, ui |
-| FRAME-7 | GREEN | 5 | http, ui |
+| FRAME-7 | GREEN | 6 | http, ui |
 | FRAME-7b | GREEN | 3 | http |
 | FRAME-8 | GREEN | 2 | ui |
 | FRAME-9 | GREEN | 2 | ui |
@@ -311,7 +311,7 @@ IDs green: 802/802. Scenarios passing: 1577/1577.
 | SYNC-14b | GREEN | 1 | ui |
 | SYNC-14c | GREEN | 1 | ui |
 | SYNC-14d | GREEN | 1 | ui |
-| SYNC-15 | GREEN | 12 | ui |
+| SYNC-15 | GREEN | 13 | ui |
 | SYNC-15b | GREEN | 1 | ui |
 | SYNC-15c | GREEN | 2 | ui |
 | SYNC-15d | GREEN | 1 | ui |
@@ -486,7 +486,7 @@ IDs green: 802/802. Scenarios passing: 1577/1577.
 | UI-5d | GREEN | 2 | ui |
 | UI-5e | GREEN | 1 | ui |
 | UI-5g | GREEN | 5 | ui |
-| UI-5h | GREEN | 4 | ui |
+| UI-5h | GREEN | 5 | ui |
 | UI-5i | GREEN | 1 | ui |
 | UI-5j | GREEN | 2 | ui |
 | UI-5k | GREEN | 1 | ui |
@@ -495,16 +495,16 @@ IDs green: 802/802. Scenarios passing: 1577/1577.
 | UI-5n | GREEN | 1 | ui |
 | UI-5o | GREEN | 2 | ui |
 | UI-5p | GREEN | 1 | ui |
-| UI-5q | GREEN | 1 | ui |
-| UI-5r | GREEN | 3 | ui |
-| UI-5s | GREEN | 2 | ui |
+| UI-5q | GREEN | 13 | ui |
+| UI-5r | GREEN | 4 | ui |
+| UI-5s | GREEN | 3 | ui |
 | UI-7 | GREEN | 2 | ui |
 | UI-7d | GREEN | 2 | ui |
 | UI-7c | GREEN | 7 | ui |
 | UI-68 | GREEN | 5 | ui |
 | UI-68b | GREEN | 1 | ui |
 | UI-68c | GREEN | 1 | ui |
-| UI-7b | GREEN | 7 | ui |
+| UI-7b | GREEN | 8 | ui |
 | UI-8 | GREEN | 3 | ui |
 | UI-8b | GREEN | 13 | ui |
 | UI-8c | GREEN | 7 | ui |
@@ -634,7 +634,7 @@ IDs green: 802/802. Scenarios passing: 1577/1577.
 | UI-35b | GREEN | 3 | ui |
 | UI-36 | GREEN | 6 | ui |
 | UI-36b | GREEN | 1 | ui |
-| UI-37 | GREEN | 1 | ui |
+| UI-37 | GREEN | 3 | ui |
 | UI-37b | GREEN | 2 | ui |
 | UI-37c | GREEN | 3 | ui |
 | UI-37d | GREEN | 1 | ui |
@@ -801,7 +801,7 @@ IDs green: 802/802. Scenarios passing: 1577/1577.
 | UI-99e | GREEN | 2 | ui |
 | UI-99f | GREEN | 1 | ui |
 | UI-99g | GREEN | 2 | ui |
-| UI-99h | GREEN | 4 | ui |
+| UI-99h | GREEN | 5 | ui |
 | UI-99i | GREEN | 1 | ui |
 | UI-99j | GREEN | 1 | ui |
 | UI-99k | GREEN | 1 | ui |
@@ -1843,9 +1843,22 @@ IDs green: 802/802. Scenarios passing: 1577/1577.
 | ui.feature | A label dragged on a pending image travels in its add | PASS |
 | ui.feature | Sending a pending image to the back travels in its add | PASS |
 | ui.feature | Removing a polygon room's vertex leaves a pending image in place | PASS |
+| ui.feature | Another member's resize leaves a pending image in place | PASS |
+| ui.feature | A resize seen in a resync snapshot leaves a pending image in place | PASS |
+| ui.feature | Another member's move carries a pending image | PASS |
+| ui.feature | Another member's delete of a room cancels a pending image in it | PASS |
+| ui.feature | Deleting a room cancels a pending image in it | PASS |
+| ui.feature | A refused room delete leaves a pending image cancelled | PASS |
+| ui.feature | Another member's delete of a frame leaves a pending image in place | PASS |
+| ui.feature | A resize the server refuses leaves a pending image in place | PASS |
+| ui.feature | A group move the server refuses puts a pending image back | PASS |
+| ui.feature | A frame the server refuses leaves a pending image in place | PASS |
+| ui.feature | A pending image moved with a group travels in its add | PASS |
+| ui.feature | A frame drawn around a pending image takes it in its add | PASS |
 | ui.feature | A resize refused while edits are paused leaves a pending image in place | PASS |
 | ui.feature | A label typed on a pending image while edits are paused is refused | PASS |
 | ui.feature | A pending image dragged while edits are paused snaps back | PASS |
+| ui.feature | A marker drag refused while edits are paused keeps the paste point | PASS |
 | ui.feature | A pending image deleted while edits are paused is cancelled | PASS |
 | ui.feature | Deleting a pending image with a note while edits are paused cancels only the image | PASS |
 | ui.feature | Copying a pending image keeps the earlier copy | PASS |
