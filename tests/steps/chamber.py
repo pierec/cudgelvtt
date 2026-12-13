@@ -1973,6 +1973,10 @@ class Chamber:
     def open_help(self) -> None:
         self.loc("help").click()
 
+    def open_help_from_keyboard(self) -> None:
+        """Press Enter on the focused help button, so no pointer press lands outside an open roster."""
+        self.loc("help").press("Enter")
+
     def close_help(self) -> None:
         self.loc("help_close").click()
 
@@ -2001,6 +2005,12 @@ class Chamber:
 
     def chamber_name(self) -> str:
         return self.loc("chamber_name").input_value()
+
+    def focus_chamber_name(self) -> None:
+        """Give the chamber name field the keyboard focus as Tab would, with no pointer press outside an open roster."""
+        field = self.loc("chamber_name")
+        field.focus()
+        expect(field).to_be_focused()
 
     def rename_chamber(self, name: str) -> None:
         field = self.loc("chamber_name")

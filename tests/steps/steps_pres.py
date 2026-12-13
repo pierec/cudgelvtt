@@ -113,6 +113,14 @@ def _(vtt: Vtt, who: str):
     assert not page.roster_open(), f"{who}'s roster is open"
 
 
+@then(rx("{who}'s roster is open", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = vtt.chamber_page(who)
+    page.barrier()
+    assert page.roster_count() is not None, f"{who}'s top bar has no \"N connected\" button"
+    assert page.roster_open(), f"{who}'s roster is closed"
+
+
 @given(rx("{who} opened the roster", who=WHO()))
 @when(rx("{who} opens the roster", who=WHO()))
 def _(vtt: Vtt, who: str):

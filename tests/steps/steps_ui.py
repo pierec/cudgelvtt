@@ -522,9 +522,9 @@ def _(vtt: Vtt, who: str, key: str):
     page_of(vtt, who).press_key(f"Control+{key.lower()}")
 
 
-@when(rx("{who} holds the {key} key down until it repeats", who=WHO(), key=ENUM("key", SNAP_KEY)))
+@when(rx("{who} holds the {key} key down until it repeats", who=WHO(), key=ENUM("key", SNAP_KEY, "Esc")))
 def _(vtt: Vtt, who: str, key: str):
-    page_of(vtt, who).hold_key(key.lower(), REPEATED_KEY_DOWNS)
+    page_of(vtt, who).hold_key("Escape" if key == "Esc" else key.lower(), REPEATED_KEY_DOWNS)
 
 
 @when(rx("{who} holds the Z key down", who=WHO()))
@@ -2935,6 +2935,18 @@ def help_page(vtt: Vtt, who: str) -> Chamber:
 @given(rx("{who} opened the help", who=WHO()))
 def _(vtt: Vtt, who: str):
     help_page(vtt, who)
+
+
+@given(rx("{who} opened the help from the keyboard", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page = page_of(vtt, who)
+    page.open_help_from_keyboard()
+    expect_eventually(page.help_visible, RECEIVE_SECONDS, f"{who}'s help opening from the keyboard")
+
+
+@given(rx("{who} moved the keyboard focus to the chamber name field", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).focus_chamber_name()
 
 
 @when(rx("{who} clicks the help button", who=WHO()))
