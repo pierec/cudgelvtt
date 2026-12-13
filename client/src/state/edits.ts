@@ -129,6 +129,12 @@ export class Edits {
     return opId;
   }
 
+  // Announces why a gesture was refused before it came to any op; while edits are paused the paused notice shows
+  // instead ([SYNC-15d]).
+  refuse(code: string): void {
+    this.sync.refuse(this.sync.editsPaused ? EDITS_PAUSED : code);
+  }
+
   // Brings the selection above everything else, or sends it below, with a `z` patch per object in one action
   // ([OBJ-4d], [SYNC-12]).
   reorderSelection(toFront: boolean): void {

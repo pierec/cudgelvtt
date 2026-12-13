@@ -298,6 +298,99 @@ describe("the select tool's gestures", () => {
   });
 });
 
+describe("a line end released on a pending image", () => {
+  // With a `z` of its own, as one sent back has ([UI-5l]), so another object can be above it.
+  const image = { ...droppedImageAdd("i", { width: 400, height: 200 }, { x: 100, y: 100 }, objectsOf(), 0), z: 1 };
+  const onImage = { x: 150, y: 125 };
+  const nearImage = { x: 203, y: 125 };
+  const away = { x: 40, y: 40 };
+  const refusal = { name: "refuseImageAttach" };
+
+  function pending(...objects: Parameters<typeof fakeContext>[0]): Fake {
+    const fake = fakeContext(objects);
+    fake.holdImageAdd(image);
+
+    return fake;
+  }
+
+  function drawn(fake: Fake, from: Point, to: Point) {
+    return drag(fake, "line", from, to).release(NO_MODIFIERS);
+  }
+
+  it.each([
+    ["its last end", away, onImage],
+    ["its first end", onImage, away],
+    ["both ends", onImage, { x: 120, y: 110 }],
+    ["its last end within snap reach", away, nearImage],
+  ])("refuses a drawn line with %s on the image", (_case, from, to) => {
+    const fake = pending();
+
+    expect(drawn(fake, from, to)).toEqual([]);
+    expect(fake.commands).toEqual([refusal]);
+    expect(fake.ctx.selection).toEqual(["i"]);
+  });
+
+  it("draws nothing and refuses nothing for a click without a drag", () => {
+    const fake = pending();
+
+    expect(drag(fake, "line", onImage).release(NO_MODIFIERS)).toEqual([]);
+    expect(fake.commands).toEqual([]);
+  });
+
+  it("does not attach to what is beneath the image instead", () => {
+    const fake = pending(room("r", 0, 0, 300, 300));
+
+    expect(drawn(fake, { x: 20, y: 20 }, onImage)).toEqual([]);
+    expect(fake.commands).toEqual([refusal]);
+  });
+
+  it.each([
+    ["over the image under the pointer", note("n", 140, 115, { w: 20, h: 20, z: 5 }), onImage],
+    ["nearer than the image", note("n", 204, 115, { w: 20, h: 20 }), nearImage],
+  ])("attaches to an object %s", (_case, other, to) => {
+    const fake = pending(other);
+
+    expect(drawn(fake, away, to)).toMatchObject([{ type: "add", object: { props: { points: [{}, { object: "n" }] } } }]);
+    expect(fake.commands).toEqual([]);
+  });
+
+  function selectedRope(): Fake {
+    const fake = pending(line("l", 40, 40, [{ dx: 0, dy: 0 }, { dx: 20, dy: 0 }]));
+    fake.ctx.select(["l"]);
+    fake.commands.length = 0;
+
+    return fake;
+  }
+
+  it.each([
+    ["on the image", onImage],
+    ["within snap reach of the image", nearImage],
+  ])("refuses a line end dragged %s", (_case, to) => {
+    const fake = selectedRope();
+    const gesture = drag(fake, "select", { x: 60, y: 40 }, to);
+
+    expect(gesture.release(NO_MODIFIERS)).toEqual([]);
+    expect(fake.commands).toEqual([refusal]);
+    expect(fake.ctx.selection).toEqual(["l"]);
+  });
+
+  it("refuses nothing for an end dragged over the image and back to where it was", () => {
+    const fake = selectedRope();
+    const gesture = drag(fake, "select", { x: 60, y: 40 }, onImage, { x: 60, y: 40 });
+
+    expect(gesture.release(NO_MODIFIERS)).toEqual([]);
+    expect(fake.commands).toEqual([]);
+  });
+
+  it("leaves the ruler snapping to the image", () => {
+    const fake = pending();
+    const measuring = TOOL_BEHAVIORS.ruler.click({ ...fake.ctx, grid: () => 10 }, onImage, NO_MODIFIERS);
+
+    expect(measuring.mode?.overlay({ ...fake.ctx, grid: () => 10 }).ruler?.from).toEqual({ x: 150, y: 125 });
+    expect(fake.commands).not.toContainEqual(refusal);
+  });
+});
+
 describe("moving and resizing a hex", () => {
   const keep = frame("keep", 80, 90, 300, 300);
   const tile = { ...newHex("tile", { x: 40, y: 50 }, {}), z: 1, parent: keep.id };

@@ -50,6 +50,8 @@ export interface ToolContext {
   isImageAdd(id: string): boolean;
   // Shows the placeholder where a drag before issue has it, until `null` ends the drag ([UI-5e]).
   dragImageAdd(id: string, object: NewObject | null): void;
+  // Announces that no line end can attach to an image still uploading, or that edits are paused ([UI-5t], [SYNC-15d]).
+  refuseImageAttach(): void;
   boardWithout(preview: Preview): Objects;
 }
 

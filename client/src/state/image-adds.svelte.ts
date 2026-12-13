@@ -49,6 +49,8 @@ export const MARKER_DELAY_MS = 120;
 export const IMAGE_UNREADABLE = "image_unreadable";
 // A drop or paste carrying files, none of a type the board can add ([UI-5o]).
 export const IMAGE_UNSUPPORTED = "image_unsupported";
+// A line end released on an image whose add op is not yet issued ([UI-5t]).
+export const IMAGE_UPLOADING = "image_uploading";
 
 // What the member changed on an add before its op is issued: the props they set and the `z` they gave, which its
 // marker, its box and its add op all carry ([UI-5l]).

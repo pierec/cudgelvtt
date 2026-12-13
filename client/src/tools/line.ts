@@ -7,6 +7,7 @@ import { newId } from "../domain/sync";
 import type { Point } from "../domain/wire";
 import { selectWithTool } from "./clicks";
 import type { Gesture, ToolContext } from "./context";
+import { refusedOnImageAdd } from "./gestures";
 import { landed } from "./landing";
 import type { ToolBehavior } from "./tool";
 
@@ -32,6 +33,10 @@ function lineGesture(ctx: ToolContext, pressed: Point): Gesture {
     },
 
     release() {
+      if (stroke.length > 1 && refusedOnImageAdd(ctx, [pressed, stroke[stroke.length - 1]!])) {
+        return [];
+      }
+
       const drawn = newLine(id, stroke, ctx.shown, reach, grid, tolerance, ctx.toolStyle(), ctx.dotRadius());
       if (!drawn) {
         return [];

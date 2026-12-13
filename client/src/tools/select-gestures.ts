@@ -14,13 +14,13 @@ import { updateOf } from "../domain/wire";
 import type { RenderItem } from "../render/layout";
 import { HANDLE_REACH } from "../render/pick";
 import type { Gesture, ToolContext } from "./context";
-import { editGesture, selectUnlessSelected, sizeShown } from "./gestures";
+import { editGesture, refusedOnImageAdd, selectUnlessSelected, sizeShown } from "./gestures";
 import { entryUnder, labelEntryUnder, lineBendUnder, lineEndUnder, polygonHandleUnder, resizeHandleUnder, selectedFrameInteriorUnder, selectedLabelUnder } from "./handles";
 import { landed } from "./landing";
 
 // Dragging an end of the selected line attaches it to the object it is released over or near, or leaves it Free
 // where it is dropped ([LINE-5], [LINE-5b], [LINE-5c]); the release parents the line by where its ends then lie
-// ([LINE-7]).
+// ([LINE-7]). A release that would attach it to an image still uploading comes to nothing ([UI-5t]).
 function lineEndGesture(ctx: ToolContext, pressed: Point): Gesture | null {
   const end = lineEndUnder(ctx, pressed);
   if (!end) {
@@ -30,10 +30,12 @@ function lineEndGesture(ctx: ToolContext, pressed: Point): Gesture | null {
   const grid = ctx.grid();
   const reach = ATTACH_REACH;
   const grab = { x: pressed.x - end.at.x, y: pressed.y - end.at.y };
+  const pointerAt = (carried: Point): Point => ({ x: carried.x + grab.x, y: carried.y + grab.y });
+  let refused = false;
 
   function draggedTo(basis: BoardObject, carried: Point): ObjectPatch {
     const props = basis.props as LineProps;
-    const pointer = { x: carried.x + grab.x, y: carried.y + grab.y };
+    const pointer = pointerAt(carried);
     const moved = lineEndAt(worldAnchor(basis, ctx.shown), pointer, carried, ctx.shown, reach, grid, ctx.dotRadius());
 
     if (sameLineEnd(moved, props.points[end!.index])) {
@@ -44,13 +46,25 @@ function lineEndGesture(ctx: ToolContext, pressed: Point): Gesture | null {
   }
 
   function releasedAt(basis: BoardObject, carried: Point): ObjectPatch {
+    refused = refusedOnImageAdd(ctx, [pointerAt(carried)]);
+
     const values = draggedTo(basis, carried);
     const line = { ...basis, ...values } as LineObject;
 
     return { ...values, ...lineParentPatch(line, ctx.shown) };
   }
 
-  return editGesture(ctx, pressed, end.line, end.at, ["props"], draggedTo, releasedAt);
+  const gesture = editGesture(ctx, pressed, end.line, end.at, ["props"], draggedTo, releasedAt);
+
+  return {
+    ...gesture,
+
+    release(mods) {
+      const issued = gesture.release(mods);
+
+      return refused ? [] : issued;
+    },
+  };
 }
 
 // Dragging a bend handle of the selected line moves that bend, and dragging the handle in the middle of a span

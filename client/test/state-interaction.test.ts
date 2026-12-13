@@ -6,7 +6,7 @@ import { screenToWorld, zoomByFactor } from "../src/domain/view";
 import type { BeckonTarget, HexObject, Point } from "../src/domain/wire";
 import { Board } from "../src/state/board.svelte";
 import { Edits } from "../src/state/edits";
-import { IMAGE_UNSUPPORTED, ImageAdds } from "../src/state/image-adds.svelte";
+import { IMAGE_UNSUPPORTED, IMAGE_UPLOADING, ImageAdds } from "../src/state/image-adds.svelte";
 import { Interaction } from "../src/state/interaction.svelte";
 import { Selection } from "../src/state/selection.svelte";
 import { EDITS_PAUSED } from "../src/state/sync.svelte";
@@ -463,6 +463,22 @@ describe("the interaction", () => {
 
       expect(board.shown.get(id)).toMatchObject({ x: 100, y: 100, w: 100, h: 50 });
       expect(sync.refusals).toEqual([EDITS_PAUSED]);
+    });
+
+    it.each([
+      ["the image is still uploading", false, IMAGE_UPLOADING],
+      ["edits are paused, while they are", true, EDITS_PAUSED],
+    ])("refuses a line drawn onto the placeholder, saying %s", (_case, paused, code) => {
+      interaction.selectTool("line");
+      sync.editsPaused = paused;
+
+      drag({ x: 300, y: 300 }, { x: 150, y: 125 });
+
+      expect(sync.refusals).toEqual([code]);
+      expect(sync.actions).toEqual([]);
+      expect(interaction.tool).toBe("line");
+      expect(selection.ids).toEqual([id]);
+      expect([...board.shown.values()].map((object) => object.kind).sort()).toEqual(["image", "room"]);
     });
   });
 

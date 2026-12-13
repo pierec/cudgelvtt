@@ -2,6 +2,7 @@
 // tool draws, and the size readout shown while drawing or resizing.
 
 import { gridPoint, snapPeriod, worldAnchor } from "../domain/geometry";
+import { ATTACH_REACH, attachmentAt } from "../domain/lines";
 import { createPreview, gesturePatch, hasArea, newBox, pendingPlacement, reframed } from "../domain/model";
 import type { BoxKind, Preview, Style } from "../domain/model";
 import { newId } from "../domain/sync";
@@ -12,6 +13,22 @@ import { landed } from "./landing";
 
 // The gap between the size readout and the object it measures, in CSS pixels at every zoom.
 const SIZE_READOUT_GAP = 16;
+
+// Whether a line end released at any of `pointers` would attach to an image whose add op is not yet issued, which no op
+// can name yet ([LINE-5], [UI-5t]); announces the refusal when so.
+export function refusedOnImageAdd(ctx: ToolContext, pointers: readonly Point[]): boolean {
+  const refused = pointers.some((pointer) => {
+    const object = attachmentAt(ctx.shown, pointer, ATTACH_REACH, ctx.dotRadius());
+
+    return object !== null && ctx.isImageAdd(object.id);
+  });
+
+  if (refused) {
+    ctx.refuseImageAttach();
+  }
+
+  return refused;
+}
 
 export type ValuesAt = (basis: BoardObject, carried: Point) => ObjectPatch;
 

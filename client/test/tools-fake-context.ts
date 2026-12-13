@@ -27,7 +27,8 @@ export interface FakeContextOptions {
 export type Command =
   | { name: "select"; ids: readonly string[] }
   | { name: "beckon"; target: BeckonTarget }
-  | { name: "dragImageAdd"; id: string; object: NewObject | null };
+  | { name: "dragImageAdd"; id: string; object: NewObject | null }
+  | { name: "refuseImageAttach" };
 
 export function fakeContext(objects: readonly BoardObject[], { selection = [], grid = 0, style = {} }: FakeContextOptions = {}) {
   const committed = objectsOf(...objects);
@@ -90,6 +91,7 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
       imageAdds.get(id)?.adds.set(id, object ?? placeholders.get(id)!);
       commands.push({ name: "dragImageAdd", id, object });
     },
+    refuseImageAttach: () => void commands.push({ name: "refuseImageAttach" }),
     boardWithout: (preview) =>
       previewedObjects(
         committed,

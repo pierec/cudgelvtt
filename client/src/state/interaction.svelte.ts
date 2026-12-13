@@ -18,6 +18,7 @@ import type { ToolBehavior } from "../tools/tool";
 import type { Beckons } from "./beckons.svelte";
 import type { Board } from "./board.svelte";
 import type { Edits } from "./edits";
+import { IMAGE_UPLOADING } from "./image-adds.svelte";
 import type { ImageAdds } from "./image-adds.svelte";
 import type { Selection } from "./selection.svelte";
 import { createEmitter } from "./emitter";
@@ -40,7 +41,7 @@ export interface InteractionPieces {
   sync: Pick<Sync, "model">;
   board: Pick<Board, "shown" | "renderList" | "entryOf" | "view" | "scale" | "dotRadius" | "changeView" | "boardWithout" | "holdPreview" | "refresh">;
   selection: Pick<Selection, "ids" | "select">;
-  edits: Pick<Edits, "send">;
+  edits: Pick<Edits, "send" | "refuse">;
   images: Pick<ImageAdds, "add" | "isPlaceholder" | "drag">;
   beckons: Pick<Beckons, "send">;
 }
@@ -391,7 +392,7 @@ export class Interaction {
   }
 
   private context(): ToolContext {
-    const { sync, board, selection, images, beckons } = this.pieces;
+    const { sync, board, selection, edits, images, beckons } = this.pieces;
 
     return {
       get shown() {
@@ -420,6 +421,7 @@ export class Interaction {
       changeView: (change) => board.changeView(change),
       isImageAdd: (id) => images.isPlaceholder(id),
       dragImageAdd: (id, object) => images.drag(id, object),
+      refuseImageAttach: () => edits.refuse(IMAGE_UPLOADING),
       boardWithout: (preview) => board.boardWithout(preview),
     };
   }
