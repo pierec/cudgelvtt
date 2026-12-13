@@ -1878,12 +1878,18 @@ def _(vtt: Vtt):
     assert "paste an image" in text, f"the help does not explain pasting an image: {text!r}"
 
 
-def canvas_color_matches(page: Chamber, point: Point, color: str) -> bool:
-    expected = images.COLORS[color]
+def canvas_rgba(page: Chamber, point: Point) -> list[int]:
     pixel = page.canvas_pixel(point)
     assert "rgba" in pixel, f"cannot read {page.name}'s canvas at world {point}: {pixel.get('error')}"
-    actual = pixel["rgba"]
-    return all(abs(a - e) <= PIXEL_TOLERANCE for a, e in zip(actual, (*expected, 255)))
+    return pixel["rgba"]
+
+
+def rgba_matches(actual: list[int], color: str) -> bool:
+    return all(abs(a - e) <= PIXEL_TOLERANCE for a, e in zip(actual, (*images.COLORS[color], 255)))
+
+
+def canvas_color_matches(page: Chamber, point: Point, color: str) -> bool:
+    return rgba_matches(canvas_rgba(page, point), color)
 
 
 def expect_canvas_color(page: Chamber, points: Callable[[], list[Point]], color: str, what: str) -> None:
@@ -1904,13 +1910,10 @@ def expect_canvas_color(page: Chamber, points: Callable[[], list[Point]], color:
 
 def expect_canvas_color_for(page: Chamber, object_id: str, color: str, seconds: float) -> None:
     deadline = time.monotonic() + seconds
-    while True:
+    while time.monotonic() < deadline:
         point = page.render_center(object_id)
-        pixel = page.canvas_pixel(point)
-        assert "rgba" in pixel, f"cannot read {page.name}'s canvas at world {point}: {pixel.get('error')}"
-        assert canvas_color_matches(page, point, color), f"{page.name}'s canvas at world {point} did not stay {color}: {pixel['rgba']}"
-        if time.monotonic() >= deadline:
-            return
+        rgba = canvas_rgba(page, point)
+        assert rgba_matches(rgba, color), f"{page.name}'s canvas at world {point} did not stay {color}: {rgba}"
         time.sleep(0.02)
 
 
