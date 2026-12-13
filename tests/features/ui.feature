@@ -1711,6 +1711,39 @@ Feature: User interface
     And Alice's render list includes "A"
     And Alice sees a notice saying "Edits are paused until the connection returns."
 
+  @UI-5t @LINE-5 @ui
+  Scenario: A line drawn onto a pending image is refused
+    Given Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice drags with the line tool from (40, 40) to (200, 125)
+    Then Alice sent no op during the gesture
+    And Alice's render list holds no line
+    And Alice sees a notice saying "The image is still uploading."
+
+  @UI-5t @LINE-5 @ui
+  Scenario: A line end dragged onto a pending image is refused
+    Given a line "Rope" from (40, 40) to (60, 40)
+    And Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    When Alice drags the last end of "Rope" to (200, 125)
+    Then Alice sent no op during the gesture
+    And Alice's render list places the last end of "Rope" at world (60, 40)
+    And Alice sees a notice saying "The image is still uploading."
+
+  @UI-5t @UI-24q @LINE-5 @ui
+  Scenario: A line end released on an issued image attaches to it
+    Given Alice's next upload is held
+    And Alice dropped a 400 by 200 image at (150, 100)
+    And Alice's selection holds the pending image
+    And Alice's event stream is paused
+    And Alice's held upload goes through
+    When Alice drags with the line tool from (40, 40) to (200, 125)
+    And the event stream resumes
+    Then the last end of the new line is attached to "the pending image" in Alice's model
+    And Alice has no notices
+
   @UI-5m @ui
   Scenario: Copying a pending image keeps the earlier copy
     Given a note "A" at (40, 40) sized 40 by 40
