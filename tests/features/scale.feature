@@ -123,6 +123,25 @@ Feature: Measurement scales
       When Alice clears the Chamber scale panel's square field
       Then Alice's last op clears the chamber's square scale
 
+    @SCALE-28 @ui
+    Scenario: A retyped unchanged chamber scale sends nothing
+      Given the chamber's square scale is "5 ft"
+      When Alice types "5ft" into the Chamber scale panel's square field
+      Then Alice sent no op during the gesture
+
+    @SCALE-41 @ui
+    Scenario: A scale's own amount is shown in full
+      Given the chamber's square scale is "0.125 ft"
+      And the chamber's hex scale is "0.0000001 mi"
+      Then Alice's scale button reads "□ 0.125 ft ⬡ 0.0000001 mi"
+
+    @SCALE-28 @SCALE-41 @ui
+    Scenario: An untouched scale field sends nothing
+      Given the chamber's square scale is "0.125 ft"
+      When Alice commits the Chamber scale panel's square field untouched
+      Then Alice sent no op during the gesture
+      And Alice's Chamber scale panel shows square "0.125 ft" and hex ""
+
     @SCALE-29 @ui
     Scenario Outline: A scale field reads a number and a unit
       When Alice types <typed> into the Chamber scale panel's square field
@@ -415,12 +434,45 @@ Feature: Measurement scales
       And Alice's ruler names no step
 
     @SCALE-15 @ui
-    Scenario: A measurement under way follows a scale change
+    Scenario: A measurement under way keeps its scale through a scale change
       Given Alice selected the ruler tool
       And Alice clicked (100, 100) with the ruler tool
       And Alice moved the pointer to (130, 140)
       When another member sets the chamber's square scale to "5 ft"
-      Then Alice's ruler distance reads "25 ft"
+      Then Alice's ruler distance still reads "5 sq"
+      And Alice's ruler names no step
+
+    @SCALE-15 @ui
+    Scenario: A measurement under way keeps its hex's step through a resize
+      Given the chamber's hex scale is "6 mi"
+      And a flat hex "Tile" at (60, 60) with size 40
+      And Alice selected the ruler tool
+      And Alice clicked (80, 77.3205) with the ruler tool
+      And Alice moved the pointer to (110, 117.3205)
+      When another member resizes "Tile" to 60 by 51.9615
+      Then Alice's ruler distance still reads "8.67 mi"
+
+  Rule: A snapped anchor picks the ruler's scale
+
+    Background:
+      Given a board open for Alice in a new chamber
+
+    @SCALE-11 @UI-98d @ui
+    Scenario: A click snapped onto a hex reads hex steps
+      Given the chamber's hex scale is "6 mi"
+      And a flat hex "Tile" at (60, 60) with size 40
+      And Alice selected the ruler tool
+      When Alice clicks (80, 57) with the ruler tool
+      And Alice moves the pointer to (113, 117)
+      Then Alice's ruler measurement runs from (80, 77.3205) to (115, 115) and reads "8.91 mi"
+
+    @SCALE-13 @UI-98d @ui
+    Scenario: A click snapped into a frame reads the frame's scale
+      Given a frame "Crypt" at (22, 20) sized 120 by 80 with square scale "1.5 m"
+      And Alice selected the ruler tool
+      When Alice clicks (21, 50) with the ruler tool
+      And Alice moves the pointer to (63, 97)
+      Then Alice's ruler measurement runs from (25, 55) to (65, 95) and reads "8.49 m"
 
   Rule: Sizes read in a scale
 
