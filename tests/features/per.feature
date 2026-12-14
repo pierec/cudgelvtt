@@ -93,6 +93,31 @@ Feature: Persistence
     And Alice reconnects
     Then Alice's snapshot has one note for each seq up to its snapshot seq
 
+  @PER-2c @PER-2g @http
+  Scenario: A crash keeps what a refused write dropped
+    Given a chamber with Alice connected
+    And the chamber's database refuses every write
+    When Alice adds a note "Dropped" at (1, 2)
+    And the chamber has been flushed
+    And the chamber's database accepts writes again
+    And Alice adds a note "Kept" at (5, 6)
+    And the chamber has been flushed
+    And the server is killed with SIGKILL
+    And the server is started again
+    And Alice reconnects
+    Then Alice's snapshot has "Dropped" at (1, 2)
+
+  @PER-2h @http
+  Scenario: A graceful restart keeps what a refused write dropped
+    Given a chamber with Alice connected
+    And the chamber's database refuses every write
+    When Alice adds a note "Dropped" at (1, 2)
+    And the chamber's full state has been refused
+    And the chamber's database accepts writes again
+    And the server restarts
+    And Alice reconnects
+    Then Alice's snapshot has "Dropped" at (1, 2)
+
   @PER-3 @http
   Scenario: A restart preserves objects
     Given a chamber with Alice connected
@@ -236,6 +261,18 @@ Feature: Persistence
     When Alice resubmits the op with seq 7 after the server restarts
     Then the response carries seq 7
 
+  @PER-3b @PER-2g @http
+  Scenario: A retry after a restart returns a dropped op's seq
+    Given a chamber with Alice connected
+    And the chamber's database refuses every write
+    When Alice adds 2 notes
+    And the chamber has been flushed
+    And the chamber's database accepts writes again
+    And Alice adds a note "Kept" at (5, 6)
+    And the chamber has been flushed
+    And Alice resubmits the first op after the server restarts
+    Then the response carries seq 1
+
   @PER-4f @http
   Scenario: A truncation removes an op larger than the byte budget
     Given a server configured with:
@@ -319,3 +356,12 @@ Feature: Persistence
     When the server receives SIGTERM
     Then the server process exits with a non-zero status within 10 seconds
     And the server reports at error 1 op lost from the chamber within 1 seconds
+
+  @PER-7c @http
+  Scenario: Dropped ops alone leave the exit status 0
+    Given a chamber with Alice connected
+    And the chamber's database refuses every write
+    When Alice adds a note "Dropped" at (1, 2)
+    And the chamber has been flushed
+    And the server receives SIGTERM
+    Then the server process exits with status 0 within 10 seconds

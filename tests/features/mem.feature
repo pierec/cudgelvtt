@@ -359,6 +359,29 @@ Feature: Resource limits and eviction
     Then the chamber is loaded within 2 seconds
     And Alice's snapshot has "Scrap" at (1, 2)
 
+  @MEM-3d @http @slow
+  Scenario: A chamber that dropped ops unloads once its state is written
+    Given a server configured with:
+      | idle_unload_seconds | 0.5 |
+    And a chamber with Alice connected
+    And the chamber's database refuses every write
+    When Alice adds a note "Dropped" at (1, 2)
+    And the chamber has been flushed
+    And the chamber's database accepts writes again
+    And Alice disconnects
+    Then the chamber is unloaded within 5 seconds
+
+  @MEM-3d @http @slow
+  Scenario: A chamber whose state cannot be written stays loaded
+    Given a server configured with:
+      | idle_unload_seconds | 0.5 |
+    And a chamber with Alice connected
+    And the chamber's database refuses every write
+    When Alice adds a note "Dropped" at (1, 2)
+    And the chamber has been flushed
+    And Alice disconnects
+    Then the chamber is not unloaded
+
   @MEM-4 @http
   Scenario: The least recently used idle chamber is evicted
     Given a server configured with:
