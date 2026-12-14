@@ -12,3 +12,4 @@ List what is left with `grep '| todo$' spec/vtt-backlog.md`.
 
 ## Entries
 
+- 2026-12-14 | flake | `ui.feature`: The popover opens below a wrapped tool bar | failed, then passed on retry | todo
