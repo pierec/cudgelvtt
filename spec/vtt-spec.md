@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.133.
+Status: v0.134.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -48,7 +48,8 @@ Non-goals for v1 (the explicit cut line):
 - POI open/closed state. Room nesting, frames inside frames, frame fills. Room, line or POI rotation. Line arrowheads. Shape flip/variant fields.
 - Undo of `meta` ops. Undo history that survives a page reload.
 - A paintbrush tool or style-copy control in the board UI; members edit each object's properties individually.
-- Unit conversion: "1 square = 10 ft" is implied at most; no unit is shown.
+- Unit conversion and unit lists: a scale names what a square or a hex step is worth in a unit members type ([SCALE-1]); nothing converts between units, and nothing on the board resizes for a scale.
+- Counting squares or hexes along a path: the ruler measures a straight line, even on a hex ([SCALE-11]).
 - Stretching an image out of its aspect ratio; the server still accepts any positive image size ([OPS-10n]).
 - Client addresses in the server log; a reverse proxy logs them.
 - Resizing an image placeholder before its add op is issued; it can be moved, labelled, reordered and deleted ([UI-5e], [UI-5h], [UI-5l], [UI-99g]).
@@ -96,6 +97,7 @@ Non-goals for v1 (the explicit cut line):
 | signal | A member's ephemeral input relayed to the other members: never sequenced, stored, retried or undone; a beckon is one |
 | beckon | One member's signal calling the other members' attention to one object or world point |
 | ruler | A seat-local straight-line measurement between two board points; it is not a chamber object |
+| scale | What one square or one hex step is worth in an in-game unit (`5 ft`, `6 mi`), set for the chamber and optionally by a frame; it changes only the numbers shown |
 
 ---
 
@@ -316,7 +318,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [OBJ-15c] A POI MAY carry `icon`, one of `circle`, `square`, `triangle`, `diamond`, `star` and `cross`, whatever its `shape`; omitted means none.
 - [OBJ-16] A polygon's `points` are its vertices in drawing order, each `{"x", "y"}` a fraction in [0,1] of the object's `w × h` box: 3 to 64 of them ([OPS-10z]).
 - [OBJ-17] Rooms, hexes, frames, POIs, lines and images MAY carry `label_at` `{"dx", "dy"}`, the offset in world units of their drawn label from its default position; omitted means no offset.
-- [OBJ-18] `frame` props: `weight` (hair | fine | bold), `dash` (solid | dashed | dotted), `color` and `label`. (Umbrella ID over the prop set.)
+- [OBJ-18] `frame` props: `weight` (hair | fine | bold), `dash` (solid | dashed | dotted), `color` and `label`, and optionally `square_scale` and `hex_scale` ([SCALE-4]). (Umbrella ID over the prop set.)
 - [OBJ-19] `hex` props are `orientation` (`flat` or `pointy`), `label`, and fill `color`; `label_at` is optional per [OBJ-17].
 - [OBJ-19b] A hex has positive `w` and `h`. Its longer span is its tip-to-tip size: `w` for `flat`, `h` for `pointy`. The shorter span divided by the longer span differs from `√3/2` by at most `1e-9`. The server checks the resulting object without rewriting its dimensions.
 
@@ -405,15 +407,15 @@ Hits and gestures:
 - [FRAME-11b] With the select tool, a click under no object's drawn outline ([UI-7c]) that lies inside one or more frames' boxes hits the smallest of those frames, the topmost by `z` on a tie.
 - [FRAME-12] With the room, frame, POI, note or line tool, a point inside a frame's box under no drawn outline counts as empty board ([UI-24c] to [UI-24e], [UI-26b], [UI-27]).
 - [FRAME-13] With the select tool, a drag that starts inside a selected frame's box, under no drawn outline, moves the selection as dragging that frame would ([UI-37]), even where a smaller unselected frame also holds the point.
-- [FRAME-14] The popover of one selected frame offers a color with the line inks' swatch row ([UI-47e]), the weight and dash pickers ([UI-56], [UI-57]), the label field ([UI-29]), and front, back and delete; it has no size, shape, fill or decoration control. (Umbrella ID over the control set.)
-- [FRAME-14b] A frame's weight, dash, color or label changed in its popover is sent as one `update`.
+- [FRAME-14] The popover of one selected frame offers a color with the line inks' swatch row ([UI-47e]), the weight and dash pickers ([UI-56], [UI-57]), the scale fields ([SCALE-34]), the label field ([UI-29]), and front, back and delete; it has no size, shape, fill or decoration control. (Umbrella ID over the control set.)
+- [FRAME-14b] A frame's weight, dash, color, label or scale changed in its popover is sent as one `update`.
 - [FRAME-15] Dragging a rectangle with the frame tool adds a frame with that box on release, snapped per [UI-8b] and adopting per [FRAME-4]; a click without a drag adds nothing ([UI-24e]).
 - [FRAME-16] While a frame delete is unconfirmed, the board marks only the frame as deleting, none of its children ([UI-71b], [UI-71c]).
 
 ## HEX — Hexes
 
 - [HEX-1] A hex fills its six-vertex outline with its color and centers its label block on its box center, offset per [OBJ-17]. The flat-top outline in box fractions is `(0,½) (¼,0) (¾,0) (1,½) (¾,1) (¼,1)`, clockwise; pointy-top is `(½,0) (1,¼) (1,¾) (½,1) (0,¾) (0,¼)`. Hits, line attachment and line clipping use the drawn outline under the existing rules; an empty box corner is not part of the hex.
-- [HEX-2] The hex tool offers orientation, Size and fill color. Its defaults are flat-top, size 40 world units, and `#d9d2c3`; a stamp has an empty label. Tool options follow [UI-33c] to [UI-33e] and [UI-33h].
+- [HEX-2] The hex tool offers orientation, Size and fill color. Its defaults are flat-top, size 40 world units, shown as `4` ([SCALE-20]), and `#d9d2c3`; a stamp has an empty label. Tool options follow [UI-33c] to [UI-33e] and [UI-33h].
 - [HEX-3] A click with the hex tool uses the normal topmost hit test ([UI-7c]). If that hit is a hex, it selects it; otherwise it stamps one hex of the tool's settings with its center at the click before snapping, even if a hex lies beneath the hit. A drag stamps nothing. Selection, returning to Select, and Shift follow [UI-24f] to [UI-24r].
 - [HEX-4] Stamping, moving, resizing, pasting or duplicating a hex never takes in existing objects. A copy retains any descendants it carried under [UI-34i]. Ordinary objects placed or dropped in a hex can become its children under [ROOM-3b].
 - [HEX-5] The board draws one guide. An active object-move gesture uses the grabbed object's guide: its orientation and size for a hex, the square guide otherwise. Outside such a gesture, the hex tool uses its own settings; another placing tool uses the square guide. With neither override, [HEX-5b] applies. The guide does not change merely because snap is off.
@@ -423,6 +425,68 @@ Hits and gestures:
 - [HEX-8] A hex handle resize keeps the opposite box corner fixed and uses the aspect-locked corner rule of [UI-38] with the hex's regular ratio. It never snaps. Existing children keep their parent and world positions under [ROOM-7b].
 - [HEX-9] One selected hex offers fill color, label, front, back and delete. Size is changed with handles; orientation is not edited in the selected-object popover. Color and label edits are ordinary updates.
 - [HEX-10] A paste with a pointer on the board uses [UI-34d] and [UI-34e], applying [HEX-7] if the lead is a hex. With snap on and a hex lead, a duplicate or off-board paste takes the lead's nearest cell and adds the down-right neighbor vector of [HEX-6]: `(3w/4,h/2)` for flat-top, `(w/2,3h/4)` for pointy-top. Other copied roots keep their offsets from the lead. In all other cases the existing off-board and duplicate offsets and snapping apply.
+
+## SCALE — Measurement scales
+
+*(informative — a scale makes the ruler and sizes read as in-game distances: so many feet to a square, so many miles to a hex step. It changes only the numbers shown; nothing moves or resizes, and nothing converts between units. Below, □ stands for the square glyph and ⬡ for the hex glyph, however drawn. The scale button's, the panel's and the legend's look, including the legend keeping one size on screen at every zoom, is reviewed through screenshots.)*
+
+What a scale is and where it lives:
+
+- [SCALE-1] A scale is `{"amount", "unit"}`, read as `<amount> <unit>` (`5 ft`): one square ([OBJ-3]), or one step between neighbouring hex centres, is worth `amount` of `unit`.
+- [SCALE-2] Chamber meta carries `square_scale` and `hex_scale`, each a scale or `null` when unset; a new chamber has both `null`.
+- [SCALE-3] A `meta` patch MAY list `square_scale` or `hex_scale`: a scale sets it and `null` clears it; it is applied, broadcast and persisted like other chamber meta ([OPS-7]).
+- [SCALE-4] A frame's props MAY carry `square_scale` and `hex_scale`, each a scale; omitted means the frame sets none. A frame sets a scale whenever it carries one, even one equal to the chamber's.
+- [SCALE-5] The square scale in force in a frame is its own `square_scale` when it carries one, else the chamber's, and likewise for the hex scale; outside every frame the chamber's are in force.
+- [SCALE-6] The server trims a scale's `unit` before checking and storing it.
+- [SCALE-7] Reject `invalid_payload`: a scale, in a `meta` patch or a frame's props, whose `amount` is not positive, or whose `unit` is empty or longer than 16 characters after trimming, or holds a character [CHAM-1k] refuses in a chamber name.
+
+How numbers are read:
+
+- [SCALE-8] A world length read in squares is divided by 10 and, under a square scale, multiplied by its `amount` and followed by its `unit`; with no square scale it is followed by `sq`: 40 world units read `20 ft` under `5 ft` and `4 sq` under none.
+- [SCALE-9] A world length read in steps of a hex is divided by that hex's step, its longer span times √3/2 (about 34.64 for size 40), and, under a hex scale, multiplied by its `amount` and followed by its `unit`; with no hex scale it is followed by `hex` (`1.74 hex`).
+- [SCALE-10] A shown amount keeps two decimals below 10, one below 100 and none from 100 on, with trailing zeros dropped: `3.75`, `15.9`, `1235`, `4`.
+
+The ruler:
+
+- [SCALE-11] A ruler measurement whose first click lands within a hex's drawn outline ([HEX-1]) reads in steps of the topmost such hex ([SCALE-9]), under the hex scale in force there, even when a square scale is in force; the guide in force plays no part ([HEX-5]).
+- [SCALE-12] A ruler measurement whose first click lands within no hex reads in squares ([SCALE-8]) under the square scale in force there, whatever the hex scale.
+- [SCALE-13] The scales in force where a ruler's first click landed are those of the smallest frame whose box contains the point, the topmost by `z` on a tie, or the chamber's outside every frame ([SCALE-5]).
+- [SCALE-14] While a set scale applies to a ruler measurement, the ruler also shows what one step is worth, `□ = 5 ft` or `⬡ = 6 mi`; reading plain `sq` or `hex`, it shows no such line.
+- [SCALE-15] A ruler measurement keeps the hex and frame its first click found, and shows a scale change any member makes to them or to the chamber at once, without pointer movement.
+
+Sizes:
+
+- [SCALE-16] An object's size, in its size readout and its size fields, reads in squares ([SCALE-8]) under the square scale in force in the frame it belongs to ([FRAME-3b]), directly or through its room or hex, or the chamber's when it belongs to none; it never reads in a hex scale.
+- [SCALE-17] A room or POI being drawn reads its size under the square scale in force in the smallest frame whose box contains its box's centre, the topmost by `z` on a tie, or the chamber's.
+- [SCALE-18] A frame's own size reads under its own square scale when it carries one, else the chamber's; a frame being drawn reads under the chamber's.
+- [SCALE-19] A hex's own size reads in plain squares, whatever scale is in force: its resize readout for a flat hex of size 40 reads `4 × 3.46 sq`.
+- [SCALE-20] The room and POI tools' size fields read under the chamber's square scale, whatever frame lies under the pointer; the hex tool's size field reads in plain squares ([HEX-2]).
+- [SCALE-21] A size field shows its amount without a unit, rounded to the nearest shown amount ([SCALE-10]), and names its unit, the scale's or `sq`, beside the fields.
+- [SCALE-22] Typing into a size field the amount it shows leaves that size as it was, even where the shown amount is rounded.
+- [SCALE-23] Any other typed size is stored as the world length it stands for, rounded to the nearest 0.01 world unit: `10` under `3 ft` stores 33.33.
+- [SCALE-24] Under the hex tool's size, the popover shows the chamber's hex scale as `⬡ = 6 mi`; with no chamber hex scale it shows no such line.
+
+The chamber's scale controls:
+
+- [SCALE-25] The top bar's scale button, named `chamber scale`, shows the chamber's set scales, `□ 5 ft` for the square scale then `⬡ 6 mi` for the hex scale, or `scale` when neither is set.
+- [SCALE-26] Every member's scale button follows chamber scale changes from applied `meta` ops.
+- [SCALE-27] Activating the scale button opens the Chamber scale panel, holding a square and a hex field with the chamber's scales as `<amount> <unit>`, blank when unset; activating it again closes the panel.
+- [SCALE-28] A scale field commits its text when it loses focus or on Enter: a changed scale is sent as one `meta` op listing it, a cleared field as one listing `null`, and an unchanged scale sends nothing.
+- [SCALE-29] A scale field reads its text as a positive number, with `.` or `,` as its decimal mark, then the unit, ignoring spaces around either: `5 ft`, `1.5m` and ` 1,5 m ` are readable.
+- [SCALE-30] A scale field whose text it cannot read ([SCALE-29]), or whose unit [SCALE-7] refuses, sends nothing and shows its scale again, and the board shows the transient notice "A scale is a number and a unit, such as 5 ft." This holds for the Chamber scale panel's fields and a frame's scale fields.
+- [SCALE-31] Esc while the Chamber scale panel is open closes it, whether or not focus is in one of its fields; text typed in a field and not yet committed is thrown away and nothing is sent.
+- [SCALE-32] Esc that closes the Chamber scale panel does nothing else: the polygon being drawn ([UI-27d]), a ruler measurement ([UI-98g]), a pending note-focus request and the selection ([UI-97]) stay as they were.
+- [SCALE-33] A press outside the Chamber scale panel closes it, committing a field's typed text as leaving the field does ([SCALE-28]).
+
+A frame's own scale:
+
+- [SCALE-34] The popover of one selected frame shows a square and a hex scale field holding the frame's own scales, blank where it sets none; a blank field's placeholder shows the chamber's scale, or `none` when the chamber sets none.
+- [SCALE-35] A committed frame scale field sends an `update` whose props carry that scale, or carry no such scale when the field is cleared ([SCALE-28], [SCALE-30]).
+- [SCALE-36] Under its scale fields, the popover of a frame that sets a scale reads `its own scale` beside a `follow chamber` button; that of a frame that sets none reads `blank follows the chamber`.
+- [SCALE-37] `follow chamber` sends one `update` whose props carry neither scale.
+- [SCALE-38] A frame that sets a scale draws a legend inside the lower-right corner of its box, in its ink, listing what it sets: `□ 1.5 m`, then `⬡ 6 mi`; a frame that sets none draws no legend.
+- [SCALE-39] The board draws no legend while its zoom is below 50%.
+- [SCALE-40] The board draws no legend on a frame whose box on screen is less than two and a half legends wide or three legends tall.
 
 ## CORR — Corridor anchoring
 
@@ -477,7 +541,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 - [OPS-5] `update` or `delete` naming an unknown id responds `{seq: null}`: the op is neither persisted nor broadcast.
 - [OPS-6] (tombstone) withdrawn: `clear` is no longer an op type; a submitted `clear` is rejected as an unknown op type ([OPS-10o]).
 - [OPS-6b] (tombstone) withdrawn: the board has no clear control and `clear` is no longer an op type ([OPS-1], [API-2]).
-- [OPS-7] `meta` carries a chamber-meta patch with fields `name` and `skull`; it is persisted and broadcast like object ops ([SKULL-2]).
+- [OPS-7] `meta` carries a chamber-meta patch with fields `name`, `skull`, `square_scale` and `hex_scale`; it is persisted and broadcast like object ops ([SKULL-2], [SCALE-3]).
 - [OPS-8] Every op carries a client-generated `op_id` of 1 to 64 bytes. Resubmitting an applied op with the same `(client_id, op_id)` returns its original `seq` without re-applying or re-broadcasting it, provided the op is among that client's last 16 applied ops and was applied within the last 2 minutes.
 - [OPS-8b] Rejected and no-op submissions are not remembered: a retry is evaluated afresh.
 - [OPS-8c] An op MAY carry `age_ms`, a non-negative integer: the milliseconds since the client first submitted it, measured on the client's monotonic clock, so client and server clocks never need to agree. Absent means 0. A client sets it on every retry. An op with `age_ms` over 60000 is rejected with `stale_op`.
@@ -538,7 +602,7 @@ Corridors are replaced by lines (§LINE); a passage is drawn as a room.
 ## SYNC — Synchronization
 
 - [SYNC-1] Transport is one SSE stream server→client and one POST per op client→server.
-- [SYNC-2] On connect the first event is `snapshot`: `{client_id, meta: {name, skull}, seq, objects[], peers[]}`. `seq` is 0 before any op has applied, and `peers` includes the connecting client.
+- [SYNC-2] On connect the first event is `snapshot`: `{client_id, meta: {name, skull, square_scale, hex_scale}, seq, objects[], peers[]}`. `seq` is 0 before any op has applied, and `peers` includes the connecting client.
 - [SYNC-2b] Each applied op appears in the snapshot or as a later event for a connecting subscriber, exactly one of the two.
 - [SYNC-3b] An `op` event's `op` is the op as applied, including any server-assigned `z`.
 - [SYNC-3] Subsequent `op` events arrive in seq order without gaps, each with SSE `id: <seq>` and data `{seq, client_id, op, effects, deleted}`; `effects` and `deleted` are empty arrays unless a delete converted line ends, released a frame's children or deleted a room's or hex's children ([LINE-4b], [FRAME-7b], [ROOM-6d]); a batch carries its effects and deleted ids in its ops ([SYNC-11b]).
@@ -669,7 +733,7 @@ Undo is a client feature built on the `revert` op: each seat keeps its own steps
   | [MEM-1p] | image pixels          | `quotas.image_pixels`            | 67108864 | `image_too_large`      |
 
 - [MEM-1g] [MEM-1d] counts each distinct image once.
-- [MEM-1i] [MEM-1h] counts a chamber's estimated object bytes: the bytes of each live object's id, parent and prop strings (label, note text, color, an image's `file` name), its polygon points, line ends, bends and decorations, plus a fixed allowance per object. Chamber meta, members, remembered ops and uploaded image bytes do not count ([MEM-1d] covers those).
+- [MEM-1i] [MEM-1h] counts a chamber's estimated object bytes: the bytes of each live object's id, parent and prop strings (label, note text, color, an image's `file` name, a frame's scale units), its polygon points, line ends, bends and decorations, plus a fixed allowance per object. Chamber meta, members, remembered ops and uploaded image bytes do not count ([MEM-1d] covers those).
 - [MEM-1j] An `add`, `update` or `batch` that leaves the chamber's estimated object bytes over [MEM-1h] and larger than before it is rejected with `state_quota_exceeded`, persisting and broadcasting nothing; a batch is judged once, after its last op ([OPS-12c]).
 - [MEM-1k] A chamber already over [MEM-1h], such as after the operator lowered it, loads as before ([MEM-3b]) and still applies ops that leave it no larger, such as moves, deletes and shortened text.
 - [MEM-1m] The server keeps a revert record for each applied op other than a `meta`, holding each object the op changed as it was just before. A record counts [MEM-1i]'s fixed allowance once, plus each object it holds as [MEM-1i] counts it, or as the fixed allowance plus its id when the object did not exist before. While a chamber's records exceed [MEM-1l], the oldest is dropped, so a record larger than [MEM-1l] on its own is never kept.
@@ -974,6 +1038,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-13b] For testing, an `ellipse` POI's entry in `window.__vtt.renderList` has an empty `outline` and `radii` `{x, y}` of half its `w` and `h` around its `center` ([UI-13]).
 - [UI-13c] The testing view exposes the guide used for the board paint as `grid`: `{kind: "square", period}` or `{kind: "hex", orientation, size}`.
 - [UI-13d] For testing, the `window.__vtt.renderList` entry of an image placeholder shown as a drop-point marker has `marker` `{x, y, pulsing}`, the world point it marks ([UI-99c]) and whether it is drawn pulsing ([UI-99l]), and `corners` that are the square it is drawn as ([UI-99d]).
+- [UI-13e] For testing, a frame's `window.__vtt.renderList` entry has `legend` while its legend is drawn: the drawn entries in order, each `{cell, text}` with `cell` `square` or `hex` and `text` the scale (`{cell: "square", text: "1.5 m"}`); it has no `legend` otherwise. `window.__vtt.ruler` is the measurement under way as `{from, to, text, step}`, with `from` and `to` world points, `text` the shown distance and `step` the shown step line as `{cell, text}` or `null`; it is `null` with no measurement.
 - [UI-14] Entering the board under a lost-soul name ([CHAM-4f]) prompts for a display name unless the browser remembers one; dismissing the prompt keeps the current name.
 - [UI-14b] Entering the board under a lost-soul name applies the display name last chosen in the same browser, in any chamber, without a prompt; if that name is taken ([CHAM-5c]), the board prompts instead.
 - [UI-14d] A name refused as taken shows a message in the name prompt, which stays open.
@@ -1027,7 +1092,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-24s] An image drop or paste makes its placeholder the only selection when that placeholder first shows, as its box or as its drop-point marker ([UI-5d], [UI-99]), unless, since that drop or keypress, the member has changed the selection or begun another placing action, a later image drop or paste counting from its own drop or keypress even before it shows. A change the member did not make does not count: another image placeholder taking the selection as it first shows, a restore under [UI-24n], or a selected object leaving the board.
 - [UI-25] While a room, POI or frame is being drawn with its tool, the client shows a size readout next to it.
 - [UI-25b] While a room, hex, POI, frame, note or image is being resized with its handles, the client shows a size readout next to it.
-- [UI-25c] The size readout reads `<w> × <h>` in world units, each rounded to the nearest whole unit, after any grid snapping (`40 × 30`).
+- [UI-25c] The size readout reads `<w> × <h> <unit>` as [SCALE-16] to [SCALE-19] say, each rounded to the nearest shown amount ([SCALE-10]), after any grid snapping (`4 × 3 sq`).
 - [UI-25d] The size readout disappears when the gesture ends; it is never stored or sent.
 - [UI-26] With the POI tool set to `rect` or `ellipse`, a click places a POI of that shape and the tool's size ([UI-33b], [UI-33g]), centered on the click, or on the nearest half-grid intersection with snapping on ([UI-8c]), and parented per [ROOM-3].
 - [UI-26h] With the POI tool set to `point`, a click places a `point` POI at the click, or at the nearest half-grid intersection with snapping on ([UI-8c]), parented per [ROOM-3].
@@ -1040,7 +1105,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-27] With the room tool set to `polygon`, a click on empty board, or with the POI tool set to `polygon`, a click anywhere but on a POI, starts a polygon: that click and each later one add a vertex.
 - [UI-27b] Clicking the first vertex, double-clicking, or pressing Enter finishes the polygon as one `add` of a `poly` room or POI whose box fits its vertices; a polygon with fewer than 3 vertices adds nothing.
 - [UI-27c] While a polygon is being drawn, a click on an object adds a vertex there instead of selecting it.
-- [UI-27d] Esc, unless it closes the roster ([PRES-2d]), or choosing another tool abandons the polygon being drawn, adding nothing.
+- [UI-27d] Esc, unless it closes the roster ([PRES-2d]) or the Chamber scale panel ([SCALE-32]), or choosing another tool abandons the polygon being drawn, adding nothing.
 - [UI-28] Dragging a vertex handle of the one selected `poly` room or POI moves that vertex, emitting one `update` of its `x`, `y`, `w`, `h` and `props` with the box refitted to its vertices; when the refit moves a room's anchor, its children's offsets join that update in one batch ([ROOM-7b]).
 - [UI-28b] Dragging the handle at the middle of an edge of the one selected `poly` room or POI inserts a vertex there and moves it, emitting one `update`; when that moves a room's anchor, its children's offsets join it in one batch ([ROOM-7b]).
 - [UI-28c] Double-clicking a vertex handle removes that vertex, emitting one `update`; when that moves a room's anchor, its children's offsets join it in one batch ([ROOM-7b]); a polygon with 3 vertices keeps them all.
@@ -1068,10 +1133,10 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-33d] A tool's options start at its kind's defaults and hold until changed or the page is reloaded; they are never sent or stored, and editing a selected object's properties does not change them.
 - [UI-33e] Choosing a tool option sends no op.
 - [UI-33f] With `polygon` chosen for the room or POI tool, a dragged rectangle places a `poly` through the four corners of its box.
-- [UI-33g] A tool's size is in world units. Its default is 40 by 30 for the room tool and 5 by 5 for the POI tool; a typed size holds as [UI-33d] says.
-- [UI-33h] A tool size that is not a positive number is refused, and the field shows the tool's size again.
+- [UI-33g] A room or POI tool's size reads as [SCALE-20] says. Its default is 40 by 30 world units for the room tool, `4` by `3` with no scale set, and 5 by 5 for the POI tool, `0.5` by `0.5`; a typed size holds as [UI-33d] says.
+- [UI-33h] A tool size that is not a positive number is refused without a notice, and the field shows the tool's size again.
 - [UI-100] A tool option typed in the popover and not yet committed when the member chooses another tool is committed to the tool it was typed for.
-- [UI-100b] A size or label typed in the popover of a selected object and not yet committed when the member chooses another tool is committed to that object as one `update`, as leaving the field would.
+- [UI-100b] A size, scale or label typed in the popover of a selected object and not yet committed when the member chooses another tool is committed to that object as one `update`, as leaving the field would.
 - [UI-34] Ctrl/Cmd+C with one or more objects selected copies a snapshot of the selected objects as they are then to the system clipboard, replacing what the clipboard held; copying sends no op.
 - [UI-34b] (tombstone) withdrawn: the copy lives on the system clipboard, so a reload keeps it ([UI-34m]).
 - [UI-34c] Ctrl/Cmd+C with nothing selected leaves the clipboard unchanged.
@@ -1154,7 +1219,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-49] (tombstone) withdrawn: the grid period field is gone ([OBJ-3]), and snapping is a lone checkbox ([UI-62]).
 - [UI-49b] (tombstone) withdrawn: the `grid` group is gone ([UI-62]).
 - [UI-50] The top bar places the rename button beside the roster count, immediately to its left in the same row with no other top-bar control or stretched gap between them.
-- [UI-51] The top bar's controls are the chamber name field, the help button, the rename button, the roster count and the skull button. (Umbrella ID over the top-bar control set.)
+- [UI-51] The top bar's controls are the chamber name field, the scale button ([SCALE-25]), the help button, the rename button, the roster count and the skull button. (Umbrella ID over the top-bar control set.)
 - [UI-52] (tombstone) withdrawn: reset zoom left the tool bar for the zoom group ([UI-88b], [UI-88c]).
 - [UI-53] Dragging a bend handle of the one selected line moves that bend, emitting one `update` of its `props`.
 - [UI-54] Dragging the handle at the middle of the drawn part of a span of the one selected line inserts a bend there and moves it, emitting one `update`; a line with 32 bends shows no such handles.
@@ -1275,7 +1340,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-96g] Animated playback requires a secure context, a WebCodecs `ImageDecoder` whose `isTypeSupported("image/gif")` succeeds, a successful candidate-byte fetch, and successful decoding of the first frame. If any of these is absent or fails, the ordinary static image remains.
 - [UI-96h] If GIF decoding fails after the first decoded frame, the seat stops playback, retains the last decoded frame still, and shows no notice.
 - [UI-96i] Within one seat, every image object referencing the same canonical GIF file shares one playback run, its current frame and its finite-run progress. An object added while that file's run is visible joins it at the current frame instead of starting another run.
-- [UI-97] Outside text entry and modal dialogs, when the roster is closed ([PRES-2d]) and no polygon is being drawn, Esc cancels any pending note-focus request; the note page stays open without taking text-field focus and the selection stays unchanged. If no note-focus request is pending, Esc clears the selection instead. Neither action changes the active tool or sends an op. Escape in a note editor retains its behavior ([UI-42d]).
+- [UI-97] Outside text entry and modal dialogs, when the roster and the Chamber scale panel are closed ([PRES-2d], [SCALE-32]) and no polygon is being drawn, Esc cancels any pending note-focus request; the note page stays open without taking text-field focus and the selection stays unchanged. If no note-focus request is pending, Esc clears the selection instead. Neither action changes the active tool or sends an op. Escape in a note editor retains its behavior ([UI-42d]).
 - [UI-97b] A completed plain click on the board outside the current selection clears it unless the active tool selects an object or places objects, in which case that object or those objects become the only selection ([UI-7], [UI-24k]); a Beckon click leaves the selection unchanged ([BECKON-3]). Shift-clicks, drags and clicks while drawing a polygon keep their existing behavior.
 - [UI-97c] The board acts only on the first keydown of an Esc press: the repeated keydowns of a held Esc do not close the roster ([PRES-2d]), abandon the polygon being drawn ([UI-27d]), cancel a ruler measurement ([UI-98g]), drop a pending note-focus request or clear the selection ([UI-97]).
 - [UI-98] The tool bar presents the ruler as a normal tool button with its pressed state and a `Z` key chip; the help lists `Z` for the ruler tool ([UI-35b]).
@@ -1283,8 +1348,8 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-98c] The ruler measures only between clicks, not by dragging: the first click fixes an anchor, pointer movement shows a straight line and live distance, and the second click clears the measurement and returns to Select unless Shift is held, when the ruler remains selected and ready for another measurement.
 - [UI-98d] With snapping on, each ruler endpoint snaps to the center of the topmost eligible object whose drawn outline contains the pointer, or else to the center of the eligible object whose outline is nearest within five world units; lines and frames are ineligible. With no such object, it snaps to the center of the active square or hex guide cell. With snapping off, it stays at the pointer ([LINE-5], [HEX-5b]).
 - [UI-98e] If a plain first ruler click outside a selected hex clears that selection and changes the guide to square ([UI-97b]), the anchor uses the selected hex guide active at the click and stays fixed; the moving endpoint uses the newly active square guide. Object snapping still takes priority over guide snapping. Toggling snap with its control or X immediately re-evaluates the moving endpoint without pointer movement and leaves the anchor fixed ([UI-62b]).
-- [UI-98f] The ruler displays Euclidean distance in world units, rounded up to two decimal places and without a suffix: 37.421 reads `37.43`, while exact 37.42 reads `37.42`.
-- [UI-98g] When the board handles Esc during an active ruler measurement and the roster is closed ([PRES-2d]), it cancels that measurement before idle Esc can clear the selection and leaves Ruler selected; changing tools also cancels the measurement. Note-editor, polygon and modal key handling stay unchanged ([UI-97], [UI-42d]).
+- [UI-98f] The ruler displays the Euclidean distance between its ends as [SCALE-11] and [SCALE-12] read it, rounded up to the shown precision ([SCALE-10]): 37.41 world units read `3.75 sq` with no scale set, while exactly 37.4 read `3.74 sq`.
+- [UI-98g] When the board handles Esc during an active ruler measurement and the roster and the Chamber scale panel are closed ([PRES-2d], [SCALE-32]), it cancels that measurement before idle Esc can clear the selection and leaves Ruler selected; changing tools also cancels the measurement. Note-editor, polygon and modal key handling stay unchanged ([UI-97], [UI-42d]).
 - [UI-98h] A ruler measurement is seat-local and transient: it creates no op or undo entry, is not synchronized or persisted, does not affect another member's board, and is gone after reload.
 - [UI-98i] The native double-click that completes a ruler measurement does not trigger the newly active Select tool's double-click action.
 - [UI-99] An image add whose size is not yet read from its file 120 ms after its drop or keypress shows its placeholder as a drop-point marker from then until the size is read ([UI-99h]).
