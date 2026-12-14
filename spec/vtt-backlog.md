@@ -12,6 +12,3 @@ List what is left with `grep '| todo$' spec/vtt-backlog.md`.
 
 ## Entries
 
-- 2026-12-13 | bug | [UI-5q] | An image upload that finishes while this seat's action touching its placeholder is still unanswered sends the add with that action's change, so if the action is then refused the image lands where the refused action put it, and for a refused drawn frame its add is refused too | todo
-- 2026-12-13 | bug | [UI-5q] | A placeholder's change from a one-`update` action that the outbox merges into a later one ([SYNC-16c]) takes effect when the merge happens, so if the merged op is refused the placeholder keeps the earlier move while the rest goes back | todo
-- 2026-12-13 | bug | [UI-5q] | An action moving a placeholder into a container that another member deletes after it, both inside one resync, is dropped, where the image would have been released to the world (frame) or deleted (room) | todo
