@@ -444,15 +444,16 @@ How numbers are read:
 
 - [SCALE-8] A world length read in squares is divided by 10 and, under a square scale, multiplied by its `amount` and followed by its `unit`; with no square scale it is followed by `sq`: 40 world units read `20 ft` under `5 ft` and `4 sq` under none.
 - [SCALE-9] A world length read in steps of a hex is divided by that hex's step, its longer span times √3/2 (about 34.64 for size 40), and, under a hex scale, multiplied by its `amount` and followed by its `unit`; with no hex scale it is followed by `hex` (`1.74 hex`).
-- [SCALE-10] A shown amount keeps two decimals below 10, one below 100 and none from 100 on, with trailing zeros dropped: `3.75`, `15.9`, `1235`, `4`.
+- [SCALE-10] An amount read from a world length ([SCALE-8], [SCALE-9]) keeps two decimals below 10, one below 100 and none from 100 on, with trailing zeros dropped: `3.75`, `15.9`, `1235`, `4`.
+- [SCALE-41] Wherever a scale itself is shown (the scale button, the Chamber scale panel's and a frame's scale fields and their placeholders, a legend and a step line), its amount is written in full in plain decimal notation, never rounded ([SCALE-10]) nor in exponent form, so its field reads it back as the same scale ([SCALE-29]): `0.125 ft`, `0.0000001 mi`.
 
 The ruler:
 
-- [SCALE-11] A ruler measurement whose first click lands within a hex's drawn outline ([HEX-1]) reads in steps of the topmost such hex ([SCALE-9]), under the hex scale in force there, even when a square scale is in force; the guide in force plays no part ([HEX-5]).
-- [SCALE-12] A ruler measurement whose first click lands within no hex reads in squares ([SCALE-8]) under the square scale in force there, whatever the hex scale.
-- [SCALE-13] The scales in force where a ruler's first click landed are those of the smallest frame whose box contains the point, the topmost by `z` on a tie, or the chamber's outside every frame ([SCALE-5]).
+- [SCALE-11] A ruler measurement whose anchor ([UI-98c]), after any snapping ([UI-98d]), lies within a hex's drawn outline ([HEX-1]) reads in steps of the topmost such hex ([SCALE-9]), under the hex scale in force there, even when a square scale is in force; the guide in force plays no part ([HEX-5]).
+- [SCALE-12] A ruler measurement whose anchor lies within no hex reads in squares ([SCALE-8]) under the square scale in force there, whatever the hex scale.
+- [SCALE-13] The scales in force at a ruler's anchor are those of the smallest frame whose box contains it, the topmost by `z` on a tie, or the chamber's outside every frame ([SCALE-5]).
 - [SCALE-14] While a set scale applies to a ruler measurement, the ruler also shows what one step is worth, `□ = 5 ft` or `⬡ = 6 mi`; reading plain `sq` or `hex`, it shows no such line.
-- [SCALE-15] A ruler measurement keeps the hex and frame its first click found, and shows a scale change any member makes to them or to the chamber at once, without pointer movement.
+- [SCALE-15] A ruler measurement fixes its step and scales when its first click sets its anchor. A later scale change by any member, or a resize, move or deletion of the hex or frame it found, leaves the measurement under way as it was. So does a snap toggle or zoom, which leave the anchor fixed ([UI-98e]). The next measurement reads them anew.
 
 Sizes:
 
@@ -471,7 +472,7 @@ The chamber's scale controls:
 - [SCALE-25] The top bar's scale button, named `chamber scale`, shows the chamber's set scales, `□ 5 ft` for the square scale then `⬡ 6 mi` for the hex scale, or `scale` when neither is set.
 - [SCALE-26] Every member's scale button follows chamber scale changes from applied `meta` ops.
 - [SCALE-27] Activating the scale button opens the Chamber scale panel, holding a square and a hex field with the chamber's scales as `<amount> <unit>`, blank when unset; activating it again closes the panel.
-- [SCALE-28] A scale field commits its text when it loses focus or on Enter: a changed scale is sent as one `meta` op listing it, a cleared field as one listing `null`, and an unchanged scale sends nothing.
+- [SCALE-28] A scale field commits its text when it loses focus or on Enter: a changed scale is sent as one `meta` op listing it, a cleared field as one listing `null`, and text that reads as the scale the field already holds, the same amount and unit ([SCALE-29]), sends nothing.
 - [SCALE-29] A scale field reads its text as a positive number, with `.` or `,` as its decimal mark, then the unit, ignoring spaces around either: `5 ft`, `1.5m` and ` 1,5 m ` are readable.
 - [SCALE-30] A scale field whose text it cannot read ([SCALE-29]), or whose unit [SCALE-7] refuses, sends nothing and shows its scale again, and the board shows the transient notice "A scale is a number and a unit, such as 5 ft." This holds for the Chamber scale panel's fields and a frame's scale fields.
 - [SCALE-31] Esc while the Chamber scale panel is open closes it, whether or not focus is in one of its fields; text typed in a field and not yet committed is thrown away and nothing is sent.
