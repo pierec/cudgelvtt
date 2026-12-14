@@ -12,7 +12,7 @@ import { CHANGED_ALPHA, DELETING_ALPHA, draw, markLook, needsIconHalo, pulsedAlp
 import type { Overlays, Scene } from "../src/render/paint";
 import { PX_PER_UNIT, worldToScreen } from "../src/domain/view";
 import { FALLBACK_FILL, LINE_DASH_PIXELS, POI_LABEL_SIZE, SELECTION_COLOR } from "../src/render/style";
-import { line, objectsOf, poi, point, room } from "./domain-fixtures";
+import { frame, line, objectsOf, poi, point, room } from "./domain-fixtures";
 
 const NO_OVERLAYS: Overlays = { selection: [], handles: [], drawing: null, sizeReadout: null, marquee: null, stroke: null, ruler: null };
 
@@ -424,8 +424,34 @@ describe("canvas paint of POI icons", () => {
   });
 });
 
+describe("canvas paint of a frame's scale legend", () => {
+  const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
+  const INK = "#2a4d69";
+
+  function glyphStrokes(scales: object): Paint[] {
+    const crypt = frame("f", 0, 0, 100, 60, {}, { color: INK, ...scales });
+    const objects = objectsOf(crypt);
+    const { context, strokes } = recorder();
+
+    draw(context as unknown as CanvasRenderingContext2D, sceneOf(layout(objects, textMeasure), objects), NO_OVERLAYS, STILL);
+
+    return strokes.filter((stroke) => stroke.color === INK && stroke.dash.length === 0);
+  }
+
+  it("strokes a glyph in the frame's ink for each scale it sets", () => {
+    const glyphs = glyphStrokes({ square_scale: { amount: 1.5, unit: "m" }, hex_scale: { amount: 6, unit: "mi" } });
+
+    expect(glyphs).toHaveLength(2);
+    expect(glyphs[0]?.width).toBeCloseTo(1.2 / PX_PER_UNIT);
+  });
+
+  it("strokes no glyph for a frame that sets none", () => {
+    expect(glyphStrokes({})).toEqual([]);
+  });
+});
+
 describe("painting the ruler's measure", () => {
-  const ruler = { from: { x: 0, y: 0 }, to: { x: 30, y: 40 }, text: "50.00" };
+  const ruler = { from: { x: 0, y: 0 }, to: { x: 30, y: 40 }, text: "5 sq", step: null };
 
   it("keeps the line and its dash the same CSS pixels at every zoom", () => {
     const { context, strokes } = recorder();

@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An image that takes its time to read shows a small marker you can move, label or delete while it arrives.
 - A picture still uploading can be labelled, sent to the back or called off with Delete, and undo politely waits until it lands.
 - Tell the chamber what a square or a hex step is worth, five feet or six miles, and sizes speak in it; until then they count squares.
+- A frame can keep its own scale, metres in the crypt and miles in the wilds, shown in a small legend in its corner.
+- The ruler reads in the scale where you start it, and on a hex it counts hex steps.
 
 ### Changed
 

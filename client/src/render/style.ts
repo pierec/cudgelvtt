@@ -28,6 +28,13 @@ export const IMAGE_LABEL_SIZE = fontSize(13);
 export const FRAME_LABEL_SIZE = ROOM_LABEL_SIZE * 1.2;
 export const FRAME_LABEL_INSET_RATIO = 2;
 export const IMAGE_LABEL_GAP_RATIO = 0.8;
+// A frame's scale legend in CSS pixels, the same at every zoom ([SCALE-38]): its text size, each entry's glyph and the
+// gap after it, the padding around and between its entries, and its inset from the frame's lower-right corner.
+export const SCALE_LEGEND_PIXELS = { font: 11, glyph: 10, gap: 4, pad: 5, inset: 6 };
+// No legend is drawn below this zoom ([SCALE-39]), nor on a frame less than so many legends wide or tall on screen
+// ([SCALE-40]).
+export const SCALE_LEGEND_LEAST_ZOOM = 0.5;
+export const SCALE_LEGEND_ROOM = { across: 2.5, down: 3 };
 // The size readout's text height in CSS pixels, the same at every zoom ([UI-25]).
 export const SIZE_READOUT_PIXELS = 16;
 // A `point` POI's dot radius in CSS pixels, the same at every zoom ([UI-31]).

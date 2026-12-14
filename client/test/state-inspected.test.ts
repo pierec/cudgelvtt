@@ -6,7 +6,7 @@ import type { Inspected } from "../src/state/inspected";
 import type { Style } from "../src/domain/model";
 import { NO_SCALES, PLAIN_SQUARES, squareReading } from "../src/domain/scale";
 import type { Reading } from "../src/domain/scale";
-import { line, poi, room } from "./domain-fixtures";
+import { frame, line, poi, room } from "./domain-fixtures";
 
 describe("an inspected object", () => {
   let patches: ObjectPatch[];
@@ -73,6 +73,34 @@ describe("an inspected object", () => {
 
     expect(inspected.size).toEqual({ w: "7.5", h: "6", size: "" });
     expect(inspected.unit).toBe("m");
+  });
+
+  it("holds a frame's own scales, and none for any other kind", () => {
+    expect(inspecting(frame("f", 0, 0, 100, 100, {}, { square_scale: { amount: 1.5, unit: "m" } })).scales).toEqual({ square_scale: { amount: 1.5, unit: "m" }, hex_scale: null });
+    expect(inspecting(room("r", 0, 0, 40, 40)).scales).toBeNull();
+  });
+
+  it("patches a frame's scales only when they change", () => {
+    const metres = { amount: 1.5, unit: "m" };
+    const miles = { amount: 6, unit: "mi" };
+    const inspected = inspecting(frame("f", 0, 0, 100, 100, {}, { square_scale: metres, hex_scale: miles }));
+
+    inspected.set("scales", { square_scale: { ...metres } });
+    expect(patches).toEqual([]);
+
+    inspected.set("scales", { square_scale: null });
+    inspected.set("scales", NO_SCALES);
+
+    expect(patches).toEqual([
+      { props: { weight: "fine", dash: "dashed", color: "#4a4036", label: "", hex_scale: miles } },
+      { props: { weight: "fine", dash: "dashed", color: "#4a4036", label: "" } },
+    ]);
+  });
+
+  it("leaves a frame that sets no scale alone when told to follow the chamber", () => {
+    inspecting(frame("f", 0, 0, 100, 100)).set("scales", NO_SCALES);
+
+    expect(patches).toEqual([]);
   });
 
   it("leaves a size typed back as it shows, rounded", () => {

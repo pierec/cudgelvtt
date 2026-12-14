@@ -131,10 +131,10 @@ describe("a click with a tool", () => {
 
     const measuring = clickWith(fake.ctx, "ruler", { x: 100, y: 100 }, false);
     expect(measuring.select).toEqual([]);
-    expect(measuring.mode?.overlay(fake.ctx)).toEqual({ ruler: { from: { x: 100, y: 100 }, to: { x: 100, y: 100 }, text: "0.00" } });
+    expect(measuring.mode?.overlay(fake.ctx)).toEqual({ ruler: { from: { x: 100, y: 100 }, to: { x: 100, y: 100 }, text: "0 sq", step: null } });
 
     const moved = measuring.mode?.hover?.(fake.ctx, at(130, 140));
-    expect(moved?.overlay(fake.ctx)).toEqual({ ruler: { from: { x: 100, y: 100 }, to: { x: 130, y: 140 }, text: "50.00" } });
+    expect(moved?.overlay(fake.ctx)).toEqual({ ruler: { from: { x: 100, y: 100 }, to: { x: 130, y: 140 }, text: "5 sq", step: null } });
     expect(moved?.click(fake.ctx, { x: 130, y: 140 }, NO_MODIFIERS)).toEqual({ select: [], done: true });
   });
 });

@@ -12,6 +12,7 @@
   import { animateShownOps, documentVisibility } from "./animations";
   import { createInput } from "./input";
   import type { BoardInput } from "./input";
+  import ScaleGlyph from "./ScaleGlyph.svelte";
   import { viewportOf } from "./viewport";
   import type { ViewportSlot } from "./viewport";
 
@@ -147,5 +148,8 @@
 ></canvas>
 
 {#if ruler}
-  <div class="ruler-readout" aria-label="Ruler distance">{ruler.text}</div>
+  <div class="ruler-readout">
+    <span class="ruler-distance">{ruler.text}</span>
+    {#if ruler.step}<span class="ruler-step"><ScaleGlyph cell={ruler.step.cell} /> = {ruler.step.text}</span>{/if}
+  </div>
 {/if}

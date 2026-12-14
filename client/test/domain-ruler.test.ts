@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { SQUARE_GUIDE } from "../src/domain/geometry";
 import { snappedHexCenter } from "../src/domain/hex";
 import { newHex } from "../src/domain/model";
-import { cellCenter, rulerDistance, rulerEnd, rulerText } from "../src/domain/ruler";
+import { cellCenter, rulerDistance, rulerEnd } from "../src/domain/ruler";
+import { lengthText, PLAIN_SQUARES } from "../src/domain/scale";
 import type { Point } from "../src/domain/wire";
 import { frame, line, objectsOf, point, room } from "./domain-fixtures";
 
@@ -69,12 +70,11 @@ describe("the ruler's readout", () => {
     expect(rulerDistance({ x: 0, y: 0 }, { x: 3, y: 4 })).toBe(5);
   });
 
-  it("ceilings to two decimals, keeping an exact hundredth", () => {
-    expect(rulerText(37.421)).toBe("37.43");
-    expect(rulerText(37.42)).toBe("37.42");
-    expect(rulerText(rulerDistance({ x: 0, y: 0 }, { x: 37.42, y: 0 }))).toBe("37.42");
-    expect(rulerText(0)).toBe("0.00");
-    expect(rulerText(5)).toBe("5.00");
-    expect(rulerText(0.001)).toBe("0.01");
+  it("reads a distance rounded up, keeping an exact one ([UI-98f])", () => {
+    expect(lengthText(37.41, PLAIN_SQUARES, "up")).toBe("3.75 sq");
+    expect(lengthText(rulerDistance({ x: 0, y: 0 }, { x: 37.4, y: 0 }), PLAIN_SQUARES, "up")).toBe("3.74 sq");
+    expect(lengthText(0, PLAIN_SQUARES, "up")).toBe("0 sq");
+    expect(lengthText(50, PLAIN_SQUARES, "up")).toBe("5 sq");
+    expect(lengthText(0.001, PLAIN_SQUARES, "up")).toBe("0.01 sq");
   });
 });

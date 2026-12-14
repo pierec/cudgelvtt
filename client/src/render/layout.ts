@@ -6,6 +6,8 @@ import type { Objects, Outline } from "../domain/geometry";
 import type { ImagePlacement } from "../domain/image-add";
 import { lineShape, orderedDecorations } from "../domain/lines";
 import { drawOrder } from "../domain/order";
+import { frameLegend } from "../domain/scale";
+import type { StepLine } from "../domain/scale";
 import { PX_PER_UNIT } from "../domain/view";
 import type { BoardObject, FrameObject, PoiIcon, PoiObject, ImageObject, LabelOffset, LineDash, LineObject, NoteObject, Point, RoomObject, HexObject } from "../domain/wire";
 import { layoutLabelText } from "./label-text";
@@ -13,7 +15,7 @@ import type { LabelLine } from "./label-text";
 import { headingSize, layoutNoteText } from "./note-text";
 import type { HeadingLevel } from "./note-text";
 import type { NoteLine } from "./note-text";
-import { DEFAULT_NOTE_SIZE, FRAME_LABEL_INSET_RATIO, FRAME_LABEL_SIZE, fontSize, IMAGE_LABEL_GAP_RATIO, IMAGE_LABEL_SIZE, IMAGE_MARKER_SIZE, POI_ICON_MAX_SIZE, POI_ICON_RATIO, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_DECORATION_PIXELS, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, LINE_TICK_ALONG, LINE_WEIGHT_PIXELS, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE } from "./style";
+import { DEFAULT_NOTE_SIZE, FRAME_LABEL_INSET_RATIO, FRAME_LABEL_SIZE, fontSize, IMAGE_LABEL_GAP_RATIO, IMAGE_LABEL_SIZE, IMAGE_MARKER_SIZE, POI_ICON_MAX_SIZE, POI_ICON_RATIO, POI_LABEL_GAP_RATIO, POI_LABEL_SIZE, LINE_DECORATION_PIXELS, LINE_HEIGHT_RATIO, LINE_LABEL_SIZE, LINE_TICK_ALONG, LINE_WEIGHT_PIXELS, NOTE_PADDING, POINT_DOT_RADIUS, ROOM_LABEL_SIZE, SCALE_LEGEND_LEAST_ZOOM, SCALE_LEGEND_PIXELS, SCALE_LEGEND_ROOM } from "./style";
 
 // `mono` measures in the note font ([OBJ-9e]); otherwise in the label font, `bold` in its bold weight.
 export type TextMeasure = (text: string, size: number, face?: "mono" | "bold") => number;
@@ -110,11 +112,25 @@ export interface LineItem extends ItemBase, Labelled {
   ticks?: [Point, Point][];
 }
 
-// A frame is drawn as its border alone, `width` wide and dashed like a line, its label set into the top edge.
+// A frame is drawn as its border alone, `width` wide and dashed like a line, its label set into the top edge. While it
+// draws its legend, `legend` lists the scales it sets and `legendBox` places them.
 export interface FrameItem extends ItemBase, Labelled {
   kind: "frame";
   width: number;
   dash: LineDash;
+  legend?: StepLine[];
+  legendBox?: LegendBox;
+}
+
+// Where a frame's legend is drawn, in the world at the scale laid out for: the box it fills, its text size, and the
+// left end of each entry's glyph, the gap after a glyph and the glyph's side.
+export interface LegendBox extends Point {
+  width: number;
+  height: number;
+  size: number;
+  glyph: number;
+  gap: number;
+  starts: number[];
 }
 
 export type RenderItem = OutlinedItem | ImageItem | NoteItem | LineItem | FrameItem;
@@ -300,7 +316,37 @@ function frameItem(base: ItemBase, object: FrameObject, textMeasure: TextMeasure
   const [topLeft] = base.corners;
   const legend = { x: topLeft.x + FRAME_LABEL_SIZE * FRAME_LABEL_INSET_RATIO, y: topLeft.y };
 
-  return { ...base, kind: "frame", width, dash: object.props?.dash ?? "dashed", ...labelOf(object.props, legend, FRAME_LABEL_SIZE, textMeasure, "legend") };
+  return { ...base, kind: "frame", width, dash: object.props?.dash ?? "dashed", ...labelOf(object.props, legend, FRAME_LABEL_SIZE, textMeasure, "legend"), ...scaleLegend(base, object, textMeasure, scale) };
+}
+
+// A frame that sets a scale lists it inside its lower-right corner, a fixed size on screen ([SCALE-38]); it draws none
+// zoomed out below half ([SCALE-39]) nor on a frame too small on screen to hold it ([SCALE-40]).
+function scaleLegend(base: ItemBase, object: FrameObject, textMeasure: TextMeasure, scale: number): Pick<FrameItem, "legend" | "legendBox"> {
+  const legend = object.props ? frameLegend(object) : [];
+  if (legend.length === 0 || scale / PX_PER_UNIT < SCALE_LEGEND_LEAST_ZOOM) {
+    return {};
+  }
+
+  const { font, glyph, gap, pad, inset } = SCALE_LEGEND_PIXELS;
+  const widths = legend.map(({ text }) => glyph + gap + textMeasure(text, font));
+  const width = widths.reduce((sum, entry) => sum + entry, 2 * pad * legend.length);
+  const height = font + 2 * pad;
+  const xs = base.corners.map((corner) => corner.x);
+  const ys = base.corners.map((corner) => corner.y);
+  const right = Math.max(...xs);
+  const bottom = Math.max(...ys);
+
+  if ((right - Math.min(...xs)) * scale < width * SCALE_LEGEND_ROOM.across || (bottom - Math.min(...ys)) * scale < height * SCALE_LEGEND_ROOM.down) {
+    return {};
+  }
+
+  const x = right - (inset + width) / scale;
+  const starts = widths.map((_, index) => x + (pad * (2 * index + 1) + widths.slice(0, index).reduce((sum, entry) => sum + entry, 0)) / scale);
+
+  return {
+    legend,
+    legendBox: { x, y: bottom - (inset + height) / scale, width: width / scale, height: height / scale, size: font / scale, glyph: glyph / scale, gap: gap / scale, starts },
+  };
 }
 
 // An image's label is centered just below the upright box bounding its rotated corners, and is never rotated ([UI-39]).

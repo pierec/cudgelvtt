@@ -1,6 +1,7 @@
 // Painting a render list onto a canvas; it positions nothing that layout has not.
 
 import type { GridGuide, Objects } from "../domain/geometry";
+import type { Cell } from "../domain/scale";
 import { PX_PER_UNIT, viewScale } from "../domain/view";
 import type { View } from "../domain/view";
 import { NO_MARKS } from "../domain/unconfirmed";
@@ -53,6 +54,9 @@ const SPOT_RADIUS = 9;
 const SPOT_LINE_WIDTH = 2;
 const MARKER_PULSE_MS = 1600;
 const MARKER_GLYPH_WIDTH = 1.5;
+const LEGEND_EDGE_ALPHA = 0.55;
+const LEGEND_GLYPH_LINE_WIDTH = 1.2;
+const LEGEND_SQUARE_RATIO = 0.8;
 
 export { createImageCache } from "./image-cache";
 export type { ImageSource } from "./image-cache";
@@ -570,6 +574,7 @@ function drawItem(context: CanvasRenderingContext2D, item: RenderItem, object: B
   if (item.kind === "frame") {
     drawFrameBorder(context, item, object, palette, 1 / zoom);
     drawFrameLabel(context, item, object, palette, 1 / zoom);
+    drawScaleLegend(context, item, object, palette, 1 / zoom);
     return;
   }
 
@@ -836,6 +841,59 @@ function drawFrameLabel(context: CanvasRenderingContext2D, item: FrameItem, obje
 
   drawLabelPatch(context, label, palette);
   drawItemLabel(context, label, palette, pixel, colorOf(object) || palette.text);
+}
+
+// A frame's scale legend, in the frame's ink on a patch of paper edged faintly in it: each entry a square or hex glyph
+// and the scale beside it. `pixel` is the world size of a CSS pixel.
+function drawScaleLegend(context: CanvasRenderingContext2D, item: FrameItem, object: BoardObject | undefined, palette: Palette, pixel: number): void {
+  const { legend, legendBox: box } = item;
+  if (!legend || !box) {
+    return;
+  }
+
+  const ink = colorOf(object) || palette.text;
+  const middle = box.y + box.height / 2;
+
+  context.save();
+  context.fillStyle = palette.background;
+  context.fillRect(box.x, box.y, box.width, box.height);
+  context.strokeStyle = ink;
+  context.lineWidth = pixel;
+  context.globalAlpha = LEGEND_EDGE_ALPHA;
+  context.strokeRect(box.x + pixel / 2, box.y + pixel / 2, box.width - pixel, box.height - pixel);
+  context.globalAlpha = 1;
+  context.fillStyle = ink;
+  context.lineWidth = LEGEND_GLYPH_LINE_WIDTH * pixel;
+  context.lineJoin = "round";
+
+  legend.forEach((entry, index) => {
+    const start = box.starts[index] ?? box.x;
+
+    traceLegendGlyph(context, entry.cell, { x: start + box.glyph / 2, y: middle }, box.glyph / 2);
+    context.stroke();
+
+    context.save();
+    setText(context, { x: start + box.glyph + box.gap, y: middle }, box.size, LABEL_FONT);
+    context.textAlign = "left";
+    context.textBaseline = "middle";
+    context.fillText(entry.text, 0, 0);
+    context.restore();
+  });
+
+  context.restore();
+}
+
+// A square, or a flat-top hex, `radius` from `center` to its corners across.
+function traceLegendGlyph(context: CanvasRenderingContext2D, cell: Cell, center: Point, radius: number): void {
+  context.beginPath();
+
+  if (cell === "square") {
+    const half = radius * LEGEND_SQUARE_RATIO;
+    context.rect(center.x - half, center.y - half, 2 * half, 2 * half);
+    return;
+  }
+
+  tracePolygon(context, Array.from({ length: 6 }, (_, corner) => ({ x: center.x + radius * Math.cos((Math.PI / 3) * corner), y: center.y + radius * Math.sin((Math.PI / 3) * corner) })));
 }
 
 function drawLabelPatch(context: CanvasRenderingContext2D, label: ItemLabel, palette: Palette): void {

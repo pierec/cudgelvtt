@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { chamberScales, sizeReading } from "../domain/scale";
+  import { chamberScales, SCALE_UNREADABLE, sizeReading } from "../domain/scale";
   import type { Chamber } from "../state/chamber.svelte";
   import { inspectedObject, inspectedTool, propText } from "../state/inspected";
   import { selectedObjects } from "../state/selected";
@@ -10,6 +10,7 @@
   import { inspectorTitle, LAYER_TOOLTIPS, showsRow } from "./inspector";
   import ColorRow from "./popover/ColorRow.svelte";
   import LineRows from "./popover/LineRows.svelte";
+  import ScaleRows from "./popover/ScaleRows.svelte";
   import ShapeRows from "./popover/ShapeRows.svelte";
   import SizeRows from "./popover/SizeRows.svelte";
 
@@ -17,10 +18,10 @@
   // whatever is selected, with the placed size while the tool's shape has a box ([UI-33], [UI-33b], [UI-33g]);
   // otherwise it is the popover of the selection: sizes, shape, fill color and label for a lone room or POI, a `point`
   // POI having no size ([UI-2b]) and any POI an icon ([UI-92]), the label for a lone image ([UI-29]), weight, dash,
-  // decorations, color and label for a lone line ([UI-56], [UI-57], [UI-79], [UI-58]), weight, dash, color and label for
-  // a lone frame ([FRAME-14]), and the reordering and delete buttons for any selection. A note's text and wrap live on
-  // its own page ([UI-42], [UI-46g]). Under the title, the layer it draws on: rooms beneath, everything else atop
-  // ([UI-85]).
+  // decorations, color and label for a lone line ([UI-56], [UI-57], [UI-79], [UI-58]), weight, dash, color, scales and
+  // label for a lone frame ([FRAME-14], [SCALE-34]), and the reordering and delete buttons for any selection. A note's
+  // text and wrap live on its own page ([UI-42], [UI-46g]). Under the title, the layer it draws on: rooms beneath,
+  // everything else atop ([UI-85]).
 
   let { chamber }: { chamber: Chamber } = $props();
 
@@ -74,6 +75,7 @@
   <SizeRows {inspected} />
   <ColorRow {inspected} storage={chamber.storage} chamberPath={chamber.chamberPath} />
   <LineRows {inspected} />
+  <ScaleRows {inspected} chamber={scales} refused={() => chamber.sync.refuse(SCALE_UNREADABLE)} />
   <div class="inspector-row" hidden={!showsRow("label", inspected)}>
     <label class="inspector-label" for="popover-label">label</label>
     <textarea id="popover-label" class="inspector-text" data-part="label" rows="1" spellcheck="false" use:typedValue={label} use:cleansText use:growsToFit={label} onchange={(event) => inspected?.set("label", event.currentTarget.value)} onkeydown={commitLabelOnEnter}></textarea>

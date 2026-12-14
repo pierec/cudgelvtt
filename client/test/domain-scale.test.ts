@@ -3,13 +3,16 @@ import { describe, expect, it } from "vitest";
 import {
   committedScale,
   drawnSizeReading,
+  frameLegend,
   hexReading,
   hexStep,
   lengthText,
   NO_SCALES,
   PLAIN_SQUARES,
   plainDecimal,
+  ownScales,
   readScale,
+  rulerReading,
   scalesIn,
   scaleText,
   shownAmount,
@@ -18,6 +21,7 @@ import {
   squareReading,
   stepLine,
   typedLength,
+  withFrameScales,
 } from "../src/domain/scale";
 import type { Scales } from "../src/domain/scale";
 import type { HexObject } from "../src/domain/wire";
@@ -174,5 +178,64 @@ describe("the scale in force", () => {
     expect(drawnSizeReading(room("r", 300, 300, 40, 30), objects, CHAMBER)).toEqual(squareReading({ amount: 10, unit: "ft" }));
     expect(drawnSizeReading(room("r", 500, 500, 40, 30), objects, CHAMBER)).toEqual(squareReading(FEET));
     expect(drawnSizeReading(frame("n", 40, 40, 40, 30), objects, CHAMBER)).toEqual(squareReading(FEET));
+  });
+});
+
+describe("a frame's own scales", () => {
+  it("are those it carries, null where it follows the chamber", () => {
+    expect(ownScales(frame("f", 0, 0, 100, 100, {}, { hex_scale: MILES }))).toEqual({ square_scale: null, hex_scale: MILES });
+  });
+
+  it("are set or dropped one at a time, leaving its other props", () => {
+    const crypt = frame("f", 0, 0, 100, 100, {}, { square_scale: METRES, hex_scale: MILES });
+
+    expect(withFrameScales(crypt.props, { square_scale: FEET })).toEqual({ ...crypt.props, square_scale: FEET });
+    expect(withFrameScales(crypt.props, { square_scale: null })).toEqual({ weight: "fine", dash: "dashed", color: "#4a4036", label: "", hex_scale: MILES });
+    expect(withFrameScales(crypt.props, NO_SCALES)).not.toHaveProperty("square_scale");
+    expect(withFrameScales(crypt.props, NO_SCALES)).not.toHaveProperty("hex_scale");
+  });
+
+  it("list in its legend, the square's first", () => {
+    expect(frameLegend(frame("f", 0, 0, 100, 100, {}, { hex_scale: MILES, square_scale: METRES }))).toEqual([
+      { cell: "square", text: "1.5 m" },
+      { cell: "hex", text: "6 mi" },
+    ]);
+    expect(frameLegend(frame("f", 0, 0, 100, 100))).toEqual([]);
+  });
+});
+
+describe("how a ruler reads", () => {
+  it("reads squares under the chamber's square scale outside every frame and hex", () => {
+    expect(rulerReading({ x: 100, y: 100 }, objectsOf(), CHAMBER)).toEqual(squareReading(FEET));
+    expect(rulerReading({ x: 100, y: 100 }, objectsOf(), NO_SCALES)).toEqual(PLAIN_SQUARES);
+  });
+
+  it("reads squares under the scale of the smallest frame holding its anchor", () => {
+    const keep = frame("k", 10, 10, 280, 150, {}, { square_scale: { amount: 10, unit: "ft" } });
+    const crypt = frame("c", 40, 40, 80, 60, {}, { square_scale: METRES });
+    const objects = objectsOf(keep, crypt);
+
+    expect(rulerReading({ x: 60, y: 60 }, objects, CHAMBER)).toEqual(squareReading(METRES));
+    expect(rulerReading({ x: 200, y: 100 }, objects, CHAMBER)).toEqual(squareReading({ amount: 10, unit: "ft" }));
+  });
+
+  it("reads steps of the topmost hex whose outline holds its anchor, under the hex scale in force", () => {
+    const low = hex("low", 60, 60, 40);
+    const high = hex("high", 60, 60, 60, { z: 2 });
+    const objects = objectsOf(low, high);
+
+    expect(rulerReading({ x: 80, y: 77 }, objects, CHAMBER)).toEqual(hexReading(high, MILES));
+    expect(rulerReading({ x: 80, y: 77 }, objectsOf(low), { square_scale: FEET, hex_scale: null })).toEqual(hexReading(low, null));
+  });
+
+  it("reads squares in a hex box's empty corner", () => {
+    expect(rulerReading({ x: 61, y: 61 }, objectsOf(hex("t", 60, 60, 40)), CHAMBER)).toEqual(squareReading(FEET));
+  });
+
+  it("reads a hex in a frame under the frame's hex scale", () => {
+    const crypt = frame("c", 0, 0, 200, 200, {}, { hex_scale: { amount: 1, unit: "league" } });
+    const tile = hex("t", 60, 60, 40);
+
+    expect(rulerReading({ x: 80, y: 77 }, objectsOf(crypt, tile), CHAMBER)).toEqual(hexReading(tile, { amount: 1, unit: "league" }));
   });
 });

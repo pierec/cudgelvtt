@@ -5,6 +5,7 @@ import { objectCenter } from "./geometry";
 import type { GridGuide, Objects } from "./geometry";
 import { snappedHexCenter } from "./hex";
 import { ATTACH_REACH, attachmentAt } from "./lines";
+import type { Reading } from "./scale";
 import type { Point } from "./wire";
 
 export interface RulerMeasure {
@@ -12,6 +13,8 @@ export interface RulerMeasure {
   from: Point;
   // The live pointer in canvas CSS pixels, resolved against the current view and snapping preference.
   screen: Point;
+  // How it reads, fixed as the first click set its anchor ([SCALE-15]).
+  reading: Reading;
 }
 
 // The center of the square guide's cell nearest `point`: cell centers sit half a period in from the grid lines.
@@ -38,10 +41,4 @@ export function rulerEnd(pointer: Point, objects: Objects, guide: GridGuide, dot
 
 export function rulerDistance(from: Point, to: Point): number {
   return Math.hypot(to.x - from.x, to.y - from.y);
-}
-
-// The distance ceilinged to two decimals: 37.421 reads 37.43, an exact 37.42 stays 37.42. The slack keeps a distance
-// that is exact in the world but a hair above in floating point from ceilinging up.
-export function rulerText(distance: number): string {
-  return (Math.ceil(distance * 100 - 1e-9) / 100).toFixed(2);
 }

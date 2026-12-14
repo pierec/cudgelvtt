@@ -3,7 +3,7 @@
 import { isHexToolSize } from "../domain/hex";
 import { orderedDecorations, withDecorations } from "../domain/lines";
 import { changedProps, defaultStyleOf, hexToolGuide, placedSizeOf, shapePatch, withIcon } from "../domain/model";
-import { amountText, PLAIN_SQUARES, readingUnit, squareReading, stepLine, typedLength } from "../domain/scale";
+import { amountText, ownScales, PLAIN_SQUARES, readingUnit, sameScale, squareReading, stepLine, typedLength, withFrameScales } from "../domain/scale";
 import type { Reading, Scales, StepLine } from "../domain/scale";
 import type { BoardObject, ObjectPatch, Props } from "../domain/wire";
 import type { InspectedKind } from "../tools/tool";
@@ -26,7 +26,10 @@ export interface Inspected {
   readonly unit: string;
   // What one hex step is worth, under the hex tool's size ([SCALE-24]).
   readonly hexStep: StepLine | null;
-  // Changes a prop. An object is left alone when it already has the value.
+  // The scales a selected frame sets itself ([SCALE-34]); null for anything else.
+  readonly scales: Scales | null;
+  // Changes a prop, or with `scales` a frame's scales as `withFrameScales` does. An object is left alone when it
+  // already has the value.
   set(name: string, value: unknown): void;
   // Changes a size to the world length a typed amount stands for: whether the target can take it.
   resize(field: SizeField, typed: number): boolean;
@@ -66,6 +69,7 @@ export function inspectedTool(interaction: Pick<Interaction, "toolStyle" | "setT
     size: shownSizes(sizes, reading),
     unit: readingUnit(reading),
     hexStep: hex ? stepLine("hex", chamber.hex_scale) : null,
+    scales: null,
     set,
     resize(field, typed) {
       const world = typedLength(typed, sizes[field], reading);
@@ -89,6 +93,7 @@ export function inspectedObject(edits: Pick<Edits, "patch">, object: BoardObject
     size: shownSizes({ w: object.w, h: object.h }, reading),
     unit: readingUnit(reading),
     hexStep: null,
+    scales: object.kind === "frame" ? ownScales(object) : null,
     set(name, value) {
       const patch = changeOf(inspected, object, name, value);
       if (patch) {
@@ -127,6 +132,8 @@ function changeOf(inspected: Inspected, object: BoardObject, name: string, value
       return object.kind !== "line" || sameDecorations(inspected.fields.decorations, value) ? null : { props: withDecorations(object.props, value) };
     case "color":
       return value === propText(inspected, name).toLowerCase() ? null : propPatch(object, name, value);
+    case "scales":
+      return object.kind !== "frame" || sameScales(ownScales(object), value as Partial<Scales>) ? null : { props: withFrameScales(object.props, value as Partial<Scales>) };
     default:
       return value === propText(inspected, name) ? null : propPatch(object, name, value);
   }
@@ -134,6 +141,10 @@ function changeOf(inspected: Inspected, object: BoardObject, name: string, value
 
 function propPatch(object: BoardObject, name: string, value: unknown): ObjectPatch {
   return { props: changedProps<Props>(object.props, { [name]: value }) };
+}
+
+function sameScales(own: Scales, change: Partial<Scales>): boolean {
+  return (change.square_scale === undefined || sameScale(own.square_scale, change.square_scale)) && (change.hex_scale === undefined || sameScale(own.hex_scale, change.hex_scale));
 }
 
 function sameDecorations(a: unknown, b: unknown): boolean {

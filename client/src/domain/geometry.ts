@@ -3,7 +3,7 @@
 import { hexGuideOf, hexVertices, snappedHexCenter } from "./hex";
 import type { HexGuide } from "./hex";
 import { byZThenId } from "./order";
-import type { BoardObject, ContainerObject, FrameObject, LabelOffset, LineEnd, NewObject, ObjectPatch, OutlineProps, Point, Props, RoomObject, Shape, UpdateOpDraft, Vertex } from "./wire";
+import type { BoardObject, ContainerObject, FrameObject, HexObject, LabelOffset, LineEnd, NewObject, ObjectPatch, OutlineProps, Point, Props, RoomObject, Shape, UpdateOpDraft, Vertex } from "./wire";
 import { isFilledContainer, updateOf } from "./wire";
 
 export type Objects = ReadonlyMap<string, BoardObject>;
@@ -539,6 +539,19 @@ export function frameAt(point: Point, objects: Objects): FrameObject | null {
   const frame = smallestContaining("frame", "", [point], objects);
 
   return frame?.kind === "frame" ? frame : null;
+}
+
+// The topmost hex whose drawn outline holds `point` ([HEX-1]); null when it lies within none.
+export function hexAt(point: Point, objects: Objects): HexObject | null {
+  let best: HexObject | null = null;
+
+  for (const object of objects.values()) {
+    if (object.kind === "hex" && (best === null || byZThenId(object, best) > 0) && outlineContains(worldOutline(object, objects), point)) {
+      best = object;
+    }
+  }
+
+  return best;
 }
 
 function smallestContaining(layer: "filled" | "frame", self: string, points: readonly Point[], objects: Objects): ContainerObject | null {

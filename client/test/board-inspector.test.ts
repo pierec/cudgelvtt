@@ -50,6 +50,7 @@ const inspecting = (kind: Inspected["kind"], placing = false, fields: Record<str
   size: { w: "", h: "", size: "" },
   unit: "sq",
   hexStep: null,
+  scales: null,
   set: () => {},
   resize: () => true,
 });

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { layout, noteText, pulsingMarkerIn } from "../src/render/layout";
-import type { ImageItem, LineItem, MarkerLook, MarkerLooks, NoteItem, OutlinedItem, RenderItem } from "../src/render/layout";
+import type { FrameItem, ImageItem, LineItem, MarkerLook, MarkerLooks, NoteItem, OutlinedItem, RenderItem } from "../src/render/layout";
 import type { ImageObject, Point } from "../src/domain/wire";
 import { PX_PER_UNIT } from "../src/domain/view";
 import { fontSize, IMAGE_MARKER_SIZE, LINE_DECORATION_PIXELS, NOTE_PADDING, POI_ICON_MAX_SIZE, POI_LABEL_SIZE, ROOM_LABEL_SIZE } from "../src/render/style";
-import { poi, line, note, objectsOf, point, room } from "./domain-fixtures";
+import { frame, poi, line, note, objectsOf, point, room } from "./domain-fixtures";
 
 const textMeasure = (text: string, size: number): number => text.length * size * 0.5;
 
@@ -331,6 +331,46 @@ describe("note text laid out at a width", () => {
     const text = noteText(textOf("aaaa bbbb cccc\ndd", false), 10, textMeasure);
 
     expect(text.lines.map((entry) => entry.text)).toEqual(["aaaa bbbb cccc", "dd"]);
+  });
+});
+
+describe("layout of a frame's scale legend", () => {
+  const METRES = { amount: 1.5, unit: "m" };
+  const crypt = (w: number, h: number) => frame("f", 20, 20, w, h, {}, { square_scale: METRES, hex_scale: { amount: 6, unit: "mi" } });
+
+  it("lists the scales a frame sets inside its lower-right corner, a fixed size on screen", () => {
+    const item = only<FrameItem>(layout(objectsOf(crypt(400, 200)), textMeasure, PX_PER_UNIT));
+    const entry = (text: string) => 10 + 4 + textMeasure(text, 11);
+    const width = entry("1.5 m") + entry("6 mi") + 20;
+
+    expect(item.legend).toEqual([{ cell: "square", text: "1.5 m" }, { cell: "hex", text: "6 mi" }]);
+    expect(item.legendBox).toMatchObject({ width: width / PX_PER_UNIT, height: 21 / PX_PER_UNIT, size: 11 / PX_PER_UNIT });
+    expect(item.legendBox?.x).toBeCloseTo(420 - (6 + width) / PX_PER_UNIT);
+    expect(item.legendBox?.y).toBeCloseTo(220 - 27 / PX_PER_UNIT);
+    expect(item.legendBox?.starts[0]).toBeCloseTo(item.legendBox!.x + 5 / PX_PER_UNIT);
+    expect(item.legendBox?.starts[1]).toBeCloseTo(item.legendBox!.x + (15 + entry("1.5 m")) / PX_PER_UNIT);
+  });
+
+  it("draws none on a frame that sets no scale", () => {
+    const item = only<FrameItem>(layout(objectsOf(frame("f", 0, 0, 400, 200)), textMeasure));
+
+    expect(item).not.toHaveProperty("legend");
+    expect(item).not.toHaveProperty("legendBox");
+  });
+
+  it("draws none zoomed out below half", () => {
+    expect(only<FrameItem>(layout(objectsOf(crypt(800, 400)), textMeasure, PX_PER_UNIT * 0.5)).legend).toBeDefined();
+    expect(only<FrameItem>(layout(objectsOf(crypt(800, 400)), textMeasure, PX_PER_UNIT * 0.49))).not.toHaveProperty("legend");
+  });
+
+  it("draws none on a frame less than two and a half legends wide or three tall on screen", () => {
+    const width = 10 + 4 + textMeasure("1.5 m", 11) + 10;
+    const lone = (w: number, h: number) => frame("f", 0, 0, w, h, {}, { square_scale: METRES });
+    const shown = (w: number, h: number) => only<FrameItem>(layout(objectsOf(lone(w, h)), textMeasure, PX_PER_UNIT)).legend !== undefined;
+
+    expect(shown((width * 2.5) / PX_PER_UNIT, 63 / PX_PER_UNIT)).toBe(true);
+    expect(shown((width * 2.5 - 1) / PX_PER_UNIT, 63 / PX_PER_UNIT)).toBe(false);
+    expect(shown((width * 2.5) / PX_PER_UNIT, 62 / PX_PER_UNIT)).toBe(false);
   });
 });
 

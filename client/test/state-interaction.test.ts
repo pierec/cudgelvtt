@@ -624,7 +624,7 @@ describe("the interaction", () => {
       expect(interaction.ruler()?.from).toEqual({ x: 100, y: 100 });
 
       interaction.move(pointer(130, 140));
-      expect(interaction.ruler()).toEqual({ from: { x: 100, y: 100 }, to: { x: 130, y: 140 }, text: "50.00" });
+      expect(interaction.ruler()).toEqual({ from: { x: 100, y: 100 }, to: { x: 130, y: 140 }, text: "5 sq", step: null });
       clickAt(130, 140);
 
       expect(interaction.ruler()).toBeNull();
@@ -645,7 +645,7 @@ describe("the interaction", () => {
       expect(interaction.ruler()?.to).toEqual({ x: 120, y: 100 });
 
       interaction.release(atScreen(560, 400), NO_MODIFIERS);
-      expect(interaction.ruler()).toEqual({ from: { x: 100, y: 100 }, to: { x: 120, y: 100 }, text: "20.00" });
+      expect(interaction.ruler()).toEqual({ from: { x: 100, y: 100 }, to: { x: 120, y: 100 }, text: "2 sq", step: null });
     });
 
     it("reprojects the unsnapped end when zoom changes without a pointer move", () => {
@@ -655,7 +655,7 @@ describe("the interaction", () => {
 
       board.changeView((view) => zoomByFactor(view, 400, 400, 2));
 
-      expect(interaction.ruler()).toEqual({ from: { x: 100, y: 100 }, to: { x: 120, y: 100 }, text: "20.00" });
+      expect(interaction.ruler()).toEqual({ from: { x: 100, y: 100 }, to: { x: 120, y: 100 }, text: "2 sq", step: null });
     });
 
     it("snaps the moving end to a cell center, and re-snaps it when snapping toggles mid-measure", () => {

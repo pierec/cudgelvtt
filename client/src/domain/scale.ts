@@ -1,10 +1,10 @@
 // Scales read world lengths as in-game distances: so many of a unit to one square, or to one step between neighbouring
 // hex centres ([SCALE-1]). A scale changes only the numbers shown; nothing moves or resizes, and nothing converts.
 
-import { frameAt, GRID_PERIOD } from "./geometry";
+import { frameAt, GRID_PERIOD, hexAt } from "./geometry";
 import type { Objects, Size } from "./geometry";
 import { HEX_RATIO, hexGuideOf } from "./hex";
-import type { BoardObject, ChamberMeta, FrameObject, FrameProps, HexProps, NewObject, Scale } from "./wire";
+import type { BoardObject, ChamberMeta, FrameObject, FrameProps, HexProps, NewObject, Point, Scale } from "./wire";
 
 export type Cell = "square" | "hex";
 
@@ -177,6 +177,44 @@ export function scalesIn(frame: { props: FrameProps } | null, chamber: Scales): 
     square_scale: frame?.props.square_scale ?? chamber.square_scale,
     hex_scale: frame?.props.hex_scale ?? chamber.hex_scale,
   };
+}
+
+// The scales a frame sets itself, each null where it follows the chamber ([SCALE-4]).
+export function ownScales(frame: { props: FrameProps }): Scales {
+  return scalesIn(frame, NO_SCALES);
+}
+
+// A frame's props setting each scale `change` lists, or setting none of it where it lists null ([SCALE-35]).
+export function withFrameScales(props: FrameProps, change: Partial<Scales>): FrameProps {
+  const changed: FrameProps = { ...props };
+
+  for (const key of ["square_scale", "hex_scale"] as const) {
+    const scale = change[key];
+
+    if (scale) {
+      changed[key] = scale;
+    } else if (scale === null) {
+      delete changed[key];
+    }
+  }
+
+  return changed;
+}
+
+// What a frame's legend lists: the scales it sets, the square's first ([SCALE-38]).
+export function frameLegend(frame: { props: FrameProps }): StepLine[] {
+  const own = ownScales(frame);
+
+  return [stepLine("square", own.square_scale), stepLine("hex", own.hex_scale)].filter((entry) => entry !== null);
+}
+
+// How a ruler measurement anchored at `anchor` reads: in steps of the topmost hex holding it under the hex scale in
+// force there, else in squares under the square scale in force there ([SCALE-11] to [SCALE-13]).
+export function rulerReading(anchor: Point, objects: Objects, chamber: Scales): Reading {
+  const scales = scalesIn(frameAt(anchor, objects), chamber);
+  const hex = hexAt(anchor, objects);
+
+  return hex ? hexReading(hex, scales.hex_scale) : squareReading(scales.square_scale);
 }
 
 // The frame `object` belongs to, directly or through its room or hex ([FRAME-3b]); null when it belongs to none.
