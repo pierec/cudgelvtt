@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 803/803. Scenarios passing: 1593/1593.
+IDs green: 845/845. Scenarios passing: 1664/1664.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -149,7 +149,7 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | OBJ-15c | GREEN | 6 | http |
 | OBJ-16 | GREEN | 3 | http, ui |
 | OBJ-17 | GREEN | 2 | http, ui |
-| OBJ-18 | GREEN | 2 | http |
+| OBJ-18 | GREEN | 3 | http |
 | OBJ-19 | GREEN | 3 | http |
 | OBJ-19b | GREEN | 1 | http |
 | ROOM-1 | GREEN | 4 | http, ui |
@@ -192,11 +192,11 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | FRAME-12 | GREEN | 1 | ui |
 | FRAME-13 | GREEN | 2 | ui |
 | FRAME-14 | GREEN | 1 | ui |
-| FRAME-14b | GREEN | 1 | ui |
+| FRAME-14b | GREEN | 2 | ui |
 | FRAME-15 | GREEN | 3 | ui |
 | FRAME-16 | GREEN | 1 | ui |
 | HEX-1 | GREEN | 4 | ui |
-| HEX-2 | GREEN | 2 | ui |
+| HEX-2 | GREEN | 3 | ui |
 | HEX-3 | GREEN | 4 | ui |
 | HEX-4 | GREEN | 2 | ui |
 | HEX-5 | GREEN | 3 | ui |
@@ -206,6 +206,47 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | HEX-8 | GREEN | 2 | ui |
 | HEX-9 | GREEN | 1 | ui |
 | HEX-10 | GREEN | 3 | ui |
+| SCALE-1 | GREEN | 1 | http |
+| SCALE-2 | GREEN | 1 | http |
+| SCALE-3 | GREEN | 4 | http, ui |
+| SCALE-4 | GREEN | 2 | http, ui |
+| SCALE-5 | GREEN | 2 | ui |
+| SCALE-6 | GREEN | 1 | http |
+| SCALE-7 | GREEN | 3 | http |
+| SCALE-8 | GREEN | 1 | ui |
+| SCALE-9 | GREEN | 3 | ui |
+| SCALE-10 | GREEN | 1 | ui |
+| SCALE-41 | GREEN | 2 | ui |
+| SCALE-11 | GREEN | 4 | ui |
+| SCALE-12 | GREEN | 4 | ui |
+| SCALE-13 | GREEN | 4 | ui |
+| SCALE-14 | GREEN | 4 | ui |
+| SCALE-15 | GREEN | 2 | ui |
+| SCALE-16 | GREEN | 4 | ui |
+| SCALE-17 | GREEN | 1 | ui |
+| SCALE-18 | GREEN | 2 | ui |
+| SCALE-19 | GREEN | 1 | ui |
+| SCALE-20 | GREEN | 2 | ui |
+| SCALE-21 | GREEN | 2 | ui |
+| SCALE-22 | GREEN | 1 | ui |
+| SCALE-23 | GREEN | 1 | ui |
+| SCALE-24 | GREEN | 2 | ui |
+| SCALE-25 | GREEN | 4 | ui |
+| SCALE-26 | GREEN | 1 | ui |
+| SCALE-27 | GREEN | 1 | ui |
+| SCALE-28 | GREEN | 5 | ui |
+| SCALE-29 | GREEN | 1 | ui |
+| SCALE-30 | GREEN | 2 | ui |
+| SCALE-31 | GREEN | 2 | ui |
+| SCALE-32 | GREEN | 2 | ui |
+| SCALE-33 | GREEN | 1 | ui |
+| SCALE-34 | GREEN | 2 | ui |
+| SCALE-35 | GREEN | 3 | ui |
+| SCALE-36 | GREEN | 2 | ui |
+| SCALE-37 | GREEN | 1 | ui |
+| SCALE-38 | GREEN | 3 | ui |
+| SCALE-39 | GREEN | 1 | ui |
+| SCALE-40 | GREEN | 1 | ui |
 | LINE-2 | GREEN | 4 | http, ui |
 | LINE-3 | GREEN | 2 | http |
 | LINE-3b | GREEN | 7 | http, ui |
@@ -231,7 +272,7 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | OPS-3c | GREEN | 3 | http |
 | OPS-4 | GREEN | 1 | http |
 | OPS-5 | GREEN | 1 | http |
-| OPS-7 | GREEN | 3 | http |
+| OPS-7 | GREEN | 4 | http |
 | OPS-8 | GREEN | 4 | http |
 | OPS-8b | GREEN | 1 | http |
 | OPS-8c | GREEN | 2 | http |
@@ -277,7 +318,7 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | OPS-19 | GREEN | 4 | http |
 | OPS-19b | GREEN | 1 | http |
 | SYNC-1 | GREEN | 2 | http |
-| SYNC-2 | GREEN | 5 | http |
+| SYNC-2 | GREEN | 6 | http |
 | SYNC-2b | GREEN | 1 | http |
 | SYNC-3b | GREEN | 2 | http |
 | SYNC-3 | GREEN | 9 | http |
@@ -311,7 +352,7 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | SYNC-14b | GREEN | 1 | ui |
 | SYNC-14c | GREEN | 1 | ui |
 | SYNC-14d | GREEN | 1 | ui |
-| SYNC-15 | GREEN | 13 | ui |
+| SYNC-15 | GREEN | 14 | ui |
 | SYNC-15b | GREEN | 1 | ui |
 | SYNC-15c | GREEN | 2 | ui |
 | SYNC-15d | GREEN | 1 | ui |
@@ -340,7 +381,7 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | UNDO-8b | GREEN | 1 | ui |
 | UNDO-9 | GREEN | 1 | ui |
 | UNDO-11 | GREEN | 1 | ui |
-| UNDO-12 | GREEN | 2 | ui |
+| UNDO-12 | GREEN | 3 | ui |
 | UNDO-13 | GREEN | 3 | ui |
 | UNDO-13b | GREEN | 1 | ui |
 | UNDO-14 | GREEN | 6 | ui |
@@ -359,7 +400,7 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | PER-2c | GREEN | 1 | http |
 | PER-2e | GREEN | 1 | http |
 | PER-2f | GREEN | 1 | http |
-| PER-3 | GREEN | 14 | http |
+| PER-3 | GREEN | 15 | http |
 | PER-3b | GREEN | 2 | http |
 | PER-4 | GREEN | 2 | http |
 | PER-4d | GREEN | 2 | http |
@@ -468,7 +509,7 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | UI-1d | GREEN | 5 | ui |
 | UI-1e | GREEN | 3 | ui |
 | UI-2 | GREEN | 2 | ui |
-| UI-2b | GREEN | 5 | ui |
+| UI-2b | GREEN | 6 | ui |
 | UI-2c | GREEN | 3 | ui |
 | UI-2d | GREEN | 3 | ui |
 | UI-2e | GREEN | 1 | ui |
@@ -533,6 +574,7 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | UI-13b | GREEN | 1 | ui |
 | UI-13c | GREEN | 5 | ui |
 | UI-13d | GREEN | 2 | ui |
+| UI-13e | GREEN | 2 | ui |
 | UI-14 | GREEN | 3 | ui |
 | UI-14b | GREEN | 2 | ui |
 | UI-14d | GREEN | 1 | ui |
@@ -570,8 +612,8 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | UI-24r | GREEN | 2 | ui |
 | UI-24s | GREEN | 5 | ui |
 | UI-25 | GREEN | 3 | ui |
-| UI-25b | GREEN | 4 | ui |
-| UI-25c | GREEN | 2 | ui |
+| UI-25b | GREEN | 5 | ui |
+| UI-25c | GREEN | 4 | ui |
 | UI-25d | GREEN | 1 | ui |
 | UI-26 | GREEN | 7 | ui |
 | UI-26h | GREEN | 3 | ui |
@@ -612,10 +654,10 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | UI-33d | GREEN | 11 | ui |
 | UI-33e | GREEN | 2 | ui |
 | UI-33f | GREEN | 2 | ui |
-| UI-33g | GREEN | 4 | ui |
-| UI-33h | GREEN | 1 | ui |
+| UI-33g | GREEN | 5 | ui |
+| UI-33h | GREEN | 2 | ui |
 | UI-100 | GREEN | 4 | ui |
-| UI-100b | GREEN | 4 | ui |
+| UI-100b | GREEN | 5 | ui |
 | UI-34 | GREEN | 2 | ui |
 | UI-34c | GREEN | 1 | ui |
 | UI-34d | GREEN | 2 | ui |
@@ -687,7 +729,7 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | UI-48f | GREEN | 2 | ui |
 | UI-48g | GREEN | 1 | ui |
 | UI-50 | GREEN | 2 | ui |
-| UI-51 | GREEN | 2 | ui |
+| UI-51 | GREEN | 3 | ui |
 | UI-53 | GREEN | 3 | ui |
 | UI-54 | GREEN | 3 | ui |
 | UI-55 | GREEN | 1 | ui |
@@ -705,7 +747,7 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | UI-62b | GREEN | 7 | ui |
 | UI-62c | GREEN | 2 | ui |
 | UI-62d | GREEN | 1 | ui |
-| UI-63 | GREEN | 2 | ui |
+| UI-63 | GREEN | 3 | ui |
 | UI-63b | GREEN | 1 | ui |
 | UI-64 | GREEN | 1 | ui |
 | UI-65 | GREEN | 3 | ui |
@@ -743,7 +785,7 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | UI-77c | GREEN | 1 | ui |
 | UI-78 | GREEN | 1 | ui |
 | UI-80 | GREEN | 1 | ui |
-| UI-80b | GREEN | 1 | ui |
+| UI-80b | GREEN | 2 | ui |
 | UI-81 | GREEN | 1 | ui |
 | UI-82 | GREEN | 1 | ui |
 | UI-83 | GREEN | 4 | ui |
@@ -783,16 +825,16 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | UI-96g | GREEN | 1 | ui |
 | UI-96h | GREEN | 1 | ui |
 | UI-96i | GREEN | 2 | ui |
-| UI-97 | GREEN | 6 | ui |
+| UI-97 | GREEN | 7 | ui |
 | UI-97b | GREEN | 4 | ui |
 | UI-97c | GREEN | 1 | ui |
 | UI-98 | GREEN | 5 | ui |
 | UI-98b | GREEN | 4 | ui |
 | UI-98c | GREEN | 3 | ui |
-| UI-98d | GREEN | 7 | ui |
+| UI-98d | GREEN | 9 | ui |
 | UI-98e | GREEN | 2 | ui |
 | UI-98f | GREEN | 1 | ui |
-| UI-98g | GREEN | 3 | ui |
+| UI-98g | GREEN | 4 | ui |
 | UI-98h | GREEN | 1 | ui |
 | UI-98i | GREEN | 1 | ui |
 | UI-99 | GREEN | 3 | ui |
@@ -1259,7 +1301,7 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | obj.feature | The anchor is the top-left corner | PASS |
 | obj.feature | Fractional coordinates survive a round trip | PASS |
 | obj.feature | A child keeps relative coordinates when its room moves | PASS |
-| obj.feature | A snapshot's meta holds only the name and skull | PASS |
+| obj.feature | A snapshot's meta holds the name, skull and scales | PASS |
 | obj.feature | Optional object fields take defaults | PASS |
 | obj.feature | The first object gets z of 1 | PASS |
 | obj.feature | A new object lands above the highest z | PASS |
@@ -1542,6 +1584,76 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | room.feature | A polygon room is drawn through its points | PASS |
 | room.feature | A resized polygon scales its outline | PASS |
 | room.feature | A polygon POI is drawn through its points | PASS |
+| scale.feature | A new chamber has no scales | PASS |
+| scale.feature | A member sets the chamber's square scale | PASS |
+| scale.feature | A null clears a chamber scale | PASS |
+| scale.feature | A restarted server keeps the chamber's scales | PASS |
+| scale.feature | A frame carries its own scale | PASS |
+| scale.feature | A scale's unit is stored trimmed | PASS |
+| scale.feature | A unit of 16 characters is kept | PASS |
+| scale.feature | A meta patch with an invalid scale is rejected | PASS |
+| scale.feature | A frame with an invalid scale is rejected | PASS |
+| scale.feature | The scale button reads scale when nothing is set | PASS |
+| scale.feature | The scale button shows the chamber's scales | PASS |
+| scale.feature | Another member's scale change reaches the scale button | PASS |
+| scale.feature | The Chamber scale panel holds the chamber's scales | PASS |
+| scale.feature | A typed chamber scale is sent as one meta op | PASS |
+| scale.feature | A cleared chamber scale is sent as null | PASS |
+| scale.feature | A retyped unchanged chamber scale sends nothing | PASS |
+| scale.feature | A scale's own amount is shown in full | PASS |
+| scale.feature | An untouched scale field sends nothing | PASS |
+| scale.feature | A scale field reads a number and a unit | PASS |
+| scale.feature | An unreadable chamber scale is refused with a notice | PASS |
+| scale.feature | Esc closes the Chamber scale panel from its field without sending | PASS |
+| scale.feature | Esc closes the Chamber scale panel outside its fields | PASS |
+| scale.feature | Esc that closes the Chamber scale panel keeps the selection | PASS |
+| scale.feature | Esc that closes the Chamber scale panel keeps the ruler measurement | PASS |
+| scale.feature | A press outside the Chamber scale panel commits its typed scale | PASS |
+| scale.feature | A chamber scale change is not undoable | PASS |
+| scale.feature | A chamber scale committed while disconnected sends nothing | PASS |
+| scale.feature | Two long scales keep the member controls on the first row | PASS |
+| scale.feature | Every bar control is reachable in a 640-pixel window with two long scales | PASS |
+| scale.feature | A frame that follows the chamber shows its scales as placeholders | PASS |
+| scale.feature | A frame's scale placeholder reads none without a chamber scale | PASS |
+| scale.feature | Typing a frame's scale sends one update | PASS |
+| scale.feature | Clearing a frame's scale field drops that scale | PASS |
+| scale.feature | A frame with its own scale offers follow chamber | PASS |
+| scale.feature | Follow chamber drops both of a frame's scales | PASS |
+| scale.feature | An unreadable frame scale is refused with a notice | PASS |
+| scale.feature | An unsent frame scale reaches its frame when a tool is chosen | PASS |
+| scale.feature | A frame with its own scale shows a legend | PASS |
+| scale.feature | A frame that follows the chamber shows no legend | PASS |
+| scale.feature | A frame setting the chamber's own scale still shows a legend | PASS |
+| scale.feature | A frame's legend hides below half zoom | PASS |
+| scale.feature | A small frame shows no legend | PASS |
+| scale.feature | The ruler reads squares when no scale is set | PASS |
+| scale.feature | The ruler reads the chamber's square scale and names its step | PASS |
+| scale.feature | A ruler started in a frame reads the frame's scale | PASS |
+| scale.feature | A ruler started in a frame that follows the chamber reads the chamber's scale | PASS |
+| scale.feature | The smaller of two frames sets a ruler's scale | PASS |
+| scale.feature | A ruler started on a hex reads the hex scale | PASS |
+| scale.feature | A ruler on a hex steps by that hex's size | PASS |
+| scale.feature | Without a hex scale a ruler on a hex counts hex steps | PASS |
+| scale.feature | A ruler started off a hex ignores the hex scale | PASS |
+| scale.feature | A measurement under way keeps its scale through a scale change | PASS |
+| scale.feature | A measurement under way keeps its hex's step through a resize | PASS |
+| scale.feature | A click snapped onto a hex reads hex steps | PASS |
+| scale.feature | A click snapped into a frame reads the frame's scale | PASS |
+| scale.feature | Shown sizes keep about three figures | PASS |
+| scale.feature | A size readout reads the chamber's square scale | PASS |
+| scale.feature | An object in a frame reads its size in the frame's scale | PASS |
+| scale.feature | An object in a hex reads its size in the square scale | PASS |
+| scale.feature | A room drawn in a frame reads the frame's scale | PASS |
+| scale.feature | A frame's own size reads in its own scale | PASS |
+| scale.feature | A drawn frame reads in the chamber's scale | PASS |
+| scale.feature | A hex's size reads in plain squares under a square scale | PASS |
+| scale.feature | The room tool's size reads in the chamber's scale | PASS |
+| scale.feature | A selected room's size reads in its frame's scale | PASS |
+| scale.feature | Typing back a shown size leaves the room unchanged | PASS |
+| scale.feature | A typed size is stored to a hundredth of a world unit | PASS |
+| scale.feature | The hex tool's size reads plain squares under a square scale | PASS |
+| scale.feature | The hex tool names the chamber's hex scale | PASS |
+| scale.feature | The hex tool shows no step line without a hex scale | PASS |
 | skull.feature | A new chamber has the skull off | PASS |
 | skull.feature | Any member can toggle the skull | PASS |
 | skull.feature | A restarted server keeps the skull | PASS |
@@ -2044,7 +2156,7 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | ui.feature | Resizing a note shows its size | PASS |
 | ui.feature | The readout shows the snapped size | PASS |
 | ui.feature | Drawing a POI shows its half-grid size | PASS |
-| ui.feature | An unsnapped size is rounded to whole units | PASS |
+| ui.feature | An unsnapped size is rounded to the shown precision | PASS |
 | ui.feature | The readout clears on release | PASS |
 | ui.feature | The POI tool places a POI centered on the click | PASS |
 | ui.feature | A placed POI centers on the nearest half-grid intersection | PASS |
@@ -2218,12 +2330,13 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | ui.feature | Choosing a tool option sends nothing | PASS |
 | ui.feature | A box dragged with polygon chosen becomes a four-cornered polygon | PASS |
 | ui.feature | A box dragged with the POI tool set to polygon becomes a four-cornered polygon | PASS |
-| ui.feature | The room tool's size starts at 40 by 30 | PASS |
-| ui.feature | The POI tool's size starts at 5 by 5 | PASS |
+| ui.feature | The room tool's size starts at 4 by 3 squares | PASS |
+| ui.feature | The POI tool's size starts at half a square | PASS |
 | ui.feature | A placed POI takes the POI tool's typed size | PASS |
 | ui.feature | The POI tool places an ellipse of its typed size | PASS |
 | ui.feature | A dragged room ignores the room tool's size | PASS |
 | ui.feature | A non-positive tool size is refused | PASS |
+| ui.feature | A refused tool size shows no notice | PASS |
 | ui.feature | Resizing a selected room leaves the room tool's size | PASS |
 | ui.feature | An unsent tool size leaves the next tool's size | PASS |
 | ui.feature | An unsent tool size stays with its tool | PASS |
@@ -2332,7 +2445,7 @@ IDs green: 803/803. Scenarios passing: 1593/1593.
 | ui.feature | Snapping off leaves a ruler endpoint at the pointer | PASS |
 | ui.feature | Click-away clears a selected hex between ruler guides | PASS |
 | ui.feature | A snap toggle re-evaluates the moving endpoint | PASS |
-| ui.feature | Ruler distance rounds upward to hundredths | PASS |
+| ui.feature | Ruler distance rounds upward to the shown precision | PASS |
 | ui.feature | Esc cancels a ruler measure before idle deselection | PASS |
 | ui.feature | Changing tools cancels a ruler measure | PASS |
 | ui.feature | A ruler double-click does not open a note | PASS |
