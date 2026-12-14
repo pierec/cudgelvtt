@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 845/845. Scenarios passing: 1664/1664.
+IDs green: 847/847. Scenarios passing: 1678/1678.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -151,7 +151,7 @@ IDs green: 845/845. Scenarios passing: 1664/1664.
 | OBJ-17 | GREEN | 2 | http, ui |
 | OBJ-18 | GREEN | 3 | http |
 | OBJ-19 | GREEN | 3 | http |
-| OBJ-19b | GREEN | 1 | http |
+| OBJ-19b | GREEN | 2 | http, ui |
 | ROOM-1 | GREEN | 4 | http, ui |
 | ROOM-1b | GREEN | 4 | http, ui |
 | ROOM-2 | GREEN | 4 | ui |
@@ -197,15 +197,17 @@ IDs green: 845/845. Scenarios passing: 1664/1664.
 | FRAME-16 | GREEN | 1 | ui |
 | HEX-1 | GREEN | 4 | ui |
 | HEX-2 | GREEN | 3 | ui |
-| HEX-3 | GREEN | 4 | ui |
-| HEX-4 | GREEN | 2 | ui |
+| HEX-3 | GREEN | 6 | ui |
+| HEX-4 | GREEN | 3 | ui |
 | HEX-5 | GREEN | 3 | ui |
 | HEX-5b | GREEN | 3 | ui |
 | HEX-6 | GREEN | 1 | ui |
-| HEX-7 | GREEN | 4 | ui |
+| HEX-7 | GREEN | 5 | ui |
 | HEX-8 | GREEN | 2 | ui |
 | HEX-9 | GREEN | 1 | ui |
 | HEX-10 | GREEN | 3 | ui |
+| HEX-11 | GREEN | 8 | ui |
+| HEX-12 | GREEN | 5 | ui |
 | SCALE-1 | GREEN | 1 | http |
 | SCALE-2 | GREEN | 1 | http |
 | SCALE-3 | GREEN | 4 | http, ui |
@@ -225,10 +227,10 @@ IDs green: 845/845. Scenarios passing: 1664/1664.
 | SCALE-16 | GREEN | 4 | ui |
 | SCALE-17 | GREEN | 1 | ui |
 | SCALE-18 | GREEN | 2 | ui |
-| SCALE-19 | GREEN | 1 | ui |
+| SCALE-19 | GREEN | 2 | ui |
 | SCALE-20 | GREEN | 2 | ui |
 | SCALE-21 | GREEN | 2 | ui |
-| SCALE-22 | GREEN | 1 | ui |
+| SCALE-22 | GREEN | 2 | ui |
 | SCALE-23 | GREEN | 1 | ui |
 | SCALE-24 | GREEN | 2 | ui |
 | SCALE-25 | GREEN | 4 | ui |
@@ -599,7 +601,7 @@ IDs green: 845/845. Scenarios passing: 1664/1664.
 | UI-24d | GREEN | 1 | ui |
 | UI-24e | GREEN | 4 | ui |
 | UI-24f | GREEN | 3 | ui |
-| UI-24g | GREEN | 9 | ui |
+| UI-24g | GREEN | 10 | ui |
 | UI-24h | GREEN | 3 | ui |
 | UI-24j | GREEN | 7 | ui |
 | UI-24k | GREEN | 8 | ui |
@@ -611,7 +613,7 @@ IDs green: 845/845. Scenarios passing: 1664/1664.
 | UI-24q | GREEN | 2 | ui |
 | UI-24r | GREEN | 2 | ui |
 | UI-24s | GREEN | 5 | ui |
-| UI-25 | GREEN | 3 | ui |
+| UI-25 | GREEN | 4 | ui |
 | UI-25b | GREEN | 5 | ui |
 | UI-25c | GREEN | 4 | ui |
 | UI-25d | GREEN | 1 | ui |
@@ -650,8 +652,8 @@ IDs green: 845/845. Scenarios passing: 1664/1664.
 | UI-32b | GREEN | 4 | ui |
 | UI-33 | GREEN | 9 | ui |
 | UI-33b | GREEN | 3 | ui |
-| UI-33c | GREEN | 12 | ui |
-| UI-33d | GREEN | 11 | ui |
+| UI-33c | GREEN | 13 | ui |
+| UI-33d | GREEN | 12 | ui |
 | UI-33e | GREEN | 2 | ui |
 | UI-33f | GREEN | 2 | ui |
 | UI-33g | GREEN | 5 | ui |
@@ -755,7 +757,7 @@ IDs green: 845/845. Scenarios passing: 1664/1664.
 | UI-66b | GREEN | 1 | ui |
 | UI-67 | GREEN | 1 | ui |
 | UI-67b | GREEN | 1 | ui |
-| UI-67c | GREEN | 2 | ui |
+| UI-67c | GREEN | 3 | ui |
 | UI-67d | GREEN | 2 | ui |
 | UI-67e | GREEN | 1 | ui |
 | UI-67f | GREEN | 1 | ui |
@@ -1187,6 +1189,18 @@ IDs green: 845/845. Scenarios passing: 1664/1664.
 | hex.feature | A hex resize takes its size without snapping | PASS |
 | hex.feature | A hex resize leaves its child in place | PASS |
 | hex.feature | A peer reparent survives a note resize | PASS |
+| hex.feature | A drag with the hex tool draws a hex | PASS |
+| hex.feature | A drag draws a hex toward the pointer | PASS |
+| hex.feature | A drag back to its press adds nothing | PASS |
+| hex.feature | A drawn hex leaves the objects under it alone | PASS |
+| hex.feature | A dragged hex ignores snapping | PASS |
+| hex.feature | A dragged hex leaves the hex tool's size | PASS |
+| hex.feature | A drag from a hex draws a new hex | PASS |
+| hex.feature | A slightly moved click with the hex tool stamps a hex of the tool's size | PASS |
+| hex.feature | Drawing a hex shows its size | PASS |
+| hex.feature | The popover edits a hex size | PASS |
+| hex.feature | An uneven typed hex size stays regular | PASS |
+| hex.feature | A non-positive hex size is refused | PASS |
 | hex.feature | A note drop uses the smaller container box | PASS |
 | hex.feature | A POI on a room wall belongs to the room | PASS |
 | hex.feature | A hex edge does not snap a POI | PASS |
@@ -1651,6 +1665,8 @@ IDs green: 845/845. Scenarios passing: 1664/1664.
 | scale.feature | A selected room's size reads in its frame's scale | PASS |
 | scale.feature | Typing back a shown size leaves the room unchanged | PASS |
 | scale.feature | A typed size is stored to a hundredth of a world unit | PASS |
+| scale.feature | A selected hex's size reads in plain squares | PASS |
+| scale.feature | Typing back a shown hex size leaves the hex unchanged | PASS |
 | scale.feature | The hex tool's size reads plain squares under a square scale | PASS |
 | scale.feature | The hex tool names the chamber's hex scale | PASS |
 | scale.feature | The hex tool shows no step line without a hex scale | PASS |
