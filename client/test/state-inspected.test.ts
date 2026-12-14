@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { HEX_RATIO } from "../src/domain/hex";
+import { newHex } from "../src/domain/model";
 import type { BoardObject, ObjectOpDraft, ObjectPatch } from "../src/domain/wire";
 import { inspectedObject, inspectedTool } from "../src/state/inspected";
 import type { Inspected } from "../src/state/inspected";
@@ -100,6 +102,23 @@ describe("an inspected object", () => {
   it("leaves a frame that sets no scale alone when told to follow the chamber", () => {
     inspecting(frame("f", 0, 0, 100, 100)).set("scales", NO_SCALES);
 
+    expect(patches).toEqual([]);
+  });
+
+  it("resizes a hex by its one tip-to-tip size, keeping its box's corner", () => {
+    const inspected = inspecting({ ...newHex("h", { x: 120, y: 117 }, { orientation: "pointy" }), z: 1 });
+
+    expect(inspected.size).toEqual({ w: "", h: "", size: "4" });
+    expect(inspected.resize("size", 0)).toBe(false);
+    expect(inspected.resize("size", 4)).toBe(true);
+    expect(patches).toEqual([]);
+
+    expect(inspected.resize("size", 4.567)).toBe(true);
+    expect(patches).toEqual([{ w: 45.67 * HEX_RATIO, h: 45.67 }]);
+  });
+
+  it("gives no other object a tip-to-tip size", () => {
+    expect(inspecting(room("r", 0, 0, 40, 40)).resize("size", 8)).toBe(false);
     expect(patches).toEqual([]);
   });
 

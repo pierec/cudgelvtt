@@ -241,8 +241,12 @@ export function sizeReading(object: BoardObject | NewObject, objects: Objects, c
 }
 
 // How the size of a room or POI being drawn reads: under the square scale of the frame holding its box's centre
-// ([SCALE-17]). A frame being drawn reads under the chamber's ([SCALE-18]).
+// ([SCALE-17]). A frame being drawn reads under the chamber's ([SCALE-18]), a hex in plain squares ([SCALE-19]).
 export function drawnSizeReading(object: BoardObject | NewObject, objects: Objects, chamber: Scales): Reading {
+  if (object.kind === "hex") {
+    return PLAIN_SQUARES;
+  }
+
   if (object.kind === "frame") {
     return squareReading(chamber.square_scale);
   }

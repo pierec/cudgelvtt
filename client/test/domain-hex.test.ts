@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { clippingFrom, clippingText } from "../src/domain/clipboard";
 import { objectCenter, snappedCorner, worldOutline } from "../src/domain/geometry";
 import { HEX_RATIO, hexLattice, hexSize, isHexToolSize, regularHex, snappedHexCenter } from "../src/domain/hex";
-import { hexToolGuide, newHex } from "../src/domain/model";
+import { hexToolGuide, newDrawnHex, newHex } from "../src/domain/model";
 import type { HexOrientation, Point } from "../src/domain/wire";
 import { frame, note, objectsOf } from "./domain-fixtures";
 
@@ -57,5 +57,33 @@ describe("hex tool sizes", () => {
 
     expect(isHexToolSize(2.5, orientation)).toBe(true);
     expect(isHexToolSize(1e-313, orientation)).toBe(true);
+  });
+});
+
+describe("a drawn hex", () => {
+  it.each([
+    { to: { x: 150, y: 120 }, x: 100, y: 100 },
+    { to: { x: 50, y: 80 }, x: 50, y: 100 - 50 * HEX_RATIO },
+    { to: { x: 50, y: 120 }, x: 50, y: 100 },
+    { to: { x: 150, y: 80 }, x: 100, y: 100 - 50 * HEX_RATIO },
+    { to: { x: 150, y: 100 }, x: 100, y: 100 },
+  ])("has a corner at the press and extends toward $to", ({ to, x, y }) => {
+    const tile = newDrawnHex("tile", { x: 100, y: 100 }, to, {});
+
+    expectPoint(tile, x, y);
+    expect(tile.w).toBeCloseTo(50, 10);
+    expect(tile.h).toBeCloseTo(50 * HEX_RATIO, 10);
+  });
+
+  it.each(ORIENTATIONS)("takes the larger %s size reaching the pointer, whatever the tool's size", (orientation) => {
+    const tall = newDrawnHex("tile", { x: 0, y: 0 }, { x: 10, y: 60 }, { orientation, size: SIZE });
+
+    expect(tall.h).toBeCloseTo(60, 10);
+    expect(regularHex(orientation, tall)).toBe(true);
+    expect(tall.props.orientation).toBe(orientation);
+  });
+
+  it("has no area at its press", () => {
+    expect(newDrawnHex("tile", { x: 7, y: 9 }, { x: 7, y: 9 }, {})).toMatchObject({ w: 0, h: 0 });
   });
 });

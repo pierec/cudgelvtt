@@ -173,6 +173,16 @@ export function aspectResizePatch(object: Box & { rot?: number }, corner: Corner
   return scaledPatch(object, corner, natural, gridEdge(side * scale, side * floor, 1, period) / side);
 }
 
+// The box drawn from `press` toward `pointer` in the proportions of `natural`: one corner at the press, sized by the
+// corner rule of an aspect resize ([HEX-11]).
+export function aspectBox(press: Point, pointer: Point, natural: Size): Box {
+  const drag = { x: pointer.x - press.x, y: pointer.y - press.y };
+  const [left, right]: [Corner, Corner] = drag.y < 0 ? [0, 1] : [3, 2];
+  const corner = drag.x < 0 ? left : right;
+
+  return aspectResizePatch({ x: press.x, y: press.y, w: 0, h: 0 }, corner, drag, natural, { w: 0, h: 0 }, 0, { x: 0, y: 0 });
+}
+
 function scaledPatch(object: Box & { rot?: number }, corner: Corner, natural: Size, scale: number): Box {
   const sized = { w: natural.w * scale, h: natural.h * scale };
   const patch = resizePatch(object, corner, dragFor(object, corner, { w: sized.w - object.w, h: sized.h - object.h }), { w: 0, h: 0 });

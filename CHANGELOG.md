@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tell the chamber what a square or a hex step is worth, five feet or six miles, and sizes speak in it; until then they count squares.
 - A frame can keep its own scale, metres in the crypt and miles in the wilds, shown in a small legend in its corner.
 - The ruler reads in the scale where you start it, and on a hex it counts hex steps.
+- Drag out a hex as big as you like, or type its size once it is down, just as you would size a room.
 
 ### Changed
 

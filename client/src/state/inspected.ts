@@ -1,11 +1,11 @@
 // What the popover edits, the placing tool's options or one selected object, behind one face.
 
-import { isHexToolSize } from "../domain/hex";
+import { hexGuideOf, hexSize, isHexToolSize } from "../domain/hex";
 import { orderedDecorations, withDecorations } from "../domain/lines";
 import { changedProps, defaultStyleOf, hexToolGuide, placedSizeOf, shapePatch, withIcon } from "../domain/model";
 import { amountText, ownScales, PLAIN_SQUARES, readingUnit, sameScale, squareReading, stepLine, typedLength, withFrameScales } from "../domain/scale";
 import type { Reading, Scales, StepLine } from "../domain/scale";
-import type { BoardObject, ObjectPatch, Props } from "../domain/wire";
+import type { BoardObject, HexObject, ObjectPatch, Props } from "../domain/wire";
 import type { InspectedKind } from "../tools/tool";
 import type { Edits } from "./edits";
 import type { Interaction } from "./interaction.svelte";
@@ -83,14 +83,14 @@ export function inspectedTool(interaction: Pick<Interaction, "toolStyle" | "setT
   };
 }
 
-// An object's sizes read as `reading` says ([SCALE-16]).
+// An object's sizes read as `reading` says ([SCALE-16]): a box's `w` and `h`, or a hex's one tip-to-tip `size`.
 export function inspectedObject(edits: Pick<Edits, "patch">, object: BoardObject, reading: Reading): Inspected {
   const inspected: Inspected = {
     placing: false,
     kind: object.kind,
     target: object.id,
     fields: (object.props ?? {}) as unknown as Record<string, unknown>,
-    size: shownSizes({ w: object.w, h: object.h }, reading),
+    size: shownSizes(object.kind === "hex" ? { size: hexGuideOf(object).size } : { w: object.w, h: object.h }, reading),
     unit: readingUnit(reading),
     hexStep: null,
     scales: object.kind === "frame" ? ownScales(object) : null,
@@ -102,7 +102,7 @@ export function inspectedObject(edits: Pick<Edits, "patch">, object: BoardObject
     },
     resize(field, typed) {
       if (field === "size") {
-        return false;
+        return object.kind === "hex" && resizeHex(edits, object, typed, reading);
       }
 
       const world = typedLength(typed, object[field], reading);
@@ -119,6 +119,21 @@ export function inspectedObject(edits: Pick<Edits, "patch">, object: BoardObject
   };
 
   return inspected;
+}
+
+// Gives `hex` the typed tip-to-tip size, its box's top-left corner kept ([HEX-12]): whether it can take it.
+function resizeHex(edits: Pick<Edits, "patch">, hex: HexObject, typed: number, reading: Reading): boolean {
+  const { orientation, size } = hexGuideOf(hex);
+  const world = typedLength(typed, size, reading);
+  if (!isHexToolSize(world, orientation)) {
+    return false;
+  }
+
+  if (world !== size) {
+    edits.patch(hex, hexSize(orientation, world));
+  }
+
+  return true;
 }
 
 // The patch that gives `object` the prop's new value, or null when it already has it.

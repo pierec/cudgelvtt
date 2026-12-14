@@ -2,8 +2,8 @@
 
 import { appliedOps } from "./batch";
 import type { AppliedOp } from "./batch";
-import { GRID_PERIOD, MIN_POLYGON_POINTS, fittedPolygon, gridPoint, presetPoints, worldAnchor } from "./geometry";
-import type { Objects } from "./geometry";
+import { GRID_PERIOD, MIN_POLYGON_POINTS, aspectBox, fittedPolygon, gridPoint, presetPoints, worldAnchor } from "./geometry";
+import type { Objects, Size } from "./geometry";
 import { hexSize, isHexOrientation, isHexToolSize } from "./hex";
 import type { HexGuide } from "./hex";
 import { LINE_PROPS, lineStyle } from "./lines";
@@ -13,6 +13,7 @@ import type {
   ChamberMeta,
   Effect,
   FrameProps,
+  HexOrientation,
   NewObject,
   ObjectKind,
   ObjectPatch,
@@ -303,12 +304,26 @@ export function hexToolGuide(style: Style): HexGuide {
   return { kind: "hex", orientation, size: isHexToolSize(style.size, orientation) ? style.size : HEX_STYLE.size };
 }
 
+function hexOf(id: string, { x, y, w, h }: Point & Size, orientation: HexOrientation, style: Style): NewOf<"hex"> {
+  const color = typeof style.color === "string" ? style.color : HEX_STYLE.color;
+
+  return { id, kind: "hex", parent: "", x, y, w, h, rot: 0, props: { orientation, color, label: "" } };
+}
+
+// The hex a click with the hex tool set to `style` stamps, centered on `center` ([HEX-3]).
 export function newHex(id: string, center: Point, style: Style): NewOf<"hex"> {
   const { orientation, size } = hexToolGuide(style);
   const { w, h } = hexSize(orientation, size);
-  const color = typeof style.color === "string" ? style.color : HEX_STYLE.color;
 
-  return { id, kind: "hex", parent: "", x: center.x - w / 2, y: center.y - h / 2, w, h, rot: 0, props: { orientation, color, label: "" } };
+  return hexOf(id, { x: center.x - w / 2, y: center.y - h / 2, w, h }, orientation, style);
+}
+
+// The hex a drag from `from` to `to` with the hex tool draws, of the tool's orientation and color but not its size
+// ([HEX-11]).
+export function newDrawnHex(id: string, from: Point, to: Point, style: Style): NewOf<"hex"> {
+  const { orientation } = hexToolGuide(style);
+
+  return hexOf(id, aspectBox(from, to, hexSize(orientation, 1)), orientation, style);
 }
 
 // A room placed by a click centered on `center` ([UI-60]): of the tool's shape and size, its top-left corner then

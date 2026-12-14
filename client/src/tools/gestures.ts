@@ -112,7 +112,7 @@ export function editGesture(ctx: ToolContext, pressed: Point, object: BoardObjec
   };
 }
 
-// The size of the room, POI or frame being drawn, or of any object being resized, as `<w> × <h> <unit>` just below it
+// The size of the room, hex, POI or frame being drawn, or of any object being resized, as `<w> × <h> <unit>` just below it
 // ([UI-25], [UI-25b], [UI-25c]), once the gesture's preview holds it; none before ([UI-25d]). A box being `drawn` reads
 // in the scale of where it lands, any other in that of where it belongs ([SCALE-16] to [SCALE-19]).
 export function sizeShown(ctx: ToolContext, id: string, preview: Preview, drawn: boolean): GestureOverlay | null {
@@ -162,18 +162,17 @@ export function dragBoxGesture<T extends NewObject>(
   };
 }
 
-// The room or POI a drag draws, parented on release by where it lands.
-export function boxGesture(ctx: ToolContext, kind: BoxKind, pressed: Point): Gesture {
-  return dragBoxGesture(
-    ctx,
-    pressed,
-    snapPeriod(kind, ctx.grid()),
-    (id, from, to, style) => newBox(kind, id, from, to, style),
-    (box, preview) => {
-      const placed = landed(ctx, box);
-      preview.adds.set(placed.id, placed);
+// The box a drag draws, parented on release by where it lands.
+export function landingBoxGesture<T extends NewObject>(ctx: ToolContext, pressed: Point, grid: number, draw: (id: string, from: Point, to: Point, style: Style) => T): Gesture {
+  return dragBoxGesture(ctx, pressed, grid, draw, (box, preview) => {
+    const placed = landed(ctx, box);
+    preview.adds.set(placed.id, placed);
 
-      return [{ type: "add", object: placed }];
-    },
-  );
+    return [{ type: "add", object: placed }];
+  });
+}
+
+// The room or POI a drag draws.
+export function boxGesture(ctx: ToolContext, kind: BoxKind, pressed: Point): Gesture {
+  return landingBoxGesture(ctx, pressed, snapPeriod(kind, ctx.grid()), (id, from, to, style) => newBox(kind, id, from, to, style));
 }
