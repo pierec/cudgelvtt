@@ -255,6 +255,84 @@ Feature: Hexes
       And "Scrap" has size 23 by 23 in Alice's model
       And Alice's render list has the first corner of "Scrap" at (102, 102)
 
+  Rule: Drawing and sizing
+
+    Background:
+      Given a board open for Alice in a new chamber
+
+    @HEX-11 @UI-33c @ui
+    Scenario Outline: A drag with the hex tool draws a hex
+      Given Alice selected the hex tool
+      And Alice set the hex tool to <tool orientation>
+      When Alice drags a box with the hex tool from (100, 100) to <end>
+      Then Alice sent exactly 1 op during the gesture
+      And Alice's model contains a <orientation> hex at (100, 100) with size 50
+
+      Examples:
+        | tool orientation | end        | orientation |
+        | flat-top         | (150, 120) | flat        |
+        | pointy-top       | (120, 150) | pointy      |
+
+    @HEX-11 @HEX-7 @ui
+    Scenario: A dragged hex ignores snapping
+      Given Alice uses snapping on
+      When Alice drags a box with the hex tool from (103, 97) to (153, 117)
+      Then Alice's model contains a flat hex at (103, 97) with size 50
+
+    @HEX-11 @UI-33d @ui
+    Scenario: A dragged hex leaves the hex tool's size
+      Given Alice dragged a box with the hex tool from (100, 100) to (150, 120)
+      When Alice selects the hex tool
+      Then Alice's hex options show "flat-top" at size "4" with fill "#d9d2c3"
+
+    @HEX-3 @HEX-11 @ui
+    Scenario: A drag from a hex draws a new hex
+      Given a flat hex "Tile" at (100, 100) with size 40
+      When Alice drags a box with the hex tool from (110, 110) to (160, 130)
+      Then Alice's model contains a flat hex at (110, 110) with size 50
+      And Alice's drawn box for "Tile" runs from (100, 100) to (140, 134.6410)
+
+    @HEX-3 @UI-67c @ui
+    Scenario: A slightly moved click with the hex tool stamps a hex of the tool's size
+      Given Alice turned snapping off
+      When Alice clicks (87, 76) with the hex tool, moving (3, 3) screen pixels before the release
+      Then Alice's model contains a flat hex at (67, 58.6795) with size 40
+      And Alice sent exactly 1 op during the gesture
+
+    @UI-25 @HEX-11 @ui
+    Scenario: Drawing a hex shows its size
+      When Alice holds a box with the hex tool from (100, 100) to (150, 120) without releasing
+      Then Alice's size readout shows "5 × 4.33 sq"
+
+    @HEX-12 @ui
+    Scenario Outline: The popover edits a hex size
+      Given a <orientation> hex "Tile" at (100, 100) with size 40
+      And Alice selected "Tile"
+      When Alice types size 6 in the popover
+      Then Alice's model contains a <orientation> hex at (100, 100) with size 60
+
+      Examples:
+        | orientation |
+        | flat        |
+        | pointy      |
+
+    @HEX-12 @OBJ-19b @ui
+    Scenario: An uneven typed hex size stays regular
+      Given a flat hex "Tile" at (100, 100) with size 40
+      And Alice selected "Tile"
+      When Alice types size 4.567 in the popover
+      Then Alice has no notices
+      And Alice's model contains a flat hex at (100, 100) with size 45.67
+
+    @HEX-12 @ui
+    Scenario: A non-positive hex size is refused
+      Given a flat hex "Tile" at (100, 100) with size 40
+      And Alice selected "Tile"
+      When Alice types size 0 in the popover
+      Then the popover shows size "4"
+      And Alice sent no op during the gesture
+      And Alice has no notices
+
   Rule: Children and copies
 
     Background:
@@ -305,7 +383,7 @@ Feature: Hexes
       When Alice selects "Tile"
       Then Alice's board draws "Tile" beneath "Scrap"
       And the popover names the layer "beneath"
-      And the popover shows only "color, label, front, back, delete"
+      And the popover shows only "size, color, label, front, back, delete"
 
     @UI-34i @UI-34h @UI-34o @ui
     Scenario: A pasted framed hex retains its descendants

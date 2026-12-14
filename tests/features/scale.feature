@@ -585,6 +585,22 @@ Feature: Measurement scales
       When Alice types width 10 in the popover
       Then "Hall" has size 33.33 by 30 in Alice's model
 
+    @HEX-12 @SCALE-19 @ui
+    Scenario: A selected hex's size reads in plain squares
+      Given the chamber's square scale is "5 ft"
+      And a flat hex "Tile" at (100, 100) with size 40
+      When Alice selects "Tile"
+      Then the popover shows size "4"
+      And Alice's popover names the unit "sq"
+
+    @HEX-12 @SCALE-22 @ui
+    Scenario: Typing back a shown hex size leaves the hex unchanged
+      Given a flat hex "Tile" at (100, 100) with size 46.667
+      And Alice selected "Tile"
+      When Alice types size 4.67 in the popover
+      Then Alice's model contains a flat hex at (100, 100) with size 46.667
+      And Alice sent no op during the gesture
+
     @SCALE-20 @HEX-2 @ui
     Scenario: The hex tool's size reads plain squares under a square scale
       Given the chamber's square scale is "5 ft"
