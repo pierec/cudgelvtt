@@ -57,6 +57,7 @@ OTHER_CHAMBER_NAME = "Elsewhere"
 QUIET_SECONDS = 0.5
 POINTS = VERTICES("points")
 BOX_TOOL = OBJECT_WORD("tool", "room", "poi", "frame")
+DRAWING_TOOL = OBJECT_WORD("tool", "room", "hex", "poi", "frame")
 BOX_TOOL_KIND = OBJECT_WORD("kind", "room", "poi")
 COLOR = ENUM("color", *images.COLORS)
 PIXEL_TOLERANCE = 24
@@ -459,12 +460,12 @@ def _(vtt: Vtt, ui_memo: JSON):
     expect_eventually(moved, RECEIVE_SECONDS, f"the view origin leaving {before}")
 
 
-@when(rx("{who} drags a box with the {tool} tool from {start} to {end}", who=WHO(), tool=BOX_TOOL, start=POINT("sx", "sy"), end=POINT("ex", "ey")))
+@when(rx("{who} drags a box with the {tool} tool from {start} to {end}", who=WHO(), tool=DRAWING_TOOL, start=POINT("sx", "sy"), end=POINT("ex", "ey")))
 def _(vtt: Vtt, who: str, tool: str, sx: float, sy: float, ex: float, ey: float):
     page_of(vtt, who).drag_box(tool, (sx, sy), (ex, ey))
 
 
-@given(rx("{who} dragged a box with the {tool} tool from {start} to {end}", who=WHO(), tool=BOX_TOOL, start=POINT("sx", "sy"), end=POINT("ex", "ey")))
+@given(rx("{who} dragged a box with the {tool} tool from {start} to {end}", who=WHO(), tool=DRAWING_TOOL, start=POINT("sx", "sy"), end=POINT("ex", "ey")))
 def _(vtt: Vtt, who: str, tool: str, sx: float, sy: float, ex: float, ey: float):
     page = page_of(vtt, who)
     page.drag_box(tool, (sx, sy), (ex, ey))
@@ -604,6 +605,11 @@ def _(vtt: Vtt, who: str):
 @given(rx("{who} typed width {width} in the popover", who=WHO(), width=NUM("width")))
 def _(vtt: Vtt, who: str, width: float):
     page_of(vtt, who).set_popover_size("w", width)
+
+
+@when(rx("{who} types size {size} in the popover", who=WHO(), size=NUM("size")))
+def _(vtt: Vtt, who: str, size: float):
+    page_of(vtt, who).set_popover_size("size", size)
 
 
 UNCOMMITTED_FIELD_PARTS = {"width": "w", "height": "h", "size": "size"}
@@ -2407,7 +2413,7 @@ def _(vtt: Vtt, kind: str):
     expect_eventually(lambda: page.selection() == [object_id], RECEIVE_SECONDS, f"the selection being only the new {kind}")
 
 
-@when(rx("{who} holds a box with the {tool} tool from {start} to {end} without releasing", who=WHO(), tool=BOX_TOOL, start=POINT("sx", "sy"), end=POINT("ex", "ey")))
+@when(rx("{who} holds a box with the {tool} tool from {start} to {end} without releasing", who=WHO(), tool=DRAWING_TOOL, start=POINT("sx", "sy"), end=POINT("ex", "ey")))
 def _(vtt: Vtt, who: str, tool: str, sx: float, sy: float, ex: float, ey: float):
     page_of(vtt, who).drag_box(tool, (sx, sy), (ex, ey), intermediate=DRAG_INTERMEDIATE, hold=True)
 
@@ -2784,7 +2790,7 @@ def _(vtt: Vtt, picker: str, names: str):
     expect_eventually(lambda: page.popover_options(f"popover.{picker}") == expected, RECEIVE_SECONDS, f"the {picker} picker offering {expected}")
 
 
-POPOVER_OPTION = ENUM("option", "w", "h", "shape", "icon", "color", "weight", "dash", "double", "crossed")
+POPOVER_OPTION = ENUM("option", "w", "h", "size", "shape", "icon", "color", "weight", "dash", "double", "crossed")
 
 
 @then(rx("the popover shows only {options}", options=QUOTED("options")))

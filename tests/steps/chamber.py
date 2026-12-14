@@ -2482,7 +2482,7 @@ class Chamber:
 
         expect_eventually(ended, timeout, f"{self.name}'s skull sound ending")
 
-    def set_popover_size(self, field: Literal["w", "h"], value: float) -> None:
+    def set_popover_size(self, field: Literal["w", "h", "size"], value: float) -> None:
         box = self.loc(f"popover.{field}")
         box.fill(f"{value:g}")
         box.press("Enter")

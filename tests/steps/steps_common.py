@@ -1040,6 +1040,26 @@ def written_box(vtt: Vtt, nick: str, w: float, h: float) -> JSON:
     return {"w": w, "h": h}
 
 
+def regular_hex_at(obj: JSON, orientation: str, x: float, y: float, size: float) -> bool:
+    """Whether `obj` is a regular hex of `orientation` with its box's top-left at `(x, y)`, a client-placed point
+    compared at the geometry tolerance, and a tip-to-tip span of `size` ([OBJ-19b])."""
+    if obj["kind"] != "hex" or obj["props"].get("orientation") != orientation:
+        return False
+
+    tip, across = (obj["w"], obj["h"]) if orientation == "flat" else (obj["h"], obj["w"])
+    return approx(obj["x"], x) and approx(obj["y"], y) and approx(tip, size, ECHO_TOLERANCE) and approx(across / tip, math.sqrt(3) / 2, ECHO_TOLERANCE)
+
+
+@then(rx("{who}'s model contains a {orientation} hex at {at} with size {size}", who=WHO(), orientation=ENUM("orientation", "flat", "pointy"), at=POINT(), size=NUM("size")))
+def _(vtt: Vtt, who: str, orientation: str, x: float, y: float, size: float):
+    page = vtt.chamber_page(who)
+
+    def contains() -> bool:
+        return any(regular_hex_at(obj, orientation, x, y, size) for obj in page.model_objects().values())
+
+    expect_eventually(contains, RECEIVE_SECONDS, f"{who}'s model containing a {orientation} hex at ({x}, {y}) with size {size}")
+
+
 @when(rx("another member resizes {nick} to {size}", nick=QUOTED("nick"), size=SIZE()))
 def _(vtt: Vtt, nick: str, w: float, h: float):
     post_by_another_member(vtt, vtt.objects.update_of(nick, written_box(vtt, nick, w, h)))
