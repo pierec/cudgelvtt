@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.135.
+Status: v0.136.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -135,6 +135,7 @@ Web adapter ──calls──▶ Chamber core ◀──implements── Storage 
 - [ARCH-16d] During an unfinished visible run, each canonical GIF file retains at most its current `VideoFrame`, one prefetched next `VideoFrame` and one `ImageDecoder`; loops redecode source frames instead of retaining a full loop of RGBA frames.
 - [ARCH-16f] Many-GIF cadence is best effort, and independent image deadlines can each cause a full-board paint. This architecture has no visible-animation cap, dirty-rectangle renderer or numerical cadence or latency gate.
 - [ARCH-16e] Only an image's canonical `.gif` file name makes it a candidate for explicit decoding. Its byte fetch starts only after the ordinary static image has loaded, and the bytes must still pass `GIF87a` or `GIF89a` magic verification before reaching `ImageDecoder`; other image files cause no explicit decoder fetch.
+- [ARCH-17] The storage adapter never takes a chamber's lock or calls into the core: when storage asks for a chamber's full state ([PER-2c]), the core copies it while holding that chamber and not the registry of loaded chambers, and hands it over through the persistence port ([ARCH-6]), as it hands ops.
 
 ---
 
@@ -703,6 +704,8 @@ Undo is a client feature built on the `revert` op: each seat keeps its own steps
 - [PER-2d] (tombstone) withdrawn: which events the server logs, and their names, levels and fields, live in the code and its unit tests, not in the spec (ADR 0043).
 - [PER-2e] When a chamber's last subscriber disconnects, its unwritten ops MUST be written without waiting for `flush_interval_seconds`.
 - [PER-2f] Acknowledged ops dropped without being written, by a permanent write failure ([PER-2c]) or because the chamber's directory was removed ([PER-1]), are logged at error with the chamber's id and how many ops were dropped.
+- [PER-2g] The full state that [PER-2c] writes is the chamber's meta, every object, its seq and each client's recent ops of [OPS-8], and it replaces the stored projection in one write, so a restart serves the chamber as memory held it and [PER-3b] holds for the dropped ops too.
+- [PER-2h] A chamber's full state ([PER-2c]) is written before the chamber unloads or the server stops gracefully, as its ops are ([PER-2b]).
 - [PER-3] A restarted server serves the same chamber state and continues the same `seq` sequence.
 - [PER-3b] A restart keeps each client's recent ops of [OPS-8] whatever the op log holds, so a retry after a restart returns the op's original `seq`.
 - [PER-4] A chamber's op log is truncated to its newest ops whose bytes ([PER-4e]) total at most `op_log_retain_bytes`; truncation has no client-visible effect.
@@ -718,6 +721,7 @@ Undo is a client feature built on the `revert` op: each seat keeps its own steps
 - [PER-6] A copy of the data directory taken while the server is stopped is a complete backup.
 - [PER-7] On SIGTERM the server closes its streams and storage and exits with status 0 once every acknowledged op is written.
 - [PER-7b] If acknowledged ops still cannot be written when the server stops, it logs at error, once per affected chamber, the chamber's id and how many of its ops were lost, and exits with a non-zero status.
+- [PER-7c] [PER-7b] counts only ops still waiting to be written at the stop: a chamber whose full state ([PER-2c]) still cannot be written, with no such op, does not make the exit status non-zero, though storage then lacks what its dropped ops changed.
 
 ## MEM — Resource limits & eviction
 
@@ -748,6 +752,7 @@ Undo is a client feature built on the `revert` op: each seat keeps its own steps
 - [MEM-3] A chamber with no subscribers for `idle_unload_seconds` is unloaded.
 - [MEM-3b] Unloading and reloading MUST be transparent: the next request reloads the chamber and returns identical state.
 - [MEM-3c] (tombstone) withdrawn: which events the server logs, and their names, levels and fields, live in the code and its unit tests, not in the spec (ADR 0043).
+- [MEM-3d] A chamber whose full state ([PER-2c]) is not yet written stays loaded whatever [MEM-3] and [MEM-4] say, so a reload never rolls it back ([MEM-3b]); once the full state is written, the chamber unloads and is evicted as any other.
 - [MEM-4] When loaded chambers exceed `max_loaded_chambers` or estimated loaded bytes exceed `max_loaded_bytes`, the server evicts least-recently-used idle chambers.
 - [MEM-4b] A chamber with live subscribers MUST NOT be evicted.
 - *(informative)* `max_loaded_bytes` only picks idle chambers to evict ([MEM-4]) and refuses nothing. Each chamber's state is bounded by [MEM-1h], and each join briefly holds about twice its chamber's state while its snapshot is copied and rendered (ADR 0021), or up to about three times for text made of quotes, backslashes, tabs and line breaks, which the snapshot writes in two bytes each ([API-13b]); text stored before control characters were refused ([OPS-18]) can still reach about seven times, so memory across the server grows with the chambers that hold an event stream; an operator bounds those with `creation.mode = danake` ([CONF-8]), `quotas.chambers` ([MEM-1f]) and the reverse proxy's connection limits.
