@@ -80,7 +80,7 @@ class _SiblingPage(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:
         pass
 
-POPOVER_PARTS = ("w", "h", "shape", "orientation", "size", "icon", "weight", "dash", "double", "crossed", "color", "label", "front", "back", "delete")
+POPOVER_PARTS = ("w", "h", "shape", "orientation", "size", "icon", "weight", "dash", "double", "crossed", "color", "square scale", "hex scale", "label", "front", "back", "delete")
 CHOICE_PARTS = ("weight", "dash", "icon")
 CHECKBOX_PARTS = ("double", "crossed")
 SWATCH_BUTTON = re.compile(r'^\s*- button "([^"]*)"', re.M)
@@ -140,6 +140,10 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "roster": _name("list", "roster"),
     "roster_item": lambda page: page.get_by_role("list", name="roster", exact=True).get_by_role("listitem"),
     "skull": _name("button", "skull"),
+    "scale_button": _name("button", "chamber scale"),
+    "scale_panel": _name("region", "Chamber scale"),
+    "scale_panel.square": lambda page: page.get_by_role("region", name="Chamber scale", exact=True).get_by_label("square scale", exact=True),
+    "scale_panel.hex": lambda page: page.get_by_role("region", name="Chamber scale", exact=True).get_by_label("hex scale", exact=True),
     "notice_list": _name("list", "notices"),
     "zoom_group": _name("group", "zoom"),
     "popover": _name("form", "properties"),
@@ -152,6 +156,9 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "popover.orientation": _name("combobox", "orientation"),
     "popover.size": lambda page: page.get_by_label("size", exact=True),
     "popover.color": lambda page: page.get_by_label("color", exact=True),
+    "popover.square scale": lambda page: page.get_by_role("form", name="properties", exact=True).get_by_label("square scale", exact=True),
+    "popover.hex scale": lambda page: page.get_by_role("form", name="properties", exact=True).get_by_label("hex scale", exact=True),
+    "popover.follow chamber": lambda page: page.get_by_role("form", name="properties", exact=True).get_by_role("button", name="follow chamber", exact=True),
     "popover.weight": _name("group", "weight"),
     "popover.dash": _name("group", "dash"),
     "popover.icon": _name("group", "icon"),
@@ -195,6 +202,38 @@ LOCATORS: dict[str, Callable[[Page], Locator]] = {
     "privacy": lambda page: page.locator("details").filter(has=page.get_by_text(PRIVACY_LABEL, exact=True)),
     "landing.alert": lambda page: page.get_by_role("alert").filter(has_text=re.compile(r"\S")).first,
 }
+
+CELL_GLYPHS = {"square": "□", "hex": "⬡"}
+# The text a member reads in an element, whitespace collapsed. A scale's cell glyph counts whether it is drawn as the
+# character itself or as an element marked `data-cell="square"` or `data-cell="hex"`, such as an icon, and reads apart
+# from the text beside it.
+_SHOWN_TEXT_OF = r"""(root) => {
+  const glyphs = { square: "□", hex: "⬡" };
+  const read = (node) => {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent;
+    if (node.nodeType !== Node.ELEMENT_NODE) return "";
+    const cell = node.getAttribute("data-cell");
+    if (cell in glyphs) return ` ${glyphs[cell]} `;
+    const style = getComputedStyle(node);
+    if (style.display === "none" || style.visibility === "hidden") return "";
+    const inner = [...node.childNodes].map(read).join("");
+    return style.display === "inline" ? inner : ` ${inner} `;
+  };
+  return read(root).replace(/\s*([□⬡])\s*/g, " $1 ").replace(/\s+/g, " ").trim();
+}"""
+_SHOWN_TEXT = "(root) => (" + _SHOWN_TEXT_OF + ")(root)"
+# The shown text of the form and of every visible element in it, as _SHOWN_TEXT reads it.
+_SHOWN_TEXTS = "(form) => { const shown = " + _SHOWN_TEXT_OF + '; return [form, ...form.querySelectorAll("*")].filter((element) => element.getClientRects().length > 0).map(shown).filter((text) => text !== ""); }'
+
+
+
+def _cell_text(entry: Any, between: str) -> str:
+    """A scale entry `{cell, text}` of the test seam ([UI-13e]) as it reads, its cell glyph then `between` then the scale."""
+    assert isinstance(entry, dict) and entry.get("cell") in CELL_GLYPHS and isinstance(entry.get("text"), str), (
+        f"UI-13e: a scale entry is {{cell: square | hex, text}}, found {entry!r}"
+    )
+    return f"{CELL_GLYPHS[entry['cell']]}{between}{entry['text']}"
+
 
 _OBJECTS_OF = "(m) => (Array.isArray(m) ? m : m instanceof Map ? [...m.values()] : Object.values(m || {}))"
 _MODEL_OBJECTS = f"() => JSON.parse(JSON.stringify(({_OBJECTS_OF})(window.__vtt.model.objects)))"
@@ -804,6 +843,21 @@ class Chamber:
 
     def size_readout(self) -> tuple[bool, JSON | None]:
         return self.nullable_seam("sizeReadout")
+
+    def ruler_step(self) -> str | None:
+        """The step line of the ruler measurement under way ([UI-13e]), read as `□ = 5 ft`; None when it shows none."""
+        measurement = self.ruler_measurement()
+        assert measurement is not None, f"{self.name} has no active ruler measurement"
+        assert "step" in measurement, f"UI-13e: window.__vtt.ruler must carry step as {{cell, text}} or null, found {measurement!r}"
+        return None if measurement["step"] is None else _cell_text(measurement["step"], " = ")
+
+    def render_legend(self, object_id: str) -> str | None:
+        """The legend drawn on a frame ([UI-13e]), read as `□ 1.5 m ⬡ 6 mi`; None when it has none."""
+        legend = self.render_entry(object_id).get("legend")
+        if legend is None:
+            return None
+        assert isinstance(legend, list), f"UI-13e: a render-list legend is a list of {{cell, text}}, found {legend!r}"
+        return " ".join(_cell_text(entry, " ") for entry in legend)
 
     def handles(self) -> list[Point]:
         """Where the handles drawn for the one selected object sit, as world points ([UI-13])."""
@@ -2028,6 +2082,60 @@ class Chamber:
         except AssertionError:
             return False
         return True
+
+    def scale_button_text(self) -> str | None:
+        """The scale button's shown text ([SCALE-25]), or None while the top bar has no such button."""
+        button = self.loc("scale_button")
+        if button.count() != 1:
+            return None
+        return str(button.evaluate(_SHOWN_TEXT))
+
+    def open_scale_panel(self) -> None:
+        button = self.loc("scale_button")
+        expect_eventually(lambda: button.count() == 1 and button.is_visible(), ECHO_SECONDS, "SCALE-25: the top bar's chamber scale button")
+        button.click()
+        expect_eventually(self.scale_panel_visible, ECHO_SECONDS, f"{self.name}'s Chamber scale panel opening")
+
+    def scale_panel_visible(self) -> bool:
+        return self.loc("scale_panel").is_visible()
+
+    def scale_panel_values(self) -> tuple[str, str]:
+        """The texts of the Chamber scale panel's square and hex fields."""
+        return self.loc("scale_panel.square").input_value(), self.loc("scale_panel.hex").input_value()
+
+    def fill_scale_panel_field(self, cell: Literal["square", "hex"], text: str, commit: bool = True) -> None:
+        """Types `text` into a field of the Chamber scale panel, opening the panel first; Enter commits it unless `commit` is off."""
+        if not self.scale_panel_visible():
+            self.open_scale_panel()
+        field = self.loc(f"scale_panel.{cell}")
+        field.fill(text)
+        if commit:
+            field.press("Enter")
+
+    def focus_scale_button(self) -> None:
+        button = self.loc("scale_button")
+        button.focus()
+        expect(button).to_be_focused()
+
+    def frame_scale_fields(self) -> list[tuple[str, str | None]]:
+        """The text and placeholder of the popover's square and hex scale fields ([SCALE-34])."""
+        return [(field.input_value(), field.get_attribute("placeholder")) for field in (self.loc("popover.square scale"), self.loc("popover.hex scale"))]
+
+    def fill_frame_scale_field(self, cell: Literal["square", "hex"], text: str, commit: bool = True) -> None:
+        field = self.loc(f"popover.{cell} scale")
+        field.fill(text)
+        if commit:
+            field.press("Enter")
+
+    def follow_chamber(self) -> None:
+        self.loc("popover.follow chamber").click()
+
+    def popover_texts(self) -> list[str]:
+        """The shown text of the popover and of every visible element in it; empty while no popover is shown."""
+        form = self.loc("popover")
+        if form.count() != 1 or not form.is_visible():
+            return []
+        return list(form.evaluate(_SHOWN_TEXTS))
 
     def off_chamber_name_row(self) -> list[str]:
         """The rename button, roster count and skull button not on the chamber name field's row, and the field itself when another top-bar element lies wholly above it."""

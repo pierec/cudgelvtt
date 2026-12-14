@@ -4132,6 +4132,7 @@ def _(vtt: Vtt, who: str, modifier: str):
     page_of(vtt, who).press_key(key)
 
 
+@given(rx("{who} moved the pointer to {at}", who=WHO(), at=POINT()))
 @when(rx("{who} moves the pointer to {at}", who=WHO(), at=POINT()))
 def _(vtt: Vtt, who: str, x: float, y: float):
     page_of(vtt, who).move((x, y))
@@ -4195,8 +4196,14 @@ def _(vtt: Vtt, who: str, sx: float, sy: float, ex: float, ey: float, distance: 
 
 @then(rx("{who}'s ruler distance reads {distance}", who=WHO(), distance=QUOTED("distance")))
 def _(vtt: Vtt, who: str, distance: str):
-    measurement = _ruler_measurement(page_of(vtt, who))
-    assert measurement["text"] == distance, f"{who}'s ruler reads {measurement['text']!r}, expected {distance!r}"
+    page = page_of(vtt, who)
+
+    def reads() -> bool:
+        shown = _ruler_measurement(page)["text"]
+        assert shown == distance, f"{who}'s ruler reads {shown!r}, expected {distance!r}"
+        return True
+
+    expect_eventually(reads, RECEIVE_SECONDS, f"{who}'s ruler reading {distance!r}")
 
 
 @then(rx("{who} has an active ruler measurement", who=WHO()))

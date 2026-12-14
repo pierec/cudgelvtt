@@ -53,6 +53,18 @@ NOTE_GRID_STRIDE = (50, 40)
 NONEXISTENT_CHAMBER = ChamberAccess("23456789", "23456789-23456789A", "/c/23456789")
 
 
+def scale_of(text: str) -> JSON:
+    """A scale written as `<amount> <unit>`, as the wire carries it ([SCALE-1]): `1.5 m` is `{amount: 1.5, unit: "m"}`."""
+    amount, unit = text.split(" ", 1)
+    return {"amount": float(amount), "unit": unit}
+
+
+def frame_scales(square_scale: str | None, hex_scale: str | None) -> JSON:
+    """The frame props that carry the scales given, by their wire names ([SCALE-4])."""
+    given = {"square_scale": square_scale, "hex_scale": hex_scale}
+    return {key: scale_of(text) for key, text in given.items() if text is not None}
+
+
 def object_fields(
     vtt: Vtt,
     x: float,
@@ -249,6 +261,10 @@ DECOR = COMPOSITE(
 STRAIGHT_WORD = Fragment(r"(?: (?P<straight>straight))?")
 ICON = Fragment(r'(?: (?:with|and) icon "(?P<icon>[^"]*)")?')
 VALID_KINDS = ("room", "note", "image", "line", "poi", "frame")
+CELL = ENUM("cell", "square", "hex")
+SCALE_KEYS = {"square": "square_scale", "hex": "hex_scale"}
+# A frame's own scales, as `with square scale "1.5 m" and hex scale "6 mi"` ([SCALE-4]).
+FRAME_SCALES = Fragment(r'(?: with square scale "(?P<square_scale>[^"]*)")?(?: and hex scale "(?P<hex_scale>[^"]*)")?')
 UPLOAD_SIZE = (300, 200)
 
 
@@ -701,9 +717,9 @@ def _(vtt: Vtt, shape: str, nick: str, x: float, y: float, w: float, h: float, z
     vtt.seed(nick, objs.room(props=outlined_props("room", shape, points, decor, point_count), **fields))
 
 
-@given(rx("a frame {nick} at {at} sized {size}{z}{decor}", nick=QUOTED("nick"), at=POINT(), size=SIZE(), z=OPT(" with z ", INT("z")), decor=DECOR))
-def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, z: int | None, decor: Decor):
-    vtt.seed(nick, objs.frame(**decor.props(), **object_fields(vtt, x, y, w, h, z)))
+@given(rx("a frame {nick} at {at} sized {size}{z}{decor}{scales}", nick=QUOTED("nick"), at=POINT(), size=SIZE(), z=OPT(" with z ", INT("z")), decor=DECOR, scales=FRAME_SCALES))
+def _(vtt: Vtt, nick: str, x: float, y: float, w: float, h: float, z: int | None, decor: Decor, square_scale: str | None, hex_scale: str | None):
+    vtt.seed(nick, objs.frame(**decor.props(), **frame_scales(square_scale, hex_scale), **object_fields(vtt, x, y, w, h, z)))
 
 
 @given(
@@ -881,9 +897,9 @@ def _(vtt: Vtt, who: str, shape: str, nick: str, x: float, y: float, w: float | 
     vtt.add_object(who, nick, objs.poi(props=props, **object_fields(vtt, x, y, w, h)))
 
 
-@when(rx("{who} adds a frame {nick} at {at} sized {size}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE()))
-def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float, h: float):
-    vtt.add_object(who, nick, objs.frame(**object_fields(vtt, x, y, w, h)))
+@when(rx("{who} adds a frame {nick} at {at} sized {size}{scales}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE(), scales=FRAME_SCALES))
+def _(vtt: Vtt, who: str, nick: str, x: float, y: float, w: float, h: float, square_scale: str | None, hex_scale: str | None):
+    vtt.add_object(who, nick, objs.frame(**frame_scales(square_scale, hex_scale), **object_fields(vtt, x, y, w, h)))
 
 
 @when(rx("{who} adds a POI {nick} at {at} sized {size}{parent}{icon}", who=WHO(), nick=QUOTED("nick"), at=POINT(), size=SIZE(), parent=OPT(" with parent ", QUOTED("parent")), icon=ICON))
@@ -961,6 +977,11 @@ def _(vtt: Vtt, who: str, nick: str, z: int):
 def _(vtt: Vtt, who: str, nick: str, x: float, y: float):
     reply = post_applied(vtt, who, vtt.objects.update_of(nick, {"x": x, "y": y}))
     vtt.await_echo(reply.seq)
+
+
+@given(rx("the chamber's {cell} scale is {scale}", cell=CELL, scale=QUOTED("scale")))
+def _(vtt: Vtt, cell: str, scale: str):
+    post_by_another_member(vtt, objs.meta_op(**{SCALE_KEYS[cell]: scale_of(scale)}))
 
 
 @given(rx("{who} renamed the chamber to {name}", who=WHO(), name=QUOTED("name")))

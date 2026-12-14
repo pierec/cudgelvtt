@@ -20,7 +20,7 @@ PROP_NAMES = {
     "image": ("file", "natural_w", "natural_h", "label", "label_at"),
     "line": ("weight", "dash", "color", "label", "points", "bends", "label_at", "decorations"),
     "poi": ("shape", "label", "color", "points", "label_at", "icon"),
-    "frame": ("weight", "dash", "color", "label", "label_at"),
+    "frame": ("weight", "dash", "color", "label", "label_at", "square_scale", "hex_scale"),
 }
 
 
