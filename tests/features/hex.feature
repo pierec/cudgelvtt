@@ -118,7 +118,7 @@ Feature: Hexes
       When Alice presses the 4 key
       Then the hex tool is active
       And the popover is titled "placing hex"
-      And Alice's hex options show "flat-top" at size "40" with fill "#d9d2c3"
+      And Alice's hex options show "flat-top" at size "4" with fill "#d9d2c3"
       And Alice sent no op during the gesture
 
     @HEX-1 @HEX-3 @HEX-6 @HEX-7 @ui
@@ -223,7 +223,7 @@ Feature: Hexes
       Given a flat hex "Tile" at (100, 100) with size 40
       And Alice selected "Tile"
       When Alice holds the top-left handle of "Tile" at (91, 95) without releasing
-      Then Alice's size readout shows "49 × 42"
+      Then Alice's size readout shows "4.9 × 4.24 sq"
       And Alice sees the flat hex guide of size 40
       When Alice releases the mouse
       Then Alice sees the flat hex guide of size 49

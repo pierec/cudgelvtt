@@ -133,7 +133,7 @@ Feature: User interface
   Scenario: The popover edits a room size
     Given a rect room "Hall" at (100, 100) sized 40 by 20
     And Alice selected "Hall"
-    When Alice types width 80 in the popover
+    When Alice types width 8 in the popover
     Then "Hall" has size 80 by 20 in Alice's model
 
   @UI-2b @ui
@@ -3135,19 +3135,19 @@ Feature: User interface
   @UI-25 @mapping @ui
   Scenario: Drawing a room shows its size
     When Alice holds a box with the room tool from (100, 100) to (140, 130) without releasing
-    Then Alice's size readout shows "40 × 30"
+    Then Alice's size readout shows "4 × 3 sq"
 
   @UI-25 @ui
   Scenario: Drawing a frame shows its size
     When Alice holds a box with the frame tool from (100, 100) to (160, 140) without releasing
-    Then Alice's size readout shows "60 × 40"
+    Then Alice's size readout shows "6 × 4 sq"
 
   @UI-25b @mapping @ui
   Scenario: Resizing a POI shows its size
     Given a POI "Altar" at (100, 100) sized 20 by 20
     And Alice selected "Altar"
     When Alice holds the bottom-right handle of "Altar" at (160, 150) without releasing
-    Then Alice's size readout shows "60 × 50"
+    Then Alice's size readout shows "6 × 5 sq"
 
   @UI-25b @ui
   Scenario: Resizing an image shows its size
@@ -3155,30 +3155,30 @@ Feature: User interface
     And an image "Map" referencing that upload at (100, 100) sized 100 by 50
     And Alice selected "Map"
     When Alice holds the bottom-right handle of "Map" at (178, 130) without releasing
-    Then Alice's size readout shows "80 × 40"
+    Then Alice's size readout shows "8 × 4 sq"
 
   @UI-25b @ui
   Scenario: Resizing a note shows its size
     Given a note "Scrap" at (100, 100) sized 40 by 20
     And Alice selected "Scrap"
     When Alice holds the bottom-right handle of "Scrap" at (163, 147) without releasing
-    Then Alice's size readout shows "60 × 50"
+    Then Alice's size readout shows "6 × 5 sq"
 
   @UI-25c @mapping @ui
   Scenario: The readout shows the snapped size
     When Alice holds a box with the room tool from (100, 100) to (143, 127) without releasing
-    Then Alice's size readout shows "40 × 30"
+    Then Alice's size readout shows "4 × 3 sq"
 
   @UI-25 @UI-8c @poikinds @mapping @ui
   Scenario: Drawing a POI shows its half-grid size
     When Alice holds a box with the POI tool from (100, 100) to (143, 127) without releasing
-    Then Alice's size readout shows "45 × 25"
+    Then Alice's size readout shows "4.5 × 2.5 sq"
 
   @UI-25c @mapping @ui
-  Scenario: An unsnapped size is rounded to whole units
+  Scenario: An unsnapped size is rounded to the shown precision
     Given Alice turned snapping off
-    When Alice holds a box with the room tool from (100, 100) to (143.6, 127.2) without releasing
-    Then Alice's size readout shows "44 × 27"
+    When Alice holds a box with the room tool from (100, 100) to (143.6875, 127.125) without releasing
+    Then Alice's size readout shows "4.37 × 2.71 sq"
 
   @UI-25d @mapping @ui
   Scenario: The readout clears on release
@@ -3477,8 +3477,8 @@ Feature: User interface
   Scenario: A click-placed room takes a typed size
     Given Alice turned snapping off
     And Alice selected the room tool
-    And Alice typed width 60 in the popover
-    And Alice typed height 50 in the popover
+    And Alice typed width 6 in the popover
+    And Alice typed height 5 in the popover
     When Alice clicks (100, 100) with the room tool
     Then Alice's model contains a room at (70, 75) sized 60 by 50
 
@@ -4598,23 +4598,23 @@ Feature: User interface
     And the new POI has points (0, 0) (1, 0) (1, 1) (0, 1) in Alice's model
 
   @UI-33g @mapping @ui
-  Scenario: The room tool's size starts at 40 by 30
+  Scenario: The room tool's size starts at 4 by 3 squares
     When Alice selects the room tool
-    Then the popover shows w "40"
-    And the popover shows h "30"
+    Then the popover shows w "4"
+    And the popover shows h "3"
 
   @UI-33g @mapping @ui
-  Scenario: The POI tool's size starts at 5 by 5
+  Scenario: The POI tool's size starts at half a square
     When Alice selects the POI tool
-    Then the popover shows w "5"
-    And the popover shows h "5"
+    Then the popover shows w "0.5"
+    And the popover shows h "0.5"
 
   @UI-26 @UI-33g @mapping @ui
   Scenario: A placed POI takes the POI tool's typed size
     Given Alice turned snapping off
     And Alice selected the POI tool
-    And Alice typed width 20 in the popover
-    And Alice typed height 10 in the popover
+    And Alice typed width 2 in the popover
+    And Alice typed height 1 in the popover
     When Alice clicks (133, 147) with the POI tool
     Then Alice's model contains a POI at (123, 142) sized 20 by 10
 
@@ -4623,8 +4623,8 @@ Feature: User interface
     Given Alice turned snapping off
     And Alice selected the POI tool
     And Alice picked shape "ellipse" in the popover
-    And Alice typed width 20 in the popover
-    And Alice typed height 10 in the popover
+    And Alice typed width 2 in the popover
+    And Alice typed height 1 in the popover
     When Alice clicks (133, 147) with the POI tool
     Then the new POI has shape "ellipse" in Alice's model
     And Alice's model contains a POI at (123, 142) sized 20 by 10
@@ -4632,7 +4632,7 @@ Feature: User interface
   @UI-33c @mapping @ui
   Scenario: A dragged room ignores the room tool's size
     Given Alice selected the room tool
-    And Alice typed width 60 in the popover
+    And Alice typed width 6 in the popover
     When Alice drags a box with the room tool from (100, 100) to (200, 160)
     Then Alice's model contains a room at (100, 100) sized 100 by 60
 
@@ -4640,23 +4640,31 @@ Feature: User interface
   Scenario: A non-positive tool size is refused
     Given Alice selected the room tool
     When Alice types width 0 in the popover
-    Then the popover shows w "40"
+    Then the popover shows w "4"
     And Alice sent no op during the gesture
+
+  @UI-33h @ui
+  Scenario: A refused tool size shows no notice
+    Given the chamber's square scale is "5 ft"
+    And Alice selected the room tool
+    When Alice types width 0 in the popover
+    Then the popover shows w "20"
+    And Alice has no notices
 
   @UI-33d @mapping @ui
   Scenario: Resizing a selected room leaves the room tool's size
     Given a rect room "Hall" at (100, 100) sized 40 by 20
     And Alice selected "Hall"
-    And Alice typed width 80 in the popover
+    And Alice typed width 8 in the popover
     When Alice selects the room tool
-    Then the popover shows w "40"
+    Then the popover shows w "4"
 
   @UI-33d @UI-100 @mapping @ui
   Scenario: An unsent tool size leaves the next tool's size
     Given Alice selected the room tool
     And Alice typed width 99 in the popover without committing
     When Alice selects the POI tool
-    Then the popover shows w "5"
+    Then the popover shows w "0.5"
 
   @UI-100 @mapping @ui
   Scenario: An unsent tool size stays with its tool
@@ -4689,7 +4697,7 @@ Feature: User interface
   Scenario: An unsent size reaches its room when a tool is chosen
     Given a rect room "Hall" at (100, 100) sized 40 by 20
     And Alice selected "Hall"
-    And Alice typed width 80 in the popover without committing
+    And Alice typed width 8 in the popover without committing
     When Alice selects the room tool
     Then "Hall" has size 80 by 20 in Alice's model
     And Alice sent exactly 1 op during the gesture
@@ -4698,7 +4706,7 @@ Feature: User interface
   Scenario: An unsent size reaches its room when the pan tool is chosen
     Given a rect room "Hall" at (100, 100) sized 40 by 20
     And Alice selected "Hall"
-    And Alice typed width 80 in the popover without committing
+    And Alice typed width 8 in the popover without committing
     When Alice selects the pan tool
     Then "Hall" has size 80 by 20 in Alice's model
     And Alice sent exactly 1 op during the gesture
@@ -4707,9 +4715,9 @@ Feature: User interface
   Scenario: An unsent room size leaves the room tool's size
     Given a rect room "Hall" at (100, 100) sized 40 by 20
     And Alice selected "Hall"
-    And Alice typed width 80 in the popover without committing
+    And Alice typed width 8 in the popover without committing
     When Alice selects the room tool
-    Then the popover shows w "40"
+    Then the popover shows w "4"
 
   @UI-29 @UI-100b @mapping @ui
   Scenario: An unsent label reaches its object when a tool is chosen
@@ -5491,7 +5499,7 @@ Feature: User interface
     Given Alice selected the ruler tool
     When Alice clicks (100, 100) with the ruler tool
     And Alice moves the pointer to (143, 124)
-    Then Alice's ruler measurement runs from (105, 105) to (145, 125) and reads "44.73"
+    Then Alice's ruler measurement runs from (105, 105) to (145, 125) and reads "4.48 sq"
 
   @ruler @UI-98c @ui
   Scenario: A completed measure returns to Select
@@ -5576,7 +5584,7 @@ Feature: User interface
     When Alice moves the pointer to (117, 113)
     Then Alice's moving ruler endpoint is (117, 113)
 
-  @ruler @UI-98e @UI-97b @HEX-5b @ui
+  @ruler @UI-98e @UI-97b @HEX-5b @SCALE-12 @ui
   Scenario: Click-away clears a selected hex between ruler guides
     Given a flat hex "Tile" at (100, 100) with size 40
     And Alice selected "Tile"
@@ -5584,7 +5592,7 @@ Feature: User interface
     When Alice clicks (51, 38) with the ruler tool
     And Alice moves the pointer to (203, 154)
     Then nothing is selected
-    And Alice's ruler measurement runs from (50, 34.6410) to (205, 155) and reads "196.25"
+    And Alice's ruler measurement runs from (50, 34.6410) to (205, 155) and reads "19.7 sq"
 
   @ruler @UI-98e @UI-62 @UI-62b @ui
   Scenario Outline: A snap toggle re-evaluates the moving endpoint
@@ -5592,7 +5600,7 @@ Feature: User interface
     When Alice clicks (100, 100) with the ruler tool
     And Alice moves the pointer to (113, 117)
     When Alice toggles snap using <control>
-    Then Alice's ruler measurement runs from (105, 105) to (113, 117) and reads "14.43"
+    Then Alice's ruler measurement runs from (105, 105) to (113, 117) and reads "1.45 sq"
 
     Examples:
       | control    |
@@ -5600,7 +5608,7 @@ Feature: User interface
       | X key       |
 
   @ruler @UI-98f @ui
-  Scenario Outline: Ruler distance rounds upward to hundredths
+  Scenario Outline: Ruler distance rounds upward to the shown precision
     Given Alice turned snapping off
     And Alice selected the ruler tool
     When Alice clicks the "zoom +" button 10 times
@@ -5609,9 +5617,9 @@ Feature: User interface
     Then Alice's ruler distance reads "<distance>"
 
     Examples:
-      | end                   | distance |
-      | (179.25, 83.5625)      | 37.42    |
-      | (174.5625, 98.4375)   | 37.43    |
+      | end              | distance |
+      | (179.4375, 80)   | 3.75 sq  |
+      | (179.5, 80.25)   | 3.76 sq  |
 
   @ruler @UI-98g @UI-97 @ui
   Scenario: Esc cancels a ruler measure before idle deselection

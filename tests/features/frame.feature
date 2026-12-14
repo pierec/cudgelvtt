@@ -201,7 +201,7 @@ Feature: Frames
     Scenario: A selected frame's popover offers its border style and label
       Given a frame "Keep" at (20, 20) sized 160 by 120
       When Alice selects "Keep"
-      Then the popover shows only "weight, dash, color, label, front, back, delete"
+      Then the popover shows only "weight, dash, color, square scale, hex scale, label, front, back, delete"
 
     @FRAME-14b @ui
     Scenario: Picking a dash for a frame sends one update

@@ -30,10 +30,10 @@ Feature: Object model
     Then Carol's snapshot has "Scrap" at (5, 6) inside "Hall"
 
   @OBJ-3 @SYNC-2 @http
-  Scenario: A snapshot's meta holds only the name and skull
+  Scenario: A snapshot's meta holds the name, skull and scales
     When Carol joins the chamber
     And Carol connects
-    Then Carol's snapshot meta has fields "name, skull"
+    Then Carol's snapshot meta has fields "name, skull, square_scale, hex_scale"
 
   @OBJ-1c @http
   Scenario: Optional object fields take defaults
