@@ -16,7 +16,12 @@ The core keeps handing state to storage; storage never reaches into the core ([A
 - **The port.** `Storage_Port` gains two procedures: one that lists the chambers whose full state storage wants, and one through which the core hands a chamber's full state over. The full state is the chamber's meta, every object, its seq and each client's recent ops of [OPS-8], as `Applied_Op_Id`s ([PER-2g]). It never holds revert records, presence or the obol.
 - **Who hands it over.** The core's sweep asks for the list on each pass. It does so after releasing the registry lock, then pins and locks each listed chamber in turn, clones its state while holding that chamber alone, releases it, and has the state rendered outside the lock, as a snapshot is (ADR 0021). The hand-over is not a use of the chamber: it neither touches `last_used` nor cancels a departure. A chamber that is not loaded and live is skipped.
 - **The stop.** The stop handler holds the chambers as well as the store. It has storage want the full state of every chamber still behind, lets the core hand those states over, and then stops the writer, whose last pass and retries write them ([PER-2h]).
-- **When storage wants one.** A chamber is wanted after a permanent failure drops its ops. It is wanted again, after a full state that failed permanently, once an op is appended for it, on any flush request (its last member leaving, or the sweep marking it to depart), and at stop, never on a timer of its own. Storage wants at most one queued full state per chamber.
+- **When storage wants one.** A chamber is wanted after a permanent failure drops its ops, whether or not members are connected ([PER-2h]). After a full state that failed permanently, it is wanted again only on these triggers, never on a timer of its own:
+  - an op is appended for it;
+  - any flush request reaches the writer. `request_flush` serves the whole server, so one request re-arms every chamber still waiting for its full state. That includes another chamber's last member leaving, and the one request the sweep makes when it marks a chamber to depart. ADR 0017 marks a chamber once per idle spell and later sweeps only ask the writer again, so an idle chamber re-arms once per idle spell, not on every sweep;
+  - the server stops.
+
+  Storage wants at most one queued full state per chamber.
 - **Hold-back.** While a chamber is behind, the writer writes none of its ops until a full state is in the chamber's batch, so no crash finds a stored seq ahead of the stored projection ([PER-2c]).
 - **The write.** One transaction:
   - It deletes and reinserts every object, and writes the meta keys and `seq`.
@@ -28,7 +33,7 @@ The core keeps handing state to storage; storage never reaches into the core ([A
 - **Outcomes.**
   - Written: the behind mark clears, the held ops count as written, and the chamber may unload or be evicted ([MEM-3d]).
   - Transient failure: the same state is retried on the next pass.
-  - Permanent failure: the state and the ops written with it are dropped, the ops are reported lost at error ([PER-2f]), the mark stays, and the writer logs `event=chamber_state_write_failed` at warn with the chamber's id. A scenario waits on that line as a sync point.
+  - Permanent failure: the state and the ops written with it are dropped, the ops are reported lost at error ([PER-2f], [PER-2i]), the mark stays, and the writer logs `event=chamber_state_write_failed` at warn with the chamber's id. A scenario waits on that line as a sync point.
   - Chamber directory removed: everything is dropped and the mark clears.
 - **Counting.** Ops dropped by the first failure count as lost when they are dropped, and still do once their changes reach storage. `has_unwritten_ops` answers true while the chamber is behind. At stop, [PER-7b] counts only the ops still waiting to be written ([PER-7c]).
 
@@ -51,4 +56,7 @@ Each attempt copies and renders the whole chamber, up to [MEM-1h]'s 16 MiB of ob
 
 The stop handler now needs the chambers, so `main` wires both into it. A chamber whose full state cannot be written by the stop exits 0 if nothing else was queued, and storage then lacks what its dropped ops changed. The earlier error line is the only trace.
 
-Scenarios force a permanent failure with SQLite triggers that another process installs on the chamber's database and later drops. The constraint error they raise stands in for real corruption. The writer's ordering by seq, its hold-back and the retry rule are left to Odin unit tests, which do not count as coverage.
+Scenarios force a permanent failure with SQLite triggers that another process installs on the chamber's database and later drops. The constraint error they raise stands in for real corruption. Three rules have no deterministic black-box check and are left to Odin unit tests, which do not count as coverage:
+- The hold-back: a chamber waiting for its full state keeps its ops queued until a full state is in its batch. [PER-2c] requires it, and the SIGKILL scenario catches a missing hold-back only in most runs.
+- The retry rule: after a full state fails permanently, none is handed over again until an op is appended, a flush is requested or the server stops.
+- The writer's ordering by seq.
