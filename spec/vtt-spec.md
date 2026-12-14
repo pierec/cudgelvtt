@@ -705,7 +705,8 @@ Undo is a client feature built on the `revert` op: each seat keeps its own steps
 - [PER-2e] When a chamber's last subscriber disconnects, its unwritten ops MUST be written without waiting for `flush_interval_seconds`.
 - [PER-2f] Acknowledged ops dropped without being written, by a permanent write failure ([PER-2c]) or because the chamber's directory was removed ([PER-1]), are logged at error with the chamber's id and how many ops were dropped.
 - [PER-2g] The full state that [PER-2c] writes is the chamber's meta, every object, its seq and each client's recent ops of [OPS-8], and it replaces the stored projection in one write, so a restart serves the chamber as memory held it and [PER-3b] holds for the dropped ops too.
-- [PER-2h] A chamber's full state ([PER-2c]) is written before the chamber unloads or the server stops gracefully, as its ops are ([PER-2b]).
+- [PER-2h] A chamber's full state ([PER-2c]) is written without waiting for its members to leave, and in any case before the chamber unloads or the server stops gracefully, as its ops are ([PER-2b]).
+- [PER-2i] A full state that fails permanently drops the ops waiting to be written with it, which [PER-2f] reports, so they no longer wait for the stop ([PER-7b]); the chamber still needs its full state.
 - [PER-3] A restarted server serves the same chamber state and continues the same `seq` sequence.
 - [PER-3b] A restart keeps each client's recent ops of [OPS-8] whatever the op log holds, so a retry after a restart returns the op's original `seq`.
 - [PER-4] A chamber's op log is truncated to its newest ops whose bytes ([PER-4e]) total at most `op_log_retain_bytes`; truncation has no client-visible effect.
