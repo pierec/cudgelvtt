@@ -1,6 +1,6 @@
 # 0077. Keep measurement scales in chamber meta and frame props
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-14
 
 ## Context
