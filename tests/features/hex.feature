@@ -273,6 +273,30 @@ Feature: Hexes
         | flat-top         | (150, 120) | flat        |
         | pointy-top       | (120, 150) | pointy      |
 
+    @HEX-11 @ui
+    Scenario Outline: A drag draws a hex toward the pointer
+      When Alice drags a box with the hex tool from <start> to <end>
+      Then Alice's model contains a flat hex at <corner> with size 50
+
+      Examples:
+        | start      | end        | corner          |
+        | (150, 150) | (100, 130) | (100, 106.6987) |
+        | (150, 100) | (100, 120) | (100, 100)      |
+        | (100, 150) | (150, 130) | (100, 106.6987) |
+
+    @HEX-11 @UI-24g @ui
+    Scenario: A drag back to its press adds nothing
+      When Alice drags with the hex tool from (100, 100) through (50, 20) and back to (0, 0) screen pixels
+      Then Alice sent no op during the gesture
+      And the hex tool is active
+
+    @HEX-4 @HEX-11 @ui
+    Scenario: A drawn hex leaves the objects under it alone
+      Given a POI "Loose" at (109, 101) sized 4 by 4
+      When Alice drags a box with the hex tool from (100, 100) to (150, 120)
+      Then Alice's model contains a flat hex at (100, 100) with size 50
+      And "Loose" has no parent in Alice's model
+
     @HEX-11 @HEX-7 @ui
     Scenario: A dragged hex ignores snapping
       Given Alice uses snapping on
