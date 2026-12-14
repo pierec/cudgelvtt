@@ -93,7 +93,7 @@ Feature: Persistence
     And Alice reconnects
     Then Alice's snapshot has one note for each seq up to its snapshot seq
 
-  @PER-2c @PER-2g @http
+  @PER-2c @PER-2g @PER-2h @http
   Scenario: A crash keeps what a refused write dropped
     Given a chamber with Alice connected
     And the chamber's database refuses every write
@@ -362,6 +362,17 @@ Feature: Persistence
     Given a chamber with Alice connected
     And the chamber's database refuses every write
     When Alice adds a note "Dropped" at (1, 2)
+    And the chamber has been flushed
+    And the server receives SIGTERM
+    Then the server process exits with status 0 within 10 seconds
+
+  @PER-2i @http
+  Scenario: An op refused with the full state is dropped
+    Given a chamber with Alice connected
+    And the chamber's database refuses every write
+    When Alice adds a note "Dropped" at (1, 2)
+    And the chamber has been flushed
+    And Alice adds a note "Held" at (5, 6)
     And the chamber has been flushed
     And the server receives SIGTERM
     Then the server process exits with status 0 within 10 seconds

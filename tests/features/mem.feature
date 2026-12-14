@@ -382,6 +382,19 @@ Feature: Resource limits and eviction
     And Alice disconnects
     Then the chamber is not unloaded
 
+  @MEM-3d @http
+  Scenario: A chamber that dropped ops is evicted once its state is written
+    Given a server configured with:
+      | max_loaded_chambers | 1 |
+    And a chamber "First" with Bob connected
+    And the chamber's database refuses every write
+    When Bob adds a note "Dropped" at (1, 2)
+    And the chamber has been flushed
+    And the chamber's database accepts writes again
+    And Bob disconnects
+    And Alice joins and connects to a new chamber
+    Then chamber "First" is evicted within 5 seconds
+
   @MEM-4 @http
   Scenario: The least recently used idle chamber is evicted
     Given a server configured with:
