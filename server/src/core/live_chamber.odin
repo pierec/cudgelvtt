@@ -244,7 +244,7 @@ load_stored_state :: proc(chambers: ^Chambers, chamber: ^Chamber) -> (ok: bool) 
 	registered_id := chamber.id
 	chamber.stored = stored
 	chamber.id = registered_id
-	chamber.meta.name = strings.clone(stored.meta.name, chambers.allocator)
+	chamber.meta = clone_meta(stored.meta, chambers.allocator)
 	chamber.objects = make(map[string]Object, len(objects), chambers.allocator)
 	object_indexes_init(chamber, chambers.allocator)
 	for object in objects {
@@ -284,7 +284,7 @@ subscribe :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, sink: 
 	snapshot = Snapshot {
 		client_id = strings.clone(client.client_id, allocator),
 		name      = strings.clone(name, allocator),
-		meta      = Chamber_Meta{name = strings.clone(chamber.meta.name, allocator), skull = chamber.meta.skull},
+		meta      = clone_meta(chamber.meta, allocator),
 		seq       = chamber.seq,
 		objects   = snapshot_objects(chamber, allocator),
 		peers     = snapshot_peers(chamber, allocator),
@@ -335,7 +335,7 @@ unsubscribe :: proc(chambers: ^Chambers, subscriber: ^Subscriber) {
 copy_stored :: proc(stored: Stored_Chamber, allocator: runtime.Allocator) -> Stored_Chamber {
 	copied := stored
 	copied.id = strings.clone(stored.id, allocator)
-	copied.meta.name = strings.clone(stored.meta.name, allocator)
+	copied.meta = clone_meta(stored.meta, allocator)
 
 	return copied
 }

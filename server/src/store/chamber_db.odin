@@ -2,6 +2,7 @@ package store
 
 import "base:runtime"
 import "core:c"
+import "core:encoding/json"
 import "core:fmt"
 import "core:strings"
 import "core:time"
@@ -121,6 +122,8 @@ write_chamber_db :: proc(path: string, chamber: core.Stored_Chamber) -> bool {
 	exec(db, CREATE_OBJECTS_TABLE) or_return
 	insert_meta(db, "name", chamber.meta.name) or_return
 	insert_meta(db, "skull", chamber.meta.skull) or_return
+	insert_meta(db, "square_scale", stored_scale(chamber.meta.square_scale)) or_return
+	insert_meta(db, "hex_scale", stored_scale(chamber.meta.hex_scale)) or_return
 	insert_meta(db, "obol_hash", obol_hash[:]) or_return
 	insert_meta(db, "salt", salt[:]) or_return
 	insert_meta(db, "seq", chamber.seq) or_return
@@ -173,6 +176,12 @@ read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: 
 
 		case "skull":
 			chamber.meta.skull = sqlite3_column_int64(statement, 1) != 0
+
+		case "square_scale":
+			chamber.meta.square_scale = scale_from_stored(column_string(statement, 1), allocator) or_return
+
+		case "hex_scale":
+			chamber.meta.hex_scale = scale_from_stored(column_string(statement, 1), allocator) or_return
 
 		case "obol_hash":
 			column_blob_into(statement, 1, chamber.obol_hash[:]) or_return
@@ -703,6 +712,14 @@ write_change :: proc(statements: Op_Statements, change: Pending_Change) -> Ops_W
 		if write := write_meta(statements.upsert_meta, "skull", meta.skull); write != .written {
 			return write
 		}
+
+		if write := write_meta(statements.upsert_meta, "square_scale", stored_scale(meta.square_scale)); write != .written {
+			return write
+		}
+
+		if write := write_meta(statements.upsert_meta, "hex_scale", stored_scale(meta.hex_scale)); write != .written {
+			return write
+		}
 	}
 
 	for id in change.removed {
@@ -739,6 +756,22 @@ write_meta :: proc(update: rawptr, key: string, value: Meta_Value) -> Ops_Write 
 	}
 
 	return step_write(update)
+}
+
+// A chamber scale's `meta` row holds the scale as JSON text, or `null` when it is unset, since
+// `value` refuses SQL NULL. A chamber stored before scales has no such row and reads as unset (ADR 0077).
+@(private = "file")
+stored_scale :: proc(scale: Maybe(core.Scale)) -> string {
+	return marshal_stored(scale, context.temp_allocator)
+}
+
+@(private = "file")
+scale_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (scale: Maybe(core.Scale), ok: bool) {
+	if json.unmarshal_string(text, &scale, allocator = allocator) != nil {
+		return nil, false
+	}
+
+	return scale, true
 }
 
 @(private = "file")

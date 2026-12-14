@@ -136,7 +136,7 @@ pending_op_record :: proc(chamber_id: string, applied: core.Op_Applied, change: 
 	}
 
 	if meta, changed := change.meta.?; changed {
-		pending.change.meta = core.Chamber_Meta{name = strings.clone(meta.name, allocator), skull = meta.skull}
+		pending.change.meta = core.clone_meta(meta, allocator)
 	}
 
 	pending.change.upserted = make([]Object_Row, len(change.upserted), allocator)
@@ -171,7 +171,7 @@ free_pending_op :: proc(pending: Pending_Op, allocator: runtime.Allocator) {
 	delete(pending.payload, allocator)
 
 	if meta, changed := pending.change.meta.?; changed {
-		delete(meta.name, allocator)
+		core.free_meta(meta, allocator)
 	}
 
 	for row in pending.change.upserted {
@@ -226,10 +226,13 @@ Stored_Patch_Effect :: struct {
 	patch: Stored_Patch,
 }
 
+// A listed scale is the scale set, or `null` when the patch cleared it.
 @(private = "file")
 Stored_Meta_Patch :: struct {
-	name:  Maybe(string) `json:",omitempty"`,
-	skull: Maybe(bool) `json:",omitempty"`,
+	name:         Maybe(string) `json:",omitempty"`,
+	skull:        Maybe(bool) `json:",omitempty"`,
+	square_scale: Maybe(Maybe(core.Scale)) `json:",omitempty"`,
+	hex_scale:    Maybe(Maybe(core.Scale)) `json:",omitempty"`,
 }
 
 @(private = "file")
@@ -249,7 +252,7 @@ stored_op :: proc(op: core.Op, effects: []core.Effect) -> Stored_Op {
 	stored := Stored_Op{op_id = op.op_id, type = op.type, object = op.object, id = op.id}
 
 	if meta, listed := op.meta.?; listed {
-		stored.meta = Stored_Meta_Patch{name = meta.name, skull = meta.skull}
+		stored.meta = Stored_Meta_Patch{name = meta.name, skull = meta.skull, square_scale = meta.square_scale, hex_scale = meta.hex_scale}
 	}
 
 	if patch, listed := op.patch.?; listed {

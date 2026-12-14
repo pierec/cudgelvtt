@@ -81,10 +81,12 @@ Batched_Delete_Wire :: struct {
 	deleted: []string,
 }
 
-// Only the fields a patch lists appear on the wire ([OPS-3]).
+// Only the fields a patch lists appear on the wire ([OPS-3]); a cleared scale appears as `null` ([SCALE-3]).
 Meta_Patch_Wire :: struct {
-	name:  Maybe(string) `json:",omitempty"`,
-	skull: Maybe(bool) `json:",omitempty"`,
+	name:         Maybe(string) `json:",omitempty"`,
+	skull:        Maybe(bool) `json:",omitempty"`,
+	square_scale: Maybe(Maybe(core.Scale)) `json:",omitempty"`,
+	hex_scale:    Maybe(Maybe(core.Scale)) `json:",omitempty"`,
 }
 
 // Only the fields a patch lists appear on the wire ([OPS-3]).
@@ -147,7 +149,7 @@ op_wire :: proc(op: core.Op, allocator := context.allocator) -> Op_Wire {
 
 	case .meta:
 		patch := op.meta.? or_else {}
-		return Meta_Op_Wire{op.op_id, op.type, Meta_Patch_Wire{name = patch.name, skull = patch.skull}}
+		return Meta_Op_Wire{op.op_id, op.type, Meta_Patch_Wire{name = patch.name, skull = patch.skull, square_scale = patch.square_scale, hex_scale = patch.hex_scale}}
 
 	case .batch:
 		return Batch_Op_Wire{op.op_id, op.type, batched_ops_wire(op.ops, allocator)}

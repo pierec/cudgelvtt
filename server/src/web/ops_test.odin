@@ -173,6 +173,69 @@ malformed_decorations_are_an_invalid_payload :: proc(t: ^testing.T) {
 	}
 }
 
+meta_op_with_square_scale :: proc(scale: string) -> string {
+	return fmt.tprintf(`{{"op_id":"o","type":"meta","patch":{{"square_scale":%s}}}}`, scale)
+}
+
+frame_op_with_square_scale :: proc(scale: string) -> string {
+	return fmt.tprintf(`{{"op_id":"o","type":"add","object":{{"id":"a","kind":"frame","x":0,"y":0,"w":200,"h":150,"props":{{"weight":"fine","dash":"solid","color":"#000000","label":"","square_scale":%s}}}}}}`, scale)
+}
+
+@(test)
+a_meta_patch_lists_a_scale_to_set_or_null_to_clear :: proc(t: ^testing.T) {
+	op, failure := parsed_op(t, `{"op_id":"o","type":"meta","patch":{"square_scale":{"amount":0.125,"unit":" ft "},"hex_scale":null}}`)
+
+	testing.expect_value(t, failure, Op_Parse_Failure.none)
+	square, square_listed := op.meta.?.square_scale.?
+	hex, hex_listed := op.meta.?.hex_scale.?
+	testing.expect(t, square_listed && hex_listed)
+	testing.expect_value(t, square, core.Scale{0.125, " ft "})
+	testing.expect_value(t, hex, nil)
+	testing.expect_value(t, marshalled_op(op), `{"op_id":"o","type":"meta","patch":{"square_scale":{"amount":0.125,"unit":" ft "},"hex_scale":null}}`)
+
+	renamed, _ := parsed_op(t, `{"op_id":"o","type":"meta","patch":{"name":"Hall"}}`)
+	testing.expect_value(t, renamed.meta.?.square_scale, nil)
+	testing.expect_value(t, renamed.meta.?.hex_scale, nil)
+	testing.expect_value(t, marshalled_op(renamed), `{"op_id":"o","type":"meta","patch":{"name":"Hall"}}`)
+}
+
+@(test)
+a_frame_carries_the_scales_it_sets :: proc(t: ^testing.T) {
+	op, failure := parsed_op(t, frame_op_with_square_scale(`{"amount":1.5,"unit":"m"}`))
+
+	testing.expect_value(t, failure, Op_Parse_Failure.none)
+	frame := op.object.?.props.(core.Frame_Props)
+	testing.expect_value(t, frame.square_scale, core.Scale{1.5, "m"})
+	testing.expect_value(t, frame.hex_scale, nil)
+	testing.expect(t, strings.contains(marshalled_op(op), `"square_scale":{"amount":1.5,"unit":"m"}`))
+	testing.expect(t, !strings.contains(marshalled_op(op), `"hex_scale"`))
+}
+
+@(test)
+malformed_scales_are_an_invalid_payload :: proc(t: ^testing.T) {
+	malformed := []string{`"5 ft"`, `5`, `[5,"ft"]`, `{"amount":"5","unit":"ft"}`, `{"amount":5,"unit":3}`, `{"amount":5}`, `{"unit":"ft"}`, `{"amount":5,"unit":"ft","per":"square"}`, `{"amount":null,"unit":"ft"}`}
+
+	for scale in malformed {
+		_, meta_failure := parsed_op(t, meta_op_with_square_scale(scale))
+		testing.expectf(t, meta_failure == .invalid_payload, "meta scale %s parsed as %v", scale, meta_failure)
+
+		_, frame_failure := parsed_op(t, frame_op_with_square_scale(scale))
+		testing.expectf(t, frame_failure == .invalid_payload, "frame scale %s parsed as %v", scale, frame_failure)
+	}
+
+	_, failure := parsed_op(t, frame_op_with_square_scale(`null`))
+	testing.expect_value(t, failure, Op_Parse_Failure.invalid_payload)
+}
+
+@(test)
+a_snapshot_carries_both_chamber_scales :: proc(t: ^testing.T) {
+	scratch := strings.builder_make(context.temp_allocator)
+	meta := core.Chamber_Meta{name = "Vault", square_scale = core.Scale{0.0000001, "mi"}}
+	frame := string(sse_render_frame(&scratch, "snapshot", nil, Snapshot_Body{client_id = "c1", meta = meta}))
+
+	testing.expect(t, strings.contains(frame, `"meta":{"name":"Vault","skull":false,"square_scale":{"amount":1e-7,"unit":"mi"},"hex_scale":null}`), frame)
+}
+
 @(test)
 outline_points_are_told_apart_from_no_points :: proc(t: ^testing.T) {
 	absent, _ := parsed_op(t, `{"op_id":"o","type":"add","object":{"id":"a","kind":"room","x":0,"y":0,"w":10,"h":10,"props":{"shape":"rect","label":"","color":"#000000"}}}`)

@@ -151,7 +151,7 @@ parse_op_fields :: proc(fields: json.Object, envelope: Op_Envelope) -> (op: core
 
 	case .meta:
 		patch_fields, has_patch := fields["patch"].(json.Object)
-		if !has_op_fields(fields, envelope, "patch") || !has_patch || len(patch_fields) == 0 || !has_only(patch_fields, {"name", "skull"}) {
+		if !has_op_fields(fields, envelope, "patch") || !has_patch || len(patch_fields) == 0 || !has_only(patch_fields, {"name", "skull", "square_scale", "hex_scale"}) {
 			return {}, .invalid_payload
 		}
 
@@ -166,7 +166,12 @@ parse_op_fields :: proc(fields: json.Object, envelope: Op_Envelope) -> (op: core
 			skull = required_bool(patch_fields, "skull", &ok)
 		}
 
-		op.meta = core.Meta_Patch{name = name, skull = skull}
+		op.meta = core.Meta_Patch {
+			name         = name,
+			skull        = skull,
+			square_scale = listed_scale(patch_fields, "square_scale", &ok),
+			hex_scale    = listed_scale(patch_fields, "hex_scale", &ok),
+		}
 		return op, .none if ok else .invalid_payload
 
 	case .batch:
@@ -381,13 +386,15 @@ parse_props :: proc(fields: json.Object, kind: core.Object_Kind) -> (props: core
 		}
 
 	case .frame:
-		ok = has_names(fields, {"weight", "dash", "color", "label"}, {"label_at"})
+		ok = has_names(fields, {"weight", "dash", "color", "label"}, {"label_at", "square_scale", "hex_scale"})
 		props = core.Frame_Props {
-			weight   = required_enum(core.Line_Weight, fields, "weight", &ok),
-			dash     = required_enum(core.Line_Dash, fields, "dash", &ok),
-			color    = required_string(fields, "color", &ok),
-			label    = required_string(fields, "label", &ok),
-			label_at = parse_label_offset(fields, &ok),
+			weight       = required_enum(core.Line_Weight, fields, "weight", &ok),
+			dash         = required_enum(core.Line_Dash, fields, "dash", &ok),
+			color        = required_string(fields, "color", &ok),
+			label        = required_string(fields, "label", &ok),
+			label_at     = parse_label_offset(fields, &ok),
+			square_scale = optional_scale(fields, "square_scale", &ok),
+			hex_scale    = optional_scale(fields, "hex_scale", &ok),
 		}
 
 	case .line:
@@ -449,6 +456,43 @@ parse_label_offset :: proc(fields: json.Object, ok: ^bool) -> Maybe(core.Label_O
 	}
 
 	return core.Label_Offset{required_number(offset, "dx", ok), required_number(offset, "dy", ok)}
+}
+
+// A scale is `{amount, unit}`; the core judges their values ([SCALE-7]).
+@(private = "file")
+parse_scale :: proc(value: json.Value, ok: ^bool) -> core.Scale {
+	fields, is_object := value.(json.Object)
+	if !is_object || !has_names(fields, {"amount", "unit"}) {
+		ok^ = false
+		return {}
+	}
+
+	return core.Scale{amount = required_number(fields, "amount", ok), unit = required_string(fields, "unit", ok)}
+}
+
+// A frame's props carry a scale or leave it out; they take no `null` ([SCALE-4]).
+@(private = "file")
+optional_scale :: proc(fields: json.Object, name: string, ok: ^bool) -> Maybe(core.Scale) {
+	if name not_in fields {
+		return nil
+	}
+
+	return parse_scale(fields[name], ok)
+}
+
+// A `meta` patch lists a scale to set it, or `null` to clear it ([SCALE-3]).
+@(private = "file")
+listed_scale :: proc(fields: json.Object, name: string, ok: ^bool) -> Maybe(Maybe(core.Scale)) {
+	if name not_in fields {
+		return nil
+	}
+
+	cleared: Maybe(core.Scale)
+	if _, is_null := fields[name].(json.Null); is_null {
+		return cleared
+	}
+
+	return Maybe(core.Scale)(parse_scale(fields[name], ok))
 }
 
 // An absent `bends` is a line without bends.

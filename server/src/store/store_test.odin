@@ -150,6 +150,78 @@ a_meta_write_gives_a_chamber_without_a_skull_key_one :: proc(t: ^testing.T) {
 	testing.expect_value(t, reloaded.meta.skull, true)
 }
 
+meta_change_at :: proc(seq: i64, meta: core.Chamber_Meta) -> []Pending_Op {
+	batch := make([]Pending_Op, 1, context.temp_allocator)
+	applied := core.Op_Applied{seq, "client", core.Op{op_id = "op", type = .meta, meta = core.Meta_Patch{}}, nil}
+	batch[0] = pending_op_record("AAAAAAAA", applied, core.Projection_Change{meta = meta}, {}, context.temp_allocator)
+
+	return batch
+}
+
+@(test)
+a_created_chamber_has_no_scales :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "scales-created")
+	defer os.remove_all(root)
+
+	created_chamber_db(t, &store, "AAAAAAAA")
+
+	loaded, outcome := loaded_chamber(&store, "AAAAAAAA")
+	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
+	testing.expect_value(t, loaded.meta.square_scale, nil)
+	testing.expect_value(t, loaded.meta.hex_scale, nil)
+}
+
+@(test)
+a_meta_write_stores_and_clears_the_scales :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "scales-written")
+	defer os.remove_all(root)
+	defer writer_release(&store.writer)
+
+	created_chamber_db(t, &store, "AAAAAAAA")
+
+	scaled := core.Chamber_Meta{name = "The Sunken Vault", square_scale = core.Scale{0.125, "ft"}, hex_scale = core.Scale{6, "mi"}}
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", meta_change_at(1, scaled)), Chamber_Commit_Outcome.settled)
+
+	loaded, _ := loaded_chamber(&store, "AAAAAAAA")
+	testing.expect_value(t, loaded.meta, scaled)
+
+	cleared := core.Chamber_Meta{name = "The Sunken Vault", hex_scale = core.Scale{6, "mi"}}
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", meta_change_at(2, cleared)), Chamber_Commit_Outcome.settled)
+
+	reloaded, _ := loaded_chamber(&store, "AAAAAAAA")
+	testing.expect_value(t, reloaded.meta, cleared)
+}
+
+@(test)
+a_chamber_stored_before_scales_loads_without_them_until_a_meta_write :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "scales-legacy")
+	defer os.remove_all(root)
+	defer writer_release(&store.writer)
+
+	db_path := created_chamber_db(t, &store, "AAAAAAAA")
+	expect_raw_exec(t, db_path, "UPDATE meta SET value = 1 WHERE key = 'skull'")
+	expect_raw_exec(t, db_path, "DELETE FROM meta WHERE key IN ('square_scale', 'hex_scale')")
+
+	legacy, outcome := loaded_chamber(&store, "AAAAAAAA")
+	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
+	testing.expect_value(t, legacy.meta, core.Chamber_Meta{name = "The Sunken Vault", skull = true})
+
+	scaled := core.Chamber_Meta{name = "The Sunken Vault", skull = true, square_scale = core.Scale{5, "ft"}}
+	testing.expect_value(t, commit_chamber_ops(&store, "AAAAAAAA", meta_change_at(1, scaled)), Chamber_Commit_Outcome.settled)
+
+	reloaded, _ := loaded_chamber(&store, "AAAAAAAA")
+	testing.expect_value(t, reloaded.meta, scaled)
+}
+
+@(test)
+a_stored_meta_payload_lists_a_cleared_scale_as_null :: proc(t: ^testing.T) {
+	cleared: Maybe(core.Scale)
+	patch := core.Meta_Patch{square_scale = cleared, hex_scale = Maybe(core.Scale)(core.Scale{6, "mi"})}
+	pending := pending_op_record("AAAAAAAA", core.Op_Applied{1, "client", core.Op{op_id = "op", type = .meta, meta = patch}, nil}, {}, {}, context.temp_allocator)
+
+	testing.expect_value(t, pending.payload, `{"op_id":"op","type":"meta","meta":{"square_scale":null,"hex_scale":{"amount":6,"unit":"mi"}}}`)
+}
+
 @(test)
 a_missing_chamber_is_unknown :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "missing")
@@ -1234,7 +1306,8 @@ projected_objects_load_back_with_their_props :: proc(t: ^testing.T) {
 		{id = "gate", kind = .poi, parent = "hall", x = 5, y = 5, w = 10, h = 10, z = 6, props = core.Poi_Props{shape = .rect, label = "Gate", color = "#c9a66b", label_at = core.Label_Offset{0, 8}}},
 		{id = "statue", kind = .poi, x = 15, y = 5, z = 7, props = core.Poi_Props{shape = .point, label = "Statue", color = "#c9a66b", icon = .cross}},
 		{id = "pool", kind = .poi, x = 20, y = 10, w = 30, h = 20, z = 8, props = core.Poi_Props{shape = .ellipse, label = "Pool", color = "#9fc5e8"}},
-		{id = "keep", kind = .frame, x = 0, y = 0, w = 200, h = 150, z = 9, props = core.Frame_Props{.hair, .dotted, "#4a4036", "Keep", core.Label_Offset{4, 2}}},
+		{id = "keep", kind = .frame, x = 0, y = 0, w = 200, h = 150, z = 9, props = core.Frame_Props{weight = .hair, dash = .dotted, color = "#4a4036", label = "Keep", label_at = core.Label_Offset{4, 2}}},
+		{id = "crypt", kind = .frame, x = 300, y = 0, w = 200, h = 150, z = 11, props = core.Frame_Props{weight = .fine, dash = .solid, color = "#4a4036", label = "Crypt", square_scale = core.Scale{1.5, "m"}, hex_scale = core.Scale{0.125, "league"}}},
 		{id = "tile", kind = .hex, parent = "keep", x = 10.125, y = 20.25, w = 34.64101615137754, h = 40, z = 10, props = core.Hex_Props{orientation = .pointy, label = "Tile", color = "#d9d2c3", label_at = core.Label_Offset{2.125, -3.25}}},
 	}
 	commit_chamber_ops(&store, "AAAAAAAA", object_change_at(1, {upserted = written}))
@@ -1308,6 +1381,8 @@ expect_same_object :: proc(t: ^testing.T, loaded: core.Object, expected: core.Ob
 		testing.expect_value(t, frame.color, props.color)
 		testing.expect_value(t, frame.label, props.label)
 		testing.expect_value(t, frame.label_at, props.label_at)
+		testing.expect_value(t, frame.square_scale, props.square_scale)
+		testing.expect_value(t, frame.hex_scale, props.hex_scale)
 	}
 }
 
@@ -1320,6 +1395,16 @@ expect_same_outline :: proc(t: ^testing.T, loaded: $T, expected: T) {
 	testing.expect_value(t, loaded_carried, expected_carried)
 	testing.expect(t, slice.equal(loaded_points, expected_points))
 	testing.expect_value(t, loaded.label_at, expected.label_at)
+}
+
+@(test)
+a_frame_stored_without_scales_loads_setting_none :: proc(t: ^testing.T) {
+	row := Object_Row{id = "keep", kind = .frame, w = 200, h = 150, props = `{"weight":"fine","dash":"solid","color":"#4a4036","label":"Keep"}`}
+
+	object, ok := object_from_row(row, context.temp_allocator)
+
+	testing.expect(t, ok)
+	testing.expect_value(t, object.props.(core.Frame_Props), core.Frame_Props{weight = .fine, dash = .solid, color = "#4a4036", label = "Keep"})
 }
 
 @(test)

@@ -176,10 +176,17 @@ object_bytes :: proc(object: Object) -> int {
 		bytes += len(props.color) + len(props.label)
 
 	case Frame_Props:
-		bytes += len(props.color) + len(props.label)
+		bytes += len(props.color) + len(props.label) + scale_bytes(props.square_scale) + scale_bytes(props.hex_scale)
 	}
 
 	return bytes
+}
+
+@(private = "file")
+scale_bytes :: proc(scale: Maybe(Scale)) -> int {
+	carried, is_carried := scale.?
+
+	return len(carried.unit) if is_carried else 0
 }
 
 @(private)

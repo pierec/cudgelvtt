@@ -250,6 +250,6 @@ destroy_chamber :: proc(chamber: ^Chamber, allocator: runtime.Allocator) {
 	delete(chamber.subscribers)
 
 	delete(chamber.id, allocator)
-	delete(chamber.meta.name, allocator)
+	free_meta(chamber.meta, allocator)
 	free(chamber, allocator)
 }

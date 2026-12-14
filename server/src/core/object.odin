@@ -198,13 +198,16 @@ ordered_decorations :: proc(set: Line_Decorations, allocator: runtime.Allocator)
 	return ordered
 }
 
-// A frame groups rooms and objects under one border; it has a line's border styling and no fill.
+// A frame groups rooms and objects under one border; it has a line's border styling and no fill. A
+// frame that carries no scale of either kind follows the chamber's ([SCALE-4], [SCALE-5]).
 Frame_Props :: struct {
-	weight:   Line_Weight,
-	dash:     Line_Dash,
-	color:    string,
-	label:    string,
-	label_at: Maybe(Label_Offset) `json:",omitempty"`,
+	weight:       Line_Weight,
+	dash:         Line_Dash,
+	color:        string,
+	label:        string,
+	label_at:     Maybe(Label_Offset) `json:",omitempty"`,
+	square_scale: Maybe(Scale) `json:",omitempty"`,
+	hex_scale:    Maybe(Scale) `json:",omitempty"`,
 }
 
 Image_Props :: struct {
@@ -460,6 +463,8 @@ clone_props :: proc(props: Props, allocator: runtime.Allocator) -> Props {
 		cloned := typed
 		cloned.color = strings.clone(typed.color, allocator)
 		cloned.label = strings.clone(typed.label, allocator)
+		cloned.square_scale = clone_scale(typed.square_scale, allocator)
+		cloned.hex_scale = clone_scale(typed.hex_scale, allocator)
 		return cloned
 	}
 
@@ -519,6 +524,8 @@ free_props :: proc(props: Props, allocator: runtime.Allocator) {
 	case Frame_Props:
 		delete(typed.color, allocator)
 		delete(typed.label, allocator)
+		free_scale(typed.square_scale, allocator)
+		free_scale(typed.hex_scale, allocator)
 	}
 }
 

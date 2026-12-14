@@ -55,9 +55,27 @@ Chamber_Load :: enum {
 Obol_Salt :: [OBOL_SALT_LENGTH]byte
 Obol_Hash :: [sha2.DIGEST_SIZE_256]byte
 
+// A nil scale is unset ([SCALE-2]).
 Chamber_Meta :: struct {
-	name:  string,
-	skull: bool,
+	name:         string,
+	skull:        bool,
+	square_scale: Maybe(Scale),
+	hex_scale:    Maybe(Scale),
+}
+
+clone_meta :: proc(meta: Chamber_Meta, allocator: runtime.Allocator) -> Chamber_Meta {
+	return Chamber_Meta {
+		name = strings.clone(meta.name, allocator),
+		skull = meta.skull,
+		square_scale = clone_scale(meta.square_scale, allocator),
+		hex_scale = clone_scale(meta.hex_scale, allocator),
+	}
+}
+
+free_meta :: proc(meta: Chamber_Meta, allocator: runtime.Allocator) {
+	delete(meta.name, allocator)
+	free_scale(meta.square_scale, allocator)
+	free_scale(meta.hex_scale, allocator)
 }
 
 Stored_Chamber :: struct {

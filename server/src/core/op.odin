@@ -14,9 +14,12 @@ Op_Type :: enum {
 	revert,
 }
 
+// A listed scale holds the scale to set, or nil to clear it ([SCALE-3]).
 Meta_Patch :: struct {
-	name:  Maybe(string),
-	skull: Maybe(bool),
+	name:         Maybe(string),
+	skull:        Maybe(bool),
+	square_scale: Maybe(Maybe(Scale)),
+	hex_scale:    Maybe(Maybe(Scale)),
 }
 
 // Only the fields of the op's type are set; `kind` is set on an `update`, naming the kind of the
@@ -405,12 +408,26 @@ validate_placed_object :: proc(chambers: ^Chambers, chamber: ^Chamber, object: O
 		}
 
 	case Frame_Props:
-		if props_replaced && !valid_color(props.color) {
+		if props_replaced && !(valid_color(props.color) && valid_scale(props.square_scale) && valid_scale(props.hex_scale)) {
 			return .invalid_payload
 		}
 	}
 
 	return .none
+}
+
+// [SCALE-6]: a frame's scales are checked and stored with their units trimmed.
+@(private = "file")
+with_trimmed_scales :: proc(props: Props) -> Props {
+	frame, is_frame := props.(Frame_Props)
+	if !is_frame {
+		return props
+	}
+
+	frame.square_scale = trimmed_scale(frame.square_scale)
+	frame.hex_scale = trimmed_scale(frame.hex_scale)
+
+	return frame
 }
 
 // Rooms and hexes may belong to a frame; only ordinary objects may belong to any container.
@@ -633,6 +650,7 @@ add_object :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^Tou
 		object.z = next_z(chamber)
 	}
 
+	object.props = with_trimmed_scales(object.props)
 	if rejection = validate_placed_object(chambers, chamber, object, true); rejection != .none {
 		return {}, rejection
 	}
@@ -672,6 +690,7 @@ update_object :: proc(chambers: ^Chambers, chamber: ^Chamber, op: Op, touched: ^
 		return {}, nil, false, .parent_without_coordinates
 	}
 
+	patch.props = with_trimmed_scales(patch.props)
 	candidate := patched_object(current, patch)
 	if rejection = validate_placed_object(chambers, chamber, candidate, patch.props != nil); rejection != .none {
 		return {}, nil, false, rejection
@@ -911,6 +930,18 @@ update_meta :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: 
 		meta.name = trimmed
 	}
 
+	if scale, listed := patch.square_scale.?; listed {
+		meta.square_scale = trimmed_scale(scale)
+	}
+
+	if scale, listed := patch.hex_scale.?; listed {
+		meta.hex_scale = trimmed_scale(scale)
+	}
+
+	if !valid_scale(meta.square_scale.? or_else nil) || !valid_scale(meta.hex_scale.? or_else nil) {
+		return nil, .invalid_payload
+	}
+
 	applied := op
 	applied.meta = meta
 
@@ -926,6 +957,14 @@ update_meta :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: 
 
 	if skull, has_skull := patch.skull.?; has_skull {
 		chamber.meta.skull = skull
+	}
+
+	if scale, listed := meta.square_scale.?; listed {
+		replace_scale(&chamber.meta.square_scale, scale, chambers.allocator)
+	}
+
+	if scale, listed := meta.hex_scale.?; listed {
+		replace_scale(&chamber.meta.hex_scale, scale, chambers.allocator)
 	}
 
 	return record_op(chambers, chamber, &event, Projection_Change{meta = chamber.meta}), .none
