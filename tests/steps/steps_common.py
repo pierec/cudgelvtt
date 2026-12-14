@@ -38,6 +38,9 @@ RECEIVE_SECONDS = 5.0
 # A board's stream reconnects after up to a few growing delays once the server is back ([SYNC-6]).
 RESYNC_SECONDS = 15.0
 CHAMBER_DATABASE = "chamber.db"
+REFUSED_TABLES = ("meta", "ops", "objects", "recent_ops")
+REFUSED_WRITES = ("INSERT", "UPDATE", "DELETE")
+DATABASE_LOCK_SECONDS = 5.0
 FLUSH_WAIT_SECONDS = 5.0
 PRESENCE_QUIET_SECONDS = 1.0
 DRAG_INTERMEDIATE = 3
@@ -552,6 +555,37 @@ def every_applied_op_settled(metrics: Exposition) -> bool:
 @given("the chamber has been unloaded")
 def _(vtt: Vtt):
     expect_metrics_reach(vtt.server, lambda metrics: metrics.value(CHAMBER_UNLOADS) >= 1, "a chamber unloaded")
+
+
+def refusal_triggers() -> list[tuple[str, str, str]]:
+    """One trigger per kind of write on each of the chamber database's tables: `(name, write, table)`."""
+    return [(f"refuse_{write.lower()}_{table}", write, table) for table in REFUSED_TABLES for write in REFUSED_WRITES]
+
+
+def change_chamber_schema(vtt: Vtt, statements: list[str]) -> None:
+    """Run `statements` in one transaction from another process, waiting while the server's writer holds the database."""
+    path = vtt.server.data_dir / "chambers" / vtt.current_chamber.id / CHAMBER_DATABASE
+    assert path.is_file(), f"{path} does not exist"
+
+    database = sqlite3.connect(path, timeout=DATABASE_LOCK_SECONDS, isolation_level=None)
+    try:
+        database.execute("BEGIN IMMEDIATE")
+        for statement in statements:
+            database.execute(statement)
+        database.execute("COMMIT")
+    finally:
+        database.close()
+
+
+@given("the chamber's database refuses every write")
+def _(vtt: Vtt):
+    """Every write to the chamber's tables aborts with a constraint error, a failure the server cannot retry away ([PER-2c])."""
+    change_chamber_schema(vtt, [f"CREATE TRIGGER {name} BEFORE {write} ON {table} BEGIN SELECT RAISE(ABORT, 'refused by the test'); END" for name, write, table in refusal_triggers()])
+
+
+@when("the chamber's database accepts writes again")
+def _(vtt: Vtt):
+    change_chamber_schema(vtt, [f"DROP TRIGGER {name}" for name, _, _ in refusal_triggers()])
 
 
 @when("a visitor requests the chamber page")

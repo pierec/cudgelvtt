@@ -17,7 +17,7 @@ from steps import objects as objs
 from steps.harness import ServerProcess, expect_eventually
 from steps.members import Member
 from steps.rx import ENUM, INT, NUM, QUOTED, WHO, rx
-from steps.server_log import CHAMBER_OPS_LOST, LOG_WAIT_SECONDS, OP_LOG_TRUNCATED, expect_logged, expect_logged_entry, expect_not_logged, wait_for_logged, with_fields
+from steps.server_log import CHAMBER_OPS_LOST, CHAMBER_STATE_WRITE_FAILED, LOG_WAIT_SECONDS, OP_LOG_TRUNCATED, expect_logged, expect_logged_entry, expect_not_logged, wait_for_logged, with_fields
 from steps.steps_common import CHAMBER_DATABASE, expect_snapshot_object, upload_recorded
 from steps.vtt import Vtt
 
@@ -202,6 +202,12 @@ def _(vtt: Vtt, count: int, ops: str, seconds: float):
     assert fields is not None, f"no lost ops reported for the chamber within {seconds} seconds:\n{log.text()}"
     assert fields.get("level") == "error", f"the lost ops are reported at {fields.get('level')!r}, expected error: {fields}"
     assert fields.get("count") == str(count), f"{fields.get('count')} ops are reported lost, expected {count}: {fields}"
+
+
+@when("the chamber's full state has been refused")
+def _(vtt: Vtt):
+    """The server has tried to write the chamber's full state ([PER-2c]) since the first `When`, and storage refused it."""
+    expect_logged(vtt.server.log, CHAMBER_STATE_WRITE_FAILED, vtt.current_chamber.id, LOG_WAIT_SECONDS, vtt.log_mark)
 
 
 @given("the chamber's op log has been truncated")
