@@ -1026,9 +1026,23 @@ def _(vtt: Vtt, nick: str, x: float, y: float):
     vtt.await_echo(reply.seq)
 
 
+def written_box(vtt: Vtt, nick: str, w: float, h: float) -> JSON:
+    """A box as a scenario writes it. A hex's shorter span is written to four decimals (`51.9615`), which [OBJ-19b]'s
+    1e-9 ratio check would refuse, so a shorter span that rounds to the regular one is sent exact."""
+    if vtt.objects.kind_of(nick) != "hex":
+        return {"w": w, "h": h}
+
+    ratio = math.sqrt(3) / 2
+    if vtt.objects.object(nick)["props"].get("orientation") == "flat" and round(w * ratio, 4) == h:
+        return {"w": w, "h": w * ratio}
+    if vtt.objects.object(nick)["props"].get("orientation") == "pointy" and round(h * ratio, 4) == w:
+        return {"w": h * ratio, "h": h}
+    return {"w": w, "h": h}
+
+
 @when(rx("another member resizes {nick} to {size}", nick=QUOTED("nick"), size=SIZE()))
 def _(vtt: Vtt, nick: str, w: float, h: float):
-    post_by_another_member(vtt, vtt.objects.update_of(nick, {"w": w, "h": h}))
+    post_by_another_member(vtt, vtt.objects.update_of(nick, written_box(vtt, nick, w, h)))
 
 
 @when(rx("{who} resizes {nick} to {size}", who=WHO(), nick=QUOTED("nick"), size=SIZE()))
