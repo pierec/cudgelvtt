@@ -2112,6 +2112,14 @@ class Chamber:
         if commit:
             field.press("Enter")
 
+    def commit_scale_panel_field_untouched(self, cell: Literal["square", "hex"]) -> None:
+        """Presses Enter in a field of the Chamber scale panel without editing it, opening the panel first."""
+        if not self.scale_panel_visible():
+            self.open_scale_panel()
+        field = self.loc(f"scale_panel.{cell}")
+        field.focus()
+        field.press("Enter")
+
     def focus_scale_button(self) -> None:
         button = self.loc("scale_button")
         button.focus()

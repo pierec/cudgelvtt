@@ -12,8 +12,9 @@ from steps.steps_scale import FRAME_SCALES_SET, frame_scales_match
 from steps.steps_ui import expect_model, page_of
 from steps.vtt import JSON, Vtt
 
-# A step line under a size field or on the ruler ([SCALE-14], [SCALE-24]): `⬡ = 6 mi`, or `= 6 mi` with its glyph unread.
-STEP_LINE = re.compile(r"^(?:[□⬡] )?= \S")
+# A step line under a size field or on the ruler ([SCALE-14], [SCALE-24]) equates a cell with a scale, `⬡ = 6 mi`;
+# the hex options show no other `=`.
+STEP_LINE = re.compile(r"=")
 
 
 def expect_last_meta(vtt: Vtt, who: str, key: str, expected: JSON | None) -> None:
@@ -101,6 +102,13 @@ def _(vtt: Vtt, who: str, text: str, cell: str):
 @given(rx("{who} typed {text} into the Chamber scale panel's {cell} field without committing", who=WHO(), text=QUOTED("text"), cell=CELL))
 def _(vtt: Vtt, who: str, text: str, cell: str):
     page_of(vtt, who).fill_scale_panel_field(cell, text, commit=False)
+
+
+@when(rx("{who} commits the Chamber scale panel's {cell} field untouched", who=WHO(), cell=CELL))
+def _(vtt: Vtt, who: str, cell: str):
+    page = page_of(vtt, who)
+    page.commit_scale_panel_field_untouched(cell)
+    page.settle()
 
 
 @when(rx("{who} clears the Chamber scale panel's {cell} field", who=WHO(), cell=CELL))
@@ -197,7 +205,7 @@ def _(vtt: Vtt, who: str):
     page.barrier()
     texts = page.popover_texts()
     assert texts, f"{who}'s popover is not shown"
-    steps = [text for text in texts if STEP_LINE.match(text)]
+    steps = [text for text in texts if STEP_LINE.search(text)]
     assert steps == [], f"{who}'s hex options name a step: {steps!r}"
 
 
@@ -247,3 +255,12 @@ def _(vtt: Vtt, who: str):
     page.barrier()
     shown = page.ruler_step()
     assert shown is None, f"{who}'s ruler names the step {shown!r}"
+
+
+@then(rx("{who}'s ruler distance still reads {distance}", who=WHO(), distance=QUOTED("distance")))
+def _(vtt: Vtt, who: str, distance: str):
+    page = page_of(vtt, who)
+    page.barrier()
+    measurement = page.ruler_measurement()
+    assert measurement is not None, f"{who} has no active ruler measurement"
+    assert measurement["text"] == distance, f"{who}'s ruler reads {measurement['text']!r}, expected {distance!r}"
