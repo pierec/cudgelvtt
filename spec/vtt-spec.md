@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.134.
+Status: v0.135.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -416,15 +416,17 @@ Hits and gestures:
 
 - [HEX-1] A hex fills its six-vertex outline with its color and centers its label block on its box center, offset per [OBJ-17]. The flat-top outline in box fractions is `(0,½) (¼,0) (¾,0) (1,½) (¾,1) (¼,1)`, clockwise; pointy-top is `(½,0) (1,¼) (1,¾) (½,1) (0,¾) (0,¼)`. Hits, line attachment and line clipping use the drawn outline under the existing rules; an empty box corner is not part of the hex.
 - [HEX-2] The hex tool offers orientation, Size and fill color. Its defaults are flat-top, size 40 world units, shown as `4` ([SCALE-20]), and `#d9d2c3`; a stamp has an empty label. Tool options follow [UI-33c] to [UI-33e] and [UI-33h].
-- [HEX-3] A click with the hex tool uses the normal topmost hit test ([UI-7c]). If that hit is a hex, it selects it; otherwise it stamps one hex of the tool's settings with its center at the click before snapping, even if a hex lies beneath the hit. A drag stamps nothing. Selection, returning to Select, and Shift follow [UI-24f] to [UI-24r].
+- [HEX-3] A click with the hex tool uses the normal topmost hit test ([UI-7c]). If that hit is a hex, it selects it; otherwise it stamps one hex of the tool's settings with its center at the click before snapping, even if a hex lies beneath the hit. A drag draws a hex ([HEX-11]) wherever it starts, a hex included. Selection, returning to Select, and Shift follow [UI-24f] to [UI-24r].
 - [HEX-4] Stamping, moving, resizing, pasting or duplicating a hex never takes in existing objects. A copy retains any descendants it carried under [UI-34i]. Ordinary objects placed or dropped in a hex can become its children under [ROOM-3b].
 - [HEX-5] The board draws one guide. An active object-move gesture uses the grabbed object's guide: its orientation and size for a hex, the square guide otherwise. Outside such a gesture, the hex tool uses its own settings; another placing tool uses the square guide. With neither override, [HEX-5b] applies. The guide does not change merely because snap is off.
 - [HEX-5b] Without a guide override, the first hex in selection order supplies its orientation and size for the hex guide; without a selected hex, the board shows the square guide. A hex resize holds its pre-gesture guide until release, then uses the resulting size.
 - [HEX-6] For each orientation and size, one cell's box has world top-left `(0,0)`. For cell box `w × h`, the flat-top lattice adds integer combinations of `(3w/4,h/2)` and `(0,h)` to that cell's center; the pointy-top lattice adds integer combinations of `(w/2,3h/4)` and `(w,0)`. Pan, zoom and parent anchors do not move the lattice in the world.
 - [HEX-7] With snap on, a stamp or hex-led move snaps the lead hex's unsnapped world center to the nearest center of its lattice by Euclidean distance, taking the smaller world `y`, then the smaller world `x`, on a tie. With snap off the position is free. Preview and release use the same rule; [UI-62c] still holds the snap preference from the start of a drag.
 - [HEX-8] A hex handle resize keeps the opposite box corner fixed and uses the aspect-locked corner rule of [UI-38] with the hex's regular ratio. It never snaps. Existing children keep their parent and world positions under [ROOM-7b].
-- [HEX-9] One selected hex offers fill color, label, front, back and delete. Size is changed with handles; orientation is not edited in the selected-object popover. Color and label edits are ordinary updates.
+- [HEX-9] One selected hex offers a size field ([HEX-12]), fill color, label, front, back and delete; orientation is not edited in the selected-object popover. Size, color and label edits are ordinary updates.
 - [HEX-10] A paste with a pointer on the board uses [UI-34d] and [UI-34e], applying [HEX-7] if the lead is a hex. With snap on and a hex lead, a duplicate or off-board paste takes the lead's nearest cell and adds the down-right neighbor vector of [HEX-6]: `(3w/4,h/2)` for flat-top, `(w/2,3h/4)` for pointy-top. Other copied roots keep their offsets from the lead. In all other cases the existing off-board and duplicate offsets and snapping apply.
+- [HEX-11] A drag with the hex tool draws a hex of the tool's orientation and fill. The press is one corner of its box, and its size follows the pointer by the aspect-locked corner rule of [UI-38] with the hex's regular ratio, as a handle resize does ([HEX-8]). It never snaps, and it sends one `add` on release. The hex tool's size stays as it was ([UI-33d]).
+- [HEX-12] A selected hex's size field holds its tip-to-tip span ([OBJ-19b]) in plain squares ([SCALE-19]). A typed size sends one `update` of `w` and `h` that keeps the box's top-left corner and never snaps. The longer span is rounded as [SCALE-23] says; the shorter is `√3/2` of it, unrounded. A size that is not a positive number is refused without a notice, and the field shows the hex's size again.
 
 ## SCALE — Measurement scales
 
@@ -1091,7 +1093,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-24q] Once an image's add op is issued, its placeholder becomes the image's preview with the same id; edits after issue send ordinary `update` ops and leave the add op unchanged ([UI-38], [SYNC-12]).
 - [UI-24r] A later placing action takes the selection at its own moment even while an earlier action's op is still unanswered, so a run of placements never moves the selection back to an earlier one ([UI-24k], [UI-24l]).
 - [UI-24s] An image drop or paste makes its placeholder the only selection when that placeholder first shows, as its box or as its drop-point marker ([UI-5d], [UI-99]), unless, since that drop or keypress, the member has changed the selection or begun another placing action, a later image drop or paste counting from its own drop or keypress even before it shows. A change the member did not make does not count: another image placeholder taking the selection as it first shows, a restore under [UI-24n], or a selected object leaving the board.
-- [UI-25] While a room, POI or frame is being drawn with its tool, the client shows a size readout next to it.
+- [UI-25] While a room, hex, POI or frame is being drawn with its tool, the client shows a size readout next to it.
 - [UI-25b] While a room, hex, POI, frame, note or image is being resized with its handles, the client shows a size readout next to it.
 - [UI-25c] The size readout reads `<w> × <h> <unit>` as [SCALE-16] to [SCALE-19] say, each rounded to the nearest shown amount ([SCALE-10]), after any grid snapping (`4 × 3 sq`).
 - [UI-25d] The size readout disappears when the gesture ends; it is never stored or sent.
@@ -1130,7 +1132,7 @@ Selected-room popover (the inspector; a placing tool shows the same rows, titled
 - [UI-32b] The product's wordmark on the landing page, before and after the obol reveal, on a chamber's join page, and on the error pages ([UI-94], [UI-94b]) links to the landing page.
 - [UI-33] While the room, hex, frame, POI or line tool is active, the popover shows that tool's options in place of the selection's properties, whether or not anything is selected.
 - [UI-33b] The tool options are a shape picker and a fill color for the room tool, and a shape picker, an icon picker ([UI-92]) and a fill color for the POI tool, each with a size (`w`, `h`) while the room tool is set to `rect` or `ellipse` or the POI tool to `rect` or `ellipse`; a weight picker, a dash picker, the `double` and `crossed` checkboxes ([UI-79]) and a color for the line tool; and a color, a weight picker and a dash picker for the frame tool; they offer no label, reordering or delete.
-- [UI-33c] Each object a tool places takes the options chosen for that tool, except that a dragged room or POI takes the dragged size ([UI-2]) and a polygon the box that fits its vertices ([UI-27b]).
+- [UI-33c] Each object a tool places takes the options chosen for that tool, except that a dragged room, POI or hex takes the dragged size ([UI-2], [HEX-11]) and a polygon the box that fits its vertices ([UI-27b]).
 - [UI-33d] A tool's options start at its kind's defaults and hold until changed or the page is reloaded; they are never sent or stored, and editing a selected object's properties does not change them.
 - [UI-33e] Choosing a tool option sends no op.
 - [UI-33f] With `polygon` chosen for the room or POI tool, a dragged rectangle places a `poly` through the four corners of its box.
