@@ -47,7 +47,9 @@ const inspecting = (kind: Inspected["kind"], placing = false, fields: Record<str
   kind,
   target: kind,
   fields,
-  size: { w: "", h: "" },
+  size: { w: "", h: "", size: "" },
+  unit: "sq",
+  hexStep: null,
   set: () => {},
   resize: () => true,
 });

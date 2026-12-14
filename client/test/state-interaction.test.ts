@@ -594,7 +594,7 @@ describe("the interaction", () => {
       interaction.press(pointer(100, 100), 0, NO_MODIFIERS);
       interaction.move(pointer(130, 120));
 
-      expect(interaction.sizeReadout()?.text).toBe("30 × 20");
+      expect(interaction.sizeReadout()?.text).toBe("3 × 2 sq");
       expect(interaction.overlay.sizeReadout).toEqual(interaction.sizeReadout());
 
       interaction.release(pointer(130, 120), NO_MODIFIERS);

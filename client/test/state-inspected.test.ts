@@ -4,6 +4,8 @@ import type { BoardObject, ObjectOpDraft, ObjectPatch } from "../src/domain/wire
 import { inspectedObject, inspectedTool } from "../src/state/inspected";
 import type { Inspected } from "../src/state/inspected";
 import type { Style } from "../src/domain/model";
+import { NO_SCALES, PLAIN_SQUARES, squareReading } from "../src/domain/scale";
+import type { Reading } from "../src/domain/scale";
 import { line, poi, room } from "./domain-fixtures";
 
 describe("an inspected object", () => {
@@ -13,7 +15,8 @@ describe("an inspected object", () => {
     patches = [];
   });
 
-  const inspecting = (object: BoardObject): Inspected => inspectedObject({ patch: (_, patch) => patches.push(patch) }, object);
+  const inspecting = (object: BoardObject, reading: Reading = PLAIN_SQUARES): Inspected =>
+    inspectedObject({ patch: (_, patch) => patches.push(patch) }, object, reading);
 
   it("patches a prop that changes and leaves one that does not", () => {
     const inspected = inspecting(room("r", 0, 0, 40, 40));
@@ -53,16 +56,31 @@ describe("an inspected object", () => {
     expect(patches).toMatchObject([{ props: { decorations: ["crossed"] } }]);
   });
 
-  it("resizes to a positive size that differs", () => {
+  it("resizes to a positive size that differs, typed in squares", () => {
     const inspected = inspecting(room("r", 0, 0, 40, 40));
 
     expect(inspected.resize("w", 0)).toBe(false);
     expect(inspected.resize("w", Number.NaN)).toBe(false);
-    expect(inspected.resize("w", 40)).toBe(true);
+    expect(inspected.resize("w", 4)).toBe(true);
     expect(patches).toEqual([]);
 
-    expect(inspected.resize("w", 80)).toBe(true);
+    expect(inspected.resize("w", 8)).toBe(true);
     expect(patches).toEqual([{ w: 80 }]);
+  });
+
+  it("shows its size in the reading's scale and unit", () => {
+    const inspected = inspecting(room("r", 0, 0, 50, 40), squareReading({ amount: 1.5, unit: "m" }));
+
+    expect(inspected.size).toEqual({ w: "7.5", h: "6", size: "" });
+    expect(inspected.unit).toBe("m");
+  });
+
+  it("leaves a size typed back as it shows, rounded", () => {
+    const inspected = inspecting(room("r", 0, 0, 43.74, 30), squareReading({ amount: 5, unit: "ft" }));
+
+    expect(inspected.size.w).toBe("21.9");
+    expect(inspected.resize("w", 21.9)).toBe(true);
+    expect(patches).toEqual([]);
   });
 });
 
@@ -81,27 +99,46 @@ describe("an inspected tool", () => {
   };
 
   it("shows the tool's defaults under what was set", () => {
-    inspectedTool(interaction, "room").set("shape", "ellipse");
+    inspectedTool(interaction, "room", NO_SCALES).set("shape", "ellipse");
 
-    const inspected = inspectedTool(interaction, "room");
+    const inspected = inspectedTool(interaction, "room", NO_SCALES);
 
     expect(inspected.fields.shape).toBe("ellipse");
-    expect(inspected.size).toEqual({ w: 40, h: 30 });
+    expect(inspected.size).toEqual({ w: "4", h: "3", size: "" });
+    expect(inspected.unit).toBe("sq");
   });
 
   it("takes a positive box size only", () => {
-    const inspected = inspectedTool(interaction, "poi");
+    const inspected = inspectedTool(interaction, "poi", NO_SCALES);
 
     expect(inspected.resize("w", -1)).toBe(false);
-    expect(inspected.resize("h", 7)).toBe(true);
+    expect(inspected.resize("h", 0.7)).toBe(true);
     expect(style).toEqual({ h: 7 });
   });
 
-  it("takes a hex size the board can draw", () => {
-    const inspected = inspectedTool(interaction, "hex");
+  it("reads a room or POI tool's size in the chamber's square scale", () => {
+    const inspected = inspectedTool(interaction, "room", { square_scale: { amount: 3, unit: "ft" }, hex_scale: null });
 
+    expect(inspected.size).toMatchObject({ w: "12", h: "9" });
+    expect(inspected.unit).toBe("ft");
+    expect(inspected.resize("w", 10)).toBe(true);
+    expect(style).toEqual({ w: 33.33 });
+  });
+
+  it("takes a hex size the board can draw, in plain squares whatever the square scale", () => {
+    const inspected = inspectedTool(interaction, "hex", { square_scale: { amount: 5, unit: "ft" }, hex_scale: null });
+
+    expect(inspected.size.size).toBe("4");
+    expect(inspected.unit).toBe("sq");
+    expect(inspected.hexStep).toBeNull();
     expect(inspected.resize("size", 0)).toBe(false);
-    expect(inspected.resize("size", 60)).toBe(true);
+    expect(inspected.resize("size", 6)).toBe(true);
     expect(style).toEqual({ size: 60 });
+  });
+
+  it("names the chamber's hex scale under the hex tool's size", () => {
+    const inspected = inspectedTool(interaction, "hex", { square_scale: null, hex_scale: { amount: 6, unit: "mi" } });
+
+    expect(inspected.hexStep).toEqual({ cell: "hex", text: "6 mi" });
   });
 });

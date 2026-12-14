@@ -6,6 +6,7 @@ import { GRID_PERIOD, SQUARE_GUIDE } from "../domain/geometry";
 import type { GridGuide } from "../domain/geometry";
 import { hexGuideOf } from "../domain/hex";
 import type { Preview, Style } from "../domain/model";
+import { chamberScales } from "../domain/scale";
 import { newId } from "../domain/sync";
 import type { ObjectOpDraft, Point } from "../domain/wire";
 import type { Handle } from "../render/handles";
@@ -400,6 +401,9 @@ export class Interaction {
       },
       get committed() {
         return sync.model.objects;
+      },
+      get scales() {
+        return chamberScales(sync.model.meta);
       },
       get renderList() {
         return board.renderList;

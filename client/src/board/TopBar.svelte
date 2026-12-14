@@ -3,6 +3,7 @@
   import { ownName } from "../domain/model";
   import type { Chamber } from "../state/chamber.svelte";
   import { ChamberNameEdit } from "../state/chamber-name-edit";
+  import ChamberScale from "./ChamberScale.svelte";
   import { cleansName, keepsKeyboard, typedValueKept } from "./fields";
   import HelpDialog from "./HelpDialog.svelte";
   import Roster from "./Roster.svelte";
@@ -11,8 +12,31 @@
   let { chamber }: { chamber: Chamber } = $props();
 
   let helping = $state(false);
+  let header: HTMLElement;
   let field: HTMLInputElement;
   let sizer: HTMLSpanElement;
+
+  // The scale button sits before the member controls while they all fit on the chamber name field's row; when they do
+  // not, it moves to a row of its own below, so the member controls stay beside the name field ([UI-80b], [UI-63]).
+  function placeScale(): void {
+    const rename = header.querySelector("#rename");
+    if (!rename) return;
+
+    header.classList.remove("scale-below");
+    if (rename.getBoundingClientRect().top >= field.getBoundingClientRect().bottom) {
+      header.classList.add("scale-below");
+    }
+  }
+
+  $effect(() => {
+    const placing = new ResizeObserver(placeScale);
+    const button = header.querySelector("#scale");
+
+    placing.observe(header);
+    if (button) placing.observe(button);
+
+    return () => placing.disconnect();
+  });
 
   function twentyCharacterWidth(): number {
     field.style.flex = "none";
@@ -39,6 +63,7 @@
     field.style.minWidth = `${least}px`;
     field.style.flexBasis = `${least}px`;
     field.style.maxWidth = `${Math.max(least, Math.ceil(sizer.getBoundingClientRect().width + frame + 2))}px`;
+    placeScale();
   }
 
   $effect(() => {
@@ -73,7 +98,7 @@
   }
 </script>
 
-<header>
+<header bind:this={header}>
   <a class="wordmark" href="/">Cudgel <span class="vtt">VTT</span></a>
   <span class="name-sizer" aria-hidden="true" bind:this={sizer}></span>
   <input
@@ -96,6 +121,7 @@
       if (event.key === "Escape") showName(nameEdit.revert());
     }}
   />
+  <ChamberScale {chamber} />
   <span class="member-controls">
     <UnconfirmedChip count={chamber.unconfirmedOps.count + chamber.imageAdds.count} />
     <button type="button" data-part="help" aria-haspopup="dialog" use:keepsKeyboard onclick={() => (helping = true)}>help</button>

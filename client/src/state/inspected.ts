@@ -3,6 +3,8 @@
 import { isHexToolSize } from "../domain/hex";
 import { orderedDecorations, withDecorations } from "../domain/lines";
 import { changedProps, defaultStyleOf, hexToolGuide, placedSizeOf, shapePatch, withIcon } from "../domain/model";
+import { amountText, PLAIN_SQUARES, readingUnit, squareReading, stepLine, typedLength } from "../domain/scale";
+import type { Reading, Scales, StepLine } from "../domain/scale";
 import type { BoardObject, ObjectPatch, Props } from "../domain/wire";
 import type { InspectedKind } from "../tools/tool";
 import type { Edits } from "./edits";
@@ -19,12 +21,15 @@ export interface Inspected {
   // What the typed fields belong to: the tool's kind, or the object's id.
   readonly target: string;
   readonly fields: Record<string, unknown>;
-  // The box as the size fields show it.
-  readonly size: { w: number | ""; h: number | "" };
+  // The amounts the size fields show, and the unit they read in beside them ([SCALE-21]).
+  readonly size: Record<SizeField, string>;
+  readonly unit: string;
+  // What one hex step is worth, under the hex tool's size ([SCALE-24]).
+  readonly hexStep: StepLine | null;
   // Changes a prop. An object is left alone when it already has the value.
   set(name: string, value: unknown): void;
-  // Changes a size: whether `value` is one the target can take.
-  resize(field: SizeField, value: number): boolean;
+  // Changes a size to the world length a typed amount stands for: whether the target can take it.
+  resize(field: SizeField, typed: number): boolean;
 }
 
 export function propText(inspected: Inspected, name: string): string {
@@ -39,21 +44,34 @@ function isBoxSize(value: number): boolean {
   return Number.isFinite(value) && value > 0;
 }
 
-export function inspectedTool(interaction: Pick<Interaction, "toolStyle" | "setToolStyle">, kind: InspectedKind): Inspected {
+function shownSizes(sizes: Partial<Record<SizeField, number>>, reading: Reading): Record<SizeField, string> {
+  const shown = (world: number | undefined): string => (world === undefined ? "" : amountText(world, reading));
+
+  return { w: shown(sizes.w), h: shown(sizes.h), size: shown(sizes.size) };
+}
+
+// A placing tool's sizes read under the chamber's square scale, the hex tool's in plain squares ([SCALE-20]).
+export function inspectedTool(interaction: Pick<Interaction, "toolStyle" | "setToolStyle">, kind: InspectedKind, chamber: Scales): Inspected {
   const fields: Record<string, unknown> = { ...defaultStyleOf(kind), ...interaction.toolStyle() };
   const set = (name: string, value: unknown): void => interaction.setToolStyle(kind, { [name]: value });
+  const hex = kind === "hex" ? hexToolGuide(fields) : null;
+  const sizes: Partial<Record<SizeField, number>> = hex ? { size: hex.size } : kind === "room" || kind === "poi" ? placedSizeOf(kind, fields) : {};
+  const reading = hex ? PLAIN_SQUARES : squareReading(chamber.square_scale);
 
   return {
     placing: true,
     kind,
     target: kind,
     fields,
-    size: kind === "room" || kind === "poi" ? placedSizeOf(kind, fields) : { w: "", h: "" },
+    size: shownSizes(sizes, reading),
+    unit: readingUnit(reading),
+    hexStep: hex ? stepLine("hex", chamber.hex_scale) : null,
     set,
-    resize(field, value) {
-      const valid = field === "size" ? isHexToolSize(value, hexToolGuide(fields).orientation) : isBoxSize(value);
+    resize(field, typed) {
+      const world = typedLength(typed, sizes[field], reading);
+      const valid = field === "size" ? isHexToolSize(world, hexToolGuide(fields).orientation) : isBoxSize(world);
       if (valid) {
-        set(field, value);
+        set(field, world);
       }
 
       return valid;
@@ -61,26 +79,34 @@ export function inspectedTool(interaction: Pick<Interaction, "toolStyle" | "setT
   };
 }
 
-export function inspectedObject(edits: Pick<Edits, "patch">, object: BoardObject): Inspected {
+// An object's sizes read as `reading` says ([SCALE-16]).
+export function inspectedObject(edits: Pick<Edits, "patch">, object: BoardObject, reading: Reading): Inspected {
   const inspected: Inspected = {
     placing: false,
     kind: object.kind,
     target: object.id,
     fields: (object.props ?? {}) as unknown as Record<string, unknown>,
-    size: { w: object.w, h: object.h },
+    size: shownSizes({ w: object.w, h: object.h }, reading),
+    unit: readingUnit(reading),
+    hexStep: null,
     set(name, value) {
       const patch = changeOf(inspected, object, name, value);
       if (patch) {
         edits.patch(object, patch);
       }
     },
-    resize(field, value) {
-      if (field === "size" || !isBoxSize(value)) {
+    resize(field, typed) {
+      if (field === "size") {
         return false;
       }
 
-      if (value !== object[field]) {
-        edits.patch(object, { [field]: value });
+      const world = typedLength(typed, object[field], reading);
+      if (!isBoxSize(world)) {
+        return false;
+      }
+
+      if (world !== object[field]) {
+        edits.patch(object, { [field]: world });
       }
 
       return true;

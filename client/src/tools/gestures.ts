@@ -5,6 +5,7 @@ import { gridPoint, snapPeriod, worldAnchor } from "../domain/geometry";
 import { ATTACH_REACH, attachmentAt } from "../domain/lines";
 import { createPreview, gesturePatch, hasArea, newBox, pendingPlacement, reframed } from "../domain/model";
 import type { BoxKind, Preview, Style } from "../domain/model";
+import { drawnSizeReading, sizeReading, sizeText } from "../domain/scale";
 import { newId } from "../domain/sync";
 import type { BoardObject, NewObject, ObjectOpDraft, ObjectPatch, PatchField, Point } from "../domain/wire";
 import { updateOf } from "../domain/wire";
@@ -111,9 +112,10 @@ export function editGesture(ctx: ToolContext, pressed: Point, object: BoardObjec
   };
 }
 
-// The size of the room, POI or frame being drawn, or of any object being resized, as `<w> × <h>` in whole world units just
-// below it ([UI-25], [UI-25b], [UI-25c]), once the gesture's preview holds it; none before ([UI-25d]).
-export function sizeShown(ctx: ToolContext, id: string, preview: Preview): GestureOverlay | null {
+// The size of the room, POI or frame being drawn, or of any object being resized, as `<w> × <h> <unit>` just below it
+// ([UI-25], [UI-25b], [UI-25c]), once the gesture's preview holds it; none before ([UI-25d]). A box being `drawn` reads
+// in the scale of where it lands, any other in that of where it belongs ([SCALE-16] to [SCALE-19]).
+export function sizeShown(ctx: ToolContext, id: string, preview: Preview, drawn: boolean): GestureOverlay | null {
   const object = ctx.shown.get(id);
   const entry = ctx.entryOf(id);
 
@@ -123,7 +125,9 @@ export function sizeShown(ctx: ToolContext, id: string, preview: Preview): Gestu
 
   const bottom = Math.max(...entry.corners.map((corner) => corner.y));
 
-  return { sizeReadout: { text: `${Math.round(object.w)} × ${Math.round(object.h)}`, x: entry.center.x, y: bottom + ctx.reach(SIZE_READOUT_GAP) } };
+  const reading = (drawn ? drawnSizeReading : sizeReading)(object, ctx.shown, ctx.scales);
+
+  return { sizeReadout: { text: sizeText(object, reading), x: entry.center.x, y: bottom + ctx.reach(SIZE_READOUT_GAP) } };
 }
 
 // The box a drag draws from the press to the pointer, both snapped to `grid`, previewed once it has area. `draw`
@@ -142,7 +146,7 @@ export function dragBoxGesture<T extends NewObject>(
 
   return {
     preview,
-    overlay: () => sizeShown(ctx, id, preview),
+    overlay: () => sizeShown(ctx, id, preview, true),
 
     move(moved) {
       box = draw(id, corner, gridPoint(moved.world, grid), ctx.toolStyle());

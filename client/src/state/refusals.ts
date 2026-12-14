@@ -1,5 +1,6 @@
 // What a refusal code says to the member.
 
+import { SCALE_UNREADABLE } from "../domain/scale";
 import { UPLOAD_UNANSWERED } from "../domain/sync";
 import { IMAGE_UNREADABLE, IMAGE_UNSUPPORTED, IMAGE_UPLOADING } from "./image-adds.svelte";
 import { BECKON_FAILED, EDITS_PAUSED, SESSION_REFUSAL } from "./sync.svelte";
@@ -22,6 +23,7 @@ const REFUSAL_MESSAGES: Record<string, string> = {
   [IMAGE_UNSUPPORTED]: "Only PNG, JPEG, WebP and GIF images can be added.",
   [IMAGE_UPLOADING]: "The image is still uploading.",
   [BECKON_FAILED]: "Beckon failed.",
+  [SCALE_UNREADABLE]: "A scale is a number and a unit, such as 5 ft.",
 };
 
 export function refusalMessage(code: string): string {

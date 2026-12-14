@@ -111,13 +111,22 @@ export interface NoteProps {
   wrap: boolean;
 }
 
-// A frame groups rooms and objects under a border styled like a line's, with no fill.
+// One square, or one step between neighbouring hex centres, is worth `amount` of `unit` ([SCALE-1]).
+export interface Scale {
+  amount: number;
+  unit: string;
+}
+
+// A frame groups rooms and objects under a border styled like a line's, with no fill. It sets a scale of its own only
+// where it carries one ([SCALE-4]).
 export interface FrameProps {
   weight: LineWeight;
   dash: LineDash;
   color: string;
   label: string;
   label_at?: LabelOffset;
+  square_scale?: Scale;
+  hex_scale?: Scale;
 }
 
 export type Props = RoomProps | HexProps | PoiProps | LineProps | ImageProps | NoteProps | FrameProps;
@@ -162,9 +171,12 @@ type WithoutZ<T> = T extends unknown ? Omit<T, "z"> & { z?: number } : never;
 // An object as a client builds it for an `add`: the server assigns `z` when it is missing ([OBJ-4]).
 export type NewObject = WithoutZ<BoardObject>;
 
+// The chamber's scales are null when unset ([SCALE-2]); a patch clears one with null ([SCALE-3]).
 export interface ChamberMeta {
   name: string;
   skull: boolean;
+  square_scale?: Scale | null;
+  hex_scale?: Scale | null;
 }
 
 export type MetaPatch = Partial<ChamberMeta>;

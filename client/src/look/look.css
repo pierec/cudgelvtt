@@ -988,6 +988,7 @@
 .board #popover [data-part="h"] {
   box-sizing: border-box;
   width: 0;
+  min-width: 3rem;
   flex: 1 1 0;
   text-align: right;
 }
@@ -1325,4 +1326,85 @@
   height: 7px;
   border: 1px dashed var(--flame);
   border-radius: 50%;
+}
+
+.board .scale-glyph {
+  flex: none;
+  width: 0.9em;
+  height: 0.9em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
+}
+
+.board #scale {
+  gap: 8px;
+  font: 0.8rem/1 var(--obol-face);
+}
+
+.board #scale:not(:has(.scale-chip)) {
+  font: 0.9rem/1 var(--body-face);
+}
+
+.board .scale-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.board #scale-panel {
+  box-sizing: border-box;
+  width: min(19rem, calc(100vw - 16px));
+  padding: 12px 14px;
+  background: var(--panel);
+  color: var(--bone);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.5);
+}
+
+.board #scale-panel h2 {
+  margin: 0 0 4px;
+  font: 1.15rem/1.2 var(--body-face);
+}
+
+.board #scale-panel .scale-panel-note {
+  margin: 0 0 10px;
+  color: var(--ash);
+  font: italic 0.9rem/1.3 var(--body-face);
+}
+
+.board #scale-panel .scale-field {
+  display: grid;
+  grid-template-columns: max-content 4rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: 5px;
+  margin-top: 6px;
+  color: var(--ash);
+  font: 0.95rem/28px var(--body-face);
+}
+
+.board .scale-field input {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.board .scale-field input::placeholder {
+  color: var(--ash);
+  font-style: italic;
+  opacity: 0.8;
+}
+
+.board #popover .inspector-unit {
+  flex: 0 1 auto;
+  color: var(--ash);
+  font: 0.85rem/1.2 var(--obol-face);
+  overflow-wrap: break-word;
+}
+
+.board #popover .inspector-step {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: -4px 0 0 calc(var(--inspector-label) + 8px);
+  color: var(--ash);
+  font: 0.85rem/1.2 var(--obol-face);
 }

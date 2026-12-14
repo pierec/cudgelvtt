@@ -4,6 +4,7 @@
 
 import type { GridGuide, Objects } from "../domain/geometry";
 import type { Preview, Style } from "../domain/model";
+import type { Scales } from "../domain/scale";
 import type { View } from "../domain/view";
 import type { BeckonTarget, NewObject, ObjectOpDraft, Point } from "../domain/wire";
 import type { RenderItem } from "../render/layout";
@@ -30,6 +31,7 @@ export interface ToolContext {
   // The objects as this seat shows them, and as the server committed them.
   readonly shown: Objects;
   readonly committed: Objects;
+  readonly scales: Scales;
   readonly renderList: readonly RenderItem[];
   readonly selection: readonly string[];
   entryOf(id: string): RenderItem | undefined;

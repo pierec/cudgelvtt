@@ -3,7 +3,7 @@
 import { hexGuideOf, hexVertices, snappedHexCenter } from "./hex";
 import type { HexGuide } from "./hex";
 import { byZThenId } from "./order";
-import type { BoardObject, ContainerObject, LabelOffset, LineEnd, NewObject, ObjectPatch, OutlineProps, Point, Props, RoomObject, Shape, UpdateOpDraft, Vertex } from "./wire";
+import type { BoardObject, ContainerObject, FrameObject, LabelOffset, LineEnd, NewObject, ObjectPatch, OutlineProps, Point, Props, RoomObject, Shape, UpdateOpDraft, Vertex } from "./wire";
 import { isFilledContainer, updateOf } from "./wire";
 
 export type Objects = ReadonlyMap<string, BoardObject>;
@@ -532,6 +532,13 @@ export function dropParent(object: BoardObject | NewObject, anchor: Point, objec
   }
 
   return smallestContaining("filled", object.id, points, objects) ?? smallestContaining("frame", object.id, points, objects);
+}
+
+// The smallest frame whose box holds `point`, the topmost by `z` on a tie; null outside every frame.
+export function frameAt(point: Point, objects: Objects): FrameObject | null {
+  const frame = smallestContaining("frame", "", [point], objects);
+
+  return frame?.kind === "frame" ? frame : null;
 }
 
 function smallestContaining(layer: "filled" | "frame", self: string, points: readonly Point[], objects: Objects): ContainerObject | null {

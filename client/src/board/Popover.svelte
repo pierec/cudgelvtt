@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { chamberScales, sizeReading } from "../domain/scale";
   import type { Chamber } from "../state/chamber.svelte";
   import { inspectedObject, inspectedTool, propText } from "../state/inspected";
   import { selectedObjects } from "../state/selected";
@@ -29,8 +30,13 @@
   const only = $derived(selected.length === 1 ? selected[0] : undefined);
   const current = $derived(only && only.kind !== "note" ? only : undefined);
   const toolKind = $derived(TOOL_BEHAVIORS[chamber.interaction.tool].inspects);
+  const scales = $derived(chamberScales(chamber.sync.meta));
   const inspected = $derived(
-    toolKind ? inspectedTool(chamber.interaction, toolKind) : current ? inspectedObject(chamber.edits, current) : undefined,
+    toolKind
+      ? inspectedTool(chamber.interaction, toolKind, scales)
+      : current
+        ? inspectedObject(chamber.edits, current, sizeReading(current, chamber.board.shown, scales))
+        : undefined,
   );
   const title = $derived(inspectorTitle(toolKind, selected.map((object) => object.kind)));
   const label = $derived(inspected ? propText(inspected, "label") : "");

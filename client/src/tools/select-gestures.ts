@@ -391,7 +391,7 @@ function resizeGesture(ctx: ToolContext, pressed: Point): Gesture | null {
 
   const gesture = editGesture(ctx, pressed, object, at, ["x", "y", "w", "h"], resizedTo);
 
-  return { ...anchorKeeping(ctx, object.id, gesture), guide: guide && (() => guide), overlay: () => sizeShown(ctx, object.id, gesture.preview) };
+  return { ...anchorKeeping(ctx, object.id, gesture), guide: guide && (() => guide), overlay: () => sizeShown(ctx, object.id, gesture.preview, false) };
 }
 
 // A resize of a room or a frame that moves its anchor offsets each of its children against the move, so none moves in

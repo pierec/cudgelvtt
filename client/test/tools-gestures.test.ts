@@ -64,7 +64,7 @@ describe("the select tool's gestures", () => {
 
     const gesture = drag(fake, "select", corner, { x: corner.x + 20, y: corner.y + 10 });
 
-    expect(gesture.overlay?.()?.sizeReadout?.text).toBe("60 × 50");
+    expect(gesture.overlay?.()?.sizeReadout?.text).toBe("6 × 5 sq");
     expect(gesture.release(NO_MODIFIERS)).toMatchObject([{ type: "update", id: "r", patch: { w: 60, h: 50 } }]);
   });
 
@@ -523,8 +523,16 @@ describe("the placing tools' gestures", () => {
 
     const gesture = drag(fake, "room", { x: 0, y: 0 }, { x: 30, y: 20 });
 
-    expect(gesture.overlay?.()?.sizeReadout?.text).toBe("30 × 20");
+    expect(gesture.overlay?.()?.sizeReadout?.text).toBe("3 × 2 sq");
     expect(gesture.release(NO_MODIFIERS)).toMatchObject([{ type: "add", object: { kind: "room", x: 0, y: 0, w: 30, h: 20 } }]);
+  });
+
+  it("reads a room being drawn in the scale of the frame holding its centre, and a frame in the chamber's", () => {
+    const crypt = frame("c", 0, 0, 200, 150, {}, { square_scale: { amount: 1.5, unit: "m" } });
+    const scales = { square_scale: { amount: 5, unit: "ft" }, hex_scale: null };
+
+    expect(drag(fakeContext([crypt], { scales }), "room", { x: 20, y: 20 }, { x: 60, y: 50 }).overlay?.()?.sizeReadout?.text).toBe("6 × 4.5 m");
+    expect(drag(fakeContext([crypt], { scales }), "frame", { x: 20, y: 20 }, { x: 60, y: 50 }).overlay?.()?.sizeReadout?.text).toBe("20 × 15 ft");
   });
 
   it("adds nothing for a room with no area", () => {

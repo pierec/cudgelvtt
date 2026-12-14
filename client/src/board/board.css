@@ -5,8 +5,11 @@ body > header, [role="toolbar"] { display: flex; flex-wrap: wrap; align-items: c
 body > header { grid-area: 1 / 1; position: relative; }
 [role="toolbar"] { grid-area: 2 / 1; padding-block: 4px; }
 canvas, #popover, #connection-banner, #resyncing { grid-area: 3 / 1; }
-.member-controls { display: flex; align-items: center; gap: inherit; margin-left: auto; }
+.member-controls { display: flex; align-items: center; gap: inherit; }
+#scale, .scale-below .member-controls { margin-left: auto; }
+.scale-below #scale { order: 1; }
 .roster { margin: 0; }
+#scale-panel { position: fixed; z-index: 10; margin: 0; }
 #roster { position: absolute; top: calc(100% + 5px); right: 8px; z-index: 10; max-height: calc(100vh - 100% - 21px); overflow-y: auto; margin: 0; padding: 0; list-style: none; }
 #popover { position: relative; z-index: 1; align-self: start; justify-self: end; margin: 8px 8px 0 0; max-height: calc(100% - 16px); overflow-y: auto; }
 #popover [data-part="recent-colors"] { display: grid; grid-template-columns: repeat(8, 18px); gap: 4px; list-style: none; margin: 4px 0 0; padding: 0; }

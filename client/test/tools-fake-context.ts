@@ -7,6 +7,8 @@ import type { Objects } from "../src/domain/geometry";
 import type { ImagePlacement } from "../src/domain/image-add";
 import { createPreview, previewedObjects } from "../src/domain/model";
 import type { Preview, Style } from "../src/domain/model";
+import { NO_SCALES } from "../src/domain/scale";
+import type { Scales } from "../src/domain/scale";
 import { createView, viewScale } from "../src/domain/view";
 import type { View } from "../src/domain/view";
 import type { BeckonTarget, BoardObject, NewObject, Point } from "../src/domain/wire";
@@ -22,6 +24,7 @@ export interface FakeContextOptions {
   selection?: readonly string[];
   grid?: number;
   style?: Style;
+  scales?: Scales;
 }
 
 export type Command =
@@ -30,7 +33,7 @@ export type Command =
   | { name: "dragImageAdd"; id: string; object: NewObject | null }
   | { name: "refuseImageAttach" };
 
-export function fakeContext(objects: readonly BoardObject[], { selection = [], grid = 0, style = {} }: FakeContextOptions = {}) {
+export function fakeContext(objects: readonly BoardObject[], { selection = [], grid = 0, style = {}, scales = NO_SCALES }: FakeContextOptions = {}) {
   const committed = objectsOf(...objects);
   const previews: Preview[] = [];
   const commands: Command[] = [];
@@ -61,6 +64,7 @@ export function fakeContext(objects: readonly BoardObject[], { selection = [], g
     get committed() {
       return committed;
     },
+    scales,
     get renderList() {
       return renderList();
     },
