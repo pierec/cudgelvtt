@@ -26,7 +26,7 @@ No dependency changes, and no dependency direction changes: the core owns the me
 - **Text such as `"5 ft"`, parsed and checked by the core.** One readable string, and the empty string would clear it without `null`. Rejected: the same number grammar would live in Odin and TypeScript, with a canonical form (decimal mark, spaces, exponent notation) to specify and keep in step.
 - **Text checked only for length and control characters, as the prototype stored it.** The cheapest. Rejected: a client could store a scale that every board silently ignores, and the rule that an amount is positive would live only in the browser.
 - **Separate `amount` and `unit` fields in meta and props.** Avoids a nested object, but a patch could set one half without the other, and clearing would need two fields. Rejected.
-- **Choosing the hex scale by the hex guide in force.** Rejected in the experiment: the ruler's first click clears a selected hex and the guide reverts to square ([UI-98e]), and two seats could read different numbers. The scale is chosen by what lies under the first click instead ([SCALE-11]).
+- **Choosing the hex scale by the hex guide in force.** Rejected in the experiment: the ruler's first click clears a selected hex and the guide reverts to square ([UI-98e]), and two seats could read different numbers. The scale is chosen by what lies under the ruler's anchor instead ([SCALE-11]).
 
 ## Consequences
 
