@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A picture still uploading stays put when you trim a corner off the room it sits in, and stays put while the connection is down.
 - Esc on the open list of who's here just closes it, sparing your half-drawn room, ruler and selection, and Esc in a field or the help leaves it open.
 - A picture still uploading now behaves like any other: it stays put when anyone reshapes its room, leaves with the room that is deleted, and snaps back when the server turns down your move.
+- When the disk refuses a few moves, the chamber writes its whole board down once it can, so a restart brings back the board as you left it.
 
 ## [1.9.0] - 2026-12-10
 

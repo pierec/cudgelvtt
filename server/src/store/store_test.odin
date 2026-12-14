@@ -303,13 +303,14 @@ a_truncated_server_secret_is_refused :: proc(t: ^testing.T) {
 }
 
 Commit_Double :: struct {
-	failing:  string,
-	refusing: string,
-	attempts: int,
-	written:  [dynamic]i64,
+	failing:       string,
+	refusing:      string,
+	attempts:      int,
+	written:       [dynamic]i64,
+	written_state: Maybe(i64),
 }
 
-double_commit :: proc(user_data: rawptr, chamber_id: string, batch: []Pending_Op) -> Chamber_Commit_Outcome {
+double_commit :: proc(user_data: rawptr, chamber_id: string, batch: []Pending_Op, state: ^Pending_State) -> Chamber_Commit_Outcome {
 	double := (^Commit_Double)(user_data)
 
 	if chamber_id == double.failing || chamber_id == double.refusing {
@@ -319,6 +320,10 @@ double_commit :: proc(user_data: rawptr, chamber_id: string, batch: []Pending_Op
 
 	for pending in batch {
 		append(&double.written, pending.seq)
+	}
+
+	if state != nil {
+		double.written_state = state.seq
 	}
 
 	return .settled
@@ -331,22 +336,32 @@ rename_record :: proc(chamber_id: string, seq: i64, allocator: runtime.Allocator
 	return pending_op_record(chamber_id, applied, change, {}, allocator)
 }
 
-queue_op :: proc(pending: ^[dynamic]Pending_Op, chamber_id: string, seq: i64) {
-	append(pending, rename_record(chamber_id, seq, runtime.heap_allocator()))
+pending_in :: proc(allocator: runtime.Allocator) -> Pending {
+	return Pending{make([dynamic]Pending_Op, allocator), make([dynamic]Pending_State, allocator)}
 }
 
-release_queued :: proc(pending: ^[dynamic]Pending_Op) {
-	for len(pending) > 0 {
-		chamber_id := strings.clone(pending[0].chamber_id, context.temp_allocator)
-		discard_chamber_ops(pending, chamber_id)
+queue_op :: proc(pending: ^Pending, chamber_id: string, seq: i64) {
+	append(&pending.ops, rename_record(chamber_id, seq, runtime.heap_allocator()))
+}
+
+release_queued :: proc(pending: ^Pending) {
+	for len(pending.ops) > 0 {
+		chamber_id := strings.clone(pending.ops[0].chamber_id, context.temp_allocator)
+		discard_chamber(pending, chamber_id)
 	}
 
-	delete(pending^)
+	for len(pending.states) > 0 {
+		chamber_id := strings.clone(pending.states[0].chamber_id, context.temp_allocator)
+		discard_chamber(pending, chamber_id)
+	}
+
+	delete(pending.ops)
+	delete(pending.states)
 }
 
 @(test)
 a_failing_chamber_does_not_block_the_others :: proc(t: ^testing.T) {
-	pending := make([dynamic]Pending_Op, context.temp_allocator)
+	pending := pending_in(context.temp_allocator)
 	defer release_queued(&pending)
 
 	queue_op(&pending, "AAAAAAAA", 1)
@@ -363,14 +378,14 @@ a_failing_chamber_does_not_block_the_others :: proc(t: ^testing.T) {
 	testing.expect_value(t, double.written[0], i64(1))
 	testing.expect_value(t, double.written[1], i64(2))
 	testing.expect_value(t, double.attempts, 1)
-	testing.expect_value(t, len(pending), 2)
-	testing.expect_value(t, pending[0].seq, i64(1))
-	testing.expect_value(t, pending[1].seq, i64(2))
+	testing.expect_value(t, len(pending.ops), 2)
+	testing.expect_value(t, pending.ops[0].seq, i64(1))
+	testing.expect_value(t, pending.ops[1].seq, i64(2))
 }
 
 @(test)
 a_recovered_chamber_writes_its_ops_in_contiguous_order :: proc(t: ^testing.T) {
-	pending := make([dynamic]Pending_Op, context.temp_allocator)
+	pending := pending_in(context.temp_allocator)
 	defer release_queued(&pending)
 
 	queue_op(&pending, "AAAAAAAA", 1)
@@ -385,7 +400,7 @@ a_recovered_chamber_writes_its_ops_in_contiguous_order :: proc(t: ^testing.T) {
 	double.failing = ""
 	writer_pass(&pending, double_commit, &double)
 
-	testing.expect_value(t, len(pending), 0)
+	testing.expect_value(t, len(pending.ops), 0)
 	testing.expect_value(t, len(double.written), 3)
 
 	for seq, index in double.written {
@@ -395,7 +410,7 @@ a_recovered_chamber_writes_its_ops_in_contiguous_order :: proc(t: ^testing.T) {
 
 @(test)
 stopping_retries_a_bounded_number_of_times :: proc(t: ^testing.T) {
-	pending := make([dynamic]Pending_Op)
+	pending := pending_in(context.allocator)
 	defer release_queued(&pending)
 
 	queue_op(&pending, "AAAAAAAA", 1)
@@ -407,12 +422,12 @@ stopping_retries_a_bounded_number_of_times :: proc(t: ^testing.T) {
 	writer_retry_failed(&pending, double_commit, &double, 2, 0)
 
 	testing.expect_value(t, double.attempts, 2)
-	testing.expect_value(t, len(pending), 1)
+	testing.expect_value(t, len(pending.ops), 1)
 }
 
 @(test)
 a_refused_chamber_loses_its_ops_while_the_others_keep_flushing :: proc(t: ^testing.T) {
-	pending := make([dynamic]Pending_Op, context.temp_allocator)
+	pending := pending_in(context.temp_allocator)
 	defer release_queued(&pending)
 
 	queue_op(&pending, "AAAAAAAA", 1)
@@ -432,20 +447,20 @@ a_refused_chamber_loses_its_ops_while_the_others_keep_flushing :: proc(t: ^testi
 	testing.expect_value(t, written, 2)
 	expect_logged_line(t, logged, "error event=chamber_ops_lost id=AAAAAAAA count=2")
 	testing.expect_value(t, double.attempts, 1)
-	testing.expect_value(t, len(pending), 0)
+	testing.expect_value(t, len(pending.ops), 0)
 
 	queue_op(&pending, "BBBBBBBB", 2)
 
 	testing.expect_value(t, writer_pass(&pending, double_commit, &double), 0)
 	testing.expect_value(t, double.attempts, 1)
-	testing.expect_value(t, len(pending), 0)
+	testing.expect_value(t, len(pending.ops), 0)
 	testing.expect_value(t, len(double.written), 2)
 	testing.expect_value(t, double.written[1], i64(2))
 }
 
 @(test)
 written_lost_and_retried_ops_are_counted_apart :: proc(t: ^testing.T) {
-	pending := make([dynamic]Pending_Op, context.temp_allocator)
+	pending := pending_in(context.temp_allocator)
 	defer release_queued(&pending)
 
 	queue_op(&pending, "AAAAAAAA", 1)
@@ -475,7 +490,7 @@ written_lost_and_retried_ops_are_counted_apart :: proc(t: ^testing.T) {
 
 @(test)
 ops_unwritten_at_stop_are_counted_lost :: proc(t: ^testing.T) {
-	pending := make([dynamic]Pending_Op)
+	pending := pending_in(context.allocator)
 	defer release_queued(&pending)
 
 	queue_op(&pending, "AAAAAAAA", 1)
@@ -495,7 +510,7 @@ ops_unwritten_at_stop_are_counted_lost :: proc(t: ^testing.T) {
 	context.logger = runner_logger
 	testing.expect_value(t, written, 1)
 	testing.expect_value(t, lost, 2)
-	testing.expect_value(t, len(pending), 2)
+	testing.expect_value(t, len(pending.ops), 2)
 }
 
 @(test)
@@ -731,7 +746,7 @@ a_refused_chamber_does_not_stop_another_from_flushing :: proc(t: ^testing.T) {
 	created_chamber_db(t, &store, "BBBBBBBB")
 	commit_chamber_ops(&store, "AAAAAAAA", applied_at(1))
 
-	pending := make([dynamic]Pending_Op, context.temp_allocator)
+	pending := pending_in(context.temp_allocator)
 	defer release_queued(&pending)
 
 	queue_op(&pending, "AAAAAAAA", 1)
@@ -747,7 +762,7 @@ a_refused_chamber_does_not_stop_another_from_flushing :: proc(t: ^testing.T) {
 	context.logger = runner_logger
 	testing.expect_value(t, written, 1)
 	expect_logged_line(t, logged, "error event=chamber_ops_lost id=AAAAAAAA count=1")
-	testing.expect_value(t, len(pending), 0)
+	testing.expect_value(t, len(pending.ops), 0)
 	testing.expect_value(t, loaded_seq(&store, "BBBBBBBB"), 2)
 }
 
@@ -949,7 +964,7 @@ a_removed_chamber_reports_its_dropped_ops_at_error :: proc(t: ^testing.T) {
 	created_chamber_db(t, &store, "BBBBBBBB")
 	testing.expect(t, os.remove_all(fmt.tprintf("%s/AAAAAAAA", store.chambers_path)) == nil)
 
-	pending := make([dynamic]Pending_Op, context.temp_allocator)
+	pending := pending_in(context.temp_allocator)
 	defer release_queued(&pending)
 
 	queue_op(&pending, "AAAAAAAA", 1)
@@ -965,7 +980,7 @@ a_removed_chamber_reports_its_dropped_ops_at_error :: proc(t: ^testing.T) {
 	context.logger = runner_logger
 	testing.expect_value(t, lost, 2)
 	expect_logged_line(t, logged, "error event=chamber_ops_lost id=AAAAAAAA count=2")
-	testing.expect_value(t, len(pending), 0)
+	testing.expect_value(t, len(pending.ops), 0)
 	testing.expect_value(t, loaded_seq(&store, "BBBBBBBB"), 1)
 	testing.expect(t, !has_unwritten_ops(&store, "AAAAAAAA"))
 }

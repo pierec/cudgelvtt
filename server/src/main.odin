@@ -88,7 +88,8 @@ main :: proc() {
 		limits                    = limits,
 	}
 	endpoint := net.Endpoint{address, config.listen_port}
-	if err := web.serve(&chambers, gate, web_config, endpoint, web.Stop_Handler{&chamber_store, stop_server}); err != nil {
+	stopping := Stopping{&chamber_store, &chambers}
+	if err := web.serve(&chambers, gate, web_config, endpoint, web.Stop_Handler{&stopping, stop_server}); err != nil {
 		exit_with("server_listen_failed", {"reason", fmt.tprintf("cannot listen on %s:%d: %v", config.listen_host, config.listen_port, err)})
 	}
 }
@@ -114,8 +115,20 @@ seconds_duration :: proc(seconds: f64) -> time.Duration {
 	return time.Duration(seconds * f64(time.Second))
 }
 
+Stopping :: struct {
+	store:    ^store.Store,
+	chambers: ^core.Chambers,
+}
+
+// Storage gets the full state of every chamber still behind it before the writer's last pass,
+// which writes them with the ops still queued ([PER-2h]).
 stop_server :: proc(user_data: rawptr) -> ! {
-	ops_lost := store.writer_stop((^store.Store)(user_data))
+	stopping := (^Stopping)(user_data)
+
+	store.writer_hold_last_take(stopping.store)
+	core.hand_over_full_states(stopping.chambers)
+
+	ops_lost := store.writer_stop(stopping.store)
 	os.exit(1 if ops_lost > 0 else 0)
 }
 

@@ -405,7 +405,7 @@ snapshot_peers :: proc(chamber: ^Chamber, allocator: runtime.Allocator) -> []Pee
 	return peers
 }
 
-@(private = "file")
+@(private)
 snapshot_objects :: proc(chamber: ^Chamber, allocator: runtime.Allocator) -> []Object {
 	objects := make([dynamic]Object, 0, len(chamber.objects), allocator)
 

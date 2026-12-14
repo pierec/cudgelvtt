@@ -70,6 +70,10 @@ shared_storage_port :: proc(storage: ^Shared_Storage) -> Storage_Port {
 		has_unwritten_ops = proc(_: rawptr, _: string) -> bool {
 			return false
 		},
+		wanted_full_states = proc(_: rawptr, _: runtime.Allocator) -> []string {
+			return nil
+		},
+		hand_full_state = proc(_: rawptr, _: Full_State) {},
 	}
 }
 

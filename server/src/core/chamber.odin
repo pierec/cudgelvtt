@@ -100,8 +100,13 @@ Storage_Port :: struct {
 	open_image:       proc(user_data: rawptr, chamber_id: string, file: string) -> (reader: Image_Reader, size: int, outcome: Image_Read),
 	read_image_chunk: proc(reader: Image_Reader, buffer: []byte) -> (count: int, ok: bool),
 	close_image:      proc(reader: Image_Reader),
-	// Whether ops appended for the chamber are still waiting to be written or reported lost.
+	// Whether ops appended for the chamber are still waiting to be written or reported lost, or
+	// storage still lacks the chamber's full state.
 	has_unwritten_ops: proc(user_data: rawptr, chamber_id: string) -> bool,
+	// The chambers whose full state storage wants ([PER-2c]); the core hands each one over.
+	wanted_full_states: proc(user_data: rawptr, allocator: runtime.Allocator) -> []string,
+	// Storage renders what it keeps of the state before this returns, as it does with ops.
+	hand_full_state: proc(user_data: rawptr, state: Full_State),
 }
 
 // `mutex` guards `count` and `loaded`. A thread holding it never waits for a chamber's lock, so

@@ -38,11 +38,14 @@ Departure :: enum {
 // departs ([MEM-4b]). The sweep only looks into chambers nobody holds; a held chamber is in use,
 // so it stays and counts with the size its last holder left. Departed chambers are reported and
 // freed after the registry lock is released, so a large one does not keep the others waiting.
+// Then storage gets the full states it wants ([PER-2h]).
 sweep_chambers :: proc(chambers: ^Chambers) {
 	for departed in remove_departed_chambers(chambers) {
 		chambers.residency.report(departed.change, departed.chamber.id)
 		destroy_chamber(departed.chamber, chambers.allocator)
 	}
+
+	hand_over_full_states(chambers)
 }
 
 Residency_Stats :: struct {

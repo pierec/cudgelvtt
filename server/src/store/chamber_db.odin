@@ -43,6 +43,7 @@ SELECT_OBJECTS :: "SELECT id, kind, parent, x, y, w, h, rot, z, props FROM objec
 SELECT_RECENT_OPS :: "SELECT client_id, op_id, seq, applied_at FROM recent_ops WHERE applied_at >= ?1 ORDER BY seq"
 INSERT_OP :: "INSERT INTO ops (seq, op_id, client_id, type, payload, ts, size) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)"
 INSERT_RECENT_OP :: "INSERT INTO recent_ops (seq, client_id, op_id, applied_at) VALUES (?1, ?2, ?3, ?4)"
+UPSERT_RECENT_OP :: "INSERT OR REPLACE INTO recent_ops (seq, client_id, op_id, applied_at) VALUES (?1, ?2, ?3, ?4)"
 DELETE_EXPIRED_RECENT_OPS :: "DELETE FROM recent_ops WHERE applied_at < ?1"
 SELECT_OP_LOG_TOTAL :: "SELECT key, value FROM meta WHERE key IN ('seq', 'op_log_bytes', 'op_log_bytes_seq')"
 SELECT_OP_SIZES_OLDEST_FIRST :: "SELECT seq, size FROM ops ORDER BY seq"
@@ -54,6 +55,7 @@ UPDATE_META :: "UPDATE meta SET value = ?2 WHERE key = ?1"
 UPSERT_META :: "INSERT OR REPLACE INTO meta (key, value) VALUES (?1, ?2)"
 UPSERT_OBJECT :: "INSERT OR REPLACE INTO objects (id, kind, parent, x, y, w, h, rot, z, props) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)"
 DELETE_OBJECT :: "DELETE FROM objects WHERE id = ?1"
+DELETE_OBJECTS :: "DELETE FROM objects"
 BUSY_TIMEOUT_MS :: 1000
 
 @(default_calling_convention = "c")
@@ -303,8 +305,8 @@ object_from_columns :: proc(statement: rawptr, allocator: runtime.Allocator) -> 
 
 // `truncated` counts the ops removed from the op log ([PER-4f]). The pages they freed go back to
 // the file system after the commit; if that fails, `vacuum_failure` says why, and the next
-// truncation frees them.
-write_chamber_ops :: proc(path: string, chamber_id: string, batch: []Pending_Op, op_log_retain_bytes: int, now: time.Time) -> (write: Ops_Write, truncated: int, vacuum_failure: Maybe(string)) {
+// truncation frees them. With a full state, the batch's ops are the chamber's held ops in seq order.
+write_chamber_ops :: proc(path: string, chamber_id: string, batch: []Pending_Op, op_log_retain_bytes: int, now: time.Time, state: ^Pending_State = nil) -> (write: Ops_Write, truncated: int, vacuum_failure: Maybe(string)) {
 	db: rawptr
 	defer sqlite3_close(db)
 
@@ -313,7 +315,7 @@ write_chamber_ops :: proc(path: string, chamber_id: string, batch: []Pending_Op,
 	opened := sqlite3_open_v2(strings.clone_to_cstring(path, context.temp_allocator), &db, SQLITE_OPEN_READWRITE, nil)
 	if opened == SQLITE_OK {
 		sqlite3_busy_timeout(db, BUSY_TIMEOUT_MS)
-		write, truncated, reason = write_ops_transaction(db, batch, op_log_retain_bytes, now)
+		write, truncated, reason = write_ops_transaction(db, batch, state, op_log_retain_bytes, now)
 	} else {
 		write = ops_write_failure(opened)
 		reason = string(sqlite3_errmsg(db))
@@ -327,7 +329,8 @@ write_chamber_ops :: proc(path: string, chamber_id: string, batch: []Pending_Op,
 		return
 	}
 
-	logfmt.warn("chamber_flush_failed", {"id", chamber_id}, {"count", len(batch)}, {"reason", reason}, {"transient", write == .transient_failure})
+	failed_event := "chamber_state_write_failed" if state != nil else "chamber_flush_failed"
+	logfmt.warn(failed_event, {"id", chamber_id}, {"count", len(batch)}, {"reason", reason}, {"transient", write == .transient_failure})
 
 	if db != nil && sqlite3_get_autocommit(db) == 0 {
 		exec(db, "ROLLBACK")
@@ -352,11 +355,13 @@ ops_write_failure :: proc(result: c.int) -> Ops_Write {
 Op_Statements :: struct {
 	insert_op:      rawptr,
 	insert_recent:  rawptr,
+	upsert_recent:  rawptr,
 	expire_recent:  rawptr,
 	update_meta:    rawptr,
 	upsert_meta:    rawptr,
 	upsert:         rawptr,
 	remove:         rawptr,
+	remove_all:     rawptr,
 	op_log_total:   rawptr,
 	oldest_sizes:   rawptr,
 	remove_through: rawptr,
@@ -373,10 +378,10 @@ Op_Log_Total :: struct {
 }
 
 @(private = "file")
-write_ops_transaction :: proc(db: rawptr, batch: []Pending_Op, op_log_retain_bytes: int, now: time.Time) -> (write: Ops_Write, truncated: int, reason: string) {
+write_ops_transaction :: proc(db: rawptr, batch: []Pending_Op, state: ^Pending_State, op_log_retain_bytes: int, now: time.Time) -> (write: Ops_Write, truncated: int, reason: string) {
 	statements: Op_Statements
 
-	write, truncated = write_batch(db, &statements, batch, op_log_retain_bytes, now)
+	write, truncated = write_batch(db, &statements, batch, state, op_log_retain_bytes, now)
 	if write != .written {
 		reason = strings.clone(string(sqlite3_errmsg(db)), context.temp_allocator)
 	}
@@ -385,8 +390,10 @@ write_ops_transaction :: proc(db: rawptr, batch: []Pending_Op, op_log_retain_byt
 	return
 }
 
+// A full state replaces the stored projection and the ops' rows follow it: an op at or below the
+// state's seq is already in the state and adds its row only, and a later one also applies its change.
 @(private = "file")
-write_batch :: proc(db: rawptr, statements: ^Op_Statements, batch: []Pending_Op, op_log_retain_bytes: int, now: time.Time) -> (write: Ops_Write, truncated: int) {
+write_batch :: proc(db: rawptr, statements: ^Op_Statements, batch: []Pending_Op, state: ^Pending_State, op_log_retain_bytes: int, now: time.Time) -> (write: Ops_Write, truncated: int) {
 	if write = exec_write(db, "PRAGMA synchronous = NORMAL"); write != .written {
 		return
 	}
@@ -408,10 +415,16 @@ write_batch :: proc(db: rawptr, statements: ^Op_Statements, batch: []Pending_Op,
 		return
 	}
 
+	if state != nil {
+		if write = write_full_state(statements^, state^); write != .written {
+			return
+		}
+	}
+
 	for pending in batch {
 		bytes := op_log_bytes(pending)
 
-		if write = write_op(statements^, pending, bytes); write != .written {
+		if write = write_op(statements^, pending, bytes, state == nil || pending.seq > state.seq); write != .written {
 			return
 		}
 
@@ -422,8 +435,8 @@ write_batch :: proc(db: rawptr, statements: ^Op_Statements, batch: []Pending_Op,
 		return
 	}
 
-	if len(batch) > 0 {
-		total.seq = highest_seq(batch)
+	if len(batch) > 0 || state != nil {
+		total.seq = written_seq(batch, state)
 
 		if write = write_meta(statements.update_meta, "seq", total.seq); write != .written {
 			return
@@ -613,14 +626,18 @@ remove_ops_through :: proc(db: rawptr, statements: Op_Statements, through: i64) 
 	return .written, int(sqlite3_changes(db))
 }
 
-@(private = "file")
-highest_seq :: proc(batch: []Pending_Op) -> i64 {
-	highest := batch[0].seq
-	for pending in batch[1:] {
-		highest = max(highest, pending.seq)
+// The seq storage holds once the batch is written: its newest op's, or the full state's if that is newer.
+@(private)
+written_seq :: proc(batch: []Pending_Op, state: ^Pending_State) -> (seq: i64) {
+	if state != nil {
+		seq = state.seq
 	}
 
-	return highest
+	for pending in batch {
+		seq = max(seq, pending.seq)
+	}
+
+	return seq
 }
 
 @(private = "file")
@@ -631,11 +648,13 @@ prepare_op_statements :: proc(db: rawptr, statements: ^Op_Statements) -> c.int {
 	} {
 		{INSERT_OP, &statements.insert_op},
 		{INSERT_RECENT_OP, &statements.insert_recent},
+		{UPSERT_RECENT_OP, &statements.upsert_recent},
 		{DELETE_EXPIRED_RECENT_OPS, &statements.expire_recent},
 		{UPDATE_META, &statements.update_meta},
 		{UPSERT_META, &statements.upsert_meta},
 		{UPSERT_OBJECT, &statements.upsert},
 		{DELETE_OBJECT, &statements.remove},
+		{DELETE_OBJECTS, &statements.remove_all},
 		{SELECT_OP_LOG_TOTAL, &statements.op_log_total},
 		{SELECT_OP_SIZES_OLDEST_FIRST, &statements.oldest_sizes},
 		{DELETE_OPS_THROUGH, &statements.remove_through},
@@ -654,11 +673,13 @@ prepare_op_statements :: proc(db: rawptr, statements: ^Op_Statements) -> c.int {
 finalize_op_statements :: proc(statements: Op_Statements) {
 	sqlite3_finalize(statements.insert_op)
 	sqlite3_finalize(statements.insert_recent)
+	sqlite3_finalize(statements.upsert_recent)
 	sqlite3_finalize(statements.expire_recent)
 	sqlite3_finalize(statements.update_meta)
 	sqlite3_finalize(statements.upsert_meta)
 	sqlite3_finalize(statements.upsert)
 	sqlite3_finalize(statements.remove)
+	sqlite3_finalize(statements.remove_all)
 	sqlite3_finalize(statements.op_log_total)
 	sqlite3_finalize(statements.oldest_sizes)
 	sqlite3_finalize(statements.remove_through)
@@ -674,8 +695,9 @@ exec_write :: proc(db: rawptr, sql: cstring) -> Ops_Write {
 	return .written
 }
 
+// An op's row goes into the op log; when it `applies`, its identity and its change are written too.
 @(private = "file")
-write_op :: proc(statements: Op_Statements, pending: Pending_Op, bytes: i64) -> Ops_Write {
+write_op :: proc(statements: Op_Statements, pending: Pending_Op, bytes: i64, applies: bool) -> Ops_Write {
 	insert := statements.insert_op
 	sqlite3_reset(insert)
 	sqlite3_bind_int64(insert, 1, pending.seq)
@@ -689,13 +711,12 @@ write_op :: proc(statements: Op_Statements, pending: Pending_Op, bytes: i64) -> 
 		return write
 	}
 
-	recent := statements.insert_recent
-	sqlite3_reset(recent)
-	sqlite3_bind_int64(recent, 1, pending.seq)
-	bind_text(recent, 2, pending.client_id)
-	bind_text(recent, 3, pending.op_id)
-	sqlite3_bind_int64(recent, 4, unix_milliseconds_rounded_up(pending.applied_at))
-	if write := step_write(recent); write != .written {
+	if !applies {
+		return .written
+	}
+
+	recent := core.Applied_Op_Id{pending.client_id, pending.op_id, pending.seq, pending.applied_at}
+	if write := write_recent_op(statements.insert_recent, recent); write != .written {
 		return write
 	}
 
@@ -703,21 +724,47 @@ write_op :: proc(statements: Op_Statements, pending: Pending_Op, bytes: i64) -> 
 }
 
 @(private = "file")
+write_recent_op :: proc(insert: rawptr, recent: core.Applied_Op_Id) -> Ops_Write {
+	sqlite3_reset(insert)
+	sqlite3_bind_int64(insert, 1, recent.seq)
+	bind_text(insert, 2, recent.client_id)
+	bind_text(insert, 3, recent.op_id)
+	sqlite3_bind_int64(insert, 4, unix_milliseconds_rounded_up(recent.applied_at))
+
+	return step_write(insert)
+}
+
+// [PER-2g]: every object, the meta and each client's recent ops, as the chamber held them.
+@(private = "file")
+write_full_state :: proc(statements: Op_Statements, state: Pending_State) -> Ops_Write {
+	sqlite3_reset(statements.remove_all)
+	if write := step_write(statements.remove_all); write != .written {
+		return write
+	}
+
+	for row in state.objects {
+		if write := write_object_row(statements.upsert, row); write != .written {
+			return write
+		}
+	}
+
+	if write := write_chamber_meta(statements, state.meta); write != .written {
+		return write
+	}
+
+	for recent in state.recent_ops {
+		if write := write_recent_op(statements.upsert_recent, recent); write != .written {
+			return write
+		}
+	}
+
+	return .written
+}
+
+@(private = "file")
 write_change :: proc(statements: Op_Statements, change: Pending_Change) -> Ops_Write {
 	if meta, changed := change.meta.?; changed {
-		if write := write_meta(statements.update_meta, "name", meta.name); write != .written {
-			return write
-		}
-
-		if write := write_meta(statements.upsert_meta, "skull", meta.skull); write != .written {
-			return write
-		}
-
-		if write := write_meta(statements.upsert_meta, "square_scale", stored_scale(meta.square_scale)); write != .written {
-			return write
-		}
-
-		if write := write_meta(statements.upsert_meta, "hex_scale", stored_scale(meta.hex_scale)); write != .written {
+		if write := write_chamber_meta(statements, meta); write != .written {
 			return write
 		}
 	}
@@ -737,6 +784,23 @@ write_change :: proc(statements: Op_Statements, change: Pending_Change) -> Ops_W
 	}
 
 	return .written
+}
+
+@(private = "file")
+write_chamber_meta :: proc(statements: Op_Statements, meta: core.Chamber_Meta) -> Ops_Write {
+	if write := write_meta(statements.update_meta, "name", meta.name); write != .written {
+		return write
+	}
+
+	if write := write_meta(statements.upsert_meta, "skull", meta.skull); write != .written {
+		return write
+	}
+
+	if write := write_meta(statements.upsert_meta, "square_scale", stored_scale(meta.square_scale)); write != .written {
+		return write
+	}
+
+	return write_meta(statements.upsert_meta, "hex_scale", stored_scale(meta.hex_scale))
 }
 
 @(private = "file")

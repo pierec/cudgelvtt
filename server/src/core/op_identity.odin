@@ -109,6 +109,19 @@ remember_applied :: proc(recent: ^Recent_Ops, id: Applied_Op_Id, now: time.Time,
 	recent.bytes += remembered_op_bytes(id.op_id)
 }
 
+@(private)
+recent_op_ids :: proc(recent: ^Recent_Ops, allocator: runtime.Allocator) -> []Applied_Op_Id {
+	ids := make([dynamic]Applied_Op_Id, allocator)
+
+	for client_id, &client in recent.clients {
+		for op in client.ops[:client.count] {
+			append(&ids, Applied_Op_Id{strings.clone(client_id, allocator), strings.clone(op.op_id, allocator), op.seq, op.applied_at})
+		}
+	}
+
+	return ids[:]
+}
+
 // Drops expired ops, and clients left with none, so an idle chamber holds no op identities.
 @(private)
 forget_expired :: proc(recent: ^Recent_Ops, now: time.Time, allocator: runtime.Allocator) {

@@ -18,6 +18,8 @@ Storage_Double :: struct {
 	projected: []Object,
 	image_outcome: Image_Read,
 	unwritten: bool,
+	wanted: []string,
+	handed: [dynamic]Full_State,
 }
 
 double_count :: proc(user_data: rawptr) -> (int, bool) {
@@ -81,6 +83,40 @@ double_flush :: proc(user_data: rawptr) {
 	(^Storage_Double)(user_data).flushes += 1
 }
 
+double_wanted_full_states :: proc(user_data: rawptr, allocator: runtime.Allocator) -> []string {
+	wanted := (^Storage_Double)(user_data).wanted
+	ids := make([]string, len(wanted), allocator)
+
+	for id, index in wanted {
+		ids[index] = strings.clone(id, allocator)
+	}
+
+	return ids
+}
+
+// The core frees the state once this returns, so the double keeps a copy.
+double_hand_full_state :: proc(user_data: rawptr, state: Full_State) {
+	double := (^Storage_Double)(user_data)
+
+	kept := Full_State {
+		chamber_id = strings.clone(state.chamber_id, context.temp_allocator),
+		meta       = clone_meta(state.meta, context.temp_allocator),
+		seq        = state.seq,
+		objects    = make([]Object, len(state.objects), context.temp_allocator),
+		recent_ops = make([]Applied_Op_Id, len(state.recent_ops), context.temp_allocator),
+	}
+
+	for object, index in state.objects {
+		kept.objects[index] = clone_object(object, context.temp_allocator)
+	}
+
+	for id, index in state.recent_ops {
+		kept.recent_ops[index] = Applied_Op_Id{strings.clone(id.client_id, context.temp_allocator), strings.clone(id.op_id, context.temp_allocator), id.seq, id.applied_at}
+	}
+
+	append(&double.handed, kept)
+}
+
 fixed_random :: proc(buffer: []byte) {
 	for &value, index in buffer {
 		value = byte(index % 200)
@@ -125,9 +161,26 @@ test_chambers :: proc(double: ^Storage_Double, limit: int) -> Chambers {
 	double.created = make([dynamic]Stored_Chamber, context.temp_allocator)
 	double.appended = make([dynamic]Op_Applied, context.temp_allocator)
 	double.changes = make([dynamic]Projection_Change, context.temp_allocator)
+	double.handed = make([dynamic]Full_State, context.temp_allocator)
+
+	port := Storage_Port {
+		user_data          = double,
+		count_chambers     = double_count,
+		create_chamber     = double_create,
+		load_chamber       = double_load,
+		load_applied_ops   = double_load_applied_ops,
+		load_objects       = double_load_objects,
+		append_op          = double_append,
+		request_flush      = double_flush,
+		open_image         = double_open_image,
+		close_image        = double_close_image,
+		has_unwritten_ops  = double_has_unwritten_ops,
+		wanted_full_states = double_wanted_full_states,
+		hand_full_state    = double_hand_full_state,
+	}
 
 	chambers: Chambers
-	chambers_init(&chambers, Storage_Port{double, double_count, double_create, double_load, double_load_applied_ops, double_load_objects, double_append, double_flush, nil, double_open_image, nil, double_close_image, double_has_unwritten_ops}, Quotas{chambers = limit, subscribers_per_chamber = 2, objects_per_chamber = TEST_OBJECT_QUOTA, chamber_state_bytes = TEST_STATE_QUOTA, revert_bytes = TEST_REVERT_QUOTA}, fixed_random, test_residency(), context.temp_allocator)
+	chambers_init(&chambers, port, Quotas{chambers = limit, subscribers_per_chamber = 2, objects_per_chamber = TEST_OBJECT_QUOTA, chamber_state_bytes = TEST_STATE_QUOTA, revert_bytes = TEST_REVERT_QUOTA}, fixed_random, test_residency(), context.temp_allocator)
 
 	return chambers
 }
