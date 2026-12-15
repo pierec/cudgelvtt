@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A GIF no longer races through its frames to catch up for the time your window was away.
+
 ## [1.10.0] - 2026-12-15
 
 ### Added

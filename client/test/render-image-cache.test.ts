@@ -5,8 +5,8 @@ import { createImageCache, type ImageEnvironment } from "../src/render/image-cac
 const FILE = "motion.gif";
 const FRAME_MS = 600;
 
-// A cache playing an infinite three-frame GIF, each frame lasting FRAME_MS, painted as the board paints it.
-async function playingGif() {
+// A cache playing a three-frame GIF, each frame lasting FRAME_MS, painted as the board paints it.
+async function playingGif(repetitionCount: number = Infinity) {
   const image = { onload: null as (() => void) | null, src: "" };
   const environment: ImageEnvironment = {
     secure: true,
@@ -15,7 +15,7 @@ async function playingGif() {
     decoder: class {
       static isTypeSupported = (): Promise<boolean> => Promise.resolve(true);
 
-      tracks = { ready: Promise.resolve(), selectedTrack: { frameCount: 3, repetitionCount: Infinity } };
+      tracks = { ready: Promise.resolve(), selectedTrack: { frameCount: 3, repetitionCount } };
 
       decode({ frameIndex }: { frameIndex: number }) {
         return Promise.resolve({ image: { frameIndex, duration: FRAME_MS * 1000, close: () => {} } });
@@ -60,5 +60,41 @@ describe("image cache", () => {
     paint(5000 + FRAME_MS - 150);
     paint(5000 + FRAME_MS - 150);
     expect(shownFrame()).toBe(1);
+  });
+
+  it("advances at most one frame after a long unpainted gap and re-anchors from that paint", async () => {
+    const { paint, shownFrame } = await playingGif();
+
+    expect(paint(10000)).toBe(10000 + FRAME_MS);
+    expect(shownFrame()).toBe(1);
+
+    paint(10000 + FRAME_MS - 1);
+    expect(shownFrame()).toBe(1);
+
+    await vi.waitFor(() => {
+      paint(10000 + FRAME_MS);
+      expect(shownFrame()).toBe(2);
+    });
+  });
+
+  it("still accumulates a deadline that is less than one frame duration late", async () => {
+    const { paint, shownFrame } = await playingGif();
+
+    expect(paint(FRAME_MS + 150)).toBe(FRAME_MS * 2);
+    expect(shownFrame()).toBe(1);
+  });
+
+  it("burns no finite repeat beyond the one advance after a long unpainted gap", async () => {
+    const { paint, shownFrame } = await playingGif(0);
+
+    expect(paint(10000)).toBe(10000 + FRAME_MS);
+    expect(shownFrame()).toBe(1);
+
+    await vi.waitFor(() => {
+      paint(10000 + FRAME_MS);
+      expect(shownFrame()).toBe(2);
+    });
+    expect(paint(10000 + FRAME_MS * 2)).toBeUndefined();
+    expect(shownFrame()).toBe(2);
   });
 });

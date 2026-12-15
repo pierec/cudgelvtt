@@ -342,13 +342,13 @@ export function createImageCache(directory: string, onLoad: () => void, environm
     enqueueDecode(entry);
   };
 
-  const advanceFrame = (entry: Entry, next: DecodedFrame, dueAt: number): void => {
+  const advanceFrame = (entry: Entry, next: DecodedFrame, base: number): void => {
     const previous = entry.current;
     entry.current = next;
     entry.next = undefined;
     closeFrame(previous);
     entry.remaining = next.duration;
-    entry.dueAt = dueAt + next.duration;
+    entry.dueAt = base + next.duration;
     ensureNextDecoded(entry);
   };
 
@@ -652,7 +652,10 @@ export function createImageCache(directory: string, onLoad: () => void, environm
 
         const dueAt = ensureDeadline(entry, now);
         if (entry.next && now >= dueAt) {
-          advanceFrame(entry, entry.next, dueAt);
+          // A paint stall at least one outgoing frame long drops the accumulated deadline;
+          // smaller lateness still advances from the deadline.
+          const base = now - dueAt >= entry.current.duration ? now : dueAt;
+          advanceFrame(entry, entry.next, base);
         }
       }
     },
