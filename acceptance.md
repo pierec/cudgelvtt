@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 847/847. Scenarios passing: 1678/1678.
+IDs green: 852/852. Scenarios passing: 1686/1686.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -399,11 +399,14 @@ IDs green: 847/847. Scenarios passing: 1678/1678.
 | PER-1 | GREEN | 2 | http |
 | PER-2 | GREEN | 1 | http |
 | PER-2b | GREEN | 3 | http |
-| PER-2c | GREEN | 1 | http |
+| PER-2c | GREEN | 2 | http |
 | PER-2e | GREEN | 1 | http |
 | PER-2f | GREEN | 1 | http |
+| PER-2g | GREEN | 2 | http |
+| PER-2h | GREEN | 2 | http |
+| PER-2i | GREEN | 1 | http |
 | PER-3 | GREEN | 15 | http |
-| PER-3b | GREEN | 2 | http |
+| PER-3b | GREEN | 3 | http |
 | PER-4 | GREEN | 2 | http |
 | PER-4d | GREEN | 2 | http |
 | PER-4e | GREEN | 1 | http |
@@ -414,6 +417,7 @@ IDs green: 847/847. Scenarios passing: 1678/1678.
 | PER-6 | GREEN | 1 | http |
 | PER-7 | GREEN | 1 | http |
 | PER-7b | GREEN | 1 | http |
+| PER-7c | GREEN | 1 | http |
 | MEM-1 | GREEN | 1 | http |
 | MEM-1a | GREEN | 4 | http |
 | MEM-1b | GREEN | 3 | http |
@@ -436,6 +440,7 @@ IDs green: 847/847. Scenarios passing: 1678/1678.
 | MEM-2 | GREEN | 2 | ui |
 | MEM-3 | GREEN | 2 | http |
 | MEM-3b | GREEN | 1 | http |
+| MEM-3d | GREEN | 3 | http |
 | MEM-4 | GREEN | 2 | http |
 | MEM-4b | GREEN | 1 | http |
 | MEM-5 | GREEN | 3 | http |
@@ -1299,6 +1304,9 @@ IDs green: 847/847. Scenarios passing: 1678/1678.
 | mem.feature | An idle chamber is unloaded | PASS |
 | mem.feature | A connected chamber stays loaded | PASS |
 | mem.feature | Reconnecting after an unload restores identical state | PASS |
+| mem.feature | A chamber that dropped ops unloads once its state is written | PASS |
+| mem.feature | A chamber whose state cannot be written stays loaded | PASS |
+| mem.feature | A chamber that dropped ops is evicted once its state is written | PASS |
 | mem.feature | The least recently used idle chamber is evicted | PASS |
 | mem.feature | The byte limit also triggers eviction | PASS |
 | mem.feature | A chamber with subscribers is never evicted | PASS |
@@ -1501,6 +1509,8 @@ IDs green: 847/847. Scenarios passing: 1678/1678.
 | per.feature | The last member leaving writes pending ops | PASS |
 | per.feature | A write that drops ops is reported at error | PASS |
 | per.feature | A crash under load leaves consistent state | PASS |
+| per.feature | A crash keeps what a refused write dropped | PASS |
+| per.feature | A graceful restart keeps what a refused write dropped | PASS |
 | per.feature | A restart preserves objects | PASS |
 | per.feature | A restart keeps a line's decorations | PASS |
 | per.feature | A restart keeps a POI's icon | PASS |
@@ -1517,6 +1527,7 @@ IDs green: 847/847. Scenarios passing: 1678/1678.
 | per.feature | A zero op_log_retain_bytes removes every op | PASS |
 | per.feature | A restart after an emptied op log continues the seq sequence | PASS |
 | per.feature | A retry after a restart is recognized with an emptied op log | PASS |
+| per.feature | A retry after a restart returns a dropped op's seq | PASS |
 | per.feature | A truncation removes an op larger than the byte budget | PASS |
 | per.feature | An op larger than the byte budget is applied | PASS |
 | per.feature | A revert's restored objects count toward the byte budget | PASS |
@@ -1527,6 +1538,8 @@ IDs green: 847/847. Scenarios passing: 1678/1678.
 | per.feature | A stopped server's data directory restores completely | PASS |
 | per.feature | SIGTERM exits cleanly | PASS |
 | per.feature | Unwritable ops at SIGTERM fail the exit status | PASS |
+| per.feature | Dropped ops alone leave the exit status 0 | PASS |
+| per.feature | An op refused with the full state is dropped | PASS |
 | pres.feature | Presence is empty after a restart | PASS |
 | pres.feature | The top bar counts connected members | PASS |
 | pres.feature | The roster starts closed | PASS |
