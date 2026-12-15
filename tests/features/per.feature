@@ -376,3 +376,47 @@ Feature: Persistence
     And the chamber has been flushed
     And the server receives SIGTERM
     Then the server process exits with status 0 within 10 seconds
+
+  @PER-8 @http
+  Scenario: An older chamber upgrades before serving
+    Given a chamber with Alice connected
+    And a note "Scrap" at (1, 2)
+    When the server is stopped
+    And the chamber's database is returned to the older format
+    And the server is started again
+    Then the chamber's upgrade is logged
+    When Alice reconnects
+    Then Alice's snapshot has "Scrap" at (1, 2)
+
+  @PER-8b @http
+  Scenario: A failed upgrade leaves other chambers available
+    Given a healthy older chamber and an older chamber whose upgrade fails
+    When a visitor requests the failed chamber's page
+    Then the response status is 500
+    And the failed chamber's upgrade failure is logged
+    When Alice reconnects
+    Then Alice's snapshot has "Kept" at (1, 2)
+
+  @PER-8c @http
+  Scenario: An older chamber restored while serving waits for restart
+    Given a chamber with Alice connected
+    And a note "Scrap" at (1, 2)
+    When the server is stopped
+    And the chamber's older database is set aside
+    And the server is started again
+    And the set-aside chamber is put back
+    And a visitor requests the chamber page
+    Then the response status is 500
+    When the server restarts
+    And Alice reconnects
+    Then Alice's snapshot has "Scrap" at (1, 2)
+
+  @PER-8c @http
+  Scenario: An unsupported chamber format does not open
+    Given a newer chamber and a chamber without a format stamp
+    When a visitor requests the newer chamber's page
+    Then the response status is 500
+    When a visitor requests the unstamped chamber's page
+    Then the response status is 500
+    When a visitor requests the landing page
+    Then the response status is 200
