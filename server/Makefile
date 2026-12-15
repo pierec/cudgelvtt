@@ -34,6 +34,7 @@ check-arch:
 	! grep -nE '\.quotas\b' $(filter-out $(SRC)/core/quota.odin %_test.odin,$(wildcard $(SRC)/core/*.odin))
 	! grep -noE '\.quotas\b(\.[a-z_]+)?' $(filter-out %_test.odin,$(wildcard $(SRC)/web/*.odin $(SRC)/store/*.odin)) | grep -vE ':\.quotas\.(op_payload_bytes|image_bytes)$$'
 	uv run ../tools/thread_context_check.py
+	uv run ../tools/core_format_check.py
 
 vet:
 	odin check $(SRC) $(DEFINES) -vet
