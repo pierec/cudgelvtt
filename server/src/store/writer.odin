@@ -436,7 +436,7 @@ Stored_Patch :: struct {
 
 @(private = "file")
 stored_op :: proc(op: core.Op, effects: []core.Effect) -> Stored_Op {
-		stored := Stored_Op{op_id = op.op_id, type = op.type, id = op.id}
+	stored := Stored_Op{op_id = op.op_id, type = op.type, id = op.id}
 
 	if object, carried := op.object.?; carried {
 		stored.object = stored_object(object, context.temp_allocator)

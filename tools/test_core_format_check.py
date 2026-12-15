@@ -49,6 +49,37 @@ def test_a_core_props_inside_a_maybe_is_caught(tmp_path: Path) -> None:
     ]
 
 
+def test_an_envelope_field_is_caught_across_lines(tmp_path: Path) -> None:
+    path = write(
+        tmp_path / "web" / "op_wire.odin",
+        "package web\n\nUpdate_Op_Wire :: struct {\n\tpatch: Maybe(\n\t\tcore.Object_Patch),\n}\n",
+    )
+
+    assert core_format_check.check(path) == [
+        f"{path}:5: Update_Op_Wire takes core.Object_Patch as a field type"
+    ]
+
+
+def test_an_alias_is_caught(tmp_path: Path) -> None:
+    path = write(
+        tmp_path / "web" / "object_wire.odin",
+        "package web\n\nObject_Wire :: core.Object\n",
+    )
+
+    assert core_format_check.check(path) == [f"{path}:3: Object_Wire aliases core.Object"]
+
+
+def test_a_union_variant_is_caught(tmp_path: Path) -> None:
+    path = write(
+        tmp_path / "store" / "writer.odin",
+        "package store\n\nStored_Thing :: union {\n\tcore.Object,\n}\n",
+    )
+
+    assert core_format_check.check(path) == [
+        f"{path}:4: Stored_Thing takes core.Object as a variant"
+    ]
+
+
 def test_the_writers_unmarshaled_queue_records_are_exempt(tmp_path: Path) -> None:
     path = write(
         tmp_path / "store" / "writer.odin",

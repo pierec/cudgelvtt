@@ -24,6 +24,7 @@ ADAPTER_DIRS = ("web", "store")
 
 JSON_TAG = re.compile(r"`[^`\n]*\bjson\s*:")
 STRUCT_START = re.compile(r"(\w+)\s*::\s*struct\s*\{")
+UNION_START = re.compile(r"(\w+)\s*::\s*union\s*\{")
 FORMAT_STRUCTS = (
     "Object",
     "Props",
@@ -47,6 +48,14 @@ FORMAT_STRUCTS = (
     "Beckon_Target",
     "Beckon_Sent",
     "Snapshot",
+    "Op",
+    "Object_Patch",
+    "Meta_Patch",
+    "Effect",
+    "Line_Conversion",
+    "Op_Applied",
+    "Applied_Op_Id",
+    "Client",
 )
 FORMAT_FIELD = re.compile(r"\bcore\.(" + "|".join(FORMAT_STRUCTS) + r")\b")
 
@@ -106,8 +115,8 @@ def core_problems(path: Path) -> list[str]:
     ]
 
 
-def struct_fields(code: str, open_brace: int):
-    """Yield (offset, line text) for each field line of the struct opened at `open_brace`."""
+def body_of(code: str, open_brace: int) -> tuple[int, str]:
+    """The (offset, text) inside the braces opened at `open_brace`; the text is empty if unclosed."""
     depth, index = 0, open_brace
 
     while index < len(code):
@@ -116,12 +125,10 @@ def struct_fields(code: str, open_brace: int):
         elif code[index] == "}":
             depth -= 1
             if depth == 0:
-                offset = open_brace + 1
-                for line in code[offset:index].split("\n"):
-                    yield offset, line
-                    offset += len(line) + 1
-                return
+                return open_brace + 1, code[open_brace + 1 : index]
         index += 1
+
+    return open_brace + 1, ""
 
 
 def adapter_problems(path: Path) -> list[str]:
@@ -134,16 +141,24 @@ def adapter_problems(path: Path) -> list[str]:
         if start.group(1) in EXEMPT_STRUCTS:
             continue
 
-        for offset, line in struct_fields(code, start.end() - 1):
-            name, separator, field_type = line.partition(":")
-            if not separator or not name.strip():
-                continue
+        offset, body = body_of(code, start.end() - 1)
+        for hit in FORMAT_FIELD.finditer(body):
+            problems.append(
+                f"{shown(path)}:{line_of(code, offset + hit.start())}: {start.group(1)} takes core.{hit.group(1)} as a field type"
+            )
 
-            hit = FORMAT_FIELD.search(field_type)
-            if hit:
-                problems.append(
-                    f"{shown(path)}:{line_of(code, offset)}: {start.group(1)} takes core.{hit.group(1)} as a field type"
-                )
+    for start in UNION_START.finditer(code):
+        offset, body = body_of(code, start.end() - 1)
+        for hit in FORMAT_FIELD.finditer(body):
+            problems.append(
+                f"{shown(path)}:{line_of(code, offset + hit.start())}: {start.group(1)} takes core.{hit.group(1)} as a variant"
+            )
+
+    alias = re.compile(r"^(\w+)\s*::\s*core\.(" + "|".join(FORMAT_STRUCTS) + r")\b", re.MULTILINE)
+    for hit in alias.finditer(code):
+        problems.append(
+            f"{shown(path)}:{line_of(code, hit.start())}: {hit.group(1)} aliases core.{hit.group(2)}"
+        )
 
     return problems
 
