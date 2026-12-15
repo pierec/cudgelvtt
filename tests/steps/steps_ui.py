@@ -2036,6 +2036,23 @@ def _(vtt: Vtt, who: str):
     page_of(vtt, who).set_document_hidden(False)
 
 
+@when(rx("{who}'s paints are held", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).hold_paints()
+
+
+@when(rx("{who}'s held paints resume", who=WHO()))
+def _(vtt: Vtt, who: str):
+    page_of(vtt, who).resume_paints()
+
+
+@then(rx("{who}'s decoded GIF frame after her paints resume lasts at least {milliseconds} ms", who=WHO(), milliseconds=INT("milliseconds")))
+def _(vtt: Vtt, who: str, milliseconds: int):
+    page = page_of(vtt, who)
+    interval = expect_eventually(page.gif_frame_after_resume_interval, RECEIVE_SECONDS, f"{who}'s decoded GIF frame after her paints resume")
+    assert interval >= milliseconds, f"{who}'s decoded GIF frame after her paints resume lasted {interval:.0f} ms, before {milliseconds} ms"
+
+
 @when(rx("{who} pans {nick} off the board", who=WHO(), nick=QUOTED("nick")))
 def _(vtt: Vtt, who: str, nick: str):
     page = page_of(vtt, who)

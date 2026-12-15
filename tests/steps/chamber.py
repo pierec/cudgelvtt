@@ -1050,6 +1050,67 @@ class Chamber:
             hidden,
         )
 
+    def hold_paints(self) -> None:
+        self._eval(
+            """() => {
+              if (!globalThis.__gifPaintHold) {
+                const state = {
+                  held: false,
+                  queue: [],
+                  nextId: -1,
+                  resumeAt: 0,
+                  native: window.requestAnimationFrame.bind(window),
+                  nativeCancel: window.cancelAnimationFrame.bind(window),
+                };
+                globalThis.__gifPaintHold = state;
+                window.requestAnimationFrame = (callback) => {
+                  if (state.held) {
+                    const id = state.nextId--;
+                    state.queue.push({ id, callback });
+                    return id;
+                  }
+                  return state.native(callback);
+                };
+                window.cancelAnimationFrame = (id) => {
+                  if (id < 0) {
+                    const index = state.queue.findIndex((entry) => entry.id === id);
+                    if (index >= 0) state.queue.splice(index, 1);
+                  } else {
+                    state.nativeCancel(id);
+                  }
+                };
+              }
+              globalThis.__gifPaintHold.queue = [];
+              globalThis.__gifPaintHold.resumeAt = 0;
+              globalThis.__gifPaintHold.held = true;
+            }"""
+        )
+
+    def resume_paints(self) -> None:
+        self._eval(
+            """() => {
+              const state = globalThis.__gifPaintHold;
+              if (!state || !state.held) return;
+              state.held = false;
+              const queued = state.queue.splice(0);
+              const at = performance.now();
+              state.resumeAt = at;
+              for (const entry of queued) entry.callback(at);
+            }"""
+        )
+
+    def gif_frame_after_resume_interval(self) -> float | None:
+        result = self._eval(
+            """() => ({
+              resumeAt: globalThis.__gifPaintHold?.resumeAt || 0,
+              paints: (globalThis.__gifFramePaints || []).map((paint) => paint.at),
+            })"""
+        )
+        paints = [at for at in result["paints"] if at >= result["resumeAt"]] if result["resumeAt"] else []
+        if len(paints) < 2:
+            return None
+        return paints[1] - paints[0]
+
     def post_op(self, op: JSON) -> Reply:
         """Post one op through this tab's own session, as the member the page joined as."""
         response = self.context.request.post(
