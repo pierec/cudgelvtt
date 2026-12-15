@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-15
+
 ### Added
 
 - An image that takes its time to read shows a small marker you can move, label or delete while it arrives.
@@ -32,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Esc on the open list of who's here just closes it, sparing your half-drawn room, ruler and selection, and Esc in a field or the help leaves it open.
 - A picture still uploading now behaves like any other: it stays put when anyone reshapes its room, leaves with the room that is deleted, and snaps back when the server turns down your move.
 - When the disk refuses a few moves, the chamber writes its whole board down once it can, so a restart brings back the board as you left it.
+- You are no longer signed out early while your seat is still remembered.
 
 ## [1.9.0] - 2026-12-10
 
@@ -193,7 +196,8 @@ The doors creak open. One small binary, one shared board, and nothing standing b
 - For the keeper of the server: one self-contained binary with embedded storage, a plain config file, a quiet log, and optional Prometheus metrics.
 - The landing page, a chamber's door and the help name the version that is running, and so does `cudgelvtt --version`.
 
-[unreleased]: https://github.com/pierec/cudgel-vtt/compare/v1.9.0...HEAD
+[unreleased]: https://github.com/pierec/cudgel-vtt/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.10.0
 [1.9.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.9.0
 [1.8.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.8.0
 [1.7.0]: https://github.com/pierec/cudgel-vtt/releases/tag/v1.7.0
