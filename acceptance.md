@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 852/852. Scenarios passing: 1686/1686.
+IDs green: 855/855. Scenarios passing: 1690/1690.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -418,6 +418,9 @@ IDs green: 852/852. Scenarios passing: 1686/1686.
 | PER-7 | GREEN | 1 | http |
 | PER-7b | GREEN | 1 | http |
 | PER-7c | GREEN | 1 | http |
+| PER-8 | GREEN | 1 | http |
+| PER-8b | GREEN | 1 | http |
+| PER-8c | GREEN | 2 | http |
 | MEM-1 | GREEN | 1 | http |
 | MEM-1a | GREEN | 4 | http |
 | MEM-1b | GREEN | 3 | http |
@@ -1540,6 +1543,10 @@ IDs green: 852/852. Scenarios passing: 1686/1686.
 | per.feature | Unwritable ops at SIGTERM fail the exit status | PASS |
 | per.feature | Dropped ops alone leave the exit status 0 | PASS |
 | per.feature | An op refused with the full state is dropped | PASS |
+| per.feature | An older chamber upgrades before serving | PASS |
+| per.feature | A failed upgrade leaves other chambers available | PASS |
+| per.feature | An older chamber restored while serving waits for restart | PASS |
+| per.feature | An unsupported chamber format does not open | PASS |
 | pres.feature | Presence is empty after a restart | PASS |
 | pres.feature | The top bar counts connected members | PASS |
 | pres.feature | The roster starts closed | PASS |
