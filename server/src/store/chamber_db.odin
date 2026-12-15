@@ -852,16 +852,17 @@ write_meta :: proc(update: rawptr, key: string, value: Meta_Value) -> Ops_Write 
 // and the 10-to-11 migration adds them where an older build left none (ADR 0077, ADR 0079).
 @(private = "file")
 stored_scale :: proc(scale: Maybe(core.Scale)) -> string {
-	return marshal_stored(scale, context.temp_allocator)
+	return marshal_stored(stored_scale_value(scale), context.temp_allocator)
 }
 
 @(private = "file")
 scale_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (scale: Maybe(core.Scale), ok: bool) {
-	if json.unmarshal_string(text, &scale, allocator = allocator) != nil {
+	stored: Maybe(Stored_Scale)
+	if json.unmarshal_string(text, &stored, allocator = allocator) != nil {
 		return nil, false
 	}
 
-	return scale, true
+	return core_scale_value(stored), true
 }
 
 @(private = "file")

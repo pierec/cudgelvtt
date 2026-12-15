@@ -29,7 +29,7 @@ Poi_Shape :: enum {
 }
 
 // A POI's optional symbol ([OBJ-15c]). No value means "none": a POI without an icon carries no
-// `icon`, and `omitempty` never omits an enum's zero value (ADR 0064).
+// `icon` on the wire or in storage, which a zero enum value cannot say (ADR 0064).
 Poi_Icon :: enum {
 	circle,
 	square,
@@ -85,8 +85,8 @@ Room_Props :: struct {
 	shape:    Room_Shape,
 	label:    string,
 	color:    string,
-	points:   Maybe([]Vertex) `json:",omitempty"`,
-	label_at: Maybe(Label_Offset) `json:",omitempty"`,
+	points:   Maybe([]Vertex),
+	label_at: Maybe(Label_Offset),
 }
 
 Hex_Orientation :: enum {
@@ -98,7 +98,7 @@ Hex_Props :: struct {
 	orientation: Hex_Orientation,
 	label:       string,
 	color:       string,
-	label_at:    Maybe(Label_Offset) `json:",omitempty"`,
+	label_at:    Maybe(Label_Offset),
 }
 
 // A room's props plus an optional `icon` ([OBJ-15c]); a separate type since the kinds diverge (ADR 0035).
@@ -106,9 +106,9 @@ Poi_Props :: struct {
 	shape:    Poi_Shape,
 	label:    string,
 	color:    string,
-	points:   Maybe([]Vertex) `json:",omitempty"`,
-	label_at: Maybe(Label_Offset) `json:",omitempty"`,
-	icon:     Maybe(Poi_Icon) `json:",omitempty"`,
+	points:   Maybe([]Vertex),
+	label_at: Maybe(Label_Offset),
+	icon:     Maybe(Poi_Icon),
 }
 
 // A Free end, relative to the line's anchor ([OBJ-14]).
@@ -163,9 +163,9 @@ Line_Props :: struct {
 	color:       string,
 	label:       string,
 	points:      []Line_End,
-	bends:       []Line_Bend `json:",omitempty"`,
-	label_at:    Maybe(Label_Offset) `json:",omitempty"`,
-	decorations: []Line_Decoration `json:",omitempty"`,
+	bends:       []Line_Bend,
+	label_at:    Maybe(Label_Offset),
+	decorations: []Line_Decoration,
 }
 
 // The set a line's listed decorations name, and whether they name each value at most once ([OPS-13]).
@@ -205,9 +205,9 @@ Frame_Props :: struct {
 	dash:         Line_Dash,
 	color:        string,
 	label:        string,
-	label_at:     Maybe(Label_Offset) `json:",omitempty"`,
-	square_scale: Maybe(Scale) `json:",omitempty"`,
-	hex_scale:    Maybe(Scale) `json:",omitempty"`,
+	label_at:     Maybe(Label_Offset),
+	square_scale: Maybe(Scale),
+	hex_scale:    Maybe(Scale),
 }
 
 Image_Props :: struct {
@@ -215,7 +215,7 @@ Image_Props :: struct {
 	natural_w: int,
 	natural_h: int,
 	label:     string,
-	label_at:  Maybe(Label_Offset) `json:",omitempty"`,
+	label_at:  Maybe(Label_Offset),
 }
 
 Note_Props :: struct {

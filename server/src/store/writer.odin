@@ -341,7 +341,7 @@ object_row :: proc(object: core.Object, allocator: runtime.Allocator) -> Object_
 		h      = object.h,
 		rot    = object.rot,
 		z      = object.z,
-		props  = marshal_stored(object.props, allocator),
+		props  = marshal_stored(stored_props(object.props, context.temp_allocator), allocator),
 	}
 }
 
@@ -383,7 +383,7 @@ Stored_Op :: struct {
 	op_id:   string `json:",omitempty"`,
 	type:    core.Op_Type,
 	seq:     Maybe(i64) `json:",omitempty"`,
-	object:  Maybe(core.Object) `json:",omitempty"`,
+	object:  Maybe(Stored_Object) `json:",omitempty"`,
 	id:      string `json:",omitempty"`,
 	kind:    Maybe(core.Object_Kind) `json:",omitempty"`,
 	patch:   Maybe(Stored_Patch) `json:",omitempty"`,
@@ -404,7 +404,7 @@ Stored_Effect :: union {
 @(private = "file")
 Stored_Line_Conversion :: struct {
 	id:     string,
-	points: []core.Line_End,
+	points: []Stored_Line_End,
 }
 
 @(private = "file")
@@ -418,8 +418,8 @@ Stored_Patch_Effect :: struct {
 Stored_Meta_Patch :: struct {
 	name:         Maybe(string) `json:",omitempty"`,
 	skull:        Maybe(bool) `json:",omitempty"`,
-	square_scale: Maybe(Maybe(core.Scale)) `json:",omitempty"`,
-	hex_scale:    Maybe(Maybe(core.Scale)) `json:",omitempty"`,
+	square_scale: Maybe(Maybe(Stored_Scale)) `json:",omitempty"`,
+	hex_scale:    Maybe(Maybe(Stored_Scale)) `json:",omitempty"`,
 }
 
 @(private = "file")
@@ -431,15 +431,19 @@ Stored_Patch :: struct {
 	h:      Maybe(f64) `json:",omitempty"`,
 	rot:    Maybe(f64) `json:",omitempty"`,
 	z:      Maybe(int) `json:",omitempty"`,
-	props:  core.Props `json:",omitempty"`,
+	props:  Stored_Props `json:",omitempty"`,
 }
 
 @(private = "file")
 stored_op :: proc(op: core.Op, effects: []core.Effect) -> Stored_Op {
-	stored := Stored_Op{op_id = op.op_id, type = op.type, object = op.object, id = op.id}
+		stored := Stored_Op{op_id = op.op_id, type = op.type, id = op.id}
+
+	if object, carried := op.object.?; carried {
+		stored.object = stored_object(object, context.temp_allocator)
+	}
 
 	if meta, listed := op.meta.?; listed {
-		stored.meta = Stored_Meta_Patch{name = meta.name, skull = meta.skull, square_scale = meta.square_scale, hex_scale = meta.hex_scale}
+		stored.meta = Stored_Meta_Patch{name = meta.name, skull = meta.skull, square_scale = listed_scale_stored(meta.square_scale), hex_scale = listed_scale_stored(meta.hex_scale)}
 	}
 
 	if patch, listed := op.patch.?; listed {
@@ -451,7 +455,7 @@ stored_op :: proc(op: core.Op, effects: []core.Effect) -> Stored_Op {
 	for effect, index in effects {
 		switch change in effect.change {
 		case core.Line_Conversion:
-			stored.effects[index] = Stored_Line_Conversion{effect.id, change.points}
+			stored.effects[index] = Stored_Line_Conversion{effect.id, line_ends_stored(change.points, context.temp_allocator)}
 
 		case core.Object_Patch:
 			stored.effects[index] = Stored_Patch_Effect{effect.id, stored_patch(change)}
@@ -475,8 +479,17 @@ stored_op :: proc(op: core.Op, effects: []core.Effect) -> Stored_Op {
 }
 
 @(private = "file")
+listed_scale_stored :: proc(scale: Maybe(Maybe(core.Scale))) -> Maybe(Maybe(Stored_Scale)) {
+	if listed, is_listed := scale.?; is_listed {
+		return Maybe(Stored_Scale)(stored_scale_value(listed))
+	}
+
+	return nil
+}
+
+@(private = "file")
 stored_patch :: proc(patch: core.Object_Patch) -> Stored_Patch {
-	return Stored_Patch{patch.parent, patch.x, patch.y, patch.w, patch.h, patch.rot, patch.z, patch.props}
+	return Stored_Patch{patch.parent, patch.x, patch.y, patch.w, patch.h, patch.rot, patch.z, stored_props(patch.props, context.temp_allocator)}
 }
 
 // The stored types are all marshallable, so only running out of memory can fail here.

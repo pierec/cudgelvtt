@@ -30,9 +30,9 @@ stored_props_keep_every_float :: proc(t: ^testing.T) {
 		vertices := []core.Vertex{{entry.value, entry.value}}
 		ends := []core.Line_End{core.Free_End{entry.value, entry.value}, core.Attached_End{"r1"}}
 
-		room_text := marshal_stored(core.Props(core.Room_Props{shape = .poly, points = vertices}), context.temp_allocator)
+		room_text := marshal_stored(stored_props(core.Props(core.Room_Props{shape = .poly, points = vertices}), context.temp_allocator), context.temp_allocator)
 		bends := []core.Line_Bend{{entry.value, entry.value}}
-		line_text := marshal_stored(core.Props(core.Line_Props{points = ends, bends = bends}), context.temp_allocator)
+		line_text := marshal_stored(stored_props(core.Props(core.Line_Props{points = ends, bends = bends}), context.temp_allocator), context.temp_allocator)
 
 		testing.expect(t, strings.contains(room_text, fmt.tprintf(`"y":%s}`, entry.text)), room_text)
 		testing.expect(t, strings.contains(line_text, strings.concatenate({`"bends":[{"dx":`, entry.text, `,`}, context.temp_allocator)), line_text)
@@ -58,7 +58,7 @@ stored_props_read_back_bit_for_bit :: proc(t: ^testing.T) {
 		}
 
 		bends := []core.Line_Bend{{entry.value, 0}}
-		text := marshal_stored(core.Props(core.Line_Props{bends = bends}), context.temp_allocator)
+		text := marshal_stored(stored_props(core.Props(core.Line_Props{bends = bends}), context.temp_allocator), context.temp_allocator)
 		line, ok := object_from_row(Object_Row{id = "c1", kind = .line, props = text}, context.temp_allocator)
 		testing.expect(t, ok, text)
 		testing.expect_value(t, transmute(u64)line.props.(core.Line_Props).bends[0].dx, transmute(u64)entry.value)
@@ -88,7 +88,7 @@ lines_stored_before_decorations_load_undecorated :: proc(t: ^testing.T) {
 
 	testing.expect(t, ok, text)
 	testing.expect(t, line.props.(core.Line_Props).decorations == nil)
-	testing.expect(t, !strings.contains(marshal_stored(line.props, context.temp_allocator), `"decorations"`))
+	testing.expect(t, !strings.contains(marshal_stored(stored_props(line.props, context.temp_allocator), context.temp_allocator), `"decorations"`))
 }
 
 @(test)
@@ -101,5 +101,5 @@ stored_decorations_load_in_enum_order_without_unknown_values :: proc(t: ^testing
 	testing.expect_value(t, len(decorations), 2)
 	testing.expect_value(t, decorations[0], core.Line_Decoration.double)
 	testing.expect_value(t, decorations[1], core.Line_Decoration.crossed)
-	testing.expect(t, strings.contains(marshal_stored(line.props, context.temp_allocator), `"decorations":["double","crossed"]`))
+	testing.expect(t, strings.contains(marshal_stored(stored_props(line.props, context.temp_allocator), context.temp_allocator), `"decorations":["double","crossed"]`))
 }
