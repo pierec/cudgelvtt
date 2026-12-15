@@ -126,13 +126,19 @@ a_created_chamber_persists_the_skull :: proc(t: ^testing.T) {
 }
 
 @(test)
-a_meta_write_gives_a_chamber_without_a_skull_key_one :: proc(t: ^testing.T) {
+the_upgrade_gives_a_chamber_without_a_skull_key_one :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "skull-legacy")
 	defer os.remove_all(root)
 	defer writer_release(&store.writer)
 
 	db_path := created_chamber_db(t, &store, "AAAAAAAA")
-	expect_raw_exec(t, db_path, "DELETE FROM meta WHERE key = 'skull'")
+	obliterate_to_model_version_9(t, db_path)
+
+	// Before the sweep the runtime gate refuses the older stamp outright.
+	_, refused := loaded_chamber(&store, "AAAAAAAA")
+	testing.expect_value(t, refused, core.Chamber_Load.failed)
+
+	testing.expect(t, upgrade_chambers(&store))
 
 	legacy, outcome := loaded_chamber(&store, "AAAAAAAA")
 	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
@@ -193,7 +199,7 @@ a_meta_write_stores_and_clears_the_scales :: proc(t: ^testing.T) {
 }
 
 @(test)
-a_chamber_stored_before_scales_loads_without_them_until_a_meta_write :: proc(t: ^testing.T) {
+a_chamber_stored_before_scales_loads_without_them_after_the_upgrade :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "scales-legacy")
 	defer os.remove_all(root)
 	defer writer_release(&store.writer)
@@ -201,6 +207,9 @@ a_chamber_stored_before_scales_loads_without_them_until_a_meta_write :: proc(t: 
 	db_path := created_chamber_db(t, &store, "AAAAAAAA")
 	expect_raw_exec(t, db_path, "UPDATE meta SET value = 1 WHERE key = 'skull'")
 	expect_raw_exec(t, db_path, "DELETE FROM meta WHERE key IN ('square_scale', 'hex_scale')")
+	expect_raw_exec(t, db_path, "PRAGMA user_version = 10")
+
+	testing.expect(t, upgrade_chambers(&store))
 
 	legacy, outcome := loaded_chamber(&store, "AAAAAAAA")
 	testing.expect_value(t, outcome, core.Chamber_Load.loaded)
@@ -676,7 +685,7 @@ a_lost_batch_leaves_the_stored_seq_unchanged :: proc(t: ^testing.T) {
 }
 
 @(test)
-a_created_database_records_model_version_10 :: proc(t: ^testing.T) {
+a_created_database_records_model_version_11 :: proc(t: ^testing.T) {
 	store, root := scratch_store(t, "model-version")
 	defer os.remove_all(root)
 
@@ -690,7 +699,7 @@ a_created_database_records_model_version_10 :: proc(t: ^testing.T) {
 	defer sqlite3_finalize(statement)
 	testing.expect_value(t, sqlite3_prepare_v2(db, "PRAGMA user_version", -1, &statement, nil), c.int(SQLITE_OK))
 	testing.expect_value(t, sqlite3_step(statement), c.int(SQLITE_ROW))
-	testing.expect_value(t, sqlite3_column_int64(statement, 0), i64(10))
+	testing.expect_value(t, sqlite3_column_int64(statement, 0), i64(11))
 }
 
 @(test)
@@ -1377,8 +1386,9 @@ expect_same_object :: proc(t: ^testing.T, loaded: core.Object, expected: core.Ob
 		testing.expect_value(t, line.label, props.label)
 		testing.expect_value(t, line.label_at, props.label_at)
 		testing.expect_value(t, len(line.points), len(props.points))
-		testing.expect_value(t, line.points[0].(core.Free_End), props.points[0].(core.Free_End))
-		testing.expect_value(t, line.points[1].(core.Attached_End).object, props.points[1].(core.Attached_End).object)
+		for end, index in props.points {
+			testing.expect_value(t, line.points[index], end)
+		}
 
 	case core.Image_Props:
 		testing.expect_value(t, loaded.props.(core.Image_Props), props)
@@ -1462,16 +1472,6 @@ an_image_stored_without_a_label_loads_with_an_empty_label :: proc(t: ^testing.T)
 
 	testing.expect(t, ok)
 	testing.expect_value(t, object.props.(core.Image_Props), core.Image_Props{"abc.png", 300, 200, "", nil})
-}
-
-@(test)
-a_note_stored_without_wrap_loads_wrapped :: proc(t: ^testing.T) {
-	row := Object_Row{id = "scrap", kind = .note, w = 30, h = 40, props = `{"text":"Scrap","color":"#ffd966","size":14}`}
-
-	object, ok := object_from_row(row, context.temp_allocator)
-
-	testing.expect(t, ok)
-	testing.expect_value(t, object.props.(core.Note_Props), core.Note_Props{"Scrap", "#ffd966", 14, true})
 }
 
 @(test)

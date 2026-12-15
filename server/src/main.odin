@@ -50,6 +50,12 @@ main :: proc() {
 	chamber_store: store.Store
 	store.store_init(&chamber_store, config.data_dir)
 	chamber_store.read_busy_timeout_ms = LOAD_BUSY_TIMEOUT_MS
+
+	// [PER-8]: older chamber databases are upgraded before either listener opens.
+	if !store.upgrade_chambers(&chamber_store) {
+		exit_with("data_dir_unreadable", {"data_dir", config.data_dir})
+	}
+
 	store.writer_start(&chamber_store, config.flush_interval_seconds, config.op_log_retain_bytes)
 
 	residency := core.Residency {

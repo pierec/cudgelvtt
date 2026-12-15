@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A file the board cannot take now says so instead of vanishing.
+- Chambers left behind by older releases are brought up to date on the way in, before the doors open; a chamber from a newer release is left untouched and turned away at the door.
 
 ### Fixed
 

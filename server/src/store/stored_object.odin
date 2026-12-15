@@ -14,10 +14,10 @@ Stored_Line_End :: struct {
 	object: Maybe(string),
 }
 
-// Lines stored before [OBJ-14] gained a weight, a dash and bends carry a `width` and a `route`, which
-// are ignored: such a line loads `fine`, `solid` and without bends (ADR 0049). Lines stored before
-// it gained decorations lack them and load undecorated, and a decoration this build does not know
-// is left out (ADR 0057).
+// At format 11 every line carries its `weight` and `dash` (ADR 0079): the 10-to-11 migration
+// gave older lines the fine/solid reading they loaded under before (ADR 0049). Lines stored
+// before decorations existed lack them and load undecorated, and a decoration this build does
+// not know is left out (ADR 0057).
 @(private = "file")
 Stored_Line_Props :: struct {
 	weight:      core.Line_Weight,
@@ -40,15 +40,6 @@ Stored_Poi_Props :: struct {
 	points:   Maybe([]core.Vertex),
 	label_at: Maybe(core.Label_Offset),
 	icon:     string,
-}
-
-// Notes stored before [OBJ-9] gained `wrap` lack it and were drawn wrapped (ADR 0046).
-@(private = "file")
-Stored_Note_Props :: struct {
-	text:  string,
-	color: string,
-	size:  int,
-	wrap:  Maybe(bool),
 }
 
 @(private)
@@ -82,7 +73,7 @@ props_from_stored :: proc(kind: core.Object_Kind, text: string, allocator: runti
 		return unmarshal_props(core.Image_Props, text, allocator)
 
 	case .note:
-		return note_props_from_stored(text, allocator)
+		return unmarshal_props(core.Note_Props, text, allocator)
 
 	case .frame:
 		return unmarshal_props(core.Frame_Props, text, allocator)
@@ -165,12 +156,3 @@ poi_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (pr
 	return poi, true
 }
 
-@(private = "file")
-note_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (props: core.Props, ok: bool) {
-	stored: Stored_Note_Props
-	if json.unmarshal_string(text, &stored, allocator = allocator) != nil {
-		return nil, false
-	}
-
-	return core.Note_Props{stored.text, stored.color, stored.size, stored.wrap.? or_else true}, true
-}

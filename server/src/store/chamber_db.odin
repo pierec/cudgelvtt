@@ -30,7 +30,7 @@ SQLITE_OPEN_READONLY :: 0x00000001
 SQLITE_OPEN_READWRITE :: 0x00000002
 SQLITE_PRIMARY_RESULT_MASK :: 0xff
 
-MODEL_VERSION :: 10
+MODEL_VERSION :: 11
 OP_LOG_MIN_SLACK_BYTES :: 65536
 OP_LOG_INTEGER_FIELD_BYTES :: 8
 CREATE_OPS_TABLE :: "CREATE TABLE ops (seq INTEGER PRIMARY KEY, op_id TEXT NOT NULL, client_id TEXT NOT NULL, type TEXT NOT NULL, payload TEXT NOT NULL, ts INTEGER NOT NULL, size INTEGER)"
@@ -92,6 +92,9 @@ Ops_Write :: enum {
 @(private = "file")
 Meta_Key :: enum {
 	name,
+	skull,
+	square_scale,
+	hex_scale,
 	obol_hash,
 	salt,
 	seq,
@@ -137,7 +140,7 @@ write_chamber_db :: proc(path: string, chamber: core.Stored_Chamber) -> bool {
 	return true
 }
 
-// Records MODEL_VERSION in a database that is created at it or upgraded to it (ADR 0011).
+// Records MODEL_VERSION in a database that is created at it or upgraded to it (ADR 0079).
 @(private)
 model_version_pragma :: proc() -> cstring {
 	return fmt.ctprintf("PRAGMA user_version = %d", MODEL_VERSION)
@@ -152,6 +155,10 @@ read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: 
 	}
 
 	sqlite3_busy_timeout(db, busy_timeout_ms)
+
+	if !model_version_current(db) {
+		return false
+	}
 
 	statement: rawptr
 	defer sqlite3_finalize(statement)
@@ -178,12 +185,15 @@ read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: 
 
 		case "skull":
 			chamber.meta.skull = sqlite3_column_int64(statement, 1) != 0
+			found += {.skull}
 
 		case "square_scale":
 			chamber.meta.square_scale = scale_from_stored(column_string(statement, 1), allocator) or_return
+			found += {.square_scale}
 
 		case "hex_scale":
 			chamber.meta.hex_scale = scale_from_stored(column_string(statement, 1), allocator) or_return
+			found += {.hex_scale}
 
 		case "obol_hash":
 			column_blob_into(statement, 1, chamber.obol_hash[:]) or_return
@@ -213,6 +223,10 @@ read_applied_ops :: proc(path: string, since: time.Time, allocator: runtime.Allo
 	}
 
 	sqlite3_busy_timeout(db, busy_timeout_ms)
+
+	if !model_version_current(db) {
+		return nil, false
+	}
 
 	statement: rawptr
 	defer sqlite3_finalize(statement)
@@ -263,6 +277,10 @@ read_objects :: proc(path: string, allocator: runtime.Allocator, busy_timeout_ms
 
 	sqlite3_busy_timeout(db, busy_timeout_ms)
 
+	if !model_version_current(db) {
+		return nil, false
+	}
+
 	statement: rawptr
 	defer sqlite3_finalize(statement)
 
@@ -285,7 +303,7 @@ read_objects :: proc(path: string, allocator: runtime.Allocator, busy_timeout_ms
 	}
 }
 
-@(private = "file")
+@(private)
 object_from_columns :: proc(statement: rawptr, allocator: runtime.Allocator) -> (object: core.Object, ok: bool) {
 	row := Object_Row {
 		id     = strings.clone(column_string(statement, 0), allocator),
@@ -368,7 +386,7 @@ Op_Statements :: struct {
 }
 
 // The running total of the op log's bytes in `meta`, as the write found it (ADR 0072). It is stale
-// when missing, as after an upgrade, or when it was counted at a seq other than the chamber's, as
+// when missing, as after the 9-to-10 upgrade dropped it, or when it was counted at a seq other than the chamber's, as
 // after an older build wrote.
 @(private = "file")
 Op_Log_Total :: struct {
@@ -381,8 +399,8 @@ Op_Log_Total :: struct {
 write_ops_transaction :: proc(db: rawptr, batch: []Pending_Op, state: ^Pending_State, op_log_retain_bytes: int, now: time.Time) -> (write: Ops_Write, truncated: int, reason: string) {
 	statements: Op_Statements
 
-	write, truncated = write_batch(db, &statements, batch, state, op_log_retain_bytes, now)
-	if write != .written {
+	write, truncated, reason = write_batch(db, &statements, batch, state, op_log_retain_bytes, now)
+	if write != .written && reason == "" {
 		reason = strings.clone(string(sqlite3_errmsg(db)), context.temp_allocator)
 	}
 
@@ -393,7 +411,7 @@ write_ops_transaction :: proc(db: rawptr, batch: []Pending_Op, state: ^Pending_S
 // A full state replaces the stored projection and the ops' rows follow it: an op at or below the
 // state's seq is already in the state and adds its row only, and a later one also applies its change.
 @(private = "file")
-write_batch :: proc(db: rawptr, statements: ^Op_Statements, batch: []Pending_Op, state: ^Pending_State, op_log_retain_bytes: int, now: time.Time) -> (write: Ops_Write, truncated: int) {
+write_batch :: proc(db: rawptr, statements: ^Op_Statements, batch: []Pending_Op, state: ^Pending_State, op_log_retain_bytes: int, now: time.Time) -> (write: Ops_Write, truncated: int, reason: string) {
 	if write = exec_write(db, "PRAGMA synchronous = NORMAL"); write != .written {
 		return
 	}
@@ -402,12 +420,19 @@ write_batch :: proc(db: rawptr, statements: ^Op_Statements, batch: []Pending_Op,
 		return
 	}
 
-	if write = upgrade_chamber_db(db); write != .written {
-		return
+	// [PER-8c]: a writer never migrates or writes a database at another version; the startup
+	// sweep (ADR 0079) is the only upgrade path, so one restored mid-run waits for a restart.
+	version, read := read_model_version(db)
+	if read != SQLITE_OK {
+		return ops_write_failure(read), 0, ""
+	}
+	if version != MODEL_VERSION {
+		reason = fmt.tprintf("unsupported chamber database version %d, expected %d", version, MODEL_VERSION)
+		return .permanent_failure, 0, reason
 	}
 
 	if prepared := prepare_op_statements(db, statements); prepared != SQLITE_OK {
-		return ops_write_failure(prepared), 0
+		return ops_write_failure(prepared), 0, ""
 	}
 
 	total: Op_Log_Total
@@ -447,7 +472,7 @@ write_batch :: proc(db: rawptr, statements: ^Op_Statements, batch: []Pending_Op,
 		return
 	}
 
-	return exec_write(db, "COMMIT"), truncated
+	return exec_write(db, "COMMIT"), truncated, ""
 }
 
 // [PER-4e]: the stored bytes of each field [PER-2] records, its seq and timestamp at 8 bytes each.
@@ -823,7 +848,8 @@ write_meta :: proc(update: rawptr, key: string, value: Meta_Value) -> Ops_Write 
 }
 
 // A chamber scale's `meta` row holds the scale as JSON text, or `null` when it is unset, since
-// `value` refuses SQL NULL. A chamber stored before scales has no such row and reads as unset (ADR 0077).
+// `value` refuses SQL NULL. Every format-11 database carries both rows: creation writes them,
+// and the 10-to-11 migration adds them where an older build left none (ADR 0077, ADR 0079).
 @(private = "file")
 stored_scale :: proc(scale: Maybe(core.Scale)) -> string {
 	return marshal_stored(scale, context.temp_allocator)
@@ -864,14 +890,14 @@ step_write :: proc(statement: rawptr) -> Ops_Write {
 	return .written
 }
 
-@(private = "file")
+@(private)
 // An empty Odin string has no data pointer, which SQLite would bind as NULL rather than ''.
 bind_text :: proc(statement: rawptr, index: c.int, text: string) {
 	data := raw_data(text) if len(text) > 0 else transmute([^]byte)cstring("")
 	sqlite3_bind_text(statement, index, data, c.int(len(text)), nil)
 }
 
-@(private = "file")
+@(private)
 column_string :: proc(statement: rawptr, column: c.int) -> string {
 	text := sqlite3_column_text(statement, column)
 	return string(text[:sqlite3_column_bytes(statement, column)])
@@ -891,7 +917,7 @@ column_blob_into :: proc(statement: rawptr, column: c.int, target: []byte) -> bo
 	return true
 }
 
-@(private = "file")
+@(private)
 exec :: proc(db: rawptr, sql: cstring) -> bool {
 	return sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK
 }
