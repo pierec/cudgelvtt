@@ -1,6 +1,6 @@
 # 0079. Upgrade chamber databases before serving
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
 
 ## Context
