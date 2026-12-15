@@ -2348,6 +2348,17 @@ Feature: User interface
     Then Alice's canvas keeps red at the center of "Motion" for 0.8 seconds
     And Alice's canvas shows green at the center of "Motion" within 1400 ms
 
+  @UI-96j @ui
+  Scenario: After a paint stall a GIF keeps its cadence
+    Given Alice records decoded GIF frame paints
+    And Alice uploaded the infinite 200 ms red-green-blue GIF fixture
+    And an image "Motion" referencing that upload at (40, 40) sized 64 by 64
+    Then Alice's canvas shows red at the center of "Motion"
+    When Alice's paints are held
+    And 1.5 seconds pass
+    And Alice's held paints resume
+    Then Alice's decoded GIF frame after her paints resume lasts at least 100 ms
+
   @UI-96g @ui
   Scenario Outline: GIF animation keeps its static fallback
     Given Alice's GIF decoding fails as "<failure>"
