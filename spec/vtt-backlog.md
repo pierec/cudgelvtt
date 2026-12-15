@@ -15,3 +15,5 @@ List what is left with `grep '| todo$' spec/vtt-backlog.md`.
 - 2026-12-14 | flake | `ui.feature`: The popover opens below a wrapped tool bar | failed, then passed on retry | todo
 - 2026-12-14 | bug | PER-7 | connection threads keep serving during `writer_stop`, so an op acknowledged after the writer's last pass is never written or counted (`server/src/main.odin`, `server/src/store/writer.odin`) | todo
 - 2026-12-14 | chore | PER-2c | no metric says a chamber's storage is behind memory; a gauge would let an operator alert on it | todo
+- 2026-12-15 | flake | `ui.feature`: A double-click on the legend keeps the note edit | failed, then passed on retry | todo
+- 2026-12-15 | flake | `ui.feature`: Another copy restarts the confirmation | failed, then passed on retry | todo
