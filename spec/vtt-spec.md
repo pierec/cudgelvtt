@@ -2,7 +2,7 @@
 
 Working title: **cudgelvtt** ("cudgel" as a crude, yet effective tool).
 
-Status: v0.136.
+Status: v0.137.
 Sections carry stable codes (`§ROOM`); normative statements carry stable IDs prefixed by their section code (`[ROOM-3]`).
 MUST / SHOULD / MAY follow RFC-2119.
 Interface technologies (HTTP, SSE, JSON) are normative; everything else is behavior.
@@ -723,6 +723,9 @@ Undo is a client feature built on the `revert` op: each seat keeps its own steps
 - [PER-7] On SIGTERM the server closes its streams and storage and exits with status 0 once every acknowledged op is written.
 - [PER-7b] If acknowledged ops still cannot be written when the server stops, it logs at error, once per affected chamber, the chamber's id and how many of its ops were lost, and exits with a non-zero status.
 - [PER-7c] [PER-7b] counts only ops still waiting to be written at the stop: a chamber whose full state ([PER-2c]) still cannot be written, with no such op, does not make the exit status non-zero, though storage then lacks what its dropped ops changed.
+- [PER-8] Before either listener opens, the server attempts to upgrade every chamber database in a supported older format, starting with version 9, the first released format.
+- [PER-8b] An upgrade changes a chamber database and records the new version in one transaction; if the upgrade fails, none of its changes take effect, and the server continues startup.
+- [PER-8c] Once the server is serving, an existing chamber database is read or written only if its format version matches the build's; an open that finds another version fails and does not attempt an upgrade.
 
 ## MEM — Resource limits & eviction
 
