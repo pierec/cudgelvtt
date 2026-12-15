@@ -1,6 +1,6 @@
 # Acceptance matrix (generated)
 
-IDs green: 855/855. Scenarios passing: 1690/1690.
+IDs green: 856/856. Scenarios passing: 1691/1691.
 
 | ID | Status | Scenarios | Layers |
 |----|--------|-----------|--------|
@@ -835,6 +835,7 @@ IDs green: 855/855. Scenarios passing: 1690/1690.
 | UI-96g | GREEN | 1 | ui |
 | UI-96h | GREEN | 1 | ui |
 | UI-96i | GREEN | 2 | ui |
+| UI-96j | GREEN | 1 | ui |
 | UI-97 | GREEN | 7 | ui |
 | UI-97b | GREEN | 4 | ui |
 | UI-97c | GREEN | 1 | ui |
@@ -2082,6 +2083,7 @@ IDs green: 855/855. Scenarios passing: 1690/1690.
 | ui.feature | A single-frame GIF stays still | PASS |
 | ui.feature | An off-screen GIF starts a fresh run on return | PASS |
 | ui.feature | A hidden page resumes the same GIF run | PASS |
+| ui.feature | After a paint stall a GIF keeps its cadence | PASS |
 | ui.feature | GIF animation keeps its static fallback | PASS |
 | ui.feature | A later GIF decode failure freezes the last frame | PASS |
 | ui.feature | An image shows its label below its box | PASS |
