@@ -290,8 +290,9 @@ def stamp_format(path: Path, version: int) -> None:
 
 
 def force_upgrade_failure(path: Path) -> None:
-    """Make every upgrade of this database fail midway: the size column the 9-to-10 step adds is already
-    there, and filling in a missing scale row is refused. The upgrade's transaction must roll both back."""
+    """Make every upgrade of this database fail midway: a trigger refuses every insert into `meta`,
+    so filling in a missing scale row fails after earlier steps (such as the size-column ALTER) have
+    run. The upgrade's transaction must roll all of it back."""
     rewrite_chamber_database(
         path,
         [
