@@ -88,8 +88,8 @@ another_chambers_obol_at_a_chambers_path_is_refused_for_the_paths_chamber :: pro
 	counted_draws = 0
 	keep, keep_rejection := create_chamber(&chambers, nil, context.temp_allocator)
 	hall, hall_rejection := create_chamber(&chambers, nil, context.temp_allocator)
-	testing.expect_value(t, keep_rejection, Rejection.none)
-	testing.expect_value(t, hall_rejection, Rejection.none)
+	testing.expect_value(t, keep_rejection, Creation_Rejection.none)
+	testing.expect_value(t, hall_rejection, Creation_Rejection.none)
 	testing.expect(t, keep.id != hall.id)
 	clear(&activity_records)
 
@@ -123,8 +123,8 @@ only_a_members_first_and_last_connections_are_reported :: proc(t: ^testing.T) {
 	alice := Client{chamber.id, "client-a", "Al \"the bold\""}
 
 	clear(&activity_records)
-	_, first, _ := subscribe(&chambers, chamber, alice, Event_Sink{}, context.temp_allocator)
-	_, second, _ := subscribe(&chambers, chamber, alice, Event_Sink{}, context.temp_allocator)
+	_, first, _ := subscribe(&chambers, chamber.id, alice, Event_Sink{}, context.temp_allocator)
+	_, second, _ := subscribe(&chambers, chamber.id, alice, Event_Sink{}, context.temp_allocator)
 	unsubscribe(&chambers, first)
 
 	testing.expect_value(t, len(activity_records), 1)
@@ -160,7 +160,7 @@ a_connected_members_rename_is_reported_even_to_the_same_name :: proc(t: ^testing
 	sink_log: Sink_Log
 	sink_log.presence = make([dynamic]Presence_Update, context.temp_allocator)
 	alice := Client{chamber.id, "client-a", "Alice"}
-	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{user_data = &sink_log, deliver = record_event}, context.temp_allocator)
+	_, alice_sub, _ := subscribe(&chambers, chamber.id, alice, Event_Sink{user_data = &sink_log, deliver = record_event}, context.temp_allocator)
 
 	clear(&activity_records)
 	alicia, _ := rename_member(&chambers, alice, "Alicia", context.temp_allocator)
@@ -180,7 +180,7 @@ a_refused_rename_is_not_reported :: proc(t: ^testing.T) {
 	chamber := joined_chamber(t, &double, &chambers)
 	alice := Client{chamber.id, "client-a", "Alice"}
 	bob := Client{chamber.id, "client-b", "Bob"}
-	_, _, _ = subscribe(&chambers, chamber, alice, Event_Sink{}, context.temp_allocator)
+	_, _, _ = subscribe(&chambers, chamber.id, alice, Event_Sink{}, context.temp_allocator)
 
 	clear(&activity_records)
 	_, invalid := rename_member(&chambers, bob, "", context.temp_allocator)

@@ -23,7 +23,7 @@ Op_Parse_Failure :: enum {
 	unknown_kind,
 }
 
-handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.Client, request: ^httpd.Request, response: ^httpd.Response) {
+handle_ops :: proc(state: ^Web_State, chamber_id: string, client: core.Client, request: ^httpd.Request, response: ^httpd.Response) {
 	fields, read := read_json_object(request, response, state.chambers.quotas.op_payload_bytes)
 	if !read {
 		return
@@ -41,17 +41,7 @@ handle_ops :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.
 		return
 	}
 
-	chamber, loaded := core.hold_chamber(state.chambers, stored.id)
-	if !loaded {
-		respond_failure(response)
-		return
-	}
-
-	// A retry answers the seq it took before without applying again, so only a new seq counts.
-	seq_before := chamber.seq
-	seq, rejection := core.submit_op(state.chambers, chamber, client, op, age)
-	applied := chamber.seq != seq_before
-	core.release_chamber(state.chambers, chamber)
+	seq, applied, rejection := core.submit_op(state.chambers, chamber_id, client, op, age)
 
 	if applied {
 		count_applied_op()
@@ -267,7 +257,7 @@ parse_object :: proc(fields: json.Object) -> (object: core.Object, assign_z: boo
 	object.h = required_number(fields, "h", &ok)
 	object.rot = optional_number(fields, "rot", &ok).? or_else 0
 
-	z := optional_z(fields, &ok)
+	z := optional_integer(fields, "z", &ok)
 	object.z, assign_z = z.? or_else 0, z == nil
 
 	if !ok {
@@ -317,7 +307,7 @@ parse_object_patch :: proc(fields: json.Object, kind: core.Object_Kind) -> (patc
 	patch.w = optional_number(fields, "w", &ok)
 	patch.h = optional_number(fields, "h", &ok)
 	patch.rot = optional_number(fields, "rot", &ok)
-	patch.z = optional_z(fields, &ok)
+	patch.z = optional_integer(fields, "z", &ok)
 
 	if "props" in fields {
 		props_fields, is_object := fields["props"].(json.Object)
@@ -713,17 +703,6 @@ optional_integer :: proc(fields: json.Object, name: string, ok: ^bool) -> Maybe(
 	}
 
 	return required_integer(fields, name, ok)
-}
-
-// [OPS-19]: only the z an op carries is judged, never one already stored.
-@(private = "file")
-optional_z :: proc(fields: json.Object, ok: ^bool) -> Maybe(int) {
-	z := optional_integer(fields, "z", ok)
-	if carried, has_z := z.?; has_z {
-		ok^ &&= -core.Z_LIMIT <= carried && carried <= core.Z_LIMIT
-	}
-
-	return z
 }
 
 @(private = "file")

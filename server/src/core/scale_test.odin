@@ -32,7 +32,7 @@ a_new_chamber_has_no_scales :: proc(t: ^testing.T) {
 	testing.expect_value(t, double.created[0].meta.square_scale, nil)
 	testing.expect_value(t, double.created[0].meta.hex_scale, nil)
 
-	snapshot, _, _ := subscribe(&chambers, chamber, Client{chamber.id, "a", "A"}, Event_Sink{}, context.temp_allocator)
+	snapshot, _, _ := subscribe(&chambers, chamber.id, Client{chamber.id, "a", "A"}, Event_Sink{}, context.temp_allocator)
 
 	testing.expect_value(t, snapshot.meta.square_scale, nil)
 	testing.expect_value(t, snapshot.meta.hex_scale, nil)
@@ -47,9 +47,9 @@ a_meta_patch_sets_a_scale_with_its_unit_trimmed :: proc(t: ^testing.T) {
 	log: Sink_Log
 	log.ops = make([dynamic]Op_Applied, context.temp_allocator)
 	log.presence = make([dynamic]Presence_Update, context.temp_allocator)
-	_, subscriber, _ := subscribe(&chambers, chamber, client, Event_Sink{user_data = &log, deliver = record_event}, context.temp_allocator)
+	_, subscriber, _ := subscribe(&chambers, chamber.id, client, Event_Sink{user_data = &log, deliver = record_event}, context.temp_allocator)
 
-	seq, rejection := submit_op(&chambers, chamber, client, scale_op("op-1", square_scale = listing(Scale{5, "  ft  "})))
+	seq, _, rejection := submit_op(&chambers, chamber.id, client, scale_op("op-1", square_scale = listing(Scale{5, "  ft  "})))
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, seq.?, i64(1))
@@ -59,7 +59,7 @@ a_meta_patch_sets_a_scale_with_its_unit_trimmed :: proc(t: ^testing.T) {
 	testing.expect_value(t, log.ops[0].op.meta.?.hex_scale, nil)
 	testing.expect_value(t, double.changes[0].meta.?.square_scale, Scale{5, "ft"})
 
-	snapshot, later, _ := subscribe(&chambers, chamber, Client{chamber.id, "b", "B"}, Event_Sink{}, context.temp_allocator)
+	snapshot, later, _ := subscribe(&chambers, chamber.id, Client{chamber.id, "b", "B"}, Event_Sink{}, context.temp_allocator)
 	testing.expect_value(t, snapshot.meta.square_scale, Scale{5, "ft"})
 
 	unsubscribe(&chambers, later)
@@ -72,10 +72,10 @@ a_listed_nil_clears_one_scale_and_leaves_the_other :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	_, rejection := submit_op(&chambers, chamber, client, scale_op("set", listing(Scale{5, "ft"}), listing(Scale{6, "mi"})))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, scale_op("set", listing(Scale{5, "ft"}), listing(Scale{6, "mi"})))
 	testing.expect_value(t, rejection, Op_Rejection.none)
 
-	_, rejection = submit_op(&chambers, chamber, client, scale_op("clear", square_scale = listing(nil)))
+	_, _, rejection = submit_op(&chambers, chamber.id, client, scale_op("clear", square_scale = listing(nil)))
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, chamber.meta.square_scale, nil)
@@ -92,20 +92,20 @@ a_meta_patch_with_an_invalid_scale_changes_nothing :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	_, rejection := submit_op(&chambers, chamber, client, scale_op("set", square_scale = listing(Scale{5, "ft"})))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, scale_op("set", square_scale = listing(Scale{5, "ft"})))
 	testing.expect_value(t, rejection, Op_Rejection.none)
 
 	for invalid in INVALID_SCALES {
-		seq, square_rejection := submit_op(&chambers, chamber, client, scale_op("square", square_scale = listing(invalid)))
+		seq, _, square_rejection := submit_op(&chambers, chamber.id, client, scale_op("square", square_scale = listing(invalid)))
 		testing.expectf(t, square_rejection == .invalid_payload, "square scale %v was %v", invalid, square_rejection)
 		testing.expect(t, seq == nil)
 
-		_, hex_rejection := submit_op(&chambers, chamber, client, scale_op("hex", hex_scale = listing(invalid)))
+		_, _, hex_rejection := submit_op(&chambers, chamber.id, client, scale_op("hex", hex_scale = listing(invalid)))
 		testing.expectf(t, hex_rejection == .invalid_payload, "hex scale %v was %v", invalid, hex_rejection)
 	}
 
 	renamed_with_invalid := Op{op_id = "rename", type = .meta, meta = Meta_Patch{name = "Crypt", square_scale = listing(Scale{0, "ft"})}}
-	_, rejection = submit_op(&chambers, chamber, client, renamed_with_invalid)
+	_, _, rejection = submit_op(&chambers, chamber.id, client, renamed_with_invalid)
 
 	testing.expect_value(t, rejection, Op_Rejection.invalid_payload)
 	testing.expect_value(t, chamber.meta.name, DEFAULT_CHAMBER_NAME)
@@ -124,11 +124,11 @@ a_unit_is_counted_in_characters :: proc(t: ^testing.T) {
 	longest := strings.repeat("é", MAX_SCALE_UNIT_LENGTH, context.temp_allocator)
 	too_long := strings.repeat("é", MAX_SCALE_UNIT_LENGTH + 1, context.temp_allocator)
 
-	_, rejection := submit_op(&chambers, chamber, client, scale_op("longest", square_scale = listing(Scale{1, longest})))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, scale_op("longest", square_scale = listing(Scale{1, longest})))
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, chamber.meta.square_scale, Scale{1, longest})
 
-	_, rejection = submit_op(&chambers, chamber, client, scale_op("too-long", square_scale = listing(Scale{1, too_long})))
+	_, _, rejection = submit_op(&chambers, chamber.id, client, scale_op("too-long", square_scale = listing(Scale{1, too_long})))
 	testing.expect_value(t, rejection, Op_Rejection.invalid_payload)
 }
 
@@ -138,7 +138,7 @@ a_frame_carries_its_scales_with_their_units_trimmed :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	_, rejection := submit_op(&chambers, chamber, client, add_op("add", scaled_frame(uid("crypt"), square_scale = Scale{1.5, " m "})))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, add_op("add", scaled_frame(uid("crypt"), square_scale = Scale{1.5, " m "})))
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	stored := chamber.objects[uid("crypt")].props.(Frame_Props)
@@ -149,7 +149,7 @@ a_frame_carries_its_scales_with_their_units_trimmed :: proc(t: ^testing.T) {
 
 	props := stored
 	props.square_scale, props.hex_scale = nil, Scale{6, "\tmi"}
-	_, rejection = submit_op(&chambers, chamber, client, Op{op_id = "update", type = .update, id = uid("crypt"), kind = .frame, patch = Object_Patch{props = props}})
+	_, _, rejection = submit_op(&chambers, chamber.id, client, Op{op_id = "update", type = .update, id = uid("crypt"), kind = .frame, patch = Object_Patch{props = props}})
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	updated := chamber.objects[uid("crypt")].props.(Frame_Props)
@@ -164,15 +164,15 @@ a_frame_with_an_invalid_scale_is_rejected :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	_, rejection := submit_op(&chambers, chamber, client, add_op("add", scaled_frame(uid("crypt"), square_scale = Scale{1.5, "m"})))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, add_op("add", scaled_frame(uid("crypt"), square_scale = Scale{1.5, "m"})))
 	testing.expect_value(t, rejection, Op_Rejection.none)
 
 	for invalid in INVALID_SCALES {
-		_, added := submit_op(&chambers, chamber, client, add_op("add-invalid", scaled_frame(uid("ward"), hex_scale = invalid)))
+		_, _, added := submit_op(&chambers, chamber.id, client, add_op("add-invalid", scaled_frame(uid("ward"), hex_scale = invalid)))
 		testing.expectf(t, added == .invalid_payload, "adding hex scale %v was %v", invalid, added)
 
 		props := scaled_frame(uid("crypt"), square_scale = invalid).props
-		_, updated := submit_op(&chambers, chamber, client, Op{op_id = "update-invalid", type = .update, id = uid("crypt"), kind = .frame, patch = Object_Patch{props = props}})
+		_, _, updated := submit_op(&chambers, chamber.id, client, Op{op_id = "update-invalid", type = .update, id = uid("crypt"), kind = .frame, patch = Object_Patch{props = props}})
 		testing.expectf(t, updated == .invalid_payload, "updating to square scale %v was %v", invalid, updated)
 	}
 
@@ -197,7 +197,7 @@ a_chamber_stored_before_scales_loads_unchanged :: proc(t: ^testing.T) {
 	testing.expect_value(t, chamber.objects[uid("keep")].props.(Frame_Props), keep.props.(Frame_Props))
 	testing.expect_value(t, chamber.object_bytes, object_bytes(keep))
 
-	snapshot, subscriber, _ := subscribe(&chambers, chamber, Client{chamber.id, "a", "A"}, Event_Sink{}, context.temp_allocator)
+	snapshot, subscriber, _ := subscribe(&chambers, chamber.id, Client{chamber.id, "a", "A"}, Event_Sink{}, context.temp_allocator)
 	testing.expect_value(t, snapshot.meta, Chamber_Meta{name = "Old vault", skull = true})
 
 	unsubscribe(&chambers, subscriber)

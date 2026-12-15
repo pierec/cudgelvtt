@@ -27,9 +27,9 @@ a_revert_puts_back_a_moved_object_as_one_op :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("a"), 1, 2)))
-	moved, _ := submit_op(&chambers, chamber, client, move_op("op-2", uid("a"), 50, 60))
-	seq, rejection := submit_op(&chambers, chamber, client, revert_op("op-3", moved))
+	submit_op(&chambers, chamber.id, client, add_op("op-1", test_note(uid("a"), 1, 2)))
+	moved, _, _ := submit_op(&chambers, chamber.id, client, move_op("op-2", uid("a"), 50, 60))
+	seq, _, rejection := submit_op(&chambers, chamber.id, client, revert_op("op-3", moved))
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, seq.?, i64(3))
@@ -57,11 +57,11 @@ a_reverted_room_delete_re_adds_the_room_and_children_and_reattaches_lines :: pro
 	chamber, client := op_chamber(t, &double, &chambers)
 
 	for object in ([]Object{test_room(uid("hall"), 100, 100), parented_note(uid("scrap"), uid("hall"), 5, 6), test_line(uid("rope"), 300, 300, Free_End{0, 0}, Attached_End{uid("hall")})}) {
-		submit_op(&chambers, chamber, client, add_op(object.id, object))
+		submit_op(&chambers, chamber.id, client, add_op(object.id, object))
 	}
-	deleted, _ := submit_op(&chambers, chamber, client, delete_op("op-d", uid("hall")))
+	deleted, _, _ := submit_op(&chambers, chamber.id, client, delete_op("op-d", uid("hall")))
 
-	_, rejection := submit_op(&chambers, chamber, client, revert_op("op-r", deleted))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, revert_op("op-r", deleted))
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, chamber.objects[uid("scrap")].parent, uid("hall"))
@@ -83,16 +83,16 @@ a_revert_waits_for_the_change_in_its_way_to_be_reverted :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("a"), 1, 2)))
-	alices, _ := submit_op(&chambers, chamber, client, move_op("op-2", uid("a"), 50, 60))
-	bobs, _ := submit_op(&chambers, chamber, client, move_op("op-3", uid("a"), 70, 80))
+	submit_op(&chambers, chamber.id, client, add_op("op-1", test_note(uid("a"), 1, 2)))
+	alices, _, _ := submit_op(&chambers, chamber.id, client, move_op("op-2", uid("a"), 50, 60))
+	bobs, _, _ := submit_op(&chambers, chamber.id, client, move_op("op-3", uid("a"), 70, 80))
 
-	_, superseded := submit_op(&chambers, chamber, client, revert_op("op-4", alices))
+	_, _, superseded := submit_op(&chambers, chamber.id, client, revert_op("op-4", alices))
 	testing.expect_value(t, superseded, Op_Rejection.revert_superseded)
 	testing.expect_value(t, chamber.seq, i64(3))
 
-	submit_op(&chambers, chamber, client, revert_op("op-5", bobs))
-	_, rejection := submit_op(&chambers, chamber, client, revert_op("op-6", alices))
+	submit_op(&chambers, chamber.id, client, revert_op("op-5", bobs))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, revert_op("op-6", alices))
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, chamber.objects[uid("a")].x, 1)
@@ -104,11 +104,11 @@ a_revert_of_a_deleted_object_is_superseded :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("a"), 1, 2)))
-	moved, _ := submit_op(&chambers, chamber, client, move_op("op-2", uid("a"), 50, 60))
-	submit_op(&chambers, chamber, client, delete_op("op-3", uid("a")))
+	submit_op(&chambers, chamber.id, client, add_op("op-1", test_note(uid("a"), 1, 2)))
+	moved, _, _ := submit_op(&chambers, chamber.id, client, move_op("op-2", uid("a"), 50, 60))
+	submit_op(&chambers, chamber.id, client, delete_op("op-3", uid("a")))
 
-	_, rejection := submit_op(&chambers, chamber, client, revert_op("op-4", moved))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, revert_op("op-4", moved))
 
 	testing.expect_value(t, rejection, Op_Rejection.revert_superseded)
 	testing.expect(t, uid("a") not_in chamber.objects)
@@ -120,15 +120,15 @@ reverting_a_revert_puts_the_op_back_and_lets_it_be_reverted_again :: proc(t: ^te
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("a"), 1, 2)))
-	moved, _ := submit_op(&chambers, chamber, client, move_op("op-2", uid("a"), 50, 60))
-	undone, _ := submit_op(&chambers, chamber, client, revert_op("op-3", moved))
-	_, redone := submit_op(&chambers, chamber, client, revert_op("op-4", undone))
+	submit_op(&chambers, chamber.id, client, add_op("op-1", test_note(uid("a"), 1, 2)))
+	moved, _, _ := submit_op(&chambers, chamber.id, client, move_op("op-2", uid("a"), 50, 60))
+	undone, _, _ := submit_op(&chambers, chamber.id, client, revert_op("op-3", moved))
+	_, _, redone := submit_op(&chambers, chamber.id, client, revert_op("op-4", undone))
 
 	testing.expect_value(t, redone, Op_Rejection.none)
 	testing.expect_value(t, chamber.objects[uid("a")].x, 50)
 
-	_, again := submit_op(&chambers, chamber, client, revert_op("op-5", moved))
+	_, _, again := submit_op(&chambers, chamber.id, client, revert_op("op-5", moved))
 
 	testing.expect_value(t, again, Op_Rejection.none)
 	testing.expect_value(t, chamber.objects[uid("a")].x, 1)
@@ -140,10 +140,10 @@ a_seq_without_a_record_has_expired :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	renamed, _ := submit_op(&chambers, chamber, client, meta_op("op-1"))
+	renamed, _, _ := submit_op(&chambers, chamber.id, client, meta_op("op-1"))
 
-	_, of_meta := submit_op(&chambers, chamber, client, revert_op("op-2", renamed))
-	_, of_future := submit_op(&chambers, chamber, client, revert_op("op-3", 2))
+	_, _, of_meta := submit_op(&chambers, chamber.id, client, revert_op("op-2", renamed))
+	_, _, of_future := submit_op(&chambers, chamber.id, client, revert_op("op-3", 2))
 
 	testing.expect_value(t, of_meta, Op_Rejection.revert_expired)
 	testing.expect_value(t, of_future, Op_Rejection.revert_expired)
@@ -156,11 +156,11 @@ a_revert_removing_a_room_takes_its_children_and_frees_lines_to_it :: proc(t: ^te
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	added, _ := submit_op(&chambers, chamber, client, add_op("op-1", test_room(uid("hall"), 100, 100)))
-	submit_op(&chambers, chamber, client, add_op("op-2", parented_note(uid("scrap"), uid("hall"), 5, 6)))
-	submit_op(&chambers, chamber, client, add_op("op-3", test_line(uid("rope"), 300, 300, Free_End{0, 0}, Attached_End{uid("hall")})))
+	added, _, _ := submit_op(&chambers, chamber.id, client, add_op("op-1", test_room(uid("hall"), 100, 100)))
+	submit_op(&chambers, chamber.id, client, add_op("op-2", parented_note(uid("scrap"), uid("hall"), 5, 6)))
+	submit_op(&chambers, chamber.id, client, add_op("op-3", test_line(uid("rope"), 300, 300, Free_End{0, 0}, Attached_End{uid("hall")})))
 
-	_, rejection := submit_op(&chambers, chamber, client, revert_op("op-4", added))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, revert_op("op-4", added))
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect(t, uid("hall") not_in chamber.objects)
@@ -185,10 +185,10 @@ a_revert_removes_its_lines_before_what_they_attach_to :: proc(t: ^testing.T) {
 	gate := Object{id = uid("gate"), kind = .poi, w = 10, h = 10, props = Poi_Props{shape = .rect, color = "#000000"}}
 	pole := gate
 	pole.id = uid("pole")
-	submit_op(&chambers, chamber, client, add_op("op-1", gate))
-	added, _ := submit_op(&chambers, chamber, client, batch_op("op-2", add_op("", pole), add_op("", test_line(uid("a-rope"), 0, 0, Attached_End{uid("gate")}, Attached_End{uid("pole")}))))
+	submit_op(&chambers, chamber.id, client, add_op("op-1", gate))
+	added, _, _ := submit_op(&chambers, chamber.id, client, batch_op("op-2", add_op("", pole), add_op("", test_line(uid("a-rope"), 0, 0, Attached_End{uid("gate")}, Attached_End{uid("pole")}))))
 
-	_, rejection := submit_op(&chambers, chamber, client, revert_op("op-3", added))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, revert_op("op-3", added))
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, len(chamber.objects), 1)
@@ -206,10 +206,10 @@ reverting_a_room_drawn_around_an_object_leaves_the_object :: proc(t: ^testing.T)
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("scrap"), 110, 110)))
-	drawn, _ := submit_op(&chambers, chamber, client, batch_op("op-2", add_op("", test_room(uid("hall"), 100, 100)), Op{type = .update, id = uid("scrap"), kind = .note, patch = Object_Patch{parent = uid("hall"), x = 10, y = 10}}))
+	submit_op(&chambers, chamber.id, client, add_op("op-1", test_note(uid("scrap"), 110, 110)))
+	drawn, _, _ := submit_op(&chambers, chamber.id, client, batch_op("op-2", add_op("", test_room(uid("hall"), 100, 100)), Op{type = .update, id = uid("scrap"), kind = .note, patch = Object_Patch{parent = uid("hall"), x = 10, y = 10}}))
 
-	_, rejection := submit_op(&chambers, chamber, client, revert_op("op-3", drawn))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, revert_op("op-3", drawn))
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect(t, uid("hall") not_in chamber.objects)
@@ -230,10 +230,10 @@ a_revert_that_would_change_a_kind_is_refused :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", Object{id = uid("gate"), kind = .poi, w = 10, h = 10, props = Poi_Props{shape = .rect, color = "#000000"}}))
-	swapped, _ := submit_op(&chambers, chamber, client, batch_op("op-2", delete_op("", uid("gate")), add_op("", test_note(uid("gate")))))
+	submit_op(&chambers, chamber.id, client, add_op("op-1", Object{id = uid("gate"), kind = .poi, w = 10, h = 10, props = Poi_Props{shape = .rect, color = "#000000"}}))
+	swapped, _, _ := submit_op(&chambers, chamber.id, client, batch_op("op-2", delete_op("", uid("gate")), add_op("", test_note(uid("gate")))))
 
-	_, rejection := submit_op(&chambers, chamber, client, revert_op("op-3", swapped))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, revert_op("op-3", swapped))
 
 	testing.expect_value(t, rejection, Op_Rejection.kind_mismatch)
 	testing.expect_value(t, chamber.objects[uid("gate")].kind, Object_Kind.note)
@@ -246,13 +246,13 @@ a_revert_is_validated_against_the_objects_it_leaves :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", test_room(uid("hall"), 100, 100)))
-	submit_op(&chambers, chamber, client, add_op("op-2", parented_note(uid("scrap"), uid("hall"), 5, 6)))
-	moved_out, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-3", type = .update, id = uid("scrap"), kind = .note, patch = Object_Patch{parent = "", x = 300, y = 300}})
-	submit_op(&chambers, chamber, client, delete_op("op-4", uid("hall")))
+	submit_op(&chambers, chamber.id, client, add_op("op-1", test_room(uid("hall"), 100, 100)))
+	submit_op(&chambers, chamber.id, client, add_op("op-2", parented_note(uid("scrap"), uid("hall"), 5, 6)))
+	moved_out, _, _ := submit_op(&chambers, chamber.id, client, Op{op_id = "op-3", type = .update, id = uid("scrap"), kind = .note, patch = Object_Patch{parent = "", x = 300, y = 300}})
+	submit_op(&chambers, chamber.id, client, delete_op("op-4", uid("hall")))
 	bytes_before := chamber.object_bytes
 
-	_, rejection := submit_op(&chambers, chamber, client, revert_op("op-5", moved_out))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, revert_op("op-5", moved_out))
 
 	testing.expect_value(t, rejection, Op_Rejection.parent_not_container)
 	testing.expect_value(t, chamber.objects[uid("scrap")].parent, "")
@@ -268,17 +268,17 @@ the_object_quota_judges_a_revert_by_what_it_leaves :: proc(t: ^testing.T) {
 	chambers.quotas.objects_per_chamber = 2
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("old"))))
-	submit_op(&chambers, chamber, client, add_op("op-2", test_note(uid("keep"))))
-	swapped, _ := submit_op(&chambers, chamber, client, batch_op("op-3", delete_op("", uid("old")), add_op("", test_note(uid("new")))))
+	submit_op(&chambers, chamber.id, client, add_op("op-1", test_note(uid("old"))))
+	submit_op(&chambers, chamber.id, client, add_op("op-2", test_note(uid("keep"))))
+	swapped, _, _ := submit_op(&chambers, chamber.id, client, batch_op("op-3", delete_op("", uid("old")), add_op("", test_note(uid("new")))))
 
-	_, swap := submit_op(&chambers, chamber, client, revert_op("op-4", swapped))
+	_, _, swap := submit_op(&chambers, chamber.id, client, revert_op("op-4", swapped))
 	testing.expect_value(t, swap, Op_Rejection.none)
 	testing.expect(t, uid("old") in chamber.objects)
 
-	removed, _ := submit_op(&chambers, chamber, client, delete_op("op-5", uid("old")))
-	submit_op(&chambers, chamber, client, add_op("op-6", test_note(uid("late"))))
-	_, grow := submit_op(&chambers, chamber, client, revert_op("op-7", removed))
+	removed, _, _ := submit_op(&chambers, chamber.id, client, delete_op("op-5", uid("old")))
+	submit_op(&chambers, chamber.id, client, add_op("op-6", test_note(uid("late"))))
+	_, _, grow := submit_op(&chambers, chamber.id, client, revert_op("op-7", removed))
 
 	testing.expect_value(t, grow, Op_Rejection.object_quota_exceeded)
 	testing.expect(t, uid("old") not_in chamber.objects)
@@ -293,15 +293,15 @@ the_oldest_revert_records_go_past_the_revert_quota :: proc(t: ^testing.T) {
 	chamber, client := op_chamber(t, &double, &chambers)
 
 	for id in ([]string{uid("a"), uid("b"), uid("c"), uid("d")}) {
-		submit_op(&chambers, chamber, client, add_op(id, test_note(id)))
+		submit_op(&chambers, chamber.id, client, add_op(id, test_note(id)))
 	}
 
 	testing.expect_value(t, len(chamber.reverts.held), 3)
 	testing.expect_value(t, chamber.reverts.bytes, 3 * add_record_bytes)
 	testing.expect(t, uid("a") not_in chamber.reverts.reflections)
 
-	_, oldest := submit_op(&chambers, chamber, client, revert_op("r-1", 1))
-	_, kept := submit_op(&chambers, chamber, client, revert_op("r-2", 2))
+	_, _, oldest := submit_op(&chambers, chamber.id, client, revert_op("r-1", 1))
+	_, _, kept := submit_op(&chambers, chamber.id, client, revert_op("r-2", 2))
 
 	testing.expect_value(t, oldest, Op_Rejection.revert_expired)
 	testing.expect_value(t, kept, Op_Rejection.none)
@@ -316,15 +316,15 @@ a_record_over_the_revert_quota_drops_every_record :: proc(t: ^testing.T) {
 
 	tome := test_note(uid("tome"))
 	tome.props = Note_Props{text = strings.repeat("x", 6000, context.temp_allocator), color = "#ff0000", size = 12}
-	submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("scrap"))))
-	submit_op(&chambers, chamber, client, add_op("op-2", tome))
-	deleted, _ := submit_op(&chambers, chamber, client, delete_op("op-3", uid("tome")))
+	submit_op(&chambers, chamber.id, client, add_op("op-1", test_note(uid("scrap"))))
+	submit_op(&chambers, chamber.id, client, add_op("op-2", tome))
+	deleted, _, _ := submit_op(&chambers, chamber.id, client, delete_op("op-3", uid("tome")))
 
 	testing.expect_value(t, len(chamber.reverts.held), 0)
 	testing.expect_value(t, len(chamber.reverts.reflections), 0)
 	testing.expect_value(t, chamber.reverts.bytes, 0)
 
-	_, rejection := submit_op(&chambers, chamber, client, revert_op("op-4", deleted))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, revert_op("op-4", deleted))
 	testing.expect_value(t, rejection, Op_Rejection.revert_expired)
 }
 
@@ -336,8 +336,8 @@ revert_records_count_toward_the_estimated_bytes_and_not_the_state :: proc(t: ^te
 
 	tome := test_note(uid("tome"))
 	tome.props = Note_Props{text = strings.repeat("x", 10000, context.temp_allocator), color = "#ff0000", size = 12}
-	submit_op(&chambers, chamber, client, add_op("op-1", tome))
-	submit_op(&chambers, chamber, client, delete_op("op-2", uid("tome")))
+	submit_op(&chambers, chamber.id, client, add_op("op-1", tome))
+	submit_op(&chambers, chamber.id, client, delete_op("op-2", uid("tome")))
 
 	testing.expect_value(t, chamber.object_bytes, 0)
 	testing.expect(t, chamber.reverts.bytes > 10000)
@@ -354,23 +354,22 @@ an_unloaded_chamber_frees_its_revert_records :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chambers.allocator = mem.tracking_allocator(&tracking)
 	idle_chamber(t, &double, &chambers, "CHAMBER2")
-	chamber, _ := hold_chamber(&chambers, "CHAMBER2")
+	chamber, _ := ensure_chamber_loaded(&chambers, "CHAMBER2")
 	client := Client{"CHAMBER2", "a", "A"}
 
 	for object in ([]Object{test_room(uid("hall"), 100, 100), parented_note(uid("scrap"), uid("hall"), 5, 6), test_line(uid("rope"), 300, 300, Free_End{0, 0}, Attached_End{uid("hall")}), test_note(uid("a"))}) {
-		submit_op(&chambers, chamber, client, add_op(object.id, object))
+		submit_op(&chambers, chamber.id, client, add_op(object.id, object))
 	}
-	moved, _ := submit_op(&chambers, chamber, client, move_op("op-m", uid("a"), 50, 60))
-	undone, _ := submit_op(&chambers, chamber, client, revert_op("op-u", moved))
-	submit_op(&chambers, chamber, client, revert_op("op-r", undone))
-	deleted, _ := submit_op(&chambers, chamber, client, delete_op("op-d", uid("hall")))
-	_, rejection := submit_op(&chambers, chamber, client, revert_op("op-x", deleted))
+	moved, _, _ := submit_op(&chambers, chamber.id, client, move_op("op-m", uid("a"), 50, 60))
+	undone, _, _ := submit_op(&chambers, chamber.id, client, revert_op("op-u", moved))
+	submit_op(&chambers, chamber.id, client, revert_op("op-r", undone))
+	deleted, _, _ := submit_op(&chambers, chamber.id, client, delete_op("op-d", uid("hall")))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, revert_op("op-x", deleted))
 	testing.expect_value(t, rejection, Op_Rejection.none)
 
 	chambers.quotas.revert_bytes = OBJECT_ALLOWANCE_BYTES
-	submit_op(&chambers, chamber, client, add_op("op-late", test_note(uid("late"))))
+	submit_op(&chambers, chamber.id, client, add_op("op-late", test_note(uid("late"))))
 	testing.expect_value(t, len(chamber.reverts.held), 0)
-	release_chamber(&chambers, chamber)
 
 	pass_time(TEST_IDLE_UNLOAD)
 	sweep_chambers(&chambers)

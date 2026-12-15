@@ -70,13 +70,11 @@ Error_Body :: struct {
 // Serves until SIGTERM or SIGINT, then runs on_stop, which is expected to end the process.
 serve :: proc(chambers: ^core.Chambers, gate: core.Creation_Gate, config: Web_Config, endpoint: net.Endpoint, on_stop: Stop_Handler) -> net.Network_Error {
 	state := Web_State{chambers, gate, config}
-	core.install_event_renderer(chambers, sse_event_renderer())
 
 	server := httpd.Server{handler = handle_request, user_data = &state, new_request_id = new_request_id, limits = config.limits}
 	httpd.listen(&server, endpoint) or_return
 
 	watch_stop_signals()
-	core.sweep_start(chambers, CHAMBER_SWEEP_INTERVAL)
 
 	log_listening(endpoint)
 
@@ -132,7 +130,7 @@ route_request :: proc(state: ^Web_State, request: ^httpd.Request, response: ^htt
 
 	switch {
 	case reads && request.path == "/":
-		respond_html(response, render_page(LANDING_PAGE, {}, context.temp_allocator, state.gate.mode, state.config.source_url))
+		respond_html(response, render_page(LANDING_PAGE, "", "", context.temp_allocator, state.gate.mode, state.config.source_url))
 
 	case posts && request.path == "/chambers":
 		handle_create_chamber(state, request, response)
@@ -274,7 +272,7 @@ handle_join :: proc(state: ^Web_State, expected_chamber_id: Maybe(string), reque
 }
 
 @(private = "file")
-handle_rename :: proc(state: ^Web_State, _: core.Stored_Chamber, client: core.Client, request: ^httpd.Request, response: ^httpd.Response) {
+handle_rename :: proc(state: ^Web_State, _: string, client: core.Client, request: ^httpd.Request, response: ^httpd.Response) {
 	fields, read := read_json_object(request, response, JSON_BODY_LIMIT)
 	if !read {
 		return

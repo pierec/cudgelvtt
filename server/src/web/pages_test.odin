@@ -4,31 +4,25 @@ import "core:fmt"
 import "core:strings"
 import "core:testing"
 
-import "../core"
 import "../httpd"
-
-@(private = "file")
-chamber_named :: proc(name: string) -> core.Stored_Chamber {
-	return core.Stored_Chamber{id = "ABCDEFGH", meta = core.Chamber_Meta{name = name}}
-}
 
 @(test)
 a_chamber_name_is_html_escaped :: proc(t: ^testing.T) {
-	page := render_page("<h1>{{name}}</h1>", chamber_named(`<script>&"'`), context.temp_allocator)
+	page := render_page("<h1>{{name}}</h1>", "ABCDEFGH", `<script>&"'`, context.temp_allocator)
 
 	testing.expect_value(t, page, "<h1>&lt;script&gt;&amp;&quot;&#39;</h1>")
 }
 
 @(test)
 a_chamber_name_cannot_expand_a_placeholder :: proc(t: ^testing.T) {
-	page := render_page("{{name}} {{id}}", chamber_named("{{id}}"), context.temp_allocator)
+	page := render_page("{{name}} {{id}}", "ABCDEFGH", "{{id}}", context.temp_allocator)
 
 	testing.expect_value(t, page, "{{id}} ABCDEFGH")
 }
 
 @(test)
 an_unknown_placeholder_stays_verbatim :: proc(t: ^testing.T) {
-	page := render_page("a {{other}} b", chamber_named("x"), context.temp_allocator)
+	page := render_page("a {{other}} b", "ABCDEFGH", "x", context.temp_allocator)
 
 	testing.expect_value(t, page, "a {{other}} b")
 }
@@ -43,14 +37,14 @@ a_template_escapes_text_and_keeps_markup :: proc(t: ^testing.T) {
 
 @(test)
 non_ascii_names_pass_through :: proc(t: ^testing.T) {
-	page := render_page("{{name}}", chamber_named("Zoë"), context.temp_allocator)
+	page := render_page("{{name}}", "ABCDEFGH", "Zoë", context.temp_allocator)
 
 	testing.expect(t, strings.contains(page, "Zoë"))
 }
 
 @(test)
 the_chamber_join_page_asks_for_the_obol_alone :: proc(t: ^testing.T) {
-	page := render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator)
+	page := render_page(LANDING_PAGE, "ABCDEFGH", "Keep", context.temp_allocator)
 	join_form := page[strings.index(page, `id="chamber-join"`):]
 	join_form = join_form[:strings.index(join_form, "</form>")]
 
@@ -140,14 +134,14 @@ the_hero_art_and_favicon_are_served_images :: proc(t: ^testing.T) {
 
 @(test)
 every_page_links_the_favicon :: proc(t: ^testing.T) {
-	for page in ([]string{render_page(LANDING_PAGE, {}, context.temp_allocator), render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator), BOARD_SHELL_PAGE, ERROR_PAGE}) {
+	for page in ([]string{render_page(LANDING_PAGE, "", "", context.temp_allocator), render_page(LANDING_PAGE, "ABCDEFGH", "Keep", context.temp_allocator), BOARD_SHELL_PAGE, ERROR_PAGE}) {
 		testing.expect(t, strings.contains(page, `<link rel="icon" type="image/png" href="/static/favicon.png">`))
 	}
 }
 
 @(test)
 every_page_loads_the_look_stylesheet :: proc(t: ^testing.T) {
-	for page in ([]string{render_page(LANDING_PAGE, {}, context.temp_allocator), render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator), BOARD_SHELL_PAGE, ERROR_PAGE}) {
+	for page in ([]string{render_page(LANDING_PAGE, "", "", context.temp_allocator), render_page(LANDING_PAGE, "ABCDEFGH", "Keep", context.temp_allocator), BOARD_SHELL_PAGE, ERROR_PAGE}) {
 		testing.expect(t, strings.contains(page, `<link rel="stylesheet" href="/static/look.css">`))
 	}
 }
@@ -296,7 +290,7 @@ if_none_match_accepts_lists_weak_tags_and_any :: proc(t: ^testing.T) {
 every_page_preloads_the_fonts :: proc(t: ^testing.T) {
 	fonts := []string{"pirata-one.woff2", "im-fell-english.woff2", "im-fell-english-italic.woff2", "courier-prime.woff2"}
 
-	for page in ([]string{render_page(LANDING_PAGE, {}, context.temp_allocator), render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator), BOARD_SHELL_PAGE}) {
+	for page in ([]string{render_page(LANDING_PAGE, "", "", context.temp_allocator), render_page(LANDING_PAGE, "ABCDEFGH", "Keep", context.temp_allocator), BOARD_SHELL_PAGE}) {
 		for name in fonts {
 			preload := strings.concatenate({`<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/`, name, `">`}, context.temp_allocator)
 			testing.expectf(t, strings.contains(page, preload), "a page does not preload %s", name)
@@ -306,7 +300,7 @@ every_page_preloads_the_fonts :: proc(t: ^testing.T) {
 
 @(test)
 the_version_placeholder_names_the_build :: proc(t: ^testing.T) {
-	page := render_page("{{version}}", chamber_named("x"), context.temp_allocator)
+	page := render_page("{{version}}", "ABCDEFGH", "x", context.temp_allocator)
 
 	testing.expect_value(t, page, VERSION)
 }
@@ -315,15 +309,15 @@ the_version_placeholder_names_the_build :: proc(t: ^testing.T) {
 the_threshold_pages_close_with_the_version :: proc(t: ^testing.T) {
 	footer := strings.concatenate({`<footer class="version">cudgelvtt `, VERSION, `</footer>`}, context.temp_allocator)
 
-	for page in ([]string{render_page(LANDING_PAGE, {}, context.temp_allocator), render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator), render_error_page(NOT_FOUND_WORDING, context.temp_allocator), render_error_page(FAILURE_WORDING, context.temp_allocator)}) {
+	for page in ([]string{render_page(LANDING_PAGE, "", "", context.temp_allocator), render_page(LANDING_PAGE, "ABCDEFGH", "Keep", context.temp_allocator), render_error_page(NOT_FOUND_WORDING, context.temp_allocator), render_error_page(FAILURE_WORDING, context.temp_allocator)}) {
 		testing.expect(t, strings.contains(page, footer))
 	}
 }
 
 @(test)
 the_landing_page_names_the_creation_mode :: proc(t: ^testing.T) {
-	free := render_page(LANDING_PAGE, {}, context.temp_allocator)
-	gated := render_page(LANDING_PAGE, {}, context.temp_allocator, .danake)
+	free := render_page(LANDING_PAGE, "", "", context.temp_allocator)
+	gated := render_page(LANDING_PAGE, "", "", context.temp_allocator, .danake)
 
 	testing.expect(t, strings.contains(free, `data-creation="free"`))
 	testing.expect(t, strings.contains(gated, `data-creation="danake"`))
@@ -349,7 +343,7 @@ the_source_link_text_drops_the_scheme_and_one_trailing_slash :: proc(t: ^testing
 
 @(test)
 the_landing_page_links_the_source_escaped :: proc(t: ^testing.T) {
-	page := render_page("{{source}}", {}, context.temp_allocator, source_url = `https://h/?a=1&b="2"`)
+	page := render_page("{{source}}", "", "", context.temp_allocator, source_url = `https://h/?a=1&b="2"`)
 
 	testing.expect(t, strings.contains(page, `href="https://h/?a=1&amp;b=&quot;2&quot;"`))
 	testing.expect(t, strings.contains(page, `>h/?a=1&amp;b=&quot;2&quot;</a>`))
@@ -358,12 +352,12 @@ the_landing_page_links_the_source_escaped :: proc(t: ^testing.T) {
 
 @(test)
 an_empty_source_url_renders_no_link :: proc(t: ^testing.T) {
-	testing.expect_value(t, render_page("a{{source}}b", {}, context.temp_allocator), "ab")
+	testing.expect_value(t, render_page("a{{source}}b", "", "", context.temp_allocator), "ab")
 }
 
 @(test)
 only_the_threshold_pages_hold_the_source_link :: proc(t: ^testing.T) {
-	for page in ([]string{render_page(LANDING_PAGE, {}, context.temp_allocator, source_url = "https://example.org/src"), render_page(LANDING_PAGE, chamber_named("Keep"), context.temp_allocator, source_url = "https://example.org/src")}) {
+	for page in ([]string{render_page(LANDING_PAGE, "", "", context.temp_allocator, source_url = "https://example.org/src"), render_page(LANDING_PAGE, "ABCDEFGH", "Keep", context.temp_allocator, source_url = "https://example.org/src")}) {
 		testing.expect(t, strings.contains(page, `href="https://example.org/src"`))
 	}
 

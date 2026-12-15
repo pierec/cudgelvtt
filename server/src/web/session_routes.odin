@@ -5,14 +5,20 @@ import "core:time"
 import "../core"
 import "../httpd"
 
-Session_Handler :: #type proc(state: ^Web_State, chamber: core.Stored_Chamber, client: core.Client, request: ^httpd.Request, response: ^httpd.Response)
+Session_Handler :: #type proc(state: ^Web_State, chamber_id: string, client: core.Client, request: ^httpd.Request, response: ^httpd.Response)
 
-resolve_chamber :: proc(state: ^Web_State, id: string, response: ^httpd.Response) -> (chamber: core.Stored_Chamber, found: bool) {
+// Only the id and name a handler or page needs, never the chamber's secrets.
+Resolved_Chamber :: struct {
+	id:   string,
+	name: string,
+}
+
+resolve_chamber :: proc(state: ^Web_State, id: string, response: ^httpd.Response) -> (chamber: Resolved_Chamber, found: bool) {
 	loaded, outcome := core.find_chamber(state.chambers, id, context.temp_allocator)
 
 	switch outcome {
 	case .loaded:
-		return loaded, true
+		return Resolved_Chamber{id = loaded.id, name = loaded.meta.name}, true
 
 	case .unknown:
 		respond_error(response, "unknown_chamber", .Not_Found)
@@ -38,5 +44,5 @@ handle_session_route :: proc(state: ^Web_State, id: string, on_session: Session_
 		return
 	}
 
-	on_session(state, chamber, client, request, response)
+	on_session(state, chamber.id, client, request, response)
 }

@@ -68,7 +68,7 @@ Op_Event_Body :: struct {
 	deleted:   []string,
 }
 
-handle_events :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.Client, request: ^httpd.Request, response: ^httpd.Response) {
+handle_events :: proc(state: ^Web_State, chamber_id: string, client: core.Client, request: ^httpd.Request, response: ^httpd.Response) {
 	httpd.set_header(response, "content-type", "text/event-stream")
 	if request.is_head {
 		return
@@ -83,16 +83,14 @@ handle_events :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: co
 		return
 	}
 
-	chamber, loaded := core.hold_chamber(state.chambers, stored.id)
-	if !loaded {
+	sink := core.Event_Sink{user_data = stream, deliver = deliver_chamber_event}
+	snapshot, subscriber, rejection := core.subscribe(state.chambers, chamber_id, client, sink, virtual.arena_allocator(&snapshot_memory))
+
+	if rejection == .storage_failed {
 		virtual.arena_destroy(&snapshot_memory)
 		respond_failure(response)
 		return
 	}
-
-	sink := core.Event_Sink{user_data = stream, deliver = deliver_chamber_event}
-	snapshot, subscriber, rejection := core.subscribe(state.chambers, chamber, client, sink, virtual.arena_allocator(&snapshot_memory))
-	core.release_chamber(state.chambers, chamber)
 
 	if rejection != .none {
 		virtual.arena_destroy(&snapshot_memory)
@@ -230,10 +228,9 @@ sse_render_frame :: proc(scratch: ^strings.Builder, name: string, id: Maybe(i64)
 	return scratch.buf[:]
 }
 
-// The renderer serve installs on the core: each event becomes one frame that every subscriber's
+// The renderer main installs on the core: each event becomes one frame that every subscriber's
 // queue shares ([ARCH-14]), and the core refuses an op other than a revert whose frame is over the
 // stream bound ([SYNC-9c]).
-@(private)
 sse_event_renderer :: proc() -> core.Event_Renderer {
 	return core.Event_Renderer{render = render_chamber_event, release = release_chamber_event, max_op_event_bytes = SSE_MAX_QUEUED_BYTES}
 }

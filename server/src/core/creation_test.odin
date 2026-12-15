@@ -11,8 +11,8 @@ a_free_gate_ignores_any_danake :: proc(t: ^testing.T) {
 	_, without := create_gated_chamber(&chambers, gate, nil, nil, context.temp_allocator)
 	_, with := create_gated_chamber(&chambers, gate, nil, "TIN-COIN-7", context.temp_allocator)
 
-	testing.expect_value(t, without, Rejection.none)
-	testing.expect_value(t, with, Rejection.none)
+	testing.expect_value(t, without, Creation_Rejection.none)
+	testing.expect_value(t, with, Creation_Rejection.none)
 }
 
 @(test)
@@ -26,10 +26,10 @@ the_operators_danake_opens_a_chamber_in_any_grouping :: proc(t: ^testing.T) {
 	_, empty := create_gated_chamber(&chambers, gate, nil, "", context.temp_allocator)
 	_, regrouped := create_gated_chamber(&chambers, gate, nil, " bo nec-oin\t7 ", context.temp_allocator)
 
-	testing.expect_value(t, missing, Rejection.invalid_danake)
-	testing.expect_value(t, wrong, Rejection.invalid_danake)
-	testing.expect_value(t, empty, Rejection.invalid_danake)
-	testing.expect_value(t, regrouped, Rejection.none)
+	testing.expect_value(t, missing, Creation_Rejection.invalid_danake)
+	testing.expect_value(t, wrong, Creation_Rejection.invalid_danake)
+	testing.expect_value(t, empty, Creation_Rejection.invalid_danake)
+	testing.expect_value(t, regrouped, Creation_Rejection.none)
 }
 
 @(test)
@@ -41,8 +41,8 @@ a_refused_danake_opens_no_chamber :: proc(t: ^testing.T) {
 	_, refused := create_gated_chamber(&chambers, gate, nil, "TIN-COIN-7", context.temp_allocator)
 	_, opened := create_gated_chamber(&chambers, gate, nil, "BONE-COIN-7", context.temp_allocator)
 
-	testing.expect_value(t, refused, Rejection.invalid_danake)
-	testing.expect_value(t, opened, Rejection.none)
+	testing.expect_value(t, refused, Creation_Rejection.invalid_danake)
+	testing.expect_value(t, opened, Creation_Rejection.none)
 }
 
 @(test)

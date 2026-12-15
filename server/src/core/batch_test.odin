@@ -20,7 +20,7 @@ a_batch_applies_its_ops_in_order_as_one_seq :: proc(t: ^testing.T) {
 	scrap.parent = uid("hall")
 	batch := batch_op("b-1", add_op("", test_room(uid("hall"), 100, 100)), add_op("", scrap), Op{type = .update, id = uid("scrap"), kind = .note, patch = Object_Patch{x = 7}})
 
-	seq, rejection := submit_op(&chambers, chamber, client, batch)
+	seq, _, rejection := submit_op(&chambers, chamber.id, client, batch)
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, seq.?, i64(1))
@@ -55,7 +55,7 @@ a_rejected_op_puts_the_whole_batch_back :: proc(t: ^testing.T) {
 	scrap.parent = uid("hall")
 	rope := test_line(uid("rope"), 0, 0, Attached_End{uid("hall")}, Free_End{1, 1})
 	for object in ([]Object{hall, scrap, rope, test_note(uid("stool"))}) {
-		submit_op(&chambers, chamber, client, add_op(object.id, object))
+		submit_op(&chambers, chamber.id, client, add_op(object.id, object))
 	}
 	bytes_before := chamber.object_bytes
 
@@ -63,7 +63,7 @@ a_rejected_op_puts_the_whole_batch_back :: proc(t: ^testing.T) {
 	orphan.parent = "nowhere"
 	batch := batch_op("b-1", Op{type = .delete, id = uid("hall")}, Op{type = .update, id = uid("stool"), kind = .note, patch = Object_Patch{x = 50}}, add_op("", test_note(uid("fresh"))), add_op("", orphan))
 
-	seq, rejection := submit_op(&chambers, chamber, client, batch)
+	seq, _, rejection := submit_op(&chambers, chamber.id, client, batch)
 
 	testing.expect(t, seq == nil)
 	testing.expect_value(t, rejection, Op_Rejection.parent_not_container)
@@ -87,14 +87,14 @@ a_rejected_batch_is_not_remembered :: proc(t: ^testing.T) {
 
 	orphan := test_note(uid("orphan"))
 	orphan.parent = "nowhere"
-	_, rejection := submit_op(&chambers, chamber, client, batch_op("b-1", add_op("", test_note(uid("a"))), add_op("", orphan)))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, batch_op("b-1", add_op("", test_note(uid("a"))), add_op("", orphan)))
 	testing.expect_value(t, rejection, Op_Rejection.parent_not_container)
 
-	seq, retried := submit_op(&chambers, chamber, client, batch_op("b-1", add_op("", test_note(uid("a")))))
+	seq, _, retried := submit_op(&chambers, chamber.id, client, batch_op("b-1", add_op("", test_note(uid("a")))))
 	testing.expect_value(t, retried, Op_Rejection.none)
 	testing.expect_value(t, seq.?, i64(1))
 
-	again, _ := submit_op(&chambers, chamber, client, batch_op("b-1", add_op("", test_note(uid("a")))))
+	again, _, _ := submit_op(&chambers, chamber.id, client, batch_op("b-1", add_op("", test_note(uid("a")))))
 	testing.expect_value(t, again.?, i64(1))
 	testing.expect_value(t, len(double.appended), 1)
 }
@@ -106,8 +106,8 @@ a_batch_counts_each_add_against_the_object_quota :: proc(t: ^testing.T) {
 	chambers.quotas.objects_per_chamber = 2
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("a"))))
-	_, rejection := submit_op(&chambers, chamber, client, batch_op("b-1", add_op("", test_note(uid("b"))), add_op("", test_note(uid("c")))))
+	submit_op(&chambers, chamber.id, client, add_op("op-1", test_note(uid("a"))))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, batch_op("b-1", add_op("", test_note(uid("b"))), add_op("", test_note(uid("c")))))
 
 	testing.expect_value(t, rejection, Op_Rejection.object_quota_exceeded)
 	testing.expect_value(t, len(chamber.objects), 1)
@@ -119,10 +119,10 @@ a_batch_skips_ops_on_vanished_ids :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("scrap"))))
+	submit_op(&chambers, chamber.id, client, add_op("op-1", test_note(uid("scrap"))))
 	batch := batch_op("b-1", Op{type = .delete, id = uid("gone")}, Op{type = .update, id = uid("scrap"), kind = .note, patch = Object_Patch{x = 30}}, Op{type = .update, id = uid("lost"), kind = .note, patch = Object_Patch{x = 1}})
 
-	seq, rejection := submit_op(&chambers, chamber, client, batch)
+	seq, _, rejection := submit_op(&chambers, chamber.id, client, batch)
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, seq.?, i64(2))
@@ -139,7 +139,7 @@ a_batch_of_only_vanished_ids_is_a_no_op :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	seq, rejection := submit_op(&chambers, chamber, client, batch_op("b-1", Op{type = .delete, id = uid("gone")}, Op{type = .delete, id = uid("lost")}))
+	seq, _, rejection := submit_op(&chambers, chamber.id, client, batch_op("b-1", Op{type = .delete, id = uid("gone")}, Op{type = .delete, id = uid("lost")}))
 
 	testing.expect(t, seq == nil)
 	testing.expect_value(t, rejection, Op_Rejection.none)
@@ -156,10 +156,10 @@ each_delete_in_a_batch_carries_its_own_effects_and_deleted_ids :: proc(t: ^testi
 	scrap := test_note(uid("scrap"), 5, 6)
 	scrap.parent = uid("hall")
 	for object in ([]Object{test_room(uid("hall"), 100, 100), scrap, test_note(uid("stool"))}) {
-		submit_op(&chambers, chamber, client, add_op(object.id, object))
+		submit_op(&chambers, chamber.id, client, add_op(object.id, object))
 	}
 
-	submit_op(&chambers, chamber, client, batch_op("b-1", Op{type = .delete, id = uid("hall")}, Op{type = .delete, id = uid("stool")}))
+	submit_op(&chambers, chamber.id, client, batch_op("b-1", Op{type = .delete, id = uid("hall")}, Op{type = .delete, id = uid("stool")}))
 
 	applied := double.appended[3]
 	testing.expect_value(t, len(applied.effects), 0)
@@ -180,7 +180,7 @@ an_object_added_and_deleted_in_one_batch_leaves_no_projection :: proc(t: ^testin
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, batch_op("b-1", add_op("", test_note(uid("a"))), Op{type = .delete, id = uid("a")}))
+	submit_op(&chambers, chamber.id, client, batch_op("b-1", add_op("", test_note(uid("a"))), Op{type = .delete, id = uid("a")}))
 
 	change := double.changes[0]
 	testing.expect_value(t, len(chamber.objects), 0)
@@ -198,7 +198,7 @@ a_batch_holds_only_object_ops :: proc(t: ^testing.T) {
 
 	invalid := []Op{batch_op("b-1"), batch_op("b-2", Op{type = .meta, meta = Meta_Patch{name = "Hall"}}), batch_op("b-3", batch_op("", add_op("", test_note(uid("a")))))}
 	for batch in invalid {
-		_, rejection := submit_op(&chambers, chamber, client, batch)
+		_, _, rejection := submit_op(&chambers, chamber.id, client, batch)
 		testing.expect_value(t, rejection, Op_Rejection.invalid_payload)
 	}
 

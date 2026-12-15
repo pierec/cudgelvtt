@@ -62,7 +62,7 @@ handle_chamber_page :: proc(state: ^Web_State, id: string, request: ^httpd.Reque
 	}
 
 	issue_session_cookie(state.config, response, client, now)
-	respond_html(response, render_page(BOARD_SHELL_PAGE, chamber, context.temp_allocator))
+	respond_html(response, render_page(BOARD_SHELL_PAGE, chamber.id, chamber.name, context.temp_allocator))
 }
 
 handle_chamber_join_page :: proc(state: ^Web_State, id: string, request: ^httpd.Request, response: ^httpd.Response) {
@@ -85,7 +85,7 @@ handle_chamber_join_page :: proc(state: ^Web_State, id: string, request: ^httpd.
 		return
 	}
 
-	respond_html(response, render_page(LANDING_PAGE, chamber, context.temp_allocator, source_url = state.config.source_url))
+	respond_html(response, render_page(LANDING_PAGE, chamber.id, chamber.name, context.temp_allocator, source_url = state.config.source_url))
 }
 
 handle_chamber_reveal_page :: proc(state: ^Web_State, id: string, request: ^httpd.Request, response: ^httpd.Response) {
@@ -274,17 +274,17 @@ static_asset :: proc(name: string) -> (asset: Static_Asset, known: bool) {
 	return {}, false
 }
 
-render_page :: proc(template: string, chamber: core.Stored_Chamber, allocator: runtime.Allocator, creation_mode := core.Creation_Mode.free, source_url := "") -> string {
-	is_chamber_join := chamber.id != ""
+render_page :: proc(template: string, chamber_id: string, chamber_name: string, allocator: runtime.Allocator, creation_mode := core.Creation_Mode.free, source_url := "") -> string {
+	is_chamber_join := chamber_id != ""
 
 	substitutions := []Substitution {
-		{placeholder = NAME_PLACEHOLDER, value = chamber.meta.name},
-		{placeholder = ID_PLACEHOLDER, value = chamber.id},
+		{placeholder = NAME_PLACEHOLDER, value = chamber_name},
+		{placeholder = ID_PLACEHOLDER, value = chamber_id},
 		{placeholder = VERSION_PLACEHOLDER, value = VERSION},
 		{placeholder = CREATION_PLACEHOLDER, value = fmt.tprint(creation_mode)},
 		{placeholder = SOURCE_PLACEHOLDER, value = source_link(source_url), markup = true},
 		{placeholder = PRIVACY_PLACEHOLDER, value = PRIVACY_DISCLOSURE, markup = true},
-		{placeholder = TITLE_PLACEHOLDER, value = chamber.meta.name if is_chamber_join else "Cudgel VTT"},
+		{placeholder = TITLE_PLACEHOLDER, value = chamber_name if is_chamber_join else "Cudgel VTT"},
 		{placeholder = THRESHOLD_PLACEHOLDER, value = "chamber-join" if is_chamber_join else "landing", markup = true},
 		{placeholder = LANDING_HIDDEN_PLACEHOLDER, value = " hidden" if is_chamber_join else "", markup = true},
 		{placeholder = JOIN_HIDDEN_PLACEHOLDER, value = "" if is_chamber_join else " hidden", markup = true},

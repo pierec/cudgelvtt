@@ -32,11 +32,26 @@ Signal_Rejection :: enum {
 	none,
 	invalid_payload,
 	not_connected,
+	storage_failed,
+}
+
+// Takes the chamber's lock itself, loading the chamber on a miss, so the caller must not hold
+// the chamber.
+signal :: proc(chambers: ^Chambers, chamber_id: string, client: Client, incoming: Signal) -> Signal_Rejection {
+	chamber, loaded := hold_chamber(chambers, chamber_id)
+	if !loaded {
+		return .storage_failed
+	}
+
+	defer release_chamber(chambers, chamber)
+
+	return signal_locked(chambers, chamber, client, incoming)
 }
 
 // The caller holds the chamber. A signal reaches every connection of every other connected member
 // and nothing else: it takes no seq and touches neither the chamber's state nor its storage ([BECKON-7]).
-signal :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, incoming: Signal) -> Signal_Rejection {
+@(private)
+signal_locked :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, incoming: Signal) -> Signal_Rejection {
 	switch kind in incoming {
 	case Beckon:
 		if !valid_beckon_target(kind.target) {

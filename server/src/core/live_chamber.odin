@@ -84,6 +84,7 @@ Subscriber :: struct {
 Subscribe_Rejection :: enum {
 	none,
 	subscriber_limit,
+	storage_failed,
 }
 
 @(private)
@@ -132,6 +133,7 @@ Chamber :: struct {
 // load or a slow holder. A miss reads the chamber's stored record afresh, so a chamber that left
 // memory while a request waited comes back with the seq and meta its last ops wrote, never with
 // a copy the request held.
+@(private)
 hold_chamber :: proc(chambers: ^Chambers, id: string) -> (chamber: ^Chamber, ok: bool) {
 	sync.lock(&chambers.mutex)
 
@@ -162,6 +164,7 @@ hold_chamber :: proc(chambers: ^Chambers, id: string) -> (chamber: ^Chamber, ok:
 	return loaded, true
 }
 
+@(private)
 release_chamber :: proc(chambers: ^Chambers, chamber: ^Chamber) {
 	sync.atomic_store(&chamber.resident_bytes, estimated_bytes(chamber))
 	sync.unlock(&chamber.mutex)
@@ -264,10 +267,25 @@ load_stored_state :: proc(chambers: ^Chambers, chamber: ^Chamber) -> (ok: bool) 
 	return true
 }
 
+// Takes the chamber's lock itself, loading the chamber on a miss, so the caller must not hold
+// the chamber. The lock is released before this returns; the subscriber still pins the chamber.
+subscribe :: proc(chambers: ^Chambers, chamber_id: string, client: Client, sink: Event_Sink, allocator := context.allocator) -> (snapshot: Snapshot, subscriber: ^Subscriber, rejection: Subscribe_Rejection) {
+	chamber, loaded := hold_chamber(chambers, chamber_id)
+	if !loaded {
+		return {}, nil, .storage_failed
+	}
+
+	snapshot, subscriber, rejection = subscribe_locked(chambers, chamber, client, sink, allocator)
+	release_chamber(chambers, chamber)
+
+	return snapshot, subscriber, rejection
+}
+
 // The caller holds the chamber. The snapshot is a copy in `allocator`, so the caller can release
 // the chamber and render it at leisure; every event after the snapshot's seq reaches the sink
 // ([SYNC-2]). The subscriber pins the chamber until it unsubscribes.
-subscribe :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, sink: Event_Sink, allocator := context.allocator) -> (snapshot: Snapshot, subscriber: ^Subscriber, rejection: Subscribe_Rejection) {
+@(private)
+subscribe_locked :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, sink: Event_Sink, allocator := context.allocator) -> (snapshot: Snapshot, subscriber: ^Subscriber, rejection: Subscribe_Rejection) {
 	if rejection = subscriber_quota_rejection(chambers, chamber); rejection != .none {
 		return {}, nil, rejection
 	}

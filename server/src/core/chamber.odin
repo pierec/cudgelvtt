@@ -138,7 +138,7 @@ Client :: struct {
 	name:       string,
 }
 
-Rejection :: enum {
+Creation_Rejection :: enum {
 	none,
 	invalid_name,
 	chamber_limit,
@@ -182,7 +182,7 @@ chambers_init :: proc(chambers: ^Chambers, storage: Storage_Port, quotas: Quotas
 	return ok
 }
 
-create_chamber :: proc(chambers: ^Chambers, name: Maybe(string) = nil, allocator := context.allocator) -> (created: Created_Chamber, rejection: Rejection) {
+create_chamber :: proc(chambers: ^Chambers, name: Maybe(string) = nil, allocator := context.allocator) -> (created: Created_Chamber, rejection: Creation_Rejection) {
 	resolved_name, name_ok := resolve_chamber_name(name)
 	if !name_ok {
 		return {}, .invalid_name

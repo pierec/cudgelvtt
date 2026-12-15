@@ -45,7 +45,7 @@ operator_danake_valid :: proc(mode: Creation_Mode, operator_danake: string) -> b
 }
 
 // Opens a chamber when the gate lets the danake pass; a free gate ignores any danake ([CHAM-1g]).
-create_gated_chamber :: proc(chambers: ^Chambers, gate: Creation_Gate, name: Maybe(string), written_danake: Maybe(string), allocator := context.allocator) -> (created: Created_Chamber, rejection: Rejection) {
+create_gated_chamber :: proc(chambers: ^Chambers, gate: Creation_Gate, name: Maybe(string), written_danake: Maybe(string), allocator := context.allocator) -> (created: Created_Chamber, rejection: Creation_Rejection) {
 	if gate.mode == .danake && !danake_matches(gate, written_danake) {
 		return {}, .invalid_danake
 	}

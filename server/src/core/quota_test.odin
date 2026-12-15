@@ -35,11 +35,11 @@ an_add_past_the_state_quota_is_refused_and_leaves_nothing :: proc(t: ^testing.T)
 	chambers.quotas.chamber_state_bytes = 10000
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	_, first := submit_op(&chambers, chamber, client, add_op("op-1", written_note(uid("a"), 6000)))
+	_, _, first := submit_op(&chambers, chamber.id, client, add_op("op-1", written_note(uid("a"), 6000)))
 	testing.expect_value(t, first, Op_Rejection.none)
 	bytes_before, seq_before := chamber.object_bytes, chamber.seq
 
-	seq, second := submit_op(&chambers, chamber, client, add_op("op-2", written_note(uid("b"), 6000)))
+	seq, _, second := submit_op(&chambers, chamber.id, client, add_op("op-2", written_note(uid("b"), 6000)))
 
 	testing.expect(t, seq == nil)
 	testing.expect_value(t, second, Op_Rejection.state_quota_exceeded)
@@ -50,7 +50,7 @@ an_add_past_the_state_quota_is_refused_and_leaves_nothing :: proc(t: ^testing.T)
 	expect_indexes_follow_objects(t, chamber)
 
 	chambers.quotas.chamber_state_bytes = 20000
-	retried, applied := submit_op(&chambers, chamber, client, add_op("op-2", written_note(uid("b"), 6000)))
+	retried, _, applied := submit_op(&chambers, chamber.id, client, add_op("op-2", written_note(uid("b"), 6000)))
 	testing.expect_value(t, applied, Op_Rejection.none)
 	testing.expect_value(t, retried.?, seq_before + 1)
 }
@@ -62,11 +62,11 @@ an_update_past_the_state_quota_is_rolled_back :: proc(t: ^testing.T) {
 	chambers.quotas.chamber_state_bytes = 10000
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", test_room(uid("hall"), 0, 0)))
-	submit_op(&chambers, chamber, client, add_op("op-2", parented_note(uid("scrap"), uid("hall"), 1, 1)))
+	submit_op(&chambers, chamber.id, client, add_op("op-1", test_room(uid("hall"), 0, 0)))
+	submit_op(&chambers, chamber.id, client, add_op("op-2", parented_note(uid("scrap"), uid("hall"), 1, 1)))
 	bytes_before := chamber.object_bytes
 
-	_, rejection := submit_op(&chambers, chamber, client, text_op("op-3", uid("scrap"), 12000))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, text_op("op-3", uid("scrap"), 12000))
 
 	testing.expect_value(t, rejection, Op_Rejection.state_quota_exceeded)
 	testing.expect_value(t, chamber.objects[uid("scrap")].props.(Note_Props).text, "text")
@@ -83,15 +83,15 @@ a_batch_is_judged_by_the_state_it_leaves :: proc(t: ^testing.T) {
 	chambers.quotas.chamber_state_bytes = 10000
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", written_note(uid("old"), 6000)))
+	submit_op(&chambers, chamber.id, client, add_op("op-1", written_note(uid("old"), 6000)))
 
-	_, swapped := submit_op(&chambers, chamber, client, batch_op("b-1", add_op("", written_note(uid("new"), 6000)), Op{type = .delete, id = uid("old")}))
+	_, _, swapped := submit_op(&chambers, chamber.id, client, batch_op("b-1", add_op("", written_note(uid("new"), 6000)), Op{type = .delete, id = uid("old")}))
 	testing.expect_value(t, swapped, Op_Rejection.none)
 	testing.expect(t, uid("new") in chamber.objects)
 	testing.expect(t, uid("old") not_in chamber.objects)
 
 	bytes_before := chamber.object_bytes
-	_, grown := submit_op(&chambers, chamber, client, batch_op("b-2", Op{type = .delete, id = uid("new")}, add_op("", written_note(uid("c"), 6000)), add_op("", written_note(uid("d"), 6000))))
+	_, _, grown := submit_op(&chambers, chamber.id, client, batch_op("b-2", Op{type = .delete, id = uid("new")}, add_op("", written_note(uid("c"), 6000)), add_op("", written_note(uid("d"), 6000))))
 
 	testing.expect_value(t, grown, Op_Rejection.state_quota_exceeded)
 	testing.expect(t, uid("new") in chamber.objects)
@@ -109,11 +109,11 @@ an_op_rejection_comes_before_the_state_quota :: proc(t: ^testing.T) {
 	chambers.quotas.chamber_state_bytes = 10000
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	_, invalid := submit_op(&chambers, chamber, client, batch_op("b-1", add_op("", written_note(uid("a"), 12000)), add_op("", parented_note(uid("stray"), "nowhere", 0, 0))))
+	_, _, invalid := submit_op(&chambers, chamber.id, client, batch_op("b-1", add_op("", written_note(uid("a"), 12000)), add_op("", parented_note(uid("stray"), "nowhere", 0, 0))))
 	testing.expect_value(t, invalid, Op_Rejection.parent_not_container)
 
 	chambers.quotas.objects_per_chamber = 1
-	_, crowded := submit_op(&chambers, chamber, client, batch_op("b-2", add_op("", written_note(uid("a"), 12000)), add_op("", written_note(uid("b"), 1))))
+	_, _, crowded := submit_op(&chambers, chamber.id, client, batch_op("b-2", add_op("", written_note(uid("a"), 12000)), add_op("", written_note(uid("b"), 1))))
 	testing.expect_value(t, crowded, Op_Rejection.object_quota_exceeded)
 
 	testing.expect_value(t, len(chamber.objects), 0)
@@ -127,26 +127,26 @@ a_chamber_over_the_state_quota_takes_ops_that_do_not_grow_it :: proc(t: ^testing
 	chambers.quotas.chamber_state_bytes = 20000
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", written_note(uid("big"), 12000)))
+	submit_op(&chambers, chamber.id, client, add_op("op-1", written_note(uid("big"), 12000)))
 	chambers.quotas.chamber_state_bytes = 10000
 
-	_, moved := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .update, id = uid("big"), kind = .note, patch = Object_Patch{x = 50, y = 60}})
+	_, _, moved := submit_op(&chambers, chamber.id, client, Op{op_id = "op-2", type = .update, id = uid("big"), kind = .note, patch = Object_Patch{x = 50, y = 60}})
 	testing.expect_value(t, moved, Op_Rejection.none)
 	testing.expect_value(t, chamber.objects[uid("big")].x, 50)
 
-	_, rewritten := submit_op(&chambers, chamber, client, text_op("op-3", uid("big"), 12000))
+	_, _, rewritten := submit_op(&chambers, chamber.id, client, text_op("op-3", uid("big"), 12000))
 	testing.expect_value(t, rewritten, Op_Rejection.none)
 
-	_, shortened := submit_op(&chambers, chamber, client, text_op("op-4", uid("big"), 11000))
+	_, _, shortened := submit_op(&chambers, chamber.id, client, text_op("op-4", uid("big"), 11000))
 	testing.expect_value(t, shortened, Op_Rejection.none)
 
-	_, lengthened := submit_op(&chambers, chamber, client, text_op("op-5", uid("big"), 11001))
+	_, _, lengthened := submit_op(&chambers, chamber.id, client, text_op("op-5", uid("big"), 11001))
 	testing.expect_value(t, lengthened, Op_Rejection.state_quota_exceeded)
 
-	_, added := submit_op(&chambers, chamber, client, add_op("op-6", test_note(uid("small"))))
+	_, _, added := submit_op(&chambers, chamber.id, client, add_op("op-6", test_note(uid("small"))))
 	testing.expect_value(t, added, Op_Rejection.state_quota_exceeded)
 
-	_, deleted := submit_op(&chambers, chamber, client, Op{op_id = "op-7", type = .delete, id = uid("big")})
+	_, _, deleted := submit_op(&chambers, chamber.id, client, Op{op_id = "op-7", type = .delete, id = uid("big")})
 	testing.expect_value(t, deleted, Op_Rejection.none)
 	testing.expect_value(t, len(chamber.objects), 0)
 }

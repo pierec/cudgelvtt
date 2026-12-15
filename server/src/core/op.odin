@@ -101,20 +101,50 @@ Op_Rejection :: enum {
 	storage_failed,
 }
 
-// A nil seq is a no-op ([OPS-5]): the op names an object that does not exist. `age` is how long
+// Takes the chamber's lock itself, loading the chamber on a miss, so the caller must not hold
+// the chamber. `applied` is true only when the op took a new seq in this call: a recent retry
+// answering its original seq ([OPS-8]) and a skipped no-op ([OPS-5]) are not applied, nor is
+// any rejection.
+submit_op :: proc(chambers: ^Chambers, chamber_id: string, client: Client, op: Op, age: time.Duration = 0) -> (seq: Maybe(i64), applied: bool, rejection: Op_Rejection) {
+	chamber, loaded := hold_chamber(chambers, chamber_id)
+	if !loaded {
+		return nil, false, .storage_failed
+	}
+
+	defer release_chamber(chambers, chamber)
+
+	return submit_op_locked(chambers, chamber, client, op, age)
+}
+
+// The caller holds the chamber. A nil seq is a no-op ([OPS-5]): the op names an object that does not exist. `age` is how long
 // the op has been pending on its client ([OPS-8c]); an op pending too long is stale even if it
 // already applied. A recent retry answers the seq it took when it applied ([OPS-8]).
-submit_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op, age: time.Duration = 0) -> (seq: Maybe(i64), rejection: Op_Rejection) {
+@(private)
+submit_op_locked :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op, age: time.Duration = 0) -> (seq: Maybe(i64), applied: bool, rejection: Op_Rejection) {
 	if !valid_op_id(op.op_id) || age < 0 {
-		return nil, .invalid_payload
+		return nil, false, .invalid_payload
+	}
+
+	// [OPS-19]: a carried z beyond the limit is judged before the stale and retry checks and
+	// before any op of a batch is applied, as the parser once judged it.
+	if !carried_z_valid(op) {
+		return nil, false, .invalid_payload
+	}
+
+	if op.type == .batch {
+		for member in op.ops {
+			if !carried_z_valid(member) {
+				return nil, false, .invalid_payload
+			}
+		}
 	}
 
 	if age > MAX_OP_AGE {
-		return nil, .stale_op
+		return nil, false, .stale_op
 	}
 
 	if original, retried := recent_seq(&chamber.recent_ops, client.client_id, op.op_id, chambers.clock()); retried {
-		return original, .none
+		return original, false, .none
 	}
 
 	switch op.type {
@@ -131,7 +161,39 @@ submit_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op
 		return submit_revert(chambers, chamber, client, op)
 	}
 
-	return nil, .invalid_payload
+	return nil, false, .invalid_payload
+}
+
+// Whether the z one op carries is within ±Z_LIMIT ([OPS-19]): an add's object, unless its z is
+// assigned, and an update's patch, when it lists one. A stored z is never judged, and other op
+// types carry none. This is the one site that judges a carried z, before anything applies; a
+// batch's members are judged one level down by the caller, never recursively, so a nested batch
+// is left for submit_batch to refuse.
+@(private = "file")
+carried_z_valid :: proc(op: Op) -> bool {
+	#partial switch op.type {
+	case .add:
+		if op.assign_z {
+			return true
+		}
+
+		object, carried := op.object.?
+		return !carried || valid_z(object.z)
+
+	case .update:
+		patch, carried := op.patch.?
+		if !carried {
+			return true
+		}
+
+		if z, listed := patch.z.?; listed {
+			return valid_z(z)
+		}
+
+		return true
+	}
+
+	return true
 }
 
 // The ops a batch may hold ([OPS-12f]).
@@ -198,45 +260,45 @@ touched_change :: proc(chamber: ^Chamber, touched: Touched) -> Projection_Change
 }
 
 @(private = "file")
-submit_object_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: Maybe(i64), rejection: Op_Rejection) {
+submit_object_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: Maybe(i64), applied: bool, rejection: Op_Rejection) {
 	touched := make_touched()
 	bytes_before := chamber.object_bytes
 
-	applied, effects, skipped, rejected := apply_object_op(chambers, chamber, op, &touched)
+	applied_op, effects, skipped, rejected := apply_object_op(chambers, chamber, op, &touched)
 	if rejected == .none {
 		rejected = state_quota_rejection(chambers, chamber, bytes_before)
 	}
 
 	if rejected != .none {
 		roll_back(chambers, chamber, touched)
-		return nil, rejected
+		return nil, false, rejected
 	}
 
 	if skipped {
-		return nil, .none
+		return nil, false, .none
 	}
 
-	event, too_large := rendered_op_event(chambers, chamber, client, applied, effects)
+	event, too_large := rendered_op_event(chambers, chamber, client, applied_op, effects)
 	if too_large != .none {
 		roll_back(chambers, chamber, touched)
-		return nil, too_large
+		return nil, false, too_large
 	}
 
-	return commit_object_op(chambers, chamber, &event, touched), .none
+	return commit_object_op(chambers, chamber, &event, touched), true, .none
 }
 
 // Applies the ops in order, each against the state the ones before it left ([OPS-12b]); a rejected
 // op puts every touched object back ([OPS-12c]), and an op on an unknown id is left out ([OPS-12d]).
 // The state quota judges the batch once, after its last op ([MEM-1j]).
 @(private = "file")
-submit_batch :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: Maybe(i64), rejection: Op_Rejection) {
+submit_batch :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: Maybe(i64), applied: bool, rejection: Op_Rejection) {
 	if len(op.ops) == 0 {
-		return nil, .invalid_payload
+		return nil, false, .invalid_payload
 	}
 
 	for batched in op.ops {
 		if batched.type not_in BATCHED_OP_TYPES {
-			return nil, .invalid_payload
+			return nil, false, .invalid_payload
 		}
 	}
 
@@ -245,36 +307,36 @@ submit_batch :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op:
 	applied_ops := make([dynamic]Op, 0, len(op.ops), context.temp_allocator)
 
 	for batched in op.ops {
-		applied, effects, skipped, rejected := apply_object_op(chambers, chamber, batched, &touched)
+		applied_op, effects, skipped, rejected := apply_object_op(chambers, chamber, batched, &touched)
 		if rejected != .none {
 			roll_back(chambers, chamber, touched)
-			return nil, rejected
+			return nil, false, rejected
 		}
 
 		if !skipped {
-			append(&applied_ops, batch_entry(applied, effects))
+			append(&applied_ops, batch_entry(applied_op, effects))
 		}
 	}
 
 	if rejected := state_quota_rejection(chambers, chamber, bytes_before); rejected != .none {
 		roll_back(chambers, chamber, touched)
-		return nil, rejected
+		return nil, false, rejected
 	}
 
 	if len(applied_ops) == 0 {
-		return nil, .none
+		return nil, false, .none
 	}
 
-	applied := op
-	applied.ops = applied_ops[:]
+	batch := op
+	batch.ops = applied_ops[:]
 
-	event, too_large := rendered_op_event(chambers, chamber, client, applied, nil)
+	event, too_large := rendered_op_event(chambers, chamber, client, batch, nil)
 	if too_large != .none {
 		roll_back(chambers, chamber, touched)
-		return nil, too_large
+		return nil, false, too_large
 	}
 
-	return commit_object_op(chambers, chamber, &event, touched), .none
+	return commit_object_op(chambers, chamber, &event, touched), true, .none
 }
 
 // A later op in the batch may replace or drop the objects an earlier one stored, so its applied
@@ -914,17 +976,17 @@ world_anchor :: proc(chamber: ^Chamber, object: Object) -> [2]f64 {
 }
 
 @(private = "file")
-update_meta :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: Maybe(i64), rejection: Op_Rejection) {
+update_meta :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: Maybe(i64), applied: bool, rejection: Op_Rejection) {
 	patch, carried := op.meta.?
 	if !carried {
-		return nil, .invalid_payload
+		return nil, false, .invalid_payload
 	}
 
 	meta := Meta_Patch{skull = patch.skull}
 	if listed, has_name := patch.name.?; has_name {
 		trimmed, name_ok := trimmed_within(listed, MAX_CHAMBER_NAME_LENGTH)
 		if !name_ok {
-			return nil, .invalid_name
+			return nil, false, .invalid_name
 		}
 
 		meta.name = trimmed
@@ -939,15 +1001,15 @@ update_meta :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: 
 	}
 
 	if !valid_scale(meta.square_scale.? or_else nil) || !valid_scale(meta.hex_scale.? or_else nil) {
-		return nil, .invalid_payload
+		return nil, false, .invalid_payload
 	}
 
-	applied := op
-	applied.meta = meta
+	updated := op
+	updated.meta = meta
 
-	event, too_large := rendered_op_event(chambers, chamber, client, applied, nil)
+	event, too_large := rendered_op_event(chambers, chamber, client, updated, nil)
 	if too_large != .none {
-		return nil, too_large
+		return nil, false, too_large
 	}
 
 	if name, renamed := meta.name.?; renamed {
@@ -967,7 +1029,7 @@ update_meta :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: 
 		replace_scale(&chamber.meta.hex_scale, scale, chambers.allocator)
 	}
 
-	return record_op(chambers, chamber, &event, Projection_Change{meta = chamber.meta}), .none
+	return record_op(chambers, chamber, &event, Projection_Change{meta = chamber.meta}), true, .none
 }
 
 // An op's event is rendered before anything commits the op, whether or not anyone is subscribed,

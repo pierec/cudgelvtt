@@ -154,14 +154,14 @@ reflected_op :: proc(records: ^Revert_Records, id: string) -> i64 {
 // that did not, as a delete would delete it at that moment ([OPS-16g]). It is validated and judged
 // once, on the state it leaves ([OPS-16e]), and its event is never too large ([SYNC-9d]).
 @(private)
-submit_revert :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: Maybe(i64), rejection: Op_Rejection) {
+submit_revert :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op) -> (seq: Maybe(i64), applied: bool, rejection: Op_Rejection) {
 	record, held := chamber.reverts.held[op.reverted_seq]
 	if !held {
-		return nil, .revert_expired
+		return nil, false, .revert_expired
 	}
 
 	if rejection = revert_conflict(chamber, record); rejection != .none {
-		return nil, rejection
+		return nil, false, rejection
 	}
 
 	objects := slice.clone(record.objects, context.temp_allocator)
@@ -199,13 +199,13 @@ submit_revert :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op
 
 	if rejection = revert_end_rejection(chambers, chamber, objects, bytes_before, objects_before); rejection != .none {
 		roll_back(chambers, chamber, touched)
-		return nil, rejection
+		return nil, false, rejection
 	}
 
-	applied := Op{op_id = op.op_id, type = .revert, reverted_seq = op.reverted_seq, ops = applied_ops[:]}
-	event, _ := rendered_op_event(chambers, chamber, client, applied, restored_line_ends(chamber, restored_lines[:]))
+	reverting := Op{op_id = op.op_id, type = .revert, reverted_seq = op.reverted_seq, ops = applied_ops[:]}
+	event, _ := rendered_op_event(chambers, chamber, client, reverting, restored_line_ends(chamber, restored_lines[:]))
 
-	return commit_object_op(chambers, chamber, &event, touched, put_back), .none
+	return commit_object_op(chambers, chamber, &event, touched, put_back), true, .none
 }
 
 // [OPS-16c] when an object the op changed no longer reflects what it did just after the op, then

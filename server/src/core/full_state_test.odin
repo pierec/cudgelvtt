@@ -9,8 +9,8 @@ a_wanted_chamber_hands_over_its_full_state :: proc(t: ^testing.T) {
 	chambers := test_chambers(&double, 10)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("a"))))
-	submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .meta, meta = Meta_Patch{name = "Renamed"}})
+	submit_op(&chambers, chamber.id, client, add_op("op-1", test_note(uid("a"))))
+	submit_op(&chambers, chamber.id, client, Op{op_id = "op-2", type = .meta, meta = Meta_Patch{name = "Renamed"}})
 
 	double.wanted = []string{chamber.id}
 	hand_over_full_states(&chambers)

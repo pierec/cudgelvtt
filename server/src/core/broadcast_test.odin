@@ -56,13 +56,13 @@ an_op_event_is_rendered_once_for_every_subscriber :: proc(t: ^testing.T) {
 	deliveries := make([dynamic]Delivery, context.temp_allocator)
 	sink := Event_Sink{user_data = &deliveries, deliver = record_delivery}
 	alice := Client{chamber.id, "client-a", "Alice"}
-	_, alice_sub, _ := subscribe(&chambers, chamber, alice, sink, context.temp_allocator)
-	_, bob_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-b", "Bob"}, sink, context.temp_allocator)
-	_, carol_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-c", "Carol"}, sink, context.temp_allocator)
+	_, alice_sub, _ := subscribe(&chambers, chamber.id, alice, sink, context.temp_allocator)
+	_, bob_sub, _ := subscribe(&chambers, chamber.id, Client{chamber.id, "client-b", "Bob"}, sink, context.temp_allocator)
+	_, carol_sub, _ := subscribe(&chambers, chamber.id, Client{chamber.id, "client-c", "Carol"}, sink, context.temp_allocator)
 
 	rendering_log = {}
 	clear(&deliveries)
-	_, rejection := submit_op(&chambers, chamber, alice, Op{op_id = "op-1", type = .meta, meta = Meta_Patch{name = "Hall"}})
+	_, _, rejection := submit_op(&chambers, chamber.id, alice, Op{op_id = "op-1", type = .meta, meta = Meta_Patch{name = "Hall"}})
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, rendering_log.renders, 1)
@@ -85,7 +85,7 @@ an_op_event_is_rendered_with_no_one_subscribed :: proc(t: ^testing.T) {
 	install_counting_renderer(&chambers)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	_, rejection := submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("scrap"))))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, add_op("op-1", test_note(uid("scrap"))))
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, rendering_log.renders, 1)
@@ -101,16 +101,16 @@ a_delete_whose_event_is_too_large_changes_nothing :: proc(t: ^testing.T) {
 
 	deliveries := make([dynamic]Delivery, context.temp_allocator)
 	alice := Client{chamber.id, "client-a", "Alice"}
-	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{user_data = &deliveries, deliver = record_delivery}, context.temp_allocator)
+	_, alice_sub, _ := subscribe(&chambers, chamber.id, alice, Event_Sink{user_data = &deliveries, deliver = record_delivery}, context.temp_allocator)
 
-	submit_op(&chambers, chamber, alice, add_op("op-1", test_room(uid("hall"), 100, 100)))
-	submit_op(&chambers, chamber, alice, add_op("op-2", parented_note(uid("scrap"), uid("hall"), 5, 6)))
-	submit_op(&chambers, chamber, alice, add_op("op-3", test_line(uid("rope"), 10, 20, Free_End{0, 0}, Attached_End{uid("scrap")})))
+	submit_op(&chambers, chamber.id, alice, add_op("op-1", test_room(uid("hall"), 100, 100)))
+	submit_op(&chambers, chamber.id, alice, add_op("op-2", parented_note(uid("scrap"), uid("hall"), 5, 6)))
+	submit_op(&chambers, chamber.id, alice, add_op("op-3", test_line(uid("rope"), 10, 20, Free_End{0, 0}, Attached_End{uid("scrap")})))
 
 	seq_before, bytes_before, appended_before := chamber.seq, chamber.object_bytes, len(double.appended)
 	clear(&deliveries)
 	rendering_log.bytes = TEST_EVENT_CAP + 1
-	seq, rejection := submit_op(&chambers, chamber, alice, Op{op_id = "op-4", type = .delete, id = uid("hall")})
+	seq, _, rejection := submit_op(&chambers, chamber.id, alice, Op{op_id = "op-4", type = .delete, id = uid("hall")})
 
 	testing.expect_value(t, rejection, Op_Rejection.event_too_large)
 	testing.expect(t, seq == nil)
@@ -136,7 +136,7 @@ a_batch_whose_event_is_too_large_changes_nothing :: proc(t: ^testing.T) {
 	chamber, client := op_chamber(t, &double, &chambers)
 
 	rendering_log.bytes = TEST_EVENT_CAP + 1
-	_, rejection := submit_op(&chambers, chamber, client, batch_op("op-1", add_op("", test_note(uid("a"))), add_op("", test_note(uid("b")))))
+	_, _, rejection := submit_op(&chambers, chamber.id, client, batch_op("op-1", add_op("", test_note(uid("a"))), add_op("", test_note(uid("b")))))
 
 	testing.expect_value(t, rejection, Op_Rejection.event_too_large)
 	testing.expect_value(t, len(chamber.objects), 0)
@@ -154,7 +154,7 @@ a_meta_op_whose_event_is_too_large_keeps_the_meta :: proc(t: ^testing.T) {
 	name_before := chamber.meta.name
 
 	rendering_log.bytes = TEST_EVENT_CAP + 1
-	_, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-1", type = .meta, meta = Meta_Patch{name = "Hall", skull = true}})
+	_, _, rejection := submit_op(&chambers, chamber.id, client, Op{op_id = "op-1", type = .meta, meta = Meta_Patch{name = "Hall", skull = true}})
 
 	testing.expect_value(t, rejection, Op_Rejection.event_too_large)
 	testing.expect_value(t, chamber.meta.name, name_before)
@@ -169,11 +169,11 @@ a_revert_whose_event_is_over_the_cap_applies :: proc(t: ^testing.T) {
 	install_counting_renderer(&chambers)
 	chamber, client := op_chamber(t, &double, &chambers)
 
-	submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("scrap"))))
-	deleted, _ := submit_op(&chambers, chamber, client, Op{op_id = "op-2", type = .delete, id = uid("scrap")})
+	submit_op(&chambers, chamber.id, client, add_op("op-1", test_note(uid("scrap"))))
+	deleted, _, _ := submit_op(&chambers, chamber.id, client, Op{op_id = "op-2", type = .delete, id = uid("scrap")})
 
 	rendering_log.bytes = TEST_EVENT_CAP + 1
-	seq, rejection := submit_op(&chambers, chamber, client, Op{op_id = "op-3", type = .revert, reverted_seq = deleted.?})
+	seq, _, rejection := submit_op(&chambers, chamber.id, client, Op{op_id = "op-3", type = .revert, reverted_seq = deleted.?})
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, seq.?, i64(3))
@@ -189,7 +189,7 @@ an_op_whose_event_is_at_the_cap_applies :: proc(t: ^testing.T) {
 	chamber, client := op_chamber(t, &double, &chambers)
 
 	rendering_log.bytes = TEST_EVENT_CAP
-	seq, rejection := submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("scrap"))))
+	seq, _, rejection := submit_op(&chambers, chamber.id, client, add_op("op-1", test_note(uid("scrap"))))
 
 	testing.expect_value(t, rejection, Op_Rejection.none)
 	testing.expect_value(t, seq.?, i64(1))
@@ -204,10 +204,10 @@ a_refused_op_can_be_sent_again :: proc(t: ^testing.T) {
 	chamber, client := op_chamber(t, &double, &chambers)
 
 	rendering_log.bytes = TEST_EVENT_CAP + 1
-	_, refused := submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("scrap"))))
+	_, _, refused := submit_op(&chambers, chamber.id, client, add_op("op-1", test_note(uid("scrap"))))
 
 	rendering_log.bytes = 0
-	seq, rejection := submit_op(&chambers, chamber, client, add_op("op-1", test_note(uid("scrap"))))
+	seq, _, rejection := submit_op(&chambers, chamber.id, client, add_op("op-1", test_note(uid("scrap"))))
 
 	testing.expect_value(t, refused, Op_Rejection.event_too_large)
 	testing.expect_value(t, rejection, Op_Rejection.none)
@@ -225,13 +225,13 @@ a_beckon_is_rendered_once_for_the_members_it_reaches :: proc(t: ^testing.T) {
 	deliveries := make([dynamic]Delivery, context.temp_allocator)
 	sink := Event_Sink{user_data = &deliveries, deliver = record_delivery}
 	alice := Client{chamber.id, "client-a", "Alice"}
-	_, alice_sub, _ := subscribe(&chambers, chamber, alice, sink, context.temp_allocator)
-	_, bob_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-b", "Bob"}, sink, context.temp_allocator)
-	_, carol_sub, _ := subscribe(&chambers, chamber, Client{chamber.id, "client-c", "Carol"}, sink, context.temp_allocator)
+	_, alice_sub, _ := subscribe(&chambers, chamber.id, alice, sink, context.temp_allocator)
+	_, bob_sub, _ := subscribe(&chambers, chamber.id, Client{chamber.id, "client-b", "Bob"}, sink, context.temp_allocator)
+	_, carol_sub, _ := subscribe(&chambers, chamber.id, Client{chamber.id, "client-c", "Carol"}, sink, context.temp_allocator)
 
 	rendering_log = {}
 	clear(&deliveries)
-	rejection := signal(&chambers, chamber, alice, Beckon{Beckon_Target{x = 40, y = 30}})
+	rejection := signal(&chambers, chamber.id, alice, Beckon{Beckon_Target{x = 40, y = 30}})
 
 	testing.expect_value(t, rejection, Signal_Rejection.none)
 	testing.expect_value(t, rendering_log.renders, 1)
@@ -255,9 +255,9 @@ an_event_that_reaches_no_one_is_not_rendered :: proc(t: ^testing.T) {
 
 	deliveries := make([dynamic]Delivery, context.temp_allocator)
 	alice := Client{chamber.id, "client-a", "Alice"}
-	_, alice_sub, _ := subscribe(&chambers, chamber, alice, Event_Sink{user_data = &deliveries, deliver = record_delivery}, context.temp_allocator)
+	_, alice_sub, _ := subscribe(&chambers, chamber.id, alice, Event_Sink{user_data = &deliveries, deliver = record_delivery}, context.temp_allocator)
 
-	rejection := signal(&chambers, chamber, alice, Beckon{Beckon_Target{x = 40, y = 30}})
+	rejection := signal(&chambers, chamber.id, alice, Beckon{Beckon_Target{x = 40, y = 30}})
 
 	testing.expect_value(t, rejection, Signal_Rejection.none)
 	testing.expect_value(t, rendering_log.renders, 0)

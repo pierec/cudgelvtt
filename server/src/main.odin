@@ -70,6 +70,8 @@ main :: proc() {
 		exit_with("data_dir_unreadable", {"data_dir", config.data_dir})
 	}
 
+	core.install_event_renderer(&chambers, web.sse_event_renderer())
+
 	session_secret, secret_ok := store.load_server_secret(config.data_dir, crypto.rand_bytes)
 	if !secret_ok {
 		exit_with("server_secret_unreadable", {"data_dir", config.data_dir})
@@ -93,6 +95,7 @@ main :: proc() {
 		limits                    = limits,
 	}
 	endpoint := net.Endpoint{address, config.listen_port}
+	core.sweep_start(&chambers, web.CHAMBER_SWEEP_INTERVAL)
 	stopping := Stopping{&chamber_store, &chambers}
 	if err := web.serve(&chambers, gate, web_config, endpoint, web.Stop_Handler{&stopping, stop_server}); err != nil {
 		exit_with("server_listen_failed", {"reason", fmt.tprintf("cannot listen on %s:%d: %v", config.listen_host, config.listen_port, err)})

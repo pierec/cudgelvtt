@@ -238,6 +238,12 @@ Props :: union {
 // The largest z a client holds exactly, 2^53 - 1 ([OPS-19]); an assigned z stays within ±Z_LIMIT ([OBJ-4e]).
 Z_LIMIT :: 9007199254740991
 
+// Whether a z an op carries is within ±Z_LIMIT ([OPS-19]); a stored z is never judged by it.
+@(private)
+valid_z :: proc(z: int) -> bool {
+	return -Z_LIMIT <= z && z <= Z_LIMIT
+}
+
 Object :: struct {
 	id:     string,
 	kind:   Object_Kind,

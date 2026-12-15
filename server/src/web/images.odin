@@ -19,7 +19,7 @@ Uploaded_Body :: struct {
 	natural_h: int,
 }
 
-handle_image_upload :: proc(state: ^Web_State, chamber: core.Stored_Chamber, _: core.Client, request: ^httpd.Request, response: ^httpd.Response) {
+handle_image_upload :: proc(state: ^Web_State, chamber_id: string, _: core.Client, request: ^httpd.Request, response: ^httpd.Response) {
 	body, err := httpd.read_body(request, state.chambers.quotas.image_bytes)
 
 	switch err {
@@ -34,7 +34,7 @@ handle_image_upload :: proc(state: ^Web_State, chamber: core.Stored_Chamber, _: 
 		return
 	}
 
-	uploaded, rejection := core.store_image(state.chambers, chamber.id, body, context.temp_allocator)
+	uploaded, rejection := core.store_image(state.chambers, chamber_id, body, context.temp_allocator)
 
 	switch rejection {
 	case .none:
@@ -54,9 +54,9 @@ handle_image_upload :: proc(state: ^Web_State, chamber: core.Stored_Chamber, _: 
 	}
 }
 
-handle_image_fetch :: proc(state: ^Web_State, chamber: core.Stored_Chamber, _: core.Client, request: ^httpd.Request, response: ^httpd.Response) {
+handle_image_fetch :: proc(state: ^Web_State, chamber_id: string, _: core.Client, request: ^httpd.Request, response: ^httpd.Response) {
 	file := request.path[strings.index(request.path, IMAGE_ROUTE) + len(IMAGE_ROUTE):]
-	source, outcome := core.load_image(state.chambers, chamber.id, file)
+	source, outcome := core.load_image(state.chambers, chamber_id, file)
 
 	switch outcome {
 	case .found:

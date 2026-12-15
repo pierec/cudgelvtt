@@ -108,15 +108,8 @@ submit_shared_ops :: proc(work: ^Shared_Work) {
 	defer delete(client.client_id)
 
 	for round in 0 ..< OPS_PER_MEMBER {
-		chamber, held := hold_chamber(work.chambers, work.chamber_id)
-		if !held {
-			work.failures += 1
-			continue
-		}
-
 		op := Op{op_id = fmt.tprintf("op-%d", round), type = .meta, meta = Meta_Patch{skull = round % 2 == 0}}
-		seq, rejection := submit_op(work.chambers, chamber, client, op)
-		release_chamber(work.chambers, chamber)
+		seq, _, rejection := submit_op(work.chambers, work.chamber_id, client, op)
 
 		if rejection != .none || seq == nil {
 			work.failures += 1
@@ -131,6 +124,7 @@ churn_shared_subscription :: proc(work: ^Shared_Work) {
 	client := Client{work.chamber_id, "watcher", "Watcher"}
 
 	for !sync.atomic_load(work.finished) {
+		// The baseline is set under the lock, so no event can reach the sink before it is read.
 		chamber, held := hold_chamber(work.chambers, work.chamber_id)
 		if !held {
 			work.failures += 1
@@ -138,7 +132,7 @@ churn_shared_subscription :: proc(work: ^Shared_Work) {
 		}
 
 		watch: Seq_Watch
-		snapshot, subscriber, rejection := subscribe(work.chambers, chamber, client, Event_Sink{user_data = &watch, deliver = watch_seq}, context.temp_allocator)
+		snapshot, subscriber, rejection := subscribe_locked(work.chambers, chamber, client, Event_Sink{user_data = &watch, deliver = watch_seq}, context.temp_allocator)
 		watch.last = snapshot.seq
 		release_chamber(work.chambers, chamber)
 

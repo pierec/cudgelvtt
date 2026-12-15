@@ -23,7 +23,7 @@ Beckon_Event_Body :: struct {
 	target:    Beckon_Target_Wire,
 }
 
-handle_signals :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: core.Client, request: ^httpd.Request, response: ^httpd.Response) {
+handle_signals :: proc(state: ^Web_State, chamber_id: string, client: core.Client, request: ^httpd.Request, response: ^httpd.Response) {
 	fields, read := read_json_object(request, response, JSON_BODY_LIMIT)
 	if !read {
 		return
@@ -35,14 +35,7 @@ handle_signals :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: c
 		return
 	}
 
-	chamber, loaded := core.hold_chamber(state.chambers, stored.id)
-	if !loaded {
-		respond_failure(response)
-		return
-	}
-
-	rejection := core.signal(state.chambers, chamber, client, incoming)
-	core.release_chamber(state.chambers, chamber)
+	rejection := core.signal(state.chambers, chamber_id, client, incoming)
 
 	switch rejection {
 	case .none:
@@ -53,6 +46,9 @@ handle_signals :: proc(state: ^Web_State, stored: core.Stored_Chamber, client: c
 
 	case .not_connected:
 		respond_error(response, "not_connected", .Conflict)
+
+	case .storage_failed:
+		respond_failure(response)
 	}
 }
 
