@@ -1,6 +1,6 @@
 # 0017. Unload a chamber only after its ops are written
 
-- **Status:** Accepted
+- **Status:** Accepted; the behind mark lasting for the process lifetime is superseded by 0078, the rest stands
 - **Date:** 2026-11-10
 
 ## Context

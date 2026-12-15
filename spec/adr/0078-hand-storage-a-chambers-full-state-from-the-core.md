@@ -1,6 +1,6 @@
 # 0078. Hand storage a chamber's full state from the core after a permanent op loss
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-14
 
 ## Context

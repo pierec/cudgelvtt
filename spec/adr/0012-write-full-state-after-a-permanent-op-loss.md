@@ -1,6 +1,6 @@
 # 0012. Write a chamber's full state after a permanent op loss
 
-- **Status:** Accepted
+- **Status:** Accepted; the hand-over on the event loop and writing later ops as usual before the full state lands are superseded by 0078, the outcome stands
 - **Date:** 2026-11-10
 
 ## Context
