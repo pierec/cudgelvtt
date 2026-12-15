@@ -82,6 +82,14 @@ Run `make gate FINAL=1`: no scenario lost since `HEAD`, every scenario green, an
 - parked entries awaiting triage
 - backlog lines added on the branch
 
+End the report with a tour of the changed code, taken from the branch's diff against its merge-base with `main`, contract commits included:
+
+- Walk it in reading order — wiring and entry points first, then the logic they call, then the steps and scenarios that pin the behavior — not in commit or alphabetical order.
+- At each stop, name the file (with line numbers where they help a reader jump there) and say what changed and why, tied to the spec IDs and scenarios it serves. Quote a short relevant snippet only where the code itself carries the idea — a new signature, a branch, an invariant — and skip renames, formatting, and boilerplate.
+- Call out the seams a reader must not break: a new call across a package boundary, an op, wire, or storage touchpoint, an ordering or concurrency point.
+- Add one small diagram only when the change moves data or control in a way a list cannot show plainly, such as a client to server to store flow or a before-and-after shape; a `mermaid` flowchart or sequence diagram is enough. Omit it rather than decorate when the stops already explain the change.
+- Scale it to the change: a one-file fix gets a few lines, a mechanical rename a file list, a docs or tooling chore a line per file on what it now says or does. Never pad a small change to look large.
+
 If `FINAL=1` passed and no ADR is still `Proposed`, ask the user whether to land the branch now; otherwise stop. On yes, run `uv run tools/land.py <branch>` from any checkout: it rebases onto `main` and re-runs `make gate FINAL=1` unless that gate already passed on this exact tree, fast-forwards `main`, then removes the worktree and deletes the branch. If it stops on a rebase conflict or a failed gate, report that and do not land by hand. Never push.
 
 ## Visual polish lane
@@ -94,7 +102,7 @@ For the concrete look-only tweaks selected in triage. Do not dispatch a spec-wri
 4. Capture `out/shots/<slug>-after/` with the same command, read both images, and recapture as you adjust until the requested difference is visible and nothing else moved.
 5. Run the narrow BDD slice covering the affected controls (`make build && make test-bdd ARGS='-m "<selector>"'`) plus `make check check-arch client-check client-test`. Never assert pixel geometry in a scenario: spacing and text styling are screenshot-reviewed.
 6. Commit once as `fix:` with the normal hook. As the branch's last commit, it needs no separate `make gate` (§6).
-7. Run `make gate FINAL=1` once after the commit; it is the commit's gate. Report the commit, the before/after screenshot paths, and whether `FINAL=1` passed, then offer to land the branch as in §7.
+7. Run `make gate FINAL=1` once after the commit; it is the commit's gate. Report the commit, the before/after screenshot paths, and whether `FINAL=1` passed, then the short form of §7's tour — the files and rules changed, with the screenshots as the evidence and no snippets or diagram — and offer to land the branch as in §7.
 
 A failure that needs a spec ID, scenario, or behavior change is not polish: abandon this lane and start the full loop at §1.
 
