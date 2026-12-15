@@ -4,6 +4,7 @@ import "base:runtime"
 import "core:c"
 import "core:encoding/json"
 import "core:fmt"
+import "core:reflect"
 import "core:strings"
 import "core:time"
 
@@ -45,7 +46,6 @@ INSERT_OP :: "INSERT INTO ops (seq, op_id, client_id, type, payload, ts, size) V
 INSERT_RECENT_OP :: "INSERT INTO recent_ops (seq, client_id, op_id, applied_at) VALUES (?1, ?2, ?3, ?4)"
 UPSERT_RECENT_OP :: "INSERT OR REPLACE INTO recent_ops (seq, client_id, op_id, applied_at) VALUES (?1, ?2, ?3, ?4)"
 DELETE_EXPIRED_RECENT_OPS :: "DELETE FROM recent_ops WHERE applied_at < ?1"
-SELECT_OP_LOG_TOTAL :: "SELECT key, value FROM meta WHERE key IN ('seq', 'op_log_bytes', 'op_log_bytes_seq')"
 SELECT_OP_SIZES_OLDEST_FIRST :: "SELECT seq, size FROM ops ORDER BY seq"
 MEASURED_OP_SIZE :: "octet_length(op_id) + octet_length(client_id) + octet_length(type) + octet_length(payload) + 16"
 SELECT_OP_SIZES_NEWEST_FIRST :: "SELECT seq, COALESCE(size, " + MEASURED_OP_SIZE + ") FROM ops ORDER BY seq DESC"
@@ -89,7 +89,7 @@ Ops_Write :: enum {
 	permanent_failure,
 }
 
-@(private = "file")
+@(private)
 Meta_Key :: enum {
 	name,
 	skull,
@@ -98,6 +98,8 @@ Meta_Key :: enum {
 	obol_hash,
 	salt,
 	seq,
+	op_log_bytes,
+	op_log_bytes_seq,
 }
 
 @(private = "file")
@@ -108,6 +110,7 @@ Meta_Value :: union {
 	[]byte,
 }
 
+@(private)
 write_chamber_db :: proc(path: string, chamber: core.Stored_Chamber) -> bool {
 	db: rawptr
 	defer sqlite3_close(db)
@@ -125,15 +128,15 @@ write_chamber_db :: proc(path: string, chamber: core.Stored_Chamber) -> bool {
 	exec(db, CREATE_OPS_TABLE) or_return
 	exec(db, CREATE_RECENT_OPS_TABLE) or_return
 	exec(db, CREATE_OBJECTS_TABLE) or_return
-	insert_meta(db, "name", chamber.meta.name) or_return
-	insert_meta(db, "skull", chamber.meta.skull) or_return
-	insert_meta(db, "square_scale", scale_stored_text(chamber.meta.square_scale)) or_return
-	insert_meta(db, "hex_scale", scale_stored_text(chamber.meta.hex_scale)) or_return
-	insert_meta(db, "obol_hash", obol_hash[:]) or_return
-	insert_meta(db, "salt", salt[:]) or_return
-	insert_meta(db, "seq", chamber.seq) or_return
-	insert_meta(db, "op_log_bytes", i64(0)) or_return
-	insert_meta(db, "op_log_bytes_seq", chamber.seq) or_return
+	insert_meta(db, .name, chamber.meta.name) or_return
+	insert_meta(db, .skull, chamber.meta.skull) or_return
+	insert_meta(db, .square_scale, scale_stored_text(chamber.meta.square_scale)) or_return
+	insert_meta(db, .hex_scale, scale_stored_text(chamber.meta.hex_scale)) or_return
+	insert_meta(db, .obol_hash, obol_hash[:]) or_return
+	insert_meta(db, .salt, salt[:]) or_return
+	insert_meta(db, .seq, chamber.seq) or_return
+	insert_meta(db, .op_log_bytes, i64(0)) or_return
+	insert_meta(db, .op_log_bytes_seq, chamber.seq) or_return
 	exec(db, model_version_pragma()) or_return
 	exec(db, "COMMIT") or_return
 
@@ -146,26 +149,37 @@ model_version_pragma :: proc() -> cstring {
 	return fmt.ctprintf("PRAGMA user_version = %d", MODEL_VERSION)
 }
 
-read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: runtime.Allocator, busy_timeout_ms: c.int = 0) -> (ok: bool) {
-	db: rawptr
-	defer sqlite3_close(db)
-
+// Opens a chamber database read-only at the current model version and prepares `sql` on it.
+@(private = "file")
+open_read_statement :: proc(path: string, busy_timeout_ms: c.int, sql: cstring) -> (db: rawptr, statement: rawptr, ok: bool) {
 	if sqlite3_open_v2(strings.clone_to_cstring(path, context.temp_allocator), &db, SQLITE_OPEN_READONLY, nil) != SQLITE_OK {
-		return false
+		return nil, nil, false
 	}
 
 	sqlite3_busy_timeout(db, busy_timeout_ms)
 
 	if !model_version_current(db) {
-		return false
+		sqlite3_close(db)
+		return nil, nil, false
 	}
 
-	statement: rawptr
+	if sqlite3_prepare_v2(db, sql, -1, &statement, nil) != SQLITE_OK {
+		sqlite3_finalize(statement)
+		sqlite3_close(db)
+		return nil, nil, false
+	}
+
+	return db, statement, true
+}
+
+@(private)
+read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: runtime.Allocator, busy_timeout_ms: c.int = 0) -> (ok: bool) {
+	db, statement, opened := open_read_statement(path, busy_timeout_ms, SELECT_META)
+	if !opened {
+		return false
+	}
+	defer sqlite3_close(db)
 	defer sqlite3_finalize(statement)
-
-	if sqlite3_prepare_v2(db, SELECT_META, -1, &statement, nil) != SQLITE_OK {
-		return false
-	}
 
 	found: bit_set[Meta_Key]
 
@@ -178,62 +192,57 @@ read_chamber_db :: proc(path: string, chamber: ^core.Stored_Chamber, allocator: 
 			return false
 		}
 
-		switch column_string(statement, 0) {
-		case "name":
+		key, known := reflect.enum_from_name(Meta_Key, column_string(statement, 0))
+		if !known {
+			continue
+		}
+
+		#partial switch key {
+		case .name:
 			chamber.meta.name = strings.clone(column_string(statement, 1), allocator)
 			found += {.name}
 
-		case "skull":
+		case .skull:
 			chamber.meta.skull = sqlite3_column_int64(statement, 1) != 0
 			found += {.skull}
 
-		case "square_scale":
+		case .square_scale:
 			chamber.meta.square_scale = scale_from_stored(column_string(statement, 1), allocator) or_return
 			found += {.square_scale}
 
-		case "hex_scale":
+		case .hex_scale:
 			chamber.meta.hex_scale = scale_from_stored(column_string(statement, 1), allocator) or_return
 			found += {.hex_scale}
 
-		case "obol_hash":
+		case .obol_hash:
 			column_blob_into(statement, 1, chamber.obol_hash[:]) or_return
 			found += {.obol_hash}
 
-		case "salt":
+		case .salt:
 			column_blob_into(statement, 1, chamber.salt[:]) or_return
 			found += {.salt}
 
-		case "seq":
+		case .seq:
 			chamber.seq = sqlite3_column_int64(statement, 1)
 			found += {.seq}
 		}
 	}
 
-	return found == ~bit_set[Meta_Key]{}
+	required: bit_set[Meta_Key] = {.name, .skull, .square_scale, .hex_scale, .obol_hash, .salt, .seq}
+
+	return found & required == required
 }
 
 // The op log is never read: each client's recent ops of [OPS-8] come from `recent_ops`, which
 // every write keeps to the ops applied within RECENT_OP_LIFETIME (ADR 0042).
+@(private)
 read_applied_ops :: proc(path: string, since: time.Time, allocator: runtime.Allocator, busy_timeout_ms: c.int = 0) -> (applied: []core.Applied_Op_Id, ok: bool) {
-	db: rawptr
+	db, statement, opened := open_read_statement(path, busy_timeout_ms, SELECT_RECENT_OPS)
+	if !opened {
+		return nil, false
+	}
 	defer sqlite3_close(db)
-
-	if sqlite3_open_v2(strings.clone_to_cstring(path, context.temp_allocator), &db, SQLITE_OPEN_READONLY, nil) != SQLITE_OK {
-		return nil, false
-	}
-
-	sqlite3_busy_timeout(db, busy_timeout_ms)
-
-	if !model_version_current(db) {
-		return nil, false
-	}
-
-	statement: rawptr
 	defer sqlite3_finalize(statement)
-
-	if sqlite3_prepare_v2(db, SELECT_RECENT_OPS, -1, &statement, nil) != SQLITE_OK {
-		return nil, false
-	}
 
 	sqlite3_bind_int64(statement, 1, unix_milliseconds(since))
 	read := make([dynamic]core.Applied_Op_Id, allocator)
@@ -267,26 +276,14 @@ unix_milliseconds_rounded_up :: proc(moment: time.Time) -> i64 {
 	return (time.to_unix_nanoseconds(moment) + i64(time.Millisecond) - 1) / i64(time.Millisecond)
 }
 
+@(private)
 read_objects :: proc(path: string, allocator: runtime.Allocator, busy_timeout_ms: c.int = 0) -> (objects: []core.Object, ok: bool) {
-	db: rawptr
+	db, statement, opened := open_read_statement(path, busy_timeout_ms, SELECT_OBJECTS)
+	if !opened {
+		return nil, false
+	}
 	defer sqlite3_close(db)
-
-	if sqlite3_open_v2(strings.clone_to_cstring(path, context.temp_allocator), &db, SQLITE_OPEN_READONLY, nil) != SQLITE_OK {
-		return nil, false
-	}
-
-	sqlite3_busy_timeout(db, busy_timeout_ms)
-
-	if !model_version_current(db) {
-		return nil, false
-	}
-
-	statement: rawptr
 	defer sqlite3_finalize(statement)
-
-	if sqlite3_prepare_v2(db, SELECT_OBJECTS, -1, &statement, nil) != SQLITE_OK {
-		return nil, false
-	}
 
 	read := make([dynamic]core.Object, allocator)
 
@@ -324,6 +321,7 @@ object_from_columns :: proc(statement: rawptr, allocator: runtime.Allocator) -> 
 // `truncated` counts the ops removed from the op log ([PER-4f]). The pages they freed go back to
 // the file system after the commit; if that fails, `vacuum_failure` says why, and the next
 // truncation frees them. With a full state, the batch's ops are the chamber's held ops in seq order.
+@(private)
 write_chamber_ops :: proc(path: string, chamber_id: string, batch: []Pending_Op, op_log_retain_bytes: int, now: time.Time, state: ^Pending_State = nil) -> (write: Ops_Write, truncated: int, vacuum_failure: Maybe(string)) {
 	db: rawptr
 	defer sqlite3_close(db)
@@ -463,7 +461,7 @@ write_batch :: proc(db: rawptr, statements: ^Op_Statements, batch: []Pending_Op,
 	if len(batch) > 0 || state != nil {
 		total.seq = written_seq(batch, state)
 
-		if write = write_meta(statements.update_meta, "seq", total.seq); write != .written {
+		if write = write_meta(statements.update_meta, .seq, total.seq); write != .written {
 			return
 		}
 	}
@@ -508,13 +506,15 @@ read_op_log_total :: proc(select: rawptr) -> (total: Op_Log_Total, write: Ops_Wr
 
 		value := sqlite3_column_int64(select, 1)
 
-		switch column_string(select, 0) {
-		case "seq":
-			total.seq = value
-		case "op_log_bytes":
-			total.bytes, counted = value, true
-		case "op_log_bytes_seq":
-			counted_seq, counted_at = value, true
+		if key, known := reflect.enum_from_name(Meta_Key, column_string(select, 0)); known {
+			#partial switch key {
+			case .seq:
+				total.seq = value
+			case .op_log_bytes:
+				total.bytes, counted = value, true
+			case .op_log_bytes_seq:
+				counted_seq, counted_at = value, true
+			}
 		}
 	}
 
@@ -538,11 +538,11 @@ bound_op_log :: proc(db: rawptr, statements: Op_Statements, total: Op_Log_Total,
 		return
 	}
 
-	if write = write_meta(statements.upsert_meta, "op_log_bytes", kept); write != .written {
+	if write = write_meta(statements.upsert_meta, .op_log_bytes, kept); write != .written {
 		return
 	}
 
-	return write_meta(statements.upsert_meta, "op_log_bytes_seq", total.seq), truncated
+	return write_meta(statements.upsert_meta, .op_log_bytes_seq, total.seq), truncated
 }
 
 @(private = "file")
@@ -667,6 +667,8 @@ written_seq :: proc(batch: []Pending_Op, state: ^Pending_State) -> (seq: i64) {
 
 @(private = "file")
 prepare_op_statements :: proc(db: rawptr, statements: ^Op_Statements) -> c.int {
+	op_log_total_sql := fmt.ctprintf("SELECT key, value FROM meta WHERE key IN ('%s', '%s', '%s')", fmt.tprint(Meta_Key.seq), fmt.tprint(Meta_Key.op_log_bytes), fmt.tprint(Meta_Key.op_log_bytes_seq))
+
 	sources := [?]struct {
 		sql:       cstring,
 		statement: ^rawptr,
@@ -680,7 +682,7 @@ prepare_op_statements :: proc(db: rawptr, statements: ^Op_Statements) -> c.int {
 		{UPSERT_OBJECT, &statements.upsert},
 		{DELETE_OBJECT, &statements.remove},
 		{DELETE_OBJECTS, &statements.remove_all},
-		{SELECT_OP_LOG_TOTAL, &statements.op_log_total},
+		{op_log_total_sql, &statements.op_log_total},
 		{SELECT_OP_SIZES_OLDEST_FIRST, &statements.oldest_sizes},
 		{DELETE_OPS_THROUGH, &statements.remove_through},
 	}
@@ -813,36 +815,26 @@ write_change :: proc(statements: Op_Statements, change: Pending_Change) -> Ops_W
 
 @(private = "file")
 write_chamber_meta :: proc(statements: Op_Statements, meta: core.Chamber_Meta) -> Ops_Write {
-	if write := write_meta(statements.update_meta, "name", meta.name); write != .written {
+	if write := write_meta(statements.update_meta, .name, meta.name); write != .written {
 		return write
 	}
 
-	if write := write_meta(statements.upsert_meta, "skull", meta.skull); write != .written {
+	if write := write_meta(statements.upsert_meta, .skull, meta.skull); write != .written {
 		return write
 	}
 
-	if write := write_meta(statements.upsert_meta, "square_scale", scale_stored_text(meta.square_scale)); write != .written {
+	if write := write_meta(statements.upsert_meta, .square_scale, scale_stored_text(meta.square_scale)); write != .written {
 		return write
 	}
 
-	return write_meta(statements.upsert_meta, "hex_scale", scale_stored_text(meta.hex_scale))
+	return write_meta(statements.upsert_meta, .hex_scale, scale_stored_text(meta.hex_scale))
 }
 
 @(private = "file")
-write_meta :: proc(update: rawptr, key: string, value: Meta_Value) -> Ops_Write {
+write_meta :: proc(update: rawptr, key: Meta_Key, value: Meta_Value) -> Ops_Write {
 	sqlite3_reset(update)
-	bind_text(update, 1, key)
-
-	switch typed in value {
-	case string:
-		bind_text(update, 2, typed)
-	case i64:
-		sqlite3_bind_int64(update, 2, typed)
-	case bool:
-		sqlite3_bind_int64(update, 2, i64(typed))
-	case []byte:
-		sqlite3_bind_blob(update, 2, raw_data(typed), c.int(len(typed)), nil)
-	}
+	bind_text(update, 1, fmt.tprint(key))
+	bind_meta_value(update, 2, value)
 
 	return step_write(update)
 }
@@ -891,11 +883,31 @@ step_write :: proc(statement: rawptr) -> Ops_Write {
 	return .written
 }
 
+@(private = "file")
+bind_meta_value :: proc(statement: rawptr, index: c.int, value: Meta_Value) -> c.int {
+	switch typed in value {
+	case string:
+		return sqlite3_bind_text(statement, index, text_data(typed), c.int(len(typed)), nil)
+	case i64:
+		return sqlite3_bind_int64(statement, index, typed)
+	case bool:
+		return sqlite3_bind_int64(statement, index, i64(typed))
+	case []byte:
+		return sqlite3_bind_blob(statement, index, raw_data(typed), c.int(len(typed)), nil)
+	}
+
+	return SQLITE_OK
+}
+
 @(private)
 // An empty Odin string has no data pointer, which SQLite would bind as NULL rather than ''.
+text_data :: proc(text: string) -> [^]byte {
+	return raw_data(text) if len(text) > 0 else transmute([^]byte)cstring("")
+}
+
+@(private)
 bind_text :: proc(statement: rawptr, index: c.int, text: string) {
-	data := raw_data(text) if len(text) > 0 else transmute([^]byte)cstring("")
-	sqlite3_bind_text(statement, index, data, c.int(len(text)), nil)
+	sqlite3_bind_text(statement, index, text_data(text), c.int(len(text)), nil)
 }
 
 @(private)
@@ -924,7 +936,7 @@ exec :: proc(db: rawptr, sql: cstring) -> bool {
 }
 
 @(private = "file")
-insert_meta :: proc(db: rawptr, key: string, value: Meta_Value) -> bool {
+insert_meta :: proc(db: rawptr, key: Meta_Key, value: Meta_Value) -> bool {
 	statement: rawptr
 	defer sqlite3_finalize(statement)
 
@@ -932,22 +944,10 @@ insert_meta :: proc(db: rawptr, key: string, value: Meta_Value) -> bool {
 		return false
 	}
 
-	if sqlite3_bind_text(statement, 1, raw_data(key), c.int(len(key)), nil) != SQLITE_OK {
+	key_name := fmt.tprint(key)
+	if sqlite3_bind_text(statement, 1, text_data(key_name), c.int(len(key_name)), nil) != SQLITE_OK {
 		return false
 	}
 
-	bound: c.int
-
-	switch typed in value {
-	case string:
-		bound = sqlite3_bind_text(statement, 2, raw_data(typed), c.int(len(typed)), nil)
-	case i64:
-		bound = sqlite3_bind_int64(statement, 2, typed)
-	case bool:
-		bound = sqlite3_bind_int64(statement, 2, i64(typed))
-	case []byte:
-		bound = sqlite3_bind_blob(statement, 2, raw_data(typed), c.int(len(typed)), nil)
-	}
-
-	return bound == SQLITE_OK && sqlite3_step(statement) == SQLITE_DONE
+	return bind_meta_value(statement, 2, value) == SQLITE_OK && sqlite3_step(statement) == SQLITE_DONE
 }

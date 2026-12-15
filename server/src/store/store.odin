@@ -21,8 +21,7 @@ SERVER_SECRET_STAGING_FILE :: ".server.secret.staging"
 SERVER_SECRET_LENGTH :: 32
 OWNER_ONLY :: os.Permissions{.Read_User, .Write_User}
 
-// `read_busy_timeout_ms` is how long a load waits for a database the writer has locked. It must
-// stay zero while loads run on an event loop.
+// `read_busy_timeout_ms` is how long a load waits for a database the writer has locked.
 Store :: struct {
 	chambers_path:        string,
 	writer:               Writer,

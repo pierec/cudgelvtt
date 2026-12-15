@@ -11,7 +11,6 @@ import "../logfmt"
 
 IMAGE_CHUNK_BYTES :: 64 * 1024
 IMAGE_STALL_TIMEOUT :: 15 * time.Second
-IMAGE_ROUTE :: "/img/"
 
 Uploaded_Body :: struct {
 	file:      string,
@@ -54,8 +53,7 @@ handle_image_upload :: proc(state: ^Web_State, chamber_id: string, _: core.Clien
 	}
 }
 
-handle_image_fetch :: proc(state: ^Web_State, chamber_id: string, _: core.Client, request: ^httpd.Request, response: ^httpd.Response) {
-	file := request.path[strings.index(request.path, IMAGE_ROUTE) + len(IMAGE_ROUTE):]
+handle_image_fetch :: proc(state: ^Web_State, chamber_id: string, file: string, _: core.Client, request: ^httpd.Request, response: ^httpd.Response) {
 	source, outcome := core.load_image(state.chambers, chamber_id, file)
 
 	switch outcome {

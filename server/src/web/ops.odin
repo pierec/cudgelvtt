@@ -654,7 +654,7 @@ optional_string :: proc(fields: json.Object, name: string, ok: ^bool) -> string 
 	return required_string(fields, name, ok)
 }
 
-@(private = "file")
+@(private)
 required_number :: proc(fields: json.Object, name: string, ok: ^bool) -> f64 {
 	#partial switch typed in fields[name] {
 	case json.Integer:

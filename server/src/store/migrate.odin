@@ -2,6 +2,7 @@ package store
 
 import "core:c"
 import "core:encoding/json"
+import "core:fmt"
 import "core:os"
 import "core:path/filepath"
 import "core:slice"
@@ -152,7 +153,7 @@ upgrade_chamber_database :: proc(path: string) -> (outcome: Chamber_Upgrade, fou
 @(private = "file")
 upgrade_to_10 :: proc(db: rawptr) -> bool {
 	return exec(db, "ALTER TABLE ops ADD COLUMN size INTEGER") &&
-		exec(db, "DELETE FROM meta WHERE key IN ('op_log_bytes', 'op_log_bytes_seq')")
+		exec(db, fmt.ctprintf("DELETE FROM meta WHERE key IN ('%s', '%s')", fmt.tprint(Meta_Key.op_log_bytes), fmt.tprint(Meta_Key.op_log_bytes_seq)))
 }
 
 // Format 11 materializes the defaults the readers used to supply for rows an older build wrote
@@ -162,13 +163,13 @@ upgrade_to_10 :: proc(db: rawptr) -> bool {
 // decorations are not materialized.
 @(private = "file")
 normalize_to_11 :: proc(db: rawptr) -> bool {
-	if !exec(db, "INSERT OR IGNORE INTO meta (key, value) VALUES ('skull', 0)") {
+	if !exec(db, fmt.ctprintf("INSERT OR IGNORE INTO meta (key, value) VALUES ('%s', 0)", fmt.tprint(Meta_Key.skull))) {
 		return false
 	}
-	if !exec(db, "INSERT OR IGNORE INTO meta (key, value) VALUES ('square_scale', 'null')") {
+	if !exec(db, fmt.ctprintf("INSERT OR IGNORE INTO meta (key, value) VALUES ('%s', 'null')", fmt.tprint(Meta_Key.square_scale))) {
 		return false
 	}
-	if !exec(db, "INSERT OR IGNORE INTO meta (key, value) VALUES ('hex_scale', 'null')") {
+	if !exec(db, fmt.ctprintf("INSERT OR IGNORE INTO meta (key, value) VALUES ('%s', 'null')", fmt.tprint(Meta_Key.hex_scale))) {
 		return false
 	}
 

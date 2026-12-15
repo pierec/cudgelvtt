@@ -93,10 +93,10 @@ parse_beckon_target :: proc(fields: json.Object) -> (target: core.Beckon_Target,
 	}
 
 	ok = true
-	target.x = beckon_number(fields, "x", &ok)
-	target.y = beckon_number(fields, "y", &ok)
-	target.w = beckon_number(fields, "w", &ok)
-	target.h = beckon_number(fields, "h", &ok)
+	target.x = required_number(fields, "x", &ok)
+	target.y = required_number(fields, "y", &ok)
+	target.w = required_number(fields, "w", &ok)
+	target.h = required_number(fields, "h", &ok)
 
 	return target, ok
 }
@@ -105,19 +105,4 @@ beckon_event_body :: proc(sent: core.Beckon_Sent) -> Beckon_Event_Body {
 	target := sent.target
 
 	return Beckon_Event_Body{sent.client_id, sent.name, Beckon_Target_Wire{target.id.? or_else "", target.x, target.y, target.w, target.h}}
-}
-
-@(private = "file")
-beckon_number :: proc(fields: json.Object, name: string, ok: ^bool) -> f64 {
-	#partial switch typed in fields[name] {
-	case json.Integer:
-		return f64(typed)
-
-	case json.Float:
-		return typed
-	}
-
-	ok^ = false
-
-	return 0
 }

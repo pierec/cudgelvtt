@@ -183,7 +183,8 @@ handle_chamber_route :: proc(state: ^Web_State, id: string, route: []string, req
 		handle_session_route(state, id, handle_image_upload, request, response)
 
 	case reads && len(route) >= 2 && route[0] == "img" && route[1] != "":
-		handle_session_route(state, id, handle_image_fetch, request, response)
+		file := strings.join(route[1:], "/", context.temp_allocator)
+		handle_session_file_route(state, id, file, handle_image_fetch, request, response)
 
 	case:
 		respond_error(response, "not_found", .Not_Found)
