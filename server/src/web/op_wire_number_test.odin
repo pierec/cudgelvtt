@@ -32,7 +32,7 @@ an_op_event_carries_every_float_exactly :: proc(t: ^testing.T) {
 
 		points := []core.Vertex{{entry.value, 0}}
 		room := core.Object{id = "r1", kind = .room, x = entry.value, props = core.Room_Props{shape = .poly, points = points}}
-		body := Op_Event_Body{1, "c1", op_wire(core.Op{op_id = "o1", type = .add, object = room}), nil, []string{}}
+		body := Op_Event_Body{1, "c1", op_wire(core.Op{op_id = "o1", type = .add, object = room}, context.temp_allocator), nil, []string{}}
 		frame := string(sse_render_frame(&scratch, "op", 1, body))
 
 		testing.expect(t, strings.contains(frame, fmt.tprintf(`"x":%s,`, entry.text)), frame)
@@ -52,7 +52,7 @@ a_snapshot_carries_every_float_exactly :: proc(t: ^testing.T) {
 		scratch := strings.builder_make(context.temp_allocator)
 
 		objects := []core.Object{{id = "n1", kind = .note, x = entry.value, props = core.Note_Props{}}}
-		body := Snapshot_Body{client_id = "c1", objects = objects}
+		body := Snapshot_Body{client_id = "c1", objects = objects_wire(objects, context.temp_allocator)}
 		frame := string(sse_render_frame(&scratch, "snapshot", nil, body))
 
 		testing.expect(t, strings.contains(frame, fmt.tprintf(`"x":%s,`, entry.text)), frame)

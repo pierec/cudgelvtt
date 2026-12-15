@@ -17,7 +17,7 @@ parsed_op :: proc(t: ^testing.T, body: string) -> (core.Op, Op_Parse_Failure) {
 }
 
 marshalled_op :: proc(op: core.Op) -> string {
-	encoded, _ := json.marshal(op_wire(op), {use_enum_names = true}, context.temp_allocator)
+	encoded, _ := json.marshal(op_wire(op, context.temp_allocator), {use_enum_names = true}, context.temp_allocator)
 
 	return string(encoded)
 }
@@ -231,7 +231,7 @@ malformed_scales_are_an_invalid_payload :: proc(t: ^testing.T) {
 a_snapshot_carries_both_chamber_scales :: proc(t: ^testing.T) {
 	scratch := strings.builder_make(context.temp_allocator)
 	meta := core.Chamber_Meta{name = "Vault", square_scale = core.Scale{0.0000001, "mi"}}
-	frame := string(sse_render_frame(&scratch, "snapshot", nil, Snapshot_Body{client_id = "c1", meta = meta}))
+	frame := string(sse_render_frame(&scratch, "snapshot", nil, Snapshot_Body{client_id = "c1", meta = meta_wire(meta)}))
 
 	testing.expect(t, strings.contains(frame, `"meta":{"name":"Vault","skull":false,"square_scale":{"amount":1e-7,"unit":"mi"},"hex_scale":null}`), frame)
 }

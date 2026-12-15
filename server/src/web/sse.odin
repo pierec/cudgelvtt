@@ -54,10 +54,21 @@ Stream_End :: enum {
 
 Snapshot_Body :: struct {
 	client_id: string,
-	meta:      core.Chamber_Meta,
+	meta:      Chamber_Meta_Wire,
 	seq:       i64,
-	objects:   []core.Object,
-	peers:     []core.Peer,
+	objects:   []Object_Wire,
+	peers:     []Peer_Wire,
+}
+
+Presence_Wire :: struct {
+	status:    core.Presence_Status,
+	client_id: string,
+	name:      string,
+	count:     int,
+}
+
+presence_wire :: proc(update: core.Presence_Update) -> Presence_Wire {
+	return Presence_Wire{update.status, update.client_id, update.name, update.count}
 }
 
 Op_Event_Body :: struct {
@@ -133,7 +144,8 @@ sse_stream_open :: proc(state: ^Web_State, stream: ^Sse_Stream, snapshot: core.S
 	frame := strings.builder_make(runtime.heap_allocator())
 	defer strings.builder_destroy(&frame)
 
-	body := Snapshot_Body{snapshot.client_id, snapshot.meta, snapshot.seq, snapshot.objects, snapshot.peers}
+	snapshot_allocator := virtual.arena_allocator(snapshot_memory)
+	body := Snapshot_Body{snapshot.client_id, meta_wire(snapshot.meta), snapshot.seq, objects_wire(snapshot.objects, snapshot_allocator), peers_wire(snapshot.peers, snapshot_allocator)}
 	sse_render_frame(&frame, "snapshot", nil, body)
 	virtual.arena_destroy(snapshot_memory)
 
@@ -251,7 +263,7 @@ sse_chamber_event_frame :: proc(event: core.Chamber_Event) -> ^Sse_Frame {
 	switch typed in event {
 	case core.Op_Applied:
 		effects := effects_wire(typed.effects, allocator)
-		defer delete(effects, allocator)
+		defer delete_effects_wire(effects, allocator)
 
 		deleted := make([]string, len(typed.op.deleted), allocator)
 		defer delete(deleted, allocator)
@@ -264,7 +276,7 @@ sse_chamber_event_frame :: proc(event: core.Chamber_Event) -> ^Sse_Frame {
 		return sse_event_frame("op", typed.seq, body, allocator)
 
 	case core.Presence_Update:
-		return sse_event_frame("presence", nil, typed, allocator)
+		return sse_event_frame("presence", nil, presence_wire(typed), allocator)
 
 	case core.Beckon_Sent:
 		return sse_event_frame("beckon", nil, beckon_event_body(typed), allocator)
