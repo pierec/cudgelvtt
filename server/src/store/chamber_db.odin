@@ -127,8 +127,8 @@ write_chamber_db :: proc(path: string, chamber: core.Stored_Chamber) -> bool {
 	exec(db, CREATE_OBJECTS_TABLE) or_return
 	insert_meta(db, "name", chamber.meta.name) or_return
 	insert_meta(db, "skull", chamber.meta.skull) or_return
-	insert_meta(db, "square_scale", stored_scale(chamber.meta.square_scale)) or_return
-	insert_meta(db, "hex_scale", stored_scale(chamber.meta.hex_scale)) or_return
+	insert_meta(db, "square_scale", scale_stored_text(chamber.meta.square_scale)) or_return
+	insert_meta(db, "hex_scale", scale_stored_text(chamber.meta.hex_scale)) or_return
 	insert_meta(db, "obol_hash", obol_hash[:]) or_return
 	insert_meta(db, "salt", salt[:]) or_return
 	insert_meta(db, "seq", chamber.seq) or_return
@@ -479,13 +479,13 @@ write_batch :: proc(db: rawptr, statements: ^Op_Statements, batch: []Pending_Op,
 // MEASURED_OP_SIZE counts a stored row the same way.
 @(private)
 op_log_bytes :: proc(pending: Pending_Op) -> i64 {
-	fields := len(pending.op_id) + len(pending.client_id) + len(stored_op_type(pending.type)) + len(pending.payload)
+	fields := len(pending.op_id) + len(pending.client_id) + len(op_type_stored(pending.type)) + len(pending.payload)
 
 	return i64(fields + 2 * OP_LOG_INTEGER_FIELD_BYTES)
 }
 
 @(private = "file")
-stored_op_type :: proc(type: core.Op_Type) -> string {
+op_type_stored :: proc(type: core.Op_Type) -> string {
 	return fmt.tprint(type)
 }
 
@@ -728,7 +728,7 @@ write_op :: proc(statements: Op_Statements, pending: Pending_Op, bytes: i64, app
 	sqlite3_bind_int64(insert, 1, pending.seq)
 	bind_text(insert, 2, pending.op_id)
 	bind_text(insert, 3, pending.client_id)
-	bind_text(insert, 4, stored_op_type(pending.type))
+	bind_text(insert, 4, op_type_stored(pending.type))
 	bind_text(insert, 5, pending.payload)
 	sqlite3_bind_int64(insert, 6, time.to_unix_seconds(pending.applied_at))
 	sqlite3_bind_int64(insert, 7, bytes)
@@ -821,11 +821,11 @@ write_chamber_meta :: proc(statements: Op_Statements, meta: core.Chamber_Meta) -
 		return write
 	}
 
-	if write := write_meta(statements.upsert_meta, "square_scale", stored_scale(meta.square_scale)); write != .written {
+	if write := write_meta(statements.upsert_meta, "square_scale", scale_stored_text(meta.square_scale)); write != .written {
 		return write
 	}
 
-	return write_meta(statements.upsert_meta, "hex_scale", stored_scale(meta.hex_scale))
+	return write_meta(statements.upsert_meta, "hex_scale", scale_stored_text(meta.hex_scale))
 }
 
 @(private = "file")
@@ -851,18 +851,18 @@ write_meta :: proc(update: rawptr, key: string, value: Meta_Value) -> Ops_Write 
 // `value` refuses SQL NULL. Every format-11 database carries both rows: creation writes them,
 // and the 10-to-11 migration adds them where an older build left none (ADR 0077, ADR 0079).
 @(private = "file")
-stored_scale :: proc(scale: Maybe(core.Scale)) -> string {
-	return marshal_stored(stored_scale_value(scale), context.temp_allocator)
+scale_stored_text :: proc(scale: Maybe(core.Scale)) -> string {
+	return marshal_stored(scale_stored(scale), context.temp_allocator)
 }
 
 @(private = "file")
 scale_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (scale: Maybe(core.Scale), ok: bool) {
-	stored: Maybe(Stored_Scale)
+	stored: Maybe(Scale_Stored)
 	if json.unmarshal_string(text, &stored, allocator = allocator) != nil {
 		return nil, false
 	}
 
-	return core_scale_value(stored), true
+	return scale_from_stored_value(stored), true
 }
 
 @(private = "file")

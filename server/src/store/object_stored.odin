@@ -10,7 +10,7 @@ import "../core"
 // The `objects.props` and `ops.payload` forms ([ARCH-7]): the shapes storage keeps, defined here
 // at the adapter boundary rather than by the core's structs. Field order and omissions are the
 // stored format, so they stand apart from the domain model even where they match it.
-Stored_Object :: struct {
+Object_Stored :: struct {
 	id:     string,
 	kind:   core.Object_Kind,
 	parent: string,
@@ -20,35 +20,35 @@ Stored_Object :: struct {
 	h:      f64,
 	rot:    f64,
 	z:      int,
-	props:  Stored_Props,
+	props:  Props_Stored,
 }
 
-Stored_Props :: union {
-	Stored_Room_Props,
-	Stored_Poi_Props,
-	Stored_Line_Props,
-	Stored_Image_Props,
-	Stored_Note_Props,
-	Stored_Frame_Props,
-	Stored_Hex_Props,
+Props_Stored :: union {
+	Room_Props_Stored,
+	Poi_Props_Stored,
+	Line_Props_Stored,
+	Image_Props_Stored,
+	Note_Props_Stored,
+	Frame_Props_Stored,
+	Hex_Props_Stored,
 }
 
-Stored_Room_Props :: struct {
+Room_Props_Stored :: struct {
 	shape:    core.Room_Shape,
 	label:    string,
 	color:    string,
-	points:   Maybe([]Stored_Vertex) `json:",omitempty"`,
-	label_at: Maybe(Stored_Label_Offset) `json:",omitempty"`,
+	points:   Maybe([]Vertex_Stored) `json:",omitempty"`,
+	label_at: Maybe(Label_Offset_Stored) `json:",omitempty"`,
 }
 
 // POIs stored before [OBJ-15c] lack an `icon` and load without one, and an icon this build does not
 // know is left out, so one unknown name cannot fail the chamber's load (ADR 0064).
-Stored_Poi_Props :: struct {
+Poi_Props_Stored :: struct {
 	shape:    core.Poi_Shape,
 	label:    string,
 	color:    string,
-	points:   Maybe([]Stored_Vertex) `json:",omitempty"`,
-	label_at: Maybe(Stored_Label_Offset) `json:",omitempty"`,
+	points:   Maybe([]Vertex_Stored) `json:",omitempty"`,
+	label_at: Maybe(Label_Offset_Stored) `json:",omitempty"`,
 	icon:     string `json:",omitempty"`,
 }
 
@@ -56,78 +56,78 @@ Stored_Poi_Props :: struct {
 // gave older lines the fine/solid reading they loaded under before (ADR 0049). Lines stored
 // before decorations existed lack them and load undecorated, and a decoration this build does
 // not know is left out (ADR 0057).
-Stored_Line_Props :: struct {
+Line_Props_Stored :: struct {
 	weight:      core.Line_Weight,
 	dash:        core.Line_Dash,
 	color:       string,
 	label:       string,
-	points:      []Stored_Line_End,
-	bends:       []Stored_Line_Bend `json:",omitempty"`,
-	label_at:    Maybe(Stored_Label_Offset) `json:",omitempty"`,
+	points:      []Line_End_Stored,
+	bends:       []Line_Bend_Stored `json:",omitempty"`,
+	label_at:    Maybe(Label_Offset_Stored) `json:",omitempty"`,
 	decorations: []string `json:",omitempty"`,
 }
 
-Stored_Image_Props :: struct {
+Image_Props_Stored :: struct {
 	file:      string,
 	natural_w: int,
 	natural_h: int,
 	label:     string,
-	label_at:  Maybe(Stored_Label_Offset) `json:",omitempty"`,
+	label_at:  Maybe(Label_Offset_Stored) `json:",omitempty"`,
 }
 
-Stored_Note_Props :: struct {
+Note_Props_Stored :: struct {
 	text:  string,
 	color: string,
 	size:  int,
 	wrap:  bool,
 }
 
-Stored_Frame_Props :: struct {
+Frame_Props_Stored :: struct {
 	weight:       core.Line_Weight,
 	dash:         core.Line_Dash,
 	color:        string,
 	label:        string,
-	label_at:     Maybe(Stored_Label_Offset) `json:",omitempty"`,
-	square_scale: Maybe(Stored_Scale) `json:",omitempty"`,
-	hex_scale:    Maybe(Stored_Scale) `json:",omitempty"`,
+	label_at:     Maybe(Label_Offset_Stored) `json:",omitempty"`,
+	square_scale: Maybe(Scale_Stored) `json:",omitempty"`,
+	hex_scale:    Maybe(Scale_Stored) `json:",omitempty"`,
 }
 
-Stored_Hex_Props :: struct {
+Hex_Props_Stored :: struct {
 	orientation: core.Hex_Orientation,
 	label:       string,
 	color:       string,
-	label_at:    Maybe(Stored_Label_Offset) `json:",omitempty"`,
+	label_at:    Maybe(Label_Offset_Stored) `json:",omitempty"`,
 }
 
-Stored_Vertex :: struct {
+Vertex_Stored :: struct {
 	x, y: f64,
 }
 
-Stored_Label_Offset :: struct {
+Label_Offset_Stored :: struct {
 	dx, dy: f64,
 }
 
-Stored_Line_Bend :: struct {
+Line_Bend_Stored :: struct {
 	dx, dy: f64,
 }
 
-Stored_Scale :: struct {
+Scale_Stored :: struct {
 	amount: f64,
 	unit:   string,
 }
 
 // A line end as `objects.props` stores it when written: a Free end's offsets, or the object an
 // Attached end names.
-Stored_Line_End :: union {
-	Stored_Free_End,
-	Stored_Attached_End,
+Line_End_Stored :: union {
+	Free_End_Stored,
+	Attached_End_Stored,
 }
 
-Stored_Free_End :: struct {
+Free_End_Stored :: struct {
 	dx, dy: f64,
 }
 
-Stored_Attached_End :: struct {
+Attached_End_Stored :: struct {
 	object: string,
 }
 
@@ -135,29 +135,29 @@ Stored_Attached_End :: struct {
 // it cannot tell an Attached end from a Free one, and the stored shapes are told apart by the
 // `object` a Free end never carries, which old rows wrote as `null`.
 @(private = "file")
-Stored_Line_End_Row :: struct {
+Line_End_Stored_Row :: struct {
 	dx:     f64,
 	dy:     f64,
 	object: Maybe(string),
 }
 
 @(private = "file")
-Stored_Line_Props_Row :: struct {
+Line_Props_Stored_Row :: struct {
 	weight:      core.Line_Weight,
 	dash:        core.Line_Dash,
 	color:       string,
 	label:       string,
-	points:      []Stored_Line_End_Row,
-	bends:       []Stored_Line_Bend,
-	label_at:    Maybe(Stored_Label_Offset),
+	points:      []Line_End_Stored_Row,
+	bends:       []Line_Bend_Stored,
+	label_at:    Maybe(Label_Offset_Stored),
 	decorations: []string,
 }
 
 // The conversions allocate from `allocator`, which callers pass as a temp allocator when they only
 // mean to marshal the result at once.
 
-stored_object :: proc(object: core.Object, allocator: runtime.Allocator) -> Stored_Object {
-	return Stored_Object {
+object_stored :: proc(object: core.Object, allocator: runtime.Allocator) -> Object_Stored {
+	return Object_Stored {
 		id = object.id,
 		kind = object.kind,
 		parent = object.parent,
@@ -167,14 +167,14 @@ stored_object :: proc(object: core.Object, allocator: runtime.Allocator) -> Stor
 		h = object.h,
 		rot = object.rot,
 		z = object.z,
-		props = stored_props(object.props, allocator),
+		props = props_stored(object.props, allocator),
 	}
 }
 
-stored_props :: proc(props: core.Props, allocator: runtime.Allocator) -> Stored_Props {
+props_stored :: proc(props: core.Props, allocator: runtime.Allocator) -> Props_Stored {
 	switch typed in props {
 	case core.Room_Props:
-		return Stored_Room_Props {
+		return Room_Props_Stored {
 			shape = typed.shape,
 			label = typed.label,
 			color = typed.color,
@@ -183,7 +183,7 @@ stored_props :: proc(props: core.Props, allocator: runtime.Allocator) -> Stored_
 		}
 
 	case core.Poi_Props:
-		return Stored_Poi_Props {
+		return Poi_Props_Stored {
 			shape = typed.shape,
 			label = typed.label,
 			color = typed.color,
@@ -193,7 +193,7 @@ stored_props :: proc(props: core.Props, allocator: runtime.Allocator) -> Stored_
 		}
 
 	case core.Line_Props:
-		return Stored_Line_Props {
+		return Line_Props_Stored {
 			weight = typed.weight,
 			dash = typed.dash,
 			color = typed.color,
@@ -205,7 +205,7 @@ stored_props :: proc(props: core.Props, allocator: runtime.Allocator) -> Stored_
 		}
 
 	case core.Image_Props:
-		return Stored_Image_Props {
+		return Image_Props_Stored {
 			file = typed.file,
 			natural_w = typed.natural_w,
 			natural_h = typed.natural_h,
@@ -214,21 +214,21 @@ stored_props :: proc(props: core.Props, allocator: runtime.Allocator) -> Stored_
 		}
 
 	case core.Note_Props:
-		return Stored_Note_Props{text = typed.text, color = typed.color, size = typed.size, wrap = typed.wrap}
+		return Note_Props_Stored{text = typed.text, color = typed.color, size = typed.size, wrap = typed.wrap}
 
 	case core.Frame_Props:
-		return Stored_Frame_Props {
+		return Frame_Props_Stored {
 			weight = typed.weight,
 			dash = typed.dash,
 			color = typed.color,
 			label = typed.label,
 			label_at = label_offset_stored(typed.label_at),
-			square_scale = stored_scale_value(typed.square_scale),
-			hex_scale = stored_scale_value(typed.hex_scale),
+			square_scale = scale_stored(typed.square_scale),
+			hex_scale = scale_stored(typed.hex_scale),
 		}
 
 	case core.Hex_Props:
-		return Stored_Hex_Props {
+		return Hex_Props_Stored {
 			orientation = typed.orientation,
 			label = typed.label,
 			color = typed.color,
@@ -239,15 +239,15 @@ stored_props :: proc(props: core.Props, allocator: runtime.Allocator) -> Stored_
 	return nil
 }
 
-stored_scale_value :: proc(scale: Maybe(core.Scale)) -> Maybe(Stored_Scale) {
+scale_stored :: proc(scale: Maybe(core.Scale)) -> Maybe(Scale_Stored) {
 	if carried, is_carried := scale.?; is_carried {
-		return Stored_Scale{amount = carried.amount, unit = carried.unit}
+		return Scale_Stored{amount = carried.amount, unit = carried.unit}
 	}
 
 	return nil
 }
 
-core_scale_value :: proc(scale: Maybe(Stored_Scale)) -> Maybe(core.Scale) {
+scale_from_stored_value :: proc(scale: Maybe(Scale_Stored)) -> Maybe(core.Scale) {
 	if carried, is_carried := scale.?; is_carried {
 		return core.Scale{amount = carried.amount, unit = carried.unit}
 	}
@@ -256,16 +256,16 @@ core_scale_value :: proc(scale: Maybe(Stored_Scale)) -> Maybe(core.Scale) {
 }
 
 @(private = "file")
-label_offset_stored :: proc(offset: Maybe(core.Label_Offset)) -> Maybe(Stored_Label_Offset) {
+label_offset_stored :: proc(offset: Maybe(core.Label_Offset)) -> Maybe(Label_Offset_Stored) {
 	if carried, is_carried := offset.?; is_carried {
-		return Stored_Label_Offset{carried.dx, carried.dy}
+		return Label_Offset_Stored{carried.dx, carried.dy}
 	}
 
 	return nil
 }
 
 @(private = "file")
-label_offset_from_stored :: proc(offset: Maybe(Stored_Label_Offset)) -> Maybe(core.Label_Offset) {
+label_offset_from_stored :: proc(offset: Maybe(Label_Offset_Stored)) -> Maybe(core.Label_Offset) {
 	if carried, is_carried := offset.?; is_carried {
 		return core.Label_Offset{carried.dx, carried.dy}
 	}
@@ -274,22 +274,22 @@ label_offset_from_stored :: proc(offset: Maybe(Stored_Label_Offset)) -> Maybe(co
 }
 
 @(private = "file")
-vertices_stored :: proc(points: Maybe([]core.Vertex), allocator: runtime.Allocator) -> Maybe([]Stored_Vertex) {
+vertices_stored :: proc(points: Maybe([]core.Vertex), allocator: runtime.Allocator) -> Maybe([]Vertex_Stored) {
 	carried, is_carried := points.?
 	if !is_carried {
 		return nil
 	}
 
-	stored := make([]Stored_Vertex, len(carried), allocator)
+	stored := make([]Vertex_Stored, len(carried), allocator)
 	for vertex, index in carried {
-		stored[index] = Stored_Vertex{vertex.x, vertex.y}
+		stored[index] = Vertex_Stored{vertex.x, vertex.y}
 	}
 
 	return stored
 }
 
 @(private = "file")
-vertices_from_stored :: proc(points: Maybe([]Stored_Vertex), allocator: runtime.Allocator) -> Maybe([]core.Vertex) {
+vertices_from_stored :: proc(points: Maybe([]Vertex_Stored), allocator: runtime.Allocator) -> Maybe([]core.Vertex) {
 	carried, is_carried := points.?
 	if !is_carried {
 		return nil
@@ -304,19 +304,19 @@ vertices_from_stored :: proc(points: Maybe([]Stored_Vertex), allocator: runtime.
 	return vertices
 }
 
-line_ends_stored :: proc(points: []core.Line_End, allocator: runtime.Allocator) -> []Stored_Line_End {
+line_ends_stored :: proc(points: []core.Line_End, allocator: runtime.Allocator) -> []Line_End_Stored {
 	if raw_data(points) == nil {
 		return nil
 	}
 
-	stored := make([]Stored_Line_End, len(points), allocator)
+	stored := make([]Line_End_Stored, len(points), allocator)
 	for end, index in points {
 		switch typed in end {
 		case core.Free_End:
-			stored[index] = Stored_Free_End{typed.dx, typed.dy}
+			stored[index] = Free_End_Stored{typed.dx, typed.dy}
 
 		case core.Attached_End:
-			stored[index] = Stored_Attached_End{typed.object}
+			stored[index] = Attached_End_Stored{typed.object}
 		}
 	}
 
@@ -324,21 +324,21 @@ line_ends_stored :: proc(points: []core.Line_End, allocator: runtime.Allocator) 
 }
 
 @(private = "file")
-line_bends_stored :: proc(bends: []core.Line_Bend, allocator: runtime.Allocator) -> []Stored_Line_Bend {
+line_bends_stored :: proc(bends: []core.Line_Bend, allocator: runtime.Allocator) -> []Line_Bend_Stored {
 	if len(bends) == 0 {
 		return nil
 	}
 
-	stored := make([]Stored_Line_Bend, len(bends), allocator)
+	stored := make([]Line_Bend_Stored, len(bends), allocator)
 	for bend, index in bends {
-		stored[index] = Stored_Line_Bend{bend.dx, bend.dy}
+		stored[index] = Line_Bend_Stored{bend.dx, bend.dy}
 	}
 
 	return stored
 }
 
 @(private = "file")
-bends_from_stored :: proc(bends: []Stored_Line_Bend, allocator: runtime.Allocator) -> []core.Line_Bend {
+bends_from_stored :: proc(bends: []Line_Bend_Stored, allocator: runtime.Allocator) -> []core.Line_Bend {
 	if bends == nil {
 		return nil
 	}
@@ -426,7 +426,7 @@ unmarshal_stored :: proc($T: typeid, text: string, allocator: runtime.Allocator)
 
 @(private = "file")
 room_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (props: core.Props, ok: bool) {
-	stored := unmarshal_stored(Stored_Room_Props, text, allocator) or_return
+	stored := unmarshal_stored(Room_Props_Stored, text, allocator) or_return
 
 	return core.Room_Props {
 		shape = stored.shape,
@@ -439,7 +439,7 @@ room_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (p
 
 @(private = "file")
 hex_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (props: core.Props, ok: bool) {
-	stored := unmarshal_stored(Stored_Hex_Props, text, allocator) or_return
+	stored := unmarshal_stored(Hex_Props_Stored, text, allocator) or_return
 
 	return core.Hex_Props {
 		orientation = stored.orientation,
@@ -451,7 +451,7 @@ hex_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (pr
 
 @(private = "file")
 image_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (props: core.Props, ok: bool) {
-	stored := unmarshal_stored(Stored_Image_Props, text, allocator) or_return
+	stored := unmarshal_stored(Image_Props_Stored, text, allocator) or_return
 
 	return core.Image_Props {
 		file = stored.file,
@@ -464,14 +464,14 @@ image_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (
 
 @(private = "file")
 note_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (props: core.Props, ok: bool) {
-	stored := unmarshal_stored(Stored_Note_Props, text, allocator) or_return
+	stored := unmarshal_stored(Note_Props_Stored, text, allocator) or_return
 
 	return core.Note_Props{text = stored.text, color = stored.color, size = stored.size, wrap = stored.wrap}, true
 }
 
 @(private = "file")
 frame_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (props: core.Props, ok: bool) {
-	stored := unmarshal_stored(Stored_Frame_Props, text, allocator) or_return
+	stored := unmarshal_stored(Frame_Props_Stored, text, allocator) or_return
 
 	return core.Frame_Props {
 		weight = stored.weight,
@@ -479,14 +479,14 @@ frame_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (
 		color = stored.color,
 		label = stored.label,
 		label_at = label_offset_from_stored(stored.label_at),
-		square_scale = core_scale_value(stored.square_scale),
-		hex_scale = core_scale_value(stored.hex_scale),
+		square_scale = scale_from_stored_value(stored.square_scale),
+		hex_scale = scale_from_stored_value(stored.hex_scale),
 	}, true
 }
 
 @(private = "file")
 line_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (props: core.Props, ok: bool) {
-	stored := unmarshal_stored(Stored_Line_Props_Row, text, allocator) or_return
+	stored := unmarshal_stored(Line_Props_Stored_Row, text, allocator) or_return
 
 	ends := make([]core.Line_End, len(stored.points), allocator)
 	for end, index in stored.points {
@@ -527,7 +527,7 @@ decorations_from_stored :: proc(names: []string, allocator: runtime.Allocator) -
 
 @(private = "file")
 poi_props_from_stored :: proc(text: string, allocator: runtime.Allocator) -> (props: core.Props, ok: bool) {
-	stored := unmarshal_stored(Stored_Poi_Props, text, allocator) or_return
+	stored := unmarshal_stored(Poi_Props_Stored, text, allocator) or_return
 
 	poi := core.Poi_Props {
 		shape    = stored.shape,

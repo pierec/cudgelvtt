@@ -18,7 +18,7 @@ This is not an Odin tutorial. It records what agents keep looking up in `/usr/li
 
 - **`core:os` is the new API.** Errors are `os.Error`, a union of `General_Error` (`Exist`, `Not_Exist`, …, with no `Permission`) and `Platform_Error`, which is the errno. Names that exist: `open`, `file_size(f)`, `stat(path, allocator)`, `exists`, `is_directory`, `make_directory`, `make_directory_all`, `make_directory_temp`, `remove_all`, `read_entire_file_from_path(path, allocator)`, `write_entire_file`, `read_all_directory_by_path(path, allocator)`. Names that do not exist: `file_size_from_path`, and `read_entire_file(path)` without an allocator.
 - **`core:encoding/json` parses every number as `json.Float`** unless the parser has `parse_integers`. `web/json_body.odin` doesn't set it, so `required_integer` in `web/ops.odin` accepts an integral float.
-- **`omitempty`** omits an empty string, a nil pointer, an empty slice or dynamic array, and a nil union. A `Maybe(T)` is a union, so `Maybe(T)` with `omitempty` means "written only when set". It never omits a zero number, a `false` or an enum, so use `Maybe(bool)` for a field that is absent when unset (see `store/stored_object.odin`).
+- **`omitempty`** omits an empty string, a nil pointer, an empty slice or dynamic array, and a nil union. A `Maybe(T)` is a union, so `Maybe(T)` with `omitempty` means "written only when set". It never omits a zero number, a `false` or an enum, so use `Maybe(bool)` for a field that is absent when unset (see `store/object_stored.odin`).
 - **Importing `json_number` or `json_text` installs a marshaller for the whole process.** `json_number` writes every `f64` as JavaScript would, and `json_text` makes long strings fast. `web/sse.odin` and `store/writer.odin` import both with `import _`. Don't write your own float formatting for the wire or the store.
 - **Crypto:** `crypto/hmac` (`sum`, `init`, `update`, `final`), `crypto/sha2`, `crypto/hash` (`hash.Algorithm`), and in `core:crypto`, `compare_constant_time` and `rand_bytes`. See `web/session.odin` for the cookie code that already uses them.
 - **`core:thread` with `init_context`:** the thread runs with that context, and its temp allocator is not freed when the thread ends. See the next section.
@@ -39,10 +39,10 @@ A feature that adds an object kind or prop touches the same set of files each ti
 1. `core/object.odin`: the props struct and the `Props` union, the patch, `clone_props`/`free_props` (every string and slice field), and validation of the field's range.
 2. `core/op.odin`: validation and applying the add, the update and the patch.
 3. `core/residency.odin`: `object_bytes`, so the residency estimate counts the new strings and slices.
-4. `store/stored_object.odin`: the stored form. Use `Maybe(T)` with `omitempty` for a field that old rows lack, and give it a default when loading.
+4. `store/object_stored.odin`: the stored form. Use `Maybe(T)` with `omitempty` for a field that old rows lack, and give it a default when loading.
 5. `web/ops.odin`: parsing, with `has_only`/`has_names` and the `required_*`/`optional_*` helpers (see below).
 6. `web/op_wire.odin`: the wire form sent over SSE.
-7. Tests: `core/op_test.odin`, `store/store_test.odin` (stored and loaded back), `web/ops_test.odin`, and `store/stored_number_test.odin` or `web/op_wire_number_test.odin` for a new number.
+7. Tests: `core/op_test.odin`, `store/store_test.odin` (stored and loaded back), `web/ops_test.odin`, and `store/props_stored_number_test.odin` or `web/op_wire_number_test.odin` for a new number.
 
 A change to the stored shape may need an ADR and a `MODEL_VERSION` bump in `store/chamber_db.odin`. Check before you change it.
 

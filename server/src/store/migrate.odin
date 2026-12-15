@@ -251,7 +251,7 @@ normalize_object_props :: proc(db: rawptr) -> bool {
 		}
 
 		sqlite3_reset(update)
-		bind_text(update, 1, marshal_stored(stored_props(object.props, context.temp_allocator), context.temp_allocator))
+		bind_text(update, 1, marshal_stored(props_stored(object.props, context.temp_allocator), context.temp_allocator))
 		bind_text(update, 2, row.id)
 		if sqlite3_step(update) != SQLITE_DONE {
 			return false

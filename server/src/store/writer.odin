@@ -307,7 +307,7 @@ pending_op_record :: proc(chamber_id: string, applied: core.Op_Applied, change: 
 		op_id      = strings.clone(applied.op.op_id, allocator),
 		client_id  = strings.clone(applied.client_id, allocator),
 		type       = applied.op.type,
-		payload    = marshal_stored(stored_op(applied.op, applied.effects), allocator),
+		payload    = marshal_stored(op_stored(applied.op, applied.effects), allocator),
 		applied_at = applied_at,
 		change     = Pending_Change{},
 	}
@@ -341,7 +341,7 @@ object_row :: proc(object: core.Object, allocator: runtime.Allocator) -> Object_
 		h      = object.h,
 		rot    = object.rot,
 		z      = object.z,
-		props  = marshal_stored(stored_props(object.props, context.temp_allocator), allocator),
+		props  = marshal_stored(props_stored(object.props, context.temp_allocator), allocator),
 	}
 }
 
@@ -379,51 +379,51 @@ free_pending_op :: proc(pending: Pending_Op, allocator: runtime.Allocator) {
 // A revert holds the seq it reverted and the ops it applied in the same form, with its own effects
 // on the lines whose ends alone it put back.
 @(private = "file")
-Stored_Op :: struct {
+Op_Stored :: struct {
 	op_id:   string `json:",omitempty"`,
 	type:    core.Op_Type,
 	seq:     Maybe(i64) `json:",omitempty"`,
-	object:  Maybe(Stored_Object) `json:",omitempty"`,
+	object:  Maybe(Object_Stored) `json:",omitempty"`,
 	id:      string `json:",omitempty"`,
 	kind:    Maybe(core.Object_Kind) `json:",omitempty"`,
-	patch:   Maybe(Stored_Patch) `json:",omitempty"`,
-	meta:    Maybe(Stored_Meta_Patch) `json:",omitempty"`,
-	effects: []Stored_Effect `json:",omitempty"`,
+	patch:   Maybe(Object_Patch_Stored) `json:",omitempty"`,
+	meta:    Maybe(Meta_Patch_Stored) `json:",omitempty"`,
+	effects: []Effect_Stored `json:",omitempty"`,
 	deleted: []string `json:",omitempty"`,
-	ops:     []Stored_Op `json:",omitempty"`,
+	ops:     []Op_Stored `json:",omitempty"`,
 }
 
 // A line conversion's ends, or a frame release's patch (ADR 0069). Rows written before carry a
 // conversion as a patch of the line's whole props.
 @(private = "file")
-Stored_Effect :: union {
-	Stored_Line_Conversion,
-	Stored_Patch_Effect,
+Effect_Stored :: union {
+	Line_Conversion_Stored,
+	Patch_Effect_Stored,
 }
 
 @(private = "file")
-Stored_Line_Conversion :: struct {
+Line_Conversion_Stored :: struct {
 	id:     string,
-	points: []Stored_Line_End,
+	points: []Line_End_Stored,
 }
 
 @(private = "file")
-Stored_Patch_Effect :: struct {
+Patch_Effect_Stored :: struct {
 	id:    string,
-	patch: Stored_Patch,
+	patch: Object_Patch_Stored,
 }
 
 // A listed scale is the scale set, or `null` when the patch cleared it.
 @(private = "file")
-Stored_Meta_Patch :: struct {
+Meta_Patch_Stored :: struct {
 	name:         Maybe(string) `json:",omitempty"`,
 	skull:        Maybe(bool) `json:",omitempty"`,
-	square_scale: Maybe(Maybe(Stored_Scale)) `json:",omitempty"`,
-	hex_scale:    Maybe(Maybe(Stored_Scale)) `json:",omitempty"`,
+	square_scale: Maybe(Maybe(Scale_Stored)) `json:",omitempty"`,
+	hex_scale:    Maybe(Maybe(Scale_Stored)) `json:",omitempty"`,
 }
 
 @(private = "file")
-Stored_Patch :: struct {
+Object_Patch_Stored :: struct {
 	parent: Maybe(string) `json:",omitempty"`,
 	x:      Maybe(f64) `json:",omitempty"`,
 	y:      Maybe(f64) `json:",omitempty"`,
@@ -431,34 +431,34 @@ Stored_Patch :: struct {
 	h:      Maybe(f64) `json:",omitempty"`,
 	rot:    Maybe(f64) `json:",omitempty"`,
 	z:      Maybe(int) `json:",omitempty"`,
-	props:  Stored_Props `json:",omitempty"`,
+	props:  Props_Stored `json:",omitempty"`,
 }
 
 @(private = "file")
-stored_op :: proc(op: core.Op, effects: []core.Effect) -> Stored_Op {
-	stored := Stored_Op{op_id = op.op_id, type = op.type, id = op.id}
+op_stored :: proc(op: core.Op, effects: []core.Effect) -> Op_Stored {
+	stored := Op_Stored{op_id = op.op_id, type = op.type, id = op.id}
 
 	if object, carried := op.object.?; carried {
-		stored.object = stored_object(object, context.temp_allocator)
+		stored.object = object_stored(object, context.temp_allocator)
 	}
 
 	if meta, listed := op.meta.?; listed {
-		stored.meta = Stored_Meta_Patch{name = meta.name, skull = meta.skull, square_scale = listed_scale_stored(meta.square_scale), hex_scale = listed_scale_stored(meta.hex_scale)}
+		stored.meta = Meta_Patch_Stored{name = meta.name, skull = meta.skull, square_scale = listed_scale_stored(meta.square_scale), hex_scale = listed_scale_stored(meta.hex_scale)}
 	}
 
 	if patch, listed := op.patch.?; listed {
 		stored.kind = op.kind
-		stored.patch = stored_patch(patch)
+		stored.patch = patch_stored(patch)
 	}
 
-	stored.effects = make([]Stored_Effect, len(effects), context.temp_allocator)
+	stored.effects = make([]Effect_Stored, len(effects), context.temp_allocator)
 	for effect, index in effects {
 		switch change in effect.change {
 		case core.Line_Conversion:
-			stored.effects[index] = Stored_Line_Conversion{effect.id, line_ends_stored(change.points, context.temp_allocator)}
+			stored.effects[index] = Line_Conversion_Stored{effect.id, line_ends_stored(change.points, context.temp_allocator)}
 
 		case core.Object_Patch:
-			stored.effects[index] = Stored_Patch_Effect{effect.id, stored_patch(change)}
+			stored.effects[index] = Patch_Effect_Stored{effect.id, patch_stored(change)}
 		}
 	}
 
@@ -469,9 +469,9 @@ stored_op :: proc(op: core.Op, effects: []core.Effect) -> Stored_Op {
 	}
 
 	if op.type == .batch || op.type == .revert {
-		stored.ops = make([]Stored_Op, len(op.ops), context.temp_allocator)
+		stored.ops = make([]Op_Stored, len(op.ops), context.temp_allocator)
 		for batched, index in op.ops {
-			stored.ops[index] = stored_op(batched, batched.effects)
+			stored.ops[index] = op_stored(batched, batched.effects)
 		}
 	}
 
@@ -479,17 +479,17 @@ stored_op :: proc(op: core.Op, effects: []core.Effect) -> Stored_Op {
 }
 
 @(private = "file")
-listed_scale_stored :: proc(scale: Maybe(Maybe(core.Scale))) -> Maybe(Maybe(Stored_Scale)) {
+listed_scale_stored :: proc(scale: Maybe(Maybe(core.Scale))) -> Maybe(Maybe(Scale_Stored)) {
 	if listed, is_listed := scale.?; is_listed {
-		return Maybe(Stored_Scale)(stored_scale_value(listed))
+		return Maybe(Scale_Stored)(scale_stored(listed))
 	}
 
 	return nil
 }
 
 @(private = "file")
-stored_patch :: proc(patch: core.Object_Patch) -> Stored_Patch {
-	return Stored_Patch{patch.parent, patch.x, patch.y, patch.w, patch.h, patch.rot, patch.z, stored_props(patch.props, context.temp_allocator)}
+patch_stored :: proc(patch: core.Object_Patch) -> Object_Patch_Stored {
+	return Object_Patch_Stored{patch.parent, patch.x, patch.y, patch.w, patch.h, patch.rot, patch.z, props_stored(patch.props, context.temp_allocator)}
 }
 
 // The stored types are all marshallable, so only running out of memory can fail here.
