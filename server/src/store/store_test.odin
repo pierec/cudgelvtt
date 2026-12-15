@@ -1537,7 +1537,7 @@ appended_ops_stay_unwritten_until_the_writer_writes_them :: proc(t: ^testing.T) 
 	testing.expect(t, !port.has_unwritten_ops(port.user_data, "AAAAAAAA"))
 
 	applied := core.Op_Applied{seq = 1, client_id = "client", op = core.Op{op_id = "op-1", type = .meta}}
-	port.append_op(port.user_data, "AAAAAAAA", applied, core.Projection_Change{})
+	port.append_op(port.user_data, "AAAAAAAA", applied, time.now(), core.Projection_Change{})
 	testing.expect(t, port.has_unwritten_ops(port.user_data, "AAAAAAAA"))
 	testing.expect(t, !port.has_unwritten_ops(port.user_data, "BBBBBBBB"))
 
@@ -1550,6 +1550,21 @@ appended_ops_stay_unwritten_until_the_writer_writes_them :: proc(t: ^testing.T) 
 	testing.expect(t, !port.has_unwritten_ops(port.user_data, "AAAAAAAA"))
 	testing.expect_value(t, loaded_seq(&store, "AAAAAAAA"), 1)
 	testing.expect_value(t, writer_stop(&store), 0)
+}
+
+@(test)
+an_op_appended_through_the_port_carries_the_time_it_was_given :: proc(t: ^testing.T) {
+	store, root := scratch_store(t, "appended-at")
+	defer os.remove_all(root)
+	defer writer_release(&store.writer)
+
+	port := storage_port(&store)
+	at := time.unix(123_456_789, 123)
+	applied := core.Op_Applied{seq = 1, client_id = "client", op = core.Op{op_id = "op-1", type = .meta}}
+	port.append_op(port.user_data, "AAAAAAAA", applied, at, core.Projection_Change{})
+
+	testing.expect_value(t, len(store.writer.queue), 1)
+	testing.expect_value(t, store.writer.queue[0].applied_at, at)
 }
 
 @(test)

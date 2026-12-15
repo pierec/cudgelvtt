@@ -185,9 +185,9 @@ writer_release :: proc(writer: ^Writer) {
 }
 
 @(private)
-append_op :: proc(user_data: rawptr, chamber_id: string, applied: core.Op_Applied, change: core.Projection_Change) {
+append_op :: proc(user_data: rawptr, chamber_id: string, applied: core.Op_Applied, applied_at: time.Time, change: core.Projection_Change) {
 	store := (^Store)(user_data)
-	pending := pending_op_record(chamber_id, applied, change, time.now(), runtime.heap_allocator())
+	pending := pending_op_record(chamber_id, applied, change, applied_at, runtime.heap_allocator())
 
 	sync.lock(&store.writer.mutex)
 	defer sync.unlock(&store.writer.mutex)

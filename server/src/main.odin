@@ -62,12 +62,11 @@ main :: proc() {
 		idle_unload         = seconds_duration(config.idle_unload_seconds),
 		max_loaded_chambers = config.max_loaded_chambers,
 		max_loaded_bytes    = config.max_loaded_bytes,
-		clock               = time.now,
 		report              = web.report_residency,
 	}
 
 	chambers: core.Chambers
-	if !core.chambers_init(&chambers, store.storage_port(&chamber_store), config.quotas, crypto.rand_bytes, residency, report = web.log_activity) {
+	if !core.chambers_init(&chambers, store.storage_port(&chamber_store), config.quotas, crypto.rand_bytes, time.now, residency, report = web.log_activity) {
 		exit_with("data_dir_unreadable", {"data_dir", config.data_dir})
 	}
 

@@ -11,6 +11,7 @@ Storage_Double :: struct {
 	taken:    int,
 	loads:    int,
 	appended: [dynamic]Op_Applied,
+	appended_at:  [dynamic]time.Time,
 	changes:  [dynamic]Projection_Change,
 	flushes:  int,
 	logged:   []Applied_Op_Id,
@@ -63,9 +64,10 @@ double_load_objects :: proc(user_data: rawptr, _: string, _: runtime.Allocator) 
 	return (^Storage_Double)(user_data).projected, true
 }
 
-double_append :: proc(user_data: rawptr, chamber_id: string, applied: Op_Applied, change: Projection_Change) {
+double_append :: proc(user_data: rawptr, chamber_id: string, applied: Op_Applied, applied_at: time.Time, change: Projection_Change) {
 	double := (^Storage_Double)(user_data)
 	append(&double.appended, applied)
+	append(&double.appended_at, applied_at)
 	append(&double.changes, change)
 }
 
@@ -140,6 +142,10 @@ test_now: time.Time
 @(thread_local)
 residency_records: [dynamic]Residency_Record
 
+test_clock :: proc "contextless" () -> time.Time {
+	return test_now
+}
+
 test_residency :: proc() -> Residency {
 	test_now = time.unix(1_000_000, 0)
 	residency_records = make([dynamic]Residency_Record, context.temp_allocator)
@@ -148,9 +154,6 @@ test_residency :: proc() -> Residency {
 		idle_unload = TEST_IDLE_UNLOAD,
 		max_loaded_chambers = 64,
 		max_loaded_bytes = 1 << 30,
-		clock = proc "contextless" () -> time.Time {
-			return test_now
-		},
 		report = proc(change: Residency_Change, chamber_id: string) {
 			append(&residency_records, Residency_Record{change, chamber_id})
 		},
@@ -160,6 +163,7 @@ test_residency :: proc() -> Residency {
 test_chambers :: proc(double: ^Storage_Double, limit: int) -> Chambers {
 	double.created = make([dynamic]Stored_Chamber, context.temp_allocator)
 	double.appended = make([dynamic]Op_Applied, context.temp_allocator)
+	double.appended_at = make([dynamic]time.Time, context.temp_allocator)
 	double.changes = make([dynamic]Projection_Change, context.temp_allocator)
 	double.handed = make([dynamic]Full_State, context.temp_allocator)
 
@@ -180,7 +184,7 @@ test_chambers :: proc(double: ^Storage_Double, limit: int) -> Chambers {
 	}
 
 	chambers: Chambers
-	chambers_init(&chambers, port, Quotas{chambers = limit, subscribers_per_chamber = 2, objects_per_chamber = TEST_OBJECT_QUOTA, chamber_state_bytes = TEST_STATE_QUOTA, revert_bytes = TEST_REVERT_QUOTA}, fixed_random, test_residency(), context.temp_allocator)
+	chambers_init(&chambers, port, Quotas{chambers = limit, subscribers_per_chamber = 2, objects_per_chamber = TEST_OBJECT_QUOTA, chamber_state_bytes = TEST_STATE_QUOTA, revert_bytes = TEST_REVERT_QUOTA}, fixed_random, test_clock, test_residency(), context.temp_allocator)
 
 	return chambers
 }
@@ -752,6 +756,20 @@ submit_op_applies_broadcasts_and_appends :: proc(t: ^testing.T) {
 	testing.expect_value(t, double.changes[0].meta.?.name, "Hall")
 
 	unsubscribe(&chambers, subscriber)
+}
+
+@(test)
+submit_op_stamps_storage_with_the_core_clock :: proc(t: ^testing.T) {
+	double: Storage_Double
+	chambers := test_chambers(&double, 10)
+	chamber := joined_chamber(t, &double, &chambers)
+
+	pass_time(5 * time.Second)
+	_, rejection := submit_op(&chambers, chamber, Client{chamber.id, "a", "A"}, Op{op_id = "op-1", type = .meta, meta = Meta_Patch{name = "Hall"}})
+
+	testing.expect_value(t, rejection, Op_Rejection.none)
+	testing.expect_value(t, len(double.appended_at), 1)
+	testing.expect_value(t, double.appended_at[0], test_now)
 }
 
 @(test)

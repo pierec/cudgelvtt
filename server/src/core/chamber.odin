@@ -24,6 +24,8 @@ LOST_SOUL_SUFFIX_LENGTH :: 4
 
 Random_Bytes :: #type proc(buffer: []byte)
 
+Clock :: #type proc "contextless" () -> time.Time
+
 Activity :: enum {
 	chamber_created,
 	member_joined,
@@ -94,7 +96,7 @@ Storage_Port :: struct {
 	// The chamber's ops applied at or after `since`, oldest first.
 	load_applied_ops: proc(user_data: rawptr, chamber_id: string, since: time.Time, allocator: runtime.Allocator) -> (applied: []Applied_Op_Id, ok: bool),
 	load_objects:   proc(user_data: rawptr, chamber_id: string, allocator: runtime.Allocator) -> (objects: []Object, ok: bool),
-	append_op:      proc(user_data: rawptr, chamber_id: string, applied: Op_Applied, change: Projection_Change),
+	append_op:      proc(user_data: rawptr, chamber_id: string, applied: Op_Applied, applied_at: time.Time, change: Projection_Change),
 	request_flush:  proc(user_data: rawptr),
 	write_image:    proc(user_data: rawptr, chamber_id: string, file: string, content: []byte, chamber_limit: int) -> Image_Write,
 	open_image:       proc(user_data: rawptr, chamber_id: string, file: string) -> (reader: Image_Reader, size: int, outcome: Image_Read),
@@ -116,6 +118,7 @@ Chambers :: struct {
 	storage:      Storage_Port,
 	quotas:       Quotas,
 	random_bytes: Random_Bytes,
+	clock:        Clock,
 	residency:    Residency,
 	report:       Activity_Report,
 	renderer:     Event_Renderer,
@@ -162,11 +165,12 @@ Obol :: struct {
 	secret:     string,
 }
 
-chambers_init :: proc(chambers: ^Chambers, storage: Storage_Port, quotas: Quotas, random_bytes: Random_Bytes, residency: Residency, allocator := context.allocator, report: Activity_Report = nil) -> (ok: bool) {
+chambers_init :: proc(chambers: ^Chambers, storage: Storage_Port, quotas: Quotas, random_bytes: Random_Bytes, clock: Clock, residency: Residency, allocator := context.allocator, report: Activity_Report = nil) -> (ok: bool) {
 	chambers^ = Chambers {
 		storage      = storage,
 		quotas       = quotas,
 		random_bytes = random_bytes,
+		clock        = clock,
 		residency    = residency,
 		report       = report,
 		loaded       = make(map[string]^Chamber, allocator),

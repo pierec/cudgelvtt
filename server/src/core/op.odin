@@ -113,7 +113,7 @@ submit_op :: proc(chambers: ^Chambers, chamber: ^Chamber, client: Client, op: Op
 		return nil, .stale_op
 	}
 
-	if original, retried := recent_seq(&chamber.recent_ops, client.client_id, op.op_id, chambers.residency.clock()); retried {
+	if original, retried := recent_seq(&chamber.recent_ops, client.client_id, op.op_id, chambers.clock()); retried {
 		return original, .none
 	}
 
@@ -1004,9 +1004,9 @@ record_op :: proc(chambers: ^Chambers, chamber: ^Chamber, event: ^Broadcast, cha
 	applied := event.event.(Op_Applied)
 	chamber.seq = applied.seq
 
-	now := chambers.residency.clock()
+	now := chambers.clock()
 	remember_applied(&chamber.recent_ops, Applied_Op_Id{applied.client_id, applied.op.op_id, applied.seq, now}, now, chambers.allocator)
-	chambers.storage.append_op(chambers.storage.user_data, chamber.id, applied, change)
+	chambers.storage.append_op(chambers.storage.user_data, chamber.id, applied, now, change)
 	deliver_except(chambers, chamber, nil, event)
 
 	return applied.seq

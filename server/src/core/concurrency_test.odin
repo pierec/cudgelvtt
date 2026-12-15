@@ -43,7 +43,7 @@ shared_load :: proc(user_data: rawptr, id: string, _: runtime.Allocator) -> (Sto
 	return Stored_Chamber{id = id, seq = written[len(written) - 1] if len(written) > 0 else 0}, .loaded
 }
 
-shared_append :: proc(user_data: rawptr, chamber_id: string, applied: Op_Applied, _: Projection_Change) {
+shared_append :: proc(user_data: rawptr, chamber_id: string, applied: Op_Applied, _: time.Time, _: Projection_Change) {
 	storage := (^Shared_Storage)(user_data)
 
 	sync.lock(&storage.mutex)
@@ -175,12 +175,11 @@ chambers_keep_their_order_under_concurrent_members :: proc(t: ^testing.T) {
 		idle_unload         = 0,
 		max_loaded_chambers = 64,
 		max_loaded_bytes    = 1 << 30,
-		clock               = time.now,
 		report              = proc(_: Residency_Change, _: string) {},
 	}
 
 	chambers: Chambers
-	chambers_init(&chambers, shared_storage_port(&storage), Quotas{chambers = 10, subscribers_per_chamber = 2, objects_per_chamber = TEST_OBJECT_QUOTA, chamber_state_bytes = TEST_STATE_QUOTA, revert_bytes = TEST_REVERT_QUOTA}, fixed_random, residency)
+	chambers_init(&chambers, shared_storage_port(&storage), Quotas{chambers = 10, subscribers_per_chamber = 2, objects_per_chamber = TEST_OBJECT_QUOTA, chamber_state_bytes = TEST_STATE_QUOTA, revert_bytes = TEST_REVERT_QUOTA}, fixed_random, time.now, residency)
 	defer delete(chambers.loaded)
 
 	finished: bool

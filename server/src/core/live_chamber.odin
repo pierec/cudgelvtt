@@ -237,7 +237,7 @@ load_stored_state :: proc(chambers: ^Chambers, chamber: ^Chamber) -> (ok: bool) 
 		return false
 	}
 
-	now := chambers.residency.clock()
+	now := chambers.clock()
 	applied := chambers.storage.load_applied_ops(chambers.storage.user_data, stored.id, time.time_add(now, -RECENT_OP_LIFETIME), context.temp_allocator) or_return
 	objects := chambers.storage.load_objects(chambers.storage.user_data, stored.id, context.temp_allocator) or_return
 

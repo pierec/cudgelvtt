@@ -285,7 +285,7 @@ refused_full_state :: proc(t: ^testing.T, store: ^Store, location := #caller_loc
 // What makes storage want a full state again: an op appended, a flush requested, the server stopping.
 append_an_op :: proc(store: ^Store) {
 	applied := core.Op_Applied{seq = 2, client_id = "client", op = core.Op{op_id = "op-2", type = .meta}}
-	append_op(store, "AAAAAAAA", applied, core.Projection_Change{})
+	append_op(store, "AAAAAAAA", applied, time.now(), core.Projection_Change{})
 }
 
 flush_the_writer :: proc(store: ^Store) {
@@ -393,7 +393,7 @@ the_stop_hands_a_refused_full_state_over_before_the_writers_last_take :: proc(t:
 
 	refuse_writes(t, db_path)
 	applied := core.Op_Applied{seq = 1, client_id = "client", op = core.Op{op_id = "op-1", type = .add}}
-	port.append_op(port.user_data, "AAAAAAAA", applied, core.Projection_Change{upserted = {note_at("a", 1)}})
+	port.append_op(port.user_data, "AAAAAAAA", applied, time.now(), core.Projection_Change{upserted = {note_at("a", 1)}})
 	expect_behind_need(t, &store, .wanted)
 
 	port.hand_full_state(port.user_data, full_state_at(1, {note_at("a", 1)}))
@@ -404,7 +404,7 @@ the_stop_hands_a_refused_full_state_over_before_the_writers_last_take :: proc(t:
 	testing.expect_value(t, wanted_ids(&store), "AAAAAAAA")
 
 	applied = core.Op_Applied{seq = 2, client_id = "client", op = core.Op{op_id = "op-2", type = .update}}
-	port.append_op(port.user_data, "AAAAAAAA", applied, core.Projection_Change{upserted = {note_at("a", 2)}})
+	port.append_op(port.user_data, "AAAAAAAA", applied, time.now(), core.Projection_Change{upserted = {note_at("a", 2)}})
 	port.hand_full_state(port.user_data, full_state_at(2, {note_at("a", 2)}))
 
 	time.sleep(50 * time.Millisecond)

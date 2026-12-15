@@ -11,8 +11,6 @@ Residency_Change :: enum {
 	evicted,
 }
 
-Clock :: #type proc "contextless" () -> time.Time
-
 Residency_Report :: #type proc(change: Residency_Change, chamber_id: string)
 
 // How long an idle chamber stays loaded ([MEM-3]) and how many loaded chambers and estimated
@@ -21,7 +19,6 @@ Residency :: struct {
 	idle_unload:         time.Duration,
 	max_loaded_chambers: int,
 	max_loaded_bytes:    int,
-	clock:               Clock,
 	report:              Residency_Report,
 }
 
@@ -81,7 +78,7 @@ remove_departed_chambers :: proc(chambers: ^Chambers) -> []Departed_Chamber {
 	take_free_chambers(chambers)
 	defer return_swept_chambers(chambers)
 
-	now := chambers.residency.clock()
+	now := chambers.clock()
 
 	for _, chamber in chambers.loaded {
 		if !chamber.swept {
@@ -157,7 +154,7 @@ return_swept_chambers :: proc(chambers: ^Chambers) {
 
 @(private)
 touch_chamber :: proc(chambers: ^Chambers, chamber: ^Chamber) {
-	chamber.last_used = chambers.residency.clock()
+	chamber.last_used = chambers.clock()
 	chamber.departure = .none
 }
 
